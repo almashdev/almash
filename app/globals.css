@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Almash Brand Colors */
+/* Primary: Deep crimson red #C0392B */
+/* Secondary: Off-white/warm cream #F5F0EB */
+/* Dark: Near-black charcoal #1A1A1A */
+
+:root {
+  --background: #F5F0EB;
+  --foreground: #1A1A1A;
+  --card: #FFFFFF;
+  --card-foreground: #1A1A1A;
+  --popover: #FFFFFF;
+  --popover-foreground: #1A1A1A;
+  --primary: #C0392B;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F5F0EB;
+  --secondary-foreground: #1A1A1A;
+  --muted: #E8E3DE;
+  --muted-foreground: #4A4A4A;
+  --accent: #C0392B;
+  --accent-foreground: #FFFFFF;
+  --destructive: #B91C1C;
+  --destructive-foreground: #FFFFFF;
+  --border: #D4CFC9;
+  --input: #D4CFC9;
+  --ring: #C0392B;
+  --chart-1: #C0392B;
+  --chart-2: #1A1A1A;
+  --chart-3: #4A4A4A;
+  --chart-4: #D4CFC9;
+  --chart-5: #F5F0EB;
+  --radius: 0.5rem;
+  
+  /* Custom Almash tokens */
+  --almash-crimson: #C0392B;
+  --almash-cream: #F5F0EB;
+  --almash-charcoal: #1A1A1A;
+  --almash-dark: #0D0D0D;
+}
+
+@theme inline {
+  --font-sans: 'DM Sans', 'DM Sans Fallback', sans-serif;
+  --font-mono: 'Geist Mono', 'Geist Mono Fallback', monospace;
+  --font-script: 'Pacifico', cursive;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  
+  /* Almash brand colors */
+  --color-almash-crimson: var(--almash-crimson);
+  --color-almash-cream: var(--almash-cream);
+  --color-almash-charcoal: var(--almash-charcoal);
+  --color-almash-dark: var(--almash-dark);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
