@@ -20,15 +20,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!business) {
     return {
-      title: "Not Found — Almash",
+      title: "Not Found | Almash",
     };
   }
 
   return {
-    title: `${business.name} — Almash`,
+    title: `${business.name} | Almash`,
     description: business.description,
     openGraph: {
-      title: `${business.name} — Almash`,
+      title: `${business.name} | Almash`,
       description: business.description,
     },
   };

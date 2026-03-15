@@ -51,8 +51,8 @@ export function StorySection() {
           <p
             className={`text-lg text-[#F5F0EB]/80 leading-relaxed transition-all duration-700 delay-200 ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
-            In 2016, with savings from a minimum wage job, the first business —
-            OntarioBoard — launched by buying a few hoverboards and selling them
+            In 2016, with savings from a minimum wage job, the first business,
+            OntarioBoard, launched by buying a few hoverboards and selling them
             at events using guerilla tactics: offer test rides, discount the
             purchase by what was already spent, close the sale on the spot. It
             worked.
@@ -62,7 +62,7 @@ export function StorySection() {
             className={`text-lg text-[#F5F0EB]/80 leading-relaxed transition-all duration-700 delay-300 ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
           >
             From there, each business was started because a real opportunity
-            showed up — a gap in the market, a skill that transferred, a
+            showed up: a gap in the market, a skill that transferred, a
             question that kept coming from customers. Businesses were started,
             refined, and sometimes wound down. The ones that worked got better
             systems. The brand got built.
