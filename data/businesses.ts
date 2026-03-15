@@ -70,7 +70,7 @@ export const timeline = [
     year: 2016,
     business: "OntarioBoard",
     origin:
-      "Started with hoverboard savings from a minimum wage job. Used guerilla marketing at events — test rides that converted into discounted purchases on the spot.",
+      "Started with hoverboard savings from a minimum wage job. Used guerilla marketing at events: test rides that converted into discounted purchases on the spot.",
   },
   {
     year: 2017,
@@ -82,13 +82,13 @@ export const timeline = [
     year: 2017,
     business: "LionBubbleSoccer",
     origin:
-      "A bubble soccer rental and event company, born alongside OntarioBoard — sharing event staff and space at fairs and trade shows to promote private bookings.",
+      "A bubble soccer rental and event company, born alongside OntarioBoard, sharing event staff and space at fairs and trade shows to promote private bookings.",
   },
   {
     year: 2018,
     business: "CleanGuys",
     origin:
-      "A repeat OntarioBoard customer ran a window cleaning operation. He mentored and trained us — and CleanGuys was born from that relationship.",
+      "A repeat OntarioBoard customer ran a window cleaning operation. He mentored and trained us, and CleanGuys was born from that relationship.",
   },
   {
     year: 2018,
@@ -124,13 +124,13 @@ export const timeline = [
     year: 2022,
     business: "Almash Auto",
     origin:
-      "Built from genuine interest in premium vehicles — starting a private Mercedes rental fleet listed on Turo, RideAlike, and privately.",
+      "Built from genuine interest in premium vehicles, starting a private Mercedes rental fleet listed on Turo, RideAlike, and privately.",
   },
   {
     year: 2025,
     business: "EJAR",
     origin:
-      "Rentals had no real home — just buy-and-sell marketplaces. EJAR is a peer-to-peer platform built specifically for listing and renting almost anything.",
+      "Rentals had no real home, just buy-and-sell marketplaces. EJAR is a peer-to-peer platform built specifically for listing and renting almost anything.",
   },
   {
     year: 2026,
