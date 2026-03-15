@@ -20,13 +20,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Almash — Building Practical Businesses',
-  description: 'Almash is a portfolio of companies built around real demand, scalable systems, and long-term brand value. Services, commerce, and technology — Toronto, Canada.',
+  title: 'Almash: Building Practical Businesses',
+  description: 'Almash is a portfolio of companies built around real demand, scalable systems, and long-term brand value. Services, commerce, and technology. Toronto, Canada.',
   generator: 'v0.app',
   keywords: ['Almash', 'portfolio', 'holding company', 'Toronto', 'business', 'services', 'technology'],
   authors: [{ name: 'Almash' }],
   openGraph: {
-    title: 'Almash — Building Practical Businesses',
+    title: 'Almash: Building Practical Businesses',
     description: 'A portfolio of companies built around real demand, scalable systems, and long-term brand value.',
     type: 'website',
   },
