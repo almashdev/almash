@@ -16,6 +16,22 @@ export function Footer() {
               Almash
             </Link>
             <p className="text-sm text-[#F5F0EB]/60">Toronto, Canada</p>
+            <div className="flex flex-col gap-2">
+              <a
+                href="tel:+16475753377"
+                className="text-sm text-[#F5F0EB]/60 hover:text-[#F5F0EB] transition-colors"
+              >
+                +1 (647) 575-3377
+              </a>
+              <a
+                href="https://wa.me/16475753377"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-[#F5F0EB]/60 hover:text-[#F5F0EB] transition-colors"
+              >
+                WhatsApp
+              </a>
+            </div>
           </div>
 
           {/* Business Links */}
