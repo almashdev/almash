@@ -13,9 +13,8 @@ export function BusinessEmbed({ business }: BusinessEmbedProps) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Reset states when business changes
-    setIframeError(false);
-    setIsLoading(true);
+    setIframeError("noEmbed" in business && business.noEmbed ? true : false);
+    setIsLoading(false);
   }, [business.slug]);
 
   const handleIframeLoad = () => {
