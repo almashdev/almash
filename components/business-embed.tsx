@@ -12,12 +12,22 @@ export function BusinessEmbed({ business }: BusinessEmbedProps) {
   const noEmbed = "noEmbed" in business && business.noEmbed;
   const [iframeError, setIframeError] = useState(noEmbed);
   const [isLoading, setIsLoading] = useState(!noEmbed);
+  const [ogImage, setOgImage] = useState<string | null>(null);
 
   useEffect(() => {
     const skip = "noEmbed" in business && business.noEmbed;
     setIframeError(skip ? true : false);
     setIsLoading(skip ? false : true);
+    setOgImage(null);
   }, [business.slug]);
+
+  useEffect(() => {
+    if (!noEmbed) return;
+    fetch(`/api/og-image?url=${encodeURIComponent(business.url)}`)
+      .then((r) => r.json())
+      .then((data) => setOgImage(data.image ?? null))
+      .catch(() => null);
+  }, [business.slug, business.url, noEmbed]);
 
   const handleIframeLoad = () => {
     setIsLoading(false);
@@ -63,26 +73,36 @@ export function BusinessEmbed({ business }: BusinessEmbedProps) {
         )}
 
         {iframeError ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#F5F0EB]">
-            <div className="max-w-md mx-auto px-6 text-center">
-              <div className="bg-white rounded-lg p-8 shadow-sm border border-[#E8E3DE]">
-                <h2 className="text-2xl font-bold tracking-wide uppercase text-[#1A1A1A]">
-                  {business.name}
-                </h2>
-                <p className="mt-4 text-[#4A4A4A]">{business.description}</p>
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#F5F0EB] overflow-y-auto">
+            <div className="w-full max-w-2xl mx-auto px-6 py-10 text-center">
+              {ogImage && (
                 <a
                   href={business.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-8 inline-flex items-center gap-2 px-8 py-3 bg-[#C0392B] text-[#F5F0EB] font-medium rounded-md hover:bg-[#A93226] transition-colors"
+                  className="block mb-8 rounded-xl overflow-hidden shadow-md border border-[#E8E3DE] hover:shadow-lg transition-shadow"
                 >
-                  Visit Site
-                  <ExternalLink className="w-4 h-4" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={ogImage}
+                    alt={`${business.name} preview`}
+                    className="w-full object-cover"
+                  />
                 </a>
-                <p className="mt-4 text-xs text-[#4A4A4A]/60">
-                  This site cannot be embedded due to security settings.
-                </p>
-              </div>
+              )}
+              <h2 className="text-2xl font-bold tracking-wide uppercase text-[#1A1A1A]">
+                {business.name}
+              </h2>
+              <p className="mt-3 text-[#4A4A4A]">{business.description}</p>
+              <a
+                href={business.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 inline-flex items-center gap-2 px-8 py-3 bg-[#C0392B] text-[#F5F0EB] font-medium rounded-md hover:bg-[#A93226] transition-colors"
+              >
+                Visit Site
+                <ExternalLink className="w-4 h-4" />
+              </a>
             </div>
           </div>
         ) : (
