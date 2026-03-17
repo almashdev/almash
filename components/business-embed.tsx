@@ -9,12 +9,14 @@ interface BusinessEmbedProps {
 }
 
 export function BusinessEmbed({ business }: BusinessEmbedProps) {
-  const [iframeError, setIframeError] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const noEmbed = "noEmbed" in business && business.noEmbed;
+  const [iframeError, setIframeError] = useState(noEmbed);
+  const [isLoading, setIsLoading] = useState(!noEmbed);
 
   useEffect(() => {
-    setIframeError("noEmbed" in business && business.noEmbed ? true : false);
-    setIsLoading(false);
+    const skip = "noEmbed" in business && business.noEmbed;
+    setIframeError(skip ? true : false);
+    setIsLoading(skip ? false : true);
   }, [business.slug]);
 
   const handleIframeLoad = () => {
