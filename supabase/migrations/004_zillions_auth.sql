@@ -1,0 +1,33 @@
+-- ============================================================
+-- 004_zillions_auth.sql
+-- Auth configuration reference
+--
+-- These settings must be applied via the Supabase Dashboard
+-- (Authentication → Settings) or the Management API.
+-- They cannot be set via SQL.
+-- ============================================================
+
+-- Dashboard → Authentication → Settings:
+--
+-- Email auth:        ENABLED
+-- Site URL:          https://zillions.ca
+--
+-- Additional redirect URLs (one per line):
+--   https://*.zillions.ca/**
+--   http://localhost:3000/**
+--   http://localhost:3001/**
+--
+-- Email confirmations: configure as needed for your flow
+-- ============================================================
+
+-- Optionally seed auth config via management API:
+-- PATCH https://api.supabase.com/v1/projects/{ref}/config/auth
+-- Body:
+-- {
+--   "site_url": "https://zillions.ca",
+--   "uri_allow_list": [
+--     "https://*.zillions.ca/**",
+--     "http://localhost:3000/**",
+--     "http://localhost:3001/**"
+--   ]
+-- }
