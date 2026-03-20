@@ -18,7 +18,11 @@
  * Required env vars (set in Supabase Dashboard → Edge Functions → Secrets):
  *   SUPABASE_URL
  *   SUPABASE_SERVICE_ROLE_KEY
- *   RESEND_API_KEY
+ *   RESEND_API_KEY_CLEANGUYS
+ *   RESEND_API_KEY_ALMASHAUTO
+ *   RESEND_API_KEY_ADRUNNERS
+ *   RESEND_API_KEY_BUYBACKPROGRAM
+ *   RESEND_API_KEY_ZILLIONS
  */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -70,6 +74,14 @@ const BRAND_FROM: Record<BrandSource, string> = {
   zillions: "info@zillions.ca",
 };
 
+const BRAND_RESEND_KEY: Record<BrandSource, string> = {
+  cleanguys: "RESEND_API_KEY_CLEANGUYS",
+  almashauto: "RESEND_API_KEY_ALMASHAUTO",
+  adrunners: "RESEND_API_KEY_ADRUNNERS",
+  buybackprogram: "RESEND_API_KEY_BUYBACKPROGRAM",
+  zillions: "RESEND_API_KEY_ZILLIONS",
+};
+
 const BRAND_NAME: Record<BrandSource, string> = {
   cleanguys: "Clean Guys",
   almashauto: "Almash Auto",
@@ -97,6 +109,7 @@ function fromHeader(source: BrandSource): string {
 // ---------------------------------------------------------------------------
 
 interface EmailParams {
+  source: BrandSource;
   from: string;
   to: string;
   subject: string;
@@ -104,10 +117,15 @@ interface EmailParams {
 }
 
 async function sendEmail(params: EmailParams): Promise<{ id?: string; error?: string }> {
+  const apiKey = Deno.env.get(BRAND_RESEND_KEY[params.source]);
+  if (!apiKey) {
+    return { error: `Missing env var: ${BRAND_RESEND_KEY[params.source]}` };
+  }
+
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -262,6 +280,7 @@ Deno.serve(async (_req) => {
       const subject = `Following up on your inquiry — ${brandName}`;
 
       const { id: resendId, error } = await sendEmail({
+        source: contact.source as BrandSource,
         from: fromHeader(contact.source),
         to: contact.email,
         subject,
@@ -343,6 +362,7 @@ Deno.serve(async (_req) => {
       const subject = `${brandName} — ${step.subjectSuffix}`;
 
       const { id: resendId, error } = await sendEmail({
+        source: contact.source as BrandSource,
         from: fromHeader(contact.source),
         to: contact.email,
         subject,
@@ -393,6 +413,7 @@ Deno.serve(async (_req) => {
       const subject = `News & updates from ${brandName}`;
 
       const { id: resendId, error } = await sendEmail({
+        source: contact.source as BrandSource,
         from: fromHeader(contact.source),
         to: contact.email,
         subject,
@@ -455,6 +476,7 @@ Deno.serve(async (_req) => {
       const subject = `Discover ${brandName} — from the Almash family`;
 
       const { id: resendId, error } = await sendEmail({
+        source: crossBrand,
         from: fromHeader(crossBrand),
         to: contact.email,
         subject,

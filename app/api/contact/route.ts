@@ -1,19 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   BrandSource,
   BRAND_FROM,
   BRAND_NAME,
+  BRAND_RESEND_KEY,
   REPLY_TO,
   fromHeader,
+  getResendClient,
 } from "@/lib/brand-email";
 
-console.log("[contact] module loaded, RESEND_API_KEY set:", !!process.env.RESEND_API_KEY);
+console.log("[contact] module loaded");
 console.log("[contact] SUPABASE_URL set:", !!process.env.NEXT_PUBLIC_SUPABASE_URL);
 console.log("[contact] SUPABASE_SERVICE_ROLE_KEY set:", !!process.env.SUPABASE_SERVICE_ROLE_KEY);
-
-const resend = new Resend(process.env.RESEND_API_KEY!);
 
 const VALID_SOURCES: BrandSource[] = [
   "cleanguys",
@@ -125,7 +124,7 @@ export async function POST(req: NextRequest) {
 
     console.log("[contact] contact inserted, id:", contact.id);
 
-    // 2. Send confirmation email via Resend
+    // 2. Send confirmation email via Resend (per-brand client)
     const fromEmail = BRAND_FROM[source];
     const brandName = BRAND_NAME[source];
     const subject = `Thanks for reaching out to ${brandName}!`;
@@ -137,7 +136,8 @@ export async function POST(req: NextRequest) {
     let emailError: string | undefined;
 
     try {
-      console.log("[contact] sending email via Resend to:", email);
+      console.log("[contact] sending email via Resend (%s) to:", BRAND_RESEND_KEY[source], email);
+      const resend = getResendClient(source);
       const { data: sendData, error: sendError } = await resend.emails.send({
         from: fromHeader(source),
         to: email,
