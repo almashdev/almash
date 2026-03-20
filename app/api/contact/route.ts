@@ -19,6 +19,37 @@ const VALID_SOURCES: BrandSource[] = [
   "zillions",
 ];
 
+const ALLOWED_ORIGINS = [
+  "https://cleanguys.ca",
+  "https://www.cleanguys.ca",
+  "https://almashauto.ca",
+  "https://www.almashauto.ca",
+  "https://adrunners.ca",
+  "https://www.adrunners.ca",
+  "https://buybackprogram.ca",
+  "https://www.buybackprogram.ca",
+  "https://zillions.ca",
+  "https://www.zillions.ca",
+];
+
+function corsHeaders(origin: string | null) {
+  const allowed =
+    origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+  };
+}
+
+export async function OPTIONS(req: NextRequest) {
+  const origin = req.headers.get("origin");
+  return new NextResponse(null, {
+    status: 204,
+    headers: corsHeaders(origin),
+  });
+}
+
 interface ContactPayload {
   name?: string;
   email: string;
@@ -29,12 +60,13 @@ interface ContactPayload {
 }
 
 export async function POST(req: NextRequest) {
+  const origin = req.headers.get("origin");
   let body: ContactPayload;
 
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers: corsHeaders(origin) });
   }
 
   const { name, email, phone, inquiry, source, form_data } = body;
@@ -42,12 +74,12 @@ export async function POST(req: NextRequest) {
   if (!email || !source) {
     return NextResponse.json(
       { error: "email and source are required" },
-      { status: 400 }
+      { status: 400, headers: corsHeaders(origin) }
     );
   }
 
   if (!VALID_SOURCES.includes(source)) {
-    return NextResponse.json({ error: "Invalid source" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid source" }, { status: 400, headers: corsHeaders(origin) });
   }
 
   // 1. Insert contact
@@ -69,7 +101,7 @@ export async function POST(req: NextRequest) {
     console.error("[contact] insert error:", insertError);
     return NextResponse.json(
       { error: "Failed to save contact" },
-      { status: 500 }
+      { status: 500, headers: corsHeaders(origin) }
     );
   }
 
@@ -120,7 +152,7 @@ export async function POST(req: NextRequest) {
     console.error("[contact] email send error:", emailError);
   }
 
-  return NextResponse.json({ success: true, id: contact.id }, { status: 201 });
+  return NextResponse.json({ success: true, id: contact.id }, { status: 201, headers: corsHeaders(origin) });
 }
 
 // ---------------------------------------------------------------------------
