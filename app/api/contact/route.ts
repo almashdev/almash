@@ -9,6 +9,7 @@ import {
   fromHeader,
   getResendClient,
 } from "@/lib/brand-email";
+import { confirmationEmailHtml } from "@/lib/email-templates";
 
 console.log("[contact] module loaded");
 console.log("[contact] SUPABASE_URL set:", !!process.env.NEXT_PUBLIC_SUPABASE_URL);
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
     const brandName = BRAND_NAME[source];
     const subject = `Thanks for reaching out to ${brandName}!`;
 
-    const html = confirmationEmailHtml({ name, brandName, inquiry });
+    const html = confirmationEmailHtml({ source, name, inquiry });
 
     let resendId: string | undefined;
     let emailSuccess = true;
@@ -185,35 +186,3 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Email templates (placeholder — replace with branded HTML)
-// ---------------------------------------------------------------------------
-
-function confirmationEmailHtml({
-  name,
-  brandName,
-  inquiry,
-}: {
-  name?: string;
-  brandName: string;
-  inquiry?: string;
-}) {
-  const greeting = name ? `Hi ${name},` : "Hi there,";
-  return `
-<!DOCTYPE html>
-<html>
-<body style="font-family: sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 24px;">
-  <h2>${brandName}</h2>
-  <p>${greeting}</p>
-  <p>Thanks for reaching out! We've received your inquiry and will get back to you shortly.</p>
-  ${inquiry ? `<blockquote style="border-left: 3px solid #ccc; padding-left: 16px; color: #555;">${inquiry}</blockquote>` : ""}
-  <p>In the meantime, feel free to reply to this email with any questions.</p>
-  <p>Best,<br/>The ${brandName} Team</p>
-  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-  <p style="font-size: 12px; color: #aaa;">
-    This is an automated confirmation. Reply to this email to reach our team at info@almash.ca.
-  </p>
-</body>
-</html>
-  `.trim();
-}
