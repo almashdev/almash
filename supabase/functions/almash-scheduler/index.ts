@@ -145,66 +145,205 @@ async function sendEmail(params: EmailParams): Promise<{ id?: string; error?: st
 }
 
 // ---------------------------------------------------------------------------
-// Email templates (placeholder — replace with branded HTML)
+// ---------------------------------------------------------------------------
+// Brand colours
 // ---------------------------------------------------------------------------
 
-function emailHtml(type: string, contact: Contact, brandName: string): string {
-  const greeting = contact.name ? `Hi ${contact.name},` : "Hi there,";
+const BRAND_COLOR: Record<BrandSource, string> = {
+  cleanguys:      "#2196F3",
+  almashauto:     "#C0392B",
+  adrunners:      "#FF6600",
+  buybackprogram: "#27AE60",
+  zillions:       "#7B2FBE",
+};
 
-  const templates: Record<string, string> = {
-    follow_up_quote: `
-      <p>${greeting}</p>
-      <p>We noticed you reached out recently but haven't received your quote yet. We'd love to help!</p>
-      <p>Reply to this email or give us a call and we'll get everything sorted for you.</p>
-      <p>Best,<br/>The ${brandName} Team</p>
-    `,
-    follow_up_1: `
-      <p>${greeting}</p>
-      <p>Just following up on your recent inquiry. We want to make sure you have everything you need.</p>
-      <p>If you have any questions or would like to move forward, simply reply to this email.</p>
-      <p>Best,<br/>The ${brandName} Team</p>
-    `,
-    follow_up_2: `
-      <p>${greeting}</p>
-      <p>We're checking in one more time — we'd hate to miss the chance to work with you.</p>
-      <p>Let us know if there's anything we can do to help or if your needs have changed.</p>
-      <p>Best,<br/>The ${brandName} Team</p>
-    `,
-    follow_up_3: `
-      <p>${greeting}</p>
-      <p>This is our final follow-up. We completely understand if the timing wasn't right.</p>
-      <p>Whenever you're ready, we're here. Feel free to reach out at any time.</p>
-      <p>Best,<br/>The ${brandName} Team</p>
-    `,
-    marketing: `
-      <p>${greeting}</p>
-      <p>We have some exciting updates from ${brandName} we think you'll love.</p>
-      <p>[PLACEHOLDER: Add seasonal offers, new services, or promotions here]</p>
-      <p>Reply to learn more or visit our website.</p>
-      <p>Best,<br/>The ${brandName} Team</p>
-    `,
-    cross_brand: `
-      <p>${greeting}</p>
-      <p>Did you know the Almash family includes ${brandName}?</p>
-      <p>[PLACEHOLDER: Brief intro to the brand + current offer]</p>
-      <p>We'd love to introduce you to what we do.</p>
-      <p>Best,<br/>The ${brandName} Team</p>
-    `,
-  };
+// ---------------------------------------------------------------------------
+// Email templates — branded per source
+// ---------------------------------------------------------------------------
 
-  const body = templates[type] ?? `<p>${greeting}</p><p>Thanks for being a valued customer.</p>`;
+type EmailType = "follow_up_quote" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "marketing";
 
-  return `
-<!DOCTYPE html>
+interface BrandTemplates {
+  follow_up_quote: (name: string) => string;
+  follow_up_1:     (name: string) => string;
+  follow_up_2:     (name: string) => string;
+  follow_up_3:     (name: string) => string;
+  marketing:       (name: string) => string;
+}
+
+const BRAND_TEMPLATES: Record<BrandSource, BrandTemplates> = {
+
+  cleanguys: {
+    follow_up_quote: (n) => `
+      <p>Hi${n},</p>
+      <p>We noticed you reached out for a window cleaning quote — we'd love to get those windows sparkling for you!</p>
+      <p>Just reply to this email with your address and we'll get a quote back to you quickly. Residential and commercial jobs welcome across the GTA.</p>
+      <p>— The Clean Guys Team</p>`,
+    follow_up_1: (n) => `
+      <p>Hi${n},</p>
+      <p>Following up on your recent inquiry with Clean Guys. We want to make sure you got everything you needed.</p>
+      <p>If you're still looking for a quote or want to book a cleaning, just reply here — we'll take it from there.</p>
+      <p>— The Clean Guys Team</p>`,
+    follow_up_2: (n) => `
+      <p>Hi${n},</p>
+      <p>We're checking in one more time. We'd hate to miss the chance to work with you!</p>
+      <p>If the timing wasn't right before, no problem — we're ready whenever you are. Reply or call us anytime.</p>
+      <p>— The Clean Guys Team</p>`,
+    follow_up_3: (n) => `
+      <p>Hi${n},</p>
+      <p>This is our last follow-up — we completely understand if now isn't the right time.</p>
+      <p>Whenever your windows need attention, we'll be here. Reach out anytime at cleanguys.ca.</p>
+      <p>— The Clean Guys Team</p>`,
+    marketing: (n) => `
+      <p>Hi${n},</p>
+      <p>Spring is the perfect time for a fresh start — including your windows.</p>
+      <p>Clean Guys is now booking residential and commercial window cleans across the GTA. Crystal-clear results, hassle-free booking, and a team you can trust.</p>
+      <p><strong>Reply to book your clean or get a free quote.</strong></p>
+      <p>— The Clean Guys Team</p>`,
+  },
+
+  almashauto: {
+    follow_up_quote: (n) => `
+      <p>Hi${n},</p>
+      <p>Thanks for reaching out to Almash Auto! We want to make sure you got the info you were looking for.</p>
+      <p>Whether you're buying, selling, or just exploring your options — reply to this email and we'll get back to you fast.</p>
+      <p>— The Almash Auto Team</p>`,
+    follow_up_1: (n) => `
+      <p>Hi${n},</p>
+      <p>Just checking in on your inquiry with Almash Auto. We're here to help and want to make sure you have everything you need.</p>
+      <p>Reply anytime — we typically respond same day.</p>
+      <p>— The Almash Auto Team</p>`,
+    follow_up_2: (n) => `
+      <p>Hi${n},</p>
+      <p>We don't want to miss the opportunity to work with you. If your situation or timeline has changed, just let us know and we'll work around it.</p>
+      <p>Reply here or reach us directly and we'll make it easy.</p>
+      <p>— The Almash Auto Team</p>`,
+    follow_up_3: (n) => `
+      <p>Hi${n},</p>
+      <p>This is our final follow-up. No pressure — whenever you're ready to move forward with a vehicle, we'd love to help.</p>
+      <p>You can always find us at almashauto.ca.</p>
+      <p>— The Almash Auto Team</p>`,
+    marketing: (n) => `
+      <p>Hi${n},</p>
+      <p>New inventory just landed at Almash Auto. Whether you're looking to upgrade, trade in, or find your first car, now's a great time to browse.</p>
+      <p><strong>Reply to this email or visit almashauto.ca to see what's available.</strong></p>
+      <p>— The Almash Auto Team</p>`,
+  },
+
+  adrunners: {
+    follow_up_quote: (n) => `
+      <p>Hi${n},</p>
+      <p>Thanks for reaching out to Ad Runners! We specialize in door hanger advertising — putting your message directly in the hands of your target neighbourhood.</p>
+      <p>We can distribute up to 5,000 door hangers per day per region. Reply with your target area and we'll put together a campaign plan for you.</p>
+      <p>— The Ad Runners Team</p>`,
+    follow_up_1: (n) => `
+      <p>Hi${n},</p>
+      <p>Following up on your Ad Runners inquiry. Local advertising works best when it's consistent — we'd love to help you get your campaign off the ground.</p>
+      <p>Reply here to discuss your target area, timeline, and budget. No obligation.</p>
+      <p>— The Ad Runners Team</p>`,
+    follow_up_2: (n) => `
+      <p>Hi${n},</p>
+      <p>Still thinking about your advertising campaign? We're here when you're ready.</p>
+      <p>Door hanger distribution is one of the most cost-effective ways to reach local customers — and we make the logistics simple. Just reply and we'll handle the rest.</p>
+      <p>— The Ad Runners Team</p>`,
+    follow_up_3: (n) => `
+      <p>Hi${n},</p>
+      <p>Last check-in from us. Whenever you're ready to run a local campaign, Ad Runners is here to help make it happen.</p>
+      <p>Visit adrunners.ca or reply anytime to get started.</p>
+      <p>— The Ad Runners Team</p>`,
+    marketing: (n) => `
+      <p>Hi${n},</p>
+      <p>Looking for a better way to reach local customers? Ad Runners delivers your message directly to residential doors — up to 5,000 per day, per region.</p>
+      <p>No algorithms. No ad spend wasted on the wrong audience. Just your flyer in the right hands.</p>
+      <p><strong>Reply to start planning your next campaign.</strong></p>
+      <p>— The Ad Runners Team</p>`,
+  },
+
+  buybackprogram: {
+    follow_up_quote: (n) => `
+      <p>Hi${n},</p>
+      <p>Thanks for reaching out to BuyBack Program! We'd love to get you an offer on your device.</p>
+      <p>Just reply with the make, model, and condition of your device and we'll send you a quote — quick and no obligation.</p>
+      <p>— The BuyBack Program Team</p>`,
+    follow_up_1: (n) => `
+      <p>Hi${n},</p>
+      <p>Following up on your BuyBack Program inquiry. If you're still looking to sell your device, we're ready to make you an offer.</p>
+      <p>Reply with your device details and we'll get back to you with a number.</p>
+      <p>— The BuyBack Program Team</p>`,
+    follow_up_2: (n) => `
+      <p>Hi${n},</p>
+      <p>Still have that device sitting around? We buy phones, tablets, laptops, and more — even if they're older models.</p>
+      <p>Reply anytime to get your offer. Takes less than a minute.</p>
+      <p>— The BuyBack Program Team</p>`,
+    follow_up_3: (n) => `
+      <p>Hi${n},</p>
+      <p>This is our last follow-up. If you decide to sell your device down the road, we'd love to make you an offer.</p>
+      <p>Find us at buybackprogram.ca whenever you're ready.</p>
+      <p>— The BuyBack Program Team</p>`,
+    marketing: (n) => `
+      <p>Hi${n},</p>
+      <p>We're actively buying devices right now — phones, tablets, laptops, and more. Get cash for your old tech in just a few steps.</p>
+      <p><strong>Reply with your device model to get a free, no-obligation offer today.</strong></p>
+      <p>— The BuyBack Program Team</p>`,
+  },
+
+  zillions: {
+    follow_up_quote: (n) => `
+      <p>Hi${n},</p>
+      <p>Thanks for your interest in Zillions! We offer prepaid gift cards with a built-in 5% bonus — pay $100, get $105 to spend across 77+ Canadian retailers.</p>
+      <p>Reply if you have any questions or want to get started. We're happy to help.</p>
+      <p>— The Zillions Team</p>`,
+    follow_up_1: (n) => `
+      <p>Hi${n},</p>
+      <p>Just following up on your Zillions inquiry. Whether it's for yourself, a gift, or stacking rewards — we'd love to help you get more value from your spending.</p>
+      <p>Reply anytime with questions.</p>
+      <p>— The Zillions Team</p>`,
+    follow_up_2: (n) => `
+      <p>Hi${n},</p>
+      <p>Still curious about Zillions? A quick reminder — every card comes with a 5% built-in bonus and access to 77+ top Canadian retailers.</p>
+      <p>Reply here and we'll point you in the right direction.</p>
+      <p>— The Zillions Team</p>`,
+    follow_up_3: (n) => `
+      <p>Hi${n},</p>
+      <p>Last note from us. Whenever you're ready to stretch your dollars further, Zillions is here.</p>
+      <p>Visit zillions.ca to browse cards and redemption options anytime.</p>
+      <p>— The Zillions Team</p>`,
+    marketing: (n) => `
+      <p>Hi${n},</p>
+      <p>A quick reminder that your Zillions card gives you <strong>5% more value</strong> on everything you buy — redeemable across 77+ Canadian retailers including grocery, pharmacy, and more.</p>
+      <p>It's one of the easiest ways to stretch your budget every month.</p>
+      <p><strong>Reply or visit zillions.ca to load up your card.</strong></p>
+      <p>— The Zillions Team</p>`,
+  },
+};
+
+function emailHtml(type: string, contact: Contact, _brandName: string): string {
+  const source   = contact.source as BrandSource;
+  const name     = contact.name ? ` ${contact.name}` : "";
+  const color    = BRAND_COLOR[source];
+  const label    = BRAND_NAME[source];
+  const tmpl     = BRAND_TEMPLATES[source];
+  const bodyFn   = tmpl[type as EmailType] ?? ((_n: string) =>
+    `<p>Hi${_n},</p><p>Thanks for being a valued customer of ${label}.</p>`
+  );
+  const body     = bodyFn(name);
+
+  return `<!DOCTYPE html>
 <html>
-<body style="font-family: sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 24px;">
-  <h2>${brandName}</h2>
-  ${body}
-  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-  <p style="font-size: 12px; color: #aaa;">
-    You're receiving this because you contacted one of the Almash family of brands.
-    Reply to unsubscribe or reach our team at ${REPLY_TO}.
-  </p>
+<body style="font-family:sans-serif;color:#333;max-width:600px;margin:0 auto;padding:0;">
+  <div style="background:${color};padding:20px 24px;">
+    <span style="color:#fff;font-size:20px;font-weight:700;letter-spacing:0.5px;">${label}</span>
+  </div>
+  <div style="padding:24px;">
+    ${body}
+  </div>
+  <div style="padding:0 24px 24px;">
+    <hr style="border:none;border-top:1px solid #eee;margin:0 0 16px;" />
+    <p style="font-size:12px;color:#aaa;margin:0;">
+      You're receiving this because you contacted one of the Almash family of brands.
+      Reply to unsubscribe or reach our team at ${REPLY_TO}.
+    </p>
+  </div>
 </body>
 </html>`.trim();
 }
