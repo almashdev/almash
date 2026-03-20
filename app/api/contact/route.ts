@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Resend } from "resend";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   BrandSource,
   BRAND_FROM,
   BRAND_NAME,
+  BRAND_RESEND_KEY,
   REPLY_TO,
   fromHeader,
+  getResendClient,
 } from "@/lib/brand-email";
+import { confirmationEmailHtml } from "@/lib/email-templates";
 
-console.log("[contact] module loaded, RESEND_API_KEY set:", !!process.env.RESEND_API_KEY);
+console.log("[contact] module loaded");
 console.log("[contact] SUPABASE_URL set:", !!process.env.NEXT_PUBLIC_SUPABASE_URL);
 console.log("[contact] SUPABASE_SERVICE_ROLE_KEY set:", !!process.env.SUPABASE_SERVICE_ROLE_KEY);
-
-const resend = new Resend(process.env.RESEND_API_KEY!);
 
 const VALID_SOURCES: BrandSource[] = [
   "cleanguys",
@@ -71,9 +71,9 @@ interface ContactPayload {
   form_data?: Record<string, unknown>;
 }
 
-/** Fetch template from DB; fall back to hardcoded HTML if not found */
+/** Fetch template from DB; fall back to branded HTML if not found */
 async function getEmailTemplate(
-  source: string,
+  source: BrandSource,
   emailType: string,
   vars: { name?: string; brandName: string; inquiry?: string }
 ): Promise<{ subject: string; html: string }> {
@@ -99,10 +99,10 @@ async function getEmailTemplate(
     return { subject, html };
   }
 
-  // Fallback
+  // Fallback to branded HTML from lib/email-templates
   return {
     subject: `Thanks for reaching out to ${vars.brandName}!`,
-    html: confirmationEmailHtml(vars),
+    html: confirmationEmailHtml({ source, name: vars.name, inquiry: vars.inquiry }),
   };
 }
 
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
 
     console.log("[contact] contact inserted, id:", contact.id);
 
-    // 2. Fetch template and send confirmation email
+    // 2. Send confirmation email via Resend (per-brand client)
     const brandName = BRAND_NAME[source];
     const fromEmail = BRAND_FROM[source];
 
@@ -171,7 +171,8 @@ export async function POST(req: NextRequest) {
     let emailError: string | undefined;
 
     try {
-      console.log("[contact] sending email via Resend to:", email);
+      console.log("[contact] sending email via Resend (%s) to:", BRAND_RESEND_KEY[source], email);
+      const resend = getResendClient(source);
       const { data: sendData, error: sendError } = await resend.emails.send({
         from: fromHeader(source),
         to: email,
@@ -217,37 +218,4 @@ export async function POST(req: NextRequest) {
       { status: 500, headers: corsHeaders(origin) }
     );
   }
-}
-
-// ---------------------------------------------------------------------------
-// Fallback email template (used when no DB template exists)
-// ---------------------------------------------------------------------------
-
-function confirmationEmailHtml({
-  name,
-  brandName,
-  inquiry,
-}: {
-  name?: string;
-  brandName: string;
-  inquiry?: string;
-}) {
-  const greeting = name ? `Hi ${name},` : "Hi there,";
-  return `
-<!DOCTYPE html>
-<html>
-<body style="font-family: sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 24px;">
-  <h2>${brandName}</h2>
-  <p>${greeting}</p>
-  <p>Thanks for reaching out! We've received your inquiry and will get back to you shortly.</p>
-  ${inquiry ? `<blockquote style="border-left: 3px solid #ccc; padding-left: 16px; color: #555;">${inquiry}</blockquote>` : ""}
-  <p>In the meantime, feel free to reply to this email with any questions.</p>
-  <p>Best,<br/>The ${brandName} Team</p>
-  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
-  <p style="font-size: 12px; color: #aaa;">
-    This is an automated confirmation. Reply to this email to reach our team at info@almash.ca.
-  </p>
-</body>
-</html>
-  `.trim();
 }
