@@ -442,7 +442,10 @@ Deno.serve(async (_req) => {
   }
 
   // -------------------------------------------------------------------------
-  // D. Cross-brand marketing (every 21 days)
+  // D. Cross-brand list enrollment (every 21 days)
+  //    Adds the contact to one new brand's contact list per cycle.
+  //    The new contact row starts at status='new' and flows through the
+  //    standard sequence (A → B) naturally from there.
   // -------------------------------------------------------------------------
   {
     const cutoff21 = new Date(
@@ -457,53 +460,55 @@ Deno.serve(async (_req) => {
 
     for (const contact of contacts ?? []) {
       const ownSource = contact.source as BrandSource;
-      // Pick next brand that isn't the contact's own source
+
+      // Pick the next brand in rotation that isn't their own
       let crossBrandIndex = (contact.cross_brand_index ?? 0) % BRAND_ORDER.length;
       let crossBrand = BRAND_ORDER[crossBrandIndex];
-
-      // Skip own brand
       let attempts = 0;
       while (crossBrand === ownSource && attempts < BRAND_ORDER.length) {
         crossBrandIndex = (crossBrandIndex + 1) % BRAND_ORDER.length;
         crossBrand = BRAND_ORDER[crossBrandIndex];
         attempts++;
       }
+      if (crossBrand === ownSource) continue;
 
-      if (crossBrand === ownSource) continue; // all brands are own brand (shouldn't happen)
+      // Skip if already on that brand's list
+      const { data: existing } = await supabase
+        .from("contacts")
+        .select("id")
+        .eq("email", contact.email)
+        .eq("source", crossBrand)
+        .maybeSingle();
 
-      const brandName = BRAND_NAME[crossBrand];
-      const fromEmail = BRAND_FROM[crossBrand];
-      const subject = `Discover ${brandName} — from the Almash family`;
-
-      const { id: resendId, error } = await sendEmail({
-        source: crossBrand,
-        from: fromHeader(crossBrand),
-        to: contact.email,
-        subject,
-        html: emailHtml("cross_brand", contact, brandName),
-      });
-
-      await logEmail(supabase, {
-        contactId: contact.id,
-        emailType: "cross_brand",
-        subject,
-        toEmail: contact.email,
-        fromEmail,
-        resendId,
-        success: !error,
-        error,
-      });
-
-      if (!error) {
+      if (existing) {
+        // Already enrolled — advance index and move on
         const nextIndex = (crossBrandIndex + 1) % BRAND_ORDER.length;
         await supabase
           .from("contacts")
-          .update({
-            last_cross_brand_at: now.toISOString(),
-            cross_brand_index: nextIndex,
-          })
+          .update({ cross_brand_index: nextIndex, last_cross_brand_at: now.toISOString() })
           .eq("id", contact.id);
-        results.push(`D: cross_brand (${crossBrand}) → ${contact.email}`);
+        results.push(`D: skip (already enrolled) ${crossBrand} → ${contact.email}`);
+        continue;
+      }
+
+      // Enroll: insert a fresh contact row for the new brand
+      const { error: insertError } = await supabase.from("contacts").insert({
+        name: contact.name,
+        email: contact.email,
+        phone: contact.phone,
+        source: crossBrand,
+        status: "new",
+      });
+
+      if (!insertError) {
+        const nextIndex = (crossBrandIndex + 1) % BRAND_ORDER.length;
+        await supabase
+          .from("contacts")
+          .update({ last_cross_brand_at: now.toISOString(), cross_brand_index: nextIndex })
+          .eq("id", contact.id);
+        results.push(`D: enrolled ${crossBrand} → ${contact.email}`);
+      } else {
+        results.push(`D: insert failed ${crossBrand} → ${contact.email}: ${insertError.message}`);
       }
     }
   }
