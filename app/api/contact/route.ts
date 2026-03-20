@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
-import { supabaseAdmin } from "@/lib/supabase";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import {
   BrandSource,
   BRAND_FROM,
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 1. Insert contact
-  const { data: contact, error: insertError } = await supabaseAdmin
+  const { data: contact, error: insertError } = await getSupabaseAdmin()
     .from("contacts")
     .insert({
       name,
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 3. Log the send
-  await supabaseAdmin.from("email_log").insert({
+  await getSupabaseAdmin().from("email_log").insert({
     contact_id: contact.id,
     email_type: "confirmation",
     subject,
