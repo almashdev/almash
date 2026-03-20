@@ -93,48 +93,57 @@ function fromHeader(source: BrandSource): string {
 }
 
 // ---------------------------------------------------------------------------
-// Resend helper
+// Template cache (per invocation)
 // ---------------------------------------------------------------------------
 
-interface EmailParams {
-  from: string;
-  to: string;
-  subject: string;
-  html: string;
-}
+const templateCache = new Map<string, { subject: string; html_body: string } | null>();
 
-async function sendEmail(params: EmailParams): Promise<{ id?: string; error?: string }> {
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: params.from,
-      to: params.to,
-      reply_to: REPLY_TO,
-      subject: params.subject,
-      html: params.html,
-    }),
-  });
+async function getTemplate(
+  supabase: ReturnType<typeof createClient>,
+  source: string,
+  emailType: string
+): Promise<{ subject: string; html_body: string } | null> {
+  const key = `${source}:${emailType}`;
+  if (templateCache.has(key)) return templateCache.get(key)!;
 
-  const body = await res.json();
-  if (!res.ok) {
-    return { error: body?.message ?? "Resend error" };
-  }
-  return { id: body.id };
+  const { data } = await supabase
+    .from("email_templates")
+    .select("subject, html_body")
+    .eq("source", source)
+    .eq("email_type", emailType)
+    .single();
+
+  templateCache.set(key, data ?? null);
+  return data ?? null;
 }
 
 // ---------------------------------------------------------------------------
-// Email templates (placeholder — replace with branded HTML)
+// Template rendering
 // ---------------------------------------------------------------------------
 
-function emailHtml(type: string, contact: Contact, brandName: string): string {
+function renderTemplate(
+  template: { subject: string; html_body: string },
+  contact: Contact,
+  brandName: string
+): { subject: string; html: string } {
+  const greeting = contact.name ? `Hi ${contact.name},` : "Hi there,";
+  const html = template.html_body
+    .replace(/\{\{name\}\}/g, greeting)
+    .replace(/\{\{brandName\}\}/g, brandName)
+    .replace(/\{\{inquiry_block\}\}/g, "");
+  const subject = template.subject.replace(/\{\{brandName\}\}/g, brandName);
+  return { subject, html };
+}
+
+// ---------------------------------------------------------------------------
+// Fallback email HTML (used when no template in DB)
+// ---------------------------------------------------------------------------
+
+function fallbackEmailHtml(type: string, contact: Contact, brandName: string): string {
   const greeting = contact.name ? `Hi ${contact.name},` : "Hi there,";
 
-  const templates: Record<string, string> = {
-    follow_up_quote: `
+  const bodies: Record<string, string> = {
+    follow_up_12h: `
       <p>${greeting}</p>
       <p>We noticed you reached out recently but haven't received your quote yet. We'd love to help!</p>
       <p>Reply to this email or give us a call and we'll get everything sorted for you.</p>
@@ -174,7 +183,7 @@ function emailHtml(type: string, contact: Contact, brandName: string): string {
     `,
   };
 
-  const body = templates[type] ?? `<p>${greeting}</p><p>Thanks for being a valued customer.</p>`;
+  const body = bodies[type] ?? `<p>${greeting}</p><p>Thanks for being a valued customer.</p>`;
 
   return `
 <!DOCTYPE html>
@@ -189,6 +198,62 @@ function emailHtml(type: string, contact: Contact, brandName: string): string {
   </p>
 </body>
 </html>`.trim();
+}
+
+// ---------------------------------------------------------------------------
+// Email helper — fetches DB template with fallback
+// ---------------------------------------------------------------------------
+
+async function buildEmail(
+  supabase: ReturnType<typeof createClient>,
+  emailType: string,
+  contact: Contact,
+  source: BrandSource,
+  brandName: string,
+  fallbackSubject: string
+): Promise<{ subject: string; html: string }> {
+  const template = await getTemplate(supabase, source, emailType);
+  if (template) {
+    return renderTemplate(template, contact, brandName);
+  }
+  return {
+    subject: fallbackSubject,
+    html: fallbackEmailHtml(emailType, contact, brandName),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Resend helper
+// ---------------------------------------------------------------------------
+
+interface EmailParams {
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+}
+
+async function sendEmail(params: EmailParams): Promise<{ id?: string; error?: string }> {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: params.from,
+      to: params.to,
+      reply_to: REPLY_TO,
+      subject: params.subject,
+      html: params.html,
+    }),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    return { error: body?.message ?? "Resend error" };
+  }
+  return { id: body.id };
 }
 
 // ---------------------------------------------------------------------------
@@ -259,18 +324,22 @@ Deno.serve(async (_req) => {
     for (const contact of contacts ?? []) {
       const brandName = BRAND_NAME[contact.source as BrandSource];
       const fromEmail = BRAND_FROM[contact.source as BrandSource];
-      const subject = `Following up on your inquiry — ${brandName}`;
+      const fallbackSubject = `Following up on your inquiry — ${brandName}`;
+
+      const { subject, html } = await buildEmail(
+        supabase, "follow_up_12h", contact, contact.source, brandName, fallbackSubject
+      );
 
       const { id: resendId, error } = await sendEmail({
         from: fromHeader(contact.source),
         to: contact.email,
         subject,
-        html: emailHtml("follow_up_quote", contact, brandName),
+        html,
       });
 
       await logEmail(supabase, {
         contactId: contact.id,
-        emailType: "follow_up_quote",
+        emailType: "follow_up_12h",
         subject,
         toEmail: contact.email,
         fromEmail,
@@ -284,7 +353,7 @@ Deno.serve(async (_req) => {
           .from("contacts")
           .update({ last_followup_at: now.toISOString(), status: "quoted" })
           .eq("id", contact.id);
-        results.push(`A: follow_up_quote → ${contact.email}`);
+        results.push(`A: follow_up_12h → ${contact.email}`);
       }
     }
   }
@@ -340,13 +409,17 @@ Deno.serve(async (_req) => {
     for (const contact of contacts ?? []) {
       const brandName = BRAND_NAME[contact.source as BrandSource];
       const fromEmail = BRAND_FROM[contact.source as BrandSource];
-      const subject = `${brandName} — ${step.subjectSuffix}`;
+      const fallbackSubject = `${brandName} — ${step.subjectSuffix}`;
+
+      const { subject, html } = await buildEmail(
+        supabase, step.emailType, contact, contact.source, brandName, fallbackSubject
+      );
 
       const { id: resendId, error } = await sendEmail({
         from: fromHeader(contact.source),
         to: contact.email,
         subject,
-        html: emailHtml(step.emailType, contact, brandName),
+        html,
       });
 
       await logEmail(supabase, {
@@ -390,13 +463,17 @@ Deno.serve(async (_req) => {
     for (const contact of contacts ?? []) {
       const brandName = BRAND_NAME[contact.source as BrandSource];
       const fromEmail = BRAND_FROM[contact.source as BrandSource];
-      const subject = `News & updates from ${brandName}`;
+      const fallbackSubject = `News & updates from ${brandName}`;
+
+      const { subject, html } = await buildEmail(
+        supabase, "marketing", contact, contact.source, brandName, fallbackSubject
+      );
 
       const { id: resendId, error } = await sendEmail({
         from: fromHeader(contact.source),
         to: contact.email,
         subject,
-        html: emailHtml("marketing", contact, brandName),
+        html,
       });
 
       await logEmail(supabase, {
@@ -452,13 +529,18 @@ Deno.serve(async (_req) => {
 
       const brandName = BRAND_NAME[crossBrand];
       const fromEmail = BRAND_FROM[crossBrand];
-      const subject = `Discover ${brandName} — from the Almash family`;
+      const fallbackSubject = `Discover ${brandName} — from the Almash family`;
+
+      // For cross_brand, use the cross brand's source for the template
+      const { subject, html } = await buildEmail(
+        supabase, "cross_brand", contact, crossBrand, brandName, fallbackSubject
+      );
 
       const { id: resendId, error } = await sendEmail({
         from: fromHeader(crossBrand),
         to: contact.email,
         subject,
-        html: emailHtml("cross_brand", contact, brandName),
+        html,
       });
 
       await logEmail(supabase, {
