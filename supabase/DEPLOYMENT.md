@@ -49,24 +49,32 @@ Then in **Supabase Dashboard → Edge Functions → almash-scheduler → Schedul
 
 In **Supabase Dashboard → Edge Functions → almash-scheduler → Secrets**, add:
 
-| Key                       | Value                          |
-|---------------------------|--------------------------------|
-| `SUPABASE_URL`            | https://paiooahgaalwhhdwocel.supabase.co |
-| `SUPABASE_SERVICE_ROLE_KEY` | (your service role key)      |
-| `RESEND_API_KEY`          | (your Resend API key)          |
+| Key                            | Value                                        |
+|--------------------------------|----------------------------------------------|
+| `SUPABASE_URL`                 | https://paiooahgaalwhhdwocel.supabase.co     |
+| `SUPABASE_SERVICE_ROLE_KEY`    | (your service role key)                      |
+| `RESEND_API_KEY_CLEANGUYS`     | (Resend API key for cleanguys.ca account)    |
+| `RESEND_API_KEY_ALMASHAUTO`    | (Resend API key for almashauto.ca account)   |
+| `RESEND_API_KEY_ADRUNNERS`     | (Resend API key for adrunners.ca account)    |
+| `RESEND_API_KEY_BUYBACKPROGRAM`| (Resend API key for buybackprogram.ca account) |
+| `RESEND_API_KEY_ZILLIONS`      | (Resend API key for zillions.ca account)     |
 
 Note: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` may already be injected automatically.
 
 ## 5. Vercel Environment Variables
 
-Add these to **all 5 brand sites** in Vercel (Settings → Environment Variables):
+Add these to the **almash.ca** project in Vercel (Settings → Environment Variables):
 
-| Variable                        | Value                                        |
-|---------------------------------|----------------------------------------------|
-| `NEXT_PUBLIC_SUPABASE_URL`      | `https://paiooahgaalwhhdwocel.supabase.co`  |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | (anon key from `.env.local`)                 |
-| `SUPABASE_SERVICE_ROLE_KEY`     | (service role key from `.env.local`)         |
-| `RESEND_API_KEY`                | (Resend API key from `.env.local`)           |
+| Variable                         | Value                                                    |
+|----------------------------------|----------------------------------------------------------|
+| `NEXT_PUBLIC_SUPABASE_URL`       | `https://paiooahgaalwhhdwocel.supabase.co`               |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | (anon key from `.env.local`)                             |
+| `SUPABASE_SERVICE_ROLE_KEY`      | (service role key from `.env.local`)                     |
+| `RESEND_API_KEY_CLEANGUYS`       | (Resend API key for cleanguys.ca account)                |
+| `RESEND_API_KEY_ALMASHAUTO`      | (Resend API key for almashauto.ca account)               |
+| `RESEND_API_KEY_ADRUNNERS`       | (Resend API key for adrunners.ca account)                |
+| `RESEND_API_KEY_BUYBACKPROGRAM`  | (Resend API key for buybackprogram.ca account)           |
+| `RESEND_API_KEY_ZILLIONS`        | (Resend API key for zillions.ca account)                 |
 
 ## 6. API Usage
 
@@ -97,3 +105,32 @@ Accepts form submissions from any of the 5 brand sites.
 - adrunners: `{ quantity, product_type, delivery_date }`
 - buybackprogram: `{ device_type, device_model, condition }`
 - zillions: `{ quantity, product_type, design_notes }`
+
+### POST /api/notify
+
+For transactional emails sent from brand apps (order confirmations, receipts, booking confirmations, device offers, etc.).
+
+```json
+{
+  "type": "order_confirmation",
+  "to": "customer@example.com",
+  "source": "zillions",
+  "data": {
+    "order_id": "ORD-1234",
+    "total": "$250.00",
+    "notes": "Rush delivery requested"
+  }
+}
+```
+
+**type** — email template to use. Supported: `order_confirmation` | `subscription_receipt` | `booking_confirmed` | `device_offer`
+
+**source** — brand sending the email, determines which Resend account and FROM address to use
+
+**data** — flexible JSONB with template-specific fields:
+- `order_confirmation`: `{ order_id, total, notes }`
+- `subscription_receipt`: `{ amount, period }`
+- `booking_confirmed`: `{ date, time, location }`
+- `device_offer`: `{ device_model, offer_amount, expires_at }`
+
+**Response:** `{ "success": true, "id": "resend-message-id" }` on success, `{ "error": "...", "detail": "..." }` on failure.
