@@ -7,7 +7,7 @@
  *   A. 12-hour follow-up for new contacts without a quote
  *   B. Follow-up sequence (3d / 7d / 14d)
  *   C. Bi-monthly marketing (every 60 days)
- *   D. Cross-brand marketing rotation (every 21 days)
+ *   D. Cross-brand list enrollment (every 21 days)
  *
  * Deploy:
  *   supabase functions deploy almash-scheduler
@@ -105,48 +105,7 @@ function fromHeader(source: BrandSource): string {
 }
 
 // ---------------------------------------------------------------------------
-// Resend helper
-// ---------------------------------------------------------------------------
-
-interface EmailParams {
-  source: BrandSource;
-  from: string;
-  to: string;
-  subject: string;
-  html: string;
-}
-
-async function sendEmail(params: EmailParams): Promise<{ id?: string; error?: string }> {
-  const apiKey = Deno.env.get(BRAND_RESEND_KEY[params.source]);
-  if (!apiKey) {
-    return { error: `Missing env var: ${BRAND_RESEND_KEY[params.source]}` };
-  }
-
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: params.from,
-      to: params.to,
-      reply_to: REPLY_TO,
-      subject: params.subject,
-      html: params.html,
-    }),
-  });
-
-  const body = await res.json();
-  if (!res.ok) {
-    return { error: body?.message ?? "Resend error" };
-  }
-  return { id: body.id };
-}
-
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// Brand colours
+// Brand colours / templates
 // ---------------------------------------------------------------------------
 
 const BRAND_COLOR: Record<BrandSource, string> = {
@@ -181,10 +140,6 @@ const BRAND_TAGLINE: Record<BrandSource, string> = {
   zillions:       "Custom merch production. Toronto-based. Ships across Canada.",
 };
 
-// ---------------------------------------------------------------------------
-// Email templates — branded per source
-// ---------------------------------------------------------------------------
-
 type EmailType = "follow_up_quote" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "marketing";
 
 interface BrandTemplates {
@@ -216,7 +171,7 @@ const BRAND_TEMPLATES: Record<BrandSource, BrandTemplates> = {
       <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Whenever your windows need attention, we'll be here. Reach out anytime at cleanguys.ca.</p>`,
     marketing: (n) => `
       <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Spring is the perfect time for a fresh start on your home. Clean Guys is now booking residential and commercial window cleans across the GTA. Crystal-clear results, hassle-free booking, and a team you can trust.</p>
+      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Spring is the perfect time for a fresh start on your home. Clean Guys is now booking residential and commercial window cleans across the GTA.</p>
       <p style="margin:0;font-size:15px;color:#444444;font-weight:600;">Reply to book your clean or get a free quote.</p>`,
   },
 
@@ -231,7 +186,7 @@ const BRAND_TEMPLATES: Record<BrandSource, BrandTemplates> = {
       <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply anytime. We typically respond the same day.</p>`,
     follow_up_2: (n) => `
       <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">We don't want to miss the opportunity to work with you. If your situation or timeline has changed, just let us know and we will work around it.</p>
+      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">We don't want to miss the opportunity to work with you. If your situation or timeline has changed, just let us know.</p>
       <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply here or reach us directly and we will make it easy.</p>`,
     follow_up_3: (n) => `
       <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
@@ -255,14 +210,14 @@ const BRAND_TEMPLATES: Record<BrandSource, BrandTemplates> = {
     follow_up_2: (n) => `
       <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
       <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Still thinking about your advertising campaign? We're here when you're ready.</p>
-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Door hanger distribution is one of the most cost-effective ways to reach local customers and we make the logistics simple. Just reply and we will handle the rest.</p>`,
+      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Door hanger distribution is one of the most cost-effective ways to reach local customers. Just reply and we will handle the rest.</p>`,
     follow_up_3: (n) => `
       <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
       <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Last check-in from us. Whenever you're ready to run a local campaign, AdRunners is here to help make it happen.</p>
       <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Visit adrunners.ca or reply anytime to get started.</p>`,
     marketing: (n) => `
       <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Looking for a better way to reach local customers? AdRunners delivers your message directly to residential doors, up to 5,000 per day per region. No algorithms, no wasted spend on the wrong audience. Just your flyer in the right hands.</p>
+      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Looking for a better way to reach local customers? AdRunners delivers your message directly to residential doors, up to 5,000 per day per region.</p>
       <p style="margin:0;font-size:15px;color:#444444;font-weight:600;">Reply to start planning your next campaign.</p>`,
   },
 
@@ -314,19 +269,19 @@ const BRAND_TEMPLATES: Record<BrandSource, BrandTemplates> = {
 };
 
 function emailHtml(type: string, contact: Contact, _brandName: string): string {
-  const source  = contact.source as BrandSource;
-  const name    = contact.name ? ` ${contact.name}` : "";
+  const source   = contact.source as BrandSource;
+  const name     = contact.name ? ` ${contact.name}` : "";
   const headerBg = BRAND_COLOR[source];
-  const accent  = BRAND_ACCENT[source];
-  const label   = BRAND_NAME[source];
-  const tagline = BRAND_TAGLINE[source];
-  const website = BRAND_WEBSITE[source];
-  const tmpl    = BRAND_TEMPLATES[source];
-  const bodyFn  = tmpl[type as EmailType] ?? ((_n: string) =>
+  const accent   = BRAND_ACCENT[source];
+  const label    = BRAND_NAME[source];
+  const tagline  = BRAND_TAGLINE[source];
+  const website  = BRAND_WEBSITE[source];
+  const tmpl     = BRAND_TEMPLATES[source];
+  const bodyFn   = tmpl[type as EmailType] ?? ((_n: string) =>
     `<p style="margin:0 0 16px;font-size:15px;color:#444444;">Hi${_n},</p><p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Thanks for being a valued customer of ${label}.</p>`
   );
-  const body    = bodyFn(name);
-  const year    = new Date().getFullYear();
+  const body  = bodyFn(name);
+  const year  = new Date().getFullYear();
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -366,6 +321,103 @@ function emailHtml(type: string, contact: Contact, _brandName: string): string {
   </table>
 </body>
 </html>`.trim();
+}
+
+// ---------------------------------------------------------------------------
+// Template cache (per invocation)
+// ---------------------------------------------------------------------------
+
+const templateCache = new Map<string, { subject: string; html_body: string } | null>();
+
+async function getTemplate(
+  supabase: ReturnType<typeof createClient>,
+  source: string,
+  emailType: string
+): Promise<{ subject: string; html_body: string } | null> {
+  const key = `${source}:${emailType}`;
+  if (templateCache.has(key)) return templateCache.get(key)!;
+
+  const { data } = await supabase
+    .from("email_templates")
+    .select("subject, html_body")
+    .eq("source", source)
+    .eq("email_type", emailType)
+    .single();
+
+  templateCache.set(key, data ?? null);
+  return data ?? null;
+}
+
+function renderTemplate(
+  template: { subject: string; html_body: string },
+  contact: Contact,
+  brandName: string
+): { subject: string; html: string } {
+  const greeting = contact.name ? `Hi ${contact.name},` : "Hi there,";
+  const html = template.html_body
+    .replace(/\{\{name\}\}/g, greeting)
+    .replace(/\{\{brandName\}\}/g, brandName)
+    .replace(/\{\{inquiry_block\}\}/g, "");
+  const subject = template.subject.replace(/\{\{brandName\}\}/g, brandName);
+  return { subject, html };
+}
+
+async function buildEmail(
+  supabase: ReturnType<typeof createClient>,
+  emailType: string,
+  contact: Contact,
+  source: BrandSource,
+  brandName: string,
+  fallbackSubject: string
+): Promise<{ subject: string; html: string }> {
+  const template = await getTemplate(supabase, source, emailType);
+  if (template) {
+    return renderTemplate(template, contact, brandName);
+  }
+  return {
+    subject: fallbackSubject,
+    html: emailHtml(emailType, contact, brandName),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Resend helper (per-brand API key)
+// ---------------------------------------------------------------------------
+
+interface EmailParams {
+  source: BrandSource;
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+}
+
+async function sendEmail(params: EmailParams): Promise<{ id?: string; error?: string }> {
+  const apiKey = Deno.env.get(BRAND_RESEND_KEY[params.source]);
+  if (!apiKey) {
+    return { error: `Missing env var: ${BRAND_RESEND_KEY[params.source]}` };
+  }
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: params.from,
+      to: params.to,
+      reply_to: REPLY_TO,
+      subject: params.subject,
+      html: params.html,
+    }),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    return { error: body?.message ?? "Resend error" };
+  }
+  return { id: body.id };
 }
 
 // ---------------------------------------------------------------------------
@@ -434,16 +486,21 @@ Deno.serve(async (_req) => {
       .is("quote_sent_at", null);
 
     for (const contact of contacts ?? []) {
-      const brandName = BRAND_NAME[contact.source as BrandSource];
-      const fromEmail = BRAND_FROM[contact.source as BrandSource];
-      const subject = `Following up on your inquiry with ${brandName}`;
+      const source = contact.source as BrandSource;
+      const brandName = BRAND_NAME[source];
+      const fromEmail = BRAND_FROM[source];
+      const fallbackSubject = `Following up on your inquiry — ${brandName}`;
+
+      const { subject, html } = await buildEmail(
+        supabase, "follow_up_quote", contact, source, brandName, fallbackSubject
+      );
 
       const { id: resendId, error } = await sendEmail({
-        source: contact.source as BrandSource,
-        from: fromHeader(contact.source),
+        source,
+        from: fromHeader(source),
         to: contact.email,
         subject,
-        html: emailHtml("follow_up_quote", contact, brandName),
+        html,
       });
 
       await logEmail(supabase, {
@@ -478,36 +535,13 @@ Deno.serve(async (_req) => {
     emailType: string;
     subjectSuffix: string;
   }[] = [
-    {
-      sinceField: "created_at",
-      days: 3,
-      fromStatus: "quoted",
-      toStatus: "follow_up_1",
-      emailType: "follow_up_1",
-      subjectSuffix: "Checking in",
-    },
-    {
-      sinceField: "created_at",
-      days: 7,
-      fromStatus: "follow_up_1",
-      toStatus: "follow_up_2",
-      emailType: "follow_up_2",
-      subjectSuffix: "Still here for you",
-    },
-    {
-      sinceField: "created_at",
-      days: 14,
-      fromStatus: "follow_up_2",
-      toStatus: "follow_up_3",
-      emailType: "follow_up_3",
-      subjectSuffix: "Final follow-up",
-    },
+    { sinceField: "created_at", days: 3,  fromStatus: "quoted",      toStatus: "follow_up_1", emailType: "follow_up_1", subjectSuffix: "Checking in" },
+    { sinceField: "created_at", days: 7,  fromStatus: "follow_up_1", toStatus: "follow_up_2", emailType: "follow_up_2", subjectSuffix: "Still here for you" },
+    { sinceField: "created_at", days: 14, fromStatus: "follow_up_2", toStatus: "follow_up_3", emailType: "follow_up_3", subjectSuffix: "Final follow-up" },
   ];
 
   for (const step of followUpSteps) {
-    const cutoff = new Date(
-      now.getTime() - step.days * 24 * 60 * 60 * 1000
-    ).toISOString();
+    const cutoff = new Date(now.getTime() - step.days * 24 * 60 * 60 * 1000).toISOString();
 
     const { data: contacts } = await supabase
       .from("contacts")
@@ -516,16 +550,21 @@ Deno.serve(async (_req) => {
       .lte("created_at", cutoff);
 
     for (const contact of contacts ?? []) {
-      const brandName = BRAND_NAME[contact.source as BrandSource];
-      const fromEmail = BRAND_FROM[contact.source as BrandSource];
-      const subject = `${brandName}: ${step.subjectSuffix}`;
+      const source = contact.source as BrandSource;
+      const brandName = BRAND_NAME[source];
+      const fromEmail = BRAND_FROM[source];
+      const fallbackSubject = `${brandName} — ${step.subjectSuffix}`;
+
+      const { subject, html } = await buildEmail(
+        supabase, step.emailType, contact, source, brandName, fallbackSubject
+      );
 
       const { id: resendId, error } = await sendEmail({
-        source: contact.source as BrandSource,
-        from: fromHeader(contact.source),
+        source,
+        from: fromHeader(source),
         to: contact.email,
         subject,
-        html: emailHtml(step.emailType, contact, brandName),
+        html,
       });
 
       await logEmail(supabase, {
@@ -542,10 +581,7 @@ Deno.serve(async (_req) => {
       if (!error) {
         await supabase
           .from("contacts")
-          .update({
-            last_followup_at: now.toISOString(),
-            status: step.toStatus,
-          })
+          .update({ last_followup_at: now.toISOString(), status: step.toStatus })
           .eq("id", contact.id);
         results.push(`B: ${step.emailType} → ${contact.email}`);
       }
@@ -556,9 +592,7 @@ Deno.serve(async (_req) => {
   // C. Bi-monthly marketing (every 60 days)
   // -------------------------------------------------------------------------
   {
-    const cutoff60 = new Date(
-      now.getTime() - 60 * 24 * 60 * 60 * 1000
-    ).toISOString();
+    const cutoff60 = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000).toISOString();
 
     const { data: contacts } = await supabase
       .from("contacts")
@@ -567,16 +601,21 @@ Deno.serve(async (_req) => {
       .or(`last_marketing_at.is.null,last_marketing_at.lte.${cutoff60}`);
 
     for (const contact of contacts ?? []) {
-      const brandName = BRAND_NAME[contact.source as BrandSource];
-      const fromEmail = BRAND_FROM[contact.source as BrandSource];
-      const subject = `News & updates from ${brandName}`;
+      const source = contact.source as BrandSource;
+      const brandName = BRAND_NAME[source];
+      const fromEmail = BRAND_FROM[source];
+      const fallbackSubject = `News & updates from ${brandName}`;
+
+      const { subject, html } = await buildEmail(
+        supabase, "marketing", contact, source, brandName, fallbackSubject
+      );
 
       const { id: resendId, error } = await sendEmail({
-        source: contact.source as BrandSource,
-        from: fromHeader(contact.source),
+        source,
+        from: fromHeader(source),
         to: contact.email,
         subject,
-        html: emailHtml("marketing", contact, brandName),
+        html,
       });
 
       await logEmail(supabase, {
@@ -607,9 +646,7 @@ Deno.serve(async (_req) => {
   //    standard sequence (A → B) naturally from there.
   // -------------------------------------------------------------------------
   {
-    const cutoff21 = new Date(
-      now.getTime() - 21 * 24 * 60 * 60 * 1000
-    ).toISOString();
+    const cutoff21 = new Date(now.getTime() - 21 * 24 * 60 * 60 * 1000).toISOString();
 
     const { data: contacts } = await supabase
       .from("contacts")

@@ -71,6 +71,41 @@ interface ContactPayload {
   form_data?: Record<string, unknown>;
 }
 
+/** Fetch template from DB; fall back to branded HTML if not found */
+async function getEmailTemplate(
+  source: BrandSource,
+  emailType: string,
+  vars: { name?: string; brandName: string; inquiry?: string }
+): Promise<{ subject: string; html: string }> {
+  const db = getSupabaseAdmin();
+  const { data } = await db
+    .from("email_templates")
+    .select("subject, html_body")
+    .eq("source", source)
+    .eq("email_type", emailType)
+    .single();
+
+  if (data) {
+    const { name, brandName, inquiry } = vars;
+    const greeting = name ? `Hi ${name},` : "Hi there,";
+    const inquiryBlock = inquiry
+      ? `<blockquote style="border-left:3px solid #ccc;padding-left:16px;color:#555;">${inquiry}</blockquote>`
+      : "";
+    const html = data.html_body
+      .replace(/\{\{name\}\}/g, greeting)
+      .replace(/\{\{brandName\}\}/g, brandName)
+      .replace(/\{\{inquiry_block\}\}/g, inquiryBlock);
+    const subject = data.subject.replace(/\{\{brandName\}\}/g, brandName);
+    return { subject, html };
+  }
+
+  // Fallback to branded HTML from lib/email-templates
+  return {
+    subject: `Thanks for reaching out to ${vars.brandName}!`,
+    html: confirmationEmailHtml({ source, name: vars.name, inquiry: vars.inquiry }),
+  };
+}
+
 export async function POST(req: NextRequest) {
   const origin = req.headers.get("origin");
   console.log("[contact] POST received from origin:", origin, "method:", req.method);
@@ -126,11 +161,10 @@ export async function POST(req: NextRequest) {
     console.log("[contact] contact inserted, id:", contact.id);
 
     // 2. Send confirmation email via Resend (per-brand client)
-    const fromEmail = BRAND_FROM[source];
     const brandName = BRAND_NAME[source];
-    const subject = `Thanks for reaching out to ${brandName}!`;
+    const fromEmail = BRAND_FROM[source];
 
-    const html = confirmationEmailHtml({ source, name, inquiry });
+    const { subject, html } = await getEmailTemplate(source, "confirmation", { name, brandName, inquiry });
 
     let resendId: string | undefined;
     let emailSuccess = true;
@@ -185,4 +219,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-
