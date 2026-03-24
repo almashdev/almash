@@ -18,6 +18,8 @@ const NAV = [
   { href: "/admin/leads", label: "Leads", icon: "🎯" },
   { href: "/admin/fulfillment", label: "Fulfillment", icon: "📦" },
   { href: "/admin/goals", label: "Goals", icon: "🏆" },
+  { href: "/admin/calendar", label: "Calendar", icon: "📅" },
+  { href: "/admin/financial", label: "Financials", icon: "💰" },
   { href: "/admin/emails", label: "Email Log", icon: "✉️" },
   { href: "/admin/templates", label: "Templates", icon: "📝" },
   { href: "/admin/blogs", label: "Blogs", icon: "📰" },
