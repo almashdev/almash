@@ -15,10 +15,13 @@ const BRANDS = [
 const NAV = [
   { href: "/admin", label: "Overview", icon: "▦", exact: true },
   { href: "/admin/contacts", label: "Contacts", icon: "👥" },
+  { href: "/admin/leads", label: "Leads", icon: "🎯" },
+  { href: "/admin/fulfillment", label: "Fulfillment", icon: "📦" },
+  { href: "/admin/goals", label: "Goals", icon: "🏆" },
   { href: "/admin/emails", label: "Email Log", icon: "✉️" },
   { href: "/admin/templates", label: "Templates", icon: "📝" },
   { href: "/admin/blogs", label: "Blogs", icon: "📰" },
-  { href: "/admin/fulfillment", label: "Fulfillment", icon: "📦" },
+  { href: "/admin/tools", label: "Tools", icon: "🔧" },
   { href: "/admin/dashboards", label: "Dashboards", icon: "↗" },
 ];
 

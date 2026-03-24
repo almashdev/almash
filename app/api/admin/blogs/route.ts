@@ -1,13 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 
 export async function GET(req: NextRequest) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+
   const db = getSupabaseAdmin();
   const source = req.nextUrl.searchParams.get("source") ?? "";
 
   let query = db
     .from("blog_posts")
-    .select("id, source, title, slug, excerpt, post_url, is_published, published_at, created_at, updated_at")
+    .select(
+      "id, source, title, slug, excerpt, post_url, meta_description, og_image, featured_image_url, is_published, published_at, created_at, updated_at"
+    )
     .order("created_at", { ascending: false });
 
   if (source) query = query.eq("source", source);
@@ -19,10 +24,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+
   const db = getSupabaseAdmin();
   const body = await req.json();
 
-  const { source, title, slug, content_html, excerpt, post_url, is_published } = body;
+  const { source, title, slug, content_html, excerpt, post_url, meta_description, og_image, featured_image_url, is_published } = body;
   if (!source || !title || !slug) {
     return NextResponse.json({ error: "source, title, slug required" }, { status: 400 });
   }
@@ -36,6 +43,9 @@ export async function POST(req: NextRequest) {
       content_html: content_html ?? "",
       excerpt: excerpt ?? null,
       post_url: post_url ?? null,
+      meta_description: meta_description ?? null,
+      og_image: og_image ?? null,
+      featured_image_url: featured_image_url ?? null,
       is_published: is_published ?? false,
       published_at: is_published ? new Date().toISOString() : null,
     })

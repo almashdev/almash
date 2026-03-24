@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
   const db = getSupabaseAdmin();
   const { data, error } = await db
     .from("email_templates")
@@ -17,6 +19,7 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
   const { source, email_type, subject, html_body } = await req.json();
 
   if (!source || !email_type || !subject || !html_body) {
