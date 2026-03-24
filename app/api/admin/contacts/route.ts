@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 
 export async function GET(req: NextRequest) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
   const { searchParams } = req.nextUrl;
   const source = searchParams.get("source");
   const status = searchParams.get("status");
@@ -41,6 +43,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
   const body = await req.json();
   const { name, email, phone, inquiry, source, status, form_data, notes } = body;
 

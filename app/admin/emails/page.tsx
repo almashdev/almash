@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 const BRAND_LABELS: Record<string, string> = {
@@ -35,8 +36,10 @@ function EmailsContent() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
 
+  const searchParams = useSearchParams();
+
   const [filters, setFilters] = useState({
-    source: "",
+    source: searchParams.get("brand") ?? "",
     emailType: "",
     success: "",
     dateFrom: "",
