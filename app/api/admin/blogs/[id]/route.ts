@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+
   const { id } = await params;
   const db = getSupabaseAdmin();
 
@@ -16,11 +19,17 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+
   const { id } = await params;
   const db = getSupabaseAdmin();
   const body = await req.json();
 
-  const allowed = ["title", "slug", "content_html", "excerpt", "post_url", "is_published", "published_at"];
+  const allowed = [
+    "title", "slug", "content_html", "excerpt", "post_url",
+    "meta_description", "og_image", "featured_image_url",
+    "is_published", "published_at",
+  ];
   const updates: Record<string, unknown> = {};
   for (const key of allowed) {
     if (key in body) updates[key] = body[key];
@@ -41,7 +50,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   return NextResponse.json({ post: data });
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+
   const { id } = await params;
   const db = getSupabaseAdmin();
 
