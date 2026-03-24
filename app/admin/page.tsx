@@ -31,28 +31,43 @@ const STATUS_COLORS: Record<string, string> = {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminOverviewPage() {
+export default async function AdminOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ brand?: string }>;
+}) {
+  const { brand } = await searchParams;
   const db = getSupabaseAdmin();
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
+  let contactsQuery = db.from("contacts").select("source, status");
+  if (brand) contactsQuery = contactsQuery.eq("source", brand);
+
+  let emailsTodayQuery = db
+    .from("email_log")
+    .select("id", { count: "exact", head: true })
+    .gte("sent_at", today.toISOString());
+
+  let emailsWeekQuery = db
+    .from("email_log")
+    .select("id", { count: "exact", head: true })
+    .gte("sent_at", weekAgo.toISOString());
+
+  let recentQuery = db
+    .from("contacts")
+    .select("id, created_at, name, email, source, status")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (brand) recentQuery = recentQuery.eq("source", brand);
+
   const [contactsRes, emailsTodayRes, emailsWeekRes, recentRes] = await Promise.all([
-    db.from("contacts").select("source, status"),
-    db
-      .from("email_log")
-      .select("id", { count: "exact", head: true })
-      .gte("sent_at", today.toISOString()),
-    db
-      .from("email_log")
-      .select("id", { count: "exact", head: true })
-      .gte("sent_at", weekAgo.toISOString()),
-    db
-      .from("contacts")
-      .select("id, created_at, name, email, source, status")
-      .order("created_at", { ascending: false })
-      .limit(20),
+    contactsQuery,
+    emailsTodayQuery,
+    emailsWeekQuery,
+    recentQuery,
   ]);
 
   const contacts = contactsRes.data ?? [];
@@ -65,11 +80,15 @@ export default async function AdminOverviewPage() {
     perStatus[c.status] = (perStatus[c.status] ?? 0) + 1;
   }
 
+  const brandSuffix = brand ? `?brand=${brand}` : "";
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-semibold text-white">Overview</h1>
-        <p className="text-zinc-400 text-sm mt-0.5">All brands at a glance</p>
+        <p className="text-zinc-400 text-sm mt-0.5">
+          {brand ? `${BRAND_LABELS[brand] ?? brand}` : "All brands"}
+        </p>
       </div>
 
       {/* Stats row */}
@@ -120,12 +139,14 @@ export default async function AdminOverviewPage() {
           {recent.map((c) => (
             <Link
               key={c.id}
-              href={`/admin/contacts/${c.id}`}
+              href={`/admin/contacts/${c.id}${brandSuffix}`}
               className="flex items-center justify-between py-2.5 hover:bg-zinc-800/40 -mx-2 px-2 rounded transition-colors"
             >
               <div className="min-w-0">
                 <p className="text-sm text-white truncate">{c.name ?? c.email}</p>
-                <p className="text-xs text-zinc-500">{BRAND_LABELS[c.source]} · {new Date(c.created_at).toLocaleDateString()}</p>
+                <p className="text-xs text-zinc-500">
+                  {BRAND_LABELS[c.source]} · {new Date(c.created_at).toLocaleDateString()}
+                </p>
               </div>
               <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ml-2 ${STATUS_COLORS[c.status]}`}>
                 {STATUS_LABELS[c.status]}

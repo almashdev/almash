@@ -49,7 +49,7 @@ function ContactsContent() {
   const [page, setPage] = useState(1);
 
   const [filters, setFilters] = useState({
-    source: searchParams.get("source") ?? "",
+    source: searchParams.get("source") ?? searchParams.get("brand") ?? "",
     status: searchParams.get("status") ?? "",
     search: "",
     dateFrom: "",
