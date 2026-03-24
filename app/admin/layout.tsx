@@ -1,8 +1,8 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, Suspense } from "react";
 
 const BRANDS = [
   { key: "cleanguys", label: "Clean Guys" },
@@ -13,16 +13,38 @@ const BRANDS = [
 ];
 
 const NAV = [
-  { href: "/admin", label: "Overview", icon: "⬛" },
+  { href: "/admin", label: "Overview", icon: "▦", exact: true },
   { href: "/admin/contacts", label: "Contacts", icon: "👥" },
+  { href: "/admin/leads", label: "Leads", icon: "🎯" },
+  { href: "/admin/fulfillment", label: "Fulfillment", icon: "📦" },
+  { href: "/admin/goals", label: "Goals", icon: "🏆" },
   { href: "/admin/emails", label: "Email Log", icon: "✉️" },
   { href: "/admin/templates", label: "Templates", icon: "📝" },
+  { href: "/admin/blogs", label: "Blogs", icon: "📰" },
+  { href: "/admin/tools", label: "Tools", icon: "🔧" },
+  { href: "/admin/dashboards", label: "Dashboards", icon: "↗" },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+function SidebarContent({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const brand = searchParams.get("brand") ?? "";
+
+  function withBrand(href: string) {
+    if (!brand) return href;
+    return `${href}?brand=${brand}`;
+  }
+
+  function handleBrandClick(key: string) {
+    const newBrand = brand === key ? "" : key;
+    const params = new URLSearchParams();
+    if (newBrand) params.set("brand", newBrand);
+    const query = params.toString();
+    router.push(`${pathname}${query ? "?" + query : ""}`);
+    onClose();
+  }
 
   async function handleLogout() {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -30,26 +52,58 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.refresh();
   }
 
-  const sidebar = (
-    <aside className="w-56 bg-zinc-900 border-r border-zinc-800 flex flex-col h-full">
+  return (
+    <>
       {/* Logo */}
       <div className="px-5 py-5 border-b border-zinc-800">
         <p className="text-zinc-400 text-xs uppercase tracking-widest mb-0.5">Almash</p>
         <p className="text-white font-semibold">CRM Dashboard</p>
       </div>
 
+      {/* Brand filter — above nav */}
+      <div className="p-3 border-b border-zinc-800">
+        <p className="text-zinc-600 text-xs uppercase tracking-wider px-2 mb-2">Brand</p>
+        <div className="space-y-0.5">
+          {BRANDS.map((b) => (
+            <button
+              key={b.key}
+              onClick={() => handleBrandClick(b.key)}
+              className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors text-left ${
+                brand === b.key
+                  ? "bg-zinc-700 text-white"
+                  : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/60"
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full inline-block flex-shrink-0 ${
+                  brand === b.key ? "bg-white" : "bg-zinc-600"
+                }`}
+              />
+              {b.label}
+            </button>
+          ))}
+          {brand && (
+            <button
+              onClick={() => handleBrandClick(brand)}
+              className="w-full text-left px-3 py-1 text-xs text-zinc-600 hover:text-zinc-400 transition-colors"
+            >
+              Show all
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Nav */}
       <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
         {NAV.map((item) => {
-          const active =
-            item.href === "/admin"
-              ? pathname === "/admin"
-              : pathname.startsWith(item.href);
+          const active = item.exact
+            ? pathname === item.href
+            : pathname.startsWith(item.href);
           return (
             <Link
               key={item.href}
-              href={item.href}
-              onClick={() => setSidebarOpen(false)}
+              href={withBrand(item.href)}
+              onClick={onClose}
               className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
                 active
                   ? "bg-zinc-800 text-white"
@@ -61,25 +115,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </Link>
           );
         })}
-
-        {/* Brands */}
-        <div className="pt-4 pb-1">
-          <p className="text-zinc-600 text-xs uppercase tracking-wider px-3 mb-1">Brands</p>
-          {BRANDS.map((b) => (
-            <Link
-              key={b.key}
-              href={`/admin/contacts?source=${b.key}`}
-              onClick={() => setSidebarOpen(false)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/60 transition-colors"
-            >
-              <span className="w-2 h-2 rounded-full bg-zinc-600 inline-block" />
-              {b.label}
-            </Link>
-          ))}
-        </div>
       </nav>
 
-      {/* Logout */}
+      {/* Sign out */}
       <div className="p-3 border-t border-zinc-800">
         <button
           onClick={handleLogout}
@@ -88,6 +126,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           Sign out
         </button>
       </div>
+    </>
+  );
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const sidebar = (
+    <aside className="w-56 bg-zinc-900 border-r border-zinc-800 flex flex-col h-full">
+      <Suspense fallback={null}>
+        <SidebarContent onClose={() => setSidebarOpen(false)} />
+      </Suspense>
     </aside>
   );
 
