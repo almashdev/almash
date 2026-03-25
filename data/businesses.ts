@@ -14,7 +14,6 @@ export const businesses = [
     shortDescription: "Custom merch: screen printing, embroidery, print-on-demand, and à la carte orders.",
     url: "https://zillions.ca",
     icon: "shirt",
-    noEmbed: true,
   },
   {
     slug: "almash-auto",
