@@ -1,51 +1,16 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
-
-type Status = "loading" | "success" | "error";
 
 function ConfirmContent() {
   const searchParams = useSearchParams();
-  const [status, setStatus] = useState<Status>("loading");
-
-  useEffect(() => {
-    const token_hash = searchParams.get("token_hash");
-    const type = searchParams.get("type") as "email" | "recovery" | "invite" | "email_change" | null;
-
-    if (!token_hash || !type) {
-      setStatus("error");
-      return;
-    }
-
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
-
-    supabase.auth
-      .verifyOtp({ token_hash, type })
-      .then(({ error }) => {
-        setStatus(error ? "error" : "success");
-      });
-  }, [searchParams]);
+  const confirmed = searchParams.get("confirmed") === "true";
+  const error = searchParams.get("error") === "true";
 
   return (
     <>
-      {status === "loading" && (
-        <div className="flex flex-col items-center gap-4">
-          <div
-            className="w-8 h-8 rounded-full border-2 border-t-transparent animate-spin"
-            style={{ borderColor: "#cc0000", borderTopColor: "transparent" }}
-          />
-          <p style={{ color: "#ffffff99" }} className="text-sm">
-            Verifying your email…
-          </p>
-        </div>
-      )}
-
-      {status === "success" && (
+      {confirmed && (
         <div className="flex flex-col items-center gap-4">
           <div
             className="flex items-center justify-center w-14 h-14 rounded-full"
@@ -75,7 +40,7 @@ function ConfirmContent() {
         </div>
       )}
 
-      {status === "error" && (
+      {error && (
         <div className="flex flex-col items-center gap-4">
           <div
             className="flex items-center justify-center w-14 h-14 rounded-full"
@@ -126,19 +91,7 @@ export default function ConfirmPage() {
           Almash
         </span>
 
-        <Suspense
-          fallback={
-            <div className="flex flex-col items-center gap-4">
-              <div
-                className="w-8 h-8 rounded-full border-2 border-t-transparent animate-spin"
-                style={{ borderColor: "#cc0000", borderTopColor: "transparent" }}
-              />
-              <p style={{ color: "#ffffff99" }} className="text-sm">
-                Verifying your email…
-              </p>
-            </div>
-          }
-        >
+        <Suspense fallback={null}>
           <ConfirmContent />
         </Suspense>
       </div>
