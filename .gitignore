@@ -17,4 +17,4 @@ node_modules/
 .DS_Store
 
 # Supabase CLI
-supabase/.temp/
+supabase/.temp/tsconfig.tsbuildinfo
