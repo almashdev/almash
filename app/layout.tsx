@@ -20,15 +20,37 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Almash: Building Practical Businesses',
+  title: {
+    default: 'Almash: Building Practical Businesses',
+    template: '%s | Almash',
+  },
   description: 'Almash is a portfolio of companies built around real demand, scalable systems, and long-term brand value. Services, commerce, and technology. Toronto, Canada.',
-  generator: 'v0.app',
-  keywords: ['Almash', 'portfolio', 'holding company', 'Toronto', 'business', 'services', 'technology'],
+  keywords: ['Almash', 'portfolio', 'holding company', 'Toronto', 'business', 'services', 'technology', 'merch', 'window cleaning', 'car rental', 'door hanger advertising'],
   authors: [{ name: 'Almash' }],
+  metadataBase: new URL('https://almash.ca'),
+  alternates: {
+    canonical: '/',
+  },
   openGraph: {
     title: 'Almash: Building Practical Businesses',
-    description: 'A portfolio of companies built around real demand, scalable systems, and long-term brand value.',
+    description: 'A portfolio of companies built around real demand, scalable systems, and long-term brand value. Toronto, Canada.',
     type: 'website',
+    url: 'https://almash.ca',
+    siteName: 'Almash',
+    locale: 'en_CA',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Almash: Building Practical Businesses',
+    description: 'A portfolio of companies built around real demand, scalable systems, and long-term brand value. Toronto, Canada.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
   },
 }
 

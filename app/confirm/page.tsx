@@ -1,91 +1,100 @@
-import type { Metadata } from "next";
+"use client";
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 
-export default function ConfirmPage({
-  searchParams,
-}: {
-  searchParams: { confirmed?: string; error?: string };
-}) {
-  const success = searchParams.confirmed === "true";
-  const error = searchParams.error === "true";
+function ConfirmContent() {
+  const searchParams = useSearchParams();
+  const confirmed = searchParams.get("confirmed") === "true";
+  const error = searchParams.get("error") === "true";
 
   return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="robots" content="noindex, nofollow" />
-        <title>{success ? "Email Confirmed" : "Confirmation"}</title>
-      </head>
-      <body
-        style={{
-          margin: 0,
-          padding: 0,
-          background: "#f5f5f5",
-          fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-        }}
-      >
-        <div
+    <>
+      {confirmed && (
+        <div className="flex flex-col items-center gap-4">
+          <div
+            className="flex items-center justify-center w-14 h-14 rounded-full"
+            style={{ background: "#cc000022" }}
+          >
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#cc0000"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-lg font-semibold" style={{ color: "#ffffff" }}>
+              Email confirmed
+            </p>
+            <p className="text-sm leading-relaxed" style={{ color: "#ffffff99" }}>
+              Your email is confirmed. You can close this tab and return to the app you signed up from.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="flex flex-col items-center gap-4">
+          <div
+            className="flex items-center justify-center w-14 h-14 rounded-full"
+            style={{ background: "#cc000022" }}
+          >
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#cc0000"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="text-lg font-semibold" style={{ color: "#ffffff" }}>
+              Link expired
+            </p>
+            <p className="text-sm leading-relaxed" style={{ color: "#ffffff99" }}>
+              This confirmation link has expired or already been used. Please return to the app and request a new one.
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function ConfirmPage() {
+  return (
+    <main
+      style={{ background: "#0a0a0a", minHeight: "100vh" }}
+      className="flex flex-col items-center justify-center px-6"
+    >
+      <div className="flex flex-col items-center gap-10 w-full max-w-sm text-center">
+        <span
+          className="text-4xl"
           style={{
-            background: "#ffffff",
-            borderRadius: "12px",
-            padding: "48px 40px",
-            maxWidth: "440px",
-            width: "100%",
-            margin: "24px",
-            textAlign: "center",
-            boxShadow: "0 2px 16px rgba(0,0,0,0.08)",
+            fontFamily: "var(--font-pacifico), Pacifico, cursive",
+            color: "#cc0000",
           }}
         >
-          {success ? (
-            <>
-              <div style={{ fontSize: "40px", marginBottom: "20px" }}>✓</div>
-              <p
-                style={{
-                  margin: "0 0 12px",
-                  fontSize: "22px",
-                  fontWeight: 700,
-                  color: "#111111",
-                }}
-              >
-                Email confirmed!
-              </p>
-              <p style={{ margin: 0, fontSize: "15px", color: "#666666", lineHeight: 1.6 }}>
-                You can now log in to your account.
-              </p>
-            </>
-          ) : error ? (
-            <>
-              <div style={{ fontSize: "40px", marginBottom: "20px" }}>✕</div>
-              <p
-                style={{
-                  margin: "0 0 12px",
-                  fontSize: "22px",
-                  fontWeight: 700,
-                  color: "#111111",
-                }}
-              >
-                Something went wrong.
-              </p>
-              <p style={{ margin: 0, fontSize: "15px", color: "#666666", lineHeight: 1.6 }}>
-                Your confirmation link may have expired. Please try again or contact support.
-              </p>
-            </>
-          ) : (
-            <p style={{ margin: 0, fontSize: "15px", color: "#666666" }}>
-              Verifying your email…
-            </p>
-          )}
-        </div>
-      </body>
-    </html>
+          Almash
+        </span>
+
+        <Suspense fallback={null}>
+          <ConfirmContent />
+        </Suspense>
+      </div>
+    </main>
   );
 }
