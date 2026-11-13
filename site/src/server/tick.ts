@@ -1,0 +1,50 @@
+import 'server-only';
+import { tick, type Job, type TickResult } from '@kit/platform/tick.ts';
+import { TEMPLATES } from '@/emails/templates';
+import { syncCareers } from './careers';
+import { call } from './db';
+import { render, sendDue } from './email';
+import { env } from './env';
+
+// The minute tick (kit/platform): the jobs with their cadence, run by the server's own timer (src/instrumentation.ts)
+// or by POST /api/tick from the host scheduler. Each run is recorded; three failures in a row raise an alert.
+interface Changed { code: string; title: string; detail: string | null; url: string | null; cleared: boolean }
+
+async function watchdog(): Promise<void> {
+  const w = await call<{ changed: Changed[]; staff: string[] }>('watchdog');
+  for (const a of w.changed) {
+    const url = `${env.origin()}${a.url ?? '/staff'}`;
+    const def = a.cleared ? TEMPLATES.staff_site_recovered({ title: a.title, url })
+      : a.code.startsWith('job_') ? TEMPLATES.staff_job_failed({ job: a.code.slice(4), error: a.detail ?? '', url }) : TEMPLATES.staff_site_alert({ title: a.title, detail: a.detail, url });
+    const mail = await render(def, 'staff');
+    const template = a.cleared ? 'staff_site_recovered' : a.code.startsWith('job_') ? 'staff_job_failed' : 'staff_site_alert';
+    for (const to of w.staff) await call('outbox_queue', { to, subject: mail.subject, html: mail.html, text: mail.text, template, category: 'staff' });
+  }
+}
+
+const JOBS: readonly Job[] = [
+  { name: 'careers', every: 5, run: () => syncCareers() },
+  { name: 'watchdog', every: 5, run: () => watchdog() },
+  { name: 'outbox', every: 1, run: () => sendDue() },
+  { name: 'housekeeping', every: 60, run: () => call('housekeeping') }
+];
+
+const g = globalThis as unknown as { __siteTick?: { started: boolean; running: boolean } };
+export async function runTick(now = new Date(), all = false): Promise<TickResult[]> {
+  const s = (g.__siteTick ??= { started: false, running: false });
+  if (s.running) return [];
+  s.running = true;
+  try {
+    const results = await tick(all ? JOBS.map((j) => ({ ...j, every: 1 })) : JOBS, now);
+    for (const r of results) await call('job_ran', r.name, r.ok, r.error ?? null, r.ms).catch(() => undefined);
+    return results;
+  } finally { s.running = false; }
+}
+
+export function startTicks(): void {
+  const s = (g.__siteTick ??= { started: false, running: false });
+  if (s.started || process.env.SITE_TICK === 'off' || !process.env.DATABASE_URL) return;
+  s.started = true;
+  setInterval(() => void runTick().catch((e) => console.error('[site] tick failed', (e as Error).name)), 60_000).unref();
+  setTimeout(() => void runTick(new Date(), true).catch(() => undefined), 3_000).unref();
+}
