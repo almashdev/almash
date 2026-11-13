@@ -218,3 +218,7 @@ For every feature:
 3. Port them: the kit module first where one exists, then the CarmaCars code, with its tests. Keep the CarmaCars structure (door, events core, status flows, outbox) so later fixes can be ported the same way.
 4. Adapt: nouns, statuses, settings, copy and the "Change for" note in the plan. Remove car-only parts.
 5. Never write from scratch what the inventory lists. If something is genuinely new (not in the inventory), say so in the change record.
+
+## Email branding (owner rule)
+
+Every email this business sends — transactional, marketing, staff, owner, supplier, hiring — is written and designed in **this business's own brand**: its name, logo, colours, fonts, tone of voice, sender name and address (on its own domain), signature and footer (legal line, address, unsubscribe). Never send as another Almash brand, never as CarmaCars, never unbranded. Build one brand theme for the email templates in R1 (copy CarmaCars' email layout and catalogue from `emails/` and `web/src/emails`, then re-skin) and use it for every email in every later release. Acceptance: every template renders with this brand's theme in the email preview test; no other brand's name or colours appear.

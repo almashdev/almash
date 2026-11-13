@@ -33,6 +33,8 @@ The inventory has no PiggyBank column (it is outside the Almash platform). The l
 
 ## R1: marketing site and Telegram-first leads (L)
 
+- **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
+
 Features (inventory rows): One Next.js app, Website as Node server, Deploy pipeline, Owner-steps annotation (1); CI pipeline, Migration guard, Schema marker, Post-deploy live verification, Text and SEO copy checks (2); own backups, WAL, files backup, health probe, outage runbook (3, standalone copies); Foundation schema, Program settings, Audit, Events core, The door, Test accounts fenced (4); RLS, grants, CSP, rate limits, Turnstile, bot shield, cookie notice, consents, CASL unsubscribe, legal texts (5); Two-step sign-in (6) for staff on this app; Role matrix, Admin portal, One staff portal (7); UI kit, form guard, brand kit (8); Outbox, catalogue, templates, SES sender chain, bounces (9); Notes box and Texts inbox (10) as a Telegram inbox; First-party beacon, Live visitors, Visitor signals, Lead capture from every form, One Sales lead list, Claims, Unassigned alerts, Lead intent score (12); SEO foundation, sitemaps, IndexNow, Search Console, llms.txt, OG, redirects, SEO audits (13); Public pages set, Site facts (14); To do, Unanswered, Activity log, Bug reports (26); E2E, crawl, Lighthouse (28).
 
 Telegram (new, no CarmaCars equivalent): `src/integrations/telegram` (interface, real, fake). Every "Open the bot" click is a tracked event; the bot's `/start` payload carries the visitor key so a bot start links to the visit and creates a lead; bot messages land in the staff inbox; staff replies go back through the bot. The webhook checks Telegram's secret token header and fails closed.
