@@ -153,27 +153,29 @@ const H: Record<string, Handler> = {
     return ok();
   },
 
-  // the shared phone line (0007): brand on every call and note
-  'call.brand': async (s, raw) => {
-    const p = z.object({ event: uuid, business: slug }).parse(raw);
-    await call('comms_set_brand', s.staff_id, p.event, p.business);
+  // the shared phone line (0007, inventory 10b): the business is a tag on notes, never on a call or thread
+  'call.note': async (s, raw) => {
+    const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: text(4000) }).parse(raw);
+    return ok(await call('comms_note_add', s.staff_id, p.thread, p.event ?? null, p.business ?? null, p.text));
+  },
+  'note.tag': async (s, raw) => {
+    const p = z.object({ note: z.coerce.number().int().positive(), business: slug.optional().nullable() }).parse(raw);
+    await call('comms_note_tag', s.staff_id, p.note, p.business ?? null);
     return ok();
   },
-  'call.note': async (s, raw) => {
-    const p = z.object({ event: uuid.optional().nullable(), other_e164: z.string().regex(/^\+[1-9]\d{6,14}$/).optional().nullable(), business: slug, text: text(2000) }).parse(raw);
-    if (!p.event && !p.other_e164) return { ok: false, message: 'A call or a number is needed.' };
-    return ok(await call('comms_note_add', s.staff_id, p.event ?? null, p.other_e164 ?? null, p.business, p.text));
-  },
   'script.save': async (s, raw) => {
-    const p = z.object({ business: slug, greeting: text(300), lines: z.array(z.string().trim().min(1).max(200)).max(20).optional() }).parse(raw);
-    await call('brand_script_save', s.staff_id, p.business, p.greeting, json(p.lines ?? []));
+    // one situation per line, "Title: step; step"; one question per line, "Question | Answer"
+    const p = z.object({ business: slug, situations: z.string().max(20000).optional().nullable(), faq: z.string().max(60000).optional().nullable() }).parse(raw);
+    const lines = (t?: string | null) => (t ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const code = (t: string, i: number) => `${t.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30)}-${i}`;
+    const situations = lines(p.situations).slice(0, 40).map((l, i) => { const [title, steps = ''] = l.split(/:(.*)/s); return { code: code(title!, i), title: title!.trim().slice(0, 120), steps: steps.split(';').map((x) => x.trim()).filter(Boolean).slice(0, 20) }; });
+    const faq = lines(p.faq).slice(0, 200).flatMap((l, i) => { const [q, a] = l.split('|'); return q && a ? [{ code: code(q, i), q: q.trim().slice(0, 200), a: a.trim().slice(0, 1000), keywords: '' }] : []; });
+    await call('business_script_save', s.staff_id, p.business, json({ situations, faq }));
     return ok();
   },
   'line.save': async (s, raw) => {
-    const p = z.object({ id: z.string().regex(/^[a-z0-9-]{3,40}$/), e164: z.string().regex(/^\+[1-9]\d{6,14}$/), label: text(80),
-      brands: z.array(z.string().regex(/^[a-z]{3,12}(:[0-9])?$/)).max(10) }).parse(raw);
-    const brands = p.brands.map((b) => { const [business, d] = b.split(':'); return { business, menu_digit: d === undefined ? null : Number(d) }; });
-    await call('comms_line_save', s.staff_id, p.id, p.e164, p.label, json(brands));
+    const p = z.object({ id: z.string().regex(/^[a-z0-9-]{3,40}$/), e164: z.string().regex(/^\+[1-9]\d{6,14}$/), label: text(80) }).parse(raw);
+    await call('comms_line_save', s.staff_id, p.id, p.e164, p.label);
     return ok();
   },
 
