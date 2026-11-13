@@ -6,10 +6,11 @@ browser on are marked (browser).
 
 ## Owner must click
 
-1. **Domain.** Keep `zillions.ink` registered and renewed; if you buy back zillions.ca, tell Claude and nothing else is needed from you. If the domain is not on Cloudflare yet, at the registrar change the two nameservers to the ones Claude gives you (browser, 2 minutes). That one change lets Claude make every record below by API. Only if you keep DNS at the registrar, add these records yourself:
-   - `@` A (proxied) to the server
-   - `www` CNAME to `zillions.ink` (proxied)
-   - `api` A (proxied) to the server (Auth, REST, Storage)
+**Hosting (owner rule 2026-11-13).** No Vercel. The site is a Cloudflare Worker, as CarmaCars. The only deploy secrets are the Cloudflare API token (`CLOUDFLARE_API_TOKEN`: Workers, R2, KV, D1, Zone DNS, Turnstile and Email edit) and the Cloudflare account id (`CLOUDFLARE_ACCOUNT_ID`). Claude stores both in the GitHub environment `production` once you paste them; if the Almash token from hub phase 0 already covers them, nothing is asked. The Workers paid plan (US$5 a month for the whole Cloudflare account, shared by every Almash Worker) is switched on once in the Cloudflare dashboard (browser) if it is not already: CarmaCars' Worker needs it for its 30 s CPU limit. Everything else is read from settings at deploy time.
+
+1. **Domain.** Keep `zillions.ink` registered and renewed; if you buy back zillions.ca, tell Claude and nothing else is needed from you. The domain must be on Cloudflare (Worker custom domains need it). If it is not yet, at the registrar change the two nameservers to the ones Claude gives you (browser, 2 minutes). That one change lets Claude make every record below by API, including the Worker's custom domains. Records Claude makes:
+   - `@` and `www`: Worker custom domains, created by the first Worker deploy (`wrangler.jsonc` `routes`), not A records
+   - `api` A (proxied) to the database server (Auth, REST, Storage only)
    - `*` A (proxied) to the server, for `<brand>.zillions.ink` white-label sites
    - three SES DKIM CNAMEs `<token>._domainkey` (values from SES)
    - `mail` MX `feedback-smtp.<SES region>.amazonses.com` (priority 10) and `mail` TXT `v=spf1 include:amazonses.com ~all` (custom MAIL FROM)
@@ -31,9 +32,9 @@ browser on are marked (browser).
 
 ## Claude does
 
-1. Server: `almash db create zillions`, roles `zil_*`, network, slim Supabase (Auth, REST, Storage) with a business-only JWT secret, env file `/opt/almash/env/zillions.env`, Caddy site file, backups and the restore test.
-2. Cloudflare (API token from hub phase 0): zone, every DNS record above, SSL Full (strict), Turnstile widget (site key public, secret on the server), one rate-limit rule on sign-in paths, zone analytics read by the cf-analytics job.
-3. GitHub: repo `almashdev/zillions` (once the org exists), environment `production` with its secrets, deploy key limited to `almash deploy zillions`, the kit tag pinned.
+1. Server: `almash db create zillions`, roles `zil_*`, network, slim Supabase (Auth, REST, Storage) with a business-only JWT secret, env file `/opt/almash/env/zillions.env`, Caddy route for `api.<domain>` only, backups and the restore test. The web app does not run on this server.
+2. Cloudflare (API token and account id from hub phase 0): zone, the Worker `zillions-prod` with its custom domains, R2 buckets, KV, the D1 tag cache and the Email binding (`scripts/deploy/cloudflare.sh`), every DNS record above, SSL Full (strict), Turnstile widget (site key public, secret as a Worker secret), one rate-limit rule on sign-in paths, zone analytics read by the cf-analytics job.
+3. GitHub: repo `almashdev/zillions` (once the org exists), environment `production` with its secrets, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the web deploy is `scripts/deploy/cloudflare.sh`, modelled on CarmaCars `ci.yml`), a deploy key limited to `almash migrate zillions` for migrations only, the kit tag pinned.
 4. Stripe by API with the restricted key: webhook endpoint `https://zillions.ink/api/webhooks/stripe` (payment, refund, dispute, transfer and Connect account events) and its signing secret, tax rates (HST and the province rates needed), test-mode fixtures for CI.
 5. SES: domain identity with DKIM, custom MAIL FROM `mail.zillions.ink`, configuration set, IAM user allowed to send only from `zillions.ink`, SNS topic to `https://zillions.ink/api/webhooks/ses`, daily caps as settings. Resend domain verified as the fallback.
 6. Quo and the shared line: Nothing. The hub owns the shared line and the Quo key; this business only talks to the hub.

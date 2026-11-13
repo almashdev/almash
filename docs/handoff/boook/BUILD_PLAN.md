@@ -30,7 +30,7 @@ Five releases plus the apps release R2a (owner rule 2026-11-13). R1 is a deploya
 3. Then layer the platform: kit tokens with the existing black, gold and sand, kit SQL templates, hub SSO, capture, outbox, SEO. The three forms keep their fields and copy and post to capture.
 4. Rows with Status "Exists: upgrade" start from the existing code; "Copy from CarmaCars" rows port as before.
 
-The Boook brand repo already has working pages. List every existing page, form, table and integration in `docs/KNOWLEDGE_BASE.md`, then mark each R1 row as "exists, upgrade", "exists, replace with port" or "new". Keep existing URLs (301 any that move). Existing properties, stays and guests move by the hub spec section 12 cutovers, with `db/migrations/0001_baseline.sql` as the exported schema if there is data to keep.
+The Boook brand repo already has working pages. List every existing page, form, table and integration in `docs/KNOWLEDGE_BASE.md`, then mark each R1 row as "exists, upgrade", "exists, replace with port" or "new". Keep existing URLs (301 any that move). The app moves from Vercel to the Cloudflare Worker (then the Vercel project is deleted) and the existing properties, stays and guests move by the hub spec section 12 cutovers, with `db/migrations/0001_baseline.sql` as the exported schema if there is data to keep.
 
 ## R1: property pages and stay requests (L)
 
@@ -148,20 +148,20 @@ Rows covered: 1024. R1 322, R2 197, R2a 2, R3 181, R4 147, R5 85, Hub 70, Infra 
 | Inventory row (section) | Status | Mark | CarmaCars files to open | What to build or change here |
 |---|---|---|---|---|
 | One Next.js app for site + every portal (1) | Exists: upgrade (import the existing App Router site as the `(site)` route group, keep its pages and URLs; add the portals) | Y | `web/src/app`, `web/README.md`, `docs/architecture.md` | One app, route groups `(site)`, `admin`, `staff`, `account`; keep the existing brand repo's pages and move them into the groups |
-| Website as Node server in Docker behind Caddy (1) | Copy from CarmaCars | Y | `infra/vps/web/{Dockerfile,site.caddy,docker-compose.yml}`, `web/scripts/vps-server.mjs`, `l/platform/{runtime,node-edge,cron-plan}.ts`, `docs/hosting/off-cloudflare.md` | `output: standalone`, `infra/docker/app.Dockerfile`, `infra/caddy/sites/biz.caddy.tmpl`; minute tick from `kit/platform` |
-| Deploy pipeline (VPS) (1) | Copy from CarmaCars | Y | `wf/deploy-vps.yml`, `scripts/deploy/{vps.sh,web-vps.sh,web-vps-remote.sh,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Kit `ci/ci.yml` deploy job + `infra/ci/deploy-app.sh`; drop Edge Function and VAPID push steps until used |
+| Website as a Cloudflare Worker (OpenNext) (1) | Copy from CarmaCars | Y | `web/open-next.config.ts`, `web/wrangler.jsonc`, `web/custom-worker.ts`, `l/platform/{runtime,cron-plan}.ts`, `docs/hosting/` | OpenNext Worker `boook-prod` per `wrangler.jsonc`; the minute tick is the Worker cron trigger |
+| Deploy pipeline (Cloudflare Worker) (1) | Copy from CarmaCars | Y | `wf/ci.yml` deploy job, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,email-binding.sh,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Modelled on CarmaCars `ci.yml` deploy job + `scripts/deploy/cloudflare.sh`; secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` only; drop Edge Function and VAPID push steps until used |
 | Owner-steps annotation (1) | Copy from CarmaCars | Y | mig `0321_owner_steps`, `scripts/deploy/owner-steps.sh` | Port `owner-steps.sh` and the `owner_steps` table; lists SETUP.md steps still open |
-| Worker/Node smoke and bundle budget (1) | Copy from CarmaCars | Y | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Node smoke only (kit ci.yml step 7) |
+| Worker smoke and bundle budget (1) | Copy from CarmaCars | Y | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Worker smoke in workerd plus the Worker size budget, as CarmaCars `ci.yml` |
 | Cloudflare free tier in front (1) | Copy from CarmaCars | Y | `infra/cloudflare/email-forwarder/`, `i/turnstile`, `f/forms/Turnstile.tsx` | Proxied DNS, Turnstile widget; email forwarder Worker in a later release (inbound email row) |
 | Integration adapters with fakes (1) | Copy from CarmaCars | Y | `i/README.md` and 17 adapters | Copy the `i/README.md` rule: interface, real, fake by dynamic import |
-| Edge page cache + last-good copy (1) | Copy from CarmaCars | Y | `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | `kit/platform` `LastGood` + disk cache on Node only |
+| Edge page cache + last-good copy (1) | Copy from CarmaCars | Y | `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | Copy as is: Worker edge copy (`custom-worker.ts`) with the OpenNext KV and R2 page cache |
 | Public read cache in the database (1) | Copy from CarmaCars | Y | mig `0533_public_read_cache`, `0534_public_read_cache_safeupdate` | Port `0533`/`0534` as one migration; drop on settings change |
 | Fleet signature + public rebuild (1) | Copy from CarmaCars | A (properties) | `l/edge/fleet-sig.ts`, `api/jobs/public-rebuild` | Properties signature rebuilds city, area and type pages when a property changes |
 | Minute/5-minute cron plan + jobs-due gate (1) | Copy from CarmaCars | Y | `l/platform/cron-plan.ts`, `l/edge/cron-gate.ts`, mig `0076_cpu_and_storage` | `kit/platform` `tick` and `due`; port `cron-plan.ts` job list idea |
 | Token-gated job endpoints (1) | Copy from CarmaCars | Y | `api/jobs/*`, `s/job-auth.ts` | One `/api/tick` with shared secret calls jobs in-process; keep `s/job-auth.ts` for any manual job route |
 | Edge Functions for outside calls (1) | Copy from CarmaCars | A (+ iCal, owner payouts) | `supabase/functions/*` | No Edge runtime (spec D2): `send-outbox` becomes `kit/email` outbox in the minute tick |
 | Setup and env documentation (1) | Copy from CarmaCars | Y | `docs/setup.md`, `docs/decisions/`, `infra/vps/web/web.env.example` | `docs/setup.md` + `.env.example` from SETUP.md |
-| GeoIP and visitor place (1) | Copy from CarmaCars | Y | `l/platform/node-edge.ts` | Cloudflare visitor location headers (spec 9 Cloudflare row) |
+| GeoIP and visitor place (1) | Copy from CarmaCars | Y | `l/platform/node-edge.ts` | Visitor location from `request.cf` in the Worker, as CarmaCars |
 | CI pipeline (2) | Copy from CarmaCars | Y | `wf/ci.yml`, `.github/ci-run.sh`, `scripts/test-merge.sh`, `docs/ci-minutes.md` | Copy kit `src/ci/ci.yml` and `seo-check.yml`; one combined run per release |
 | CI minutes budget (2) | Copy from CarmaCars | Y | `docs/ci-minutes.md` | Copy `docs/ci-minutes.md` rules |
 | Migration guard (2) | Copy from CarmaCars | Y | `scripts/check-migrations.mjs`, `docs/engineering-rules.md` | `npx almash-check-migrations` (kit), folder `db/migrations` |
@@ -676,7 +676,7 @@ Rows covered: 1024. R1 322, R2 197, R2a 2, R3 181, R4 147, R5 85, Hub 70, Infra 
 
 | Inventory row (section) | Status | Mark | CarmaCars files to open | What to build or change here |
 |---|---|---|---|---|
-| Usage-based degrade to saved copy (1) | Copy from CarmaCars | Y | mig `1860_r35g3_seo_loop`, `l/edge/page-cache.ts` | Server-side counters only (no Cloudflare usage API) |
+| Usage-based degrade to saved copy (1) | Copy from CarmaCars | Y | mig `1860_r35g3_seo_loop`, `l/edge/page-cache.ts` | Worker and Cloudflare usage counters, as CarmaCars (`cf-analytics`) |
 | Usage guard (3) | Copy from CarmaCars | Y | mig `0080_usage_guard_assistant`, `0221_usage_alert_texts`, `0320_owner_todo_usage_noise`, `0323_usage_alerts_in_app`, `f/usage`, `wf/usage.yml`, `web/scripts/cf-usage.mjs`, `api/jobs/usage`, `/admin/settings/usage` | Ledger for AI, email, maps; arrives with AI features |
 | Google Maps daily caps (3) | Copy from CarmaCars | Y | mig `0113_maps_daily_cap`, `i/maps/{budget,address-book}.ts` | Only if Google Places is used for address autofill |
 | Account merge (4) | Copy from CarmaCars | Y | mig `0955_r35y_account_merge`, email `renter_accounts_merged` | Port `0955` and email `renter_accounts_merged` |
@@ -1215,13 +1215,13 @@ Features the current Boook site has that no inventory row covers, or covers only
 
 | Inventory row (section) | Status | Mark | CarmaCars files to open | What to build or change here |
 |---|---|---|---|---|
-| Cloudflare Worker target (OpenNext) (1) | Not ported | Y | `web/custom-worker.ts`, `web/wrangler.jsonc`, `web/open-next.config.ts`, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,open-next/}` | Spec D1: Node standalone in Docker only |
-| Dual hosting switch (1) | Not ported | Y | `l/platform/runtime.ts`, `docs/hosting/off-cloudflare.md` | Spec D1: one hosting target, no `HOSTING_TARGET` |
-| Worker rollback, tail and logs (1) | Not ported | Y | `wf/worker-rollback.yml`, `worker-tail.yml`, `cf-logs.yml`, `web/scripts/{cf-errors,cf-traffic,cf-analytics}.mjs` | Rollback is `ci.yml` workflow_dispatch `rollback` (previous image) |
+| Cloudflare Worker target (OpenNext) (1) | Copy from CarmaCars | Y | `web/custom-worker.ts`, `web/wrangler.jsonc`, `web/open-next.config.ts`, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,open-next/}` | Spec D1: OpenNext on Cloudflare Workers (owner rule 2026-11-13) |
+| Dual hosting switch (1) | Copy from CarmaCars | Y | `l/platform/runtime.ts`, `docs/hosting/off-cloudflare.md` | Copy as is so the documented VPS fallback stays possible; production is the Worker |
+| Worker rollback, tail and logs (1) | Copy from CarmaCars | Y | `wf/worker-rollback.yml`, `worker-tail.yml`, `cf-logs.yml`, `web/scripts/{cf-errors,cf-traffic,cf-analytics}.mjs` | Copy `worker-rollback.yml`: rollback to the previous Worker version |
 | AI car value estimate (11) | Not ported | A (property value N/A) | `f/car-value`, `api/jobs/car-values`, mig `1202` | n/a for properties |
-| Edge copy of public pages (rules) (1) | Not ported | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
-| Worker size guard (1) | Not ported | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
-| Kept assets across deploys (1) | Not ported | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
+| Edge copy of public pages (rules) (1) | Copy from CarmaCars | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Worker feature: kept (owner rule 2026-11-13) |
+| Worker size guard (1) | Copy from CarmaCars | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Worker feature: kept (owner rule 2026-11-13) |
+| Kept assets across deploys (1) | Copy from CarmaCars | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Worker feature: kept (owner rule 2026-11-13) |
 
 ## SEO pages (programmatic)
 

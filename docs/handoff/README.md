@@ -23,9 +23,13 @@ Businesses: `almash`, `zillions`, `cleanguys`, `adrunners` (handoff batch A), `t
    - `carmacars/carmacars`, read-only (never written to);
    - `almashdev/almash`, read-only (kit, hub, infra, specs, these handoff files).
 3. Open `docs/handoff/<slug>/FIRST_SESSION.md`, copy the text between the two lines, paste it as the first message.
-4. Answer the one "owner must click" message Claude sends at the start of R1 (Stripe, nameservers, Search Console and the like). Everything else runs on defaults.
+4. Answer the one "owner must click" message Claude sends at the start of R1 (Stripe, nameservers, the Cloudflare token and account id, Search Console and the like). Everything else runs on defaults.
 
 Until the `almashdev` organisation exists, projects cannot start; the handoff files wait here.
+
+## Hosting (owner rule 2026-11-13)
+
+No Vercel. Every Almash business hosts exactly like CarmaCars: Next.js built with OpenNext and deployed as a Cloudflare Worker (`web/open-next.config.ts`, `web/wrangler.jsonc`), with R2, KV, D1, Turnstile, the Email binding and Images as CarmaCars uses them, Worker cron triggers for the minute tick, the first-party beacon for analytics, self-hosted Supabase/Postgres for the data, and GitHub Actions modelled on CarmaCars `ci.yml` (deploy by `scripts/deploy/cloudflare.sh`). The only deploy secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The Almash server (OVH) runs only the databases, the slim Supabase services and the hub services, as CarmaCars' server does. Existing Vercel sites move to their Worker and then the Vercel project is deleted. Each pack's `CLAUDE.md` has the same section; PiggyBank uses its own Cloudflare account and database server.
 
 ## Build order across businesses
 
@@ -40,7 +44,7 @@ Until the `almashdev` organisation exists, projects cannot start; the handoff fi
 | 6 | `cleanguys` | `boook` R1 live | Batch A plan; spec 12.1 order. |
 | 7 | `ajar` | `boook` R2 live | Two-sided marketplace: needs everything Boook proved plus Stripe Connect payouts, contact masking and trust and safety. Starting after Boook R2 means holds, e-sign, iCal and photo pipeline are already ported once. |
 | 8 | `zillions` | `ajar` R1 live | Largest (suppliers, white label, on-demand TLS); spec 12.1 cuts it over last. Batch A plan. |
-| 9 | `piggybank` | All Almash R1s live | Lowest priority and standalone: own server, accounts and sign-in, so nothing it needs comes from the hub. It copies the finished kit and infra, so starting last gets the most mature copies. |
+| 9 | `piggybank` | All Almash R1s live | Lowest priority and standalone: own Cloudflare account, database server, accounts and sign-in, so nothing it needs comes from the hub. It copies the finished kit and infra, so starting last gets the most mature copies. |
 
 Projects 2 onward can overlap: a project starts when its "starts when" is met, not when the one before it is finished. Keep at most two projects in active release at once to respect the per-project helper and CI limits.
 

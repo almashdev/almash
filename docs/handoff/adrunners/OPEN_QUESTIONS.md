@@ -3,7 +3,7 @@
 Only decisions that block building. Each has a recommended default; the build proceeds on the default and lists it in the release notes, and every default is a setting or a one-line change later.
 
 1. **Which domain is the AdRunners site on, and is it on Cloudflare yet?**
-   Default: `adrunners.ca` (the existing code uses it for canonical URLs, sitemap and email); move its DNS to Cloudflare at cutover A (one nameserver change by the owner).
+   Default: `adrunners.ca` (the existing code uses it for canonical URLs, sitemap and email); move its DNS to Cloudflare at cutover A, which moves the site from Vercel to the Cloudflare Worker (one nameserver change by the owner; the Worker custom domains need Cloudflare DNS).
 
 2. **How are areas defined?**
    Default: Canada Post forward sortation areas (first three postal characters) grouped into named neighbourhoods; the current repo has 5 named areas (Mississauga, Oakville, Etobicoke, Brampton, Burlington, EXISTING.md) which become the first five groups with their area multipliers; editable in Admin.
