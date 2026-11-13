@@ -1,0 +1,79 @@
+# Handoff: one Claude Code project per business
+
+Each Almash business is built in its own Claude Code project, fast, by copying code from the CarmaCars platform and adapting it. This folder holds one handoff set per business plus the cross-business pieces:
+
+| Folder or file | What |
+|---|---|
+| `<slug>/CLAUDE.md` | The project's standing instructions (copied to the business repo's root) |
+| `<slug>/FIRST_SESSION.md` | The exact prompt the owner pastes to start the project |
+| `<slug>/BUILD_PLAN.md` | Ordered releases; every inventory row for the business placed in a release |
+| `<slug>/SETUP.md` | Accounts, keys, DNS: "owner must click" vs "Claude does" |
+| `<slug>/OPEN_QUESTIONS.md` | At most 5 blocking decisions, each with a default so work never waits |
+| `SHARED_TODO.md` | What the kit, hub or infra still lacks that two or more businesses need, with the CarmaCars files to port |
+
+Businesses: `almash`, `zillions`, `cleanguys`, `adrunners` (handoff batch A), `tokenrocket`, `ejar`, `boook`, `piggybank` (batch B). PiggyBank is a standalone build outside the Almash platform.
+
+## How the owner launches a project (about 5 minutes, once per business)
+
+1. In Claude Code, create a new project named after the business.
+2. Attach the repositories:
+   - the business repo, writable (`almashdev/<slug>`; for PiggyBank its own repo in its own account);
+   - `carmacars/carmacars`, read-only (never written to);
+   - `almashdev/almash`, read-only (kit, hub, infra, specs, these handoff files).
+3. Open `docs/handoff/<slug>/FIRST_SESSION.md`, copy the text between the two lines, paste it as the first message.
+4. Answer the one "owner must click" message Claude sends at the start of R1 (Stripe, nameservers, Search Console and the like). Everything else runs on defaults.
+
+Until the `almashdev` organisation exists, projects cannot start; the handoff files wait here.
+
+## Build order across businesses
+
+| # | Project | Starts when | Why this place |
+|---|---|---|---|
+| 0 | Hub (this repo, phases 0 to 2) | Now | Every business needs SSO, the internal API client, the comms gateway and the server before its R1 can deploy. |
+| 1 | `almash` | Hub phase 2 passed | Smallest site, no customers: proves the kit, the deploy path and the hub contract end to end (spec phase 3). |
+| 2 | `tokenrocket` | `almash` R1 live | Enquiry-only at R1 (no bookings, no deposits, no supply side): the lowest-risk real business; first to prove email through SES, leads, signals and the phone lookup with customers. Spec 12.1 puts it second. |
+| 3 | `adrunners` | `tokenrocket` R1 live | Batch A plan; spec 12.1 order. |
+| 4 | `boook` | Hub comms gateway (phase 4) live | Single-sided inventory that maps almost one to one onto the CarmaCars booking engine (request, offer, sign, pay, deposit, handover, owners, statements), so it reuses the most code with the fewest changes. Its R2 builds the shared payments holds and e-sign pieces that EJAR then reuses. |
+| 5 | `cleanguys` | `boook` R1 live | Batch A plan; spec 12.1 order. |
+| 6 | `ejar` | `boook` R2 live | Two-sided marketplace: needs everything Boook proved plus Stripe Connect payouts, contact masking and trust and safety. Starting after Boook R2 means holds, e-sign, iCal and photo pipeline are already ported once. |
+| 7 | `zillions` | `ejar` R1 live | Largest (suppliers, white label, on-demand TLS); spec 12.1 cuts it over last. Batch A plan. |
+| 8 | `piggybank` | All Almash R1s live | Lowest priority and standalone: own server, accounts and sign-in, so nothing it needs comes from the hub. It copies the finished kit and infra, so starting last gets the most mature copies. |
+
+Projects 2 onward can overlap: a project starts when its "starts when" is met, not when the one before it is finished. Keep at most two projects in active release at once to respect the per-project helper and CI limits.
+
+## What the hub and kit must have before each business starts
+
+| Business | Must exist before its R1 deploys | Can be ported locally if missing (then listed in SHARED_TODO) |
+|---|---|---|
+| tokenrocket | Hub phase 2 (sign-in, SSO endpoints, JWKS), server slot `tokenrocket`, kit tag with `sso`, `internal`, `security`, `platform`, `email`, `track`, `alerts`, `seo`, `ui` and the SQL templates; SES account (phase 3) | Email template builder, settings/events/status-flow SQL, lead pipeline extras, cookie and unsubscribe pages |
+| boook | All of the above, plus hub comms gateway (phase 4: Quo webhooks, `comms/text`, caller lookup fan-out) and the hub `app.brand` row | Payments holds and pay links, e-sign and PDF, iCal sync job, places gazetteer, image pipeline |
+| ejar | All of the above, plus the Boook ports of payments holds, e-sign, iCal and image pipeline moved into the kit (or copied from the Boook repo) | Stripe Connect payouts, contact masking, ID read and review queue, risk panel |
+| piggybank | Nothing from the hub. A kit tag to vendor and the `infra/` folder to copy | Everything; it vendors and copies |
+
+Phone rule for every Almash business except PiggyBank: the hub owns the one shared Quo number; a business never holds a Quo key, answers `customers/lookup?phone=`, and sends texts through `POST hub/internal/v1/comms/text` (inventory section 10b).
+
+## How projects share code (one page)
+
+**Three repositories per project.** The business repo is the only one written to. The CarmaCars repo is attached read-only as the code source. The Almash repo is attached read-only for the kit, the hub, the infra templates and the specs.
+
+**The map.** `docs/spec/carmacars-inventory.md` lists every CarmaCars process with its exact files, migrations and emails, and marks each business Y (take as is), A (adapt, with the reason) or N. Each `BUILD_PLAN.md` walks its business's column row by row and places every row in a release.
+
+**Copy, then adapt. For every row:**
+1. Check the kit first. If `@almash/kit` already has the piece (SSO, internal API, security headers and guards, rate limits, Turnstile, SES outbox, SNS, Stripe Checkout, storage, tracking, live updates, alerts, SEO, sort, guides, forms, UI shell), import it from the kit and port only what is missing.
+2. Open the cited CarmaCars files and their tests, emails and migrations.
+3. Copy the code to the same place in the business repo: `web/src/X` becomes `src/X`; `supabase/migrations/NNNN_x.sql` is re-written as the business's next number in `db/migrations/` with `-- ported from carmacars NNNN_x.sql`; `supabase/functions/*` become minute-tick jobs (no Edge runtime on the server); `supabase/tests` become `db/tests`.
+4. Adapt: nouns (no car, vehicle, renter, fleet, VIN, plate words), roles from `/meta`, settings instead of constants, the shared phone line instead of a dedicated number, hub SSO instead of staff passwords, this brand's design tokens.
+5. Port the tests and make them pass; grep for CarmaCars names, car words, numbers and emails before committing.
+
+**Kit first, then local, then kit again.** When two businesses need something the kit lacks, the first business ports it locally (`src/lib/<module>-local/`) and adds a line to `SHARED_TODO.md`. A kit release absorbs it; later businesses import it; the first business switches at its next release. Nobody forks kit code.
+
+**Pinning.** Businesses depend on `"@almash/kit": "github:almashdev/almash#kit-vX.Y.Z"`. Upgrading the kit tag is a normal change inside a release, never a separate deploy.
+
+**Never.** No writes, branches or pull requests to the CarmaCars repo. No CarmaCars names, data, prices or wording in a business repo. No business reads another business's database; everything crosses through the hub contract. No personal data or secrets in any repo.
+
+**PiggyBank** follows the same copy rules but vendors kit source into its own repo and copies `infra/`; it never imports from or connects to the Almash platform.
+
+## Settled across businesses (not repeated per business)
+
+- Legal entity and mailing address in email footers and privacy pages: per brand, from settings (spec 14.5). Default until the owner says otherwise: the parent company's legal name and mailing address as shown on the Almash site.
+- Template note: `docs/spec/almash-kits/CLAUDE.md.template` says `supabase/migrations/`; spec section 4 and the kit's `check-migrations` use `db/migrations/`. The handoff CLAUDE.md files use `db/migrations/` (SHARED_TODO item 12).
