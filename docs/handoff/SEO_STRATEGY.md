@@ -4,10 +4,10 @@ The owner's goal: a very large number of search pages for every Almash business,
 
 ## 1. The honest summary
 
-- **Addressable is not indexed.** Multiplying real dimensions (service x variant x audience x modifier x place) gives every business a URL grammar of hundreds of millions to billions of valid addresses: about **18.8 billion** across the eight sites (table in section 7). CarmaCars reached 2.6 trillion addresses the same way (`ch/11-03-crawl-scope.md`).
+- **Addressable is not indexed.** Multiplying real dimensions (service x variant x audience x modifier x place) gives every business a URL grammar of hundreds of millions to billions of valid addresses: about **18.8 billion** across the nine sites (table in section 7). CarmaCars reached 2.6 trillion addresses the same way (`ch/11-03-crawl-scope.md`).
 - **Google indexes distinct, useful pages, not addresses.** Pages that only swap a place name or keyword are what Google's scaled content abuse policy targets; a manual action or a site-wide quality demotion hurts the whole domain, money pages included. So every page carries real data only that business has (prices, inventory, dates, distances, local statistics), and **a page enters the sitemap only when it passes a uniqueness gate**. Everything else renders for people with `noindex, follow` or answers 404.
 - **Crawl capacity is the second ceiling.** Each app paces crawlers at 60 pages a minute (hub spec 10.4): at most about 2.6 million first fetches a month per site, and a new domain gets far less than that. Even a perfect 1 billion pages would take decades to crawl once. The sitemap therefore holds the gated set, priority first.
-- **Start small and prove it.** Each business launches one family in its launch region (Ontario first, the CarmaCars decision of mig `2402`: "Keep it to every neighborhood in Ontario"), about 99,000 sitemap URLs across all eight sites, and expands family by family and region by region only when Search Console shows the previous stage indexed and earning impressions (the CarmaCars growth loop, section 5).
+- **Start small and prove it.** Each business launches one family in its launch region (Ontario first, the CarmaCars decision of mig `2402`: "Keep it to every neighborhood in Ontario"), about 119,000 sitemap URLs across all nine sites, and expands family by family and region by region only when Search Console shows the previous stage indexed and earning impressions (the CarmaCars growth loop, section 5).
 
 ## 2. One machinery, copied once
 
@@ -100,7 +100,8 @@ Counts are computed from the dimension sizes in each SEO_PAGES.md (planning plac
 | ajar | AJ1 to AJ8 (item, category, modifier, occasion, model x place; earn; rent vs buy; alternatives) | 5,658,623,000 | 235,798,000 | 37,747,000 | 20,260 (gated) | R1 |
 | boook | BO1 to BO9 (type, stay length, amenity, bedrooms, purpose, season x place; near POI; alternatives) | 1,038,050,000 | 44,450,000 | 8,162,000 | 22,200 (gated) | R1 |
 | piggybank | PB1 to PB8 (coin, network, merchant, category, country, travel city; comparisons; top-up) | 261,711,280 | n/a | n/a | 1,780 | R1 |
-| **All eight** | | **18,763,461,062** | | | **99,311** | |
+| buyback | BB1 to BB8 (sell model, model x condition, device type, business industry x device type, business x place; worth, comparisons, how-to) | 11,928,518 | 4,592,518 | 741,118 | 19,428 (gated by a current offer price) | R1 |
+| **All nine** | | **18,775,389,580** | | | **118,739** | |
 
 Where the billions are: Zillions (audience x every ship-to place), Ajar (item models and modifiers x every place) and AdRunners (advertiser type x every area). TokenRocket, PiggyBank and Almash are not local businesses, so they have no place multiplier worth the name, and their documents say plainly that they are in the hundreds of millions or less. For the local businesses, regions they do not serve stay switched off (404), so the URLs they can truthfully publish are the Ontario or GTA columns, and the indexed set will be a small, growing fraction of those.
 

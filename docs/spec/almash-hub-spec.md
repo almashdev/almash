@@ -20,9 +20,10 @@ Every section ends with "Done when": checks a person or a script can run. A sect
 | `tokenrocket` | TokenRocket | Web3 brand | `tokenrocket` |
 | `ajar` | Ajar | P2P rental marketplace | `ajar` |
 | `boook` | Boook | Property rental | `boook` |
+| `buyback` | BuyBack | Used Apple device buyback (sell for cash, bulk business sales) | `buyback` |
 | `hub` | Almash hub | Staff sign-in, combined portal, customer directory | `hub` |
 
-Seven Next.js apps plus the hub app: eight Node processes, eight databases, one Postgres cluster.
+Eight Next.js apps plus the hub app: nine Node processes, nine databases, one Postgres cluster.
 
 ### Out of scope
 
@@ -114,7 +115,7 @@ Per database limits, the guard against one business taking every connection (the
 ```sql
 alter database zillions connection limit 40;     -- largest business
 alter database ajar connection limit 35;
-alter database cleanguys connection limit 30;    -- same for adrunners, boook
+alter database cleanguys connection limit 30;    -- same for adrunners, boook, buyback
 alter database tokenrocket connection limit 20;
 alter database almash_site connection limit 10;
 alter database hub connection limit 25;
@@ -148,7 +149,7 @@ called over HTTPS with the same signature, and its database moves by `pg_dump` a
 ### Done when
 
 - `bin/almash report` prints memory, CPU, disk, connections per database and the top 5 queries per database.
-- `docker stats --no-stream` shows every container under its limit with all eight apps running and a load test of
+- `docker stats --no-stream` shows every container under its limit with all nine apps running and a load test of
   20 requests a second against each app for 5 minutes; p95 under 500 ms; no container restart.
 
 ## 2. Layout on the server and in the repository
@@ -194,6 +195,7 @@ One network per business, fixed subnets, and nothing shared between businesses:
 | `net-tokenrocket` | 172.30.5.0/24 | same pattern |
 | `net-ajar` | 172.30.6.0/24 | same pattern |
 | `net-boook` | 172.30.7.0/24 | same pattern |
+| `net-buyback` | 172.30.8.0/24 | same pattern |
 
 A business's containers join only their own network. Postgres, Caddy and the hub join every network. So Zillions
 cannot open a socket to CleanGuys' app or services, and it can reach Postgres only from its own subnet, where
@@ -219,7 +221,7 @@ Postgres publishes `127.0.0.1:5432` for SSH tunnels and nothing else.
 | Repository | Holds |
 |---|---|
 | `almashdev/almash` (this one) | `docs/` (this spec, runbooks, decisions), `infra/` (bootstrap, compose, Caddy, bin, backup, migrate tooling), `hub/` (the hub app and `hub/db/migrations`), `site/` (the Almash public site and `site/db/migrations`), `packages/kit/` (the shared library, section 9) |
-| `almashdev/zillions`, `cleanguys`, `adrunners`, `tokenrocket`, `ajar`, `boook` | That business's app, `db/migrations`, `db/tests`, its `.github/workflows/ci.yml`, its `infra/site.caddy` and `infra/compose.yml` |
+| `almashdev/zillions`, `cleanguys`, `adrunners`, `tokenrocket`, `ajar`, `boook`, `buyback` | That business's app, `db/migrations`, `db/tests`, its `.github/workflows/ci.yml`, its `infra/site.caddy` and `infra/compose.yml` |
 
 All private. GitHub is the source of truth for code and for every database's shape: a database object that is not
 in a migration file does not exist as far as this platform is concerned (section 4).
@@ -258,7 +260,7 @@ Per business, shown for `zillions` (short code `zil`):
 | `zil_backup` | yes | `pg_read_all_data` is NOT used; it gets `select` on all tables and sequences in `zillions` | `pg_dump` | read only |
 | `zil_internal_ro` | yes | | the internal API's read endpoints (section 7) | `select` on the `internal_api` schema's views only |
 
-Short codes: `alm`, `zil`, `cg`, `adr`, `tr`, `ajar`, `boook`, `hub`. The hub has `hub_owner`, `hub_migrator`,
+Short codes: `alm`, `zil`, `cg`, `adr`, `tr`, `ajar`, `boook`, `bb`, `hub`. The hub has `hub_owner`, `hub_migrator`,
 `hub_app`, `hub_backup` only (no Supabase services: the hub has its own sign-in).
 
 The cluster superuser `postgres` has no network login (`pg_hba`: local socket only). `wal-g` and `almash db create`
@@ -854,7 +856,7 @@ x-almash-request-id: <uuid>
 | `GET /activity?cursor=` | `{id, at, actor_staff_id, actor_label, verb, object_kind, object_id, summary, url}` |
 | `GET /leads?status=&assignee=&q=&from=&to=` | `{id, created_at, status, source, name, has_email, has_phone, assignee_staff_id, last_contact_at, next_step, value_cents, currency, customer_id, url}` |
 | `GET /leads/{id}` | The row above plus `email`, `phone`, `notes: [{at, staff_id, text}]`. Needs an actor whose role may read leads. |
-| `GET /orders?status=&from=&to=&q=&customer_id=` | The business's main work item in one shape: `{id, kind, number, status, status_group, placed_at, starts_at, ends_at, customer_id, customer_name, total_cents, paid_cents, balance_cents, currency, assignee_staff_id, url}`. `kind` per business: Zillions `order`; CleanGuys `job`; AdRunners `slot_booking`; Ajar `rental`; Boook `booking`; TokenRocket `enquiry`; Almash `enquiry`. `status_group` is one of `new`, `active`, `waiting`, `done`, `cancelled`, so the hub can count across businesses without knowing each status. |
+| `GET /orders?status=&from=&to=&q=&customer_id=` | The business's main work item in one shape: `{id, kind, number, status, status_group, placed_at, starts_at, ends_at, customer_id, customer_name, total_cents, paid_cents, balance_cents, currency, assignee_staff_id, url}`. `kind` per business: Zillions `order`; CleanGuys `job`; AdRunners `slot_booking`; Ajar `rental`; Boook `booking`; TokenRocket `enquiry`; BuyBack `sale`; Almash `enquiry`. `status_group` is one of `new`, `active`, `waiting`, `done`, `cancelled`, so the hub can count across businesses without knowing each status. |
 | `GET /orders/{id}` | The row plus `lines: [{label, qty, amount_cents}]`, `payments: [{at, amount_cents, method, status}]`, `timeline: [{at, label}]` |
 | `GET /money/summary?from=&to=` | `{currency, gross_cents, refunds_cents, fees_cents, net_cents, payouts_cents, outstanding_cents, orders_count, average_order_cents, by_method: {card, etransfer, cash, other}}`, from the business's own payment ledger, not from live Stripe calls. Admin or finance actor only. |
 | `GET /money/days?from=&to=` | One row per day with the same fields (max 400 days). Used by the sync, no actor, but the hub shows it only to finance and admin roles. |
@@ -1109,7 +1111,7 @@ The old project stays untouched and running until the last business has left and
 
 ### 12.1 Order
 
-Lowest risk first, largest last: `almash`, `tokenrocket`, `adrunners`, `boook`, `cleanguys`, `ajar`, `zillions`.
+Lowest risk first, largest last: `almash`, `buyback`, `tokenrocket`, `adrunners`, `boook`, `cleanguys`, `ajar`, `zillions`.
 Zillions is rehearsed early (week 2) because it is the largest and has supplier logins and white label, but it
 cuts over last.
 
@@ -1180,7 +1182,7 @@ customers have written to the new database, the way is forward only: fix in plac
 the WAL as the safety net.
 
 After 14 clean days per business: final encrypted dump of its `zz_moved_*` tables to the backup bucket, then drop
-them. When all seven are done: one last full dump of the old project, kept 12 months, then the owner pauses and
+them. When all eight are done: one last full dump of the old project, kept 12 months, then the owner pauses and
 later deletes the old project and removes the Vercel projects.
 
 Sign-in providers: for a business using Google sign-in, the new callback

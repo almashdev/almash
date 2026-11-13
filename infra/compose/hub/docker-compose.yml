@@ -43,6 +43,7 @@ x-web: &web
     net-tokenrocket: {aliases: [hub-web]}
     net-ajar: {aliases: [hub-web]}
     net-boook: {aliases: [hub-web]}
+    net-buyback: {aliases: [hub-web]}
 
 services:
   web-blue:
@@ -65,3 +66,4 @@ networks:
   net-tokenrocket: {external: true}
   net-ajar: {external: true}
   net-boook: {external: true}
+  net-buyback: {external: true}
