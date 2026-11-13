@@ -1,56 +1,52 @@
-// Brands on the shared line. Every Almash business except CarmaCars answers on ONE phone number, so a call or text says
-// nothing by itself about which business it is for. The brand is a first-class field on calls, messages, leads and notes,
-// and it is resolved here, in this order (the first that answers wins):
-//   1. the caller's own choice on this call (the menu digit, or "which company?" answered)    how: 'menu'
-//   2. a tracked source: the caller clicked call or text on a brand's site/ad in the last 30 minutes   how: 'source'
-//   3. history: the brand of their most recent conversation, lead or order with us            how: 'history'
-//   4. staff choice in the pop-up (stored, so the next call resolves by history)             how: 'staff'
-//   otherwise unknown: the neutral greeting is read and staff pick the brand in one tap.
-// More than one brand in the last 90 days sets `ambiguous`: the pop-up shows the others as one-tap switches.
+// Businesses on the shared line. All Almash businesses except CarmaCars share ONE phone number, and the line does NOT guess
+// which business a call or text is for. Every call rings everyone; the greeting is the staff member's own name; one thread per
+// phone number. The caller is one person across ALL businesses. Routing is by which business database the number exists in
+// (`lookupAll` / `routeCaller`); the business is a TAG on a lead, job, booking or note (`brand` is that tag's id), pre-selected
+// from the match, one tap to change. Untagged is allowed.
 
 export interface Brand {
-  id: string;                 // slug, e.g. 'zillions'
-  name: string;               // "Zillions Cleaning"
-  menuDigit?: string;         // the digit that picks this brand in the call menu
-  /** Greeting by kind of caller; {staff} {caller} {brand} are filled in. 'unknown' is required. */
-  greetings: Record<string, string> & { unknown: string };
-  /** Appended to every text sent for this brand. */
-  signature: string;
-  /** Added to marketing texts and emails: how to stop messages from THIS brand. */
-  optOutLine: string;
-  /** Business hours text used in missed-call follow-ups. */
+  id: string;            // slug, e.g. 'zillions'
+  name: string;          // "Zillions Cleaning" (shown as the tag label)
   hoursLine?: string;
 }
-export interface HistoryItem { brand: string; at: number; kind: 'message' | 'call' | 'lead' | 'order' }
-export interface Resolution { brand: string | null; how: 'menu' | 'source' | 'history' | 'staff' | 'none'; ambiguous: boolean; others: string[] }
+/** An open item of the caller in any business: a lead, a job or a booking. */
+export interface OpenItem { kind: 'lead' | 'job' | 'booking'; id: string; label: string; brand: string | null; status: string; at: number; open: boolean }
 
-export const SOURCE_WINDOW_MS = 30 * 60_000;
-export const HISTORY_WINDOW_MS = 90 * 86_400_000;
+/** One business's record of the caller, found by looking the number up in that business's customer records. */
+export interface BusinessRecord { brand: string; customerId: string; name: string; items: OpenItem[] }
+export interface Match { mode: 'one' | 'several' | 'none'; /** businesses that know this number, default first */ records: BusinessRecord[]; /** the business the pop-up opens (auto-tag); null for a new caller */ tagged: string | null; unreachable: string[] }
 
-export function brandByDigit(brands: readonly Brand[], digit: string | null | undefined): Brand | null {
-  return digit ? brands.find((b) => b.menuDigit === digit.trim()) ?? null : null;
+const latest = (r: BusinessRecord, open: boolean) => Math.max(0, ...r.items.filter((i) => !open || i.open).map((i) => i.at));
+/** Routing by which business database the number exists in (spec 10b). One match: that business. Several: the one with the
+ *  most recent open item (job, booking or lead), else the most recent item of any state, else alphabetical; staff can switch.
+ *  None: a new caller, untagged. `unreachable` lists businesses whose lookup failed, so the pop-up can say so. */
+export function routeCaller(records: readonly BusinessRecord[], brands: readonly Brand[], unreachable: readonly string[] = []): Match {
+  const known = new Set(brands.map((b) => b.id));
+  const rs = records.filter((r) => known.has(r.brand)).sort((a, b) => latest(b, true) - latest(a, true) || latest(b, false) - latest(a, false) || a.brand.localeCompare(b.brand));
+  return { mode: rs.length === 0 ? 'none' : rs.length === 1 ? 'one' : 'several', records: rs, tagged: rs[0]?.brand ?? null, unreachable: [...unreachable] };
 }
-/** The words the menu reads out, from the brand list: "For Zillions Cleaning press 1. For ..." */
-export const menuPrompt = (brands: readonly Brand[]): string => brands.filter((b) => b.menuDigit).map((b) => `For ${b.name}, press ${b.menuDigit}.`).join(' ');
 
-export function resolveBrand(i: { brands: readonly Brand[]; menuDigit?: string | null; source?: { brand: string; at: number } | null; history?: readonly HistoryItem[]; staffChoice?: string | null; now?: number }): Resolution {
-  const now = i.now ?? Date.now();
-  const known = new Set(i.brands.map((b) => b.id));
-  const recent = [...(i.history ?? [])].filter((h) => known.has(h.brand) && now - h.at <= HISTORY_WINDOW_MS).sort((a, b) => b.at - a.at);
-  const others = (except: string) => [...new Set(recent.map((h) => h.brand))].filter((b) => b !== except);
-  const menu = brandByDigit(i.brands, i.menuDigit);
-  if (menu) return { brand: menu.id, how: 'menu', ambiguous: false, others: others(menu.id) };
-  if (i.source && known.has(i.source.brand) && now - i.source.at >= 0 && now - i.source.at <= SOURCE_WINDOW_MS) return { brand: i.source.brand, how: 'source', ambiguous: false, others: others(i.source.brand) };
-  if (recent[0]) { const o = others(recent[0].brand); return { brand: recent[0].brand, how: 'history', ambiguous: o.length > 0, others: o }; }
-  if (i.staffChoice && known.has(i.staffChoice)) return { brand: i.staffChoice, how: 'staff', ambiguous: false, others: [] };
-  return { brand: null, how: 'none', ambiguous: false, others: [] };
+export type Lookup = (phone: string) => Promise<BusinessRecord | null>;
+/** Looks the number up in every business at once (each business's internal API). A slow or failing business never blocks
+ *  the call: it is reported as unreachable and the others still show. */
+export async function lookupAll(phone: string, lookups: Readonly<Record<string, Lookup>>, brands: readonly Brand[], timeoutMs = 2500): Promise<Match> {
+  const out: BusinessRecord[] = [], bad: string[] = [];
+  await Promise.all(Object.entries(lookups).map(async ([id, find]) => {
+    try {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const r = await Promise.race([find(phone), new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), timeoutMs); })]);
+        if (r) out.push({ ...r, brand: id });
+      } finally { clearTimeout(timer); }
+    } catch { bad.push(id); }
+  }));
+  return routeCaller(out, brands, bad);
 }
 
 export const brandOf = (brands: readonly Brand[], id: string | null | undefined): Brand | null => brands.find((b) => b.id === id) ?? null;
+export const tagLabel = (brands: readonly Brand[], id: string | null | undefined): string => brandOf(brands, id)?.name ?? 'Not tagged';
 
-/** The greeting to read, from the resolved brand's own words. An unknown brand gets the neutral line the business sets. */
-export function greeting(brand: Brand | null, kind: string, v: { staff: string; caller?: string | null }, neutral: string): string {
-  const raw = brand ? brand.greetings[kind] ?? brand.greetings.unknown : neutral;
-  const filled = raw.replace(/\{staff\}/g, v.staff).replace(/\{brand\}/g, brand?.name ?? '').replace(/\{caller\}/g, v.caller ?? '');
-  return filled.replace(/\{[a-z_]+\}/g, '').replace(/\s+([,.!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+/** The greeting: the staff member's own name and no business name. Knows the caller's first name when we have one. */
+export function greeting(staff: string, callerFirst?: string | null): string {
+  return callerFirst ? `Hi ${callerFirst}, this is ${staff}. How can I help?` : `Hello, this is ${staff}. How can I help?`;
 }
