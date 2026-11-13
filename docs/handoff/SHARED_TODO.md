@@ -6,6 +6,14 @@ Batch A's businesses (almash, zillions, cleanguys, adrunners) may add rows; keep
 
 Priority: P1 blocks an R1 somewhere, P2 blocks an R2, P3 later.
 
+## Re-vendor the kit: 0.1.3, Ontario places and `track/emit` (2026-11-13)
+
+Businesses that need city or area pages (cleanguys, almash auto, ajar, zillions, others): take kit `0.1.3` from `main` in your next release (bump the pin, or re-vendor `packages/kit` for piggybank). Additive, nothing breaks.
+
+- `@almash/kit/places`: the 444 Ontario municipalities (name, slug, tier, upper-tier parent, area, type) from the Ministry of Municipal Affairs and Housing list, plus `bySlug`, `children`, `parent`, `near`, `hasFacts`. Population (2021) and lat/lng are null because the source has none; fill them only from a named source, and keep place pages noindex until `hasFacts(slug)`. Details and source in `packages/kit/src/places/README.md`.
+- `src/sql/places.sql.tmpl`: optional `app.place` table plus the 444-row seed. Copy it as your next migration; no placeholders.
+- `@almash/kit/track/emit` is now an export (client components only). Delete any local copy of `emit.ts` and import it from the kit.
+
 ## Re-vendor the kit: 0.1.2, jsonb fix, email routing, payments, Connect, e-sign, booking core (2026-11-13)
 
 Every business (almash, zillions, cleanguys, adrunners, boook, ajar, tokenrocket, buyback, piggybank): take kit 0.1.2 from `main` in your next release (bump the pin, or re-vendor `packages/kit` for piggybank). Rows 7 to 10 below are now in the kit.
