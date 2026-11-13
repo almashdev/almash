@@ -86,6 +86,17 @@ Phone rule for every Almash business except PiggyBank: the hub owns the one shar
 
 Every business sends every email in its own brand (name, logo, colours, voice, sender on its own domain, footer). The kit's email module takes a per-business theme; no business ever sends as another. See each pack's CLAUDE.md.
 
+## Apps (owner rule 2026-11-13)
+
+Every Almash business ships real iOS and Android apps, not only a website. Each one copies CarmaCars' store app rather than writing its own: the Capacitor shell in `apps/carmacars/` (asset, native-setup and `check-app` scripts, store listing drafts), `.github/workflows/apps.yml` (manual builds to TestFlight and Play Internal testing), `docs/apps/` (publish steps, store listing), `web/src/lib/native/` (bridge, shell, camera), `web/src/features/app-shell/`, `web/src/server/app-shell.ts`, `web/src/app/app/route.ts`, `web/src/lib/push/fcm.ts`, `api/app-links/` and migrations `0390_native_apps`, `0391_native_apps_guides` (inventory section 27 "Store app (Capacitor)", plus "Native app links", "Web push + native push", "Account deletion").
+
+- One app per business for every role in it (customers, suppliers or crews, staff); the Almash app is the hub staff app across brands. The shell opens the business's own `/app`, so every web release reaches the app with no new store build.
+- Each app is in its business's own brand: name, icon, splash, colours, alert channel, deep links on its own domain, push through Firebase Cloud Messaging, store listing copy and screenshots. No CarmaCars or other-brand name, icon or colour.
+- Each BUILD_PLAN has an apps release (usually `R2b`, right after the first web release with accounts) and each CLAUDE.md an "Apps (owner rule)" section.
+- Store accounts: one Apple Developer team and one Google Play organisation under Almash Corp for every Almash business (one app record each); the owner enrols once (D-U-N-S, fees, agreements), Claude does the rest (SETUP.md in each pack).
+- PiggyBank is separate: its own developer accounts and its own copy of the shell, never under Almash Corp.
+- The shell is ported once into the kit as a template (SHARED_TODO), so the second business onward copies it from there.
+
 ## Central careers
 
 almash.ca/careers lists every role across the businesses; each business's /careers syncs from the hub (its own roles, its branding, central application). Almash hires the shared Executive Assistant / Customer Service / Operations role (US$500/month, full time) and Sales (commission only). PiggyBank stays separate.
