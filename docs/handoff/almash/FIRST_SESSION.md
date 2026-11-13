@@ -18,7 +18,7 @@ Copy from CarmaCars first: find the inventory row, open the cited files in the C
 from CarmaCars data, names or partners goes into this repo. Test data uses example.test.
 
 Do this now, in order:
-1. Read `CLAUDE.md` (create it at the repo root from `docs/handoff/almash/CLAUDE.md` if missing), then `docs/handoff/almash/BUILD_PLAN.md`, `SETUP.md`, `OPEN_QUESTIONS.md`, `docs/spec/almash-hub-spec.md` sections 0, 4, 6, 7, 8, 9, 13, and `hub/README.md`.
+1. Read `CLAUDE.md` (create it at the repo root from `docs/handoff/almash/CLAUDE.md` if missing), then `docs/handoff/almash/BUILD_PLAN.md`, `SETUP.md`, `OPEN_QUESTIONS.md`, `EXISTING.md` (the old almash.ca v0 code: what to keep and its security problems), `docs/spec/almash-hub-spec.md` sections 0, 4, 6, 7, 8, 9, 13, and `hub/README.md`.
 2. Audit what exists: list which R1 rows the hub already covers (hub migrations 0001 to 0007, portal pages) and mark them in `docs/knowledge-base.md` as "exists, extend". Note that hub 0007 uses menu-digit brand guessing, which section 10b replaces.
 3. Where OPEN_QUESTIONS.md has a question, use its recommended default and carry on; list the defaults you used in the
    release notes so I can change them later in settings.
@@ -29,7 +29,7 @@ Do this now, in order:
    and guide chapters for new staff pages.
 6. Run the one combined CI run. Fix until green. Deploy only when every check passes, then run the post-deploy live check.
 7. Update docs/knowledge-base.md, then go straight on to R2 in a fresh session seeded from it, without waiting to be asked.
-   There are 6 releases in the plan.
+   There are 7 releases in the plan (R1 to R6 plus R2b, the iOS and Android apps).
 
 Report at the end of each release in under 15 lines: what shipped, what was checked, owner steps still open, defaults used.
 ```

@@ -24,6 +24,10 @@ browser on are marked (browser).
 7. **Google Business Profile.** Create a service-area profile for Zillions (custom merch, GTA) and verify it (Google may ask for a video or postcard). Then click Connect Google in Admin > Settings > Reviews (browser).
 8. **Hub sign-in.** Open the hub and approve your own Zillions Admin membership if asked; set the break-glass password and its second factor for Zillions (browser).
 9. **Legal.** Approve the privacy and terms wording once the lawyer has reviewed it (one Approve click in Admin > Settings > Terms).
+10. **Apple Developer account (browser, once for every Almash business).** Enrol Almash Corp in the Apple Developer Program as an organisation (needs the company's D-U-N-S number; request it free from Apple's D-U-N-S lookup if Almash Corp has none), pay the yearly fee, accept the agreements. Then add Claude's App Store Connect API key when asked (Users and Access > Integrations > Generate, role App Manager). Skip if another Almash business already did it. PiggyBank never uses this account.
+11. **Google Play Console (browser, once for every Almash business).** Create the Almash Corp organisation developer account (one-time fee, identity and D-U-N-S check), then invite the service account Claude gives you with the Release manager permission. Skip if already done.
+12. **Zillions app records (browser, 2 clicks).** Approve the App Store Connect app record and the Play Console app Claude creates for Zillions, and submit each for review when Claude says the listing is ready (R2b).
+13. **Rotate the leaked Shopify token (browser, now).** In Shopify admin > Settings > Apps and sales channels > Develop apps, open the custom app whose Admin API token is written in the old repo's `PROJECT.md` and uninstall or rotate it; Claude imports products and customers with a new short-lived token you paste once.
 
 ## Claude does
 
@@ -40,3 +44,4 @@ browser on are marked (browser).
 11. Uptime monitor entry for `https://zillions.ink/api/health`, owner-steps annotation on every deploy listing anything still waiting on the owner.
 12. Maps: key restricted to the domain and the Places and Geocoding APIs, daily caps per SKU (inventory row "Google Maps daily caps").
 13. AI (from R5): Workers AI through the same Cloudflare account and token (scope added by API), budget per feature as settings.
+14. Apps (R2b): Firebase project for Zillions under the Almash Google account, Android and iOS apps registered, service account for push (`FCM_SERVICE_ACCOUNT` on the server), Android upload key generated and stored as a GitHub secret, App Store Connect API key and Play service account stored as GitHub secrets, repository variables `APP_APPLE_TEAM_ID` and `APP_ANDROID_CERT_SHA256` (they switch on the deep-link files), bundle and package id from the domain, app records, store listing text and screenshots, privacy labels and data safety answers, a reviewer demo account on `example.test`, first Internal testing and TestFlight builds.
