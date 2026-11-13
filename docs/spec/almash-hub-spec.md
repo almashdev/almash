@@ -18,7 +18,7 @@ Every section ends with "Done when": checks a person or a script can run. A sect
 | `cleanguys` | CleanGuys | Exterior property maintenance | `cleanguys` |
 | `adrunners` | AdRunners | Flyer and door-hanger ad slots | `adrunners` |
 | `tokenrocket` | TokenRocket | Web3 brand | `tokenrocket` |
-| `ejar` | EJAR | P2P rental marketplace | `ejar` |
+| `ajar` | Ajar | P2P rental marketplace | `ajar` |
 | `boook` | Boook | Property rental | `boook` |
 | `hub` | Almash hub | Staff sign-in, combined portal, customer directory | `hub` |
 
@@ -113,7 +113,7 @@ Per database limits, the guard against one business taking every connection (the
 
 ```sql
 alter database zillions connection limit 40;     -- largest business
-alter database ejar connection limit 35;
+alter database ajar connection limit 35;
 alter database cleanguys connection limit 30;    -- same for adrunners, boook
 alter database tokenrocket connection limit 20;
 alter database almash_site connection limit 10;
@@ -192,7 +192,7 @@ One network per business, fixed subnets, and nothing shared between businesses:
 | `net-cleanguys` | 172.30.3.0/24 | same pattern |
 | `net-adrunners` | 172.30.4.0/24 | same pattern |
 | `net-tokenrocket` | 172.30.5.0/24 | same pattern |
-| `net-ejar` | 172.30.6.0/24 | same pattern |
+| `net-ajar` | 172.30.6.0/24 | same pattern |
 | `net-boook` | 172.30.7.0/24 | same pattern |
 
 A business's containers join only their own network. Postgres, Caddy and the hub join every network. So Zillions
@@ -219,7 +219,7 @@ Postgres publishes `127.0.0.1:5432` for SSH tunnels and nothing else.
 | Repository | Holds |
 |---|---|
 | `almashdev/almash` (this one) | `docs/` (this spec, runbooks, decisions), `infra/` (bootstrap, compose, Caddy, bin, backup, migrate tooling), `hub/` (the hub app and `hub/db/migrations`), `site/` (the Almash public site and `site/db/migrations`), `packages/kit/` (the shared library, section 9) |
-| `almashdev/zillions`, `cleanguys`, `adrunners`, `tokenrocket`, `ejar`, `boook` | That business's app, `db/migrations`, `db/tests`, its `.github/workflows/ci.yml`, its `infra/site.caddy` and `infra/compose.yml` |
+| `almashdev/zillions`, `cleanguys`, `adrunners`, `tokenrocket`, `ajar`, `boook` | That business's app, `db/migrations`, `db/tests`, its `.github/workflows/ci.yml`, its `infra/site.caddy` and `infra/compose.yml` |
 
 All private. GitHub is the source of truth for code and for every database's shape: a database object that is not
 in a migration file does not exist as far as this platform is concerned (section 4).
@@ -258,7 +258,7 @@ Per business, shown for `zillions` (short code `zil`):
 | `zil_backup` | yes | `pg_read_all_data` is NOT used; it gets `select` on all tables and sequences in `zillions` | `pg_dump` | read only |
 | `zil_internal_ro` | yes | | the internal API's read endpoints (section 7) | `select` on the `internal_api` schema's views only |
 
-Short codes: `alm`, `zil`, `cg`, `adr`, `tr`, `ejar`, `boook`, `hub`. The hub has `hub_owner`, `hub_migrator`,
+Short codes: `alm`, `zil`, `cg`, `adr`, `tr`, `ajar`, `boook`, `hub`. The hub has `hub_owner`, `hub_migrator`,
 `hub_app`, `hub_backup` only (no Supabase services: the hub has its own sign-in).
 
 The cluster superuser `postgres` has no network login (`pg_hba`: local socket only). `wal-g` and `almash db create`
@@ -854,7 +854,7 @@ x-almash-request-id: <uuid>
 | `GET /activity?cursor=` | `{id, at, actor_staff_id, actor_label, verb, object_kind, object_id, summary, url}` |
 | `GET /leads?status=&assignee=&q=&from=&to=` | `{id, created_at, status, source, name, has_email, has_phone, assignee_staff_id, last_contact_at, next_step, value_cents, currency, customer_id, url}` |
 | `GET /leads/{id}` | The row above plus `email`, `phone`, `notes: [{at, staff_id, text}]`. Needs an actor whose role may read leads. |
-| `GET /orders?status=&from=&to=&q=&customer_id=` | The business's main work item in one shape: `{id, kind, number, status, status_group, placed_at, starts_at, ends_at, customer_id, customer_name, total_cents, paid_cents, balance_cents, currency, assignee_staff_id, url}`. `kind` per business: Zillions `order`; CleanGuys `job`; AdRunners `slot_booking`; EJAR `rental`; Boook `booking`; TokenRocket `enquiry`; Almash `enquiry`. `status_group` is one of `new`, `active`, `waiting`, `done`, `cancelled`, so the hub can count across businesses without knowing each status. |
+| `GET /orders?status=&from=&to=&q=&customer_id=` | The business's main work item in one shape: `{id, kind, number, status, status_group, placed_at, starts_at, ends_at, customer_id, customer_name, total_cents, paid_cents, balance_cents, currency, assignee_staff_id, url}`. `kind` per business: Zillions `order`; CleanGuys `job`; AdRunners `slot_booking`; Ajar `rental`; Boook `booking`; TokenRocket `enquiry`; Almash `enquiry`. `status_group` is one of `new`, `active`, `waiting`, `done`, `cancelled`, so the hub can count across businesses without knowing each status. |
 | `GET /orders/{id}` | The row plus `lines: [{label, qty, amount_cents}]`, `payments: [{at, amount_cents, method, status}]`, `timeline: [{at, label}]` |
 | `GET /money/summary?from=&to=` | `{currency, gross_cents, refunds_cents, fees_cents, net_cents, payouts_cents, outstanding_cents, orders_count, average_order_cents, by_method: {card, etransfer, cash, other}}`, from the business's own payment ledger, not from live Stripe calls. Admin or finance actor only. |
 | `GET /money/days?from=&to=` | One row per day with the same fields (max 400 days). Used by the sync, no actor, but the hub shows it only to finance and admin roles. |
@@ -1109,7 +1109,7 @@ The old project stays untouched and running until the last business has left and
 
 ### 12.1 Order
 
-Lowest risk first, largest last: `almash`, `tokenrocket`, `adrunners`, `boook`, `cleanguys`, `ejar`, `zillions`.
+Lowest risk first, largest last: `almash`, `tokenrocket`, `adrunners`, `boook`, `cleanguys`, `ajar`, `zillions`.
 Zillions is rehearsed early (week 2) because it is the largest and has supplier logins and white label, but it
 cuts over last.
 
@@ -1213,7 +1213,7 @@ hand; all else is done for him. Anything needing his laptop or browser is marked
 | 2. Hub sign-in | Hub app: staff, memberships, TOTP, sessions, audit log, SSO endpoints, key rotation; the kit's `sso`, `internal`, `security`, `platform` | Section 6 sign-in and token tests; the owner signs in with a second factor | 1. Open `hub.almash.ca`, set a password, scan the QR code with an authenticator app, save the recovery codes (browser). |
 | 3. First business end to end (`almash` site, then `tokenrocket`) | Cutover A and B for both; their `/internal/v1`; hub sync and Today, To-dos, Alerts, Activity pages; email through SES with the fallback | Sections 4, 7, 8, 9 (email) and 12.5 for both; hub shows their to-dos | 1. AWS: create the account or an IAM admin key and paste it (used once to make per-business users, then deleted); request SES production access (browser, one form). 2. Per domain: nothing if DNS is on Cloudflare (records are made by API); otherwise change the domain's nameservers to Cloudflare at the registrar (browser). 3. Paste each business's Stripe restricted key and webhook secret, and its Resend key. |
 | 4. Texts and calls; `adrunners`, `boook` | Hub comms gateway (Quo), quiet hours; cutovers A and B for both; hub Leads, Orders, Money pages | Section 9 (comms) tests; 12.5 for both | 1. Paste the Quo API key and confirm which number belongs to which business (a short list to tick). 2. For any business with Google sign-in: add the new callback address in Google's console (browser). |
-| 5. `cleanguys`, `ejar` | Cutovers A and B; staff SSO replaces each app's old staff sign-in; break-glass accounts made | 12.5 for both; SSO and suspension tests against both | 1. Approve each cutover night (date and hour). 2. Set the two break-glass passwords and second factors (browser). |
+| 5. `cleanguys`, `ajar` | Cutovers A and B; staff SSO replaces each app's old staff sign-in; break-glass accounts made | 12.5 for both; SSO and suspension tests against both | 1. Approve each cutover night (date and hour). 2. Set the two break-glass passwords and second factors (browser). |
 | 6. `zillions`; customer directory | Cutovers A and B for Zillions, with supplier logins and white-label domains (on-demand TLS); directory sync, People page, link suggestions | 12.5 for Zillions; three white-label domains load with valid certificates; directory and consent tests in section 6.7 | 1. Approve the Zillions cutover night. 2. Confirm the privacy wording after the lawyer's review and approve publishing it on each site. |
 | 7. Close out | Old tables dropped per business after 14 clean days; last dump of the old project; Vercel projects removed; split thresholds report scheduled weekly | No app env names the old project (`grep` across all repositories is empty); old project has zero connections for 7 days | 1. Pause, then delete, the old Supabase project (browser). 2. Delete the Vercel projects or downgrade the plan (browser). |
 

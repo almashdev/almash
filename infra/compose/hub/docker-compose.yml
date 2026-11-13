@@ -41,7 +41,7 @@ x-web: &web
     net-cleanguys: {aliases: [hub-web]}
     net-adrunners: {aliases: [hub-web]}
     net-tokenrocket: {aliases: [hub-web]}
-    net-ejar: {aliases: [hub-web]}
+    net-ajar: {aliases: [hub-web]}
     net-boook: {aliases: [hub-web]}
 
 services:
@@ -63,5 +63,5 @@ networks:
   net-cleanguys: {external: true}
   net-adrunners: {external: true}
   net-tokenrocket: {external: true}
-  net-ejar: {external: true}
+  net-ajar: {external: true}
   net-boook: {external: true}
