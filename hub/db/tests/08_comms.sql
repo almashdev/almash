@@ -1,7 +1,6 @@
--- 08: one shared phone number for every brand (0007): the brand of each call and text is guessed (menu digit, only
--- customer, last contact) or set by staff, every list and the pop-up split by brand, and nobody sees a brand they do
--- not work.
-select test.suite('08 shared line by brand');
+-- 08: the one shared phone number (inventory 10b, 0007): one thread per number, calls ring everyone, matches come from the
+-- businesses' own records, the business is a tag on notes only (untagged allowed), STOP opts the number out everywhere.
+select test.suite('08 shared line');
 
 select test.mk_business('cleanx');
 select test.mk_business('zillx');
@@ -12,59 +11,66 @@ select test.mk_staff('zil_only_zed');
 select test.grant(test.id('staff:cs_cara'), 'cleanx', 'support');
 select test.grant(test.id('staff:cs_cara'), 'zillx', 'support');
 select test.grant(test.id('staff:zil_only_zed'), 'zillx', 'support');
-select app.comms_line_save(test.id('staff:line_owner_lou'), 'main', '+16475550000', 'Almash main line',
-  '[{"business":"cleanx","menu_digit":1},{"business":"zillx","menu_digit":2},{"business":"ejarx","menu_digit":3}]');
-select app.brand_script_save(test.id('staff:line_owner_lou'), 'cleanx', 'Thanks for calling the exterior care team, this is {name}.', '["Ask for the property address", "Offer the spring gutter clean"]');
-select test.throws('support staff cannot change a brand script',
-  format('select app.brand_script_save(%L, ''zillx'', ''Hi'', ''[]'')', test.id('staff:cs_cara')), 'Only the owner or an admin');
--- a caller who is a customer of one brand only
+select app.comms_line_save(test.id('staff:line_owner_lou'), 'main', '+16475550000', 'Almash main line');
+select app.business_script_save(test.id('staff:line_owner_lou'), 'cleanx', '{"situations":[{"code":"quote","title":"Quote","steps":["Ask for the address"]}],"faq":[]}');
+select test.throws('support staff cannot change a business''s scripts',
+  format('select app.business_script_save(%L, ''zillx'', ''{"situations":[],"faq":[]}'')', test.id('staff:cs_cara')), 'Only the owner or an admin');
 select app.sync_customers('zillx', '[{"id":"z9","name":"Robin Caller","phone":"+14165559999","phone_verified":true}]', 'c');
 
 set role hub_app;
-select test.eq('a caller who pressed 1 is the first brand', app.comms_record('+16475550000', '{"ext_id":"c1","channel":"call","direction":"in","other_e164":"+14165551111","status":"ringing","menu_digit":1}') ->> 'brand', 'cleanx');
-select test.eq('a caller known to one brand only is that brand', app.comms_record('+16475550000', '{"ext_id":"c2","channel":"call","direction":"in","other_e164":"+14165559999","status":"ringing"}') ->> 'brand', 'zillx');
-select test.eq('an unknown caller with no menu choice has no brand yet', app.comms_record('+16475550000', '{"ext_id":"c3","channel":"call","direction":"in","other_e164":"+14165553333","status":"ringing"}') ->> 'brand', null);
-select test.eq('a repeat event is the same row', app.comms_record('+16475550000', '{"ext_id":"c3","channel":"call","direction":"in","other_e164":"+14165553333","status":"ringing","menu_digit":2}') ->> 'new', 'false');
+select app.comms_record('+16475550000', '{"ext_id":"c1","channel":"call","direction":"in","number":"+14165551111","status":"ringing"}');
+select app.comms_record('+16475550000', '{"ext_id":"c2","channel":"call","direction":"in","number":"+14165559999","status":"ringing"}');
+select app.comms_record('+16475550000', '{"ext_id":"t1","channel":"text","direction":"in","number":"+14165551111","status":"received","text_length":42}');
+select test.eq('a repeat event is the same row', app.comms_record('+16475550000', '{"ext_id":"c1","channel":"call","direction":"in","number":"+14165551111","status":"answered"}') ->> 'new', 'false');
 reset role;
-select test.eq('a menu digit pressed later sets the brand', (select brand || ':' || brand_source from hub.comms_event where ext_id = 'c3'), 'zillx:menu');
-select test.eq('the caller is linked to the directory person', (select person_id is not null from hub.comms_event where ext_id = 'c2'), true);
-select app.comms_record('+16475550000', '{"ext_id":"t1","channel":"text","direction":"in","other_e164":"+14165551111","status":"received","text_length":42}');
-select test.eq('a text from someone who last called about a brand is that brand (last contact)', (select brand || ':' || brand_source from hub.comms_event where ext_id = 't1'), 'cleanx:last_contact');
-select test.eq('no message body is stored, only its length', (select count(*) from information_schema.columns where table_schema = 'hub' and table_name = 'comms_event' and column_name ~ 'body|message|transcript'), 0::bigint);
-select app.comms_record('+16475550000', '{"ext_id":"c4","channel":"call","direction":"in","other_e164":"+14165554444","status":"ringing","menu_digit":3}');
+select test.eq('one thread per number: a call and a text from the same number share it',
+  (select count(distinct thread_id) from hub.comms_event where ext_id in ('c1','t1')), 1::bigint);
+select test.eq('no business, menu or brand column on calls or threads',
+  (select count(*) from information_schema.columns where table_schema = 'hub' and table_name in ('comms_event','phone_thread') and column_name ~ 'brand|business|menu'), 0::bigint);
+select test.eq('no message body is stored, only its length',
+  (select count(*) from information_schema.columns where table_schema = 'hub' and table_name = 'comms_event' and column_name ~ 'body|message|transcript'), 0::bigint);
+select test.eq('the directory names the caller', (select p.display_name from hub.phone_thread t join hub.person p on p.id = t.person_id where t.e164 = '+14165559999'), 'Robin Caller');
+select app.comms_record('+16475550000', '{"ext_id":"t2","channel":"text","direction":"in","number":"+14165551111","status":"received","text_length":4,"keyword":"stop"}');
+select test.ok('STOP opts the number out of marketing (every business)', (select marketing_opt_out_at is not null from hub.phone_thread where e164 = '+14165551111'));
 
 set role hub_app;
-select test.eq('ringing calls for someone working two brands: theirs only (not the third brand)',
-  (select string_agg(x ->> 'other_e164', ',' order by x ->> 'other_e164') from jsonb_array_elements(app.comms_ringing(test.id('staff:cs_cara'))) x), '+14165551111,+14165553333,+14165559999');
-select test.eq('ringing calls for one brand''s staff', (select string_agg(x ->> 'other_e164', ',' order by x ->> 'other_e164') from jsonb_array_elements(app.comms_ringing(test.id('staff:zil_only_zed'))) x), '+14165553333,+14165559999');
+select test.eq('calls ring everyone who works the line, whatever their business',
+  (select string_agg(x ->> 'number', ',' order by x ->> 'number') from jsonb_array_elements(app.comms_ringing(test.id('staff:zil_only_zed'))) x), '+14165559999');
+select test.eq('the answered call no longer rings', (select count(*) from jsonb_array_elements(app.comms_ringing(test.id('staff:cs_cara'))) x where x ->> 'number' = '+14165551111'), 0::bigint);
+select test.eq('staff with no role anywhere hear nothing', jsonb_array_length(app.comms_ringing(test.id('staff:secret_keeper'))), 0);
 reset role;
+
 do $$
-declare v uuid := (select id from hub.comms_event where ext_id = 'c2'); p jsonb;
+declare v uuid := (select id from hub.comms_event where ext_id = 'c2'); th uuid := (select thread_id from hub.comms_event where ext_id = 'c2'); p jsonb; n bigint;
 begin
-  p := app.call_popup(test.id('staff:cs_cara'), v);
-  perform test.eq('pop-up: the caller''s name from the directory', p -> 'person' ->> 'name', 'Robin Caller');
-  perform test.eq('pop-up: the brand guess and why', (p -> 'event' ->> 'brand') || ':' || (p -> 'event' ->> 'brand_source'), 'zillx:only_customer');
-  perform test.eq('pop-up: the brands this person can pick, in menu order', (select string_agg(b ->> 'business', ',') from jsonb_array_elements(p -> 'brands') b), 'cleanx,zillx');
-  perform test.eq('pop-up: each brand''s script', (select b ->> 'greeting' from jsonb_array_elements(p -> 'brands') b where b ->> 'business' = 'cleanx'), 'Thanks for calling the exterior care team, this is {name}.');
-  perform test.eq('the owner sees all three brands', jsonb_array_length(app.call_popup(test.id('staff:line_owner_lou'), v) -> 'brands'), 3);
-  perform app.comms_note_add(test.id('staff:cs_cara'), v, null, 'zillx', 'Wants 50 hoodies by Friday');
-  perform test.throws('a note for a brand the person does not work is refused',
-    format('select app.comms_note_add(%L, %L, null, ''ejarx'', ''x'')', test.id('staff:cs_cara'), v), 'do not work');
-  perform test.eq('the note is on the pop-up of the next call from that number', (select app.call_popup(test.id('staff:cs_cara'), v) -> 'notes' -> 0 ->> 'text'), 'Wants 50 hoodies by Friday');
+  -- the live lookup found the number in two businesses; ejarx did not answer
+  perform app.comms_match_save(test.id('staff:cs_cara'), th, array['cleanx','zillx'], '[{"business":"zillx","customer_id":"z9"},{"business":"cleanx","customer_id":"k4"}]');
+  p := app.call_popup(test.id('staff:zil_only_zed'), v);
+  perform test.eq('pop-up: the caller''s name and number', (p -> 'thread' ->> 'name') || ' ' || (p -> 'thread' ->> 'number'), 'Robin Caller +14165559999');
+  perform test.eq('pop-up: matches only in the businesses the person works', (select string_agg(m ->> 'business', ',') from jsonb_array_elements(p -> 'matches') m), 'zillx');
+  perform test.eq('the owner sees both matches', jsonb_array_length(app.call_popup(test.id('staff:line_owner_lou'), v) -> 'matches'), 2);
+  perform app.comms_match_save(test.id('staff:cs_cara'), th, array['cleanx'], '[]');
+  perform test.eq('a business that answered without the number drops its match; one that did not answer keeps it',
+    (select string_agg(business, ',' order by business) from hub.phone_thread_match where thread_id = th), 'zillx');
+  n := app.comms_note_add(test.id('staff:cs_cara'), th, v, null, 'Asked about prices, did not say which service');
+  perform test.eq('a note can be untagged', (select business from hub.comms_note where id = n), null);
+  perform app.comms_note_tag(test.id('staff:cs_cara'), n, 'cleanx');
+  perform test.eq('one tap tags it', (select business from hub.comms_note where id = n), 'cleanx');
+  perform test.throws('a tag the person does not work is refused', format('select app.comms_note_tag(%L, %L, ''ejarx'')', test.id('staff:cs_cara'), n), 'do not work');
+  perform test.eq('a note tagged with a business Zed does not work is hidden from him', jsonb_array_length(app.call_popup(test.id('staff:zil_only_zed'), v) -> 'notes'), 0);
+  perform app.comms_note_add(test.id('staff:zil_only_zed'), th, null, 'zillx', 'Wants 50 hoodies by Friday');
+  perform test.eq('notes across the businesses, newest first', (select string_agg(x ->> 'text', ' | ') from jsonb_array_elements(app.call_popup(test.id('staff:cs_cara'), v) -> 'notes') x),
+    'Wants 50 hoodies by Friday | Asked about prices, did not say which service');
   perform test.eq('the call is handled once noted', (select handled_by from hub.comms_event where id = v), test.id('staff:cs_cara'));
-end $$;
-do $$
-declare v uuid := (select id from hub.comms_event where ext_id = 'c4');
-begin
-  perform test.eq('a call of a brand the person does not work has no pop-up', app.call_popup(test.id('staff:cs_cara'), (select id from hub.comms_event where ext_id = 'c4' and brand = 'ejarx')), null);
-  perform test.throws('staff cannot move a call to a brand they do not work', format('select app.comms_set_brand(%L, %L, ''ejarx'')', test.id('staff:cs_cara'), (select id from hub.comms_event where ext_id = 'c1')), 'do not work');
-  perform app.comms_set_brand(test.id('staff:cs_cara'), (select id from hub.comms_event where ext_id = 'c1'), 'zillx');
-  perform test.eq('staff change the brand', (select brand || ':' || brand_source from hub.comms_event where ext_id = 'c1'), 'zillx:staff');
+  perform test.eq('the scripts a person reads are those of the businesses they work', (select string_agg(k, ',') from jsonb_object_keys(app.comms_scripts(test.id('staff:cs_cara'))) k), 'cleanx');
 end $$;
 
--- the inbox, split by brand
-select test.eq('inbox for one brand', (select string_agg(x ->> 'other_e164', ',' order by x ->> 'other_e164') from jsonb_array_elements(app.comms_inbox(test.id('staff:cs_cara'), 'cleanx')) x), '+14165551111');
-select test.eq('inbox for all brands the person works leaves out the others', jsonb_array_length(app.comms_inbox(test.id('staff:cs_cara'))), 4);
-select test.eq('inbox texts only', (select string_agg(x ->> 'channel', ',') from jsonb_array_elements(app.comms_inbox(test.id('staff:cs_cara'), null, 'text')) x), 'text');
-select test.eq('the unhandled count per brand', app.comms_counts(test.id('staff:cs_cara')) ->> 'cleanx', '1');
-select test.eq('staff without a brand on the line see nothing', jsonb_array_length(app.comms_inbox(test.id('staff:secret_keeper'))), 0);
+-- the Phone page: one list, filtered by business
+select test.eq('one list of threads, one per number', jsonb_array_length(app.comms_inbox(test.id('staff:cs_cara'))), 2);
+select test.eq('filter by business: threads known to it or with a note tagged with it',
+  (select string_agg(x ->> 'number', ',') from jsonb_array_elements(app.comms_inbox(test.id('staff:cs_cara'), 'cleanx')) x), '+14165559999');
+select test.eq('filter "not tagged": threads no business knows', (select string_agg(x ->> 'number', ',') from jsonb_array_elements(app.comms_inbox(test.id('staff:cs_cara'), 'none')) x), '+14165551111');
+select test.eq('texts only', (select string_agg(x -> 'last' ->> 'channel', ',') from jsonb_array_elements(app.comms_inbox(test.id('staff:cs_cara'), null, 'text')) x), 'text');
+select test.eq('the waiting count', (app.comms_counts(test.id('staff:cs_cara')) ->> 'all')::int, 1);
+select test.eq('a thread''s calls and texts', jsonb_array_length(app.comms_thread(test.id('staff:cs_cara'), (select thread_id from hub.comms_event where ext_id = 't1')) -> 'events'), 3);
+select test.eq('staff with no role anywhere see no threads', jsonb_array_length(app.comms_inbox(test.id('staff:secret_keeper'))), 0);
