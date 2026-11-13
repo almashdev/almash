@@ -261,21 +261,21 @@ This document supersedes `platform-catalog.md` as the reuse map. It describes pr
 | AI auto-replies on all channels | FAQ answers across Quo SMS, email, chat, WhatsApp, Messenger, Instagram: labelled as AI, basic questions only, 1/day per sender, confidence floor, quiet hours, free AI allowance; log of last answers | `f/auto-reply/{faq.ts,AutoReplies.tsx}`, `s/auto-reply.ts`, `api/inbound/ask`, mig `2110_r36x_auto_replies`, `2515_r40_go_live_settings` | A | Y | A (shared line: answer from the brand's FAQ) | A | A | A | A | A |
 | Email the customer from the portal | Booking conversation (both ways, adjuster mails marked), Email the renter form, insurance emails under the partner brand | `f/messages`, mig `0187_portal_emails_deposits`, emails `renter_staff_message`, `insurance_staff_message` | A | Y | A | A | A | A | A | A |
 
-### 10b. One shared phone number for all Almash brands (design notes and dedicated-number flags)
+### 10b. One shared phone number for all Almash brands (owner decision, 2026-11-12)
 
-Almash brands share ONE Quo number. Everything above that CarmaCars ties to `site_settings.phone` must resolve a **brand** per call and per text. Build order and rules:
+Supersedes the earlier brand-detection design (menu digit / tracked source / history ranking).
 
-1. **Brand resolution per inbound call/text** (new `phone_activity.brand` + `phone_threads.brands[]`), in this order: (a) Quo phone menu (IVR) choice "press 1 CleanGuys, 2 Boook…" captured from Quo's call-flow/phone-menu event or by giving each brand its own Quo extension / sub-number that forwards into the one shared inbox, (b) tracked click-to-call: each brand site shows the shared number with a per-brand tracking label or a dynamic extension (`tel:+1XXX;ext=2`), and the site-call beacon records which site the tap came from within the last 30 min for that visitor phone, (c) caller history: the brand of the caller's open booking/order/job/lead, then the most recent brand they dealt with, (d) unknown: "Which business are you calling about?" chip in the pop-up, staff picks, saved.
-2. **Caller pop-up**: shows a brand pill and loads that brand's record card (CarmaCars booking, CleanGuys job, Boook stay, Zillions order…); a multi-brand caller shows one tab per brand with open items. The Call helper loads **that brand's** greetings, situations and FAQ (`call_helper_items.brand`), and `{facts}` read that brand's settings. Notes are saved with brand + record.
-3. **Greetings and signatures**: neutral greeting on the shared line until the brand is known ("Thanks for calling, which business can I help with?"); per-brand SMS signature appended by the template engine ("- CleanGuys"); transactional texts always name the brand in the first words (carrier requirement on shared numbers).
-4. **Shared inbox tagging**: every thread carries brand tags; filters per brand; staff only see brands they hold a role in (hub SSO claims); Unanswered and missed-call tasks route to the on-duty person of that brand, Almash Admin queue when unknown.
-5. **Per-brand opt-outs**: STOP on a shared number is carrier-wide (blocks all brands): record it as global, and offer "Reply STOP-<BRAND>" or a web preference page per brand for granular marketing opt-outs; transactional texts follow the carrier STOP. Consent rows keyed by (person, brand, channel).
-6. **Outbound Twilio bridge**: caller ID is the shared number; play a whisper to the rep ("CleanGuys customer") before bridging; log the brand on `outbound_calls`.
-7. **Auto-replies**: an inbound text with no resolved brand gets a brand-neutral answer or a "Which business?" quick reply; once known, answers from that brand's FAQ.
-8. **Quo contacts**: one contact per person; name suffix with brands ("Jane D (Boook, CleanGuys)").
+- One line, rings everyone. Staff greet with their own name only, no business name.
+- Customers are routed by which business database they exist in: on every incoming call or text, the caller's number is looked up in each business's customer records.
+  - Found in one business: the call/thread is auto-tagged to that business, the pop-up opens that business's record and scripts.
+  - Found in several: the pop-up shows each business's record side by side, defaulting to the one with the most recent open item (job/booking/lead); staff can switch.
+  - Found in none: new caller, untagged; staff tag the business with one tap when a lead/job is created.
+- The pop-up shows the caller as one person across all businesses (calls, texts, notes, open items, each labelled by business).
+- One thread per phone number. Missed-call and other texts are signed with the person's name, no business name; once a day, quiet hours kept.
+- STOP opts the number out of marketing texts from every business; transactional texts for an open job/booking still go.
+- Per-business scripts are tabs in the pop-up, defaulting to the matched business.
 
-**CarmaCars code that assumes a dedicated number (must change):** `site_settings.phone` as the single "our number" in `app.phone_match` and templates (mig `0085`); missed-call auto-text template naming CarmaCars (mig `0085`); `f/phone/quo-links.ts` `from=<our number>`; Twilio caller ID = company number (mig `0970`); call-helper greetings seeded with the CarmaCars name (mig `2720`); STOP/START treated as CarmaCars-only consent (mig `0085`, `0096`); phone number hard-replaced across guides/academy (mig `1851_r35g2_phone_number`); Quo contacts sync naming (mig `0190`); renter-only matching order (staff, renter, owner, lead) with no brand dimension; caller pop-up's single booking card (mig `0800`). Also: CarmaCars records Twilio calls with **no caller notice** (mig `1880`): for Almash play a short recording notice on the shared line.
-
+Dedicated-number assumptions in CarmaCars (from the original inventory) still apply as port notes: anywhere CarmaCars assumes its own number must instead use the shared line plus the database-match tag above.
 ## 11. AI usage
 
 **Build for Almash: every row.**
