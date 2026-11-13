@@ -1,0 +1,72 @@
+// Security headers and the content security policy, shared by the Worker entry
+// (custom-worker.ts) and the local production server (scripts/serve.mjs).
+// Script files load only from this origin (and Turnstile's), and an inline script runs only with
+// the per-response nonce. No inline script runs without the nonce.
+
+export function newNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+// Stripe's Payment Element (its script and its card frame) and browser uploads straight to R2.
+const STRIPE_JS = 'https://js.stripe.com', STRIPE_HOOKS = 'https://hooks.stripe.com', STRIPE_API = 'https://api.stripe.com';
+const R2_UPLOADS = 'https://*.r2.cloudflarestorage.com';
+
+export interface CspOptions {
+  turnstile?: boolean;
+  /** Extra origins images may come from (the vehicle photo bucket). */
+  imgOrigins?: string[];
+  /** Extra origins the browser may call (Supabase). */
+  connectOrigins?: string[];
+  /** Add upgrade-insecure-requests (on for https; off for the local http server). */
+  upgrade?: boolean;
+  /** Who may frame the page: 'none' unless the page is embeddable (the partner widget, 0147). */
+  frameAncestors?: string;
+}
+
+/** The pages other sites may put in an iframe: the partner inventory widget only (migration 0147). */
+export function embeddable(path: string): boolean {
+  return /^\/partner-widget\/[0-9a-f-]{36}$/.test(path);
+}
+
+export function cspHeader(nonce: string, o: CspOptions = {}): string {
+  const turnstile = o.turnstile ? ' https://challenges.cloudflare.com' : '';
+  const img = ['\'self\'', 'data:', 'blob:', ...(o.imgOrigins ?? [])].join(' ');
+  const connect = ['\'self\'', ...(o.connectOrigins ?? []), 'https://*.supabase.co', 'wss://*.supabase.co', STRIPE_API, R2_UPLOADS].join(' ');
+  return [
+    `default-src 'self'`,
+    // 'wasm-unsafe-eval': WebAssembly only (release 28: the VIN barcode reader, self-hosted zxing-wasm), never eval of strings
+    `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'${turnstile} ${STRIPE_JS}`,
+    `style-src 'self' 'unsafe-inline'`,
+    `img-src ${img} https:`,
+    `font-src 'self'`,
+    // the investor deck's narrated video, its poster and captions: short-lived signed links to Supabase Storage
+    `media-src 'self' blob: ${['https://*.supabase.co', ...(o.connectOrigins ?? [])].join(' ')}`,
+    `connect-src ${connect}${turnstile}`,
+    `frame-src${turnstile} ${STRIPE_JS} ${STRIPE_HOOKS}`,
+    `frame-ancestors ${o.frameAncestors ?? "'none'"}`,
+    // phone alerts (migration 0300): the alerts service worker (/push-sw.js) and the web app manifest come from this
+    // origin only. Both were already allowed (worker-src falls back to script-src, manifest-src to default-src); naming
+    // them keeps a future script-src origin (Stripe, Turnstile) from ever running a worker here.
+    `worker-src 'self'`,
+    `manifest-src 'self'`,
+    `form-action 'self'`,
+    `base-uri 'none'`,
+    `object-src 'none'`,
+    ...(o.upgrade === false ? [] : ['upgrade-insecure-requests'])
+  ].join('; ');
+}
+
+export function securityHeaders(): Record<string, string> {
+  return {
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=(), interest-cohort=()',
+    'Cross-Origin-Opener-Policy': 'same-origin'
+  };
+}
