@@ -1,7 +1,8 @@
 # Runbook: bootstrap the server
 
 From an ordered VPS (spec 1.1: 8 vCPU, 24 GB, 200 GB NVMe, Ubuntu 24.04, Canada) to Postgres and Caddy running with
-backups on. Everything below runs from GitHub Actions or as root on the server; the owner only pastes keys.
+backups on. This server runs only the databases, the slim Supabase services and the hub; business web apps are Cloudflare
+Workers (owner rule 2026-11-13, spec D1). Everything below runs from GitHub Actions or as root on the server; the owner only pastes keys.
 
 ## 0. Before the first run (once)
 
@@ -19,7 +20,7 @@ sudo ALMASH_ADMIN_KEY="$(cat owner-hardware-key.pub)" bash /root/almash/infra/bo
 ```
 
 What it does, in order: UTC clock, packages, unattended security upgrades (no automatic reboot); the admin user
-`almash` (sudo, key only) and `deploy-<slug>` users whose key can only run `almash-ssh-gate <slug>`; SSH keys only,
+`almash` (sudo, key only) and `deploy-<slug>` users whose key can only run `almash-ssh-gate <slug>` (migrations; for `hub` also the hub image deploy); SSH keys only,
 no root login; `ufw` (22 limited, 80, 443 TCP, 443 UDP) and fail2ban; 4 GB swap and kernel settings; Docker with log
 rotation; wal-g (pinned, checksum checked); `/opt/almash` (spec 2.1); the systemd timers. `--up` then runs
 `almash up pg` (networks, `pg_hba.conf`, Postgres 17) and `almash up edge` (Caddy with Cloudflare's ranges).
@@ -63,7 +64,7 @@ sudo /opt/almash/share/pg/test-isolation.sh          # every pair refused, own d
 | Check | Command |
 |---|---|
 | Only 22, 80, 443 public | `ss -ltnp` (Postgres on 127.0.0.1:5432 only); from outside `nmap -Pn <ip>` |
-| Networks isolated | `docker exec zillions-web-$(cat /opt/almash/state/web-zillions.color) sh -c 'nc -zw2 cleanguys-web 3000'` fails; `... nc -zw2 postgres 5432` works |
+| Networks isolated | `docker exec zillions-rest sh -c 'nc -zw2 cleanguys-rest 3000'` fails; `docker exec zillions-rest sh -c 'nc -zw2 postgres 5432'` works |
 | Database isolation | `/opt/almash/share/pg/test-isolation.sh` |
 | Limits | `docker stats --no-stream`; `almash report` |
 | Health | `almash health` (also every 2 minutes by `almash-health.timer`) |

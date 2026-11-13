@@ -79,3 +79,7 @@ Vercel Analytics and Speed Insights, Unsplash image URLs, `wa.me` links (6 place
 | 56 sample listings | Keep as sample items only (flagged, out of search) until real ones are loaded. |
 | Testimonials | Remove until real reviews exist (Reviews rows). |
 | Vercel analytics, unused hero, shadcn starter, unused API route | Remove. |
+
+## Hosting cutover (owner rule 2026-11-13)
+
+The site runs on Vercel today. No Vercel in the target: the cutover is "move from Vercel to the Cloudflare Worker (OpenNext, as CarmaCars), then delete the Vercel project". Remove every `@vercel/*` package and `vercel.json` while importing the code. Inquiries move from `data/inquiries.json` to the database (the file system was never durable on Vercel); no Vercel Blob or KV is introduced. Vercel Analytics and Speed Insights are replaced by the first-party beacon; the domain's DNS moves to Cloudflare if it is not there yet, because the Worker's custom domains need it.

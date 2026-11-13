@@ -23,7 +23,7 @@ Every section ends with "Done when": checks a person or a script can run. A sect
 | `buyback` | BuyBack | Used Apple device buyback (sell for cash, bulk business sales) | `buyback` |
 | `hub` | Almash hub | Staff sign-in, combined portal, customer directory | `hub` |
 
-Eight Next.js apps plus the hub app: nine Node processes, nine databases, one Postgres cluster.
+Eight Next.js apps, each a Cloudflare Worker built with OpenNext exactly as CarmaCars, plus the hub app (one Node container on the server): nine databases, one Postgres cluster.
 
 ### Out of scope
 
@@ -33,8 +33,9 @@ figures from them appear in this repository. Only engineering patterns are reuse
 
 ### Decisions already made (not reopened here)
 
-1. One VPS: Docker, self-hosted Postgres with the Supabase services each app needs, Caddy for TLS, Cloudflare's
-   free proxy in front.
+1. One VPS (OVH) for the databases and the hub only: Docker, self-hosted Postgres with the Supabase services each
+   app needs, Caddy for TLS on `api.<domain>` and the hub. Every business web app is a Cloudflare Worker, hosted
+   like CarmaCars. No Vercel (owner rule 2026-11-13).
 2. One Postgres cluster, one database per business, one hub database.
 3. Each business keeps its own admin and staff portals inside its own app.
 4. The hub portal reads and acts on a business only through that business's internal API. No cross-database
@@ -49,10 +50,10 @@ figures from them appear in this repository. Only engineering patterns are reuse
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | Each app is a Next.js `output: 'standalone'` build that runs in its own Docker container. Images are built on GitHub's runner and sent to the server over SSH. Nothing is built on the server. | The server never needs build memory; a rollback is starting the previous image. |
+| D1 | Each business app is a Next.js build with OpenNext, deployed as a Cloudflare Worker (`web/open-next.config.ts`, `web/wrangler.jsonc`, `npx opennextjs-cloudflare build/deploy`) with R2, KV, D1, Turnstile, the Email binding and Images as CarmaCars uses them, and Worker cron triggers for the minute tick. Deploys run from GitHub Actions modelled on CarmaCars `ci.yml` and `scripts/deploy/cloudflare.sh`. Not `output: 'standalone'`, not a container on the server, not Vercel. Only the hub app is a container on the server. | One hosting stack for every Almash business, the one already running CarmaCars. The server never builds or serves a business app; a rollback is the previous Worker version. |
 | D2 | Each business gets a slim Supabase set pointed at its own database: Auth (GoTrue) and REST (PostgREST), plus Storage only if the app stores files, plus Realtime only if the app uses it. No Kong, no Studio, no Edge Functions runtime. Caddy routes `api.<domain>` paths straight to the services. | The apps already use the Supabase client libraries; this keeps them working with no code rewrite and costs about 0.4 GB of memory per business instead of about 2 GB for a full stack. |
 | D3 | Table names keep their old prefix at cutover. Renaming is a later, optional migration per business. | Moving data and changing code on the same night doubles the risk. |
-| D4 | Two cutovers per business, never one: first the app moves from Vercel to the server (still on the old database), then the data moves. | Each step has a one-click way back. |
+| D4 | Two cutovers per business, never one: first the app moves from Vercel to its Cloudflare Worker (still on the old database) and the Vercel project is deleted, then the data moves. | Each step has a one-click way back. |
 | D5 | Staff sign in at the hub; customers and suppliers keep signing in at their own business (its own Auth). There is no customer SSO. | Brands stay separate for customers; consent stays per business. |
 | D6 | The hub keeps its own copy of to-dos, alerts, activity and daily money figures, refreshed from each business every 30 seconds. The portal reads only the hub database. | The old shared dashboard timed out because it queried everything live. A slow business can never slow the portal. |
 | D7 | The hub can read everything in the contract but can only do light actions (close, assign, note). Anything that moves money happens in the business's own portal, one click away through SSO. | Keeps money rules in one place per business. |
@@ -79,7 +80,6 @@ Confirm the price on the provider's order page at purchase; it is not written he
 | Piece | Count | Limit each | Typical each | Limit total |
 |---|---|---|---|---|
 | Postgres (one cluster) | 1 | 10 GB | 6 to 8 GB | 10 GB |
-| Next.js app containers | 7 | 768 MB | 250 to 400 MB | 5.4 GB |
 | Hub app | 1 | 768 MB | 300 MB | 0.8 GB |
 | Auth (GoTrue) | 6 | 128 MB | 50 MB | 0.8 GB |
 | REST (PostgREST) | 6 | 256 MB | 90 MB | 1.5 GB |
@@ -88,9 +88,9 @@ Confirm the price on the provider's order page at purchase; it is not written he
 | Scratch Postgres for the nightly restore test | 1, about 20 minutes a night | 1 GB | | 1 GB |
 | OS, Docker, page cache | | | | about 2 GB free |
 
-Limits add up to about 22 GB; typical use is about 12 to 14 GB. Swap: 4 GB, `vm.swappiness=10`. Every container has
-`mem_limit` and `cpus` set in compose, so one business cannot starve the others. Almash site has no Auth, REST or
-Storage unless its inventory shows it needs them (it needs only a direct database connection for contact leads).
+Limits add up to about 17 GB; typical use is about 10 to 12 GB (the web apps run on Cloudflare, not here; keep the recommended size for Postgres cache headroom and revisit after phase 1). Swap: 4 GB, `vm.swappiness=10`. Every container has
+`mem_limit` and `cpus` set in compose, so one business cannot starve the others. Almash site has no Auth or
+Storage unless its inventory shows it needs them (it needs only a REST service, because its Worker reaches Postgres through the Supabase API, for contact leads).
 
 ### 1.3 Postgres settings (24 GB server)
 
@@ -121,15 +121,20 @@ alter database almash_site connection limit 10;
 alter database hub connection limit 25;
 ```
 
-Pool sizes per business: app 10, REST 8, Auth 5, Storage 5 (28 at most). No pooler at first. Add PgBouncer
+Pool sizes per business: REST 8, Auth 5, Storage 5, and 10 for direct connections from server-side tools (a Worker reaches the data through the Supabase API, not a pooled connection) (28 at most). No pooler at first. Add PgBouncer
 (transaction mode, one container) when `select count(*) from pg_stat_activity` is above 180 for a day.
 
-### 1.4 Standalone build or container: both
+### 1.4 Where each piece runs
 
-Each app builds with `output: 'standalone'` and runs as `node server.js` (or a thin Node entry that adds security
-headers and the job tick) inside a `node:22-bookworm-slim` container, as user `node`, with no published port. Bare
-Node processes under systemd were rejected: seven apps on Next 14, 15 and 16 need different dependency trees, and
-containers give memory limits, a health check and a previous image to roll back to.
+Business apps run as Cloudflare Workers, built with OpenNext and configured by `web/wrangler.jsonc`, the same as
+CarmaCars. The Worker reaches its database through that business's Supabase API at `api.<domain>`
+(`DATA_BACKEND=supabase`, as CarmaCars), served by the slim Supabase set on the server. Files and photos live in R2
+buckets (Worker bindings), the page cache in R2 and KV with a D1 tag cache, and the minute tick is a Worker cron
+trigger. The server runs only: Postgres, each business's slim Supabase services, Caddy (for `api.<domain>` and the
+hub), the hub app (a `node:22-bookworm-slim` container, as user `node`, no published port), and the backup and health
+timers. Containers give those pieces memory limits, a health check and a previous image to roll back to. CarmaCars
+keeps a documented off-Cloudflare fallback (`docs/hosting/off-cloudflare.md`: the same app as a Node server in
+Docker behind Caddy); each Almash repository keeps the same note, and the fallback is not used in production.
 
 ### 1.5 When to split
 
@@ -137,9 +142,9 @@ Measure weekly (`bin/almash report`). Split when any line holds for 7 days in a 
 
 | Signal | Threshold | First move |
 |---|---|---|
-| Memory in use, excluding page cache | above 75% | Move the largest business's app containers and its slim Supabase set to a second server |
+| Memory in use, excluding page cache | above 75% | Move the largest business's database and slim Supabase set to a second server |
 | Postgres CPU at business hours (p95) | above 60% of all cores | Move Postgres to its own server on the provider's private network |
-| One database's share of total query time (`pg_stat_statements`) | above 50% | Move that business (database and apps) to its own server |
+| One database's share of total query time (`pg_stat_statements`) | above 50% | Move that business (database and Supabase services) to its own server |
 | Disk used | above 70% | Move file storage to object storage (S3 API), then grow disk |
 | p95 server response time for any app | above 800 ms with the cause being another business | Move the noisy business |
 
@@ -149,8 +154,9 @@ called over HTTPS with the same signature, and its database moves by `pg_dump` a
 ### Done when
 
 - `bin/almash report` prints memory, CPU, disk, connections per database and the top 5 queries per database.
-- `docker stats --no-stream` shows every container under its limit with all nine apps running and a load test of
-  20 requests a second against each app for 5 minutes; p95 under 500 ms; no container restart.
+- `docker stats --no-stream` shows every container under its limit with the hub and every slim Supabase set running
+  and a load test of 20 requests a second against each business's `api.<domain>` for 5 minutes; p95 under 500 ms; no
+  container restart.
 
 ## 2. Layout on the server and in the repository
 
@@ -163,21 +169,20 @@ called over HTTPS with the same signature, and its database moves by `pg_dump` a
     pg/docker-compose.yml        project almash-pg: postgres
     edge/docker-compose.yml      project almash-edge: caddy
     hub/docker-compose.yml       project almash-hub: hub-web
-    biz/<slug>/docker-compose.yml  project almash-<slug>: <slug>-web, <slug>-auth, <slug>-rest, <slug>-storage
+    biz/<slug>/docker-compose.yml  project almash-<slug>: <slug>-auth, <slug>-rest, <slug>-storage (no web container)
   caddy/
     Caddyfile                  global options, `import sites/*.caddy`
-    sites/<slug>.caddy         one file per business, written by that business's deploy
+    sites/<slug>.caddy         one file per business: its `api.<domain>` block only, written by that business's deploy
   env/
     pg.env  hub.env  <slug>.env  <slug>-supabase.env      mode 0600, owner root
   data/
     pg/                        the Postgres data directory (one cluster)
-    storage/<slug>/            uploaded files, one folder per business
-    copies/<slug>/             last good copies of public pages
+    storage/<slug>/            Supabase Storage files, only for a business that uses Storage (files and photos are in R2)
     caddy/                     certificates
   backup/
     work/                      dumps before encryption (wiped after upload)
     walg.env  age-recipient.txt
-  images/<slug>/               the last 3 image archives per app (rollback)
+  images/hub/                  the last 3 image archives of the hub app (rollback)
   log/                         deploy and backup logs (ids only, no personal data)
 ```
 
@@ -188,8 +193,8 @@ One network per business, fixed subnets, and nothing shared between businesses:
 | Network | Subnet | Members |
 |---|---|---|
 | `net-hub` | 172.30.0.0/24 | hub-web, postgres, caddy |
-| `net-almash` | 172.30.1.0/24 | almash-web, postgres, caddy, hub-web |
-| `net-zillions` | 172.30.2.0/24 | zillions-web, zillions-auth, zillions-rest, zillions-storage, postgres, caddy, hub-web |
+| `net-almash` | 172.30.1.0/24 | almash-rest, postgres, caddy, hub-web |
+| `net-zillions` | 172.30.2.0/24 | zillions-auth, zillions-rest, zillions-storage, postgres, caddy, hub-web |
 | `net-cleanguys` | 172.30.3.0/24 | same pattern |
 | `net-adrunners` | 172.30.4.0/24 | same pattern |
 | `net-tokenrocket` | 172.30.5.0/24 | same pattern |
@@ -198,7 +203,7 @@ One network per business, fixed subnets, and nothing shared between businesses:
 | `net-buyback` | 172.30.8.0/24 | same pattern |
 
 A business's containers join only their own network. Postgres, Caddy and the hub join every network. So Zillions
-cannot open a socket to CleanGuys' app or services, and it can reach Postgres only from its own subnet, where
+cannot open a socket to CleanGuys' services, and it can reach Postgres only from its own subnet, where
 `pg_hba.conf` lets it into only its own database (section 3.3). Only Caddy publishes ports (80, 443 TCP, 443 UDP).
 Postgres publishes `127.0.0.1:5432` for SSH tunnels and nothing else.
 
@@ -212,7 +217,7 @@ Postgres publishes `127.0.0.1:5432` for SSH tunnels and nothing else.
 | `almash db psql <slug>` | Opens `psql` as the migrator role |
 | `almash migrate <slug> <dir>` | Applies numbered migrations (section 4) |
 | `almash backup run [slug]`, `almash backup restore-test [slug]` | Section 5 |
-| `almash deploy <slug> <image.tar.zst>`, `almash rollback <slug>` | Section 8 |
+| `almash deploy hub <image.tar.zst>`, `almash rollback hub` | The hub app only; business apps deploy to Cloudflare (section 8) |
 | `almash report` | Section 1.5 |
 | `almash health` | Checks every container, every `/healthz`, disk, backups' age; exits non-zero and alerts on a fault |
 
@@ -221,7 +226,7 @@ Postgres publishes `127.0.0.1:5432` for SSH tunnels and nothing else.
 | Repository | Holds |
 |---|---|
 | `almashdev/almash` (this one) | `docs/` (this spec, runbooks, decisions), `infra/` (bootstrap, compose, Caddy, bin, backup, migrate tooling), `hub/` (the hub app and `hub/db/migrations`), `site/` (the Almash public site and `site/db/migrations`), `packages/kit/` (the shared library, section 9) |
-| `almashdev/zillions`, `cleanguys`, `adrunners`, `tokenrocket`, `ajar`, `boook`, `buyback` | That business's app, `db/migrations`, `db/tests`, its `.github/workflows/ci.yml`, its `infra/site.caddy` and `infra/compose.yml` |
+| `almashdev/zillions`, `cleanguys`, `adrunners`, `tokenrocket`, `ajar`, `boook`, `buyback` | That business's app, `web/wrangler.jsonc` and `web/open-next.config.ts`, `db/migrations`, `db/tests`, its `.github/workflows/ci.yml`, its `infra/site.caddy` (the `api.<domain>` block only) and `infra/compose.yml` (its slim Supabase set), `docs/hosting/` |
 
 All private. GitHub is the source of truth for code and for every database's shape: a database object that is not
 in a migration file does not exist as far as this platform is concerned (section 4).
@@ -231,8 +236,8 @@ in a migration file does not exist as far as this platform is concerned (section
 
 ### Done when
 
-- On the server, `docker exec zillions-web sh -c 'nc -zw2 cleanguys-web 3000'` fails (name does not resolve), and
-  `docker exec zillions-web sh -c 'nc -zw2 postgres 5432'` succeeds.
+- On the server, `docker exec zillions-rest sh -c 'nc -zw2 cleanguys-rest 3000'` fails (name does not resolve), and
+  `docker exec zillions-rest sh -c 'nc -zw2 postgres 5432'` succeeds.
 - `ss -ltnp` shows only 22, 80, 443 on public addresses.
 - A fresh server reaches the same state by running `infra/bootstrap.sh` twice with no change the second time.
 
@@ -253,7 +258,7 @@ Per business, shown for `zillions` (short code `zil`):
 |---|---|---|---|---|
 | `zil_owner` | no | | owns the database and every object in it | everything in `zillions` |
 | `zil_migrator` | yes | `zil_owner` | CI deploy only, through an SSH tunnel | DDL in `zillions` |
-| `zil_app` | yes | `service_role` | the Next.js server's direct connection | read and write data, run functions; no DDL (`create` revoked on every schema) |
+| `zil_app` | yes | `service_role` | direct connection for server-side tools; the Worker itself reaches the data through the Supabase API (service key kept as a Worker secret), as CarmaCars | read and write data, run functions; no DDL (`create` revoked on every schema) |
 | `zil_authenticator` | yes, `NOINHERIT` | `anon`, `authenticated`, `service_role` | PostgREST | switch to the role named in the request's token |
 | `zil_auth` | yes | `supabase_auth_admin` | GoTrue | schema `auth` only |
 | `zil_storage` | yes | `supabase_storage_admin` | Storage API | schema `storage` only |
@@ -290,7 +295,7 @@ Extensions are created by `postgres` at database creation from an allow-list (`p
 `uuid-ossp`, `pg_stat_statements`, plus what the business's inventory names). A migration may not create an
 extension; it asks by adding the name to `db/extensions.txt`, which the deploy applies.
 
-No `pg_cron`. Timed work runs from each app's own minute tick (the Node entry calls its token-gated
+No `pg_cron`. Timed work runs from each app's own minute tick (the Worker cron trigger, every minute as CarmaCars, calls its token-gated
 `/api/jobs/tick`, which calls SQL functions in its own database). One scheduler per business, no cross-database
 scheduling.
 
@@ -326,7 +331,7 @@ The hub's app role has no line for any business database, and no business role h
 ### Done when
 
 - `psql "host=127.0.0.1 dbname=cleanguys user=zil_app"` is refused (no `pg_hba` line), from the host and from the
-  `zillions-web` container.
+  `zillions-rest` container.
 - As `zil_app`: `create table public.x()` fails; as `anon` in `zillions`: `select` on any base table returns
   permission denied or zero rows.
 - `infra/pg/test-isolation.sh` runs both checks for every pair of businesses (42 pairs plus the hub) and passes.
@@ -351,7 +356,7 @@ The hub's app role has no line for any business database, and no business role h
   (below) is either written up as a migration the same day or reverted.
 - Drift check: each deploy dumps the live schema (`pg_dump --schema-only`, normalised) and compares it with the
   schema a throwaway Postgres gets from applying every migration. A difference fails the deploy before the new
-  image starts.
+  Worker version is deployed.
 - Schema marker: `src/lib/schema-marker.ts` exports `SCHEMA_MARKER = 'NNNN'`, the highest migration number the app
   was built for. A unit test fails until it equals the highest file number. Every response carries
   `x-almash-schema: NNNN`; `GET /api/health` returns `{"ok", "biz", "version", "schema", "db_schema"}` where
@@ -443,7 +448,7 @@ role; only `hub_app` (the server) reads and writes, through functions in `app`.
 create table hub.business (
   slug            text primary key check (slug ~ '^[a-z]{3,12}$'),
   name            text not null,
-  internal_url    text not null,          -- http://zillions-web:3000 on the server's network
+  internal_url    text not null,          -- https://<domain> (the business Worker; the hub calls it over HTTPS)
   public_url      text not null,          -- https://<domain>
   sso_redirect    text not null,          -- https://<domain>/staff/sso/callback (exact match only)
   contract        text not null default 'v1',
@@ -668,8 +673,7 @@ payload: {
 }
 ```
 
-Signature: Ed25519. Public keys are published at `https://hub.almash.ca/.well-known/jwks.json` and inside the
-network at `http://hub-web:3000/.well-known/jwks.json`. Rotation every 90 days: the new key is published 24 hours
+Signature: Ed25519. Public keys are published at `https://hub.almash.ca/.well-known/jwks.json` (businesses run on Cloudflare, so they fetch it over HTTPS, cached with the key id). Rotation every 90 days: the new key is published 24 hours
 before it signs, the old one stays published 24 hours after it stops.
 
 ### 6.5 SSO flow, and how a business app verifies
@@ -683,7 +687,7 @@ before it signs, the old one stays published 24 hours after it stops.
 4. Hub makes a one-time code (60 seconds, single use), redirects to the business's registered
    sso_redirect (exact match from hub.business, never from the request) with ?code=...&state=...
 5. Business server checks state against its cookie, then calls the hub from the server:
-   POST http://hub-web:3000/internal/v1/sso/exchange  { "code": "..." }   (signed, section 7.1)
+   POST https://hub.almash.ca/internal/v1/sso/exchange  { "code": "..." }   (signed, section 7.1)
    -> { "assertion": "<JWT above>" }
 6. Business verifies the assertion (list below), upserts the staff member into its own app.staff
    table, sets its own session cookie, redirects to the page first asked for (relative paths only).
@@ -795,7 +799,7 @@ Consent rules (tested):
   within 5 minutes with the push blocked by a test flag.
 - A token for `aud: cleanguys` presented to Zillions is refused; so is one with `alg: HS256`, a replayed `jti`, an
   expired `exp`, a wrong nonce, and `aal1`. These are unit tests in the kit (`sso.test.ts`).
-- With `zillions-web` stopped, the hub's Today page loads in under 1 second and shows Zillions as "not updating".
+- With the Zillions Worker unreachable, the hub's Today page loads in under 1 second and shows Zillions as "not updating".
 - With `hub-web` stopped, a signed-in Zillions staff member keeps working for 30 minutes, cannot refund, and a
   customer can still buy.
 - `select app.audit_chain_ok()` returns true; changing one old row by hand as `postgres` makes it false.
@@ -807,8 +811,10 @@ route handlers' shared parts (signature check, envelope, paging, schemas) and a 
 
 ### 7.1 Auth between services
 
-Requests travel on the server's private Docker network (`http://<slug>-web:3000/internal/v1/...`). Caddy answers
-404 for `/internal/*` on every public hostname. Being on the network is not enough; every request is signed:
+Requests travel over HTTPS between the hub (`https://hub.almash.ca/internal/v1/...`) and each business Worker
+(`https://<domain>/internal/v1/...`). A Cloudflare rule on each zone lets `/internal/*` through only from the server's
+address (hub to business) and the business Worker answers `/internal/*` with 404 to anyone else; Caddy does the same
+on the hub for everything but business calls. Being allowed in is not enough; every request is signed:
 
 ```
 x-almash-key:        hub-to-zillions-2026a
@@ -825,7 +831,7 @@ x-almash-request-id: <uuid>
 - Reads done for a page a person is looking at, and every action, carry `x-almash-actor`. The business checks that
   person's role in its own database before answering. The background sync carries no actor and gets only the
   sync streams.
-- Read handlers connect as `<code>_internal_ro`, which can select only from views in schema `internal_api`. The
+- Read handlers read as `<code>_internal_ro` (a restricted role reached through the business's Supabase API, never the service key), which can select only from views in schema `internal_api`. The
   views are the contract's data shape; a business's tables can change freely behind them.
 - Rate limit: 600 requests a minute per key id, 429 with `retry-after` beyond that.
 - The same scheme signs calls from a business to the hub (`/internal/v1/sso/exchange`, `/sso/check`,
@@ -916,8 +922,10 @@ customer or changes consent (D7); those open the business's portal by link.
 
 ## 8. CI/CD (per repository)
 
-One workflow file, `.github/workflows/ci.yml`, two jobs. One combined check run per release; no separate helper
-runs, no scheduled runs.
+One workflow file, `.github/workflows/ci.yml`, modelled on CarmaCars' `ci.yml` (fast job, database slices, end to end,
+Worker smoke check in workerd, deploy job). One combined check run per release; no separate helper runs, no
+scheduled runs. Below, `check` is the fast job, the database slices and the full suite as one gate; the business repos
+may keep them as separate jobs as CarmaCars does, as long as `deploy` needs all of them.
 
 ### 8.1 Job `check`
 
@@ -929,9 +937,10 @@ under 15 minutes, steps in this order so cheap failures come first:
 3. Migration guard (`check-migrations.mjs`), schema marker test.
 4. Unit tests (Vitest).
 5. DB suite: throwaway Postgres 17 service, every migration, `db/tests/*.sql`, generated types compared.
-6. `next build` standalone (the same build the deploy ships; kept as an artifact for the deploy job).
-7. Node smoke: start the built app against the throwaway database; health, home page, sign-in page, security
-   headers, the contract test (section 7).
+6. OpenNext Worker build (`npx opennextjs-cloudflare build`, the same build the deploy ships; kept as an artifact for
+   the deploy job), then the Worker size budget.
+7. Worker smoke check in workerd (`web/scripts/worker-smoke.mjs`): start the built Worker against the throwaway
+   database; health, home page, sign-in page, security headers, the contract test (section 7).
 8. End to end (Playwright, 375 and 1440 wide): the business's core path (place an order or booking, pay with
    Stripe's test adapter, see it in the staff portal), staff SSO against a fake hub from the kit, and an axe pass.
 9. `npm audit --omit=dev`: no high or critical finding.
@@ -942,30 +951,31 @@ A test that passed only on retry is reported and counts as a failure to fix.
 
 `needs: check`. Starts only from `workflow_dispatch` on `main` (inputs: `action` = `deploy`, `rollback`,
 `switch`; `break_glass` = `keep`, `on`, `off`) or from a tag `rNN`. Uses the GitHub environment `production`
-(its secrets are readable only by this job). `concurrency: deploy-<slug>`, never cancelled midway.
+(its secrets are readable only by this job). `concurrency: deploy-<slug>`, never cancelled midway. The only
+deploy secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (plus the Supabase connection, and `QUO_API_KEY`
+at the hub); everything else is read from settings at deploy time, as CarmaCars does.
 
-1. Build the image from the `check` job's standalone build (`infra/Dockerfile`, final stage only), tag it with the
-   commit.
-2. `docker save | zstd`, copy over SSH to `/opt/almash/images/<slug>/`. The SSH user is `deploy-<slug>`: its key
-   may run only `almash deploy <slug> ...`, `almash migrate <slug> ...`, `almash rollback <slug>` (forced command
-   in `authorized_keys`), so the Zillions repository cannot touch CleanGuys.
-3. Write `/opt/almash/env/<slug>.env` from the environment's secrets (third-party keys) merged with the
-   server-made secrets already there.
-4. Config backup, then a fresh dump of this database (`almash backup run <slug>`), so every release has a restore
+1. Build the Worker (`npx opennextjs-cloudflare build`) from the `check` job's artifact; `keep-assets.mjs` keeps the
+   previous build's files for 8 days.
+2. `scripts/deploy/cloudflare.sh`: create or update the Worker's resources (R2 buckets, KV, the D1 tag cache, the
+   Email binding, Turnstile, custom domains) and put the Worker secrets from the deploy-time settings. It uploads
+   nothing to the server. The SSH user `deploy-<slug>` exists only for the database side: its key may run only
+   `almash migrate <slug> ...` (forced command in `authorized_keys`), so the Zillions repository cannot touch
+   CleanGuys.
+3. Config backup, then a fresh dump of this database (`almash backup run <slug>`), so every release has a restore
    point.
-5. Drift check, then `almash migrate <slug>`. A failure stops here with the old app still serving.
-6. Start the new container beside the old one, wait for `/healthz` healthy (60 seconds at most), switch Caddy's
-   upstream, stop the old one. Requests wait up to 30 seconds in Caddy instead of failing.
-7. Install `infra/site.caddy` as `caddy/sites/<slug>.caddy`, validate (`caddy validate`), reload.
-8. Verify live: `/api/health` on the public hostname shows the new version and `schema == db_schema`; five key
+4. Drift check, then `almash migrate <slug>`. A failure stops here with the old Worker version still serving.
+5. Upload the new Worker version and deploy it (`wrangler`, with the version id in `CF_VERSION_METADATA`).
+6. Verify live: `/api/health` on the public hostname shows the new version and `schema == db_schema`; five key
    pages return 200 with the security headers; a signed `GET /internal/v1/health` from the hub succeeds. Any failure
-   runs `almash rollback <slug>` automatically and fails the job.
-9. Keep the last 3 images; record the deploy in `hub.job_runs`.
+   rolls back to the previous Worker version (`worker-rollback.yml`) and fails the job.
+7. Record the deploy in `hub.job_runs`.
 
-Migrations must be backward compatible with the previous image (add first, remove one release later), because the
-rollback restarts the old image against the new schema.
+Migrations must be backward compatible with the previous Worker version (add first, remove one release later),
+because the rollback puts the old version back against the new schema.
 
-The `almashdev/almash` repository has the same two jobs twice (hub, site) plus `infra` (runs `bootstrap.sh` and
+The `almashdev/almash` repository has the same two jobs twice: the hub (deployed to the server as an image by
+`almash deploy hub`) and the site (a Worker like every other business), plus `infra` (runs `bootstrap.sh` and
 `almash up` over SSH as `deploy-infra`) and `restore-test` (section 5.2, the only scheduled workflow, weekly).
 
 ### 8.3 Minutes
@@ -978,9 +988,9 @@ self-hosted runner in a CPU-limited container on a separate small machine, not o
 ### Done when
 
 - A commit with a failing unit test cannot be deployed (the deploy job is skipped).
-- A deploy whose new image fails its health check leaves the old image serving and the job red.
-- `action: rollback` restores the previous version in under 2 minutes, shown by `/api/health` `version`.
-- The Zillions deploy key, used by hand, cannot run `almash deploy cleanguys`.
+- A deploy whose new Worker version fails its health check is rolled back to the previous version and the job is red.
+- `action: rollback` restores the previous Worker version in under 2 minutes, shown by `/api/health` `version`.
+- The Zillions deploy key, used by hand, cannot run `almash migrate cleanguys`.
 
 ## 9. Shared services (built once, in `packages/kit`)
 
@@ -992,11 +1002,11 @@ self-hosted runner in a CPU-limited container on a separate small machine, not o
 | Email fallback | `kit/email` | Resend's free plan (the apps already have Resend). Used only when SES refuses or is down; daily cap per business stored as a setting; transactional mail only on the fallback (confirm Resend's current free limits at setup). | One Resend API key per business domain |
 | Texts and calls | `kit/comms` and the hub's comms gateway | Quo is one workspace, so its API key lives only in the hub. A business sends by a signed call: `POST hub/internal/v1/comms/text {from_number_id, to, body, idempotency_key}`. The hub checks the number belongs to that business (`hub.comms_number`), applies quiet hours (no texts 21:00 to 09:00 recipient local time unless tagged urgent-service) and sends. Quo webhooks (inbound text, call ended) arrive at the hub, are signature-checked, and are forwarded to the owning business by number. | A business can send only from its own numbers. If the hub is down the business's outbox retries for 24 hours. |
 | Payments | `kit/payments` | Adapter with a fake for tests. One Stripe account per business; restricted keys; each app has its own webhook endpoint and signing secret. | The hub holds no Stripe key. Money figures reach the hub only through section 7. |
-| File storage | `kit/storage` | Supabase Storage per business, files on disk under `data/storage/<slug>`. Upload rules in one place: size cap, type read from the file's bytes, server-built keys. An S3 adapter exists for a later move. | One Storage service and folder per business |
+| File storage | `kit/storage` | Cloudflare R2 buckets through Worker bindings (private buckets, short-lived signed links), as CarmaCars; Supabase Storage on disk (`data/storage/<slug>`) only for a business that needs it. Upload rules in one place: size cap, type read from the file's bytes, server-built keys. | One set of R2 buckets (named `<slug>-prod-...`) per business |
 | Security | `kit/security` | Nonce CSP, HSTS, frame rules, cross-site write guard, `safeNext`, rate check, `maskPersonal` | |
-| Platform | `kit/platform` | Node entry (headers, minute tick, last good copy of public pages), schema marker, health route, deploy scripts, migration tools | |
-| Cloudflare | `infra/cloudflare` | One free account, one zone per domain: proxied A records, SSL mode Full (strict), "Always Use HTTPS" off (Caddy redirects), visitor location headers on, Turnstile widgets per site, one rate limiting rule on sign-in paths. Scripted through the API with one token. | Caddy trusts Cloudflare's headers only from Cloudflare's published ranges (read at deploy time) |
-| White label (Zillions) | `infra/caddy` | Customer domains get certificates by Caddy's on-demand TLS, allowed only when `GET http://zillions-web:3000/internal/tls-allowed?domain=` answers 200 | A domain not registered to a Zillions account never gets a certificate |
+| Platform | `kit/platform` | Worker entry (`custom-worker.ts`: headers, nonce CSP, guards, cron-trigger minute tick, last good copy of public pages), schema marker, health route, deploy scripts (`scripts/deploy/cloudflare.sh`), migration tools | |
+| Cloudflare | `infra/cloudflare` | One account (the owner's, shared with CarmaCars), one zone per domain: Worker custom domains for `@` and `www`, proxied A record for `api` (and `hub`), SSL mode Full (strict), Turnstile widgets per site, one rate limiting rule on sign-in paths, the `/internal/*` rule, Workers paid plan. Scripted through the API with one token (`scripts/deploy/cloudflare.sh`). | Caddy (on the server) trusts Cloudflare's headers only from Cloudflare's published ranges (read at deploy time) |
+| White label (Zillions) | `infra/cloudflare` | Customer domains are added as Cloudflare for SaaS custom hostnames on the Zillions zone, and only when `GET https://<zillions domain>/internal/tls-allowed?domain=` (signed) answers 200 | A domain not registered to a Zillions account never gets a certificate |
 
 Each outside service has an interface, a real adapter, a fake adapter and an env selector. Fakes load only by dynamic
 `import()` and never ship in a production path.
@@ -1014,7 +1024,7 @@ Each outside service has an interface, a real adapter, a fake adapter and an env
 ### 10.1 Server
 
 Ubuntu 24.04; unattended security upgrades (no automatic reboot); SSH keys only, no root login, no passwords;
-`ufw` default deny in, allow 22 (rate limited), 80, 443 TCP and 443 UDP; fail2ban on SSH; Docker log rotation. SSH is open to the
+`ufw` default deny in, allow 22 (rate limited), 80, 443 TCP and 443 UDP (Caddy for `api.<domain>` and the hub); fail2ban on SSH; Docker log rotation. SSH is open to the
 internet only for the deploy users with forced commands and one admin user with a hardware-backed key.
 
 ### 10.2 Secrets
@@ -1022,26 +1032,26 @@ internet only for the deploy users with forced commands and one admin user with 
 | Kind | Made by | Lives in | Never in |
 |---|---|---|---|
 | Database passwords, JWT secrets, session secrets, internal API secrets, hub encryption key | The server (`almash secret new`) | `/opt/almash/env/*.env` (0600 root) and the encrypted config backup | GitHub, chat, email, logs |
-| Third-party keys (Stripe, AWS, Resend, Quo, Cloudflare, Turnstile, Google OAuth) | The provider; pasted once by the owner | GitHub environment secrets of the one repository that needs them, then the env file | Any other repository |
+| Third-party keys (Stripe, AWS, Resend, Quo, Cloudflare, Turnstile, Google OAuth) | The provider; pasted once by the owner | The deploy-time settings (and GitHub environment secrets of the one repository that needs them: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, the Supabase connection), then the Worker's secrets or the server env file | Any other repository |
 | Backup keys (age, wal-g) | `almash backup configure` | Public half on the server; private half in the owner's password manager and one GitHub secret | The server (private half) |
 | Recovery copy of server-made secrets | `sops` with an age key | `infra/secrets/*.enc.yaml` in this repository | Readable without the owner's key |
 
 Rules: server modules import `server-only`; only `NEXT_PUBLIC_*` reaches a browser and none is a secret; `gitleaks`
 runs in every check; a secret is rotated by `almash secret rotate <name>`, which restarts only the containers
-that read it. Internal API secrets and SSO signing keys rotate every 90 days by a hub job with overlap (section
+that read it and queues a Worker secret update at the next deploy. Internal API secrets and SSO signing keys rotate every 90 days by a hub job with overlap (section
 6.4, 7.1). Test data uses `example.test` addresses and made-up names only.
 
 ### 10.3 Isolation summary
 
 | Boundary | Enforced by | Test |
 |---|---|---|
-| Business A's containers cannot reach B's | Separate Docker networks | Section 2 |
+| Business A's services cannot reach B's | Separate Docker networks (services); separate Workers, R2 buckets and secrets | Section 2 |
 | A's database roles cannot enter B's database | `revoke connect from public`, `pg_hba` by database, role and subnet | Section 3 |
 | A cannot run out the cluster's connections | Per-database connection limits, role statement timeouts | Open 60 connections to `zillions`; `cleanguys` still answers |
 | The hub cannot query a business database | No `pg_hba` line, no role | `hub_app` to `zillions` refused |
-| A's repository cannot deploy B | Per-repository SSH user with a forced command | Section 8 |
+| A's repository cannot deploy B | Per-repository SSH user with a forced command for migrations; Worker names and bindings per business | Section 8 |
 | A cannot send email or texts as B | Per-business IAM policy; the hub's number ownership check | Section 9 |
-| Internal API is not public | Caddy 404 on `/internal/*`, plus signatures | Section 7 |
+| Internal API is not public | Cloudflare rule and Worker 404 on `/internal/*` except from the server, plus signatures | Section 7 |
 
 ### 10.4 Rate limits
 
@@ -1058,7 +1068,7 @@ address itself.
 | Customer sign-in and sign-up (each business's Auth) | Auth's own limits set to 30 an hour per address for sign-up and 10 per 5 minutes for sign-in, plus Turnstile on the forms |
 | Any visitor-callable function that writes (contact form, quote request, booking request) | 10 an hour per address per function, enforced in SQL; a test fails if a new one lacks the call |
 | Internal API, per key | 600 a minute |
-| Per address, all requests to one app | 600 a minute in the Node entry; crawlers paced at 60 pages a minute |
+| Per address, all requests to one app | 600 a minute in the Worker entry; crawlers paced at 60 pages a minute |
 | Cloudflare free rule | Sign-in paths, 10 requests per 10 seconds per address, block for 10 seconds |
 
 ### 10.5 Staff second factor
@@ -1099,6 +1109,7 @@ urgent alert. Kept 7 years for money tables, 2 years otherwise (a setting).
   it clears, with a 30 minute repeat limit.
 - From outside: a free uptime monitor (5 minute checks) on each public `/api/health` and on `hub.almash.ca`, with
   its own alert to the owner's phone, so a dead server is still noticed.
+- Workers: the outside monitor on each public `/api/health` catches a dead Worker; Worker errors, traffic and logs come from CarmaCars' `cf-errors`, `cf-traffic`, `worker-tail` and `cf-logs` workflows (manual).
 - In the hub: the Businesses page shows per business: status, version, schema marker against database, last sync,
   last backup, last restore test, open urgent alerts.
 - Slow queries: `pg_stat_statements` per database; `almash report` lists any statement averaging over 500 ms.
@@ -1136,17 +1147,23 @@ Writes `docs/migration/inventory.md` and one `docs/migration/<slug>.md` with, pe
 Done when: every table, function, bucket and job in the old project is assigned to exactly one business, to
 "copied to several", or to "retired", with no row left "unknown".
 
-### 12.3 Cutover A, per business: the app moves from Vercel to the server (database unchanged)
+### 12.3 Cutover A, per business: the app moves from Vercel to its Cloudflare Worker (database unchanged)
 
-1. In the repository: add the standalone build, the Node entry, `infra/Dockerfile`, `infra/site.caddy`, the
-   health route and schema marker. Replace each Vercel-only feature found in the inventory (Vercel Cron becomes the
-   minute tick; Blob or KV becomes Storage or Postgres; image optimisation uses `sharp` in the container).
-2. Deploy to the server on a temporary hostname `new.<domain>` (proxied A record), env still pointing at the old
-   Supabase project. Run the end-to-end suite against it.
-3. Switch: point `@` and `www` A records at the server (proxied). Stripe and other webhooks keep the same URLs.
-4. Verify: `/api/health` version is the server's build; place a test order; receive its email; Stripe test
-   webhook accepted.
-5. Way back: point the records at Vercel again (the Vercel project stays deployed, paused only after cutover B).
+1. In the repository: add the OpenNext build (`web/open-next.config.ts`, `web/wrangler.jsonc`, `custom-worker.ts`), the
+   CarmaCars-style `ci.yml` and `scripts/deploy/cloudflare.sh`, the health route and schema marker. Replace each
+   Vercel-only feature found in the inventory: Vercel Cron becomes a Worker cron trigger (the minute tick); Blob
+   becomes R2; KV becomes Cloudflare KV or Postgres; Vercel Analytics and Speed Insights become the first-party
+   beacon; image optimisation uses Cloudflare Images. Remove every `@vercel/*` package and `vercel.json`.
+2. Deploy to the Worker on a temporary custom hostname `new.<domain>` (the domain must already be on Cloudflare), env
+   still pointing at the old Supabase project. Run the end-to-end suite against it.
+3. Switch: make `@` and `www` the Worker's custom domains (Cloudflare replaces the DNS records). Stripe and other
+   webhooks keep the same URLs.
+4. Verify: `/api/health` version is the Worker's build; place a test order; receive its email; Stripe test webhook
+   accepted.
+5. Way back: re-point the records at Vercel (the Vercel project stays deployed until cutover A has run clean for 7
+   days).
+6. After those 7 clean days: delete the Vercel project (and its domains, env and integrations). Nothing else ever
+   runs on Vercel.
 
 ### 12.4 Cutover B, per business: the data moves
 
@@ -1173,7 +1190,7 @@ The night itself (a quiet hour, announced on the site a day ahead):
 | 3 | Final data export and restore (rehearsal steps 3) | `pg_restore` exit 0 |
 | 4 | Verify (12.5) | Report all green |
 | 5 | In the old project, rename the business's tables: `alter table public.zil_orders rename to zz_moved_zil_orders` (script, one transaction) | Any code still writing to the old database now fails loudly instead of silently |
-| 6 | Run the deploy with the new env (`SUPABASE_URL=https://api.<domain>`, new keys, `DATABASE_URL` to `zil_app`) | `/api/health`: `db_schema` equals the baseline number |
+| 6 | Run the deploy with the new env (Worker vars and secrets: `SUPABASE_URL=https://api.<domain>`, new keys) | `/api/health`: `db_schema` equals the baseline number |
 | 7 | Maintenance off; smoke test: customer sign-in (everyone signs in again once, because the token secret is new), place and pay a test order, staff portal loads, upload a file, Stripe test webhook 200, an email arrives | All pass |
 | 8 | Watch errors for 60 minutes | Error rate not above the night before |
 
@@ -1183,7 +1200,7 @@ the WAL as the safety net.
 
 After 14 clean days per business: final encrypted dump of its `zz_moved_*` tables to the backup bucket, then drop
 them. When all eight are done: one last full dump of the old project, kept 12 months, then the owner pauses and
-later deletes the old project and removes the Vercel projects.
+later deletes the old project (the Vercel projects are already gone, deleted after each cutover A).
 
 Sign-in providers: for a business using Google sign-in, the new callback
 `https://api.<domain>/auth/v1/callback` is added in Google's console before the night (owner click or done for him
@@ -1210,14 +1227,14 @@ hand; all else is done for him. Anything needing his laptop or browser is marked
 
 | Phase | What ships | Exit test | Owner clicks |
 |---|---|---|---|
-| 0. Foundations | This repository; `infra/` (bootstrap, compose, Caddy, bin, backup, health); the kit skeleton; inventory of the old project | Inventory has no "unknown" row; `bootstrap.sh` passes on a throwaway VM in CI | 1. Create the GitHub organisation repositories' deploy access (approve the Claude GitHub app for `almashdev`). 2. Order the server (section 1.1 size, Canada, Ubuntu 24.04) and paste its IP address and the root password or initial key once. 3. Create the Cloudflare API token (Zone DNS edit, Zone settings edit, Turnstile edit, R2 edit) and paste it as the secret `CLOUDFLARE_API_TOKEN`. 4. Save the two backup keys shown once into the password manager and tick the box. |
-| 1. Server live, empty | Postgres cluster, networks, Caddy, health timer, backups with nightly restore test, outside uptime monitor, security test script | Sections 1, 2, 3, 5, 10, 11 "Done when" on the live server; full server restore rehearsed once | 1. Add DNS A record `hub.almash.ca` to the server, proxied (done by API if the token allows; otherwise one click). 2. Sign up for the free uptime monitor (browser), paste its API key. |
+| 0. Foundations | This repository; `infra/` (bootstrap, compose, Caddy, bin, backup, health); the kit skeleton; inventory of the old project | Inventory has no "unknown" row; `bootstrap.sh` passes on a throwaway VM in CI | 1. Create the GitHub organisation repositories' deploy access (approve the Claude GitHub app for `almashdev`). 2. Order the server (section 1.1 size, Canada, Ubuntu 24.04) and paste its IP address and the root password or initial key once. 3. Create the Cloudflare API token (Workers Scripts edit, Workers KV edit, D1 edit, R2 edit, Zone DNS edit, Zone settings edit, Turnstile edit, Email edit, Account Settings read) and paste it as the secret `CLOUDFLARE_API_TOKEN`, with the account id as `CLOUDFLARE_ACCOUNT_ID` (the only deploy secrets; skip if CarmaCars' are reused). Switch on the Workers paid plan if it is not already on (browser). 4. Save the two backup keys shown once into the password manager and tick the box. |
+| 1. Server live, empty | Postgres cluster, networks, Caddy for `api.<domain>` and the hub, health timer, backups with nightly restore test, outside uptime monitor, security test script | Sections 1, 2, 3, 5, 10, 11 "Done when" on the live server; full server restore rehearsed once | 1. Add DNS A record `hub.almash.ca` to the server, proxied (done by API if the token allows; otherwise one click). 2. Sign up for the free uptime monitor (browser), paste its API key. |
 | 2. Hub sign-in | Hub app: staff, memberships, TOTP, sessions, audit log, SSO endpoints, key rotation; the kit's `sso`, `internal`, `security`, `platform` | Section 6 sign-in and token tests; the owner signs in with a second factor | 1. Open `hub.almash.ca`, set a password, scan the QR code with an authenticator app, save the recovery codes (browser). |
-| 3. First business end to end (`almash` site, then `tokenrocket`) | Cutover A and B for both; their `/internal/v1`; hub sync and Today, To-dos, Alerts, Activity pages; email through SES with the fallback | Sections 4, 7, 8, 9 (email) and 12.5 for both; hub shows their to-dos | 1. AWS: create the account or an IAM admin key and paste it (used once to make per-business users, then deleted); request SES production access (browser, one form). 2. Per domain: nothing if DNS is on Cloudflare (records are made by API); otherwise change the domain's nameservers to Cloudflare at the registrar (browser). 3. Paste each business's Stripe restricted key and webhook secret, and its Resend key. |
+| 3. First business end to end (`almash` site, then `tokenrocket`) | Cutover A (Vercel to Worker, Vercel project deleted) and B for both; their `/internal/v1`; hub sync and Today, To-dos, Alerts, Activity pages; email through SES with the fallback | Sections 4, 7, 8, 9 (email) and 12.5 for both; hub shows their to-dos | 1. AWS: create the account or an IAM admin key and paste it (used once to make per-business users, then deleted); request SES production access (browser, one form). 2. Per domain: nothing if DNS is on Cloudflare (records are made by API); otherwise change the domain's nameservers to Cloudflare at the registrar (browser). 3. Paste each business's Stripe restricted key and webhook secret, and its Resend key. |
 | 4. Texts and calls; `adrunners`, `boook` | Hub comms gateway (Quo), quiet hours; cutovers A and B for both; hub Leads, Orders, Money pages | Section 9 (comms) tests; 12.5 for both | 1. Paste the Quo API key and confirm which number belongs to which business (a short list to tick). 2. For any business with Google sign-in: add the new callback address in Google's console (browser). |
 | 5. `cleanguys`, `ajar` | Cutovers A and B; staff SSO replaces each app's old staff sign-in; break-glass accounts made | 12.5 for both; SSO and suspension tests against both | 1. Approve each cutover night (date and hour). 2. Set the two break-glass passwords and second factors (browser). |
-| 6. `zillions`; customer directory | Cutovers A and B for Zillions, with supplier logins and white-label domains (on-demand TLS); directory sync, People page, link suggestions | 12.5 for Zillions; three white-label domains load with valid certificates; directory and consent tests in section 6.7 | 1. Approve the Zillions cutover night. 2. Confirm the privacy wording after the lawyer's review and approve publishing it on each site. |
-| 7. Close out | Old tables dropped per business after 14 clean days; last dump of the old project; Vercel projects removed; split thresholds report scheduled weekly | No app env names the old project (`grep` across all repositories is empty); old project has zero connections for 7 days | 1. Pause, then delete, the old Supabase project (browser). 2. Delete the Vercel projects or downgrade the plan (browser). |
+| 6. `zillions`; customer directory | Cutovers A and B for Zillions, with supplier logins and white-label domains (Cloudflare for SaaS custom hostnames); directory sync, People page, link suggestions | 12.5 for Zillions; three white-label domains load with valid certificates through Cloudflare; directory and consent tests in section 6.7 | 1. Approve the Zillions cutover night. 2. Confirm the privacy wording after the lawyer's review and approve publishing it on each site. |
+| 7. Close out | Old tables dropped per business after 14 clean days; last dump of the old project; no Vercel project left; split thresholds report scheduled weekly | No app env names the old project (`grep` across all repositories is empty); old project has zero connections for 7 days | 1. Pause, then delete, the old Supabase project (browser). 2. Confirm no Vercel project remains and cancel or downgrade the Vercel plan (browser). |
 
 Rules for every phase:
 
@@ -1234,7 +1251,7 @@ Rules for every phase:
 2. Role list per business for `hub.role_catalog` (start: `admin`, `sales`, `service`, `finance`, `field`; each
    business may add its own in `/meta`).
 3. Which businesses use Realtime, Edge Functions or database webhooks today (from the inventory): each one found
-   adds a small porting task to that business's cutover A.
+   adds a small porting task to that business's cutover A (Edge Functions are ported into the minute tick as D2 says, Realtime stays on the slim Supabase set; Vercel features move as in 12.3).
 4. Whether TokenRocket and the Almash site have customers at all, or only enquiries; if only enquiries they skip
-   Auth, REST and Storage and save about 0.4 GB each.
+   Auth and Storage (REST stays, because the Worker reaches Postgres through it) and save about 0.3 GB each.
 5. Legal entity per brand, for the SES mailing address in each footer and the privacy wording in section 6.7.

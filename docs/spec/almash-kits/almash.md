@@ -22,7 +22,7 @@ The parent company site, plus the combined admin and staff portal and the hub. T
 - Admin portal, Program settings -> cross-business overview and per-business settings view.
 - Health probes, uptime, self-heal, usage guard -> one health board for every business's schema marker and uptime.
 - Backups with restore test -> backup status per business database.
-- Self-hosted Supabase on a VPS, deploy pipeline, encrypted secrets -> the shared Almash server runbook (check against repo).
+- Self-hosted Supabase on a VPS (database and hub services only), encrypted secrets -> the shared Almash server runbook (check against repo). The deploy pipeline is the Cloudflare Worker one (OpenNext, `scripts/deploy/cloudflare.sh`), as CarmaCars.
 - Townhall -> company-wide meetings with reminders.
 - Academy and guides -> shared training and guides.
 - Staff onboarding, shifts, clock in/out, payroll and role KPIs -> cross-business staff onboarding and VA time tracking.

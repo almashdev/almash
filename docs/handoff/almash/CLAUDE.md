@@ -92,10 +92,24 @@ This repo is the one cross-business place: the hub reads each business only thro
 
 - Open decisions and their defaults: `docs/handoff/almash/OPEN_QUESTIONS.md`. Work proceeds on the defaults.
 
+## Hosting (owner rule 2026-11-13)
+
+No Vercel. The Almash site and hub hosts exactly like CarmaCars: copy it, do not redesign it (read-only CarmaCars repo: `web/open-next.config.ts`, `web/wrangler.jsonc`, `scripts/deploy/cloudflare.sh`, `.github/workflows/ci.yml`, `docs/hosting/`).
+
+- Site: Next.js built with OpenNext and deployed as a Cloudflare Worker named `almash-prod` (`almash-staging` for staging) with `npx opennextjs-cloudflare build` and `deploy`. Custom domains are `routes` entries in `wrangler.jsonc`; `workers_dev` and preview URLs stay off. Not `output: 'standalone'`, not a Docker container behind Caddy, not Vercel.
+- Cloudflare bindings, as CarmaCars uses them: R2 for files, photos and the OpenNext page cache, KV for the page cache, D1 where CarmaCars uses it (the tag cache), Turnstile on every public form, the Cloudflare Email Service binding (`EMAIL`, wired by `scripts/deploy/email-binding.sh`) with Amazon SES in the sender chain exactly as this pack's email rules say (hosting does not change the sender order), Images. Domains are already on the owner's Cloudflare.
+- Cron: Worker cron trigger (`triggers.crons`, every minute, as CarmaCars' minute tick) calling the token-gated `/api/jobs/tick`. No `vercel.json` crons, no in-process timer.
+- Database: self-hosted Supabase/Postgres on the Almash server (OVH) as CarmaCars: numbered migrations, `SCHEMA_MARKER`, generated types, RLS, and a local database stack script like CarmaCars' `scripts/local-db.sh`. The Worker reaches it through the Supabase API at `api.<domain>`. Never Vercel Postgres, KV, Blob or Edge Config. The server runs only the databases, the slim Supabase services and the hub services; no business web app runs on it.
+- Analytics: the first-party beacon (`/api/t`). Never Vercel Analytics or Speed Insights. When importing an existing site, remove every `@vercel/*` package and `vercel.json`.
+- Deploy: GitHub Actions modelled on CarmaCars `ci.yml`: fast job, database slices, end to end, Worker smoke check in workerd, then a deploy job that runs `scripts/deploy/cloudflare.sh`. The only deploy secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (plus the Supabase connection, and `QUO_API_KEY` at the hub only); everything else is read from settings at deploy time.
+- Keep a `docs/hosting/` note in the repo as CarmaCars does, including its off-Cloudflare VPS fallback (`docs/hosting/off-cloudflare.md`); the fallback is not used in production.
+- Exception: the hub (`hub/`) stays a Node container on the Almash server (hub spec 1.4). Every BUILD_PLAN row marked "site + hub" applies the Worker hosting to the site only.
+- Existing site: the cutover is "move from Vercel to the Cloudflare Worker, then delete the Vercel project".
+
 ## Stack
 
-- Next.js (App Router), TypeScript, Node 22, `output: 'standalone'`, one Docker container on the Almash server behind Caddy, Cloudflare free proxy in front (hub spec D1, section 1).
-- Postgres 17: own database `almash_site`, role prefix `alm_` (`infra/businesses.conf`). Slim Supabase set: none (no Auth, REST or Storage). No Kong, Studio or Edge Functions runtime: outside calls run from the minute tick (`/api/tick`).
+- Next.js (App Router, TypeScript, Node 22) built with OpenNext and deployed as a Cloudflare Worker, exactly as CarmaCars (`web/open-next.config.ts`, `web/wrangler.jsonc`). Database on the Almash server, reached through the Supabase API. No Vercel, no Docker web container, no Caddy-served site (hub spec D1, section 1; see Hosting below).
+- Postgres 17: own database `almash_site`, role prefix `alm_` (`infra/businesses.conf`). Slim Supabase set: REST only (the Worker reaches Postgres through it; no Auth or Storage). No Kong, Studio or Edge Functions runtime: outside calls run from the minute tick (`/api/tick`).
 - Vitest for unit tests, SQL test files for the database, Playwright for e2e (375 and 1440 wide, with axe).
 - `@almash/kit` as a git dependency pinned to a tag: `"@almash/kit": "github:almashdev/almash#kit-vX.Y.Z"` (path `packages/kit`).
 - No payments on the site (enquiries only); Amazon SES with the Resend fallback, Quo owned by the hub, Cloudflare Turnstile, Google Search Console, first-party analytics (no third-party trackers).
@@ -110,7 +124,7 @@ almash/                      this repository
     src/features/  src/server/  src/lib/schema-marker.ts
     db/migrations/NNNN_*.sql db/tests/*.sql
   packages/kit/              @almash/kit (shared modules, SQL and CI templates)
-  infra/                     server tooling, businesses.conf, Caddy, compose, backup
+  infra/                     server tooling for the database and hub services only: businesses.conf, Caddy (database API routes), compose, backup
   docs/spec/                 hub spec, CarmaCars inventory, kits; docs/handoff/almash/ (this pack)
 ```
 
@@ -152,9 +166,9 @@ Import by module path (`@almash/kit/sso`). Read the module's README before wirin
 
 ## Testing and CI (detail)
 
-- One workflow `.github/workflows/ci.yml` from the kit, jobs `check` then `deploy` (hub spec section 8). Order: text check and gitleaks, `npm ci`, lint, types, migration guard and schema marker, unit, DB suite on a throwaway Postgres 17 with types compared, `next build`, node smoke with the contract test, e2e at 375 and 1440 with axe and SSO against the kit's fake hub, `npm audit --omit=dev`, `seo` job.
+- One workflow `.github/workflows/ci.yml` from the kit, jobs `check` then `deploy` (hub spec section 8). Order: text check and gitleaks, `npm ci`, lint, types, migration guard and schema marker, unit, DB suite on a throwaway Postgres 17 with types compared, OpenNext Worker build, Worker smoke check in workerd with the contract test, e2e at 375 and 1440 with axe and SSO against the kit's fake hub, `npm audit --omit=dev`, `seo` job.
 - One combined CI run per release. Helpers never run CI. A test that passed only on retry counts as a failure to fix. No focused or skipped tests.
-- Deploy only from `workflow_dispatch` on `main` or a tag `rNN`, after `check` passes; post-deploy live verification rolls back on failure.
+- Deploy only from `workflow_dispatch` on `main` or a tag `rNN`, after `check` passes, with `scripts/deploy/cloudflare.sh` (Worker version upload, bindings, migrations); post-deploy live verification rolls back to the previous Worker version on failure (`worker-rollback.yml`).
 
 ## Public repo hygiene
 

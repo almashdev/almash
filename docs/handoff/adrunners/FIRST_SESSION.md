@@ -20,7 +20,7 @@ from CarmaCars data, names or partners goes into this repo. Test data uses examp
 
 Do this now, in order:
 1. Copy `docs/handoff/adrunners/CLAUDE.md` from `almashdev/almash` to this repo's root, and `BUILD_PLAN.md`, `SETUP.md`, `OPEN_QUESTIONS.md`, `EXISTING.md` to `docs/handoff/`. Read all five, then `docs/spec/almash-hub-spec.md` sections 0, 4, 7, 8, 9, 12 and the kit READMEs you will wire.
-2. Audit the existing code: `docs/handoff/EXISTING.md` already describes it file by file and every BUILD_PLAN row carries a Status; check it against the repo as it is now (fix the doc if the code moved on), then start `docs/knowledge-base.md` (what the business is, stack, roles, settings, where things live, release log). List the tables, buckets, scheduled jobs and Vercel features the current app uses (hub spec 12.2) so cutover A and B are planned, not guessed.
+2. Audit the existing code: `docs/handoff/EXISTING.md` already describes it file by file and every BUILD_PLAN row carries a Status; check it against the repo as it is now (fix the doc if the code moved on), then start `docs/knowledge-base.md` (what the business is, stack, roles, settings, where things live, release log). List the tables, buckets, scheduled jobs and Vercel features the current app uses (Cron, Blob, KV, Analytics, Image Optimization; hub spec 12.2) so cutover A (move from Vercel to the Cloudflare Worker, then delete the Vercel project) and cutover B (data) are planned, not guessed.
 3. Where OPEN_QUESTIONS.md has a question, use its recommended default and carry on; list the defaults you used in the
    release notes so I can change them later in settings.
 4. Do every "Claude does" step of SETUP.md that is possible now. Put each "owner must click" step that is still open into

@@ -3,7 +3,7 @@
 Only decisions that block building. Each has a recommended default; the build proceeds on the default and lists it in the release notes, and every default is a setting or a one-line change later.
 
 1. **Does the almash.ca site need customer accounts, or only enquiries?**
-   Default: Enquiries only. The site runs with no Auth, REST or Storage (as `infra/businesses.conf` already says), saving about 0.4 GB.
+   Default: Enquiries only. The site runs with no Auth or Storage and a REST service only, because its Worker reaches Postgres through the Supabase API (`infra/businesses.conf` still says none: change it to rest, SHARED_TODO row 25), saving about 0.3 GB.
 
 2. **Which existing Quo number is the shared line?**
    Default: The number the Almash Quo workspace already has. The CarmaCars workspace is never touched. The owner confirms it on the one-line tick list in SETUP.md.
