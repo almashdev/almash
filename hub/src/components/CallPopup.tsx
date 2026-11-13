@@ -1,14 +1,16 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { CallPanel, type Popup } from './CallPanel';
+import { CALLER_POLL_MS } from '../../../packages/kit/src/comms/calls.ts';
+import type { PopupData } from '@/lib/phone/types';
+import { CallPanel } from './CallPanel';
 
-// The incoming-call pop-up (top priority surface): polls the shared line every 3 seconds while the tab is visible, and
-// opens on a ringing call with the caller, the brand to answer as, that brand's script, history and a note box.
+// The incoming-call pop-up on every portal page: calls ring everyone, so it opens for every staff member on a ringing
+// call, polling at the kit's pace while the tab is visible.
 export function CallPopup() {
-  const [ringing, setRinging] = useState<Array<{ id: string; other_e164: string }>>([]);
+  const [ringing, setRinging] = useState<Array<{ id: string }>>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
-  const [data, setData] = useState<Popup | null>(null);
+  const [data, setData] = useState<PopupData | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -16,23 +18,21 @@ export function CallPopup() {
       if (document.visibilityState !== 'visible') return;
       try {
         const r = await fetch('/api/calls/live', { cache: 'no-store' });
-        if (r.ok && !stop) setRinging(((await r.json()) as { data: Array<{ id: string; other_e164: string }> }).data);
-      } catch { /* offline: try again next tick */ }
+        if (r.ok && !stop) setRinging(((await r.json()) as { data: Array<{ id: string }> }).data);
+      } catch { /* offline: next tick */ }
     };
     void tick();
-    const t = setInterval(tick, 3000);
+    const t = setInterval(tick, CALLER_POLL_MS);
     return () => { stop = true; clearInterval(t); };
   }, []);
-
   useEffect(() => {
     if (open) return;
     const next = ringing.find((c) => !dismissed.has(c.id));
     if (next) setOpen(next.id);
   }, [ringing, open, dismissed]);
-
   const load = useCallback(async (id: string) => {
     const r = await fetch(`/api/calls/${id}`, { cache: 'no-store' });
-    setData(r.ok ? ((await r.json()) as { data: Popup }).data : null);
+    setData(r.ok ? ((await r.json()) as { data: PopupData }).data : null);
   }, []);
   useEffect(() => { if (open) void load(open); else setData(null); }, [open, load]);
 
