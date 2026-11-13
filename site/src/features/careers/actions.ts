@@ -38,7 +38,7 @@ export async function sendApplication(_prev: ApplyState, form: FormData): Promis
   const cleaned = cleanLead({ name: values.name, email: values.email, phone: values.phone, form: 'careers' });
   if (!cleaned.ok) problems.push(cleaned.message);
   if (problems.length || !cleaned.ok) return fail(...problems);
-  if (!(await call<boolean>('rate_check', `apply:${await visitorKey(h)}`, 5, '1 hour').catch(() => true))) return fail('That is a lot of applications in a short time. Try again in an hour.');
+  if (!(await call<boolean>('rate_check', `apply:${await visitorKey(h)}`, 5, '1 hour').catch(() => false))) return fail('That is a lot of applications in a short time. Try again in an hour.');
   const r = await hubPost<{ id: string; duplicate: boolean }>('/internal/v1/careers/apply', { role: role.slug, name: cleaned.lead.name, email: cleaned.lead.email, phone: cleaned.lead.phone, country: country!.code,
     answers: { experience: values.experience, about: values.about }, source: 'almash.ca' }, { timeoutMs: 5000 });
   if (!r.ok) return fail(r.status === 422 || r.status === 409 || r.status === 429 ? r.message : 'We could not save your application just now. Nothing was lost on this page: try again in a minute.');

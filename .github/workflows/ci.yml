@@ -1,0 +1,121 @@
+# One workflow for the two apps of this repository: the almash.ca site (site/) and the hub (hub/). Jobs `check` then
+# `deploy`. No scheduled runs. Modelled on the kit's ci.yml (packages/kit/src/ci/ci.yml): cheap checks first, the
+# database suites on a throwaway Postgres, the build the deploy ships, then the smoke run (health, security fixes,
+# enquiry flow, staff sign-in against the kit's fake hub, the v1 contract, the SEO audit).
+# Deploys go to the Almash server over SSH with the app's own deploy key (infra/ci/deploy-app.sh). No Vercel, no Workers.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['r*']
+  workflow_dispatch:
+    inputs:
+      app: { description: Which app, type: choice, options: [almash, hub], default: almash }
+      action: { description: deploy or rollback, type: choice, options: [deploy, rollback], default: deploy }
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('deploy-{0}', inputs.app) || format('ci-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SITE_PGURL: postgresql://postgres@127.0.0.1:5432/postgres
+      HUB_TEST_PGURL: postgresql://postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: '*/package-lock.json' }
+      - name: Kit
+        working-directory: packages/kit
+        run: npm test
+      # ---- the site
+      - name: Site install
+        working-directory: site
+        run: npm ci
+      - name: Site lint and text check
+        working-directory: site
+        run: npm run lint
+      - name: Site types
+        working-directory: site
+        run: npm run typecheck
+      - name: Site unit tests (schema marker included)
+        working-directory: site
+        run: npm test
+      - name: Site database suite
+        working-directory: site
+        run: npm run test:db
+      - name: Site build
+        working-directory: site
+        run: npm run build
+      - name: Site smoke, contract and SEO audit
+        working-directory: site
+        run: bash scripts/db.sh dev && npm run smoke
+      - name: Site audit of dependencies
+        working-directory: site
+        run: npm audit --omit=dev --audit-level=high
+      # ---- the hub
+      - name: Hub install
+        working-directory: hub
+        run: npm ci
+      - name: Hub types
+        working-directory: hub
+        run: npm run typecheck
+      - name: Hub unit tests
+        working-directory: hub
+        run: npm run test:unit
+      - name: Hub database suite
+        working-directory: hub
+        run: npm run test:db
+      - name: Hub build
+        working-directory: hub
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: builds
+          retention-days: 3
+          include-hidden-files: true
+          path: |
+            site/.next/standalone
+            site/.next/static
+            hub/.next/standalone
+            hub/.next/static
+  deploy:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/r'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: builds }
+      - name: Deploy or roll back on the Almash server
+        working-directory: ${{ inputs.app == 'hub' && 'hub' || 'site' }}
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ inputs.app == 'hub' && secrets.DEPLOY_SSH_KEY_HUB || secrets.DEPLOY_SSH_KEY_ALMASH }}
+        run: bash ../infra/ci/deploy-app.sh ${{ inputs.action }} ${{ inputs.app }}
+      - name: Live check
+        if: inputs.action == 'deploy'
+        run: |
+          url=${{ inputs.app == 'hub' && 'https://hub.almash.ca' || 'https://almash.ca' }}
+          for i in $(seq 1 30); do curl -fsS "$url/api/health" | grep -q '"ok":true' && exit 0; sleep 4; done
+          echo "the live health check did not pass" >&2; exit 1

@@ -44,3 +44,10 @@ select test.eq('a revoked session is known', app.session_revoked('sid-1'), true)
 select test.eq('another session is not', app.session_revoked('sid-2'), false);
 select app.staff_sign_in('{"id":"00000000-0000-4000-8000-0000000000aa","email":"New.Person@Example.test","name":"New Person","role":"staff","owner":false}');
 select test.eq('hub sign-in makes the staff row with the hub role', (select role || '/' || email from app.staff where id = '00000000-0000-4000-8000-0000000000aa'), 'staff/new.person@example.test');
+
+-- kit 0.1.1: fail closed, tighter grants
+select test.eq('every SECURITY DEFINER function ends its search_path with pg_temp or is empty',
+  (select string_agg(p.proname, ',') from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('app', 'internal_api') and p.prosecdef and not exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%pg_temp' or c in ('search_path=""', 'search_path='))), null);
+select test.throws('the audit log refuses TRUNCATE', $$truncate app.audit_log$$, 'cannot be changed');
+select test.eq('the rate limit really limits: the fourth call in the window is refused', (select array_agg(app.rate_check('test:limit', 3, '1 hour') order by i) from generate_series(1, 4) i), array[true, true, true, false]);

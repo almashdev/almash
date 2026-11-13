@@ -8,7 +8,7 @@ const state = () => (g.__gone ??= { at: 0, slugs: new Set<string>() });
 /** After a careers sync the next request reads the list again. */
 export const forgetGone = () => { state().at = 0; };
 export async function goneRole(slug: string): Promise<boolean> {
-  if (!slug || slug === 'gone') return false;
+  if (!slug) return false;
   const seen = state();
   if (Date.now() - seen.at > 5_000) {
     seen.at = Date.now();

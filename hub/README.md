@@ -7,7 +7,7 @@ section 6 (with 0, 4, 7 and 10).
 
 | Path | What |
 |---|---|
-| `db/migrations/0001`–`0007` | Schema `hub` (tables) and `app` (functions). RLS on, no policies; `hub_app` has no table privileges and calls an asserted allow-list of `app.*` functions. 0001 foundation, audit chain, rate limits, keys · 0002 staff, memberships, hiring · 0003 sessions, TOTP, SSO codes · 0004 customer directory · 0005 portal copies and sync · 0006 jobs, settings, owner pages · 0007 the shared phone line: one thread per number, matches from each business's records, business as a tag on notes |
+| `db/migrations/0001` to `0009` | Schema `hub` (tables) and `app` (functions). RLS on, no policies; `hub_app` has no table privileges and calls an asserted allow-list of `app.*` functions. 0001 foundation, audit chain, rate limits, keys · 0002 staff, memberships, hiring · 0003 sessions, TOTP, SSO codes · 0004 customer directory · 0005 portal copies and sync · 0006 jobs, settings, owner pages · 0007 the shared phone line: one thread per number, matches from each business's records, business as a tag on notes · 0008 careers roles, the open-roles feed and public applications · 0009 texts from the businesses through the shared line |
 | `db/tests/*.sql` | SQL tests (`test.suite/eq/ok/throws`), run by `scripts/test-db.sh` against a throwaway Postgres |
 | `src/lib/sso` | EdDSA assertions (6.4), `verifyAssertion()` for business apps (6.5), business-side session rules (grace, step-up) |
 | `src/lib/internal/sign.ts` | HMAC request signing for `/internal/v1` in both directions (7.1) |
@@ -51,6 +51,12 @@ First owner: `DATABASE_URL=... node scripts/bootstrap-owner.mjs owner@example.te
 request to `/.well-known/jwks.json` makes the first signing key; the minute tick rotates it every 90 days with 24-hour
 overlaps. Service keys are made on the Businesses page (shown once).
 
+## Careers and texts (R1)
+
+- Roles are added, edited, paused and filled on the Hiring page. `GET /api/careers/feed` lists the open ones for almash.ca, which publishes the public feed the business sites read (`almash.ca/api/careers/roles`). `POST /internal/v1/careers/apply` (the site's key only) puts an application into the pipeline. Pay is typed on the role and is never in the repository.
+- `POST /internal/v1/comms/text` (any business's key, `Idempotency-Key` required): body `{to, body, kind: transactional|marketing, signed_by, about: {kind, id}, from?}`. 403 `not_shared_line` when `from` is not the shared line, 409 `held` for STOP, quiet hours or the daily marketing cap. Needs `QUO_API_KEY` in the hub env.
+- The build root is the repository (the kit is compiled from source): the standalone server is `.next/standalone/hub/server.js`, image `hub/infra/Dockerfile`.
+
 ## Notes
 
 - The database never sees `HUB_KEY_ENC`; scrypt and TOTP run in Node, every other rule (lockout, code reuse, rate
@@ -61,4 +67,4 @@ overlaps. Service keys are made on the Businesses page (shown once).
 - The kit is compiled from source (`packages/kit`, `experimental.externalDir`); the hub reuses its comms types and logic.
 - jsonb arguments are passed as objects (`json()` in `src/lib/db/repo.ts`); the driver serialises by the parameter type.
 - JIT is off on every `app` function (a 10,000-to-do Today went from 1.1 s to 36 ms); set `jit = off` in the cluster too.
-- Build: `next build` (Turbopack). With a symlinked `node_modules` outside the project, use `next build --webpack`.
+- Build: `next build` (Turbopack).

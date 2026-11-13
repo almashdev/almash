@@ -8,6 +8,11 @@ import { goneRole } from '@/server/gone';
 // the scraper refusal. Routes that check their own sender (signed, bearer or an origin allow-list) pass the guard.
 const SELF_CHECKED = [...SIGNED_SENDER_PREFIXES, '/api/contact', '/api/notify', '/api/tick'];
 
+// What people see at the address of a role that is no longer open (410 tells search engines to drop it).
+const GONE_PAGE = `<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>This role is filled | Almash</title>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0B0B0B;color:#F5F0EB;display:grid;place-items:center;min-height:100vh;padding:24px}main{max-width:34rem}a{color:#E8604F;font-weight:700}h1{font-size:2rem;margin:0 0 12px}</style></head>
+<body><main><h1>This role is filled</h1><p>Thanks for looking. The role is no longer open. Other roles may be.</p><p><a href="/careers">See every open role at Almash</a></p></main></body></html>`;
+
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (unusedFrameworkPath(path)) return new NextResponse('Not found.', { status: 404 });
@@ -26,8 +31,10 @@ export async function proxy(req: NextRequest) {
   h.set('x-nonce', nonce);
   h.set('content-security-policy', csp);
   // a role the hub paused or filled answers 410, for its own page and its country pages
-  const gone = path.startsWith('/careers/') && (await goneRole(path.split('/')[2] ?? ''));
-  const res = gone ? NextResponse.rewrite(new URL('/careers/gone', req.url), { status: 410, request: { headers: h } }) : NextResponse.next({ request: { headers: h } });
+  if (path.startsWith('/careers/') && (await goneRole(path.split('/')[2] ?? ''))) {
+    return new NextResponse(GONE_PAGE, { status: 410, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } });
+  }
+  const res = NextResponse.next({ request: { headers: h } });
   res.headers.set('content-security-policy', csp);
   for (const [k, v] of Object.entries(securityHeaders())) if (https || k !== 'Strict-Transport-Security') res.headers.set(k, v);
   return res;
