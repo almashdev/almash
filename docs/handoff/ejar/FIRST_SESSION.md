@@ -4,7 +4,7 @@ The owner pastes everything between the two lines below as the first message of 
 
 ---
 
-You are building EJAR, a peer-to-peer marketplace to rent anything (ejar.rent): listers list items, renters request to rent, both sides protected by trust and safety rules. This project builds it fast by COPYING code from the CarmaCars platform and adapting it, not by writing it from scratch. The owner has approved reusing the CarmaCars code.
+You are building EJAR, a peer-to-peer marketplace to rent anything (ajar.rent): listers list items, renters request to rent, both sides protected by trust and safety rules. This project builds it fast by COPYING code from the CarmaCars platform and adapting it, not by writing it from scratch. The owner has approved reusing the CarmaCars code.
 
 ## Repositories attached to this project
 
