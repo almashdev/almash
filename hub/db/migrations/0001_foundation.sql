@@ -239,6 +239,20 @@ begin
   if found then perform app._audit_write('key_rotate', null, 'signing_key', p_kid, jsonb_build_object('step', 'retired')); end if;
 end $$;
 
+-- What the rotation job needs (every 90 days, 6.4): the signing key, its age, and older live keys it replaced.
+create function app.signing_key_status() returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  with cur as (select k.* from hub.signing_key k where k.kid = app.signing_key_current() ->> 'kid')
+  select jsonb_build_object(
+    'current', (select kid from cur),
+    'newest_age_days', (select floor(extract(epoch from now() - max(created_at)) / 86400)::int from hub.signing_key where retired_at is null),
+    'replaced', coalesce((select jsonb_agg(k.kid) from hub.signing_key k, cur where k.retired_at is null and k.created_at < cur.created_at), '[]'));
+$$;
+
+-- The highest applied migration, for GET /api/health and the x-almash-schema check (section 4).
+create function app.db_schema() returns int language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select max(number) from app.schema_migrations;
+$$;
+
 -- A service key by id (7.1): live, or retired with its overlap still running (retired_at in the future).
 create function app.service_key_lookup(p_key_id text) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object('key_id', k.key_id, 'business', k.business, 'direction', k.direction, 'secret_enc', encode(k.secret_enc, 'base64'))

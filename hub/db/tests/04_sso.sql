@@ -101,6 +101,7 @@ select test.eq('a new key is published but does not sign for its first 24 hours'
 select test.eq('both keys are in the published set', (select string_agg(k ->> 'kid', ',' order by k ->> 'kid') from jsonb_array_elements(app.jwks() -> 'keys') k), 'hub-new,hub-old');
 update hub.signing_key set created_at = now() - interval '25 hours' where kid = 'hub-new';
 select test.eq('after 24 hours the new key signs', app.signing_key_current() ->> 'kid', 'hub-new');
+select test.eq('the rotation status names the key the new one replaced', app.signing_key_status() -> 'replaced', '["hub-old"]'::jsonb);
 select app.signing_key_retire('hub-old');
 select test.eq('a retired key stays published for 24 hours', jsonb_array_length(app.jwks() -> 'keys'), 2);
 update hub.signing_key set retired_at = now() - interval '25 hours' where kid = 'hub-old';

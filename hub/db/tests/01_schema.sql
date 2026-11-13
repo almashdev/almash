@@ -8,6 +8,7 @@ select test.eq('every table of 6.2 exists',
      'money_day','count_now','sync_state','audit_log','job_runs','setting','hire_candidate','hire_note']) t
     where to_regclass('hub.' || t) is not null), 25::bigint);
 select test.ok('app.rate_limit_hits and app.schema_migrations exist', to_regclass('app.rate_limit_hits') is not null and to_regclass('app.schema_migrations') is not null);
+select test.eq('db_schema() is the highest migration', app.db_schema(), 6);
 select test.eq('migrations 1 to 6 are recorded', (select string_agg(number::text, ',' order by number) from app.schema_migrations), '1,2,3,4,5,6');
 
 select test.eq('row level security is on for every table in hub and app',

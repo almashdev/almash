@@ -5,11 +5,11 @@ select test.suite('02 security');
 select test.eq('the functions hub_app may execute, exactly',
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and has_function_privilege('hub_app', p.oid, 'execute')),
-  'actor_claims,alert_mark_seen,audit_chain_ok,bootstrap_owner,business_save,hire_add,hire_list,hire_make_staff,hire_move,job_run_record,'
+  'actor_claims,alert_mark_seen,audit_chain_ok,bootstrap_owner,business_save,db_schema,hire_add,hire_list,hire_make_staff,hire_move,job_run_record,'
   'jobs_watch,jwks,membership_end,membership_grant,people_search,person_get,person_merge,person_unlink,portal_activity,portal_alerts,'
   'portal_audit,portal_audit_check,portal_businesses,portal_me,portal_money,portal_roles,portal_sessions,portal_staff,portal_today,portal_todos,'
   'rate_check,recovery_use,second_factor_reset,service_key_add,service_key_for,service_key_lookup,session_get,session_revoke,setting_save,settings,'
-  'signin_finish,signin_start,signing_key_add,signing_key_current,signing_key_retire,signout,sso_authorize,sso_check,sso_exchange,staff_invite,'
+  'signin_finish,signin_start,signing_key_add,signing_key_current,signing_key_retire,signing_key_status,signout,sso_authorize,sso_check,sso_exchange,staff_invite,'
   'staff_set_status,suggestion_decide,suggestions_open,sync_changes,sync_customers,sync_failed,sync_meta,sync_money,sync_plan,tick_clean,'
   'todo_after_action,totp_enrol_secret,totp_fail,totp_material,totp_pass');
 select test.eq('no function is executable by PUBLIC in app',
