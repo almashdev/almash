@@ -6,6 +6,20 @@ Batch A's businesses (almash, zillions, cleanguys, adrunners) may add rows; keep
 
 Priority: P1 blocks an R1 somewhere, P2 blocks an R2, P3 later.
 
+## Re-vendor the kit: 0.1.1, fail closed and tighter grants (2026-11-13)
+
+Every business (almash, zillions, cleanguys, adrunners, boook, ajar, tokenrocket, buyback, piggybank): take kit 0.1.1 from `main` in your next release. Three steps.
+
+1. Update the kit (bump the pin, or re-vendor `packages/kit` for piggybank).
+2. If your database was made from the kit SQL templates before 0.1.1, copy `packages/kit/src/sql/upgrade-grants.sql.tmpl` as your next migration (applied migrations stay as they are). It grants `service_role` what the server uses, sets `search_path` on every function, takes `app.audit_log_no_change()` away from the browser roles and adds the 13 missing foreign key indexes. It skips templates you did not take and is safe to run twice.
+3. Run your tests. What changed in behaviour:
+   - `rateCheck` now refuses the call when the check cannot run (it used to allow it). Before 0.1.1 its statement never matched `app.rate_check(text, integer, text)`, so the database limit was never applied: expect real 429s now. Pass `onError` to log failures.
+   - `service_role` is read only on `app.schema_marker`, `app.sso_jti`, `app.rate_limit_hits` and `app.live_topic` (write through the functions), and cannot update or delete `app.audit_log`.
+   - The contract test now expects 401 `actor_required` on `POST /actions` with no actor, and 400 only with an actor and no `Idempotency-Key`. Routes built with `actor: true` already answer this way.
+   - Row-level security stays on with no policy in the templates: `service_role` has no BYPASSRLS on the Almash server, so direct table reads from the server need your own policy (or go through `app.door`).
+
+Check with `npm run test:sql` in `packages/kit` (`KIT_TEST_PGURL` = a superuser URL on a test server).
+
 | # | P | Gap | Where it goes | Needed by | CarmaCars files to port |
 |---|---|---|---|---|---|
 | 1 | P1 | Hub comms gateway, outbound and inbound: `POST /internal/v1/comms/text` (number ownership, quiet hours 21:00 to 09:00 recipient local, urgent tag, STOP across every business, idempotency), the Quo webhook receiver that signature-checks and forwards to the owning business, and a kit `comms` client for businesses. The hub has only `/internal/v1/comms/events` today. | hub + `kit/comms` | every shared-line business | `api/webhooks/quo`, `f/phone/webhook.ts`, `f/phone/templates.ts`, `scripts/deploy/quo.mjs`, mig `0085_quo_phone`, `0096_text_alerts`, `0270_no_double_texts`, `0282_text_quiet_end_clock`, `0535`, `1871_r35gaps4_renter_text_quiet` |
