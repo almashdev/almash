@@ -225,3 +225,18 @@ Every email this business sends — transactional, marketing, staff, owner, supp
 ## Careers page (owner rule)
 
 This business's /careers page **syncs from the central hub**: it shows only this business's open roles (read from the hub's public role feed), in this business's branding, and every Apply button opens the central Almash application with the role pre-selected. Don't build applicant tables, interviews or a hiring pipeline here; all of it lives in the hub, and every role also appears on almash.ca/careers. Shared roles (Executive Assistant / Customer Service / Operations, Sales) are Almash's and are listed centrally.
+
+## Existing code
+
+The current repo is not thrown away. `docs/handoff/EXISTING.md` (copied from this pack) lists every page, route, form, table and integration it has today, its security problems and what to keep. The import comes first in R1; every BUILD_PLAN row carries a Status ("Exists: keep", "Exists: upgrade", "Copy from CarmaCars", "New"). Before replacing any existing feature, the replacement passes the same checks; nothing the old site does is dropped without a row saying so.
+
+## Apps (owner rule)
+
+Owner decision 2026-11-13: CleanGuys ships real iOS and Android apps, not only a website. Release R2b of BUILD_PLAN.md builds them right after the web release that has accounts.
+
+- Copy CarmaCars' store app, do not write one: `apps/carmacars/` (Capacitor shell, asset and native-setup scripts, `check-app.mjs`, store listing drafts), `.github/workflows/apps.yml` (manual builds), `docs/apps/` (publish steps, store listing), `web/src/lib/native/` (bridge, shell, camera), `web/src/features/app-shell/`, `web/src/server/app-shell.ts`, `web/src/app/app/route.ts`, `web/src/lib/push/fcm.ts`, `api/app-links/`, migrations `0390_native_apps`, `0391_native_apps_guides`; inventory rows "Store app (Capacitor)", "Native app links", "Web push + native push", "Account deletion".
+- One app for every role: clients and crews in one app; staff open their portal in it. The shell opens the site's `/app`, so each web release reaches the app at once; a new store build is needed only when the shell itself changes.
+- In this brand only: app name, icon, splash, colours, alert channel name, store listing copy, screenshots and review notes in CleanGuys' voice. No CarmaCars name, icon or colour anywhere in `apps/`.
+- Deep links (universal links and app links on this business's domain), push through Firebase Cloud Messaging with the existing push topics and quiet hours, native camera for photo fields, account deletion and app lock.
+- Store accounts: Apple Developer and Google Play under Almash Corp (one team for every Almash business, one app record each), unless OPEN_QUESTIONS says otherwise. PiggyBank is separate and never uses these accounts. Owner clicks are in SETUP.md.
+
