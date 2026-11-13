@@ -20,7 +20,7 @@ This file is read at the start of every Claude Code session in this repo. Follow
 ## Source of truth
 
 - GitHub is the source of truth for the code and the database. Nothing lives only on a server or in a dashboard.
-- Database changes are numbered migrations in `supabase/migrations/` named `NNNN_lower_snake.sql`. Once on `main` a migration is never edited, renamed or removed; a fix is a new migration.
+- Database changes are numbered migrations in `db/migrations/` named `NNNN_lower_snake.sql`. Once on `main` a migration is never edited, renamed or removed; a fix is a new migration.
 - Generated types (`npm run db:types`) are never edited by hand; CI regenerates them and fails on a diff.
 - Schema marker: every response carries the migration number the site was built for, and `/api/health` returns it, so monitoring can tell "site older than DB" from "broken".
 - One change record per migration in `docs/changes/`, and release notes in `docs/releases/`.
