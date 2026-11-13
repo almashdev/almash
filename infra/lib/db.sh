@@ -145,3 +145,13 @@ cmd_db() {
     *) die "usage: almash db create|psql|hba|render|drift <slug>" ;;
   esac
 }
+
+# db_render_roles <slug>: only the role part of the template (scratch restores need the roles, not the database)
+db_render_roles() { db_render "$1" | sed '/^-- @@roles-end/,$d'; }
+# db_role_vars <slug> [random]: -v pw_<suffix>=... for psql; random ones for a scratch server
+db_role_vars() {
+  local r
+  for r in $(db_role_suffixes "$1"); do
+    if [ "${2:-}" = random ]; then printf '%s\n' -v "pw_$r=$(rand_hex 8)"; else printf '%s\n' -v "pw_$r=$(role_password "$1" "$r")"; fi
+  done
+}

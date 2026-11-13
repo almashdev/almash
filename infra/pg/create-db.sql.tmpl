@@ -32,7 +32,9 @@ select format('create role %I %s', r, o)
 alter role {{CODE}}_owner nologin;
 alter role {{CODE}}_migrator login noinherit password :'pw_migrator';
 alter role {{CODE}}_app login password :'pw_app';
-alter role {{CODE}}_backup login password :'pw_backup';
+-- the dump role must see every row: without BYPASSRLS pg_dump refuses tables with row-level security, and row
+-- counts read through policies would be silently short. It reaches only its own database (connect grant, pg_hba).
+alter role {{CODE}}_backup login bypassrls password :'pw_backup';
 grant {{CODE}}_owner to {{CODE}}_migrator;
 
 -- [biz]
@@ -65,6 +67,7 @@ grant supabase_storage_admin to {{CODE}}_storage;
 grant anon, authenticated, service_role to {{CODE}}_storage;
 -- [/storage]
 
+-- @@roles-end (restore tests render only the part above: the roles a dump's owners and grants name)
 -- ---------------------------------------------------------------- the database
 select format('create database %I owner %I template template0 encoding %L', '{{DB}}', '{{CODE}}_owner', 'UTF8')
  where not exists (select 1 from pg_database where datname = '{{DB}}') \gexec

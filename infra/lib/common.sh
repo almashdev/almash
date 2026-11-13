@@ -85,7 +85,7 @@ pg_super() {
   if [ "$PG_MODE" = local ]; then
     psql -X -q -v ON_ERROR_STOP=1 -h "$ALMASH_PG_SOCKET" -p "$ALMASH_PG_PORT" -U "$PG_SUPERUSER" -d "$db" "$@"
   else
-    docker exec -i -u postgres "$PG_CONTAINER" psql -X -q -v ON_ERROR_STOP=1 -U "$PG_SUPERUSER" -d "$db" "$@"
+    docker exec -i -u postgres "$PG_CONTAINER" psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U "$PG_SUPERUSER" -d "$db" "$@"
   fi
 }
 # pg_super_tool <cmd> <db> [args]: pg_dump or pg_restore as the superuser through the socket
@@ -94,7 +94,7 @@ pg_super_tool() {
   if [ "$PG_MODE" = local ]; then
     "$cmd" -h "$ALMASH_PG_SOCKET" -p "$ALMASH_PG_PORT" -U "$PG_SUPERUSER" -d "$db" "$@"
   else
-    docker exec -i -u postgres "$PG_CONTAINER" "$cmd" -U "$PG_SUPERUSER" -d "$db" "$@"
+    docker exec -i -u postgres "$PG_CONTAINER" "$cmd" -h /var/run/postgresql -U "$PG_SUPERUSER" -d "$db" "$@"
   fi
 }
 
@@ -143,14 +143,16 @@ scratch_start() {
       -o "-p $SCRATCH_PORT -k $SCRATCH_DIR -c listen_addresses=''" start > /dev/null
   else
     docker rm -f "$SCRATCH_NAME" > /dev/null 2>&1 || true
+    SCRATCH_PW=$(rand_hex 16)
+    # no network (loopback only), 1 GB, one CPU; the image's own superuser password is this run's random one
     docker run -d --name "$SCRATCH_NAME" --network none --memory 1g --cpus 1 --shm-size 256m \
-      -e POSTGRES_PASSWORD="$(rand_hex 16)" "$(pg_image)" \
-      postgres -c shared_buffers=256MB -c max_connections=20 -c fsync=off > /dev/null
+      -e POSTGRES_PASSWORD="$SCRATCH_PW" "$(pg_image)" \
+      postgres -c config_file=/etc/postgresql/postgresql.conf -c shared_buffers=256MB -c max_connections=20 -c fsync=off \
+      -c archive_mode=off > /dev/null
     local i
     for i in $(seq 1 90); do
-      # the image's first start runs its init scripts on a temporary server: wait for the real one
-      if docker exec "$SCRATCH_NAME" sh -c 'test ! -f /tmp/.s.PGSQL.5432.lock 2>/dev/null; pg_isready -q -h 127.0.0.1' 2>/dev/null \
-        && [ "$(docker exec "$SCRATCH_NAME" psql -XAtq -U "$PG_SUPERUSER" -d postgres -c 'select 1' 2>/dev/null)" = 1 ]; then
+      # the image's first start runs its init scripts on a socket-only server: TCP answers only on the real one
+      if [ "$(docker exec -e PGPASSWORD="$SCRATCH_PW" "$SCRATCH_NAME" psql -XAtq -h 127.0.0.1 -U "$PG_SUPERUSER" -d postgres -c 'select 1' 2>/dev/null)" = 1 ]; then
         sleep 2; return 0
       fi
       sleep 2
@@ -163,7 +165,7 @@ scratch_psql() {
   if [ "$PG_MODE" = local ]; then
     psql -X -q -v ON_ERROR_STOP=1 -h "$SCRATCH_DIR" -p "$SCRATCH_PORT" -U "$PG_SUPERUSER" -d "$db" "$@"
   else
-    docker exec -i "$SCRATCH_NAME" nice -n 10 psql -X -q -v ON_ERROR_STOP=1 -U "$PG_SUPERUSER" -d "$db" "$@"
+    docker exec -i -e PGPASSWORD="$SCRATCH_PW" "$SCRATCH_NAME" nice -n 10 psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$PG_SUPERUSER" -d "$db" "$@"
   fi
 }
 scratch_tool() {
@@ -171,12 +173,12 @@ scratch_tool() {
   if [ "$PG_MODE" = local ]; then
     "$cmd" -h "$SCRATCH_DIR" -p "$SCRATCH_PORT" -U "$PG_SUPERUSER" "$@"
   else
-    docker exec -i "$SCRATCH_NAME" nice -n 10 "$cmd" -U "$PG_SUPERUSER" "$@"
+    docker exec -i -e PGPASSWORD="$SCRATCH_PW" "$SCRATCH_NAME" nice -n 10 "$cmd" -h 127.0.0.1 -U "$PG_SUPERUSER" "$@"
   fi
 }
 scratch_address() {
   if [ "$PG_MODE" = local ]; then echo "host=$SCRATCH_DIR port=$SCRATCH_PORT user=$PG_SUPERUSER"
-  else echo "docker exec -it $SCRATCH_NAME psql -U $PG_SUPERUSER"; fi
+  else echo "docker exec -it -e PGPASSWORD=$SCRATCH_PW $SCRATCH_NAME psql -h 127.0.0.1 -U $PG_SUPERUSER"; fi
 }
 scratch_stop() {
   [ -n "${SCRATCH_NAME:-}" ] || return 0
