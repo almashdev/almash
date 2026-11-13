@@ -6,8 +6,8 @@ select test.eq('every table of 6.2 exists',
   (select count(*) from unnest(array['business','service_key','signing_key','staff','staff_recovery_code','role_catalog','membership',
      'session','sso_code','person','person_key','person_link','person_link_suggestion','todo','alert','alert_seen','activity',
      'money_day','count_now','sync_state','audit_log','job_runs','setting','hire_candidate','hire_note',
-     'comms_line','comms_line_brand','brand_script','comms_event','comms_note']) t
-    where to_regclass('hub.' || t) is not null), 30::bigint);
+     'comms_line','phone_thread','phone_thread_match','business_script','comms_event','comms_note']) t
+    where to_regclass('hub.' || t) is not null), 31::bigint);
 select test.ok('app.rate_limit_hits and app.schema_migrations exist', to_regclass('app.rate_limit_hits') is not null and to_regclass('app.schema_migrations') is not null);
 select test.eq('db_schema() is the highest migration', app.db_schema(), 7);
 select test.eq('migrations 1 to 7 are recorded', (select string_agg(number::text, ',' order by number) from app.schema_migrations), '1,2,3,4,5,6,7');
