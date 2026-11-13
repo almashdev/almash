@@ -23,10 +23,9 @@ Five releases. R1 is a deployable MVP: listers list items, renters send rent req
 
 The Ajar brand repo already has working pages. List every existing page, form, table and integration in `docs/KNOWLEDGE_BASE.md`, then mark each R1 row as "exists, upgrade", "exists, replace with port" or "new". Keep existing URLs (301 any that move). Existing users and listings move by the hub spec section 12 cutovers, with `db/migrations/0001_baseline.sql` as the exported schema if there is data to keep. Each existing user signs in again once after cutover B.
 
-## R1
+## R1: listings and rent requests (XL)
 
 - **About page explains the name** (see CLAUDE.md, "The name"): the Arabic root of rent (إيجار) and the English "a door left ajar". Acceptance: /about shows both meanings; the footer tagline uses the short version.
-: listings and rent requests (XL)
 
 Features (inventory rows):
 - Platform, security, CI, SEO, email, signals, leads, to-dos and the hub contract exactly as listed in the R1 table at the end (the common platform set), with `orders.kind = rental`.
