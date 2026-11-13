@@ -24,6 +24,8 @@ Emails: sources are `emails/src/emails/<code>.mjs` in CarmaCars, built by `email
 
 ## R1. Parent site MVP and the shared phone gateway
 
+- **Central careers page live in R1** (see "Careers: one central hub" below): almash.ca/careers with the Customer Service & Operations and Sales roles open.
+
 - **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
 
 **Goal.** almash.ca is live on the server and takes enquiries; the hub owns the one shared line so every business can call and text from R1.
@@ -1362,3 +1364,13 @@ Emails: sources are `emails/src/emails/<code>.mjs` in CarmaCars, built by `email
 | 24 | Partner fleet on our own pricing (listed rates, discount, kickback) | not needed for Almash |
 | 24 | Referral links between owners | not needed for Almash |
 | 26 | Find a renter, staff quotes, Turo trip import | not needed for Almash |
+
+## Careers: one central hub (owner decision 2026-11-12)
+
+- **almash.ca/careers is the central careers page.** It lists every open role across every Almash business, each tagged with its business, plus the roles Almash itself hires for. One application flow, one AI video interview, one hiring pipeline: all in the hub (hub `0002` hiring tables + Hiring page; copy CarmaCars' careers, screening, AI interview, booking and decisions code per the rows in section 25).
+- **Each business's own /careers page syncs from the hub.** It shows only that business's roles (read from the hub's public role feed, cached), in that business's branding, and its Apply buttons open the central application with the role pre-selected. No business keeps its own applicant tables. A role added, paused or filled in the hub updates every page within minutes.
+- **Roles Almash itself hires for (shared across the businesses):**
+  1. **Customer Service & Operations** (remote): answers calls, texts and chats on the shared line for every business, handles bookings/orders/jobs, dispatches field work, keeps records complete.
+  2. **Sales** (remote or in-person): commission only, sells for every business; tiered commission per business set in the hub.
+  Defaults until the owner says otherwise: Customer Service & Operations US$650/month, full time, 6 days a week, 10 hours a day (matching CarmaCars' combined CS + Fleet role); Sales commission-only, no base. Minimum for every role: prior experience and good spoken English; no tests of any kind; process is apply, AI video interview, short interview, hire.
+- Acceptance: a role created in the hub appears on almash.ca/careers and on its business's /careers within 5 minutes; applying from either lands in the same hub pipeline tagged with the business; a paused role disappears from both.
