@@ -6,7 +6,7 @@ backups on. Everything below runs from GitHub Actions or as root on the server; 
 ## 0. Before the first run (once)
 
 1. Commit each deploy user's public key as `infra/keys/deploy-<slug>.pub` (`infra`, `hub`, `almash`, `zillions`,
-   `cleanguys`, `adrunners`, `tokenrocket`, `ejar`, `boook`). The private halves are the `DEPLOY_SSH_KEY` secret of
+   `cleanguys`, `adrunners`, `tokenrocket`, `ajar`, `boook`). The private halves are the `DEPLOY_SSH_KEY` secret of
    each repository's `production` environment (`DEPLOY_INFRA_SSH_KEY` in this one). Public keys only in git.
 2. Pin the server's host key: `ssh-keyscan -t ed25519 <ip>` into the secret `DEPLOY_KNOWN_HOSTS`; `DEPLOY_HOST` is
    the IP address.

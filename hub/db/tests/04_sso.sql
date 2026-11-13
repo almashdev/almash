@@ -4,7 +4,7 @@ select test.suite('04 sso');
 
 select test.mk_business('zilla');
 select test.mk_business('cleano');
-select test.mk_business('ejaro', 'paused');
+select test.mk_business('ajaro', 'paused');
 select test.mk_staff('two_biz_tim');
 select test.mk_staff('owner_omar', true);
 select test.grant(test.id('staff:two_biz_tim'), 'zilla', 'finance');
@@ -22,13 +22,13 @@ select test.eq('a member gets a code and the registered redirect',
 select test.eq('the second business works with the same session (one sign-in)',
   app.sso_authorize((select sid from s where k = 'tim'), 'cleano', 'nonce-0123456789abcdef', pg_temp.h('code-2')) ->> 'ok', 'true');
 select test.eq('a third business answers no_access with its name',
-  app.sso_authorize((select sid from s where k = 'tim'), 'ejaro', 'nonce-0123456789abcdef', pg_temp.h('code-3')) ->> 'error', 'no_access');
+  app.sso_authorize((select sid from s where k = 'tim'), 'ajaro', 'nonce-0123456789abcdef', pg_temp.h('code-3')) ->> 'error', 'no_access');
 select test.eq('an aal1 session must finish the second factor first',
   app.sso_authorize((select sid from s where k = 'tim_aal1'), 'zilla', 'nonce-0123456789abcdef', pg_temp.h('code-4')) ->> 'error', 'sign_in');
 select test.eq('the owner gets the admin role of a business without a membership',
   app.sso_authorize((select sid from s where k = 'omar'), 'cleano', 'nonce-0123456789abcdef', pg_temp.h('code-5')) ->> 'ok', 'true');
 select test.eq('a paused business refuses even the owner',
-  app.sso_authorize((select sid from s where k = 'omar'), 'ejaro', 'nonce-0123456789abcdef', pg_temp.h('code-6')) ->> 'error', 'no_access');
+  app.sso_authorize((select sid from s where k = 'omar'), 'ajaro', 'nonce-0123456789abcdef', pg_temp.h('code-6')) ->> 'error', 'no_access');
 
 -- exchange
 select test.eq('a code is refused by another business', app.sso_exchange('cleano', pg_temp.h('code-1')) ->> 'error', 'invalid_code');
@@ -46,7 +46,7 @@ update hub.sso_code set expires_at = now() - interval '1 second' where code_hash
 select test.eq('an expired code is refused', app.sso_exchange('zilla', pg_temp.h('code-7')) ->> 'error', 'invalid_code');
 select test.ok('a code lives 60 seconds', (select bool_and(expires_at - now() between interval '-1 hour' and interval '61 seconds') from hub.sso_code));
 select test.ok('sso_issue is audited with the role', exists (select 1 from hub.audit_log where action = 'sso_issue' and business = 'cleano' and detail ->> 'role' = 'support'));
-select test.ok('a refusal is audited', exists (select 1 from hub.audit_log where action = 'sso_denied' and business = 'ejaro'));
+select test.ok('a refusal is audited', exists (select 1 from hub.audit_log where action = 'sso_denied' and business = 'ajaro'));
 
 -- the 5-minute check
 select test.eq('check: active with role and mv', (select (c ->> 'active') || '/' || (c ->> 'role') || '/' || (c ->> 'mv') from (select app.sso_check((select sid from s where k = 'tim'), 'zilla') c) x), 'true/finance/1');

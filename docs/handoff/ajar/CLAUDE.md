@@ -1,4 +1,14 @@
-# EJAR (ajar.rent)
+# Ajar (ajar.rent)
+
+## The name
+
+**Ajar** works in two languages at once:
+
+- **Arabic:** it comes from the root أ-ج-ر (ʾ-j-r), the root of renting and hiring. إيجار (*ījār*) means "rent" or "lease", أجر (*ajr*) means "fee, wage, reward", and مؤجّر (*muʾajjir*) is the person who rents something out. The name literally says what the marketplace does.
+- **English:** a door left *ajar* is slightly open: an invitation in. Owners open up what they have to others, and renters find a way in without buying.
+
+Use this on the site's About page and in the brand kit (short version for the footer or meta description: *"Ajar, from the Arabic for rent (إيجار): open the door to anything, for as long as you need it."*).
+
 
 A peer-to-peer marketplace to rent anything. Listers list items, renters request to rent, and both sides are protected by trust and safety rules: verified people, card holds, condition photos, claims and two-way reviews.
 
@@ -19,7 +29,7 @@ This file is read at the start of every Claude Code session in this repo. Follow
 
 ## Stack
 
-- Next.js (App Router, TypeScript, `output: 'standalone'`) in one Docker container on the Almash server (slug `ejar`, database code `ejar`, network 172.30.6.0/24), behind Caddy, with Cloudflare's free proxy in front.
+- Next.js (App Router, TypeScript, `output: 'standalone'`) in one Docker container on the Almash server (slug `ajar`, database code `ajar`, network 172.30.6.0/24), behind Caddy, with Cloudflare's free proxy in front.
 - Postgres with a slim Supabase set: auth, rest, storage. No Kong, no Studio, no Edge Functions runtime: anything CarmaCars runs as an Edge Function runs here in the minute tick (`/api/tick`).
 - Email: Amazon SES, Resend as the transactional fallback. Texts and calls: the shared Quo line through the hub gateway. Payments: Stripe, one account for this business, restricted keys.
 - Files: Supabase Storage on disk, served through the app after a permission check.
@@ -101,12 +111,12 @@ Only write new code when no row covers the feature, and say so in the change rec
 ## The shared phone line (inventory section 10b)
 
 - One Quo number serves every Almash business except CarmaCars. Calls ring everyone. Staff greet with their own name only, never a business name.
-- The caller is matched by which business database the number exists in. This repo answers `GET /internal/v1/customers/lookup?phone=<E.164>` fast (one indexed query) with the customer's open items, balance and flags; the hub does the cross-business match. Found here only: the call is tagged EJAR. Found in several: staff pick. Found nowhere: untagged until staff tap a business when they make a lead.
+- The caller is matched by which business database the number exists in. This repo answers `GET /internal/v1/customers/lookup?phone=<E.164>` fast (one indexed query) with the customer's open items, balance and flags; the hub does the cross-business match. Found here only: the call is tagged Ajar. Found in several: staff pick. Found nowhere: untagged until staff tap a business when they make a lead.
 - One thread per number. Texts are signed with the staff member's name, no business name. Missed-call text once a day per number, quiet hours kept.
 - STOP opts the number out of marketing texts from EVERY business; transactional texts about an open rental still go.
 - Texts go out only through `POST hub/internal/v1/comms/text` (kit `comms`). This repo holds no Quo key. The site's Call and Text buttons use `from=` the shared number.
 - Call lanes here: Trust and Safety takes calls and texts about live rentals (pickups, returns, damage, disputes); Support keeps requests, accounts, listings and payments questions.
-- Call helper scripts for the EJAR tab: Situations: how renting works, a rent request, lister questions (listing, payouts), pickup or return, damage or dispute, account or ID check. FAQ answers read deposits, fees and rules from settings tokens. Greetings never name the business. Policy numbers are settings tokens, never typed.
+- Call helper scripts for the Ajar tab: Situations: how renting works, a rent request, lister questions (listing, payouts), pickup or return, damage or dispute, account or ID check. FAQ answers read deposits, fees and rules from settings tokens. Greetings never name the business. Policy numbers are settings tokens, never typed.
 - No "this call may be recorded" notice (calls run through Quo).
 - The CarmaCars code that assumes a dedicated number must change when ported: `site_settings.phone` as "our number", the missed-call template naming the brand, `quo-links.ts` `from=`, Twilio caller ID, seeded greetings with the brand name, STOP as single-brand consent, the hard-replaced phone in guides (mig `1851`), contacts sync naming, renter-only matching order, the single booking card in the pop-up.
 
@@ -148,7 +158,7 @@ This business is one of several under Almash. It must:
 
 1. Expose the internal API v1 (`/internal/v1/*`, spec section 7) with `kit/internal` `createHandler`: health with the schema marker, meta, changes, todos, alerts, activity, leads, orders (kind `rental`), money, customers, customers lookup (by id, email and E.164 phone, used by the shared phone line), staff, staff sync and revoke, and actions. `npx almash-contract-test` passes with zero failures in CI.
 2. Accept staff sign-in only through the hub SSO (`kit/sso`, routes `/sso/start`, `/sso/callback`, `/sso/logout`). Role map: hub `admin` to `admin`; hub `service` to `support`; hub `field` to `trust_safety`; hub `finance` to `finance`; hub `sales` to `marketing` (the role list is published in `/meta`). Money actions call the step-up check.
-3. Record marketing consent for EJAR only. One business's consent never covers another. Every marketing email and text has a one-click unsubscribe; transactional messages are kept separate.
+3. Record marketing consent for Ajar only. One business's consent never covers another. Every marketing email and text has a one-click unsubscribe; transactional messages are kept separate.
 4. Keep its own database. Other businesses never read it; the hub goes through the internal API only.
 5. Keep working when the hub is down: customers unaffected, staff sessions in their grace period, break-glass `app.local_admin` for the owner.
 
