@@ -17,6 +17,15 @@ This file is read at the start of every Claude Code session in this repo. Follow
 9. Use the platform's own API or connector for site operations instead of clicking through a browser. If the API cannot do something, extend it.
 10. Fresh session per release, seeded from `docs/KNOWLEDGE_BASE.md`. Update that doc at the end of each release (what shipped, what is next, open owner steps).
 
+## Apps (owner rule)
+
+Owner decision 2026-11-13: every business ships real iOS and Android apps. PiggyBank's apps are built by copying the CarmaCars store app (Capacitor shell, inventory row "Store app (Capacitor)": `apps/carmacars/`, `wf/apps.yml`, `docs/apps/`, `web/src/lib/native/`, mig `0390`), never written from scratch.
+
+- One app for every role, the shell opening the site's `/app` so every web release reaches the app with no store update.
+- PiggyBank branding throughout (name, icon, splash, colours), bundle and package id `cards.piggybank.app`, universal links and app links for `piggybank.cards`, push notifications for every time-sensitive customer notice, native camera bridge, biometric unlock, share sheet. Push topics: card status, transaction, top-up received, concierge order updates, support replies. Telegram stays the main call to action inside the app. Ships in release R2A, right after R2 gives cardholders accounts. App review risk: Apple and Google review crypto and card apps closely (financial services must be offered by the entity that holds the licence or partnership; crypto features must follow guideline 3.1.5); the listing and in-app copy describe only what the issuer agreement allows.
+- Store listing copy, keywords and screenshots written for PiggyBank, never copied from another brand. Apple guideline 4.3: the app must carry real native value, not just wrap the site.
+- Developer accounts: PiggyBank's own Apple Developer Program and Google Play Console accounts, separate from Almash's, because PiggyBank is a standalone build (OPEN_QUESTIONS 6). Never publish PiggyBank from an Almash account and never put an Almash brand in its listing. Keys and signing files go to GitHub secrets, never the repo. Owner steps are in SETUP.md.
+
 ## Stack
 
 - Next.js (App Router, TypeScript, `output: 'standalone'`) in one Docker container on its own server, behind Caddy, with Cloudflare's free proxy in front.

@@ -24,6 +24,8 @@ These belong to the hub phases (spec section 13). Claude checks each and only as
 | 6 | Google Business Profile | Optional | Skip by default: an online marketplace with no storefront. |
 | 7 | ID reading key (R3) | R3 | If the vision adapter needs a Google AI key: accept the terms once in the browser; Claude creates the key. |
 | 8 | Social logins (R4) | R4 | Sign in to the Ajar social accounts once so Claude can connect the scheduler. |
+| 9 | App stores (once for Almash) | Before R1A | Skip any step already done for another Almash brand. D-U-N-S number for Almash Corp (developer.apple.com/enroll/duns-lookup, free, up to 5 business days); Apple Developer Program as an Organization (US$99 a year, ID check, company Apple Account with two-step sign-in); Google Play Console as an Organization (US$25 once, identity check). Then create an App Store Connect API key (App Manager) and a Play service account with release rights and paste both where Claude asks. |
+| 10 | Push and store review | R1A | Sign in to Google once so Claude creates the Ajar Firebase project; upload the Apple push key (APNs .p8) when Claude shows the screen; click Submit for review in App Store Connect and Play Console once Claude has uploaded builds, listing copy and screenshots. |
 
 ## Claude does
 
@@ -43,3 +45,4 @@ These belong to the hub phases (spec section 13). Claude checks each and only as
 | Google Business Profile | Not set up by default. |
 | Meta app (R3) | Messenger and Instagram webhooks for the Ajar pages. |
 | Workers AI token (R3) | Cloudflare API token scoped to Workers AI for the LLM adapter, inside the free allowance. |
+| Apps (R1A) | `apps/ajar` from the CarmaCars shell; icons and splash from the brand kit; `apple-app-site-association` and `assetlinks.json` served; Firebase project and FCM key on the server; signing keys and store API keys in GitHub secrets; `apps.yml` uploads to TestFlight and the Play internal track; listing text and screenshots filled by API. |
