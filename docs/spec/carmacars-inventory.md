@@ -275,7 +275,9 @@ Supersedes the earlier brand-detection design (menu digit / tracked source / his
 - STOP opts the number out of marketing texts from every business; transactional texts for an open job/booking still go.
 - Per-business scripts are tabs in the pop-up, defaulting to the matched business.
 
-Dedicated-number assumptions in CarmaCars (from the original inventory) still apply as port notes: anywhere CarmaCars assumes its own number must instead use the shared line plus the database-match tag above.
+**CarmaCars code that assumes a dedicated number (must change):** `site_settings.phone` as the single "our number" in `app.phone_match` and templates (mig `0085`); missed-call auto-text template naming CarmaCars (mig `0085`); `f/phone/quo-links.ts` `from=<our number>`; Twilio caller ID = company number (mig `0970`); call-helper greetings seeded with the CarmaCars name (mig `2720`); STOP/START treated as CarmaCars-only consent (mig `0085`, `0096`); phone number hard-replaced across guides/academy (mig `1851_r35g2_phone_number`); Quo contacts sync naming (mig `0190`); renter-only matching order (staff, renter, owner, lead) with no brand dimension; caller pop-up's single booking card (mig `0800`). Also: CarmaCars records Twilio calls with **no caller notice** (mig `1880`): for Almash play a short recording notice on the shared line.
+
+When porting, each of these uses the shared line plus the database-match tag above.
 ## 11. AI usage
 
 **Build for Almash: every row.**
