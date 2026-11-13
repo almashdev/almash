@@ -1207,14 +1207,14 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 13 | Licence plate cover on listing photos | not needed for Zillions |
 | 13 | Mechanical work pages (services we arrange, not do) | car-only |
 | 13 | Auto service request task | car-only |
-| 13 | Sitemap shape follows Admin switches at once | not needed for Zillions |
-| 13 | Each address in one sitemap file | not needed for Zillions |
+| 13 | Sitemap shape follows Admin switches at once | Moved: family index switches take effect on the sitemaps at once, see "SEO pages (programmatic)" at the end |
+| 13 | Each address in one sitemap file | Moved: each URL in exactly one sitemap file (priority file excludes the family files), see "SEO pages (programmatic)" at the end |
 | 13 | Make pages of the fleet are linked and mapped | not needed for Zillions |
-| 13 | Writing kit: how text is built | car-only |
-| 13 | Writing kit: rules and word ranges | car-only |
-| 13 | Writing kit quality gates | not needed for Zillions |
-| 13 | Programmatic page counts and sitemap limits | not needed for Zillions |
-| 13 | Alternative searches | car-only |
+| 13 | Writing kit: how text is built | Moved: the engine is needed for the programmatic SEO pages (banks rewritten for this business), see "SEO pages (programmatic)" at the end |
+| 13 | Writing kit: rules and word ranges | Moved: word ranges and honesty rules apply to the programmatic SEO pages, see "SEO pages (programmatic)" at the end |
+| 13 | Writing kit quality gates | Moved: needed for the programmatic SEO pages, placed in the "SEO pages (programmatic)" section at the end |
+| 13 | Programmatic page counts and sitemap limits | Moved: needed for the programmatic SEO pages, placed in the "SEO pages (programmatic)" section at the end |
+| 13 | Alternative searches | Moved: the wording rule is used by the comparison and alternatives families, see "SEO pages (programmatic)" at the end |
 | 14 | Sample cars show/hide and enquiry | not needed for Zillions |
 | 14 | Hide sample cars confirmation | not needed for Zillions |
 | 14 | Why an address lookup failed is logged | not needed for Zillions |
@@ -1414,3 +1414,18 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 24 | Partner CRM: leads both ways | car-only |
 | 24 | RentalCoverage affiliate link | not needed for Zillions |
 | 24 | Referral links between owners | not needed for Zillions |
+
+## SEO pages (programmatic)
+
+Owner request (2026-11-13): a very large number of search pages, built the way CarmaCars builds its place and vehicle pages. Full design in `SEO_PAGES.md` (this folder) and `docs/handoff/SEO_STRATEGY.md` in the Almash repo. Addressable URLs: 8,460,740,400 (8.46 billion); launch sitemap: 19,324 URLs; the indexed set grows only through the quality gate. This section places the work in releases; it adds to the release sections above and wins where they disagree (for example a row above marked "not needed": the writing kit quality gates and the programmatic page counts are needed).
+
+| Release | SEO pages work (families by ID from SEO_PAGES.md) |
+|---|---|
+| R1 | ZI1 for the top 40 products in Ontario municipalities, ZI6 cost and shipping pages, place set, sitemaps, IndexNow, cache, Search Console; white-label hosts canonical/noindex rule |
+| R2 | ZI2, ZI4, all products in Ontario |
+| R5 | ZI3, ZI5, ZI7, other provinces by stage rule, growth loop |
+| Later | ZI8 and neighbourhood levels by stage rule |
+
+Rows this brings into the first family's release (inventory section 13, if not already placed there): Search terms x places (programmatic), Places gazetteer pipeline (from `@almash/kit/places`), Region and scope switches, Place pages mechanics, Writing kit and Writing kit quality gates, Longer pages from real data, Sitemaps at scale, IndexNow + crawl speed, IndexNow and sitemap limits, Search Console API, Search growth loop settings, Index coverage tracking, Service synonyms: 'Also searched as', Programmatic page counts and sitemap limits, Search scope Full/Core and the crawler CPU guard, Edge page cache + last-good copy (as the Node + Cloudflare translation in SEO_PAGES.md section 2).
+
+Acceptance added to that release: every item of SEO_PAGES.md section 5, starting with: `/custom/hoodies/<an Ontario municipality>` answers 200 with prices for 12, 50 and 100 units, delivery date and shipping cost to that place, at least 8 page-specific facts, Breadcrumb + Product (with real Offer) + FAQPage JSON-LD.

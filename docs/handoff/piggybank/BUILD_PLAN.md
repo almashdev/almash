@@ -888,3 +888,17 @@ Rows covered: 772. R1 297, R2 100, R3 168, R4 96, R5 41, Skip 70.
 | No interview invitation without an open call time (25) | PiggyBank (no column): G | mig `0211_hiring_waiting_for_day`, email `applicant_new_times`, suite `99_hiring_waiting_for_day.sql` | Not a fit: phone, SMS, field or card-processor feature; Telegram-first brand with crypto payments |
 | Interview mode follows the role; remote calls confirmed (25) | PiggyBank (no column): G | mig `0229_hiring_call_confirm`, `f/careers/ConfirmCall.tsx`, `/careers/book/[token]/confirm`, `s/actions/careers.ts` (`confirmCall`), emails `applicant_confirm`, `applicant_unconfirmed` | Not a fit: phone, SMS, field or card-processor feature; Telegram-first brand with crypto payments |
 | Field applicant live calls (25) | PiggyBank (no column): G | mig `1068` | Not a fit: phone, SMS, field or card-processor feature; Telegram-first brand with crypto payments |
+
+## SEO pages (programmatic)
+
+Owner request (2026-11-13): a very large number of search pages, built the way CarmaCars builds its place and vehicle pages. Full design in `SEO_PAGES.md` (this folder) and `docs/handoff/SEO_STRATEGY.md` in the Almash repo. Addressable URLs: 261,711,280 (261.7 million); launch sitemap: 1,780 URLs; the indexed set grows only through the quality gate. This section places the work in releases; it adds to the release sections above and wins where they disagree (for example a row above marked "not needed": the writing kit quality gates and the programmatic page counts are needed).
+
+| Release | SEO pages work (families by ID from SEO_PAGES.md) |
+|---|---|
+| R1 | PB1, PB6, PB8 on the marketing site, sitemaps, IndexNow, cache, Search Console (the plan's R1 SEO rows) |
+| R2 | PB2 merchant pages once cardholder transactions exist (cardholder portal) |
+| R5 | PB5, then PB3, PB4, PB7 for reviewed countries only |
+
+Rows this brings into the first family's release (inventory section 13, if not already placed there): Search terms x places (programmatic), Places gazetteer pipeline (world tier of `@almash/kit/places`, vendored), Region and scope switches, Place pages mechanics, Writing kit and Writing kit quality gates, Longer pages from real data, Sitemaps at scale, IndexNow + crawl speed, IndexNow and sitemap limits, Search Console API, Search growth loop settings, Index coverage tracking, Service synonyms: 'Also searched as', Programmatic page counts and sitemap limits, Search scope Full/Core and the crawler CPU guard, Edge page cache + last-good copy (as the Node + Cloudflare translation in SEO_PAGES.md section 2).
+
+Acceptance added to that release: every item of SEO_PAGES.md section 5, starting with: `/spend/usdt/trc20` answers 200 with the issuer's minimum top-up, fees and limits and the live network fee with its date, at least 8 page-specific facts, Breadcrumb + FAQPage JSON-LD; the copy check refuses "legal in", "no ID required" and "guaranteed".
