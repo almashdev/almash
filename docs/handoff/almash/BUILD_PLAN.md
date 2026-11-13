@@ -24,6 +24,8 @@ Emails: sources are `emails/src/emails/<code>.mjs` in CarmaCars, built by `email
 
 ## R1. Parent site MVP and the shared phone gateway
 
+- **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
+
 **Goal.** almash.ca is live on the server and takes enquiries; the hub owns the one shared line so every business can call and text from R1.
 
 **Size.** L: about 12 site migrations + 3 hub migrations, 3 sessions.
