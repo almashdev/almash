@@ -921,3 +921,17 @@ Rows covered: 787. R1 294, R2 184, R3 124, R4 94, Hub 69, Infra 13, Skip 9.
 | Edge copy of public pages (rules) (1) | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
 | Worker size guard (1) | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
 | Kept assets across deploys (1) | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
+
+## SEO pages (programmatic)
+
+Owner request (2026-11-13): a very large number of search pages, built the way CarmaCars builds its place and vehicle pages. Full design in `SEO_PAGES.md` (this folder) and `docs/handoff/SEO_STRATEGY.md` in the Almash repo. Addressable URLs: 301,661,370 (301.7 million); launch sitemap: 745 URLs; the indexed set grows only through the quality gate. This section places the work in releases; it adds to the release sections above and wins where they disagree (for example a row above marked "not needed": the writing kit quality gates and the programmatic page counts are needed).
+
+| Release | SEO pages work (families by ID from SEO_PAGES.md) |
+|---|---|
+| R2 | TR1 and TR4 for the served chains, live chain data feed (server job), sitemaps, IndexNow, cache, Search Console (the plan put programmatic SEO in R3; the first family moves up because it needs no place set) |
+| R3 | TR2, TR5, TR6 (the plan's "Content and programmatic SEO") |
+| R4 | TR3 for audiences with case studies; TR7 stays off unless reviewed facts exist |
+
+Rows this brings into the first family's release (inventory section 13, if not already placed there): Search terms x places (programmatic) as service x chain pages, Region and scope switches, Place pages mechanics, Writing kit and Writing kit quality gates, Longer pages from real data, Sitemaps at scale, IndexNow + crawl speed, IndexNow and sitemap limits, Search Console API, Search growth loop settings, Index coverage tracking, Service synonyms: 'Also searched as', Programmatic page counts and sitemap limits, Search scope Full/Core and the crawler CPU guard, Edge page cache + last-good copy (as the Node + Cloudflare translation in SEO_PAGES.md section 2).
+
+Acceptance added to that release: every item of SEO_PAGES.md section 5, starting with: `/services/token-launch/solana` answers 200 with the live median fee, block time, DEX volume (each with source and date), our price and timeline, at least 8 page-specific facts, Breadcrumb + Service + FAQPage JSON-LD; the copy check refuses a sentence promising returns or a listing.
