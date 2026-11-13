@@ -41,9 +41,9 @@ export async function rotateSigningKeys(): Promise<void> {
 }
 
 export async function serviceKey(keyId: string): Promise<KeyInfo | null> {
-  // the server's own senders: backup jobs and the phone gateway (env secrets, 32 bytes base64)
-  if (keyId === 'hub-jobs' || keyId === 'hub-comms') {
-    const s = keyId === 'hub-jobs' ? env.jobsSecret() : env.commsSecret();
+  // the server's own sender: the backup jobs (env secret, 32 bytes base64)
+  if (keyId === 'hub-jobs') {
+    const s = env.jobsSecret();
     return s && s.length >= 32 ? { secret: s, business: '', direction: 'biz_to_hub' } : null;
   }
   const k = await call<{ business: string; direction: KeyInfo['direction']; secret_enc: string } | null>('service_key_lookup', keyId);
