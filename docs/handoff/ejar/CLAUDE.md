@@ -1,4 +1,4 @@
-# EJAR (ejar.rent)
+# EJAR (ajar.rent)
 
 A peer-to-peer marketplace to rent anything. Listers list items, renters request to rent, and both sides are protected by trust and safety rules: verified people, card holds, condition photos, claims and two-way reviews.
 
