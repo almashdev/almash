@@ -1,0 +1,120 @@
+'use client';
+import { useId, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { act } from '@/app/actions';
+
+// The portal's action control (the shared admin-shell pattern): one button, optionally a dialog with typed fields or a
+// confirmation; the server and the database decide, and a refusal is shown as written. A result the person must copy
+// (a setup password, a new key) stays on screen until they close it. Keyboard: Enter submits, Esc closes.
+export type FieldType = 'text' | 'textarea' | 'number' | 'datetime' | 'select' | 'bool' | 'email' | 'tel' | 'list';
+export interface Field { name: string; label: string; type?: FieldType; options?: Array<[string, string]>; required?: boolean; hint?: string; value?: unknown; placeholder?: string }
+type Result = { ok: true; data?: unknown; show?: string } | { ok: false; message: string; fieldErrors?: Record<string, string> };
+
+function initial(f: Field): string | boolean {
+  if (f.type === 'bool') return Boolean(f.value);
+  if (f.value === null || f.value === undefined) return '';
+  if (f.type === 'list' && Array.isArray(f.value)) return f.value.join(', ');
+  return String(f.value);
+}
+export function convert(f: Field, raw: string | boolean): { v?: unknown; err?: string } {
+  if (f.type === 'bool') return { v: Boolean(raw) };
+  const s = String(raw ?? '').trim();
+  if (!s) return f.required ? { err: 'Required.' } : { v: undefined };
+  if (f.type === 'number') { const n = Number(s); return Number.isFinite(n) ? { v: n } : { err: 'Enter a number.' }; }
+  if (f.type === 'datetime') { const d = new Date(s); return Number.isNaN(d.getTime()) ? { err: 'Enter a date and time.' } : { v: d.toISOString() }; }
+  if (f.type === 'list') return { v: s.split(',').map((x) => x.trim()).filter(Boolean) };
+  return { v: s };
+}
+
+function Input({ f, value, set, err, idp }: { f: Field; value: string | boolean; set: (v: string | boolean) => void; err?: string; idp: string }) {
+  const id = `${idp}-${f.name}`;
+  const desc = [err ? `${id}-err` : '', f.hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined;
+  if (f.type === 'bool') return (
+    <div className="field"><label className="check" htmlFor={id}><input id={id} type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} /> {f.label}</label>
+      {f.hint && <p className="hint" id={`${id}-hint`}>{f.hint}</p>}</div>);
+  const common = { id, value: String(value), 'aria-invalid': err ? true : undefined, 'aria-describedby': desc, required: f.required, placeholder: f.placeholder };
+  return (
+    <div className={`field${err ? ' has-error' : ''}`}>
+      <label className="label" htmlFor={id}>{f.label}</label>
+      {f.type === 'select' ? (
+        <select className="input" {...common} onChange={(e) => set(e.target.value)}>
+          {!f.required && <option value="">None</option>}
+          {f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      ) : f.type === 'textarea' ? (
+        <textarea className="input" rows={3} {...common} onChange={(e) => set(e.target.value)} />
+      ) : (
+        <input className="input" {...common} onChange={(e) => set(e.target.value)}
+          type={f.type === 'datetime' ? 'datetime-local' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined} />
+      )}
+      {f.hint && <p className="hint" id={`${id}-hint`}>{f.hint}</p>}
+      {err && <p className="error" role="alert" id={`${id}-err`}>{err}</p>}
+    </div>
+  );
+}
+
+export function Act({ action, payload = {}, fields = [], label, confirm, variant = 'ghost', title, done = 'Done.', testId, inline, submitLabel }: {
+  action: string; payload?: Record<string, unknown>; fields?: Field[]; label: string; confirm?: string; variant?: 'primary' | 'ghost' | 'danger';
+  title?: string; done?: string; testId?: string; inline?: boolean; submitLabel?: string;
+}) {
+  const router = useRouter();
+  const idp = useId().replace(/:/g, '');
+  const [pending, start] = useTransition();
+  const [res, setRes] = useState<Result | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  const [vals, setVals] = useState<Record<string, string | boolean>>(() => Object.fromEntries(fields.map((f) => [f.name, initial(f)])));
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const dlg = useRef<HTMLDialogElement>(null);
+  const needsDialog = !inline && (fields.length > 0 || !!confirm);
+
+  const run = () => {
+    const out: Record<string, unknown> = {}; const e: Record<string, string> = {};
+    for (const f of fields) { const r = convert(f, vals[f.name] ?? ''); if (r.err) e[f.name] = r.err; else if (r.v !== undefined) out[f.name] = r.v; }
+    setErrs(e);
+    if (Object.keys(e).length) return;
+    start(async () => {
+      const r = (await act(action, { ...payload, ...out })) as Result;
+      setRes(r);
+      if (!r.ok && r.fieldErrors) setErrs(r.fieldErrors);
+      if (r.ok) {
+        dlg.current?.close();
+        if (r.show) setShown(r.show);
+        router.refresh();
+      }
+    });
+  };
+  const cls = `btn btn--sm ${variant === 'primary' ? 'btn--primary' : variant === 'danger' ? 'btn--danger' : 'btn--ghost'}`;
+  const form = (
+    <form className="h-form" noValidate onSubmit={(e) => { e.preventDefault(); run(); }}>
+      {confirm && <p className="small">{confirm}</p>}
+      {fields.map((f) => <Input key={f.name} f={f} idp={idp} value={vals[f.name] ?? ''} set={(v) => setVals((s) => ({ ...s, [f.name]: v }))} err={errs[f.name]} />)}
+      {res && !res.ok && <p className="alert" role="alert">{res.message}</p>}
+      <div className="row">
+        <button className={`btn btn--sm ${variant === 'danger' ? 'btn--danger' : 'btn--primary'}`} type="submit" disabled={pending} data-testid={testId ? `${testId}-submit` : undefined}>{pending ? 'Working' : submitLabel ?? label}</button>
+        {needsDialog && <button className="btn btn--ghost btn--sm" type="button" onClick={() => dlg.current?.close()}>Cancel</button>}
+      </div>
+    </form>
+  );
+  const show = shown && (
+    <div className="h-show" role="status">
+      <p className="mono">{shown}</p>
+      <button className="btn btn--ghost btn--sm" type="button" onClick={() => setShown(null)}>I have copied it</button>
+    </div>
+  );
+  if (inline) return <div className="h-inline">{form}{res?.ok && !shown ? <p className="small" role="status">{done}</p> : null}{show}</div>;
+  return (
+    <>
+      <button className={cls} type="button" disabled={pending} data-testid={testId} aria-haspopup={needsDialog ? 'dialog' : undefined}
+        onClick={() => { setRes(null); if (needsDialog) dlg.current?.showModal(); else run(); }}>{pending ? 'Working' : label}</button>
+      {!needsDialog && res && !res.ok && <span className="h-err" role="alert">{res.message}</span>}
+      {!needsDialog && res?.ok && !shown && <span className="vh" role="status">{done}</span>}
+      {show}
+      {needsDialog && (
+        <dialog ref={dlg} className="h-dialog" aria-labelledby={`${idp}-t`} onClose={() => setRes(null)}>
+          <h2 id={`${idp}-t`}>{title ?? label}</h2>
+          {form}
+        </dialog>
+      )}
+    </>
+  );
+}

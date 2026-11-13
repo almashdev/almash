@@ -1,0 +1,100 @@
+/* The hub's tokens and portal pieces. Phone first (375 px): tables become cards, the nav scrolls sideways. */
+:root {
+  --bg: #ffffff; --surface: #f4f5f7; --text: #111418; --text-2: #5b626b; --line: #e1e4e8; --accent: #0f5bd8; --accent-ink: #ffffff;
+  --red: #c0262d; --red-bg: #fdecec; --amber: #8a5a00; --amber-bg: #fff4d6; --green: #1d6b3a; --green-bg: #e6f4ea;
+  --radius: 10px; --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1215; --surface: #181c21; --text: #e9ecef; --text-2: #a3abb5; --line: #2a3038; --accent: #5b9bff; --accent-ink: #0b1220;
+    --red: #ff7b80; --red-bg: #3a1618; --amber: #ffcf66; --amber-bg: #3a2d0d; --green: #7fd6a0; --green-bg: #12301f; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--font); }
+a { color: var(--accent); }
+h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0; }
+.muted { color: var(--text-2); } .small { font-size: .85rem; } .mono { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; word-break: break-all; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.row { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
+.stack > * + * { margin-top: var(--s4); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 var(--s4); border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.btn--sm { min-height: 34px; padding: 0 var(--s3); font-size: .875rem; }
+.btn--primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn--danger { background: var(--red); color: #fff; border-color: var(--red); }
+.btn--ghost { background: transparent; }
+.btn:disabled { opacity: .6; cursor: default; }
+.input { width: 100%; min-height: 40px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+.field { margin-bottom: var(--s3); } .label { display: block; font-weight: 600; font-size: .875rem; margin-bottom: var(--s1); }
+.hint { margin: var(--s1) 0 0; color: var(--text-2); font-size: .8rem; } .error, .h-err { color: var(--red); font-size: .85rem; }
+.alert { background: var(--red-bg); color: var(--red); padding: var(--s2) var(--s3); border-radius: 8px; }
+.ok-note { background: var(--green-bg); color: var(--green); padding: var(--s2) var(--s3); border-radius: 8px; }
+
+/* shell */
+.h-top { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
+.h-top__in { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4); max-width: 1280px; margin: 0 auto; }
+.h-brand { font-weight: 800; letter-spacing: .02em; color: var(--text); text-decoration: none; }
+.h-nav { display: flex; gap: var(--s1); overflow-x: auto; flex: 1; scrollbar-width: none; }
+.h-nav a { padding: var(--s2) var(--s3); border-radius: 8px; color: var(--text-2); text-decoration: none; white-space: nowrap; font-weight: 600; font-size: .9rem; }
+.h-nav a[aria-current="page"] { background: var(--surface); color: var(--text); }
+.h-bell { position: relative; text-decoration: none; color: var(--text); padding: var(--s2); }
+.h-bell b { position: absolute; top: 0; right: -4px; background: var(--red); color: #fff; border-radius: 999px; font-size: .7rem; padding: 0 5px; }
+.h-main { max-width: 1280px; margin: 0 auto; padding: var(--s4); }
+.h-auth { max-width: 420px; margin: 8vh auto; padding: var(--s4); }
+
+.h-head { display: flex; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s4); }
+.h-head__actions { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: flex-start; }
+.h-card { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); background: var(--bg); }
+.h-card--warn { border-color: var(--amber); }
+.h-card__head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); margin-bottom: var(--s3); flex-wrap: wrap; }
+.h-grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.h-tiles { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); margin-bottom: var(--s3); }
+.h-tile { display: flex; flex-direction: column; padding: var(--s3); border-radius: 8px; background: var(--surface); color: var(--text); text-decoration: none; }
+.h-tile.is-warn { background: var(--amber-bg); }
+.h-tile__k { font-size: .8rem; color: var(--text-2); } .h-tile__v { font-size: 1.3rem; } .h-tile__s { font-size: .75rem; color: var(--text-2); }
+.h-list { list-style: none; margin: 0; padding: 0; } .h-list li { padding: var(--s2) 0; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.h-list li:first-child { border-top: 0; }
+.h-chip { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--surface); color: var(--text-2); }
+.h-chip--amber { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+.h-b { display: inline-block; font-size: .75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface); }
+.b-red { background: var(--red-bg); color: var(--red); } .b-amber { background: var(--amber-bg); color: var(--amber); }
+.b-dark { background: var(--text); color: var(--bg); } .b-wait { background: var(--surface); color: var(--accent); } .b-light, .b-grey { color: var(--text-2); }
+.h-tabs, .h-filters { display: flex; gap: var(--s1); flex-wrap: wrap; margin-bottom: var(--s3); }
+.h-tabs a, .h-filters a { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; color: var(--text); font-size: .85rem; }
+.h-tabs a[aria-current="page"], .h-filters a[aria-current="page"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.h-count { margin-left: 6px; font-weight: 700; }
+.h-search { display: flex; gap: var(--s2); margin-bottom: var(--s3); max-width: 480px; }
+.h-empty { color: var(--text-2); padding: var(--s3) 0; }
+.h-kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--s1) var(--s4); margin: 0; } .h-kv dt { color: var(--text-2); } .h-kv dd { margin: 0; }
+
+.h-scroll { overflow-x: auto; }
+.h-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.h-table th, .h-table td { text-align: left; padding: var(--s2); border-bottom: 1px solid var(--line); vertical-align: top; }
+.h-table th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.h-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.h-sortbar { display: flex; justify-content: flex-end; margin-bottom: var(--s2); }
+@media (max-width: 640px) {
+  .h-table thead { display: none; }
+  .h-table tr { display: block; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: var(--s2); padding: var(--s2); }
+  .h-table td { display: flex; justify-content: space-between; gap: var(--s3); border: 0; padding: var(--s1) 0; }
+  .h-table td::before { content: attr(data-label); color: var(--text-2); font-size: .8rem; }
+  .h-table .num { text-align: left; }
+  .h-main { padding: var(--s3); }
+}
+
+.h-dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); width: min(520px, calc(100vw - 32px)); background: var(--bg); color: var(--text); }
+.h-dialog::backdrop { background: rgb(0 0 0 / .4); }
+.h-form h2 { margin-bottom: var(--s3); }
+.h-show { margin-top: var(--s2); padding: var(--s3); border-radius: 8px; background: var(--amber-bg); }
+
+/* the incoming-call pop-up: top of every portal page, never hidden behind a dialog */
+.h-call { position: fixed; z-index: 50; right: var(--s4); bottom: var(--s4); width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  background: var(--bg); border: 2px solid var(--accent); border-radius: 14px; box-shadow: 0 12px 40px rgb(0 0 0 / .25); padding: var(--s4); }
+.h-call__who { font-size: 1.15rem; font-weight: 800; }
+.h-call__brands { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s2) 0; }
+.h-call__brands button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.h-call__script { background: var(--surface); border-radius: 8px; padding: var(--s3); margin: var(--s2) 0; }
+.h-call__script ul { margin: var(--s2) 0 0; padding-left: 1.2em; }
+@media (max-width: 640px) { .h-call { right: var(--s2); left: var(--s2); bottom: var(--s2); width: auto; } }
