@@ -81,3 +81,7 @@ Phone rule for every Almash business except PiggyBank: the hub owns the one shar
 ## Email branding
 
 Every business sends every email in its own brand (name, logo, colours, voice, sender on its own domain, footer). The kit's email module takes a per-business theme; no business ever sends as another. See each pack's CLAUDE.md.
+
+## Central careers
+
+almash.ca/careers lists every role across the businesses; each business's /careers syncs from the hub (its own roles, its branding, central application). Almash hires the shared Customer Service & Operations and Sales roles. PiggyBank stays separate.
