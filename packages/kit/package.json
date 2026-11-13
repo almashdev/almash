@@ -35,7 +35,8 @@
   "bin": {
     "almash-contract-test": "./bin/contract-test.mjs",
     "almash-check-migrations": "./bin/check-migrations.mjs",
-    "almash-check-text": "./bin/check-text.sh"
+    "almash-check-text": "./bin/check-text.sh",
+    "almash-seo-audit": "./bin/seo-audit.mjs"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
