@@ -1,0 +1,76 @@
+# {{BUSINESS}} ({{DOMAIN}})
+
+{{WHAT_IT_DOES}}
+
+This file is read at the start of every Claude Code session in this repo. Follow it as written. Output is final, not a brainstorm: no filler, no re-explaining basics. If something here or in the code is wrong, say so, fix it and carry on.
+
+## How to work
+
+1. Answer first, then next steps, then how it was checked, then edge cases only.
+2. Batch requests. Queue every new request into the next release. Do not start a new agent or a new deploy per message. When a release ships, move straight on to the next one without waiting to be asked.
+3. One combined CI run per release. Helpers do not run CI themselves. Full checks (types, lint, unit tests, DB tests, e2e, copy check, schema marker) run before every deploy, and a deploy happens only when they pass. Speed never costs quality: no broken features, no broken builds.
+4. At most 3 helper agents at once. Each gets a tight brief (goal, files, done-when) and reports back in about 15 lines with no repeats.
+5. Use the cheaper model for routine work (merges, test fixes, guides, small bugs). Use the top model only for design-heavy or tricky work.
+6. Screenshots only when a page's look changed.
+7. Keep status updates short. Find and fix problems (broken data, bugs, dead links) yourself and report them; do not leave them for the owner to spot.
+8. If work needs the owner's laptop or browser turned on, say so at once. For accounts and setup, do everything possible and tell the owner only when a button must be clicked by him.
+9. Use the platform's own API or connector for site operations instead of clicking through a browser. If the API cannot do something, extend it.
+10. Fresh session per release, seeded from the knowledge base doc in `docs/`. Update that doc at the end of each release.
+
+## Source of truth
+
+- GitHub is the source of truth for the code and the database. Nothing lives only on a server or in a dashboard.
+- Database changes are numbered migrations in `supabase/migrations/` named `NNNN_lower_snake.sql`. Once on `main` a migration is never edited, renamed or removed; a fix is a new migration.
+- Generated types (`npm run db:types`) are never edited by hand; CI regenerates them and fails on a diff.
+- Schema marker: every response carries the migration number the site was built for, and `/api/health` returns it, so monitoring can tell "site older than DB" from "broken".
+- One change record per migration in `docs/changes/`, and release notes in `docs/releases/`.
+- Settings (prices, fees, limits, wording an Admin may change) live in a settings table, never as constants in code.
+- No dead code. One implementation per rule: search before writing a helper.
+
+## Security
+
+- Row-level security on every table. A new table gets an admin policy only and nothing for `anon` or `PUBLIC`. A DB test enforces it.
+- Business rules and role checks live in the database; the UI only mirrors them. Every rule has a DB test.
+- Roles: Admin, per-function staff roles, and customer or partner roles. Browser roles never delete; the server validates and writes. Suspending a person ends access at once.
+- Staff sign in through the Almash hub (single sign-on) and must use two-step sign-in (2FA).
+- Audit log for every sensitive change, with a per-person activity view.
+- Rate limits on every visitor-callable write. Bot check on public forms.
+- Secrets stay on the server (`server-only`). Only `NEXT_PUBLIC_*` values reach the browser, and none of them is a secret.
+- Webhooks verify the provider's signature on the raw body and fail closed.
+- Uploads: size cap, file type read from the bytes, storage key built by the server.
+- No secrets and no personal data in commits, logs, URLs or screenshots. Logs carry ids, not emails or phone numbers.
+- `npm audit --omit=dev` shows no high or critical finding at release time.
+- Test data uses `example.test` addresses and made-up names. No real person, key or account number.
+
+## Speed budgets
+
+- Public pages: LCP under 2.5 s on a mid phone, no layout shift, images resized on upload and served responsive.
+- Lists read in one query (no N+1). Pages that need several reads run them in parallel. Every join foreign key has an index.
+- Heavy libraries load with dynamic `import()`. Check a package's size before adding it.
+- Public reads are cached with a last-good copy. Lighthouse runs in CI.
+- Pages stay readable and fast at 375px wide.
+
+## Look and copy
+
+- Plain words. Short sentences. Positive wording. No long dashes (em or en) anywhere in copy, docs or SQL; use a comma, a colon or a full stop. `scripts/check-text.sh` enforces it.
+- One shared UI kit and tokens file for the public site and every portal. No one-off button styles.
+- Forms that cannot send list what is missing beside the send button and keep what was typed. Database refusals are shown in plain words.
+- New lists sort newest first. Lists and detail pages update live without a reload.
+
+## Staff portals
+
+- Every Admin portal upgrade is also applied to each staff role's portal it is relevant to (for example visitors and the live map for Sales). Say which roles got it.
+- Site-wide fixes are checked on every page and every role, not a sample (the crawl-as-every-role test).
+
+## The Almash hub contract
+
+This business is one of several under Almash. It must:
+
+1. Expose an internal API (bearer token, rate limited) that the Almash portal reads: counts and status for leads, open To-dos, alerts, key totals, and health with the schema marker.
+2. Accept staff sign-in through the Almash hub SSO. Roles come from the hub; the business maps them to its own roles.
+3. Record marketing consent per business. One business's consent never covers another. Every marketing email and text has a one-click unsubscribe, and transactional messages are kept separate.
+4. Keep its own database. Other businesses never read it directly; they go through the internal API.
+
+## Other businesses
+
+Do not put plans, numbers or details of other Almash businesses in this repo's docs or commits. The only cross-business surface is the hub contract above.
