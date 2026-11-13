@@ -74,7 +74,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 
 **Build.**
 
-- Platform base: Next.js standalone on the Almash server, numbered migrations from the kit SQL templates (platform, door, signals, alerts, telephony), RLS and grants, schema marker, `/api/health`, minute tick, CI from the kit.
+- Platform base: Next.js on OpenNext as a Cloudflare Worker (database on the Almash server), numbered migrations from the kit SQL templates (platform, door, signals, alerts, telephony), RLS and grants, schema marker, `/api/health`, minute tick, CI from the kit.
 - Staff sign-in through the hub SSO (two-step at the hub); customers sign in with the business's own Auth (email and password, magic link, Google).
 - Catalogue, product pages and filters from the existing repo's products, moved into the own database (Shopify import once, then read-only).
 - Checkout with Stripe (hosted Checkout, integer cents, webhook with stored event ids), product options and tax by ship-to province, shipping price by distance or flat setting.
@@ -86,7 +86,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 **What changes for Zillions.**
 
 - Orders replace bookings: no dates, no vehicle; status flow `new > paid > in_production > shipped > delivered` (plus `cancelled`, `refunded`) in `status_transitions`.
-- Cutover A then B (hub spec section 12): the app moves first, then the data from the old shared project (`zil_*` tables keep their prefix at cutover).
+- Cutover A then B (hub spec section 12): the app moves first, from Vercel to the Cloudflare Worker (then the Vercel project is deleted), then the data from the old shared project (`zil_*` tables keep their prefix at cutover).
 - Every CarmaCars "car" word in copy, emails and settings is replaced; the copy check fails on "vehicle", "rental", "renter" in Zillions source.
 
 **Acceptance (each is a test or a command).**
@@ -107,21 +107,21 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 
 | § | Inventory row | Copy from CarmaCars | Change for Zillions | Status |
 |---|---|---|---|---|
-| 1 | One Next.js app for site + every portal | `web/src/app`, `web/README.md`, `docs/architecture.md` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Next 14 app on Vercel; move to the standalone layout, keep every page) |
+| 1 | One Next.js app for site + every portal | `web/src/app`, `web/README.md`, `docs/architecture.md` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Next 14 app on Vercel; move to the OpenNext Worker layout, then delete the Vercel project; keep every page) |
 | 1 | Self-hosted Supabase on a VPS | `infra/vps/` (`bootstrap.sh`, `cloud-init.yaml`, `supabase/docker-compose.yml`, `bin/`), mig `0194_self_hosted_usage_safeupdate` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | VPS provisioning, copy and cutover | `wf/vps-provision.yml`, `vps-copy.yml`, `vps-cutover.yml`, `infra/vps/CUTOVER.md`, `infra/vps/scripts/{copy,cutover,sequences.sql,filter-data.py}` | Take as is (Shopify to own DB); rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | VPS operations workflow | `wf/vps-ops.yml`, `infra/vps/scripts/{backend.sh,make-env.sh,jwt-keys.mjs,auth-env.mjs}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 1 | Website as Node server in Docker behind Caddy | `infra/vps/web/{Dockerfile,site.caddy,docker-compose.yml}`, `web/scripts/vps-server.mjs`, `l/platform/{runtime,node-edge,cron-plan}.ts`, `docs/hosting/off-cloudflare.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 1 | Deploy pipeline (VPS) | `wf/deploy-vps.yml`, `scripts/deploy/{vps.sh,web-vps.sh,web-vps-remote.sh,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| 1 | Website as a Cloudflare Worker (OpenNext) | `web/open-next.config.ts`, `web/wrangler.jsonc`, `web/custom-worker.ts`, `l/platform/{runtime,cron-plan}.ts`, `docs/hosting/` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| 1 | Deploy pipeline (Cloudflare Worker) | `wf/ci.yml` deploy job, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,email-binding.sh,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Owner-steps annotation | mig `0321_owner_steps`, `scripts/deploy/owner-steps.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 1 | Worker/Node smoke and bundle budget | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| 1 | Worker smoke and bundle budget | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Cloudflare free tier in front | `infra/cloudflare/email-forwarder/`, `i/turnstile`, `f/forms/Turnstile.tsx` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Integration adapters with fakes | `i/README.md` and 17 adapters | Take as is; rename CarmaCars nouns. | Exists: upgrade (Stripe client and stubbed SanMar client; add fakes) |
 | 1 | Edge page cache + last-good copy | `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Public read cache in the database | mig `0533_public_read_cache`, `0534_public_read_cache_safeupdate` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Fleet signature + public rebuild | `l/edge/fleet-sig.ts`, `api/jobs/public-rebuild` | Adapt: products. | Copy from CarmaCars |
 | 1 | Usage-based degrade to saved copy | mig `1860_r35g3_seo_loop`, `l/edge/page-cache.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 1 | Minute/5-minute cron plan + jobs-due gate | `l/platform/cron-plan.ts`, `l/edge/cron-gate.ts`, mig `0076_cpu_and_storage` | Take as is; rename CarmaCars nouns. | Exists: upgrade (one Vercel cron for SanMar; move to the minute tick) |
+| 1 | Minute/5-minute cron plan + jobs-due gate | `l/platform/cron-plan.ts`, `l/edge/cron-gate.ts`, mig `0076_cpu_and_storage` | Take as is; rename CarmaCars nouns. | Exists: upgrade (one Vercel cron for SanMar; move to the Worker cron trigger minute tick) |
 | 1 | Token-gated job endpoints | `api/jobs/*`, `s/job-auth.ts` | Take as is; rename CarmaCars nouns. | Exists: upgrade (`/api/cron` checks a bearer secret; move to kit job tokens) |
 | 1 | Edge Functions for outside calls | `supabase/functions/*` | Adapt: + supplier payouts. | Copy from CarmaCars |
 | 1 | Encrypted secrets in the repo | `scripts/secrets/sops-init.sh`, `docs/runbooks/sops-secrets.md`, `infra/vps/bin/secret` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
@@ -146,7 +146,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 3 | Storage (files) backup | `infra/vps/bin/storage-backup`, `systemd/carmacars-storage-backup.*`, `infra/vps/scripts/backup-retention.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | VPS health probe | `wf/vps-health.yml`, `infra/vps/health/`, `infra/vps/bin/health-local` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | In-database site health + uptime | mig `0062_calendar_sync_recovery_uptime`, `0075_site_health_quiet`, `0104_audit3_fixes`; emails `staff_site_alert`, `staff_site_recovered`, `staff_job_failed` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 3 | Scheduled jobs framework | mig `0001_foundation`, `0015_scheduled_jobs`, `0024_gap_fixes` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Vercel cron only; add job runs) |
+| 3 | Scheduled jobs framework | mig `0001_foundation`, `0015_scheduled_jobs`, `0024_gap_fixes` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Vercel cron only; move to the Worker cron trigger and add job runs) |
 | 3 | Outbox stale guard | mig `0601_outbox_stale`, `scripts/deploy/outbox-stale.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | Client error capture | `l/client-error/`, `l/chunk-guard.ts`, `api/client-error`, mig `0433_client_errors` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | Outage runbook | `docs/runbook-outage.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
@@ -865,7 +865,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 **Build.**
 
 - Supplier statements and payouts (the existing Stripe Connect setup if confirmed), customer invoices, reconciliation, expenses, fee audit at deploy.
-- White-label brand sites: `<brand>.<domain>` free and custom domains through Caddy on-demand TLS allowed by `/internal/tls-allowed`.
+- White-label brand sites: `<brand>.<domain>` free and custom domains through Cloudflare for SaaS custom hostnames, registered only when `/internal/tls-allowed` answers 200 for the domain.
 - Referral partners and resellers with commission rates, partner portal by keyed link, partner widget and feed, channel API for reseller feeds.
 - Investor register, deck, model, statements and updates (Zillions investors), behind a switch.
 

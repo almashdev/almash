@@ -77,3 +77,7 @@ The estimator result is not saved and not carried into the lead form; the visito
 | Brand tokens, fonts, wordmark, favicons | Unsanitised blog HTML: sanitise, or move posts into the repo's guides |
 | Device list incl. Android brands; GTA town list as the place-set seed | Unverified stats and testimonials |
 | WhatsApp, call and email buttons (wired to the shared line) | `ignoreBuildErrors`, unoptimised images, placeholder assets, unused deps |
+
+## Hosting cutover (owner rule 2026-11-13)
+
+The site runs on Vercel today. No Vercel in the target: the cutover is "move from Vercel to the Cloudflare Worker (OpenNext, as CarmaCars), then delete the Vercel project". Remove every `@vercel/*` package and `vercel.json` while importing the code. Vercel Analytics and Speed Insights are replaced by the first-party beacon; the domain's DNS moves to Cloudflare if it is not there yet, because the Worker's custom domains need it.

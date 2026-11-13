@@ -101,3 +101,7 @@ Bugs and gaps: `/admin` calls `/api/admin/logout` (route missing) and `/api/cron
 | Keep (port as is, then adapt) | Replace |
 |---|---|
 | Pricing engine + tests, canvas editor, editor selectors and price panel, print-area seed, bundles, method pages, print-shop page, decorator dashboard features, per-tenant pricing, manual orders and quotes, invoices, customer import, currency toggle, brand tokens and logos | Admin cookie (hub SSO), customer/decorator Supabase project (own Auth on the server), Vercel cron (minute tick), Almash email relay (kit email outbox, Zillions theme), browser-priced checkout (server pricing, Stripe Checkout or PaymentIntent from server totals), WhatsApp button (shared line + live chat), blog via Almash API (own posts or hub feed), Shopify (import once, then retire) |
+
+## Hosting cutover (owner rule 2026-11-13)
+
+The site runs on Vercel today. No Vercel in the target: the cutover is "move from Vercel to the Cloudflare Worker (OpenNext, as CarmaCars), then delete the Vercel project". Remove every `@vercel/*` package and `vercel.json` while importing the code. The one Vercel cron (`/api/cron/sync-sanmar`) becomes the Worker cron trigger minute tick; the wildcard storefront subdomains become Worker routes. Vercel Analytics and Speed Insights are replaced by the first-party beacon; the domain's DNS moves to Cloudflare if it is not there yet, because the Worker's custom domains need it.

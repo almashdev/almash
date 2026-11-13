@@ -24,7 +24,7 @@ The PiggyBank repo already has working pages. Write `docs/KNOWLEDGE_BASE.md` wit
 
 ## Step 3: build R1 now
 
-R1 scope: its OWN server, CI and backups (copied from the Almash repo `infra/`), the existing marketing site moved onto the platform base with the same look, Telegram-first lead capture (bot start linked to the visit, staff inbox for bot messages), visitor signals, to-dos and alerts, email through its own SES account, an Admin and staff portal with its own password and TOTP sign-in, SEO with Search Console and IndexNow. The exact rows, CarmaCars files, migrations, emails, changes and acceptance list are in BUILD_PLAN.md "R1".
+R1 scope: its OWN Cloudflare Worker and database server, CI and backups (copied from CarmaCars and the Almash repo `infra/`), the existing marketing site moved onto the platform base with the same look, Telegram-first lead capture (bot start linked to the visit, staff inbox for bot messages), visitor signals, to-dos and alerts, email through its own SES account, an Admin and staff portal with its own password and TOTP sign-in, SEO with Search Console and IndexNow. The exact rows, CarmaCars files, migrations, emails, changes and acceptance list are in BUILD_PLAN.md "R1".
 
 How:
 - At most 3 helper agents at once, each with a tight brief (goal, files, done-when) and a report of about 15 lines. Cheaper model for routine porting and test fixes; top model for the database rules, security and page design.

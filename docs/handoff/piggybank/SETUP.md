@@ -4,6 +4,8 @@ Standalone: PiggyBank has its OWN accounts for everything. Nothing is shared wit
 
 ## Owner must click
 
+**Hosting (owner rule 2026-11-13).** No Vercel. The site is a Cloudflare Worker, as CarmaCars. The only deploy secrets are the Cloudflare API token (`CLOUDFLARE_API_TOKEN`: Workers, R2, KV, D1, Zone DNS, Turnstile and Email edit) and the Cloudflare account id (`CLOUDFLARE_ACCOUNT_ID`). Claude stores both in the GitHub environment `production` once you paste them; if the Almash token from hub phase 0 already covers them, nothing is asked. The Workers paid plan (US$5 a month, on PiggyBank's own Cloudflare account) is switched on once in the Cloudflare dashboard (browser) if it is not already: CarmaCars' Worker needs it for its 30 s CPU limit. Everything else is read from settings at deploy time.
+
 | # | Step | When | Exact thing to click or type |
 |---|---|---|---|
 | 1 | GitHub home for the code | Before R1 | Create a separate GitHub account or organisation for PiggyBank (OPEN_QUESTIONS 3) and approve the Claude GitHub app on it. The existing marketing-site repo is moved there. |
@@ -24,8 +26,9 @@ Standalone: PiggyBank has its OWN accounts for everything. Nothing is shared wit
 
 | Step | How |
 |---|---|
-| Server | Run the copied `infra/bootstrap.sh` (Docker, Postgres with slim Supabase set, Caddy, firewall 22/80/443 only, backup, WAL and files backup timers, health timer, restore test). |
-| DNS | Proxied A records for `@`, `www`, `api` to the server; SSL Full (strict); Turnstile widget. |
+| Server | Run the copied `infra/bootstrap.sh` (Docker, Postgres with slim Supabase set, Caddy for `api.<domain>` only, firewall 22/80/443 only, backup, WAL and files backup timers, health timer, restore test). The web app does not run on this server. |
+| Site on Cloudflare | The Worker `piggybank-prod` (OpenNext, as CarmaCars) with `@` and `www` as custom domains, R2 buckets, KV, the D1 tag cache and the Email binding, created by `scripts/deploy/cloudflare.sh` in PiggyBank's own Cloudflare account. |
+| DNS | Proxied A record for `api` to the database server; SSL Full (strict); Turnstile widget (secret as a Worker secret). |
 | SES | Domain identity with DKIM and MAIL FROM `mail.piggybank.cards`, configuration set, IAM user limited to the domain, SNS bounces to `/api/webhooks/ses`. White-label licensee domains are added the same way in R4, one identity each. |
 | Email aliases | Cloudflare Email Routing for hello@, support@, privacy@ forwarding to the inbox set in settings. |
 | Telegram | Webhook set to `https://piggybank.cards/api/webhooks/telegram` with a secret token; bot commands and menu button set by API. |
