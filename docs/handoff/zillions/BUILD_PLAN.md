@@ -1,6 +1,6 @@
 # Zillions build plan
 
-Ordered releases for Zillions on the Almash platform. Each release is one combined CI run and one deploy. Every inventory row marked Y or A for this business in `docs/spec/carmacars-inventory.md` (the column `zillions`) is placed in exactly one release below (446 rows; section 29 watchdogs included). Rows marked N are listed at the end so nobody ports them by mistake.
+Ordered releases for Zillions on the Almash platform. Each release is one combined CI run and one deploy. Every inventory row marked Y or A for this business in `docs/spec/carmacars-inventory.md` (the column `zillions`) is placed in exactly one release below (885 rows; section 29 watchdogs included). Rows marked N are listed at the end so nobody ports them by mistake.
 
 ## How to use each row
 
@@ -15,13 +15,13 @@ Emails: sources are `emails/src/emails/<code>.mjs` in CarmaCars, built by `email
 
 | Release | Title | Inventory rows | Emails | Size |
 |---|---|---|---|---|
-| R1 | Storefront MVP on the new platform | 205 | 16 | L: about 25 migrations, 3 to 4 sessions |
-| R2 | Quotes, order flow and customer portal | 76 | 46 | L: about 20 migrations, 3 sessions |
-| R3 | Suppliers and production | 35 | 30 | L: about 18 migrations, 3 sessions |
-| R4 | Finance, white label and partners | 27 | 29 | L: about 16 migrations, 3 sessions |
-| R5 | Growth: AI, marketing and sales depth | 54 | 20 | L: about 15 migrations, 3 sessions |
-| R6 | Team: hiring, training, pay | 25 | 18 | M: about 10 migrations, 2 sessions |
-| R7 | Ops hardening and security audit | 24 | 1 | M: about 8 migrations, 2 sessions |
+| R1 | Storefront MVP on the new platform | 376 | 16 | L: about 25 migrations, 3 to 4 sessions |
+| R2 | Quotes, order flow and customer portal | 189 | 46 | L: about 20 migrations, 3 sessions |
+| R3 | Suppliers and production | 83 | 30 | L: about 18 migrations, 3 sessions |
+| R4 | Finance, white label and partners | 59 | 29 | L: about 16 migrations, 3 sessions |
+| R5 | Growth: AI, marketing and sales depth | 83 | 20 | L: about 15 migrations, 3 sessions |
+| R6 | Team: hiring, training, pay | 64 | 18 | M: about 10 migrations, 2 sessions |
+| R7 | Ops hardening and security audit | 31 | 1 | M: about 8 migrations, 2 sessions |
 
 Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it is live, the outbox keeps texts queued (the kit `sms` fake in tests) and calls ring the shared line as today.
 
@@ -182,7 +182,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 9 | Outbox pattern | `supabase/functions/send-outbox`, mig `0018_notifications`, `0023_notification_wiring`, `0670_instant_notifications`, `0827_r34p_notify_speed`, `l/edge/notify-kick.ts` | Take as is; rename CarmaCars nouns. |
 | 9 | Notification catalogue | `emails/catalogue.json`, mig `0018_notifications`, `0026_reply_to_alignment` | Adapt: same engine, Zillions nouns and rules. |
 | 9 | Hand-built email templates | `emails/{build,check,shots}.mjs`, `emails/src/*`, `web/tests/lint/emails-db.mjs` | Adapt: same engine, Zillions nouns and rules. |
-| 9 | Email providers + sender chain | `l/{email-ses,email-mail,email-combine}.ts`, `s/email-send.ts`, `i/email`, `docs/email-providers.md`, mig `0222_cloudflare_email`, `0531_email_provider_budgets`, `1750_r35_email_cloudflare_first`, `2570_r41_ses`, `2600_r41_email_route` | Take as is; rename CarmaCars nouns. |
+| 9 | Email providers + sender chain | `l/{email-ses,email-mail,email-combine}.ts`, `s/email-send.ts`, `i/email`, `docs/email-providers.md`, mig `0222_cloudflare_email`, `0531_email_provider_budgets`, `1750_r35_email_cloudflare_first`, `2570_r41_ses`, `2600_r41_email_route` | Take as is; rename CarmaCars nouns. Order since `2600`: Amazon SES first, then Resend's free plan; Cloudflare sending is off by default; marketing uses Resend only. |
 | 9 | Daily email cap + capacity | mig `0043_email_cap`, `0530_hotfix_load_email_alerts`, `0900_r35v_fewer_repeats`, `1501_r35c_email_capacity` | Take as is; rename CarmaCars nouns. |
 | 9 | Bounces and complaints | `api/ses/events`, `l/ses-sns.ts`, mig `2630_r42_ses_events` | Take as is; rename CarmaCars nouns. |
 | 9 | Email status tracking | `api/email-status`, `api/email/send` | Take as is; rename CarmaCars nouns. |
@@ -212,7 +212,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 12 | Booking likelihood score | mig `0086`, `0460` | Adapt: same engine, Zillions nouns and rules. |
 | 12 | Signal alerts on their own | mig `0814_r34o_signal_alerts` | Take as is; rename CarmaCars nouns. |
 | 12 | Visitor history | `/admin/live/history`, mig `0118`, `0121` | Take as is; rename CarmaCars nouns. |
-| 12 | Live map | `f/live-map`, `/admin/live-map`, `api/staff/live-map`, `web/scripts/live-map/`, mig `0242`, `0311`, `1064`, `1080` | Adapt: same engine, Zillions nouns and rules. |
+| 12 | Live map | `f/live-map`, `/admin/live-map`, `api/staff/live-map`, `web/scripts/live-map/`, mig `0242`, `0311`, `1064`, `1080` | Adapt: same engine, Zillions nouns and rules. Admin only, always dark, two-step sign-in (`0242`, `0243`, `0311`); the early GTA-only description is superseded. |
 | 12 | Lead capture from every form | `f/capture`, `s/capture.ts`, `api/capture`, mig `0090`, `0344` | Take as is; rename CarmaCars nouns. |
 | 12 | Auto leads | mig `0741`, `0950`, `2670` | Adapt: same engine, Zillions nouns and rules. |
 | 12 | One Sales lead list | `f/sales-leads`, `/admin/sales-leads`, `/staff/sales-leads`, mig `0950` | Take as is; rename CarmaCars nouns. |
@@ -271,6 +271,177 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 29 | Tasks close themselves | mig `0235` | Take as is; rename CarmaCars nouns. |
 | 29 | Email provider fallback | mig `2570`, `2600` | Take as is; rename CarmaCars nouns. |
 | 29 | SES suppression | mig `2630` | Take as is; rename CarmaCars nouns. |
+| 1 | Build without database timeouts, schema marker | mig `0063`, `web/src/lib/db/postgrest.ts` | Take as is; rename CarmaCars nouns. |
+| 1 | Edge copy of public pages (rules) | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Take as is; rename CarmaCars nouns. |
+| 1 | Listing row cache and post-deploy warming | mig `0102` | Take as is; rename CarmaCars nouns. |
+| 1 | Stale-on-error serving and fail-fast reads | mig `0106`, `web/src/lib/import-pace.ts`, `web/src/lib/db/postgrest.ts` | Take as is; rename CarmaCars nouns. |
+| 2 | Site self-check report | mig `2400_r39_showroom_photos`, `web/scripts/verify-live.mjs`, `web/scripts/selfqa-checks.mjs` | Take as is; rename CarmaCars nouns. |
+| 2 | CI on a public repository | `.github/workflows/ci.yml`, `docs/ci-minutes.md`, `web/scripts/verify-live.mjs` | Take as is; rename CarmaCars nouns. |
+| 2 | Guide-per-change CI rule | `scripts/check-change-guides.mjs` | Take as is; rename CarmaCars nouns. |
+| 2 | Friendly database errors | `web/src/server/door.ts`, `friendly.ts`, `friendly.test.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 2 | Deploy resolves owner steps and secrets | mig `0321`, `0322`, `scripts/deploy/{supabase.sh,vapid.sh,email-binding.sh,owner-steps.sh}`, `l/deploy-scripts.test.ts`, suite `99_owner_todo_usage_noise.sql` | Take as is; rename CarmaCars nouns. |
+| 3 | Uptime check settings | mig `0062_calendar_sync_recovery_uptime` and `0063` (settings `uptime_enabled`, `uptime_interval_minutes`, `uptime_fail_threshold`, `uptime_page_alert_minutes`, `uptime_email_alert_minutes`, `uptime_stripe_alert_minutes`, `uptime_max_alert_emails`, `uptime_alert_cooldown_minutes`, `uptime_quiet_from_hour`, `uptime_quiet_until_hour`, `uptime_quiet_outage_minutes`, `uptime_backup_max_hours`, `uptime_keep_days`) | Take as is; rename CarmaCars nouns. |
+| 3 | Housekeeping jobs (0024) | mig `0024_gap_fixes` (`app.job_slot`, `app.job_rate_limit_purge`, `app.job_form_drafts_purge`, `app.job_lapse_extensions`, `app.job_listing_sweep`, `app.job_publish_listings`, `app.schedule_listing_publish`), cron `carmacars-*` (20 jobs where pg_cron exists) | Take as is; rename CarmaCars nouns. |
+| 3 | Site check mechanics and alert rules | mig `0062`, `api/health` | Take as is; rename CarmaCars nouns. |
+| 3 | Worker failures report and report pruning | `web/scripts/cf-errors.mjs`, `scripts/backup/prune-reports.sh`, mig `0076` | Take as is; rename CarmaCars nouns. |
+| 3 | Site-check hardening, Workers AI guard, import caps | mig `0104`, `0097` | Take as is; rename CarmaCars nouns. |
+| 3 | Nightly backup retention | `wf/vps-backup.yml`, `infra/vps/scripts/backup-retention.sh apply`, `scripts/backup/keep.sh`, `scripts/deploy/email-templates-sql.mjs`, `app.seo_snapshot_refresh`, `ch/2026-11-06-owner-todo-usage-noise.md` | Take as is; rename CarmaCars nouns. |
+| 3 | Emails card and Cloudflare binding check | `app.cf_email_setup`, `scripts/deploy/email-binding.sh`, `f/usage`, mig `0322` | Take as is; rename CarmaCars nouns. |
+| 3 | Guide upkeep trigger | `.github/workflows/guides.yml`, `f/guides/upkeep.ts` (`rewriteTargets`), `web/scripts/guide-upkeep.mjs` | Take as is; rename CarmaCars nouns. |
+| 4 | Test bookings marked and deleted with the car | mig `1831_r35g_test_bookings`, `0046_supply_manual_rentals`, table `deleted_booking_requests` | Adapt: orders; rename CarmaCars nouns. |
+| 4 | Data health checks (17) | mig `0441_data_health` (`app.data_health`, `data_health_fix`), `ch/11-07-data-health.md`, Admin Today card | Adapt: own checks; rename CarmaCars nouns. |
+| 5 | Encrypted pay identity (SIN, void cheque) | mig `0931_r35x_field_shifts_pay` (`staff_pay_identity`), `0730`, `0022` (same pattern as payout accounts), `l/security/` | Take as is; rename CarmaCars nouns. |
+| 5 | Public sign-in code limits | mig `0091_phone_sign_in` (`signin_phone_*`, `signin_confirm_*`), `0154` (`esign_code_minutes`), `s/auth-sms.ts` | Take as is; rename CarmaCars nouns. |
+| 5 | Never-send-twice guard on staff and customer messages | mig `0900_r35v_fewer_repeats` (`notify_repeat_window_minutes` 30, `notify_merge_window_minutes` 2, `notify_reminder_confirm_gap_hours` 12), `l/email-combine.ts`, `ch/11-08-r35-fewer-repeat-messages.md` | Take as is; rename CarmaCars nouns. |
+| 5 | Company address on documents | mig `0079` | Take as is; rename CarmaCars nouns. |
+| 5 | Microphone allowed for the site's own pages | `l/security/csp.ts`, `web/scripts/serve.mjs`, security blueprint | Take as is; rename CarmaCars nouns. |
+| 5 | Scraper guard on long-tail pages | `web/custom-worker.ts`, `l/edge/{scraper-guard,bot-shield,crawlers}.ts`, `wf/cf-logs.yml`, `ch/2026-11-06-r27b-load-guard.md`, `ch/2026-11-06-r27b-load-texts-emails.md` | Take as is; rename CarmaCars nouns. |
+| 5 | Database capacity for staff: public slots and cached-only mode | mig `0535`, `web/custom-worker.ts`, `l/edge/scraper-guard.ts`, `wf/vps-health.yml` | Take as is; rename CarmaCars nouns. |
+| 5 | Drive API key kept hidden | mig `0781` | Take as is; rename CarmaCars nouns. |
+| 5 | Image optimizer path closed | mig `1600`, `l/file-sniff.ts`, `99_r35sec_security.sql` | Take as is; rename CarmaCars nouns. |
+| 6 | Sign-in method settings | mig `0091`, `0019` (`require_staff_two_step`), `s/sign-in-settings.ts`, `/admin/settings` | Take as is; rename CarmaCars nouns. |
+| 6 | One door for portals and second-factor rule | mig `0030_admin_portal`, `0031_staff_investor_portals` (`app.door`, `app.admin_begin`, `app.admin_do`, `app.admin_save`, `app.admin_list`, `app.admin_read`, `request_response_target_minutes` 120) | Take as is; rename CarmaCars nouns. |
+| 6 | Function switcher and portals a person has | mig `0033_gap_close`, `0036_sign_in` (`app.view_as_start`, `app.person_portals`, `app.admin_invite_account`, `app.admin_account_link`, `app.verify_accounts`, `app.admin_rail_counts`), `ch/2026-10-14-sign-in.md` | Take as is; rename CarmaCars nouns. |
+| 6 | Renter account registration | mig `0027_web_app`, `0028_renter_portal`, `0034` | Take as is; rename CarmaCars nouns. |
+| 6 | Session refresh, landing and link handling | `web/src/lib/auth/edge-refresh.ts`, mig `0036_sign_in`, `ch/2026-10-14-sign-in.md` | Take as is; rename CarmaCars nouns. |
+| 6 | Phone sign-in: hook, intent and linking rules | mig `0091_phone_sign_in`, `web/src/features/auth/sms-hook.ts`, `web/src/server/actions/phone-auth.ts` | Take as is; rename CarmaCars nouns. |
+| 6 | Show/Hide password and region cookie notice | mig `0075_site_health_quiet`, `CookieBanner.tsx`, `custom-worker.ts` | Take as is; rename CarmaCars nouns. |
+| 6 | Sign without confirming the account; fix a wrong phone while signing | mig `0183`, `f/signing/EsignFlow.tsx` | Take as is; rename CarmaCars nouns. |
+| 6 | Everyone's profile: display name and legal-name change | mig `0812`, `f/portal/SelfProfile.tsx` | Take as is; rename CarmaCars nouns. |
+| 7 | Admin portal menu and To do | mig `0053`/`0054`, `ch/2026-10-16-legal-review-admin-redesign.md` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 7 | Portal cleanup: shared frame | `web/src/features/portal/Chrome.tsx` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 7 | Portal design system rules | `web/src/components/portal-ui/`, `portal-ui.css`, `pt--lux`, `pt--renter`, mig `0150`, `0152` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 7 | Assistant portal To do (Next up and lanes) | mig `0158_va_portal_design` (guides only), `f/va/{QueueHome,FleetDay,lanes,carboard}.ts(x)`, `components/portal-ui/WaitTimer.tsx`, `styles/va.css` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 7 | Which staff agreement a person signs | mig `0197`, `f/person-agreements/model.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 7 | Booking page "Next step" and More actions menu | `f/admin/{next-step.ts,NextStep.tsx}`, `next-step.test.ts`, e2e `offers-and-rentals.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 7 | Page groups, sections and the revamped look | `f/admin/{hubs,revamp,settings-index/groups,ui}.ts(x)`, `f/staff/nav.ts`, mig `0450_row_car_photos`, `0451_fewer_pages_guides`, e2e `fewer-pages.spec.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 7 | Bookings area structure (Now / All bookings) | `ch/2026-11-06-bookings-now` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 7 | Customer portal menus: at most five links, merged tabs | `f/portal-nav/tabs.ts` (`movedTo`), `f/portal/menu.ts`, `f/owner/menu.ts`, `f/investor/menu.ts`, `tests/e2e/portals-revamp.spec.ts`, `ch/2026-11-06-portals-revamp.md` | Take as is; rename CarmaCars nouns. |
+| 7 | View as matches the person's own portal | mig `0325`, `tests/e2e/signin.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 7 | Staff parity and Visitors tabs | mig `0500`, `0501`, `99_consolidation.sql`, `f/admin/hubs.test.ts`, `f/staff/nav.test.ts` | Take as is; rename CarmaCars nouns. |
+| 7 | Choose a portal and no renter portal for Admins | `f/access/PortalChooser.tsx`, `cc_last_portal` | Take as is; rename CarmaCars nouns. |
+| 7 | One shared page per object, one filter rule | `f/booking-page`, `f/vehicle-page`, `f/listing-page`, `f/requests-page`, `f/list-filters`, mig `0600`, `0620`, `tests/e2e/shared-pages.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 8 | Small pop-ups on a schedule: 'What's new' | mig `2730_r43_whats_new`, `f/whats-new`, `s/whats-new.ts`, `l/whats-new.ts`, `sa/whats-new.ts`, `docs/releases/` | Take as is; rename CarmaCars nouns. |
+| 8 | Sort control on every list | mig `2580_r41_newest_first`, `l/sort.ts`, `f/list-filters` | Take as is; rename CarmaCars nouns. |
+| 8 | Self-hosted fonts, no third-party requests | `web/src/app/fonts.ts`, `web/src/fonts/` | Take as is; rename CarmaCars nouns. |
+| 8 | Motion layer | mig `0070`, `web/tests/e2e/motion.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 8 | Photos shrunk in the browser before upload | `l/image-shrink.ts` (unit tests) | Take as is; rename CarmaCars nouns. |
+| 8 | Class pickers read the real class list | mig `0233_vehicle_classes_everywhere` | Adapt: product categories; rename CarmaCars nouns. |
+| 8 | Staff screen polling pace | `l/poll/poll.ts`, `ch/2026-11-06-owner-todo-usage-noise.md` | Take as is; rename CarmaCars nouns. |
+| 8 | Error page says whose problem it is | `app/error.tsx`, `app/global-error.tsx`, `l/client-error/ErrorPanel.tsx`, `recover.ts` | Take as is; rename CarmaCars nouns. |
+| 8 | No jump to the top on same-page clicks | `components/{Link,GetForm,QuickRange,DateInput,DateRangePicker}.tsx`, `l/nav/same-page.ts`, `l/nav/nav.test.ts` | Take as is; rename CarmaCars nouns. |
+| 8 | One primary action, the rest under More | `f/admin/{MoreMenu.tsx,jumpPages.ts}`, `components/BrandMark.tsx`, classes `hd-act`/`hd-lbl` | Take as is; rename CarmaCars nouns. |
+| 8 | Moments of motion | mig `1055`, `src/features/motion` | Take as is; rename CarmaCars nouns. |
+| 8 | Booking and checklist progress motion | mig `2130`, `features/motion/Progress.tsx` | Take as is; rename CarmaCars nouns. |
+| 9 | Notification timing settings | mig `0018_notifications` (`notify_*`), `0430_booking_moments` (`notify_pickup_soon_hours` 2, `notify_return_soon_hours` 3, `notify_late_first_minutes` 15, `notify_pickup_unrecorded_minutes` 30, `notify_not_back_minutes` 15), `/admin/settings` Text alerts + Program > Email and notifications | Take as is; rename CarmaCars nouns. |
+| 9 | Email capacity wording | mig `1501_r35c_email_capacity`, `0043_email_cap` (`notify_count_auth_emails`), `0531`, `1750_r35_email_cloudflare_first` (`notify_cf_daily_budget`, `cf_email_enabled`), `2570_r41_ses` (`email_ses_daily_max`, `email_ses_marketing`), `2600`, `f/usage` (`emailCapLabel`) | Take as is; rename CarmaCars nouns. |
+| 9 | Event to outbox engine | mig `0018_notifications`, `0023_notification_wiring`, `0017` (`app.emit_event`), tables `notification_outbox`, `notification_catalogue`, `staff_digest_items`, `notifications`, `notification_preferences` | Take as is; rename CarmaCars nouns. |
+| 9 | Notification exception thresholds | mig `0018`, `0023_notification_wiring` (`app.notify_followups`) | Take as is; rename CarmaCars nouns. |
+| 9 | Email duplicate-avoidance wiring rules | mig `0023`, `0018`, `ch/0018_notifications.md` | Take as is; rename CarmaCars nouns. |
+| 9 | Marketing waits for the mailing address | mig `0034_audit_fixes`, `0035_launch_audit` (`app.outbox_claim`, `public.server_unsubscribe`) | Take as is; rename CarmaCars nouns. |
+| 9 | Staff reply and renter reply on a booking | mig `0033_gap_close` (`app.staff_send_message`, `public.renter_send_message`, `public.my_booking_messages`) | Take as is; rename CarmaCars nouns. |
+| 9 | Text alert opt-out confirmations and quiet hours | mig `0096` | Take as is; rename CarmaCars nouns. |
+| 9 | Unstaffed-function emails go to Admins in their digest | mig `0322`/`0583`, `app.staff_fallback_urgent`, `ch/2026-11-06-owner-todo-usage-noise.md` | Take as is; rename CarmaCars nouns. |
+| 9 | Cloudflare-first email budget release | mig `0535`, `send-outbox` Edge Function | Take as is; rename CarmaCars nouns. |
+| 9 | Notification speed: settings read once | mig `0827` | Take as is; rename CarmaCars nouns. |
+| 10 | Call recording via the Twilio bridge | mig `1880_r35_call_recordings` (`phone_twilio_record`, `phone_twilio_delete_recording`), `s/twilio-call.ts`, `api/webhooks/twilio` | Adapt: shared line; rename CarmaCars nouns. |
+| 10 | Text template and missed-call settings | mig `0085_quo_phone` (`phone_sms_*`, `phone_missed_call_*`, `phone_ai_*`, `phone_link_visitors`), `0096` (`sms_*`, STOP/START confirm texts), `0190` (`phone_quo_contacts`), `0500` (`phone_quo_buttons`) | Adapt: shared line; rename CarmaCars nouns. |
+| 10 | Quo webhook mechanics, STOP words, AI limits | mig `0085_quo_phone`, `web/src/features/phone/`, `scripts/deploy/quo.mjs` | Take as is; rename CarmaCars nouns. |
+| 10 | Quo webhook duration rounding | `api/webhooks/quo`, `ch/2026-10-27-quo-whole-seconds` | Take as is; rename CarmaCars nouns. |
+| 10 | Text button sends once | mig `0535` (`app.phone_compose`), `QuoButtons.tsx`, `/api/staff/phone`, `s/phone.ts`, `l/postgrest.ts`, `friendly.ts` | Take as is; rename CarmaCars nouns. |
+| 10 | Call from the site needs the caller's mobile | mig `2460`, `2461`, `QuoButtons.tsx` | Take as is; rename CarmaCars nouns. |
+| 12 | Visitor signal thresholds as settings | mig `0060_live_visitors_chat` (`visitor_live_minutes`, `visitor_spree_cars`, `visitor_spree_minutes`, `visitor_returning_visits`, `visitor_offer_no_answer_hours`, `visitor_proposal_opens`, `visitor_pay_left_minutes`, `visitor_request_stopped_minutes`, `visitor_followup_tasks`), `0103` (`visitor_heartbeat_seconds`) | Take as is; rename CarmaCars nouns. |
+| 12 | Lead alert burst and money alert rules | mig `0460_lead_alerts` (`notify_lead_new`, `notify_lead_burst_count`, `notify_lead_burst_minutes`), `0462` (`alert_money_threshold_cents`, `alert_escalate_minutes`, `alert_brief_enabled`), `0465` (`alert_complaint_words`), `0466` (`alert_burst_count`) | Take as is; rename CarmaCars nouns. |
+| 12 | Returning customer goes to their last salesperson | mig `1152_r35g_leads_open_list`, `2750_r43_sales_chat_ownership` (`bookings.sales_staff_id`), `0177` (`request_claim_minutes` 20, `request_sales_after_minutes` 15) | Adapt: orders; rename CarmaCars nouns. |
+| 12 | Next lead order and old leads | mig `1152`, `2428_r40_old_leads_in_pool`, `0950` (`app.sl_open_pool`), `2411_r40_leads` | Take as is; rename CarmaCars nouns. |
+| 12 | Lead intent score settings | mig `1506_r35c_lead_intent` (`app.intent_extract`, `intent_scores`, `app.job_intent`, `intent_hot_score`, `intent_warm_score`), `1703_r35fix_intent_channels`, `s/intent-ai.ts`, `f/intent` | Take as is; rename CarmaCars nouns. |
+| 12 | What is recorded, privacy of visitor signals | mig `0060_live_visitors_chat`, `web/src/lib/track/shared.ts` | Take as is; rename CarmaCars nouns. |
+| 12 | Beacon path and rate limits | mig `0060` | Take as is; rename CarmaCars nouns. |
+| 12 | Visitor follow-up tasks | mig `0060` | Take as is; rename CarmaCars nouns. |
+| 12 | Contact capture rules (what, when, limits) | mig `0090_contact_capture`, `useCapture`, `api/capture` | Take as is; rename CarmaCars nouns. |
+| 12 | Account opened by a captured form | mig `0090` | Take as is; rename CarmaCars nouns. |
+| 12 | Unverified session (cc-pending) threat model | mig `0090` | Take as is; rename CarmaCars nouns. |
+| 12 | "Continue your request" email and retention | mig `0090` | Take as is; rename CarmaCars nouns. |
+| 12 | Extra tracking events for signals (analytics consent only) | mig `0086`, `web/src/lib/track/shared.ts` | Take as is; rename CarmaCars nouns. |
+| 12 | Live heartbeat and "on the site now" | mig `0103_live_visitors_heartbeat` | Take as is; rename CarmaCars nouns. |
+| 12 | Name a live visitor | mig `0190_quo_contacts_visitor_names` (`app.visitor_who`, `app.visitor_chat_name`, `app.assert_live_staff`, `live_name`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 12 | Live chat counts, alerts and auto-close | mig `0370`, `0371`, `app.job_chat_auto_close`, `chat_counts` | Take as is; rename CarmaCars nouns. |
+| 12 | Visitors page (Live now, History, map) and Show contact | mig `0311`, `/admin/visitors`, `f/live/contact.ts`, `f/live-map/model.ts`, suites `live-map.spec.ts`, `visitor-history.spec.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 12 | Sales bring in car owners and earn a requested commission | mig `0340`, `0341`, `f/sales/SalesOwners.tsx`, `s/actions/sales-owners.ts`, `va_read sales_owners`, `va_do sales_owner_invite`/`sales_owner_commission_request`, `admin_do owner_recruit_decide`, job `carmacars-owner-recruit` (hourly) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 12 | Sales see only their own owner leads | mig `0342` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 12 | Owner leads from the application as it is filled in | mig `0344`, `f/owner/apply-schema.ts`, `/list-your-car/apply`, `99_owner_unfinished_applications.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 12 | People are tagged by what they are, not as renters | mig `0470`, `99_person_roles.sql` | Take as is; rename CarmaCars nouns. |
+| 12 | Missed calls and Hot visitors become leads | mig `0950`, `0969`, `app.job_capture` | Take as is; rename CarmaCars nouns. |
+| 12 | Leads open to every salesperson: pacing and cap | mig `1152`, `app.sl_cap` | Take as is; rename CarmaCars nouns. |
+| 13 | Service synonyms: 'Also searched as' | mig `2402_r40_seo_scope`, `2403`, `l/edge/`, `custom-worker.ts`, `ch/11-12-r40*` | Adapt: own terms; rename CarmaCars nouns. |
+| 13 | Comparison and 'renting vs owning' pages | `app/rent-vs-own`, `f/rent-vs-own`, `f/seo`, mig `2003_r36s_page_families`, `1204`, `ch/11-11-r36-seo-growth.md` | Adapt: compare vs print shops; rename CarmaCars nouns. |
+| 13 | Search growth loop settings | mig `1860_r35g3_seo_loop` (`seo_click_goal`, `seo_low_ctr_pct`, `seo_low_ctr_min_impressions`, `seo_digest_on`), `2350` (`seo_striking_min_pos`, `_max_pos`), `2640` (`gsc_sync_on`, `gsc_rewrite_on`, `gsc_rewrite_daily_max`, `gsc_inspect_daily_max`), `1103`, `web/scripts/gsc-coverage.mjs`, `gsc-search.mjs`, email `staff_seo_digest` | Take as is; rename CarmaCars nouns. |
+| 13 | IndexNow and sitemap limits | mig `0097` (`indexnow_*`), `1101_r35m_indexnow_backoff`, `0095` (`place_sitemap_file_urls`, `place_hubs_index`) | Take as is; rename CarmaCars nouns. |
+| 13 | Listing publish gate and redirects | mig `0022` (`app.publish_listing`, `app.unlist_listing`, `listing_redirects`, `app.car_page`, `app.sitemap_rows`, `vehicle_listings` new columns) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 13 | Listing intake queue | mig `0022` (`listing_intakes`, `listing_jobs`, `provider_calls`, `app.claim_listing_jobs`, `app.review_listing`, `app.listing_cost_report`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 13 | Editable site settings and content blocks | mig `0022` (`site_settings`, `site_content_blocks`, `app.public_site_settings`, `app.public_site_content`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 13 | Car copy written by itself: facts, structure, checks | mig `0061_seo`, `web/src/features/seo/copy.ts`, `CarCopyPanel` | Take as is; rename CarmaCars nouns. |
+| 13 | Landing pages (places and uses) | mig `0061`, `0068_seo_speed`, `web/scripts/content/seo-content.json` | Take as is; rename CarmaCars nouns. |
+| 13 | Guides (articles) and technical SEO details | mig `0061`, `0068`, `web/tests/lint/seo-audit.mjs` | Take as is; rename CarmaCars nouns. |
+| 13 | Vehicle page tree, tiers and switches | mig `0097`, `web/src/features/vehicles/` | Take as is; rename CarmaCars nouns. |
+| 13 | Vehicle page sitemaps, IndexNow sweep, cost guardrails | mig `0097`, `web/src/lib/edge/page-cache.ts` | Take as is; rename CarmaCars nouns. |
+| 13 | IndexNow back-off and hub sitemap | mig `0104_audit3_fixes`, `0102`, `web/src/server/seo-job.ts` | Take as is; rename CarmaCars nouns. |
+| 13 | Partner car titles, gearbox/colour case, trim address | mig `0104` | Take as is; rename CarmaCars nouns. |
+| 13 | Intent landing pages and matching rules | mig `0095`, `web/src/features/seo/` | Take as is; rename CarmaCars nouns. |
+| 13 | Place pages mechanics | mig `0095`, `web/src/features/places/` | Take as is; rename CarmaCars nouns. |
+| 13 | Place request leads | mig `0095` | Take as is; rename CarmaCars nouns. |
+| 13 | Extra rental search terms | mig `0098` | Take as is; rename CarmaCars nouns. |
+| 13 | AI crawler robots, llms.txt facts, answer blocks | `web/src/features/seo/crawlers.ts`, `facts.ts`, `llms.ts`, `web/src/components/AnswerBlock.tsx` | Take as is; rename CarmaCars nouns. |
+| 13 | Root-level sitemaps and Search Console submission plan | mig `0124`, `.github/workflows/gsc.yml`, `web/scripts/gsc.mjs` | Take as is; rename CarmaCars nouns. |
+| 13 | Arranged mechanical work on per-car pages | mig `0123` | Take as is; rename CarmaCars nouns. |
+| 13 | Stable public fleet order | mig `0126_fleet_order` | Take as is; rename CarmaCars nouns. |
+| 13 | Search scope Full/Core and the crawler CPU guard | mig none for the scope (`program_settings.search_scope`), `l/edge/crawl-scope.ts`, `l/edge/bot-shield.ts`, `/admin/settings` Vehicle pages | Take as is; rename CarmaCars nouns. |
+| 13 | Every page in search and sitemap lastmod | mig `1100`, `docs/runbooks/release.md`, `features/seo/lastmod.ts` | Take as is; rename CarmaCars nouns. |
+| 13 | Index coverage buckets and IndexNow sizes | mig `1101`, `1103`, `features/seo/coverage.ts` | Take as is; rename CarmaCars nouns. |
+| 13 | 01 Motors comparison pages | mig `1102`, `app.vpage_terms` | Take as is; rename CarmaCars nouns. |
+| 13 | Turo-search landing pages | mig `2003` | Take as is; rename CarmaCars nouns. |
+| 13 | Positive SEO copy rule and car data | mig `2000`, `2001` | Take as is; rename CarmaCars nouns. |
+| 14 | Booking request form limits | mig `0019_booking_app` (`booking_min_notice_minutes`, `booking_open_request_limit`, `max_additional_drivers`, `max_baby_seats`, `request_note_max_chars`, `info_request_reply_hours`), `2670_r42_request_failures` | Adapt: orders; rename CarmaCars nouns. |
+| 14 | Site facts from settings | mig `0027_web_app` (`public.site_facts`, `public.handover_places`, `public.delivery_origin`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Sample cars kept out of search | mig `0035_launch_audit`, `0054` (`vehicles.is_sample`, `app.public_car_page`, `app.public_sitemap`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Sample photos for cars without photos | mig `0054`, `0065` | Take as is; rename CarmaCars nouns. |
+| 14 | Real cars look like sample cars (page format) | mig `0073_real_car_listing_format`, `0074_car_seo_unique`, `web/src/app/cars/[slug]/page.tsx` | Take as is; rename CarmaCars nouns. |
+| 14 | Studio stand-in images for real cars | mig `0073`, `web/src/features/listing/worker.ts` | Take as is; rename CarmaCars nouns. |
+| 14 | Address lookup gives the parts | mig `0130`, `maps/google.test.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Car card photo hover and swipe | `l/card-photos.ts`, `Effects`, `.car-card__deck`, `tests/e2e/card-photos.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 14 | Renter quick links and licence link in emails | mig `0681`, `f/portal/quick-links.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Logo watermark on public car photos | `pages.css`, `f/brand/draw-logo.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Customer reviews added from outside, with ratings on pages | mig `2002` | Take as is; rename CarmaCars nouns. |
+| 16 | Licence and selfie requirements | mig `0130` (`booking_licence_required`, `booking_licence_selfie_required`), `0602` (`licence_auto_approve`, `licence_primary_ontario`), `0019` (`other_licence_for_review`), `f/licence` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Questions from staff on a request | mig `0019` (`booking_info_requests`, `app.ask_booking_info`, `app.reply_booking_info`, `app.close_booking_info`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Review request hold on problem bookings | mig `0025` (`review_request_decisions`, `app.booking_review_problems`, `app.decide_review_request`, trigger `marketing_sends_review_guard`) | Take as is; rename CarmaCars nouns. |
+| 16 | Add a rental by hand (rules) | mig `0046`, `0049` (`/admin/bookings/new`, `/va/.../new`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Add-ons catalogue (rules) | mig `0066_add_ons` (`addons`, `app.addons_resolve`, `booking_addons`, `booking_line_items.booking_addon_id`) | Take as is; rename CarmaCars nouns. |
+| 16 | Add-ons on a booking and money | mig `0066` | Take as is; rename CarmaCars nouns. |
+| 16 | Amounts typed before or after tax | mig `0175_tax_included_prices` (`app.price_lines.rate_sheet_rental_cents`, `app.price_quote` staff options, `price_tax` included/plus from 0112), `f/sales/taxIncluded.ts`, `TaxModeToggle.tsx` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Staff assistant tax-included arguments | `f/assistant`, `ch/2026-10-27-tax-included-prices` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Review screen mode conversion fix | `f/sales/taxIncluded.ts` (`convertBoxes`), `f/admin/BookingReview.tsx`, e2e `release-21b.spec.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 17 | Card payment guard settings | mig `0129` (`stripe_moto_enabled`), `0230`, `0262_debit_deposit`, `0750`, `2650`, `s/pay-card.ts` | Take as is; rename CarmaCars nouns. |
+| 17 | Card payment hotfix (extended authorization refusal) | `ch/2026-10-30-card-hold-no-extended-authorization`, `s/pay-card.ts`, `i/payments/stripe` | Take as is; rename CarmaCars nouns. |
+| 17 | Booking Money tab: Rental charges and Security deposit | mig `0582`, `f/money/{BookingMoney.tsx,money-panels.ts}`, e2e `booking-money-panels.spec.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 17 | Charge the renter and deposit reasons | mig `0750`, `f/booking-page/BookingPage.tsx`, `f/money/charge-reasons` | Take as is; rename CarmaCars nouns. |
+| 17 | Debit deposit processing fee | mig `0750` | Take as is; rename CarmaCars nouns. |
+| 19 | Licence read checks | mig `0602_licence_reader`, `0130`, `f/licence`, `s/licence-read.ts`, `sa/driver-licence.ts`, `ch/11-07-licence-reader.md` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 19 | Renter profile changes after verification | mig `1110_r35x_renter_dob`, `1302_r35a_secondary_contact`, `s/self-profile.ts` | Take as is; rename CarmaCars nouns. |
+| 19 | Identity review count = what is approved | mig `0780`, `99_r33l_admin_fixes.sql` | Take as is; rename CarmaCars nouns. |
+| 19 | What we still need from you (renter checklist) | mig `1203`, `features/portal/StillNeeded.tsx` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 26 | Unanswered queue | mig `1061_r35k_clock_partners_unanswered` (`unanswered_sla_minutes`), `2321_r37_calls_first`, `/admin/unanswered`, `/staff/unanswered`, `f/unanswered` | Take as is; rename CarmaCars nouns. |
+| 26 | Bug report | mig `2340_r37_bug_reports`, `sa/bug-reports.ts`, `f/bug-report`, `api/bug-report` | Take as is; rename CarmaCars nouns. |
+| 26 | Release 'What's new' feed for staff | mig `2730_r43_whats_new`, `docs/releases/*.md`, `scripts/gen-release-notes.mjs` | Take as is; rename CarmaCars nouns. |
+| 26 | Scheduled operations jobs | mig `0020` (`app.job_ops_watch`, `app.job_deposits_due`, `app.job_expiry_watch`, `app.job_reconcile`), `0015` | Take as is; rename CarmaCars nouns. |
+| 26 | Staff scorecard | mig `0033` (`app.staff_scorecard`), `/va/scorecard`, `/admin/staff/[id]/scorecard` | Take as is; rename CarmaCars nouns. |
+| 26 | Find a renter, staff quotes, Turo trip import | mig `0033` (`app.staff_quote_request`, `app.save_turo_trip`), `/va/renters`, `/va/quotes/new`, `/va/turo` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 26 | Nobody real on staff yet and tasks close by rule | mig `0078` | Take as is; rename CarmaCars nouns. |
+| 26 | To do grouping and stale duplicate flags | mig `0104` | Take as is; rename CarmaCars nouns. |
+| 26 | Staff To do without stale or duplicate tasks | mig `0325`, `app.task_merge_new`, `l/portal-ui/time.ts` | Take as is; rename CarmaCars nouns. |
+| 28 | Address autofill and official-form coverage tests | `f/forms/address-coverage.test.ts`, `f/official-forms/not-mapped.ts`, `f/blindspot/boxes.ts` | Take as is; rename CarmaCars nouns. |
+| 28 | Time-of-day-proof database tests | `supabase/tests/99_now_board.sql`, `99_lead_time_partner_pricing.sql` | Take as is; rename CarmaCars nouns. |
+| 28 | No sideways scroll crawl | `web/src/styles/core.css`, `web/tests/lint/crawl-roles.mjs` | Take as is; rename CarmaCars nouns. |
 
 ## R2. Quotes, order flow and customer portal
 
@@ -338,10 +509,10 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 10 | Call lanes (Fleet vs CS) | mig `0970_r35z_roles_alerts`, `/staff/fleet/calls` | Adapt: production vs sales lanes. Shared line: the hub owns Quo; this app answers `/customers/lookup?phone=`, keeps brand-tagged records and sends through `comms/text` (10b). |
 | 10 | Calls first rule | mig `2321_r37_calls_first` | Take as is; rename CarmaCars nouns. Shared line: the hub owns Quo; this app answers `/customers/lookup?phone=`, keeps brand-tagged records and sends through `comms/text` (10b). |
 | 12 | Request-failure follow-up | mig `2670`, `2671` | Take as is; rename CarmaCars nouns. |
-| 14 | Discount games (customer) | `f/games`, `api/games`, mig `0069`, `0081`, `0100`, `0101`, `0170`, `0171`, `0172`, `0176`, `0353`, emails `renter_game_code*`, `/staff/game-leads` | Adapt: same engine, Zillions nouns and rules. |
+| 14 | Discount games (customer) | `f/games`, `api/games`, mig `0069`, `0081`, `0100`, `0101`, `0170`, `0171`, `0172`, `0176`, `0353`, emails `renter_game_code*`, `/staff/game-leads` | Adapt: same engine, Zillions nouns and rules. Defaults per `0081`: first game after 1 car page or 15 seconds; the 14-day dismissed wait is gone (`game_dismiss_days` keeps the drawn prize 14 days). |
 | 14 | Phone number box (gate) | `f/phone-gate`, `api/phone-gate`, mig `0280`, `0490` | Adapt: same engine, Zillions nouns and rules. |
 | 14 | Exit intent | mig `0101` | Take as is; rename CarmaCars nouns. |
-| 14 | Greeting by name | mig `0324`, `ch/11-06-greeting-name.md` | Take as is; rename CarmaCars nouns. |
+| 14 | Greeting by name | mig `0324`, `ch/11-06-greeting-name.md` | Admin To do greeting name only (Settings > My profile stores `users.greeting_name`, mig `0324`); it is not a returning-visitor greeting (that is `0100`/`0060`, see Live chat). |
 | 15 | Promo codes + expiry | mig `0161`, emails `renter_promo_expiry_*` | Take as is; rename CarmaCars nouns. |
 | 15 | My discounts | mig `2423`, `/account/rewards` | Take as is; rename CarmaCars nouns. |
 | 16 | One offer per request | `f/offers`, `/admin/offers/new`, `/staff/offers/new`, `/staff/quotes/new`, mig `0129`, `0177`, `1300` | Adapt: same engine, Zillions nouns and rules. |
@@ -374,7 +545,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 18 | In-house e-signature everywhere | `f/signing`, `s/signing/{certified,content,prepare}.ts`, `api/sign/prepare`, mig `0154`, `0186`, `0193`, `0720`, `0790` | Take as is; rename CarmaCars nouns. |
 | 18 | Sign links and sign-now | `/sign/agreement/[token]`, `/sign/driver/[token]`, `/sign/owner/[token]`, `/admin/bookings/[number]/sign-now`, `s/sign-requests.ts` | Take as is; rename CarmaCars nouns. |
 | 18 | Agreement generation, versions, wording per booking | `s/agreements/{bundle,versions}.ts`, `s/agreement-auto.ts`, `api/jobs/agreements`, `api/agreement-version/[token]/[which]`, mig `0154`, `0178`, `0198`, `0542` | Adapt: supplier/brand terms. |
-| 18 | Paper signature fallback (refused) | mig `0044`, `0790` | Take as is; rename CarmaCars nouns. |
+| 18 | Paper signature fallback (refused) | mig `0044`, `0790`, mig `0720` | No paper signature for anyone since `0720` (`app.no_paper_guard` refuses it); every agreement goes through e-signature; old paper records stay readable and voidable. |
 | 18 | Document store | `f/documents`, `s/files.ts`, `app/*/documents/[id]`, mig `0001`, `0032`, emails `owner_document_due`, `staff_expiry_watch` | Take as is; rename CarmaCars nouns. |
 | 18 | Forms drafts | mig `0022`, `0094` | Take as is; rename CarmaCars nouns. |
 | 18 | Legal texts for lawyer | mig `0051`, `0053` | Take as is; rename CarmaCars nouns. |
@@ -382,6 +553,119 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 26 | View-as and portals list | `/admin/portals` | Take as is; rename CarmaCars nouns. |
 | 26 | New-request pulse | mig `1055` | Take as is; rename CarmaCars nouns. |
 | 29 | Account merge | mig `0955` | Take as is; rename CarmaCars nouns. |
+| 3 | Google Maps SKU caps as settings | mig `0113_maps_daily_cap`, `2120_r36x_ca_addresses`, `l/forms/` | Take as is; rename CarmaCars nouns. |
+| 3 | Email day limit wording from settings | mig `0869`, `0900`, `f/usage` (`cfEmailSentence`) | Take as is; rename CarmaCars nouns. |
+| 5 | Staff inactivity lock | mig `1060_r35k_staff_onboarding` (`staff_inactive_lock_days` 10, `staff_inactive_warn_days` 7, `app.job_staff_inactivity`, `staff_profiles.last_seen_at`, `lock_reason`), `1062`, email `staff_inactivity_warning`, alert `staff_inactive_locked` | Take as is; rename CarmaCars nouns. |
+| 6 | Assistant portal limits | mig `0031` (`app.va_list`, `app.va_read`, `app.va_do`, `app.va_guard_booking_edit`, `app.investor_do`, `staff_blocked_terms`, `task_rules approve_refund`/`investor_request`) | Take as is; rename CarmaCars nouns. |
+| 9 | Email footer contact values | mig `2427_r40_outbox_contact_values`, `1851_r35g2_phone_number`, `emails/build.mjs` | Take as is; rename CarmaCars nouns. |
+| 9 | Outbox decisions, consent and suppression | mig `0018` (`app.has_marketing_consent`, `app.email_suppressed`, `app.unsubscribe`, `app.outbox_record_bounce`) | Take as is; rename CarmaCars nouns. |
+| 9 | Send priority classes and daily cap rules | mig `0018` (`notify_daily_cap`, `notify_monthly_cap`, `notify_class_limits`, `notify_marketing_*`, `notify_backoff_minutes`, `notify_sending_lock_minutes`, `notify_max_attempts`), `0043_email_cap`; function `app.outbox_claim` | Take as is; rename CarmaCars nouns. |
+| 9 | Notification jobs and run keys | mig `0023_notification_wiring` (`app.job_notify_reminders`, `app.job_notify_scheduled`) | Take as is; rename CarmaCars nouns. |
+| 9 | Emails carry no numbered-company name | `emails/src/brand.mjs`, `emails/src/layout.mjs`, `emails/check.mjs`, mig `0023` (`notify_photo_base_url`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 9 | Reply-to resolution order | mig `0025`, `0026_reply_to_alignment` (`email_aliases`, `email_reply_to`, `app.email_reply_to_for`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 9 | Hand-added charge line emails | mig `0024_gap_fixes` (`app.manual_charge_after`, `app.ntf_payload_base`) | Take as is; rename CarmaCars nouns. |
+| 9 | Email cap protects sign-in emails | mig `0043_email_cap` (`app.auth_emails_today`, `app.outbox_defer`, `app.email_usage`, `notify_class_limits`, `notify_cap_warn_bps`), `supabase/functions/send-outbox` | Take as is; rename CarmaCars nouns. |
+| 9 | Statement and invoice emails with PDFs | mig `0032_pipeline_documents`, `0033_gap_close` (`app.statement_mail_due`, `app.statement_mail_release`, `app.outbox_file_refs`, `app.send_insurer_invoice_email`), `web/src/server/statement-mail.ts`, `/api/jobs/statements` | Take as is; rename CarmaCars nouns. |
+| 9 | No typed days or amounts in emails | mig `0051` (`app.ntf_setting_words`), `supabase/seed/0051_gen_catalogue.mjs` | Take as is; rename CarmaCars nouns. |
+| 9 | Text alert routing rules | mig `0096_text_alerts`, `web/src/features/phone/` | Take as is; rename CarmaCars nouns. |
+| 9 | Text quiet hours end on the Toronto clock | mig `0282_text_quiet_end_clock` | Take as is; rename CarmaCars nouns. |
+| 9 | Alerts asked at the right moment | mig `0523` | Take as is; rename CarmaCars nouns. |
+| 9 | Quiet-hours summary | mig `0970` | Take as is; rename CarmaCars nouns. |
+| 14 | Discount game settings | mig `0069_discount_games` (`game_*`), `0081`, `0094`, `0172`, `0176`, `0353`, `f/games` | Take as is; rename CarmaCars nouns. |
+| 14 | Phone-number box limits | mig `0280_phone_gate`, `0490_phone_gate_four_photos` (`phone_gate_*`), `sa/phone-gate.ts`, `api/phone-gate` | Adapt: checkout; rename CarmaCars nouns. |
+| 14 | Contact-capture follow-up | mig `0090_contact_capture` (`capture_*`), `0320` (`capture_followup_days`), email `renter_continue_request` | Take as is; rename CarmaCars nouns. |
+| 14 | Live chat settings | mig `0060` (`chat_*`), `0100` (`chat_greeting_topic_text`), `0370` (`chat_auto_close_minutes`), `2751_r43_auto_reply_after_staff` (`auto_reply_after_staff_minutes`) | Take as is; rename CarmaCars nouns. |
+| 14 | Game prizes, draw and code rules | mig `0069_discount_games` (`game_prizes`, `game_claims`, `game_plays`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | When the game shows and what it never does | mig `0069`, `web/src/features/games/rules.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Game claim lead, task, emails, retention | mig `0069`, `/admin/leads`, `/va/game-leads`, `/admin/settings/discount-games` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Game timing, re-show and booking-form offer rules | mig `0081_games_timing_booking` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Card pack game, rare prizes and the prize table | mig `0081` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Address lookup fills the parts in admin forms and abroad | `address-parts.ts`, `api/address`, `api/address/place`, `address-autofill.spec.ts` (17 fields) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Saved game prize pops up once a visit | mig `0176_games_repop_play_again`, `f/games/{rules,GameGate,GamePopup}`, `games.css` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Play again keeps the better prize | mig `0176` (`app.game_start_core`, `app.game_prize_value`, `app.game_keep_better`, `app.server_game_claim` refuses a closed play `kept_other`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Discount game visit rules and Preview | mig `0353`/`0100` settings, `f/games/rules.ts`, e2e `games-0100.spec.ts`, `games-preview.spec.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 14 | Canadian address database | mig `2120`, `integrations/maps/address-book.ts` | Take as is; rename CarmaCars nouns. |
+| 15 | Promo code end dates and reminders | mig `0161_promo_code_expiry` (`promo_reminders`, `app.promo_reminders_run`, `app.promo_code_problem`, `public.server_my_promo_codes`), suite `99_promo_expiry.sql` | Take as is; rename CarmaCars nouns. |
+| 16 | Offer lifetime and reminders | mig `0016_request_to_book` (`offer_expiry_hours`), `0018` (`notify_offer_reminder_hours`, `notify_offer_halfway_below_hours`), `0064` (`stale_request_expire`, `stale_request_email_renter`), `0569`, `0741` | Take as is; rename CarmaCars nouns. |
+| 16 | Recovery emails (abandoned steps) | mig `0062` (`recovery_emails_enabled`, `recovery_request_hours`, `recovery_offer_hours`, `recovery_pay_minutes`, `recovery_change_hours`, `recovery_second_hours`, `recovery_max_emails`, `recovery_send_from_hour`, `recovery_send_until_hour`), emails `renter_recovery_request`, `_offer`, `_pay`, `_change` | Take as is; rename CarmaCars nouns. |
+| 16 | Request that fails is kept | mig `2670_r42_request_failures` (`app.request_refusal`, `booking_request_failures`, `server_booking_request_failed`, `server_request_failures`), `2672`, `ch/11-12-r42-request-failures.md` | Take as is; rename CarmaCars nouns. |
+| 16 | Long rental settings | mig `0139_long_rentals` (`long_rental_*`, `staff_may_edit_*`), `1066_r35k_same_rate_fixed_plan`, `0331`, `0148` | Adapt: subscriptions; rename CarmaCars nouns. |
+| 16 | Price and policy defaults | mig `0271_weekend_above_daily` (`weekend_premium_bps`), `0079` (`cancel_refund_*`), `0241` (`non_refundable_min_days`), `0058` (`custom_price_max_discount_bps`), `0064` (`default_km_allowance_per_day`), `0161` (`promo_default_valid_days`), `0230` (`card_types_accepted`), `1304` (`instant_book_repeat_enabled`, `instant_book_min_rentals`), `2430` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Lead-time pricing tiers | mig `0360_lead_time_pricing` (`lead_time_enabled`, `lead_time_tiers`, `lead_time_insurer`), `0361` (`partner_discount_bps`), `2370_r38_short_notice_waiver` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Booking status machine and database guards | mig `0016_request_to_book` (`app.booking_before_write`, `app.request_booking`, `app.adjust_booking`, `app.reprice_booking`, `app.send_offer`, `app.approve_offer`, `app.request_offer_change`, `app.decline_booking_request`, `app.withdraw_offer`), `ch/0016_request_to_book.md` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Offer versions and booking history | mig `0016` (`booking_offers`, `booking_events`, `app.log_booking_event`, `app.issue_offer`, `app.close_offer`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Expired offer closes the request, staff can reopen | mig `0016_request_to_book` (`offer_expiry_hours` 24, `app.job_offers_expire`), `0025_owner_answers` (`app.expire_offers`, `app.reopen_expired_request`) | Take as is; rename CarmaCars nouns. |
+| 16 | Confirming one booking pushes competitors back | mig `0016` (`app.booking_request_after`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Calendar blocking switch | mig `0016` (`bookings.blocks_calendar*`, `app.set_blocks_calendar`, `vehicle_calendar_blocks.removed_*`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Availability, public calendar and master calendar | mig `0016` (`calendar_entries` view, `app.master_calendar`, `app.public_vehicle_calendar`), test `supabase/tests/04_rls.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Promo codes (rules) | mig `0016` (`promo_codes`, `promo_redemptions`, `app.promo_code_problem`, `app.apply_promo_code`, `app.remove_promo_code`, `app.promo_discount_cents`, charge types `promo_discount`, `staff_discount`) | Take as is; rename CarmaCars nouns. |
+| 16 | Reviews (submission rules) | mig `0016` (`reviews`, `app.submit_review`, `app.public_reviews`, `app.guard_review`) | Take as is; rename CarmaCars nouns. |
+| 16 | Booking numbers and permission rules for the flow | mig `0016` (`booking_number_seq`, RLS on the seven new tables, `renter_bookings`/`owner_bookings` views) | Take as is; rename CarmaCars nouns. |
+| 16 | Public request submission (one transaction) | mig `0019_booking_app` (`app.submit_booking_request`, `bookings.request_key`, `request_details`), `ch/0019_booking_app.md` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Request rate limits | mig `0019` (`app.rate_limit`, `app.request_ip`, `app.public_rate_check`) | Take as is; rename CarmaCars nouns. |
+| 16 | Quote and availability search | mig `0019` (`app.price_quote`, `app.quote_booking`, `app.search_available`, `app.age_band`), `public` wrappers `quote_booking`, `search_available` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Browser vs server action split | mig `0019` section 1, `supabase/tests/04_rls.sql` | Take as is; rename CarmaCars nouns. |
+| 16 | Agreement opening and signature records | mig `0019` (`app.open_rental_agreement`, `app.record_signature`, `app.complete_signature_request`, `app.attach_signed_agreement`, `rental_agreement_number_seq`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Confirmation under a vehicle lock | mig `0019` (`app.record_booking_payment`, `app.confirm_unpaid_booking`, `app.booking_payment_capture_failed`, `webhook_events`) | Take as is; rename CarmaCars nouns. |
+| 16 | Renter cancel, extend and change rules (as built) | mig `0019` (`app.cancel_booking`, `app.request_extension`, `app.apply_booking_change`, `booking_change_requests`), `0020` task triggers | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | One task per event (merged design) | `ch/0019_0020_integration.md`, mig `0019`, `0020` | Take as is; rename CarmaCars nouns. |
+| 16 | Timing answers as defaults | mig `0025` (`booking_min_notice_minutes`, `turnaround_buffer_minutes`, `take_deposit_lead_minutes`, `app.add_opening_minutes`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Vehicle classes, deposit tiers, km choices | mig `0025` (`vehicle_classes`, `vehicle_class_links`, `deposit_tiers`, `km_allowance_choices`, `app.set_vehicle_classes`, `app.rate_card_choices`, `app.set_vehicle_deposit`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Delivery fee rules and airports | mig `0025` (`app.delivery_fee`, `app.apply_booking_places`, `app.set_booking_places`, `airports`, `bookings.pickup_location_kind`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Staff-proposed booking change and amendment | mig `0040_operations_gaps` (`app.propose_booking_change`, `app.job_booking_changes`, `app.open_booking_amendment`, `app.sign_booking_amendment`, `app.attach_signed_amendment`), `web/src/features/agreement/amendment.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Earlier requests attach on verified email | mig `0040` (`app.account_email_verified`, `account_links`) | Take as is; rename CarmaCars nouns. |
+| 16 | Recovery email rules (consent, stops, quiet) | mig `0062` (`recovery_emails`, `app.job_booking_recovery`) | Take as is; rename CarmaCars nouns. |
+| 16 | Pickup fee default | mig `0079` | Take as is; rename CarmaCars nouns. |
+| 16 | Listing gates relaxed (no roadblocks) | mig `0070_listing_no_roadblocks` | Take as is; rename CarmaCars nouns. |
+| 16 | Draft autosave and Unfinished rentals | mig `0148_long_rentals_2` (`rental_drafts`), door `ops_read drafts/draft_get`, `ops_do draft_save/draft_close` | Take as is; rename CarmaCars nouns. |
+| 16 | Hold the car while I finish | mig `0148` | Adapt: stock; rename CarmaCars nouns. |
+| 16 | Merge duplicate renters | mig `0148`, door `ops_read renter_duplicates`, `ops_do renter_merge` | Take as is; rename CarmaCars nouns. |
+| 16 | Offer sign-in link for unconfirmed renters | mig `0148` (`app.offer_continue_link`, 0090 link) | Take as is; rename CarmaCars nouns. |
+| 16 | Staff-made offer housekeeping | mig `0148` (`app.booking_price_spec`), `deliveryDistance` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Request claim ("I'm answering this") | mig `0177_one_offer_per_request` (`request_claims`, `app.request_answer_guard`), `f/offers/claim.ts`, suite `99_offer_claims.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | One answer enforced in the database | mig `0177` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Sales wait before answering | mig `0177`, Program settings > Booking requests and offers | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Why the answer buttons are off | `ch/2026-10-28-sales-request-answer`, `f/offers/claim.test.ts`, e2e `sales-request-offer.spec.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Sales opens a booking waiting for payment | mig `0184_sales_sees_pending_payment` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Discounts apply to the rental charge only | mig `0186_esign_no_code_discount_scope` (`app.price_lines`, `app.promo_discount_cents`, `app.preview_extension`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Bookings list: waiting for payment first | `ch/2026-10-30-bookings-waiting-for-payment` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Renters complete the agreement's missing details | mig `0195`, `f/portal/CompleteDetails.tsx`, `renter-details.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Bookings search details | `app.bookings_search`, door `ops_read bookings_search`, `/staff/bookings`, suite `99_bookings_search.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Cars filters make, model, colour | `ch/2026-10-31-hiring-calls-and-fleet-filters` | Adapt: product filters; rename CarmaCars nouns. |
+| 16 | Send an offer as seven steps | mig `0250_choices_drive_charges` (SCHEMA_MARKER 0250), `f/offers/{OfferComposer,model}.ts(x)`, `f/admin/BookingReview.tsx`, `f/supply/ManualRentalForm.tsx`, `missingFields` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Payment plans (pay every) | mig `0330` | Adapt: instalments; rename CarmaCars nouns. |
+| 16 | Requests and offers queue and All bookings rows | mig `0332`, `0333`, `f/bookings-now/{parts,RequestsQueue,BookingRows}.tsx`, `app.booking_cards` (`ops_read booking_cards`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Short-notice and ahead-of-time price interplay with the weekend rule | mig `0360`, `0271` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Duplicate expired requests are archived | mig `0780` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Filter chips and Requests numbers | `ListFilters`, `chipHref`, mig `0741` | Take as is; rename CarmaCars nouns. |
+| 16 | Replaced by / Replaces notes | mig `0810` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Change the car before pickup | mig `0910`, `app.car_change`, `99_r35w_booking_ops.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 16 | Sales gets a renter ready | mig `1106`, `features/booking-page/readiness.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 17 | Add-ons not returned | mig `1108_r35x_invoices_unreturned` (`unreturned_*`, `app.agreement_extra`), `f/deposit-review` | Adapt: kit/fixtures; rename CarmaCars nouns. |
+| 17 | Pay again and Apple Pay note | `s/pay-token.ts`, `s/pay-card.ts`, `ch/10-31-pay-again-after-refusal.md`, `ch/10-31-apply-pay-note.md`, `ch/11-04-pay-link-confirms.md` | Take as is; rename CarmaCars nouns. |
+| 17 | Link outside payment to a booking | mig `1081_r35l_stripe_link`, `s/stripe-events.ts`, `ch/11-08-r35-live-map-speed-stripe-link.md` | Take as is; rename CarmaCars nouns. |
+| 17 | Issue an approved refund | mig `0032` (`app.refund_issue_begin`, `app.refund_issue_finish`, `app.deposit_preview`) | Take as is; rename CarmaCars nouns. |
+| 17 | Generated documents and who may download | mig `0032` (`generated_documents`, `app.pdf_facts`, `app.file_access`, `app.file_record`), routes `/files/<kind>/<record>`, `/d/<token>` | Take as is; rename CarmaCars nouns. |
+| 17 | Paid before signing (rules) | mig `0185_paid_before_signing` | Take as is; rename CarmaCars nouns. |
+| 17 | Record a card payment taken outside the site | mig `0201_card_payment_outside` (`app.record_card_payment`), `f/money/CardTools.tsx`, `ops_do record_card_payment` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 17 | Staff pay links take the booking's cards | mig `0213`, `s/pay-card.ts` | Take as is; rename CarmaCars nouns. |
+| 17 | Text first by default | mig `0213`, `0212`, `f/offers/model.ts`, `OfferComposer.tsx` | Take as is; rename CarmaCars nouns. |
+| 17 | Pay link paid in full confirms the booking | mig `0260` | Take as is; rename CarmaCars nouns. |
+| 17 | Deposits stay holds, with re-authorize | mig `0541`, `f/payments/stripe.ts` | Take as is; rename CarmaCars nouns. |
+| 17 | Expired deposit holds | mig `0750` | Take as is; rename CarmaCars nouns. |
+| 17 | Finance countdowns | mig `1010`, `app.drr_countdowns` | Take as is; rename CarmaCars nouns. |
+| 18 | Booking-level agreement versions | mig `0542`, `0900` (`app.agreement_changes`), `0154` (`agreement_claim_check`, `esign_strict`, `esign_typed_fallback`, `esign_code_required`, `esign_code_minutes`), `s/signature-lines.ts` | Take as is; rename CarmaCars nouns. |
+| 18 | Signatures on paper | mig `0044` (`paper_signatures`, `app.record_paper_signature`) | Take as is; rename CarmaCars nouns. |
+| 18 | Signing without crashing: prepare per document, copies as jobs | mig `0077`, `/api/sign/prepare`, `/api/jobs/pdf` | Take as is; rename CarmaCars nouns. |
+| 18 | Official PDF filled without re-writing it | `pdf-update.ts`, mig `0122_form_fillers` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 18 | Agreement rendering fixes | agreement PDF render, mig `0122` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 18 | E-sign steps for every signature | mig `0193_esign_everywhere`, `f/signing/{terms,EsignFlow,PackageSignForm,certificate}.ts(x)`, `s/actions/esign.ts`, `s/signing/certified.ts`, email `document_signing_code`, suite `99_esign_everywhere.sql` | Take as is; rename CarmaCars nouns. |
+| 18 | E-sign one-time code optional | mig `0186`, `0154`, `f/signing/EsignFlow.tsx`, `certificate.ts` | Take as is; rename CarmaCars nouns. |
+| 18 | Edit the agreement (every printed field) | mig `0183_staff_docs_insurer_agreement` | Take as is; rename CarmaCars nouns. |
+| 18 | Agreement wording per booking (Edit the wording) | mig `0198_agreement_wording`, `booking_clause_overrides`, `agreement_clauses`, `f/agreement/wording.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 18 | Legal name alone on invoices, receipts and statements | mig `0321`, `0322`, `f/documents/pdf.ts`, `pdf-company.test.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 19 | Staff upload a renter's documents | mig `0183` | Take as is; rename CarmaCars nouns. |
+| 26 | Staff assistant: model, tools and confirm flow | mig `0080`, `web/src/features/assistant/tools.ts`, `api/staff/assistant` | Take as is; rename CarmaCars nouns. |
 
 ## R3. Suppliers and production
 
@@ -427,7 +711,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 20 | Returns and overdue | `f/returns`, `f/past-trips`, `/returned/[token]`, mig `0532`, `0480`, `0970`, `1063`, emails `renter_late_return_*`, `staff_late_return_alert` | Adapt: late payments/returns of samples. |
 | 20 | Daily checks | `/staff/checks`, mig `0006` | Take as is; rename CarmaCars nouns. |
 | 20 | Field shifts and picker | `f/staff-schedule`, `/staff/field/shifts`, mig `0931`, `1770`, `2250` | Take as is; rename CarmaCars nouns. |
-| 20 | Clock in/out with location | `f/staff-clock`, mig `0881`, `1061` | Take as is; rename CarmaCars nouns. |
+| 20 | Clock in/out with location | `f/staff-clock`, mig `0881`, `1061` | Take as is; rename CarmaCars nouns. Location is asked only of field staff; customer service, Fleet and Finance clock in without it (`1061`). |
 | 20 | Field pay and spending | `f/field-pay`, `s/field-finance.ts`, `/admin/money/field-pay`, `/staff/field-spending`, mig `0151`, `0165` | Adapt: same engine, Zillions nouns and rules. |
 | 20 | Field help and referrals | `/staff/field/{help,referrals,sales}` | Adapt: same engine, Zillions nouns and rules. |
 | 20 | Incidents and accidents | `/account/incident`, `/account/bookings/[number]/accident-card`, `f/accident-card`, `api/accident-media`, `/admin/incidents`, mig `0008`, `0912`, emails `renter_accident_instructions`, `renter_breakdown_help`, `owner_incident_*`, `staff_incident_reported` | Adapt: order issues. |
@@ -449,6 +733,54 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 21 | Sample items + sample photos | `/admin/vehicles/samples`, `web/scripts/gen-sample-*.mjs`, `app/sample-photos/studio/*`, mig `0035`, `0065` | Adapt: same engine, Zillions nouns and rules. |
 | 26 | Similar items check | `/admin/similar-cars`, mig `0040`, `0041` | Adapt: same engine, Zillions nouns and rules. |
 | 27 | Field staff manifest | `app/staff/field/manifest.webmanifest`, `web/scripts/gen-field-icons.mjs` | Adapt: same engine, Zillions nouns and rules. |
+| 7 | Portal homes: next thing first | `f/portal/now.ts` (`NowPanel`), `f/portal-nav/tabs.test.ts`, `ch/2026-11-06-portals-revamp.md` | Take as is; rename CarmaCars nouns. |
+| 15 | Owner recruitment pipeline follow-ups | mig `0217_owner_pipeline`, `f/owner-pipeline`, `/admin/marketing/owner-pipeline`, `/staff/owner-pipeline`, suite `99_owner_pipeline.sql` | Adapt: supplier recruitment; rename CarmaCars nouns. |
+| 20 | Standing weekly shifts | mig `1770_r35sp_shift_picker` (`field_standing_shifts`, `field_standing_ahead_days`, `field_shift_book`), `/staff/field/shifts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Field availability grid | mig `1770_r35sp_shift_picker` (`staff_profiles.availability_grandfathered`), `f/staff-schedule` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Minimum shifts and unclaimed-slot alerts | mig `1770_r35sp_shift_picker` (`field_min_shifts_week`, `field_claim_ahead_days`, `field_unclaimed_alert_hours`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Give up and swap a shift | mig `0931_r35x_field_shifts_pay` (`field_offer_alert_hours` 12, `field_late_cancel_hours` 24), `1051` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Jobs belong to shifts, not people | mig `1051_r35s2_shift_jobs` (`field_jobs_auto`, `field_jobs_auto_assign` = `least_busy`), `0880_r35t_field_assign_gate`, `2250_field_on_today` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Prepare checklist per pickup and delivery | mig `1107_r35x_prepare_progress`, `1109_r35x_addon_commission`, `1106_r35x_sales_get_ready`, `f/booking-page` | Adapt: kit packing; rename CarmaCars nouns. |
+| 20 | Verification timers | mig `0019_booking_app` (`verification_due_hours_before_pickup`, `verification_review_hours`), `0071_coverage_proof` (`coverage_proof_max_pages`), `2300_r37_unverified_requests` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Condition report engine and photo list | mig `0020_operations` (`required_shots`, `app.save_condition_report`, `app.required_shots_for`, `app.condition_report_problems`, `app.condition_report_actor`, `app.complete_condition_report`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Calendar functions (preview and apply change) | mig `0020` (`app.calendar_preview_change`, `app.calendar_apply_change`, `app.vehicle_calendar`, `app.master_calendar` re-created) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Field checklists by job kind | mig `0033_gap_close` (`app.field_checklist`, `field_jobs.checklist`, `app.field_job_checklist`, `app.field_complete_job`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Field job window and report | mig `0031`, `0033` (`app.field_read`, `app.field_do`, `app.field_report`, `field_job_details`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Public car code | mig `0079`, `0087` | Take as is; rename CarmaCars nouns. |
+| 20 | Standard settings on every car added | mig `0087`, `0079` | Take as is; rename CarmaCars nouns. |
+| 20 | Listing row made when a car is added | mig `0079` | Take as is; rename CarmaCars nouns. |
+| 20 | Maintenance items, intervals and tires | mig `0089_maintenance_tracker` (`app.addon_applies`, `app.addons_for_car`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Maintenance reminders and blocks | mig `0089`, `web/src/features/maintenance/` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Record the pickup or return now, photos later | mig `0195_record_now_renter_details_vlf` (`app.handover_record_now`, `app.handover_details_complete`), door `ops_do handover_record_now`, `f/handover/{HandoverPanel,panel}.ts(x)`, `f/field/Checklist.tsx` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 20 | Returned in one tap | `f/handover/{ReturnedButton.tsx,returned.ts}`, mig `0195`, `99_r32_booking_flows.sql` | Take as is; rename CarmaCars nouns. |
+| 20 | Field portal: one Today list | mig `0930`, `0931`, `0932`, `f/field-portal/model.ts`, `99_r35x_field_portal.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Listing publish settings | mig `0022_owners_forms_listings` (`listing_*`), `0070` (`listing_publish_new_cars_automatically`), `0040` (`listing_similarity_*`), `0042` (`listing_plate_check_required`), `0087_car_defaults` (`fleet_number_prefix`, `fleet_number_first`) | Adapt: products; rename CarmaCars nouns. |
+| 21 | Fleet supplier route details | mig `0640`, `0710` (`fleet_lease_default_*`), `f/owner-agreements`, Admin > Owners (`/admin/owners`, Agreements checklist), `ch/11-07-r31-owner-agreements.md`, `ch/11-07-r33-fleet-supplier.md` | Adapt: suppliers; rename CarmaCars nouns. |
+| 21 | Agreements checklist for owners | mig `0640`, `0732`, `f/owner-agreements`, `sa/cosign.ts`, `sa/gov-forms-sign.ts`, email `owner_agreement_to_sign` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Owner statement rules | mig `1155_r35g_owner_statement_periods` (`statement_cutoff_day` 7), `1702_r35fix_not_collected`, `2371_r38_owner_revenue_switch`, `2480_r40_owner_revenue_hidden_off_calendar`, `1830_r35g_owner_fee_privacy` (`app.owner_redact`), `0156`, `0791`, `owner_hide_insurance_only` | Adapt: suppliers; rename CarmaCars nouns. |
+| 21 | Owner dashboard live data | mig `2522_r41_live_updates`, `2740_r43_owner_km`, `1304`, `f/owner` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Owner application and situations | mig `0022_owners_forms_listings` (`app.submit_owner_application`, `app.add_owner_vehicle`, `onboarding_situations`, `owner_private_details`, `app.submit_lead`, `leads`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Vehicle supply types | mig `0046_supply_manual_rentals`, `0049` (`vehicles.supply_type`, `app.vehicle_terms`, `partner_commission_bps`, `partner_insurance_warn_days`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Retire and delete a car | mig `0046` | Take as is; rename CarmaCars nouns. |
+| 21 | Simple signing packages | mig `0049_simple_signing_guide_upkeep` (`signing_packages`, `signing_package_documents`), `web/src/features/person-agreements/model.ts` | Take as is; rename CarmaCars nouns. |
+| 21 | Staff home address (required) | mig `0059` (`app.staff_home_address_save`, `home_address_save`), `/va/profile` | Take as is; rename CarmaCars nouns. |
+| 21 | Why a car is not on the site yet | mig `0065` | Take as is; rename CarmaCars nouns. |
+| 21 | VIN-first entry and decode fallback | mig `0082_vin_first_entry`, `web/src/features/vin/` | Take as is; rename CarmaCars nouns. |
+| 21 | Class inference rules | mig `0082`, `0165` | Take as is; rename CarmaCars nouns. |
+| 21 | After a car is added (hook) and colour reading | mig `0082` | Take as is; rename CarmaCars nouns. |
+| 21 | Trim lists, gearbox and seats confirmation | mig `0094` release 3, `web/src/features/vin/vin.ts` | Take as is; rename CarmaCars nouns. |
+| 21 | Owner agreements preview before approval | mig `0192_owner_preview_form_fixes` (`public.server_owner_agreement_preview_facts`), `f/owner-agreement/preview`, `/owner/sign` | Adapt: supplier terms; rename CarmaCars nouns. |
+| 21 | Flat monthly payment per car | mig `0196_flat_monthly_owner_pay`, `owner_statement_vehicles.flat_payment_cents`, `owner_statements.flat_payment_cents`, suite `99_flat_monthly_owner_pay.sql` | Adapt: supplier flat fee; rename CarmaCars nouns. |
+| 21 | Flat-rate owner agreement set | mig `0205_flat_rate_owner_agreements`, suite `99_flat_rate_owner_agreements.sql` | Adapt: supplier flat terms; rename CarmaCars nouns. |
+| 21 | Owner fees taken from the revenue statement | mig `0204_owner_fees_from_statement`, suite `99_owner_fees_from_statement.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Owner invoice "How it's paid" (deduct from payouts) | mig `0238_owner_charges_from_payouts`, suite `99_release_23.sql` section 12 | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Cars on sample photos: use the handover photos | mig `0236_photos_needed`, `s/actions/listing.ts` | Adapt: product photos; rename CarmaCars nouns. |
+| 21 | Published listings always have a slug | mig `0310_listing_slug_verify_link`, suite `99_listing_slug_verify_link.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | VIN by barcode or photo | mig `0560`, `f/vin/{VinScan.tsx,vin-read.ts}`, `/api/vin/read`, `public/vendor/zxing-wasm-3.1.6` | Take as is; rename CarmaCars nouns. |
+| 21 | Raise a car's fees before signing needs a reason | `f/owner-billing/CarTerms.tsx`, `app.car_terms_change` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 21 | Photos made in the Worker, not the image service | mig `1050`, `f/listing/worker.ts`, `i/photos/local.ts` | Take as is; rename CarmaCars nouns. |
+| 21 | Make the missing angle | mig `2200` | Take as is; rename CarmaCars nouns. |
+| 21 | Listing's first photo: plain, model or flyer | mig `2100` | Take as is; rename CarmaCars nouns. |
 
 ## R4. Finance, white label and partners
 
@@ -508,6 +840,38 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 24 | Referral partners | `f/referral`, `f/referral-agreement`, `/admin/referral-partners`, `app/admin/referral-partners/[id]/flyer`, `/partners/body-shops`, `/partners/tow-trucks`, mig `0164`, `2361`, `2424` | Adapt: resellers, agencies. |
 | 24 | Partner widget and feed | `app/partner-widget/[partner]`, `app/partner-feed/[partner]`, `s/partner-feed.ts` | Take as is; rename CarmaCars nouns. |
 | 24 | Channel partners (distribution) | `f/channel`, `/admin/settings/partners` | Adapt: same engine, Zillions nouns and rules. |
+| 6 | Finance works the Partners section | mig `1061` | Take as is; rename CarmaCars nouns. |
+| 22 | Owner debit schedule | mig `0037_owner_debit` (`owner_debit_*`, `owner_statement_email_day`, `company_statement_email_day`), `0021` (`company_statement_draft_days_before_payout`), `0067` (`owner_invoice_due_days`), `0018` (`notify_statements_reminder_day`, `notify_statements_reminder_time`), `0022` (`fee_change_notice_days`), `0900` (`owner_void_hold_minutes`, `owner_void_next_day_hour`), edge `owner-debit` | Adapt: suppliers; rename CarmaCars nouns. |
+| 22 | Payment detail block on invoices | mig `1108_r35x_invoices_unreturned` (`cc_pay_*`, `bs_pay_*`, `bs_billing_*`), `0547` (`partner_invoice_*`), `f/insurers`, `f/partner-invoices` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | Payroll run | mig `1503_r35c_payroll` (`va_salary_defaults`, `va_salary_currency`, `payroll_submit`, `payroll_adjust`, `payroll_pay_all`, `my_pay_stubs`), `0165`, `f/payroll`, `/admin/money/field-pay`, `/staff/payroll`, email `staff_pay_statement` | Take as is; rename CarmaCars nouns. |
+| 22 | Field pay rules | mig `0165_field_pay_class_rules_mode` (`field_default_hourly_cents`, `field_overtime_*`, `field_vacation_pay_bps`, `field_shift_max_hours`), `0881_r35t_clock_location` | Take as is; rename CarmaCars nouns. |
+| 22 | Rates and fees admin functions | mig `0020` (`app.set_rate_card`, `app.set_vehicle_fee_override`, `app.booking_fee_term`, `app.snapshot_booking_fee_terms`, `app.preview_bulk_rate_change`, `app.apply_bulk_rate_change`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | Company statement draft job, expenses, chart of accounts, exports | mig `0021` (`company_expenses`, `company_expense_categories`, `gl_accounts`, `gl_account_map`, `app.company_statement_csv`, `app.owner_statement_csv`, `app.company_ledger_csv`, `app.job_company_statement_draft`) | Take as is; rename CarmaCars nouns. |
+| 22 | Owner debit mechanics | mig `0037_owner_debit` (`owner_debit_enabled`, `billing_day` 15, `owner_debit_notice_days` 10, `owner_debit_retry_gap_days`, `owner_debit_run_hour` 6, `app.job_owner_debit_notices`, `app.owner_debit_claim`, `app.owner_debit_result`, `app.owner_debit_fail`, `app.owner_mandate_inactive`), edge `owner-debit`, crons `carmacars-owner-debit`, `carmacars-owner-debit-notices`, `/admin/debits` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | Test owners and test-notice routing | mig `0037`, `0038` (`owners.is_test`) | Take as is; rename CarmaCars nouns. |
+| 22 | Company statement sections and PDFs | mig `0037` (`company_statements.sections`, `app.outbox_attachments`), `/admin/reports` | Take as is; rename CarmaCars nouns. |
+| 22 | Record a manual payment and void | mig `0044` (`app.record_manual_payment`, `app.void_manual_payment`, `manual_payments`), emails `owner_payment_recorded`, `owner_payment_reversed` | Take as is; rename CarmaCars nouns. |
+| 22 | Late fee and debit-return rules in settings | mig `0051_legal_texts_fixes`, `0056`, `0037`, `web/src/integrations/payments/stripe.ts`, `supabase/functions/owner-debit/run.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | PAD confirmation email | mig `0051` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | Commission base: what comes off on refunds | mig `0079` audit fixes | Take as is; rename CarmaCars nouns. |
+| 22 | Cancellation refund tiers as settings | mig `0079` | Take as is; rename CarmaCars nouns. |
+| 22 | Card forms opened log | mig `0079` | Take as is; rename CarmaCars nouns. |
+| 22 | Pay for add-ons online (no card on file) | mig `0079` | Take as is; rename CarmaCars nouns. |
+| 22 | Protection Plan default prices | mig `0079` | Take as is; rename CarmaCars nouns. |
+| 22 | Company model forecast engine and actuals job | mig `0420`, `0421`, `f/finance-model/engine.ts`, `l/xlsx.ts`, `l/zip.ts`, `/admin/money/model`, suite `99_investor_model.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | Company statement cash tie for an owner invoice on a not-yet-enrolled car | mig `0281`, Admin company statements | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | Owner debit preview, hold and setup link | mig `0584`, ops_read `owner_debit_preview`, action `owner_debit_setup_link`, `tests/e2e/debit.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 22 | Owner-brought-in commission accrual | mig `0340`, `app.booking_staff_commission_cents`, `f/sales/Commissions.tsx`, `/admin/money/commissions` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 22 | Already paid outside the platform | mig `0780`, `record_manual_payment` | Take as is; rename CarmaCars nouns. |
+| 22 | No HST on the owner Insurance Fee or Registration Fee | mig `0873`, `0874`, `1105` | Take as is; rename CarmaCars nouns. |
+| 23 | Investor deck: access, settings and figures | mig `0083`, `web/src/features/deck/Deck.tsx`, `features.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 23 | Investor deck slides, return calculator, print | `web/src/features/deck/returns.ts`, `web/scripts/deck-shots.mjs` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 23 | Deck: how we make money slide | mig `0094`, `web/src/features/deck/features.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 23 | Investor Live sheets | mig `0420`, `0421_live_model_guides`, `/investor/model`, `f/investor-model/calc.ts`, suite `99_investor_model.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 23 | Add an investor | mig `0210_investor_create`, `f/admin/AddInvestor.tsx`, suite `99_investor_create.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 24 | Referral partner sign-up, link and attribution | mig `0164_referral_partners` (`referral_partners`, `app.resolve_referrer`, `public.server_referral_partner_signup`), `/admin/referral-partners/<id>/flyer` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 24 | Referral partner kickback ledger | mig `0164`, `referral_partner_payouts`, Admin tabs Partners / Kickbacks / Payments made | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 24 | Partner fleet on our own pricing (listed rates, discount, kickback) | mig `0361`, `0362`, `f/partner/agreement.ts`, `f/rates/lead-time.ts`, suite `99_lead_time_partner_pricing.sql` | Adapt: white-label supplier terms; rename CarmaCars nouns. |
 
 ## R5. Growth: AI, marketing and sales depth
 
@@ -571,7 +935,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 12 | Sales work modes | mig `0174`, `1106`, `1107`, `/staff/sales-start` | Adapt: same engine, Zillions nouns and rules. |
 | 12 | Sales tracking + first reply target | mig `0057`, `0177`, `0184`, `api/staff/request-claim` | Take as is; rename CarmaCars nouns. |
 | 12 | No credit for support | mig `2330` | Take as is; rename CarmaCars nouns. |
-| 12 | Staff gamification (what exists) | see section 20 | Take as is; rename CarmaCars nouns. |
+| 12 | Sales leaderboard and KPI scorecards (what exists) | see section 20 | Sales leaderboard from the sales dashboard only; no staff points, badges or challenges (not wanted). |
 | 12 | Partner CRM sync | `f/partner-crm`, `i/crm`, `api/jobs/partner-crm`, mig `0147` | Adapt: same engine, Zillions nouns and rules. |
 | 13 | SEO data loads | `web/scripts/{seo-data,seo-import}.mjs`, `web/scripts/seo-photos/`, `wf/seo-data.yml`, `seo-import.yml`, `seo-photos.yml`, mig `0149`, `2001` | Adapt: product specs. |
 | 13 | Page families | `f/{events,airports,rent-vs-own}`, `/events`, `/airport-car-rental`, `/body-shop`, `/detailing`, mig `2003`, `0121`, `0123` | Adapt: occasions pages. |
@@ -594,6 +958,35 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 15 | Event pages for marketing | `/admin/marketing/events` | Adapt: same engine, Zillions nouns and rules. |
 | 15 | Investor video | `web/scripts/investor-video/`, `wf/investor-video.yml`, `docs/investor-video/` | Adapt: same engine, Zillions nouns and rules. |
 | 21 | Turo/marketplace import | `f/turo`, `/staff/turo`, `scripts/turo-gmail.gs`, `api/inbound/turo`, `api/jobs/turo-rematch`, mig `0063`, `0088` | Adapt: Etsy/Shopify order mails. Car-only row: reuse the pattern only. |
+| 6 | API access limits | mig `0562_api_access` (`api_access_enabled`, `api_calls_per_minute`), `0216` (`channel_feed_hourly_max`), `s/job-auth.ts`, `sa/api-access.ts`, `f/api-access` | Take as is; rename CarmaCars nouns. |
+| 6 | Claude connector: previews then confirms | mig `0732`, `f/api-access/tools.ts`, `tests/e2e/mcp-connector.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 10 | AI auto-reply settings | mig `2110_r36x_auto_replies` (`auto_reply_*`), `2515_r40_go_live_settings`, `2751_r43_auto_reply_after_staff`, `s/auto-reply.ts`, `f/auto-reply`, `api/webhooks/meta` | Take as is; rename CarmaCars nouns. |
+| 10 | Live chat staff handling and settings | mig `0060` | Take as is; rename CarmaCars nouns. |
+| 11 | AI feature switches and daily limits | mig `0133_ai_budget_and_assistant_tools` (`ai_assistant_reserve_bps`, `ai_background_bps`, `ai_release_hour`), `0370` (`ai_live_bps`), `0060`, `0061`, `0032`, `0042`, `0085`, `0290`, `0560`, `s/intent-ai.ts` | Take as is; rename CarmaCars nouns. |
+| 11 | AI model choice as a setting | mig `0042` (`ai_vision_model`, `ai_vision_fallback_model`), `0060` (`chat_ai_model`), `0380` (`hiring_ai_transcribe_model`), `0990` (`listing_showroom_ai_model`), `2110` (`auto_reply_model`), `0080` (`assistant_claude_model`) | Take as is; rename CarmaCars nouns. |
+| 11 | Vision model for notices and plates | mig `0042` (`app.ai_vision_gate`, `app.ai_call_record`, `ai_vision_*`), `web/src/integrations/vision/`, `POST /api/staff/vision` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 11 | Live chat assistant: model, tools, guardrails, budget | mig `0060`, `web/src/features/chat/guardrails.ts`, `/api/chat` | Take as is; rename CarmaCars nouns. |
+| 11 | Live chat assistant budget and cheaper replies | mig `0370`, `0371`, `s/chat.ts`, `f/chat/{reply-path,guardrails}.ts`, suites `99_live_chat_autoclose.sql`, `85_ai_budget_assistant_tools.sql` | Take as is; rename CarmaCars nouns. |
+| 11 | Short social video details and post scheduler | mig `2210`, `2220` | Take as is; rename CarmaCars nouns. |
+| 12 | Who a booking is credited to (sales credit) | mig `0057_sales_tracking`, `0058_staff_commissions` (`app.sales_reassign`, `app.ops58`) | Take as is; rename CarmaCars nouns. |
+| 12 | My sales figures and first-reply target | mig `0057` (`app.sales_figures`, `app.sales_revenue_cents`, `request_response_target_minutes`), `/va/my-sales`, `/admin/staff/[id]/sales` | Take as is; rename CarmaCars nouns. |
+| 12 | Staff commission rules (mechanics) | mig `0058_staff_commissions` (`staff_commissions`, `app.commission_retier`, `staff_profiles.commission_bps`), `/admin/money/commissions` | Take as is; rename CarmaCars nouns. |
+| 12 | Typed prices and price flags | mig `0058` | Take as is; rename CarmaCars nouns. |
+| 12 | Live visitor staff view and one-click actions | mig `0086` (`app.ops86`, `/api/staff/live`) | Take as is; rename CarmaCars nouns. |
+| 12 | Sales remote duties, touches and availability | mig `0174_sales_work_modes` (`sales_touches`, `sales_availability`, `app.swm_*`), `f/sales/{RemoteDuties,AvailabilityForm,SalesModesAdmin}.tsx` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 12 | Sales work mode rules and locked months | mig `0174` (`app.swm_rate`, `app.swm_snapshot`, `app.commission_retier`, `app.sales_month_progress`, `app.job_commission_month`), `/va/my-sales` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 13 | Region and demand steering | mig `2000_r36s_positive_copy_demand_steer` (`fleet_demand_cap_bps`, `fleet_demand_cap_rank`, `fleet_demand_min_requests`), `0352` (`fleet_trending_weights`, `fleet_trending_days`, `fleet_hot_count`), `s/listing-sort.ts` | Adapt: products; rename CarmaCars nouns. |
+| 13 | Vehicle pages data sources and trims | mig `0097` (first written as 0092) | Take as is; rename CarmaCars nouns. |
+| 13 | SEO page families: events, airports, tracker, rent vs own, parking | mig `2003`, `2004`, `2001` | Take as is; rename CarmaCars nouns. |
+| 13 | Languages: how they are built | mig `2004` | Take as is; rename CarmaCars nouns. |
+| 15 | Marketing email schedule and volume | mig `2520_r41_marketing_everyone` (`marketing_weekly_dow`, `_hour`, `_cars`, `marketing_new_vehicle_enabled`, `marketing_auto_volume`, `marketing_transactional_reserve`), `2560`, `2570`, emails `marketing_weekly`, `marketing_new_vehicle`, `api/unsubscribe`, `/admin/marketing/emails` | Take as is; rename CarmaCars nouns. |
+| 15 | Marketplace posting settings | mig `0410_marketplace_kits` (`marketplace_posts_per_day`, `marketplace_renew_days`, `marketplace_location`), `0510` (`marketplace_max_live_per_car`, `marketplace_listing_days`), `1053`, `ch/11-06-marketplace-kits.md` | Adapt: products; rename CarmaCars nouns. |
+| 15 | Social video and post settings | mig `2210_r36b_social_video` (`social_video_*`), `2220`, `0167` (`ads_rate_change_bps`, `ads_social_drafts_enabled`), `f/social` | Take as is; rename CarmaCars nouns. |
+| 15 | Review programme settings | mig `0146_review_requests` (`review_*`), `0061` (`google_review_delay_days`), `1870_r35gaps4_review_preask`, emails `renter_review_ask`, `renter_review_reminder`, `renter_review_final`, `renter_review_preask`, `renter_trip_checkin`, `renter_google_review_request` | Take as is; rename CarmaCars nouns. |
+| 15 | Photo scenes for marketing copies | mig `1053_r35s2_marketing_scenes` (`marketing_scenes`, `vehicle_marketing_photos`, `listing_jobs` kind `marketing_photo`), `api/marketing-photos/[vehicle]`, `s/marketing-photos.ts` | Adapt: products; rename CarmaCars nouns. |
+| 15 | Google review request email | mig `0061`, email `renter_google_review_request` | Take as is; rename CarmaCars nouns. |
+| 15 | Renter rewards (CarmaCars Rewards) | mig `0214_rewards`, email `renter_rewards_expiring`, `/account/rewards`, `f/rewards`, `s/actions/rewards.ts`, suite `99_rewards.sql` | Adapt: customer loyalty; rename CarmaCars nouns. |
+| 15 | Calendar link in the confirmation email and Apple Wallet pass | mig `0215_booking_calendar_wallet`, `f/wallet/pkpass.ts`, `f/portal/booking-ics.ts`, `api/booking-ics/[token]` | Take as is; rename CarmaCars nouns. |
 
 ## R6. Team: hiring, training, pay
 
@@ -639,7 +1032,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 25 | Role KPIs + scorecards | `f/kpis`, `/admin/kpis`, `/staff/scorecard`, `/admin/staff/[id]/scorecard`, mig `1504` | Adapt: same engine, Zillions nouns and rules. |
 | 25 | Payroll | `f/payroll`, `/staff/payroll`, `sa/staff-pay.ts`, mig `0931`, `1503`, email `staff_pay_statement` | Take as is; rename CarmaCars nouns. |
 | 25 | Commissions | `/admin/money/commissions`, `/staff/my-sales`, mig `0058`, `0059`, `0340`, `1109`, `2330`, emails `staff_commission_*` | Adapt: same engine, Zillions nouns and rules. |
-| 25 | Staff gamification | `f/sales-leads/SalesDashboard.tsx`, `f/kpis` | Take as is; rename CarmaCars nouns. |
+| 25 | Sales leaderboard and KPI scorecards | `f/sales-leads/SalesDashboard.tsx`, `f/kpis` | Sales leaderboard from the sales dashboard only; no staff points, badges or challenges (not wanted). |
 | 25 | Team group messages | email `staff_team_group` | Take as is; rename CarmaCars nouns. |
 | 25 | Staff list and per-person pages | `/admin/staff`, `/admin/staff/[id]/sales` | Take as is; rename CarmaCars nouns. |
 | 25 | Who has not signed | `f/manual` | Take as is; rename CarmaCars nouns. |
@@ -648,6 +1041,45 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 26 | User guides that update themselves | `f/guides`, `s/guides.ts`, `docs/guides/{content,src,pdf,portal-facts.md}`, `web/scripts/{guide-*,guides-pdf,seed-guides,portal-facts}.mjs`, `wf/guides.yml`, `guides-pdf.yml`, `api/jobs/guide-*`, `app/guide-pdf/[portal]`, `/admin/settings/guides`, mig `0044`, `0049`, `0050`, `0055`, `0059`, `0168` | Take as is; rename CarmaCars nouns. |
 | 27 | Store app (Capacitor) | `apps/carmacars/`, `wf/apps.yml`, `docs/apps/`, `l/native/`, mig `0390` | Adapt: same engine, Zillions nouns and rules. |
 | 27 | Camera + barcode in browser | `f/vin`, `l/native/camera.ts`, mig `0560` | Adapt: barcode SKU. |
+| 19 | Upload choices: camera or photo library | `StaffDocUpload`, `r32-b` | Take as is; rename CarmaCars nouns. |
+| 25 | Staff schedules and duty board | mig `1502_r35c_staff_schedules` (`staff_schedules`, `app.staff_day_status`, `staff_late_grace_minutes`), `1061` (`va_clock_starts`, `va_clock_days`), `/admin/schedules`, `/staff/schedule`, alert `staff_clock_reminder` | Take as is; rename CarmaCars nouns. |
+| 25 | Breaks and idle rules | mig `1800_r35d_breaks_idle` (`va_breaks_paid`, `va_break_reminder_minutes`, `va_idle_alert_minutes`, `va_idle_followup_minutes`, `va_idle_nudge_minutes`, `va_idle_call_grace_minutes`, `va_idle_townhall_grace_minutes`, `kpi_idle_minutes_week`), `f/staff-clock/ActivityBeat.tsx` | Take as is; rename CarmaCars nouns. |
+| 25 | Role KPI targets | mig `1504_r35c_role_kpis` (`kpi_*`, `app.role_kpis`, `kpi_board`, `staff_scorecard`), `0057`, `f/kpis`, `f/va/Scorecard.tsx` | Take as is; rename CarmaCars nouns. |
+| 25 | Townhall details | mig `1062_r35k_townhall` (`townhall_weekday`, `townhall_time`, `townhall_minutes`, `townhall_call_url`, `townhall_finance_to_staff`), `1068`, `1505_r35c_townhall_deck` (`townhall_stories`, `townhall_social`, `townhall_attendance`, `app.townhall_lockouts`), `2590`, `api/townhall-join`, `api/townhall-ics` | Take as is; rename CarmaCars nouns. |
+| 25 | Academy quiz rules | mig `1154_r35g_approval_academy_rebooking` (`academy_read_wpm`, `academy_fail_cooldown_minutes`, `academy_attempts_per_day`, `academy_rapid_seconds`), `0207_academy` (`academy_gate`, `academy_pass_bps`), `2251_no_academy_grace`, `f/academy` | Take as is; rename CarmaCars nouns. |
+| 25 | Staff onboarding approvals | mig `1060_r35k_staff_onboarding`, `1151_r35g_staff_onboarding_gate`, `1154`, `2680`, `f/staff-onboarding/{Approvals,Pipeline}.tsx`, settings `whatsapp_sales_group_url`, `whatsapp_team_group_url`, `staff_onboarding_gate` | Take as is; rename CarmaCars nouns. |
+| 25 | Hiring rules and AI interview settings | mig `0380_ai_interviews` (`hiring_ai_*`), `0585` (`hiring_ai_answer_seconds`, `hiring_ai_retakes`, `hiring_ai_video_days`), `1060` (`hiring_refer_va_to_sales`, `hiring_auto_hire_sales`, `hiring_ai_all_roles`), `1067` (`in_person_area_km`), `2590` (`hiring_ai_auto_decide`, `hiring_ai_harder`), `2680`, `2695`, `0173` (`hiring_sms_reminders`, `hiring_apply_hourly_limit`) | Take as is; rename CarmaCars nouns. |
+| 25 | Sales remote tiers and first-reply targets | mig `0058_staff_commissions` (`staff_commission_bps`, `sales_tier_*`), `0174` (`sales_remote_*`), `0177`, `f/sales` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. |
+| 25 | Hiring roles, screening and booking | mig `0173_careers_hiring` (`app.hiring_score`, `app.hiring_screen`, `public.server_hiring_apply`, `public.hiring_role_public`), `f/careers`, suite `99_careers_hiring.sql` | Take as is; rename CarmaCars nouns. |
+| 25 | Interview days and slots | mig `0173`, `0181_no_evening_reminder` | Take as is; rename CarmaCars nouns. |
+| 25 | Interview rubric and ranking | mig `0173`, `/admin/hiring`, `sa/hiring.ts` | Take as is; rename CarmaCars nouns. |
+| 25 | Applicant privacy | mig `0173` | Take as is; rename CarmaCars nouns. |
+| 25 | Remote assistant screening and firm rate | mig `0179_va_screening`, `0180_va_firm_rate`, `hiring_roles` | Take as is; rename CarmaCars nouns. |
+| 25 | Interview reminder as a text only | mig `0199_interview_reminder_text_only` | Take as is; rename CarmaCars nouns. |
+| 25 | Interview slots follow the Toronto clock | mig `0189_interview_slots_dst` | Take as is; rename CarmaCars nouns. |
+| 25 | Application pay-mismatch note | `f/careers` | Take as is; rename CarmaCars nouns. |
+| 25 | Hiring calls table and Previous/Next call | `/admin/hiring` | Take as is; rename CarmaCars nouns. |
+| 25 | No interview invitation without an open call time | mig `0211_hiring_waiting_for_day`, email `applicant_new_times`, suite `99_hiring_waiting_for_day.sql` | Take as is; rename CarmaCars nouns. |
+| 25 | Interview mode follows the role; remote calls confirmed | mig `0229_hiring_call_confirm`, `f/careers/ConfirmCall.tsx`, `/careers/book/[token]/confirm`, `s/actions/careers.ts` (`confirmCall`), emails `applicant_confirm`, `applicant_unconfirmed` | Take as is; rename CarmaCars nouns. |
+| 25 | Hiring decisions and "Emails to send" | mig `0226_hiring_decisions`, `f/careers/decisions.ts`, suite `99_release_23.sql` section 4 | Take as is; rename CarmaCars nouns. |
+| 25 | Remote applicants go to the AI interview | mig `0535`, `99_r27b_remote_to_ai.sql`, email `applicant_ai_interview_sorry` | Take as is; rename CarmaCars nouns. |
+| 25 | AI interview for remote roles: flow, questions, follow-ups, privacy | mig `0380`, `0381`, `s/interviews.ts`, `f/careers/{Interview.tsx,ai-interview.ts,admin/AiInterview.tsx}`, `api/jobs/interviews`, email `applicant_ai_interview` | Take as is; rename CarmaCars nouns. |
+| 25 | Staff pay details | mig `0730`, `f/staff/pay-details` | Take as is; rename CarmaCars nouns. |
+| 25 | Academy gate: Welcome page, waivers, guide-driven review | mig `0802`, `0840`, `0842`, `f/academy/{gate.ts,GateCard.tsx}`, `supabase/seed/academy/r34.mjs` | Take as is; rename CarmaCars nouns. |
+| 25 | Staff agreement gate and team groups | mig `1060`, `staff-agreement-auto.ts` | Take as is; rename CarmaCars nouns. |
+| 25 | Staff onboarding gate: academy, agreement, WhatsApp, in order | mig `1151`, `app.staff_fully_onboarded` | Take as is; rename CarmaCars nouns. |
+| 25 | Applicant location checks | mig `1067` | Take as is; rename CarmaCars nouns. |
+| 25 | Field applicant live calls | mig `1068` | Take as is; rename CarmaCars nouns. |
+| 25 | Welcome says what the agreement waits for | mig `2470` | Take as is; rename CarmaCars nouns. |
+| 25 | Hiring pipeline and onboarding approval in sight | `r43-ux`, `features/staff-onboarding/Pipeline.tsx` | Take as is; rename CarmaCars nouns. |
+| 26 | 'Stuck?' help thresholds | mig `0510_marketing_team_and_stuck_help` (`stuck_help_on`, `stuck_idle_minutes`, `stuck_errors`), `f/help` | Take as is; rename CarmaCars nouns. |
+| 26 | Task rules and queues | mig `0020` (`task_rules`, `quick_replies`, `app.raise_task`, `app.complete_task`, `app.snooze_task`, `app.wake_tasks`, `app.escalate_task`, views `work_queue`, `va_*_queue`, `admin_queue`) | Take as is; rename CarmaCars nouns. |
+| 26 | In-portal guides (data, access, PDF) | mig `0044_guides_manual_records` (`guides`, `guide_sections`, `guide_reads`, `guide_pdfs`, `app.guide_publish`), `web/src/features/guides/markdown.ts`, `web/scripts/guides-pdf.mjs`, `/<portal>/guide`, `/guide-pdf/<portal>` | Take as is; rename CarmaCars nouns. |
+| 26 | CI minutes policy | `.github/workflows/ci.yml`, `verify.yml`, `docs/ci-minutes.md`, mig `0044` | Take as is; rename CarmaCars nouns. |
+| 26 | Guide screenshot upkeep (0049) | mig `0048`, `0049`, `0050`, `web/scripts/guide-upkeep.mjs` | Take as is; rename CarmaCars nouns. |
+| 26 | Guide upkeep retry ladder and queue clearing | mig `0059_guides_auto_sales_commission_only` (`app.guide_auto_update`), `web/scripts/guide-upkeep.mjs` | Take as is; rename CarmaCars nouns. |
+| 26 | Guided To do prompts | mig `0078` | Take as is; rename CarmaCars nouns. |
+| 26 | Renter document review without a task | mig `0078` | Take as is; rename CarmaCars nouns. |
 
 ## R7. Ops hardening and security audit
 
@@ -702,6 +1134,13 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 29 | Calendar feed recovery | mig `0062` | Take as is; rename CarmaCars nouns. |
 | 29 | Deploy self-check | `web/scripts/verify-live.mjs`, `wf/worker-rollback.yml` | Take as is; rename CarmaCars nouns. |
 | 29 | Backups restore-tested | `wf/backup.yml`, `wf/vps-backup.yml` | Take as is; rename CarmaCars nouns. |
+| 1 | Worker size guard | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Take as is; rename CarmaCars nouns. |
+| 1 | Kept assets across deploys | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Take as is; rename CarmaCars nouns. |
+| 3 | Retention windows as settings | mig `0024_gap_fixes` (`housekeeping_hour`, `rate_limit_keep_hours`), `0060` (`visitor_events_keep_days`, `chat_keep_days`), `0118` (`visitor_sessions_keep_days`, `visitor_daily_keep_days`), `0085` (`phone_keep_months`), `0173` (`hiring_retention_months`), `0063` (`turo_email_keep_days`), `0585` (`hiring_ai_video_days`), `0022` (`form_submitted_keep_days`, `form_draft_days`), `api/jobs/purge` | Take as is; rename CarmaCars nouns. |
+| 3 | Database size and usage thresholds | mig `0104_audit3_fixes`, `0095_local_seo_places`, `0097`, `0320`, `0324`, `0080` (`usage_alert_max_emails`), `0043` (`notify_cap_warn_bps`), `1860` (`usage_cached_pct`), `f/usage` | Take as is; rename CarmaCars nouns. |
+| 3 | Usage guard ledger and per-service rules (0080 defaults) | mig `0080_usage_guard_assistant`, `.github/workflows/usage.yml` | Take as is; rename CarmaCars nouns. |
+| 3 | Usage figures for a self-hosted server | mig `0194_self_hosted_usage_safeupdate` | Take as is; rename CarmaCars nouns. |
+| 3 | Usage banners in money | mig `0320`, `0322`, `0323` (`app.usage_money`, `app.usage_quiet`), `f/usage/cloudflare.ts` (workersInvocationsAdaptive `cpuTimeUs`), `supabase/tests/99_owner_todo_usage_noise.sql`, `60_usage_guard_assistant.sql` | Take as is; rename CarmaCars nouns. |
 
 ## Not ported (inventory says N)
 
@@ -736,7 +1175,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 19 | Identity review queue | not needed for Zillions |
 | 19 | Additional drivers | car-only |
 | 19 | Renter details completion | not needed for Zillions |
-| 20 | Handover (check-out/check-in) | not needed for Zillions |
+| 20 | Handover (check-out/check-in) | not needed for Zillions Naming since `0740`: check-in is the pickup, check-out is the return. |
 | 20 | Self check-in / checkout | not needed for Zillions |
 | 20 | Tolls, tickets, fines | car-only |
 | 20 | GPS tracker dashboard | car-only |
@@ -747,3 +1186,229 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 21 | Registry visits / gov forms for supplier | car-only |
 | 22 | Insurer billing | car-only |
 | 22 | Franchisor monthly | car-only |
+| 7 | Tables become cards on a phone | not needed for Zillions |
+| 7 | Owner portal menu: six tabs | car-only |
+| 7 | Admin portal menu: six groups | car-only |
+| 7 | Staff portal menu | car-only |
+| 7 | Field portal menu | car-only |
+| 7 | Investor portal frame | car-only |
+| 7 | Renter trips page tidied | car-only |
+| 7 | Renter trip hero | car-only |
+| 7 | Renter booking page layout | car-only |
+| 7 | Owner portal home redesign | car-only |
+| 7 | Investor portal home redesign | car-only |
+| 9 | Booking moments settings | not needed for Zillions |
+| 12 | Live signals: events kept until the beacon starts | not needed for Zillions |
+| 13 | Vehicle page settings | not needed for Zillions |
+| 13 | Seat counts never guessed | car-only |
+| 13 | Listing worker, budgets and fallbacks | not needed for Zillions |
+| 13 | Licence plate cover on listing photos | not needed for Zillions |
+| 13 | Mechanical work pages (services we arrange, not do) | car-only |
+| 13 | Auto service request task | car-only |
+| 13 | Sitemap shape follows Admin switches at once | not needed for Zillions |
+| 13 | Each address in one sitemap file | not needed for Zillions |
+| 13 | Make pages of the fleet are linked and mapped | not needed for Zillions |
+| 13 | Writing kit: how text is built | car-only |
+| 13 | Writing kit: rules and word ranges | car-only |
+| 13 | Writing kit quality gates | not needed for Zillions |
+| 13 | Programmatic page counts and sitemap limits | not needed for Zillions |
+| 13 | Alternative searches | car-only |
+| 14 | Sample cars show/hide and enquiry | not needed for Zillions |
+| 14 | Hide sample cars confirmation | not needed for Zillions |
+| 14 | Why an address lookup failed is logged | not needed for Zillions |
+| 15 | Review page for the renter | car-only |
+| 15 | Review sequence rules | car-only |
+| 15 | Review hold and stop | car-only |
+| 15 | Google review sync and matching | car-only |
+| 16 | Turnaround and cleaning blocks | not needed for Zillions |
+| 16 | Buffer between trips and extension discounts | not needed for Zillions |
+| 16 | Late return is a staff choice | not needed for Zillions |
+| 16 | Booking change windows | not needed for Zillions |
+| 16 | Calendar sync settings | not needed for Zillions |
+| 16 | Who bears a discount (owner split) | car-only |
+| 16 | Insurer share and provisional dates | car-only |
+| 16 | Insurer invoice numbering and receipts | car-only |
+| 16 | Handover readiness roll-up and deposit waiver | not needed for Zillions |
+| 16 | Identity and coverage uploads and retention | not needed for Zillions |
+| 16 | Swap revenue follows the car (segments) | car-only |
+| 16 | Move a confirmed booking to another owner's car | car-only |
+| 16 | Age rule and percentage-of-rate fees | not needed for Zillions |
+| 16 | Coverage sold through the company: pricing order | car-only |
+| 16 | Additional driver signing links (versions) | car-only |
+| 16 | One turnaround between trips | not needed for Zillions |
+| 16 | Hand-added rentals await signature | not needed for Zillions |
+| 16 | Toll matching around placeholders | car-only |
+| 16 | iCal import rules (platform trips block the car) | not needed for Zillions |
+| 16 | Double-booking clash check and feed failure | not needed for Zillions |
+| 16 | iCal export per platform | not needed for Zillions |
+| 16 | Proof of coverage by option | not needed for Zillions |
+| 16 | Rental already underway: case rules and tasks | not needed for Zillions |
+| 16 | Sample car request finds a real match | not needed for Zillions |
+| 16 | Send an offer without a request | car-only |
+| 16 | Offer edited in place | car-only |
+| 16 | One Protection Plan price | car-only |
+| 16 | Add a rental, fast | car-only |
+| 16 | Offer paid another way is confirmed by staff | car-only |
+| 16 | Quick start at pickup | car-only |
+| 17 | Deposit timing settings | not needed for Zillions |
+| 17 | Card coverage list and check | car-only |
+| 17 | OPCF 27 pages | car-only |
+| 17 | Fuel shortfall at return | car-only |
+| 17 | Delivery price by distance | not needed for Zillions |
+| 17 | RentalCover-style quote and value cap | car-only |
+| 17 | Payments by part and method | car-only |
+| 17 | Deposit taken in cash or e-Transfer | car-only |
+| 17 | Collect a card through the site (Stripe, from the booking) | car-only |
+| 17 | Charge the saved card, capture or release a hold | car-only |
+| 17 | Payments by day (reconcile) | car-only |
+| 17 | Refunds waiting, decided in the row | car-only |
+| 17 | Return settlement written at check-in | car-only |
+| 17 | Deposit release reminders without a release date | not needed for Zillions |
+| 17 | Credit card coverage: the same card pays | car-only |
+| 17 | Deposit hold link by text before pickup | not needed for Zillions |
+| 17 | Deposit hold on the pickup morning | not needed for Zillions |
+| 17 | Higher deposit on a debit or prepaid card | not needed for Zillions |
+| 17 | Card picked from a searchable list, with a coverage check | not needed for Zillions |
+| 17 | Change protection (staff and renter) and the coverage order | car-only |
+| 17 | Pay with the card that covers the rental | car-only |
+| 18 | Government form pre-fill data model | not needed for Zillions |
+| 18 | Official fillable PDFs: upload, map, use | not needed for Zillions |
+| 18 | Forms A and B on screen; investor and staff agreements to sign | car-only |
+| 18 | Legal review changes (0053) | car-only |
+| 18 | Original publisher PDFs stored and preferred | not needed for Zillions |
+| 18 | Official forms are signed in ink, not on screen | car-only |
+| 18 | Form field mapping rules | not needed for Zillions |
+| 18 | Corporation naming on agreements | car-only |
+| 18 | Second rental agreement on every booking | car-only |
+| 18 | Second agreement: what is changed on the form | car-only |
+| 18 | Second agreement: box values | car-only |
+| 18 | Second agreement: issue, sign, countersign | car-only |
+| 18 | Second agreement setup tasks | car-only |
+| 18 | Sign on the spot (in person) | car-only |
+| 18 | Coverage details before a proof exists | not needed for Zillions |
+| 18 | Insurer picked from a list | car-only |
+| 18 | Blind Spot agreement: every box filled | car-only |
+| 18 | Blind Spot form arithmetic, signature and fuel | car-only |
+| 18 | Cleaning fee and amendments | car-only |
+| 18 | Form D on screen and second signing officer | car-only |
+| 19 | Identity review on one screen | car-only |
+| 19 | Licence with the request and before accepting an offer | car-only |
+| 19 | Insurance claim and adjuster card at any status | car-only |
+| 20 | Fuel shortfall (summary) | car-only |
+| 20 | Close ended trips and past trips | not needed for Zillions |
+| 20 | Two-person deposit review | not needed for Zillions |
+| 20 | Maintenance settings | car-only |
+| 20 | Late-return chase | not needed for Zillions |
+| 20 | Tracker settings | car-only |
+| 20 | Operations timers | not needed for Zillions |
+| 20 | Handover completion rules | not needed for Zillions |
+| 20 | Return completion, late damage and findings | not needed for Zillions |
+| 20 | Vehicle moves log | not needed for Zillions |
+| 20 | Incident first-response steps | not needed for Zillions |
+| 20 | Mid-rental vehicle swap | car-only |
+| 20 | Tracker disable request and approval | car-only |
+| 20 | Toll intake, validation and duplicates | car-only |
+| 20 | Toll and damage matching confidence | car-only |
+| 20 | Toll charge, bill-to-owner and settle | car-only |
+| 20 | Damage intake, match and bill | car-only |
+| 20 | Late-return panel, re-shoot and daily checks | not needed for Zillions |
+| 20 | Cleaning block after each trip | not needed for Zillions |
+| 20 | Owner witnessed Forms C and D | car-only |
+| 20 | Toll notice reading and review | car-only |
+| 20 | Toll reading profiles | car-only |
+| 20 | Tracker integration interface | car-only |
+| 20 | One rate card form and what each rate means | not needed for Zillions |
+| 20 | Deleting sample cars with requests, stale requests | not needed for Zillions |
+| 20 | Rentals before the listing is finished | not needed for Zillions |
+| 20 | Insurer confirmed (handover blocker) | car-only |
+| 20 | Odometer readings and km a day | not needed for Zillions |
+| 20 | Recording a service and billing it | not needed for Zillions |
+| 20 | Deposit at check-out on the field phone | car-only |
+| 20 | Sales may check cars out and in near the time | car-only |
+| 20 | Photo report location allowed | not needed for Zillions |
+| 20 | Ready check fixed on the spot (field) | car-only |
+| 20 | Field deposit at the counter | car-only |
+| 20 | Release without the tracker | car-only |
+| 20 | Field jobs made from bookings | car-only |
+| 20 | Check-out and check-in by any staff | car-only |
+| 20 | Photo report for the renter | car-only |
+| 20 | Car registration card and plate/safety renewals | car-only |
+| 20 | Handover essentials as hard gates and reminders | not needed for Zillions |
+| 20 | Insurer gate on handovers is a setting | not needed for Zillions |
+| 20 | One-screen handover and renter photos | not needed for Zillions |
+| 20 | Admin override of a pickup or return | not needed for Zillions |
+| 20 | Accident card per booking and Report an accident | car-only |
+| 20 | Fleet collects payments | not needed for Zillions |
+| 21 | Plate check on every listing photo | car-only |
+| 21 | Retry and process photos without the resize service | car-only |
+| 21 | Real photographed showroom rooms | car-only |
+| 21 | First photo is the exterior front | not needed for Zillions |
+| 21 | Car value and fuel card | car-only |
+| 21 | Marketplace-trip email import settings | car-only |
+| 21 | Terms grid and upfront invoice | car-only |
+| 21 | Owner portal data rules | not needed for Zillions |
+| 21 | Owner on-screen agreement signing | car-only |
+| 21 | Tracker fees only once trackers exist | car-only |
+| 21 | Owner invoice payment and offline payments | car-only |
+| 21 | Applications inbox | car-only |
+| 21 | Sales role is commission only | car-only |
+| 21 | Owner terms precedence and re-sign | car-only |
+| 21 | Approve: "Terms and first invoice" step | car-only |
+| 21 | Add a car for an owner (staff entry) | car-only |
+| 21 | Turo email reader rules | car-only |
+| 21 | Turo trips, block on Turo, review list | car-only |
+| 21 | Owner account without a car | car-only |
+| 21 | First and last month invoice only by Admin choice | car-only |
+| 21 | Turo smart car matching and learning | car-only |
+| 21 | Turo guest contact records (never marketing) | car-only |
+| 21 | Owner billing email payee name | car-only |
+| 21 | Owner month to date | car-only |
+| 21 | Per-car owner terms editor | car-only |
+| 21 | Car terms change rules | car-only |
+| 21 | Fee change notice email and PDF | car-only |
+| 21 | Owner sees terms car by car | car-only |
+| 21 | Government form address, name and method fixes | car-only |
+| 21 | Tracker Fee only from installation | car-only |
+| 21 | Ownership permit read from a photo | car-only |
+| 21 | One model per car family | car-only |
+| 21 | Listing steps, photo removal, interior windows | car-only |
+| 21 | Import listing photos from a Google Drive link | not needed for Zillions |
+| 21 | Reframed photos return to the site | car-only |
+| 21 | Framing and plate-box fixes, reframe button | car-only |
+| 21 | Government forms made by themselves | car-only |
+| 21 | Car terms follow the current owner | not needed for Zillions |
+| 21 | Owners sign each government form on screen | car-only |
+| 21 | Government forms editable by staff | car-only |
+| 21 | Showroom photo scene, providers and limits | not needed for Zillions |
+| 21 | CARMA plate in place of the plate cover | car-only |
+| 22 | Insurer invoice due chase | not needed for Zillions |
+| 22 | Toll and ticket handling windows | not needed for Zillions |
+| 22 | Post-rental charge assessment | not needed for Zillions |
+| 22 | Check-in statement, deposit settlement and closing | not needed for Zillions |
+| 22 | Later owner revenue and statement reissue | car-only |
+| 22 | Staff commissions in the owner statement | car-only |
+| 22 | Owner invoice lifecycle (draft, issue, void, credit note) | car-only |
+| 22 | Shareholder's own car | car-only |
+| 22 | Owner invoice billed per day at each rate | car-only |
+| 22 | Insurer rate sheet (append-only history) | car-only |
+| 22 | Insurer rate on a booking (sheet vs typed) | car-only |
+| 22 | Insurer share, caps and invoice rate line | car-only |
+| 22 | Insurer billing history and CSV | car-only |
+| 22 | Charges to the insurer (VLF, LDW, T&LDW, PAP/PEC, Waiver Saver) | car-only |
+| 22 | Default VLF on insurer-billed bookings | car-only |
+| 22 | Insurer adjusters and what was billed | car-only |
+| 23 | Investor deck search traction and defaults | not needed for Zillions |
+| 23 | Investor video storage and build | car-only |
+| 24 | Referral partner commission rules | not needed for Zillions |
+| 24 | Partner-rate basis: pricing, tiers and payout split | car-only |
+| 24 | Partner fleet import and no-year cars | car-only |
+| 24 | Insurance included and no credit card cars | not needed for Zillions |
+| 24 | Partner CRM link: what is shared (rule) | car-only |
+| 24 | Partner CRM link: connect and credentials | car-only |
+| 24 | Partner CRM link: what the partner sees and settings | car-only |
+| 24 | Partner CRM link: sync job | not needed for Zillions |
+| 24 | Partner booking links and referrals | car-only |
+| 24 | Partner CRM: their cars coming in | car-only |
+| 24 | Partner CRM: leads both ways | car-only |
+| 24 | RentalCoverage affiliate link | not needed for Zillions |
+| 24 | Referral links between owners | not needed for Zillions |
