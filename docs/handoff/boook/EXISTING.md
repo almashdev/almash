@@ -1,6 +1,6 @@
 # Boook: what the existing repo already does
 
-Snapshot read file by file: `almashdev/boook.ca` at commit `3fd5af02`. Nothing here is thrown away without a reason; BUILD_PLAN.md marks every row "Exists — keep", "Exists — upgrade (...)", "Copy from CarmaCars" or "New" against this file.
+Snapshot read file by file: `almashdev/boook.ca` at commit `3fd5af02`. Nothing here is thrown away without a reason; BUILD_PLAN.md marks every row "Exists: keep", "Exists: upgrade (...)", "Copy from CarmaCars" or "New" against this file.
 
 **Scope found in the code is wider than "property rentals".** The live site sells three things: (1) short-term rental management for property owners (Airbnb style), (2) vehicle rental management for car owners (Turo style), (3) a guest "book an experience" marketplace across five categories: properties, vehicles, boats, clubs and lounges, events and tickets, plus a concierge partner programme for other hosts (revenue share). Investors are pitched turnkey STR setup. The build plan below keeps all of it (added rows "Boook site features").
 
