@@ -22,6 +22,5 @@ export const env = {
   /** the test flag of 6.6 Done when: pushes to businesses are not sent */
   pushOff: () => process.env.HUB_PUSH_OFF === '1',
   syncOff: () => process.env.HUB_SYNC === 'off',
-  jobsSecret: () => (process.env.HUB_JOBS_SECRET ? Buffer.from(process.env.HUB_JOBS_SECRET, 'base64') : null),
-  commsSecret: () => (process.env.HUB_COMMS_SECRET ? Buffer.from(process.env.HUB_COMMS_SECRET, 'base64') : null)
+  jobsSecret: () => (process.env.HUB_JOBS_SECRET ? Buffer.from(process.env.HUB_JOBS_SECRET, 'base64') : null)
 };
