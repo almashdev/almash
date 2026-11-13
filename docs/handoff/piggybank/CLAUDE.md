@@ -26,25 +26,12 @@ Owner decision 2026-11-13: every business ships real iOS and Android apps. Piggy
 - Store listing copy, keywords and screenshots written for PiggyBank, never copied from another brand. Apple guideline 4.3: the app must carry real native value, not just wrap the site.
 - Developer accounts: PiggyBank's own Apple Developer Program and Google Play Console accounts, separate from Almash's, because PiggyBank is a standalone build (OPEN_QUESTIONS 6). Never publish PiggyBank from an Almash account and never put an Almash brand in its listing. Keys and signing files go to GitHub secrets, never the repo. Owner steps are in SETUP.md.
 
-## Hosting (owner rule 2026-11-13)
-
-No Vercel. PiggyBank hosts exactly like CarmaCars: copy it, do not redesign it (read-only CarmaCars repo: `web/open-next.config.ts`, `web/wrangler.jsonc`, `scripts/deploy/cloudflare.sh`, `.github/workflows/ci.yml`, `docs/hosting/`).
-
-- Site: Next.js built with OpenNext and deployed as a Cloudflare Worker named `piggybank-prod` (`piggybank-staging` for staging) with `npx opennextjs-cloudflare build` and `deploy`. Custom domains are `routes` entries in `wrangler.jsonc`; `workers_dev` and preview URLs stay off. Not `output: 'standalone'`, not a Docker container behind Caddy, not Vercel.
-- Cloudflare bindings, as CarmaCars uses them: R2 for files, photos and the OpenNext page cache, KV for the page cache, D1 where CarmaCars uses it (the tag cache), Turnstile on every public form, the Cloudflare Email Service binding (`EMAIL`, wired by `scripts/deploy/email-binding.sh`) with Amazon SES in the sender chain exactly as this pack's email rules say (hosting does not change the sender order), Images. The domain is on PiggyBank's own Cloudflare account (standalone: nothing shared with the Almash account).
-- Cron: Worker cron trigger (`triggers.crons`, every minute, as CarmaCars' minute tick) calling the token-gated `/api/jobs/tick`. No `vercel.json` crons, no in-process timer.
-- Database: self-hosted Supabase/Postgres on PiggyBank's own server as CarmaCars: numbered migrations, `SCHEMA_MARKER`, generated types, RLS, and a local database stack script like CarmaCars' `scripts/local-db.sh`. The Worker reaches it through the Supabase API at `api.<domain>`. Never Vercel Postgres, KV, Blob or Edge Config. The server runs only the database and the slim Supabase services; the web app does not run on it.
-- Analytics: the first-party beacon (`/api/t`). Never Vercel Analytics or Speed Insights. When importing an existing site, remove every `@vercel/*` package and `vercel.json`.
-- Deploy: GitHub Actions modelled on CarmaCars `ci.yml`: fast job, database slices, end to end, Worker smoke check in workerd, then a deploy job that runs `scripts/deploy/cloudflare.sh`. The only deploy secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (plus the Supabase connection); everything else is read from settings at deploy time.
-- Keep a `docs/hosting/` note in the repo as CarmaCars does, including its off-Cloudflare VPS fallback (`docs/hosting/off-cloudflare.md`); the fallback is not used in production.
-- Existing site: the cutover is "move from Vercel to the Cloudflare Worker, then delete the Vercel project".
-
 ## Stack
 
-- Next.js (App Router, TypeScript, Node 22) built with OpenNext and deployed as a Cloudflare Worker on PiggyBank's own Cloudflare account, exactly as CarmaCars (`web/open-next.config.ts`, `web/wrangler.jsonc`). Database on PiggyBank's own server. No Vercel, no Docker web container, no Caddy-served site (see Hosting below).
+- Next.js (App Router, TypeScript, `output: 'standalone'`) in one Docker container on its own server, behind Caddy, with Cloudflare's free proxy in front.
 - Postgres with a slim Supabase set: auth, rest, storage on its OWN server. No Kong, no Studio, no Edge Functions runtime: anything CarmaCars runs as an Edge Function runs here in the minute tick (`/api/tick`).
 - Email: Amazon SES, Resend as the transactional fallback. Messages: Telegram. Payments: crypto payment flow (no card processor by default).
-- Files: Cloudflare R2 buckets through Worker bindings, served through the Worker after a permission check (short-lived signed links), as CarmaCars; Supabase Storage only where CarmaCars uses it.
+- Files: Supabase Storage on disk, served through the app after a permission check.
 - Node 22. No package without a size check. Heavy libraries by dynamic `import()`.
 
 ## Repo layout
@@ -57,7 +44,7 @@ src/features/<area>/   UI + logic per area      src/server/             server-o
 src/integrations/<x>/  adapter, real, fake      src/lib/                db/repo.ts (only driver import), schema-marker.ts, site-seo.ts
 db/migrations/NNNN_lower_snake.sql              db/tests/*.sql
 emails/                catalogue.json, src/, build.mjs, check.mjs
-tests/e2e/, tests/lint/                         web/wrangler.jsonc, web/open-next.config.ts, infra/ (database server, copied: site.caddy for api only, compose.yml)
+tests/e2e/, tests/lint/                         infra/site.caddy, infra/compose.yml, infra/ (own server, copied)
 docs/KNOWLEDGE_BASE.md, docs/changes/, docs/releases/, docs/handoff/ (BUILD_PLAN, SETUP, OPEN_QUESTIONS)
 .github/workflows/ci.yml                        from the kit's src/ci/ci.yml
 ```
@@ -137,8 +124,8 @@ Vendored copy (standalone): copy the kit modules this repo needs from `packages/
 
 ## Testing and CI
 
-- `.github/workflows/ci.yml` from the kit: check job (text check, gitleaks, lint, types, migration guard, unit, DB suite, generated types, OpenNext Worker build, Worker smoke (workerd), SEO audit, e2e at 375 and 1440 with axe, `npm audit`) then deploy (`scripts/deploy/cloudflare.sh`) only after the check passes, with a post-deploy live check that fails the deploy on 5xx or a broken sign-in.
-- One combined CI run per release. No scheduled workflows for health checks (the server's database health runs on its own timer; the Worker has the minute cron trigger).
+- `.github/workflows/ci.yml` from the kit: check job (text check, gitleaks, lint, types, migration guard, unit, DB suite, generated types, build, smoke, SEO audit, e2e at 375 and 1440 with axe, `npm audit`) then deploy only after the check passes, with a post-deploy live check that fails the deploy on 5xx or a broken sign-in.
+- One combined CI run per release. No scheduled workflows (health runs on the server).
 - Flaky is failure. No focused tests. Crawl as every role before a release.
 
 ## Look and copy
@@ -155,10 +142,10 @@ Vendored copy (standalone): copy the kit modules this repo needs from `packages/
 
 ## Standalone (no Almash hub)
 
-PiggyBank shares nothing at runtime with the Almash businesses: its own Cloudflare account, database server, backups, CI, staff sign-in, email account and secrets. It is not on the hub, not on SSO and not on the shared phone line. Code may be COPIED from the CarmaCars repo and from `@almash/kit` source (vendor the kit files into `src/kit/` with a header naming the kit version they came from); nothing is imported from the Almash repo at build time.
+PiggyBank shares nothing at runtime with the Almash businesses: its own server, database, backups, CI, staff sign-in, email account and secrets. It is not on the hub, not on SSO and not on the shared phone line. Code may be COPIED from the CarmaCars repo and from `@almash/kit` source (vendor the kit files into `src/kit/` with a header naming the kit version they came from); nothing is imported from the Almash repo at build time.
 
 - Staff sign in here: email, password and TOTP (copy `hub/src/app/sign-in`, `hub/src/lib/auth`, `kit/auth/totp.ts`). Two-step sign-in is mandatory for staff.
-- Infra: copy `infra/` from the Almash repo into this repo's `infra/` and cut it down to the database side of one app (`bootstrap.sh`, `compose/{pg,biz}` for Postgres and the slim Supabase services, `caddy/` for `api.<domain>` only, `systemd/` backup, WAL, files backup and health timers, `bin/almash` renamed `bin/pb`). The web app is a Cloudflare Worker, not a container on this server.
+- Infra: copy `infra/` from the Almash repo into this repo's `infra/` and cut it down to one app (`bootstrap.sh`, `compose/{pg,biz,edge}`, `caddy/`, `systemd/` backup, WAL, files backup and health timers, `bin/almash` renamed `bin/pb`).
 - The internal API contract (`/internal/v1`) is not built.
 
 ## Other businesses

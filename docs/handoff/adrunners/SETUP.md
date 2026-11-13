@@ -6,11 +6,10 @@ browser on are marked (browser).
 
 ## Owner must click
 
-**Hosting (owner rule 2026-11-13).** No Vercel. The site is a Cloudflare Worker, as CarmaCars. The only deploy secrets are the Cloudflare API token (`CLOUDFLARE_API_TOKEN`: Workers, R2, KV, D1, Zone DNS, Turnstile and Email edit) and the Cloudflare account id (`CLOUDFLARE_ACCOUNT_ID`). Claude stores both in the GitHub environment `production` once you paste them; if the Almash token from hub phase 0 already covers them, nothing is asked. The Workers paid plan (US$5 a month for the whole Cloudflare account, shared by every Almash Worker) is switched on once in the Cloudflare dashboard (browser) if it is not already: CarmaCars' Worker needs it for its 30 s CPU limit. Everything else is read from settings at deploy time.
-
-1. **Domain.** Confirm the domain (OPEN_QUESTIONS.md 1) and keep it renewed. The domain must be on Cloudflare (Worker custom domains need it). If it is not yet, at the registrar change the two nameservers to the ones Claude gives you (browser, 2 minutes). That one change lets Claude make every record below by API, including the Worker's custom domains. Records Claude makes:
-   - `@` and `www`: Worker custom domains, created by the first Worker deploy (`wrangler.jsonc` `routes`), not A records
-   - `api` A (proxied) to the database server (Auth, REST, Storage only)
+1. **Domain.** Confirm the domain (OPEN_QUESTIONS.md 1) and keep it renewed. If the domain is not on Cloudflare yet, at the registrar change the two nameservers to the ones Claude gives you (browser, 2 minutes). That one change lets Claude make every record below by API. Only if you keep DNS at the registrar, add these records yourself:
+   - `@` A (proxied) to the server
+   - `www` CNAME to `<adrunners domain>` (proxied)
+   - `api` A (proxied) to the server (Auth, REST, Storage)
    - three SES DKIM CNAMEs `<token>._domainkey` (values from SES)
    - `mail` MX `feedback-smtp.<SES region>.amazonses.com` (priority 10) and `mail` TXT `v=spf1 include:amazonses.com ~all` (custom MAIL FROM)
    - `_dmarc` TXT `v=DMARC1; p=quarantine; rua=mailto:<dmarc address>`
@@ -35,9 +34,9 @@ A5. **Store review** (R2a). Approve the store listing text and screenshots Claud
 
 ## Claude does
 
-1. Server: `almash db create adrunners`, roles `adr_*`, network, slim Supabase (Auth, REST, Storage) with a business-only JWT secret, env file `/opt/almash/env/adrunners.env`, Caddy route for `api.<domain>` only, backups and the restore test. The web app does not run on this server.
-2. Cloudflare (API token and account id from hub phase 0): zone, the Worker `adrunners-prod` with its custom domains, R2 buckets, KV, the D1 tag cache and the Email binding (`scripts/deploy/cloudflare.sh`), every DNS record above, SSL Full (strict), Turnstile widget (site key public, secret as a Worker secret), one rate-limit rule on sign-in paths, zone analytics read by the cf-analytics job.
-3. GitHub: repo `almashdev/adrunners` (once the org exists), environment `production` with its secrets, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the web deploy is `scripts/deploy/cloudflare.sh`, modelled on CarmaCars `ci.yml`), a deploy key limited to `almash migrate adrunners` for migrations only, the kit tag pinned.
+1. Server: `almash db create adrunners`, roles `adr_*`, network, slim Supabase (Auth, REST, Storage) with a business-only JWT secret, env file `/opt/almash/env/adrunners.env`, Caddy site file, backups and the restore test.
+2. Cloudflare (API token from hub phase 0): zone, every DNS record above, SSL Full (strict), Turnstile widget (site key public, secret on the server), one rate-limit rule on sign-in paths, zone analytics read by the cf-analytics job.
+3. GitHub: repo `almashdev/adrunners` (once the org exists), environment `production` with its secrets, deploy key limited to `almash deploy adrunners`, the kit tag pinned.
 4. Stripe by API with the restricted key: webhook endpoint `https://<adrunners domain>/api/webhooks/stripe` (payment, refund, dispute events) and its signing secret, tax rates (HST and the province rates needed), test-mode fixtures for CI.
 5. SES: domain identity with DKIM, custom MAIL FROM `mail.<adrunners domain>`, configuration set, IAM user allowed to send only from `<adrunners domain>`, SNS topic to `https://<adrunners domain>/api/webhooks/ses`, daily caps as settings. Resend domain verified as the fallback.
 6. Quo and the shared line: Nothing. The hub owns the shared line and the Quo key; this business only talks to the hub.
@@ -48,4 +47,4 @@ A5. **Store review** (R2a). Approve the store listing text and screenshots Claud
 11. Uptime monitor entry for `https://<adrunners domain>/api/health`, owner-steps annotation on every deploy listing anything still waiting on the owner.
 12. Maps: key restricted to the domain and the Places and Geocoding APIs, daily caps per SKU (inventory row "Google Maps daily caps").
 13. AI (from R5): Workers AI through the same Cloudflare account and token (scope added by API), budget per feature as settings.
-14. Apps (R2a): Android upload keystore generated on the server (`almash secret new`), its password and base64 file into GitHub secrets, a copy for the owner's password manager; GitHub variables `APP_APPLE_TEAM_ID`, `APP_ANDROID_CERT_SHA256` and secrets for the App Store Connect API key, Play service account and Firebase files; `FCM_SERVICE_ACCOUNT` as a Worker secret; App Store Connect and Play app records `AdRunners` (bundle `ca.adrunners.app`, en-CA); listings, privacy labels, data safety, screenshots and the reviewer demo account on `example.test`; first `apps.yml` builds to TestFlight and Internal testing; `/.well-known` app-link files checked live.
+14. Apps (R2a): Android upload keystore generated on the server (`almash secret new`), its password and base64 file into GitHub secrets, a copy for the owner's password manager; GitHub variables `APP_APPLE_TEAM_ID`, `APP_ANDROID_CERT_SHA256` and secrets for the App Store Connect API key, Play service account and Firebase files; `FCM_SERVICE_ACCOUNT` into the server env; App Store Connect and Play app records `AdRunners` (bundle `ca.adrunners.app`, en-CA); listings, privacy labels, data safety, screenshots and the reviewer demo account on `example.test`; first `apps.yml` builds to TestFlight and Internal testing; `/.well-known` app-link files checked live.

@@ -76,7 +76,3 @@ Bugs and gaps: there is no public crew application form (the table and admin app
 | Keep (port, then adapt) | Replace |
 |---|---|
 | Service and city pages with their copy and JSON-LD, home sections, logos and photos, job status flow, client portal pages, crew portal pages (photos, clock, messages, earnings), admin screens (jobs, quotes, invoices, crews, services, clients, money), crew company model with Connect payouts, job reminder | Admin cookie (hub SSO), Supabase project (own Auth and DB on the server), Almash email relay and direct Resend (kit outbox, CleanGuys theme), public photo URLs (private storage, signed links), Vercel cron (minute tick), `/api/quote` (removed; one quote path into leads), blog via Almash API |
-
-## Hosting cutover (owner rule 2026-11-13)
-
-The site runs on Vercel today. No Vercel in the target: the cutover is "move from Vercel to the Cloudflare Worker (OpenNext, as CarmaCars), then delete the Vercel project". Remove every `@vercel/*` package and `vercel.json` while importing the code. The one Vercel cron (`/api/cron/job-reminders`) becomes the Worker cron trigger minute tick. Vercel Analytics and Speed Insights are replaced by the first-party beacon; the domain's DNS moves to Cloudflare if it is not there yet, because the Worker's custom domains need it.

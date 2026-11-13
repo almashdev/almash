@@ -62,7 +62,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 
 **Build.**
 
-- `site/`: Next.js OpenNext Worker app for almash.ca (home, brands, about, careers landing, contact, legal) with an enquiry form; `site/db/migrations` from the kit SQL templates; RLS and grants; schema marker; `/api/health`; minute tick; CI jobs `site` beside `hub`.
+- `site/`: Next.js standalone app for almash.ca (home, brands, about, careers landing, contact, legal) with an enquiry form; `site/db/migrations` from the kit SQL templates; RLS and grants; schema marker; `/api/health`; minute tick; CI jobs `site` beside `hub`.
 - Site admin pages behind the hub SSO (no own staff passwords); enquiries are leads with consent recorded for Almash only.
 - Email outbox through SES with the fallback; first-party beacon and live visitors; SEO via the kit (Organization, WebSite JSON-LD, sitemap, robots, OG, llms.txt), Search Console.
 - Hub phone gateway to section 10b: Quo webhook intake at the hub, `POST /internal/v1/comms/text` for businesses, caller lookup across every business through `/customers/lookup?phone=` (kit `lookupAll`), pop-up with per-business record cards and script tabs, STOP across every business.
@@ -89,14 +89,14 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 
 | § | Inventory row | Where | Copy from CarmaCars | Change | Status |
 |---|---|---|---|---|---|
-| 1 | One Next.js app for site + every portal | site + hub | `web/src/app`, `web/README.md`, `docs/architecture.md` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Next 16 v0 site on Vercel; move into `site/` on OpenNext, then delete the Vercel project; keep pages and copy) |
+| 1 | One Next.js app for site + every portal | site + hub | `web/src/app`, `web/README.md`, `docs/architecture.md` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Next 16 v0 site on Vercel; move into `site/`, keep pages and copy) |
 | 1 | Self-hosted Supabase on a VPS | site + hub | `infra/vps/` (`bootstrap.sh`, `cloud-init.yaml`, `supabase/docker-compose.yml`, `bin/`), mig `0194_self_hosted_usage_safeupdate` | Take as is (hub server); rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | VPS provisioning, copy and cutover | site + hub | `wf/vps-provision.yml`, `vps-copy.yml`, `vps-cutover.yml`, `infra/vps/CUTOVER.md`, `infra/vps/scripts/{copy,cutover,sequences.sql,filter-data.py}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | VPS operations workflow | site + hub | `wf/vps-ops.yml`, `infra/vps/scripts/{backend.sh,make-env.sh,jwt-keys.mjs,auth-env.mjs}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 1 | Website as a Cloudflare Worker (OpenNext) | site + hub | `web/open-next.config.ts`, `web/wrangler.jsonc`, `web/custom-worker.ts`, `l/platform/{runtime,cron-plan}.ts`, `docs/hosting/` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 1 | Deploy pipeline (Cloudflare Worker) | site + hub | `wf/ci.yml` deploy job, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,email-binding.sh,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| 1 | Website as Node server in Docker behind Caddy | site + hub | `infra/vps/web/{Dockerfile,site.caddy,docker-compose.yml}`, `web/scripts/vps-server.mjs`, `l/platform/{runtime,node-edge,cron-plan}.ts`, `docs/hosting/off-cloudflare.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| 1 | Deploy pipeline (VPS) | site + hub | `wf/deploy-vps.yml`, `scripts/deploy/{vps.sh,web-vps.sh,web-vps-remote.sh,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Owner-steps annotation | site + hub | mig `0321_owner_steps`, `scripts/deploy/owner-steps.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 1 | Worker smoke and bundle budget | site + hub | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| 1 | Worker/Node smoke and bundle budget | site + hub | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Cloudflare free tier in front | site + hub | `infra/cloudflare/email-forwarder/`, `i/turnstile`, `f/forms/Turnstile.tsx` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Integration adapters with fakes | site + hub | `i/README.md` and 17 adapters | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 1 | Edge page cache + last-good copy | site + hub | `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |

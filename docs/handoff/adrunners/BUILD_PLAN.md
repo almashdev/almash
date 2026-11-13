@@ -43,7 +43,7 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 
 **Build.**
 
-- Platform base: Next.js on OpenNext as a Cloudflare Worker (database on the Almash server), kit SQL templates (platform, door, signals, alerts, telephony), RLS and grants, schema marker, `/api/health`, minute tick, CI from the kit.
+- Platform base: Next.js standalone on the Almash server, kit SQL templates (platform, door, signals, alerts, telephony), RLS and grants, schema marker, `/api/health`, minute tick, CI from the kit.
 - Staff sign-in through the hub SSO; advertisers sign in with the business's own Auth (email and password, magic link, Google).
 - Public site: home, how it works, areas list and area pages, pages per business type (area x business type), pricing, FAQ, legal; slot request form (area, slot type, run date, artwork later).
 - Areas, slot types (flyer, door-hanger) and runs from the existing repo's data, moved into the own database; capacity per run as a setting.
@@ -78,10 +78,10 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 | 1 | Self-hosted Supabase on a VPS | Copy from CarmaCars | `infra/vps/` (`bootstrap.sh`, `cloud-init.yaml`, `supabase/docker-compose.yml`, `bin/`), mig `0194_self_hosted_usage_safeupdate` | Take as is; rename CarmaCars nouns. |
 | 1 | VPS provisioning, copy and cutover | Copy from CarmaCars | `wf/vps-provision.yml`, `vps-copy.yml`, `vps-cutover.yml`, `infra/vps/CUTOVER.md`, `infra/vps/scripts/{copy,cutover,sequences.sql,filter-data.py}` | Take as is; rename CarmaCars nouns. |
 | 1 | VPS operations workflow | Copy from CarmaCars | `wf/vps-ops.yml`, `infra/vps/scripts/{backend.sh,make-env.sh,jwt-keys.mjs,auth-env.mjs}` | Take as is; rename CarmaCars nouns. |
-| 1 | Website as a Cloudflare Worker (OpenNext) | Copy from CarmaCars | `web/open-next.config.ts`, `web/wrangler.jsonc`, `web/custom-worker.ts`, `l/platform/{runtime,cron-plan}.ts`, `docs/hosting/` | Take as is; rename CarmaCars nouns. |
-| 1 | Deploy pipeline (Cloudflare Worker) | Copy from CarmaCars | `wf/ci.yml` deploy job, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,email-binding.sh,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. |
+| 1 | Website as Node server in Docker behind Caddy | Copy from CarmaCars | `infra/vps/web/{Dockerfile,site.caddy,docker-compose.yml}`, `web/scripts/vps-server.mjs`, `l/platform/{runtime,node-edge,cron-plan}.ts`, `docs/hosting/off-cloudflare.md` | Take as is; rename CarmaCars nouns. |
+| 1 | Deploy pipeline (VPS) | Copy from CarmaCars | `wf/deploy-vps.yml`, `scripts/deploy/{vps.sh,web-vps.sh,web-vps-remote.sh,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. |
 | 1 | Owner-steps annotation | Copy from CarmaCars | mig `0321_owner_steps`, `scripts/deploy/owner-steps.sh` | Take as is; rename CarmaCars nouns. |
-| 1 | Worker smoke and bundle budget | Copy from CarmaCars | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. |
+| 1 | Worker/Node smoke and bundle budget | Copy from CarmaCars | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. |
 | 1 | Cloudflare free tier in front | Copy from CarmaCars | `infra/cloudflare/email-forwarder/`, `i/turnstile`, `f/forms/Turnstile.tsx` | Take as is; rename CarmaCars nouns. |
 | 1 | Integration adapters with fakes | Copy from CarmaCars | `i/README.md` and 17 adapters | Take as is; rename CarmaCars nouns. |
 | 1 | Edge page cache + last-good copy | Copy from CarmaCars | `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | Take as is; rename CarmaCars nouns. |
