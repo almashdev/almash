@@ -1,42 +1,30 @@
-import { type Brand } from './brand.ts';
+// Texts on the shared line: ONE thread per phone number, signed with a person's name, never a business name. Business is a
+// tag on a lead/job/note, not on the thread. STOP opts the number out of all MARKETING texts from every business;
+// transactional texts about an open job or booking still go through.
 
-// Texts on the shared line. One thread is one phone number AND one brand: the same person texting two brands has two
-// threads, each with its own signature, opt-out state and notes. The shared inbox shows a brand tag on every thread and
-// can be filtered by brand; unread counts are per brand so a salesperson who works one brand sees only theirs.
+export interface Thread { id: string; phone: string; lastAt: number; unread: number; marketingOptOut: boolean }
+export interface Msg { id: string; direction: 'in' | 'out'; at: number; body: string }
 
-export interface Thread { id: string; phone: string; brand: string | null; lastAt: number; unread: number; optedOut: boolean }
-export interface Msg { id: string; brand: string | null; direction: 'in' | 'out'; at: number; body: string }
-
-export const STOP_WORDS = ['stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit'];
-export const START_WORDS = ['start', 'unstop', 'yes'];
-/** CTIA keywords: the whole message, any case. START (not YES, which is an answer) lifts a stop. */
-export const isStop = (body: string): boolean => STOP_WORDS.includes(body.trim().toLowerCase().replace(/[.!]+$/, ''));
+export const isStop = (body: string): boolean => ['stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit'].includes(body.trim().toLowerCase().replace(/[.!]+$/, ''));
 export const isStart = (body: string): boolean => ['start', 'unstop'].includes(body.trim().toLowerCase().replace(/[.!]+$/, ''));
 
-/** A STOP applies to the brand the person was replying to (the thread's brand). Other brands' threads are unaffected. */
-export function applyKeyword(threads: readonly Thread[], phone: string, brand: string | null, body: string): Thread[] {
+/** STOP or START changes the number's one thread; nothing else. */
+export function applyKeyword(threads: readonly Thread[], phone: string, body: string): Thread[] {
   const flip = isStop(body) ? true : isStart(body) ? false : null;
-  if (flip === null) return [...threads];
-  return threads.map((t) => (t.phone === phone && t.brand === brand ? { ...t, optedOut: flip } : t));
+  return threads.map((t) => (flip !== null && t.phone === phone ? { ...t, marketingOptOut: flip } : t));
 }
 
-/** The text with the brand's signature; marketing also carries that brand's opt-out line. Transactional texts to an opted-out thread still must not send. */
-export function composeText(brand: Brand, body: string, kind: 'transactional' | 'marketing'): string {
-  const parts = [body.trim(), `- ${brand.signature}`];
-  if (kind === 'marketing') parts.push(brand.optOutLine);
+/** The text signed with the sender's name (a staff member, or "the team" style company person name). Marketing adds the stop line. */
+export function composeText(body: string, signer: string, kind: 'transactional' | 'marketing'): string {
+  const parts = [body.trim(), `- ${signer}`];
+  if (kind === 'marketing') parts.push('Reply STOP to stop marketing texts.');
   return parts.join('\n');
 }
-export function maySend(thread: Pick<Thread, 'optedOut'> | null, kind: 'transactional' | 'marketing', marketingConsent: boolean): { ok: true } | { ok: false; reason: 'opted_out' | 'no_consent' } {
-  if (thread?.optedOut) return { ok: false, reason: 'opted_out' };
-  if (kind === 'marketing' && !marketingConsent) return { ok: false, reason: 'no_consent' };
-  return { ok: true };
+/** Marketing needs consent for that business and no STOP. Transactional goes through when it is about an open job/booking, even after STOP. */
+export function maySend(thread: Pick<Thread, 'marketingOptOut'> | null, kind: 'transactional' | 'marketing', o: { marketingConsent?: boolean; aboutOpenItem?: boolean }): { ok: true } | { ok: false; reason: 'opted_out' | 'no_consent' | 'no_open_item' } {
+  if (kind === 'marketing') return thread?.marketingOptOut ? { ok: false, reason: 'opted_out' } : o.marketingConsent ? { ok: true } : { ok: false, reason: 'no_consent' };
+  return o.aboutOpenItem ? { ok: true } : { ok: false, reason: 'no_open_item' };
 }
 
-export function inbox(threads: readonly Thread[], brand: string | 'all' | 'untagged' = 'all'): Thread[] {
-  return threads.filter((t) => (brand === 'all' ? true : brand === 'untagged' ? t.brand === null : t.brand === brand)).sort((a, b) => b.lastAt - a.lastAt);
-}
-export function unreadByBrand(threads: readonly Thread[]): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const t of threads) out[t.brand ?? 'untagged'] = (out[t.brand ?? 'untagged'] ?? 0) + t.unread;
-  return out;
-}
+export const inbox = (threads: readonly Thread[]): Thread[] => [...threads].sort((a, b) => b.lastAt - a.lastAt);
+export const unreadTotal = (threads: readonly Thread[]): number => threads.reduce((n, t) => n + t.unread, 0);

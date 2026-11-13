@@ -1,13 +1,16 @@
 # @almash/kit/comms
-The shared phone line. All Almash businesses except CarmaCars share ONE number, so the BRAND is a first-class field on calls, texts, threads, leads and notes.
-- `brand.ts`: `Brand` (greetings, signature, opt-out line, menu digit) and `resolveBrand`: the caller's menu choice, then a tracked source from the last 30 minutes, then history from the last 90 days (flags `ambiguous` and lists the other brands), then the staff pick, else unknown.
-- `calls.ts`: the call pop-up model (`LiveCall` with brand and how it was resolved, brand badge, brand greeting, brand scripts, notes by brand with other brands' notes hidden), `ringList` (on-duty staff who work the brand), `missedCallText` (once a day per number and brand, signed as the brand, never to an opted-out thread, never in quiet hours).
-- `messages.ts`: threads are per phone number and brand; STOP applies only to the brand replied to; signatures and opt-out lines per brand; shared inbox filter and unread counts per brand.
-- `quo.ts`: verifies the Quo webhook on the raw body and normalises call and message events.
-- `sms.ts`: Twilio-compatible send, E.164, fake.
+The shared phone line. All Almash businesses except CarmaCars share ONE number. The line does not guess the business.
+- Every call rings everyone on duty (`ringList`). The greeting is the staff member's own name and no business name (`greeting`).
+- One thread per phone number. The caller is one person across ALL businesses.
+- Routing is by which business database the number exists in (spec 10b): on every call and text, `lookupAll` asks each business's customer records (a slow or failing business is reported as unreachable, never blocking). One match: auto-tag that business and open its record and scripts tab. Several: show each record (`recordTabs`), default to the business with the most recent open item, staff can switch. None: a new caller, untagged; staff tag the business with one tap when a lead or job is made (`tagChoice`).
+- The business is a TAG on a lead, job, booking or note (`brand` / `brand_id`). Untagged is allowed.
+- `calls.ts`: the pop-up model. `LiveCall` carries the `match` (each business's record with its open leads, jobs and bookings), past call and text counts and `notes`; `itemsView` and `notesView` label each with its business. `scriptTabs` gives one script tab per business (plus a shared tab) with the matched business active; staff can switch.
+- `messages.ts`: texts are signed with a person's name (`composeText`), never a business name. STOP opts the number out of all marketing texts from every business (`applyKeyword`, `maySend`); transactional texts about an open job or booking still go through.
+- `missedCallText`: once a day per number, no sends in quiet hours, signed with a person's name. It answers their call, so a marketing STOP does not block it.
+- `quo.ts`: verifies the Quo webhook on the raw body and normalises call and message events. `sms.ts`: Twilio-compatible send, E.164, fake.
 Wire up:
-- sql/telephony.sql.tmpl, one `app.brand` row per brand the business answers for, scripts in `app.call_script`.
-- `/api/webhooks/quo`: verify, `parseQuo`, resolve the brand (menu digit from the event, `app.phone_source`, history from threads, leads, orders), upsert the thread with `app.phone_thread_for`, store the call or message, bump the live topic `calls`.
-- The pop-up polls `LiveCall[]` (`CALLER_POLL_MS`) and a one-tap brand switch writes the staff choice.
-- Texts always go through `composeText` and `maySend`; the minute tick sends missed-call follow-ups.
-- Lead forms pass `brand` to `cleanLead`; visitor events carry `brand` for `intentScoreByBrand`.
+- sql/telephony.sql.tmpl; one `app.brand` row per business (its label and scripts).
+- `/api/webhooks/quo`: verify, `parseQuo`, `app.phone_thread_for(number)`, store the call or message, apply STOP and START with `app.phone_keyword`, bump the live topic `calls`.
+- Give `lookupAll` one `Lookup` per business, each calling that business's internal API (find the customer by E.164 number, return its open leads, jobs and bookings); read `app.phone_note` for notes; the pop-up polls (`CALLER_POLL_MS`).
+- The tag tap writes `brand_id` on the lead, job or note.
+- Lead forms pass `brand` to `cleanLead` as an optional tag; visitor events may carry `brand` for `intentScoreByBrand`.
