@@ -38,7 +38,7 @@ Emails: sources are `emails/src/emails/<code>.mjs` in CarmaCars, built by `email
 
 **What changes for Almash.**
 
-- Hub migration 0007 guesses the brand by menu digit and history; 10b replaces that with the database match. Write a new hub migration (never edit 0007) that drops the menu-digit path and stores the match result.
+- Already done in the hub (commit 65cc4b0): 0007 follows 10b (no menu, caller matched against each business's records, one thread per number, STOP across all) and `/api/webhooks/quo` takes Quo's events. Don't rebuild it; R1 only wires deploy, the `QUO_WEBHOOK_SECRET`, and each business's `/customers/lookup?phone=` endpoint (with its `items` list, 404 when unknown).
 - CarmaCars code that assumes a dedicated number (inventory 10b list) is rewritten for the shared line as it is ported.
 
 **Acceptance (each is a test or a command).**
