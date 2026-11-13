@@ -666,7 +666,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 | Backups restore-tested | Nightly restore + weekly PITR test | `wf/backup.yml`, `wf/vps-backup.yml` |
 ## 30. Build for Almash: summary of what the user asked to have everywhere
 
-- **Phone stack on one shared number** (section 10 + 10b): caller pop-up with brand pill and brand record card, brand-specific Call helper scripts and FAQ/objection answers, notes tagged by brand, after-call summaries, missed-call tasks routed by brand, shared inbox with brand tags, per-brand SMS signatures and opt-outs, Twilio bridge with a brand whisper, Quo contacts with brand suffix, recording notice.
+- **Phone stack on one shared number** (section 10 + 10b): calls ring everyone, staff greet with their own name; caller matched by which business database they exist in; pop-up shows the person across all businesses with per-business record cards and script tabs; notes, leads and missed-call tasks tagged by business; one thread per number, texts signed by the person; STOP opts out of marketing from every business. All calls run through Quo (no recording notice).
 - **Signals and leads** (section 12): beacon, 29 visitor signals with brand-specific rules, likelihood score, signal alerts, one-click actions, person timeline across every channel, intent score, claims/holds/bulk assign/outcomes, auto leads, unassigned alerts, one cross-brand lead inbox at the hub. Build a single **risk panel** per person (does not exist in CarmaCars as one thing).
 - **Self-heal and watchdogs** (section 29) at the hub, one runbook with per-brand signatures.
 - **Staff gamification**: reuse the Sales leaderboard, KPI scorecards and townhall; points, badges and challenges must be built new (none exist).
@@ -698,7 +698,7 @@ The old catalog (~216 items) is missing, under-describes or mislabels the follow
 19. Call lanes (Fleet lane vs customer service) (mig `0970`).
 20. Lead hold for customer service/Fleet on a call (mig `2320`).
 21. Quo deep links Call/Text with `from=` (`f/phone/quo-links.ts`).
-22. Recording of Twilio calls with no caller notice (flag for Almash) (mig `1880`).
+22. Recording of Twilio calls with no caller notice (Almash: calls run through Quo, no notice needed) (mig `1880`).
 23. Lead claims with timers, extension, max live claims, Next lead, outcomes, 60-day won attribution (mig `0950`); bulk assignment (mig `2411`).
 24. One-click visitor actions (invite to chat, single-use code, assign, suggest similar) and per-item "most compared" (mig `0086`).
 25. Sales leaderboard (dashboard, Live, townhall) and the fact that no staff points/badges/challenges exist.
