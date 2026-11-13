@@ -1,3 +1,5 @@
+> **Claude Code project: start by reading docs/handoff/START_HERE.md and do everything in it. The owner may say only "go".**
+
 # Almash (almash.ca)
 
 The Almash parent company site (almash.ca) plus the hub (hub.almash.ca): one staff sign-in across every Almash business, the combined admin and staff portal, the shared phone line and the cross-business lead inbox. The site takes company enquiries; the hub reads each business only through its internal API.
