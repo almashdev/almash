@@ -1,3 +1,4 @@
+import { defineTemplates } from '../../../packages/kit/src/email/ses.ts';
 import type { EmailDef } from './theme.ts';
 
 // The email catalogue of the Almash site. Names follow the CarmaCars catalogue with the site's nouns:
@@ -60,3 +61,15 @@ export const TEMPLATES = {
   })
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
+
+// Every template names its category, and the category picks the provider (kit 0.1.2): these all go through Amazon SES.
+// The site sends no marketing email in R1; a marketing template added later must say so here and goes through Resend.
+export const CATALOGUE = defineTemplates<TemplateName>({
+  enquirer_request_received: { category: 'transactional', subject: 'We got your message', description: 'To the person who sent the contact form, at once.' },
+  staff_enquiry_new: { category: 'staff', subject: 'New enquiry', description: 'To Admins and the extra addresses in Settings, at once.' },
+  staff_site_alert: { category: 'staff', subject: 'Site alert', description: 'To Admins when a watchdog raises an alert.' },
+  staff_site_recovered: { category: 'staff', subject: 'Recovered', description: 'To Admins when the alert clears.' },
+  staff_job_failed: { category: 'staff', subject: 'A scheduled job failed', description: 'To Admins after three failures in a row.' },
+  applicant_application_received: { category: 'transactional', subject: 'Your application', description: 'To an applicant, at once.' }
+});
+

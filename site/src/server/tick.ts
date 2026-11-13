@@ -3,7 +3,7 @@ import { tick, type Job, type TickResult } from '@kit/platform/tick.ts';
 import { TEMPLATES } from '@/emails/templates';
 import { syncCareers } from './careers';
 import { call } from './db';
-import { render, sendDue } from './email';
+import { asQueued, render, sendDue } from './email';
 import { env } from './env';
 
 // The minute tick (kit/platform): the jobs with their cadence, run by the server's own timer (src/instrumentation.ts)
@@ -18,7 +18,7 @@ async function watchdog(): Promise<void> {
       : a.code.startsWith('job_') ? TEMPLATES.staff_job_failed({ job: a.code.slice(4), error: a.detail ?? '', url }) : TEMPLATES.staff_site_alert({ title: a.title, detail: a.detail, url });
     const mail = await render(def, 'staff');
     const template = a.cleared ? 'staff_site_recovered' : a.code.startsWith('job_') ? 'staff_job_failed' : 'staff_site_alert';
-    for (const to of w.staff) await call('outbox_queue', { to, subject: mail.subject, html: mail.html, text: mail.text, template, category: 'staff' });
+    for (const to of w.staff) await call('outbox_queue', asQueued(mail, template, to));
   }
 }
 

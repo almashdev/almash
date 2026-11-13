@@ -8,7 +8,7 @@ Read this first in a new session. It says what exists, how to check it and what 
 |---|---|
 | `site/` | almash.ca: public pages, enquiry form, central careers pages, staff portal behind hub sign-in, internal API v1, the old relay routes, email outbox, minute tick |
 | `hub/` | hub.almash.ca: staff sign-in, portal, shared phone line, hiring with careers roles, texts for the businesses |
-| `packages/kit/` | @almash/kit 0.1.1 (compiled from source by both apps) |
+| `packages/kit/` | @almash/kit 0.1.2 (compiled from source by both apps) |
 | `infra/` | server tooling, `businesses.conf`, Caddy, deploy script |
 | `docs/releases/r1.md` | what R1 shipped, what is left, defaults used |
 | `docs/handoff/OWNER_STEPS.md` | every step that needs the owner |

@@ -5,7 +5,7 @@ import { verifyTurnstile } from '@kit/security/turnstile.ts';
 import { TEMPLATES } from '@/emails/templates';
 import { careers } from '@/server/careers';
 import { call, dbMessage } from '@/server/db';
-import { render } from '@/server/email';
+import { asQueued, render } from '@/server/email';
 import { env } from '@/server/env';
 import { hubPost } from '@/server/hub';
 import { addressOf, visitorKey } from '@/server/request';
@@ -45,7 +45,7 @@ export async function sendApplication(_prev: ApplyState, form: FormData): Promis
   if (!r.data.duplicate && cleaned.lead.email) {
     try {
       const mail = await render(TEMPLATES.applicant_application_received({ name: cleaned.lead.name, role: role.title, roleUrl: `${env.origin()}/careers/${role.slug}` }));
-      await call('outbox_queue', { to: cleaned.lead.email, subject: mail.subject, html: mail.html, text: mail.text, template: 'applicant_application_received', category: 'transactional' });
+      await call('outbox_queue', asQueued(mail, 'applicant_application_received', cleaned.lead.email));
     } catch (e) { console.error('[site] application email not queued:', dbMessage(e)); }
   }
   return { ok: true, problems: [], values: {} };

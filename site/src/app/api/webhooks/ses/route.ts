@@ -16,6 +16,6 @@ export async function POST(req: Request) {
     await fetch(m.SubscribeURL, { signal: AbortSignal.timeout(5000) }).catch(() => undefined);
     return new Response('ok');
   }
-  for (const e of sesEvents(m.Message ?? '')) await call('suppress', e.email, e.kind);
+  for (const e of sesEvents(m.Message ?? '')) await call('email_suppress', e.email, e.kind);
   return new Response('ok');
 }

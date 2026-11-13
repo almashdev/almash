@@ -28,5 +28,10 @@ update app.notification_outbox set send_after = now() where id = (select id from
 select app.outbox_result((select id from t_m), '{"status":"sent","provider":"ses","message_id":"m-1"}');
 select test.eq('a sent row is marked with its provider', (select status || '/' || provider from app.notification_outbox where id = (select id from t_m)), 'sent/ses');
 select test.eq('today''s provider count includes it', (app.outbox_due(50)->>'ses_today')::int, 1);
-select app.suppress('Bounce@Example.test', 'bounce');
+select app.email_suppress('Bounce@Example.test', 'bounce');
 select test.ok('a bounced address is on the suppression list in lower case', (app.outbox_due(50)->'suppressed') ? 'bounce@example.test');
+select test.ok('an unsubscribed address is listed apart: it still gets replies', (app.outbox_due(50)->'unsubscribed') ? 'm@example.test' and not (app.outbox_due(50)->'suppressed') ? 'm@example.test');
+select app.outbox_queue('{"to":"bounce@example.test","subject":"Re","html":"h","text":"t"}');
+select test.eq('mail to a bounced address is suppressed as it is queued', (select status from app.notification_outbox where to_address = 'bounce@example.test'), 'suppressed');
+select test.throws('a marketing row can never be marked as sent through SES', $$update app.notification_outbox set provider = 'ses' where category = 'marketing'$$, 'marketing_not_ses');
+select test.throws('an unknown category is refused', $$select app.outbox_queue('{"to":"x@example.test","subject":"s","html":"h","text":"t","category":"newsletter"}')$$, 'category');
