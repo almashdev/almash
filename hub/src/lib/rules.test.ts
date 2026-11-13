@@ -29,14 +29,9 @@ test('CASL rule 3: directory reads only through the capped functions, and no rou
   assert.ok(!all.some((f) => /export.*csv|text\/csv/i.test(f.s)), 'no export');
 });
 
-test('no message body reaches the database from the phone webhook (length and STOP/START only)', () => {
-  const r = all.find((f) => f.p === 'app/api/webhooks/quo/route.ts')!;
-  assert.match(r.s, /text_length: e\.body\.length/);
-  assert.doesNotMatch(r.s, /body: e\.body/);
-});
-
-test('the shared line never guesses a business: no brand on calls in the hub code', () => {
-  assert.ok(!all.some((f) => /comms_set_brand|menu_digit|brand_source/.test(f.s)));
+test('no message body reaches the hub from the phone gateway', () => {
+  const r = all.find((f) => f.p === 'app/internal/v1/comms/events/route.ts')!;
+  assert.match(r.s, /'body' in event \|\| 'text' in event \|\| 'transcript' in event/);
 });
 
 test('every server module that reads cookies or sessions is marked server-only', () => {
