@@ -1157,3 +1157,18 @@ Rows covered: 1014. R1 324, R2 199, R3 172, R4 137, R5 92, Hub 69, Infra 13, Ski
 | Edge copy of public pages (rules) (1) | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
 | Worker size guard (1) | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
 | Kept assets across deploys (1) | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
+
+## SEO pages (programmatic)
+
+Owner request (2026-11-13): a very large number of search pages, built the way CarmaCars builds its place and vehicle pages. Full design in `SEO_PAGES.md` (this folder) and `docs/handoff/SEO_STRATEGY.md` in the Almash repo. Addressable URLs: 5,658,623,000 (5.66 billion); launch sitemap: 20,260 URLs; the indexed set grows only through the quality gate. This section places the work in releases; it adds to the release sections above and wins where they disagree (for example a row above marked "not needed": the writing kit quality gates and the programmatic page counts are needed).
+
+| Release | SEO pages work (families by ID from SEO_PAGES.md) |
+|---|---|
+| R1 | AJ2 category x place for Ontario (the plan's "pages per category and per city"), inventory gate, place set, sitemaps, IndexNow, cache, Search Console |
+| R2 | AJ1 item x place (gated) |
+| R4 | AJ3, AJ4, AJ6 earn pages, Arabic versions (the plan's "programmatic pages") |
+| R5 | AJ5, AJ7, AJ8, neighbourhood level, other provinces by stage rule |
+
+Rows this brings into the first family's release (inventory section 13, if not already placed there): Search terms x places (programmatic), Places gazetteer pipeline (from `@almash/kit/places`), Region and scope switches, Place pages mechanics, Writing kit and Writing kit quality gates, Longer pages from real data, Sitemaps at scale, IndexNow + crawl speed, IndexNow and sitemap limits, Search Console API, Search growth loop settings, Index coverage tracking, Service synonyms: 'Also searched as', Programmatic page counts and sitemap limits, Search scope Full/Core and the crawler CPU guard, Edge page cache + last-good copy (as the Node + Cloudflare translation in SEO_PAGES.md section 2).
+
+Acceptance added to that release: every item of SEO_PAGES.md section 5, starting with: `/rent/camping/<a GTA municipality>` with 3 or more live camping listings in range answers 200 with the listing count, cheapest and median daily price, distances and next free dates, at least 8 page-specific facts, Breadcrumb + ItemList + FAQPage JSON-LD.
