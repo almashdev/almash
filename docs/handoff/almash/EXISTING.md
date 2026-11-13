@@ -80,7 +80,3 @@ Bugs and gaps: build ignores type errors; most brand sites refuse iframes, so `/
 | Parent site pages and copy, timeline and brand list, brand tokens, `/confirm` page idea (each business gets its own on its domain), per-brand email copy (handed to each business), CRM data export, admin ideas listed above | Admin cookie (hub SSO), `/api/proxy` and iframe pages (brand pages with real content and links out), the email relay (`/api/contact`, `/api/notify`) once every brand has its own outbox, the Edge Function scheduler (hub minute tick; follow-ups per business with consent), cross-brand enrollment and the sign-up trigger (removed), the shared Supabase project (own databases per business) |
 
 Cutover order matters: CleanGuys, Zillions and the other brand sites still call `almash.ca/api/contact`, `/api/notify` and `/api/blogs`. Keep those three routes answering (behind rate limits, with the open proxy removed) until the last brand has moved its forms and emails to its own app, then retire them.
-
-## Hosting cutover (owner rule 2026-11-13)
-
-The site runs on Vercel today. No Vercel in the target: the cutover is "move from Vercel to the Cloudflare Worker (OpenNext, as CarmaCars), then delete the Vercel project". Remove every `@vercel/*` package and `vercel.json` while importing the code. Vercel Analytics and Speed Insights are replaced by the first-party beacon; the domain's DNS moves to Cloudflare if it is not there yet, because the Worker's custom domains need it.

@@ -3,7 +3,7 @@
 Only decisions that block building. Each has a recommended default; the build proceeds on the default and lists it in the release notes, and every default is a setting or a one-line change later.
 
 1. **Which domain is the CleanGuys site on, and is it on Cloudflare yet?**
-   Default: Keep the domain the current site uses; move its DNS to Cloudflare at cutover A, which moves the site from Vercel to the Cloudflare Worker (one nameserver change by the owner; the Worker custom domains need Cloudflare DNS).
+   Default: Keep the domain the current site uses; move its DNS to Cloudflare at cutover A (one nameserver change by the owner).
 
 2. **Which services and which GTA cities to launch with?**
    Default: Services from the current site, plus the seasonal ones the kit names (snow, leaf cleanup, spring cleanup); cities: Toronto and the cities of Peel, York, Durham and Halton. Both are settings tables, so changes need no release.
