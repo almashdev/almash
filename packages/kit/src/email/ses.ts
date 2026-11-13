@@ -1,13 +1,11 @@
-// r41 (migration 2570, docs/changes/2026-11-12-r41-ses.md): Amazon SES as the first email provider of the send-outbox
-// Edge Function. Pure and dependency free (Web Crypto only, no AWS SDK): the Edge Function imports this file (copied
-// next to it at deploy time as ses.ts, scripts/deploy/supabase.sh) and the unit tests read it.
+// Amazon SES as the first email provider of the outbox sender (spec 9). Pure and dependency free (Web Crypto only, no
+// AWS SDK).
 //   - sigV4: AWS Signature Version 4, written by hand (checked against AWS's published test vectors)
 //   - mimeMessage: the raw MIME email (HTML and text, Reply-To, List-Unsubscribe and List-Unsubscribe-Post, attachments);
 //     SES v2's Simple content cannot carry every header we need, so the email goes as Raw content
 //   - sesSend: SES v2 SendEmail (POST /v2/email/outbound-emails), its message id or a classified error
 //   - emailProviderOrder: which provider the sender tries first
-// SES is paid per use (about USD 0.10 per 1,000 emails): the owner approved it as the main sender (2026-11-12), the one
-// exception to "never a paid send", held at the Program setting email_ses_daily_max a day.
+// SES is paid per use (about USD 0.10 per 1,000 emails), held at the business's daily cap setting.
 
 const enc = new TextEncoder();
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -138,25 +136,17 @@ export async function sesSend(c: SesConfig, m: SesMail, fetcher: typeof fetch = 
   }
 }
 
-// ---------------------------------------------------------------- which emails SES may send
-// SES production access is requested for transactional email, and AWS's terms want recipients who asked for the email:
-// marketing (category 'marketing', the campaigns of 2520 included) never goes through SES unless the Program setting
-// email_ses_marketing is on (off by default). Booking, payment, sign-in, staff and owner email may.
-export const sesMaySend = (category: string, sesMarketing: boolean) => category !== 'marketing' || sesMarketing;
-
 // ---------------------------------------------------------------- which provider first
-// 2600 (the owner, 2026-11-12): booking and system email (every category but marketing) goes through SES first when its
-// keys are set, the Program setting email_ses_enabled is on, today's SES count is under email_ses_daily_max and it is not
-// resting after an account-level refusal; when SES cannot or refuses, Resend's free plan sends it. Cloudflare only when the
-// Program setting email_cloudflare_enabled is on (cfOn/cfLeft are 0 otherwise) and never for marketing. Marketing: Resend's
-// free plan only (SES only with email_ses_marketing). An empty list: nothing may send now (the email is held as before).
-export type Provider = 'ses' | 'cf' | 'resend';
-// With a category, SES only for the emails it may send (sesMaySend).
-export function emailProviderOrder(s: { sesConfigured: boolean; sesEnabled: boolean; sesLeft: number; sesResting?: boolean; cfOn: boolean; cfLeft: number; resendLeft: number;
+// SES first when its keys are set, the business's switch is on, today's SES count is under its daily cap and it is not
+// resting after an account-level refusal. Resend's free plan is the fallback and sends transactional mail only, never
+// marketing (spec 9). A business may keep marketing off SES with sesMarketing: false (AWS wants recipients who asked
+// for the mail). An empty list: nothing may send now and the email is held in the outbox.
+export type Provider = 'ses' | 'resend';
+export const sesMaySend = (category: string, sesMarketing = true) => category !== 'marketing' || sesMarketing;
+export function emailProviderOrder(s: { sesConfigured: boolean; sesEnabled: boolean; sesLeft: number; sesResting?: boolean; resendConfigured?: boolean; resendLeft: number;
   category?: string; sesMarketing?: boolean }): Provider[] {
   const out: Provider[] = [];
-  if (s.sesConfigured && s.sesEnabled && s.sesLeft > 0 && !s.sesResting && (s.category === undefined || sesMaySend(s.category, s.sesMarketing === true))) out.push('ses');
-  if (s.cfOn && s.cfLeft > 0 && s.category !== 'marketing') out.push('cf');
-  if (s.resendLeft > 0) out.push('resend');
+  if (s.sesConfigured && s.sesEnabled && s.sesLeft > 0 && !s.sesResting && (s.category === undefined || sesMaySend(s.category, s.sesMarketing ?? true))) out.push('ses');
+  if (s.resendConfigured !== false && s.resendLeft > 0 && s.category !== 'marketing') out.push('resend');
   return out;
 }

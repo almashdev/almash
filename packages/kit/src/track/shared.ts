@@ -1,5 +1,5 @@
-// Live visitors (migration 0060): what the Worker entry (custom-worker.ts) and the app's own route (/api/t) both do
-// with a beacon before the one database call. No imports: it runs in the Worker entry and in Node.
+// Live visitors: what the Node entry and the app's own route (/api/t) both do with a beacon before the one database
+// call (app.track_ingest). No imports: runs in Node and in a worker.
 
 /** Crawlers, link previews, monitors and scripts. Headless browsers too, unless allowed (the local end-to-end tests). */
 const BOT = /bot\b|bot\/|crawl|spider|slurp|mediapartners|facebookexternalhit|embedly|quora link|outbrain|pinterest\/|preview|vkshare|w3c_validator|whatsapp|telegram|discord|skype|lighthouse|pagespeed|gtmetrix|pingdom|uptime|monitor|curl\/|wget\/|python-|python\/|axios\/|node-fetch|go-http-client|java\/|okhttp|libwww|httpclient|scrapy|phantomjs/i;
@@ -20,22 +20,24 @@ export function deviceOf(ua: string | null | undefined): 'phone' | 'tablet' | 'd
 export interface Beacon {
   sid: string; vid: string; consent: 'analytics' | 'essential'; device?: string; ref?: string; landing?: string;
   utm?: Record<string, string>; ad?: '1';
-  /** 0103: the last batch of the page (pagehide): the session ends after its events are stored. Not sent to the database. */
+  /** the last batch of the page (pagehide): the session ends after its events are stored. Not sent to the database. */
   end?: '1';
   events: Array<{ k: string; path?: string; slug?: string; bn?: string; m?: string; ms?: number; d?: Record<string, string> }>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const KINDS = new Set(['page_view', 'page_leave', 'search', 'request_started', 'request_abandoned', 'email_link_opened', 'pay_left', 'chat_opened',
-  // 0086 (analytics consent only; the database checks each detail against its own short list again)
-  'quote_seen', 'request_step', 'help_open', 'contact_click', 'photos', 'browse', 'friction']);
-/** The details an event may carry: dates, the price shown, a form step, a question's topic, how they contacted us, photos
- *  looked through, a sort or filter, a form error. Never anything a visitor types. */
-const DETAIL = ['pickup', 'return', 'days', 'total', 'avail', 'deliv', 'xdrv', 'step', 'topic', 'via', 'n', 'sort', 'filter', 'maxp', 'type'] as const;
+export const DEFAULT_KINDS: readonly string[] = ['page_view', 'page_leave', 'search', 'form_started', 'form_abandoned', 'email_link_opened', 'pay_left', 'chat_opened',
+  'quote_seen', 'step', 'help_open', 'contact_click', 'cta_click', 'browse', 'friction'];
+/** The details an event may carry: a step, a topic, how they contacted us, a sort or filter, a form error, a count.
+ *  Never anything a visitor types. A business adds its own short keys (dates, a price shown) in `detailKeys`. */
+export const DEFAULT_DETAIL: readonly string[] = ['step', 'topic', 'via', 'n', 'sort', 'filter', 'type', 'total'];
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
 
 /** The batch as the database expects it, or null when it is not one. Strings are cut short; unknown keys dropped. */
-export function cleanBeacon(raw: unknown, ua: string | null): Beacon | null {
+export interface CleanOptions { kinds?: readonly string[]; detailKeys?: readonly string[] }
+export function cleanBeacon(raw: unknown, ua: string | null, opts: CleanOptions = {}): Beacon | null {
+  const KINDS = new Set(opts.kinds ?? DEFAULT_KINDS);
+  const DETAIL = opts.detailKeys ?? DEFAULT_DETAIL;
   if (!raw || typeof raw !== 'object') return null;
   const b = raw as Record<string, unknown>;
   if (typeof b.sid !== 'string' || !UUID.test(b.sid) || typeof b.vid !== 'string' || !UUID.test(b.vid)) return null;
@@ -69,7 +71,7 @@ export function cleanBeacon(raw: unknown, ua: string | null): Beacon | null {
   return out;
 }
 
-/** 0103: the heartbeat of an open page, {beat: 1, sid, vid, path?, end?}: one cheap UPDATE of the session (app.track_beat),
+/** the heartbeat of an open page, {beat: 1, sid, vid, path?, end?}: one cheap UPDATE of the session (app.track_beat),
  *  no event and no signals. `end` (pagehide) marks the session ended. */
 export interface Beat { sid: string; vid: string; path?: string; end?: '1' }
 export function isBeat(raw: unknown): boolean {
@@ -86,7 +88,7 @@ export function cleanBeat(raw: unknown): Beat | null {
   return out;
 }
 
-/** 0103: how long /api/t waits for the database before it answers anyway. The call itself carries on in the
+/** how long /api/t waits for the database before it answers anyway. The call itself carries on in the
  *  background (waitUntil), so a slow database costs the visitor nothing and never shows as a 502. */
 export const BEACON_WAIT_MS = 2_000;
 export const BEAT_WAIT_MS = 1_500;
@@ -110,11 +112,12 @@ export async function ipKey(ip: string | null, salt: string): Promise<string | n
 
 export const MAX_BEACON_BYTES = 16_384;
 
-/** An email link into the renter portal (?m=<outbox row>) may meet a sign-in redirect that drops the query: the Worker
- *  entry (and the local server) keep the id for an hour in a first-party cookie the beacon reads once. */
-export function emailLinkCookie(url: string, secure: boolean): string | null {
+/** An email link into a customer page (?m=<outbox row>) may meet a sign-in redirect that drops the query: the entry
+ *  keeps the id for an hour in a first-party cookie the beacon reads once. `pathPattern` is the customer pages that
+ *  carry such links. */
+export function emailLinkCookie(url: string, secure: boolean, pathPattern: RegExp = /^\/account\//): string | null {
   const u = new URL(url);
   const m = u.searchParams.get('m');
-  if (!/^\/account\/bookings\//.test(u.pathname) || !m || !UUID.test(m)) return null;
+  if (!pathPattern.test(u.pathname) || !m || !UUID.test(m)) return null;
   return `al_m=${m}; Path=/; Max-Age=3600; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
