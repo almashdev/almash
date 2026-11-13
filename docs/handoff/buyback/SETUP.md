@@ -23,6 +23,13 @@ browser on are marked (browser).
 7. **Google Business Profile.** Create or claim the BuyBack profile (online buyer, with the drop-off address if there is one) and verify it (video or postcard). Then click Connect Google in Admin > Settings > Reviews (browser).
 8. **Hub sign-in.** Open the hub and approve your own BuyBack Admin membership if asked; set the break-glass password and its second factor for BuyBack (browser).
 9. **Legal.** Approve the privacy and terms wording once the lawyer has reviewed it (one Approve click in Admin > Settings > Terms).
+10. **App stores (once for Almash, for the R2A apps).** Skip any step already done for another Almash brand.
+   - D-U-N-S number for Almash Corp: look it up or request it at developer.apple.com/enroll/duns-lookup (free, up to 5 business days).
+   - Apple Developer Program as an Organization with a company Apple Account and two-step sign-in on (US$99 a year; browser, ID check). Then in App Store Connect > Users and Access > Integrations, create an App Store Connect API key (App Manager) and paste the key file, key id and issuer id where Claude asks; Claude stores them as GitHub secrets.
+   - Google Play Console as an Organization (US$25 once; browser, identity check). Then create a service account with release rights for the API and paste its JSON key where Claude asks.
+   - Accept the store agreements (paid apps, tax and banking forms are not needed for a free app) when Apple or Google ask (browser).
+   - Firebase: sign in with the Google account when Claude asks, so it can create the BuyBack Firebase project for push (free). Upload the Apple push key (APNs .p8, made in the Apple account) when Claude shows the screen.
+   - Submit for review: click Submit in App Store Connect and Play Console once Claude has uploaded the builds, listing copy and screenshots (browser, 2 minutes each).
 
 ## Claude does
 
@@ -39,3 +46,4 @@ browser on are marked (browser).
 11. Uptime monitor entry for `https://buybackprogram.ca/api/health`, owner-steps annotation on every deploy listing anything still waiting on the owner.
 12. Maps: key restricted to the domain and the Places and Geocoding APIs, daily caps per SKU (inventory row "Google Maps daily caps").
 13. AI (from R5): Workers AI through the same Cloudflare account and token (scope added by API), budget per feature as settings.
+14. Apps (R2A): `apps/buyback` from the CarmaCars shell, icons and splash from the brand kit, `apple-app-site-association` and `assetlinks.json` served, Firebase project and FCM key on the server, signing keys and store API keys in GitHub secrets, `apps.yml` builds and uploads to TestFlight and the Play internal track, store listing text and screenshots filled by API.

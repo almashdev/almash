@@ -29,6 +29,15 @@ Feature parity target: YORENT_PARITY.md (features only; never copy Yo!Rent's cod
 9. Use the platform's own API or connector for site operations instead of clicking through a browser. If the API cannot do something, extend it.
 10. Fresh session per release, seeded from `docs/KNOWLEDGE_BASE.md`. Update that doc at the end of each release (what shipped, what is next, open owner steps).
 
+## Apps (owner rule)
+
+Owner decision 2026-11-13: every business ships real iOS and Android apps. Ajar's apps are built by copying the CarmaCars store app (Capacitor shell, inventory row "Store app (Capacitor)": `apps/carmacars/`, `wf/apps.yml`, `docs/apps/`, `web/src/lib/native/`, mig `0390`), never written from scratch.
+
+- One app for every role, the shell opening the site's `/app` so every web release reaches the app with no store update.
+- Ajar branding throughout (name, icon, splash, colours), bundle and package id `rent.ajar.app`, universal links and app links for `ajar.rent`, push notifications for every time-sensitive customer notice, native camera bridge, biometric unlock, share sheet. Push topics: rent request received, offer ready, booking confirmed, pickup and return reminders, messages, payout sent. Camera for listing photos, ID and handover condition photos. Ships in release R1A, right after R1 gives listers and renters accounts.
+- Store listing copy, keywords and screenshots written for Ajar, never copied from another brand. Apple guideline 4.3: the app must carry real native value, not just wrap the site.
+- Developer accounts: Almash Corp's Apple Developer Program and Google Play Console (default, OPEN_QUESTIONS 6). Keys and signing files go to GitHub secrets, never the repo. Owner steps are in SETUP.md.
+
 ## Stack
 
 - Next.js (App Router, TypeScript, `output: 'standalone'`) in one Docker container on the Almash server (slug `ajar`, database code `ajar`, network 172.30.6.0/24), behind Caddy, with Cloudflare's free proxy in front.
