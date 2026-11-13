@@ -16,6 +16,7 @@ These belong to the hub phases (spec section 13). Claude checks each and only as
 
 | # | Step | When | Exact thing to click or type |
 |---|---|---|---|
+| 0 | Lock the old admin (security, now) | Before anything else | In the old hosting project's environment settings, change `ADMIN_SECRET`, `NEXT_PUBLIC_ADMIN_KEY` and `NEXT_PUBLIC_ADMIN_PASSWORD` to new random values and redeploy, or let Claude do it by API if a token is available. The old values are readable by anyone in the site's JavaScript (EXISTING.md note 1). Claude then takes `/admin` offline until the ported Admin portal ships in R1. |
 | 1 | Domain on Cloudflare | Before R1 deploy | If `boook.ca` is not yet on Cloudflare: at the registrar, change the nameservers to the two Cloudflare names Claude gives (registrar login is the owner's). Nothing to do if it is already on Cloudflare. |
 | 2 | Search Console owner | R1 deploy day | Sign in to Google once in the browser Claude opens; Claude adds the Domain property `boook.ca` (verified by a DNS TXT record Claude creates) and then the owner clicks Allow on the Admin > SEO "Connect Search Console" screen. Bing Webmaster Tools: click "Import from Google Search Console". |
 | 3 | Resend fallback | R1 | If the brand has no Resend account: sign up (owner email, terms). Claude adds the domain, DNS records and the API key. |
@@ -24,6 +25,11 @@ These belong to the hub phases (spec section 13). Claude checks each and only as
 | 6 | Listing site calendar links | R2 | If properties are already on Airbnb or VRBO: sign in once in the browser so Claude can copy each listing's calendar export link and paste Boook's export link back. |
 | 7 | Google Business Profile | R1 | Claim or create the Boook profile (owner's Google account). Google verifies by video or postcard; that step is the owner's. Claude fills categories, hours, links and photos. |
 | 8 | Short-term rental licences | Before taking stays in a city | Where a city requires a licence, the owner applies (identity and payment are his). Claude prepares the forms in R5. |
+| A1 | D-U-N-S number for Almash Corp | Before R2a, once for every Almash app | On Apple's D-U-N-S lookup page, search the company's legal name and mailing address; if not found submit the form (free, up to 5 to 14 business days). Skip if already done for another Almash app. |
+| A2 | Apple Developer Program (organisation) | Before R2a, once for every Almash app | Enrol as an Organization with the company Apple Account (two-factor on), D-U-N-S number, legal name, website; pay US$99 a year. Then, signed in, let Claude open the browser to create the `ca.boook.app` identifier (Associated Domains, Push), the APNs key and the App Store Connect API key (Admin). Download each `.p8` once into the password manager; Claude moves it into GitHub secrets. |
+| A3 | Google Play Console (organisation) | Before R2a, once for every Almash app | Sign up as an organisation with the company Google account, D-U-N-S number, developer name `Boook` for this app's listing, photo ID check; pay US$25 once. Then sign in once in the browser Claude opens so it can create the `Boook` app, the upload service account and copy the signing certificate fingerprints. |
+| A4 | Firebase project | Before R2a | Sign in with the company Google account in the browser Claude opens; Claude creates the `Boook` project (Analytics off), the Android and Apple apps and the service account key. One click to accept Firebase terms if Google asks. |
+| A5 | Store review | R2a | Approve the store listing text and screenshots Claude prepared (one Approve in Admin > Settings > Apps), then click Submit for review in App Store Connect and Send for review in Play Console if Claude cannot (browser). |
 
 ## Claude does
 
@@ -43,3 +49,4 @@ These belong to the hub phases (spec section 13). Claude checks each and only as
 | Google Business Profile | After the owner's verification: categories, description, links to city pages, review sync (R3) by the GBP API. |
 | iCal | Per-property export URLs with tokens; import feeds checked every tick. |
 | Meta app (R3) | Messenger and Instagram webhooks for the Boook pages. |
+| Apps (R2a) | Android upload keystore generated on the server (`almash secret new`), its password and base64 file into GitHub secrets, a copy for the owner's password manager; GitHub variables `APP_APPLE_TEAM_ID`, `APP_ANDROID_CERT_SHA256` and secrets for the App Store Connect API key, Play service account and Firebase files; `FCM_SERVICE_ACCOUNT` into the server env; App Store Connect and Play app records `Boook` (bundle `ca.boook.app`, en-CA); listings, privacy labels, data safety, screenshots and the reviewer demo account on `example.test`; first `apps.yml` builds to TestFlight and Internal testing; `/.well-known` app-link files checked live. |

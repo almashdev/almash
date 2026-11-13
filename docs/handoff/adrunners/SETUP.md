@@ -24,6 +24,14 @@ browser on are marked (browser).
 8. **Hub sign-in.** Open the hub and approve your own AdRunners Admin membership if asked; set the break-glass password and its second factor for AdRunners (browser).
 9. **Legal.** Approve the privacy and terms wording once the lawyer has reviewed it (one Approve click in Admin > Settings > Terms).
 
+Apps (owner rule, BUILD_PLAN R2a):
+
+A1. **D-U-N-S number for Almash Corp** (Before R2a, once for every Almash app). On Apple's D-U-N-S lookup page, search the company's legal name and mailing address; if not found submit the form (free, up to 5 to 14 business days). Skip if already done for another Almash app.
+A2. **Apple Developer Program (organisation)** (Before R2a, once for every Almash app). Enrol as an Organization with the company Apple Account (two-factor on), D-U-N-S number, legal name, website; pay US$99 a year. Then, signed in, let Claude open the browser to create the `ca.adrunners.app` identifier (Associated Domains, Push), the APNs key and the App Store Connect API key (Admin). Download each `.p8` once into the password manager; Claude moves it into GitHub secrets.
+A3. **Google Play Console (organisation)** (Before R2a, once for every Almash app). Sign up as an organisation with the company Google account, D-U-N-S number, developer name `AdRunners` for this app's listing, photo ID check; pay US$25 once. Then sign in once in the browser Claude opens so it can create the `AdRunners` app, the upload service account and copy the signing certificate fingerprints.
+A4. **Firebase project** (Before R2a). Sign in with the company Google account in the browser Claude opens; Claude creates the `AdRunners` project (Analytics off), the Android and Apple apps and the service account key. One click to accept Firebase terms if Google asks.
+A5. **Store review** (R2a). Approve the store listing text and screenshots Claude prepared (one Approve in Admin > Settings > Apps), then click Submit for review in App Store Connect and Send for review in Play Console if Claude cannot (browser).
+
 ## Claude does
 
 1. Server: `almash db create adrunners`, roles `adr_*`, network, slim Supabase (Auth, REST, Storage) with a business-only JWT secret, env file `/opt/almash/env/adrunners.env`, Caddy site file, backups and the restore test.
@@ -39,3 +47,4 @@ browser on are marked (browser).
 11. Uptime monitor entry for `https://<adrunners domain>/api/health`, owner-steps annotation on every deploy listing anything still waiting on the owner.
 12. Maps: key restricted to the domain and the Places and Geocoding APIs, daily caps per SKU (inventory row "Google Maps daily caps").
 13. AI (from R5): Workers AI through the same Cloudflare account and token (scope added by API), budget per feature as settings.
+14. Apps (R2a): Android upload keystore generated on the server (`almash secret new`), its password and base64 file into GitHub secrets, a copy for the owner's password manager; GitHub variables `APP_APPLE_TEAM_ID`, `APP_ANDROID_CERT_SHA256` and secrets for the App Store Connect API key, Play service account and Firebase files; `FCM_SERVICE_ACCOUNT` into the server env; App Store Connect and Play app records `AdRunners` (bundle `ca.adrunners.app`, en-CA); listings, privacy labels, data safety, screenshots and the reviewer demo account on `example.test`; first `apps.yml` builds to TestFlight and Internal testing; `/.well-known` app-link files checked live.

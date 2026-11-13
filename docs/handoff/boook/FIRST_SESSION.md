@@ -14,13 +14,13 @@ You are building Boook, a property rental site (boook.ca): guests find a propert
 
 ## Step 1: set up the repo's standing instructions (first 15 minutes)
 
-1. Copy `docs/handoff/boook/CLAUDE.md` from the Almash repo to the root of the Boook repo as `CLAUDE.md` (merge any existing CLAUDE.md into it, keeping its rules where they do not conflict). Copy `BUILD_PLAN.md`, `SETUP.md`, `OPEN_QUESTIONS.md` and this file into `docs/handoff/` of the Boook repo.
+1. Copy `docs/handoff/boook/CLAUDE.md` from the Almash repo to the root of the Boook repo as `CLAUDE.md` (merge any existing CLAUDE.md into it, keeping its rules where they do not conflict). Copy `BUILD_PLAN.md`, `SETUP.md`, `OPEN_QUESTIONS.md`, `EXISTING.md` and this file into `docs/handoff/` of the Boook repo.
 2. Read `CLAUDE.md`, `docs/handoff/BUILD_PLAN.md`, `docs/handoff/SETUP.md`, `docs/handoff/OPEN_QUESTIONS.md`, and in the Almash repo `docs/spec/carmacars-inventory.md`, `docs/spec/almash-hub-spec.md` sections 0, 3.4, 4, 6.5, 7, 8, 9 and 10, and the README of every kit module you will use.
 3. Follow CLAUDE.md for everything: copy from CarmaCars first, numbered immutable migrations in `db/migrations/` with the schema marker, RLS everywhere, SECURITY DEFINER granted to `service_role` only, one combined CI run per release, full checks before every deploy, no personal data or secrets anywhere in the repo, no long dashes in copy.
 
 ## Step 2: inventory what already exists (first hour)
 
-The Boook repo already has working pages. Write `docs/KNOWLEDGE_BASE.md` with: every existing route, form, table (with its old table prefix), integration, env var name (never values) and scheduled job; then, for each R1 row in BUILD_PLAN.md, mark "exists, upgrade", "exists, replace with port" or "new". Keep existing public URLs; plan 301s for any that move. If there is live data in the old shared database, plan the hub spec section 12 cutovers (A: app to the server, B: data) and make `0001_baseline.sql` the exported schema; otherwise start at `0001_platform.sql` from the kit template.
+The Boook repo already has working pages. `docs/handoff/EXISTING.md` already describes the existing code file by file and every BUILD_PLAN row carries a Status ("Exists — keep", "Exists — upgrade", "Copy from CarmaCars", "New"); check it against the repo as it is now and fix the doc if the code moved on. Start R1 with BUILD_PLAN's "Before R1" steps (import the existing site first, then layer the platform). Write `docs/KNOWLEDGE_BASE.md` with: every existing route, form, table (with its old table prefix), integration, env var name (never values) and scheduled job; then, for each R1 row in BUILD_PLAN.md, mark "exists, upgrade", "exists, replace with port" or "new". Keep existing public URLs; plan 301s for any that move. If there is live data in the old shared database, plan the hub spec section 12 cutovers (A: app to the server, B: data) and make `0001_baseline.sql` the exported schema; otherwise start at `0001_platform.sql` from the kit template.
 
 ## Step 3: build R1 now
 
@@ -35,6 +35,6 @@ How:
 
 ## Step 4: finish the release and keep going
 
-Update `docs/KNOWLEDGE_BASE.md` (what shipped, what is next, open owner steps) and write `docs/releases/R1.md` from the change records. Report to the owner in a few lines: what is live, what he must click, what is next. Then start R2 in a fresh session seeded from the knowledge base, and continue through R1 to R5 in order without waiting to be asked. Queue any new request from the owner into the next release.
+Update `docs/KNOWLEDGE_BASE.md` (what shipped, what is next, open owner steps) and write `docs/releases/R1.md` from the change records. Report to the owner in a few lines: what is live, what he must click, what is next. Then start R2 in a fresh session seeded from the knowledge base, and continue through R1, R2, R2a (apps), R3, R4 and R5 in order without waiting to be asked. Queue any new request from the owner into the next release.
 
 ---
