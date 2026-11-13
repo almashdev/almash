@@ -204,7 +204,7 @@ create index on hub.service_key (business, direction) where retired_at is null;
 create table hub.signing_key (
   kid             text primary key check (kid ~ '^[a-z0-9-]{3,64}$'),
   alg             text not null default 'EdDSA' check (alg = 'EdDSA'),
-  public_jwk      jsonb not null check (public_jwk ->> 'kty' = 'OKP' and public_jwk ->> 'crv' = 'Ed25519' and not public_jwk ? 'd'),
+  public_jwk      jsonb not null check (jsonb_typeof(public_jwk) = 'object' and public_jwk ->> 'kty' = 'OKP' and public_jwk ->> 'crv' = 'Ed25519' and not public_jwk ? 'd'),
   private_enc     bytea not null,
   created_at      timestamptz not null default now(),
   retired_at      timestamptz

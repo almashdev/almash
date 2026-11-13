@@ -99,6 +99,7 @@ create function app.comms_record(p_line_e164 text, p jsonb) returns jsonb langua
 declare
   v_line text; v_e164 text := p ->> 'other_e164'; v_person uuid; v_brand text; v_source text; v_digit smallint := (p ->> 'menu_digit')::smallint; e hub.comms_event;
 begin
+  if jsonb_typeof(p) <> 'object' then raise exception 'event must be a JSON object' using errcode = '22023'; end if;
   select id into v_line from hub.comms_line where e164 = p_line_e164;
   if v_line is null then raise exception 'Unknown line.' using errcode = 'P0002'; end if;
   select k.person_id into v_person from hub.person_key k where k.kind = 'phone' and k.value_norm = v_e164;

@@ -43,7 +43,7 @@ create table hub.membership (
 create index on hub.membership (business, role);
 create index on hub.membership (granted_by);
 
--- Hiring across the businesses (the CarmaCars pipeline, adapted): one candidate, one business and role, one stage.
+-- Hiring across the businesses (the shared hiring pipeline, adapted): one candidate, one business and role, one stage.
 -- "Hire" turns the candidate into an invited staff member with that membership; onboarding ends when they have
 -- signed in and enrolled their second factor.
 create table hub.hire_candidate (

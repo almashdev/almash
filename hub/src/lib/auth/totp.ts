@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 
 // RFC 6238 time-based one-time codes (SHA-1, 30-second step, 6 digits), the kind every authenticator app reads.
-// Adapted from the CarmaCars local TOTP. The hub accepts one step of drift either way and tells the database which
+// Adapted from the shared local TOTP pattern. The hub accepts one step of drift either way and tells the database which
 // step matched, so a used code (that step or an earlier one) is refused (6.3).
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 export const STEP_MS = 30_000;

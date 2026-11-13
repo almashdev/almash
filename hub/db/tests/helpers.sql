@@ -1,5 +1,5 @@
 -- Test helpers. Loaded once, after the migrations, by scripts/test-db.sh. Not a migration.
--- Assertions record a row in test.results and never abort the run, so one run reports everything (CarmaCars pattern).
+-- Assertions record a row in test.results and never abort the run, so one run reports everything (the shared pattern).
 
 create schema if not exists test;
 

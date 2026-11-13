@@ -6,7 +6,7 @@
 # Starts a throwaway PostgreSQL server (initdb/pg_ctl/psql 15+ on PATH or under /usr/lib/postgresql/*/bin) in
 # $HUB_TEST_TMP (default: a new temp directory) and removes it afterwards. To use a server you already run, set
 #   HUB_TEST_PGURL=postgres://postgres@host:5432/postgres     (a superuser: the script creates roles and the database)
-# Adapted from the CarmaCars test runner (test.* helpers; assertions never abort, the summary lists every failure).
+# The shared test-runner pattern (test.* helpers; assertions never abort, the summary lists every failure).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

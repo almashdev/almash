@@ -130,6 +130,7 @@ create function app.sync_changes(p_business text, p jsonb, p_next_cursor text) r
 security definer set search_path = pg_catalog, public, pg_temp as $$
 declare r jsonb; n_t int := 0; n_a int := 0; n_x int := 0;
 begin
+  if jsonb_typeof(p) <> 'object' then raise exception 'changes payload must be a JSON object' using errcode = '22023'; end if;
   for r in select * from jsonb_array_elements(coalesce(p -> 'todos', '[]')) loop
     insert into hub.todo as t (business, ext_id, kind, title, detail, priority, due_at, role, assignee, status, url, opened_at, closed_at, synced_at)
     values (p_business, r ->> 'id', left(coalesce(r ->> 'kind', 'todo'), 40), app._plain(r ->> 'title', 200), nullif(app._plain(r ->> 'detail', 500), ''),
