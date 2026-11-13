@@ -9,6 +9,8 @@ Each Almash business is built in its own Claude Code project, fast, by copying c
 | `<slug>/BUILD_PLAN.md` | Ordered releases; every inventory row for the business placed in a release |
 | `<slug>/SETUP.md` | Accounts, keys, DNS: "owner must click" vs "Claude does" |
 | `<slug>/OPEN_QUESTIONS.md` | At most 5 blocking decisions, each with a default so work never waits |
+| `<slug>/SEO_PAGES.md` | Programmatic SEO pages: families and counts, serving, quality gate, CarmaCars files to copy, releases (placed in BUILD_PLAN.md) |
+| `SEO_STRATEGY.md` | Shared programmatic SEO approach: the one place set in `@almash/kit/places`, the shared generator, cross-site linking rules, totals per business |
 | `SHARED_TODO.md` | What the kit, hub or infra still lacks that two or more businesses need, with the CarmaCars files to port |
 
 Businesses: `almash`, `zillions`, `cleanguys`, `adrunners` (handoff batch A), `tokenrocket`, `ajar`, `boook`, `piggybank` (batch B). PiggyBank is a standalone build outside the Almash platform.

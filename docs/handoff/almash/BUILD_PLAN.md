@@ -1374,3 +1374,17 @@ Emails: sources are `emails/src/emails/<code>.mjs` in CarmaCars, built by `email
   2. **Sales** (remote or in-person): commission only, sells for every business; tiered commission per business set in the hub.
   Pay (owner decision 2026-11-13): Executive Assistant / Customer Service / Operations **US$500/month**, full time, 6 days a week, 10 hours a day; Sales commission-only, no base. Minimum for every role: prior experience and good spoken English; no tests of any kind; process is apply, AI video interview, short interview, hire.
 - Acceptance: a role created in the hub appears on almash.ca/careers and on its business's /careers within 5 minutes; applying from either lands in the same hub pipeline tagged with the business; a paused role disappears from both.
+
+## SEO pages (programmatic)
+
+Owner request (2026-11-13): a very large number of search pages, built the way CarmaCars builds its place and vehicle pages. Full design in `SEO_PAGES.md` (this folder) and `docs/handoff/SEO_STRATEGY.md` in the Almash repo. Addressable URLs: 435,012 (435,012); launch sitemap: 52 URLs; the indexed set grows only through the quality gate. This section places the work in releases; it adds to the release sections above and wins where they disagree (for example a row above marked "not needed": the writing kit quality gates and the programmatic page counts are needed).
+
+| Release | SEO pages work (families by ID from SEO_PAGES.md) |
+|---|---|
+| R1 | AL1 role pages and AL1b real applicant countries with JobPosting markup; sitemaps, IndexNow, Search Console (already R1 SEO rows) |
+| R2 | AL2 companies pages once two brands are live and expose per-place counts in the internal API |
+| R5 | AL2 Ontario expansion by stage rule |
+
+Rows this brings into the first family's release (inventory section 13, if not already placed there): Search terms x places (programmatic), Places gazetteer pipeline (world tier and Canada + US from `@almash/kit/places`), Region and scope switches, Place pages mechanics, Writing kit and Writing kit quality gates, Longer pages from real data, Sitemaps at scale, IndexNow + crawl speed, IndexNow and sitemap limits, Search Console API, Search growth loop settings, Index coverage tracking, Service synonyms: 'Also searched as', Programmatic page counts and sitemap limits, Search scope Full/Core and the crawler CPU guard, Edge page cache + last-good copy (as the Node + Cloudflare translation in SEO_PAGES.md section 2).
+
+Acceptance added to that release: every item of SEO_PAGES.md section 5, starting with: `/careers/executive-assistant` answers 200 with JobPosting JSON-LD that passes Google's Rich Results test (valid `baseSalary`, `applicantLocationRequirements`, `jobLocationType`); a brand's `/careers` page lists it with no JobPosting markup.
