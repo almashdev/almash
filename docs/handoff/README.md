@@ -84,4 +84,4 @@ Every business sends every email in its own brand (name, logo, colours, voice, s
 
 ## Central careers
 
-almash.ca/careers lists every role across the businesses; each business's /careers syncs from the hub (its own roles, its branding, central application). Almash hires the shared Customer Service & Operations and Sales roles. PiggyBank stays separate.
+almash.ca/careers lists every role across the businesses; each business's /careers syncs from the hub (its own roles, its branding, central application). Almash hires the shared Executive Assistant / Customer Service / Operations role (US$500/month, full time) and Sales (commission only). PiggyBank stays separate.
