@@ -27,6 +27,8 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 
 ## R1. Storefront MVP on the new platform
 
+- **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
+
 **Goal.** A customer can find a product, customise it (upload artwork or use the existing designer), pay at checkout or send a quote request; staff see it live; the site ranks.
 
 **Size.** L: about 25 migrations, 3 to 4 sessions.

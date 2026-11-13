@@ -27,6 +27,8 @@ Dependency: R1 texts and calls need the hub phone gateway (Almash R1). Until it 
 
 ## R1. Quote-request MVP on the new platform
 
+- **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
+
 **Goal.** A GTA property owner finds the right service page, asks for a quote by form, call or text, and staff act on it the same hour.
 
 **Size.** L: about 22 migrations, 3 sessions.

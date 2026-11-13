@@ -77,3 +77,7 @@ Phone rule for every Almash business except PiggyBank: the hub owns the one shar
 
 - Legal entity and mailing address in email footers and privacy pages: per brand, from settings (spec 14.5). Default until the owner says otherwise: the parent company's legal name and mailing address as shown on the Almash site.
 - Template note: `docs/spec/almash-kits/CLAUDE.md.template` says `supabase/migrations/`; spec section 4 and the kit's `check-migrations` use `db/migrations/`. The handoff CLAUDE.md files use `db/migrations/` (SHARED_TODO item 12).
+
+## Email branding
+
+Every business sends every email in its own brand (name, logo, colours, voice, sender on its own domain, footer). The kit's email module takes a per-business theme; no business ever sends as another. See each pack's CLAUDE.md.

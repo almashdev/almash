@@ -24,6 +24,8 @@ The TokenRocket brand repo already has working pages. List every existing page, 
 
 ## R1: MVP that takes enquiries (L)
 
+- **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
+
 Features (inventory rows):
 - Platform: One Next.js app (1), Website as Node server in Docker behind Caddy (1), Deploy pipeline (1), CI pipeline (2), Migration guard (2), Schema marker (2), Post-deploy live verification (2), Foundation schema (4), The door (4), Audit every change (4), Events core (4), RLS on every table (5), Function grants fixed in a test (5), Nonce CSP + security headers (5), Rate limits (5), Turnstile on forms (5), Bot shield (5), Client error capture (3), In-database site health (3).
 - Hub: Role matrix (7), One staff portal (7), Admin portal (7) with Today, Leads, Enquiries, Settings; hub SSO and the internal API v1 with `orders.kind = enquiry`.
