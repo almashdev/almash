@@ -2,12 +2,13 @@
 
 Standalone build, lowest priority, started after every other project. Own server, database, CI, backups, email account and staff sign-in; nothing shared at runtime. Code is copied from the CarmaCars repo and from `@almash/kit` source.
 
-Five releases. R1 is a deployable MVP: the existing marketing site moved onto the platform base with SEO, first-party analytics, lead capture around the Telegram call to action, email and an Admin portal. R2 is the cardholder portal. R3 is the concierge discount service. R4 is white label and B2B licensing. R5 is the long tail.
+Five releases. R1 is a deployable MVP: the existing marketing site moved onto the platform base with SEO, first-party analytics, lead capture around the Telegram call to action, email and an Admin portal. R2 is the cardholder portal. R2A ships the iOS and Android apps. R3 is the concierge discount service. R4 is white label and B2B licensing. R5 is the long tail.
 
 | Release | Goal | Size |
 |---|---|---|
 | R1 | Own server and CI, marketing site port, Telegram-first leads, signals, email, SEO, Admin and staff portal with own TOTP sign-in | L |
 | R2 | Cardholder portal on the issuer's API (account, card status, transactions, top-up instructions, support) | L (depends on the issuer API, OPEN_QUESTIONS 1) |
+| R2A | iOS and Android apps (owner rule): the CarmaCars store app copied and branded PiggyBank, own developer account | M |
 | R3 | Concierge discount service: offers, requests, crypto payment flow, iframe widget, business-admin portal | XL |
 | R4 | White label and B2B licensing: per-licensee brand, white-label email, licensee API keys, licence invoices, super-admin | L |
 | R5 | Long tail: games, rewards, languages, hiring pages if staff are hired, investor (off) | M |
@@ -54,6 +55,16 @@ Files: `f/portal`, `web/src/app/account/*`, `l/auth/*`, `s/auth-links.ts`, `s/af
 What changes: the card itself lives at the issuer: the portal calls the issuer's API server-side (adapter with a fake), shows balance, card status and transactions masked, freeze and unfreeze if the API allows; no ID documents are ever requested (non-KYC); cardholder sign-in by email magic link or Telegram login (OPEN_QUESTIONS 1 decides what the issuer offers).
 
 Acceptance: 1. A cardholder signs in and sees only their own card data (DB and API tests with two test cardholders). 2. No card number, CVV or PIN is stored, logged or sent to the browser in full (test over responses and logs). 3. With the issuer API down, the portal shows the last good copy with its time.
+
+## R2A: iOS and Android apps (M)
+
+Owner decision 2026-11-13: every business gets real iOS and Android apps. Copy the CarmaCars store app source into this repo (standalone: no Almash package or account); do not write a new shell. Rows: Store app (Capacitor) (27) (added here; it was not in this pack's list), Native app links (6), the native part of Web push + native push (9).
+
+Files: `apps/carmacars/` (whole folder: `capacitor.config.ts`, `www/`, `assets/`, `store/ios`, `store/android`, `scripts/{gen-assets,native-setup,check-app}.mjs`, `scripts/ios-project.rb`), `wf/apps.yml`, `docs/apps/{publish,store-listing}.md`, `web/src/lib/native/{bridge,shell,camera}.ts` with tests, `api/app-links/{apple,android}`, `l/push/fcm.ts`. Migrations: `0390_native_apps`, `0391`, `0300_push_notifications`, `0463_customer_push_topics`.
+
+What changes for PiggyBank: `apps/piggybank/`, app name "PiggyBank", bundle and package id `cards.piggybank.app`; dark look with pink accents for icon, splash and status bar; universal links and app links for `piggybank.cards` (cardholder portal, concierge order, support); push topics: card status, transaction, top-up received, concierge order updates, support reply; biometric unlock for the cardholder portal; "Open the bot" deep-links to the Telegram app. Listing copy and screenshots written for PiggyBank and checked against the issuer agreement and Apple guidelines 3.1.5 and 5.1 before submission. Published under PiggyBank's own Apple and Google developer accounts (OPEN_QUESTIONS 6), never Almash's.
+
+Acceptance: 1. `wf/apps.yml` builds signed iOS and Android artefacts in this repo's CI from `apps/piggybank`. 2. A portal link opens the app when installed and the site when not. 3. A test "top-up received" push reaches a test device and opens the portal. 4. Biometric unlock gates the cardholder portal. 5. Both store listings are submitted from PiggyBank's own accounts with PiggyBank copy; no Almash brand appears.
 
 ## R3: concierge discount service (XL)
 
@@ -676,7 +687,7 @@ Rows covered: 772. R1 297, R2 100, R3 168, R4 96, R5 41, Skip 70.
 | CPU and storage trimming (3) | PiggyBank (no column): G | mig `0076_cpu_and_storage`, `docs/sql/2026-10-21-audit-compaction.sql` | Audit-log compaction once volume exists |
 | Data retention purge (4) | PiggyBank (no column): A | `api/jobs/purge`, mig `0071_coverage_proof`, `0121_retention_auto_services` | Purge job in the tick with this business's retention rules |
 | Security audit release (5) | PiggyBank (no column): G | mig `1600_r35sec_hardening`, `ch/11-11-r35-security-audit.md` | Run the `1600_r35sec_hardening` checklist against this repo |
-| Native app links (6) | PiggyBank (no column): G | `api/app-links/{apple,android}` | Only when a store app ships |
+| Native app links (6) | PiggyBank (no column): G | `api/app-links/{apple,android}` | Ships in R2A with the apps |
 | Guide/guides links in emails (9) | PiggyBank (no column): A | mig `0681_licence_link_emails` | Port `0681` pattern |
 | Staff assistant (floating) (11) | PiggyBank (no column): A | `f/assistant`, `s/assistant.ts`, `api/staff/assistant`, mig `0080`, `0133`, `0810` | Port `f/assistant`, `s/assistant.ts`; change cards for this business's actions |
 | AI interview scoring (11) | PiggyBank (no column): G | `s/interviews.ts`, `api/careers/interview/[token]`, mig `0380`, `0585`, `2590`, `2672`, `2680`, `2695` | Own hiring only if staff are hired for this brand |

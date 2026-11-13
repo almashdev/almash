@@ -1,14 +1,15 @@
 # Ajar build plan
 
-Five releases. R1 is a deployable MVP: listers list items, renters send rent requests, with SEO, first-party analytics, email, the shared phone line and hub SSO. R2 makes rentals bookable and paid with deposits and lister payouts. R3 is the trust and safety release. R4 grows supply and search. R5 adds channels, partners and the long tail.
+Five releases. R1 is a deployable MVP: listers list items, renters send rent requests, with SEO, first-party analytics, email, the shared phone line and hub SSO. R1A ships the iOS and Android apps. R2 makes rentals bookable and paid with deposits and lister payouts. R3 is the trust and safety release. R4 grows supply and search. R5 adds channels, partners and the long tail.
 
 | Release | Goal | Size |
 |---|---|---|
 | R1 | Platform base, accounts, listings, rent requests, leads, signals, email, phone, SEO, hub contract | XL |
+| R1A | iOS and Android apps (owner rule): the CarmaCars store app copied and branded Ajar | M |
 | R2 | Offers and instant book, availability calendar, Stripe card on file, deposit holds, Connect payouts, rental terms, lister and renter portals | XL |
 | R3 | Trust and safety: ID verification, risk panel, handover photos, condition reports, claims and disputes, two-way reviews, live chat and AI answers | L |
 | R4 | Supply and search growth: lister onboarding, photo studio, programmatic pages, Arabic and English, pricing options, statements, partners | L |
-| R5 | Channels, aggregators, protection products, field staff, debits, investor (off), store app | M |
+| R5 | Channels, aggregators, protection products, field staff, debits, investor (off) | M |
 
 ## How to read this plan
 
@@ -22,7 +23,7 @@ Five releases. R1 is a deployable MVP: listers list items, renters send rent req
 
 ## Before R1: existing repo check (first hour of the first session)
 
-The Ajar brand repo already has working pages. List every existing page, form, table and integration in `docs/KNOWLEDGE_BASE.md`, then mark each R1 row as "exists, upgrade", "exists, replace with port" or "new". Keep existing URLs (301 any that move). Existing users and listings move by the hub spec section 12 cutovers, with `db/migrations/0001_baseline.sql` as the exported schema if there is data to keep. Each existing user signs in again once after cutover B.
+No existing Ajar repo was provided (`EXISTING.md`): Ajar is built new from CarmaCars and the kit. Start at `0001_platform.sql`. If an old Ajar site or data turns up, list it in `docs/KNOWLEDGE_BASE.md`, keep its URLs (301 any that move) and move its data by the hub spec section 12 cutovers before R1 ships.
 
 ## R1: listings and rent requests (XL)
 
@@ -57,6 +58,16 @@ Acceptance (live site):
 - YP-02 Verification and approval switches. Settings: require a verified email before a listing can be saved as published; require Admin approval of new lister profiles; require Admin approval of new listings (each on or off, per category). Default: email verified required, profile approval on, listing approval off once the lister has 1 approved listing. Acceptance: With profile approval on, a new lister cannot publish until Admin approves (DB test on the publish function); with it off, the first listing publishes by itself when the auto checks pass; an unverified email cannot publish in either mode.
 - YP-03 Single-page listing form. Quick add is one page with sections (basics, photos, price, availability, rules, pickup area), autosave as a draft, a missing-fields list beside Publish, and an alt-text field per photo that defaults to the title plus the photo order. Acceptance: A listing is created from a phone in one page without leaving it; reload keeps the draft; Publish names each missing field; a published photo without alt text fails the SEO audit.
 - YP-04 Grid and list views, sort options. The listing pages offer grid or list (remembered in the browser) and sort by newest, price low to high and high to low. Acceptance: Switching to list view keeps filters and page; each sort orders the first page correctly (e2e on 20 seeded listings); the view choice survives a reload.
+
+## R1A: iOS and Android apps (M)
+
+Owner decision 2026-11-13: every business gets real iOS and Android apps. Copy the CarmaCars store app; do not write a new shell. The "Store app (Capacitor) (27)" row and "Native app links (6)" move here from R5; the native part of "Web push + native push (9)" and "Customer push topics (9)" are pulled forward.
+
+Files: `apps/carmacars/` (whole folder: `capacitor.config.ts`, `www/`, `assets/`, `store/ios`, `store/android`, `scripts/{gen-assets,native-setup,check-app}.mjs`, `scripts/ios-project.rb`), `wf/apps.yml`, `docs/apps/{publish,store-listing}.md`, `web/src/lib/native/{bridge,shell,camera}.ts` with tests, `api/app-links/{apple,android}`, `l/push/fcm.ts`. Migrations: `0390_native_apps`, `0391`, `0300_push_notifications`, `0463_customer_push_topics`.
+
+What changes for Ajar: `apps/ajar/`, app name "Ajar", bundle and package id `rent.ajar.app`; Ajar icon, splash and status bar from the brand kit (right-to-left ready for R4); universal links and app links for `ajar.rent` (listing, rent request, rental, messages, account); push topics: rent request received (listers), offer ready, booking confirmed, pickup and return reminders, new message, payout sent; native camera for listing photos (and in R3 for ID and handover photos); share sheet on listing pages; biometric unlock. Store listing copy and screenshots written for Ajar (rent anything near you, list your things and earn). Developer account: Almash Corp's (OPEN_QUESTIONS 6); other Almash apps publish from the same account, so Apple guideline 4.3 native value is required.
+
+Acceptance: 1. `wf/apps.yml` builds signed iOS and Android artefacts in CI from `apps/ajar`. 2. A listing link opens the app when installed and the site when not. 3. A test "rent request received" push reaches a test device and opens that request. 4. A listing photo taken in the app is saved to the listing. 5. Both store listings are submitted with Ajar copy and screenshots; no other brand's name appears.
 
 ## R2: bookable, paid, protected rentals (XL)
 
@@ -138,9 +149,9 @@ Acceptance: 1. Arabic pages render right-to-left with hreflang pairs and pass th
 
 ## R5: channels and the long tail (M)
 
-Features: Channel API (6), Listing channels, Facebook Marketplace kits (15), Partner widget and feed, Channel partners (24), Partner rental companies, Fleet supplier route (21) as rental shops; Coverage choice, RentalCover quotes (17), Affiliate coverage link (14) (only with a signed partner); Field jobs, Field help, Field crew portal, Field staff manifest (7, 20, 27) only if staff do inspections or courier runs; Tolls, tickets, fines, Maintenance tracker (20); Supplier fee invoices, Automatic monthly debit, Missed debit recovery, Kickbacks, Finance model (22, 29); Owner exit, Move item, Profit extras, Owner referral links, Registry visits, Turo/marketplace import (21); Incident card (18) as item care card; Government forms (18 none); Investor portal and section 23 rows, Investor video, Investor search traction (off by default); AI car value estimate (11) as item value for deposits; Partner CRM sync (12); Store app, Camera (27); Chauffeur pattern N/A.
+Features: Channel API (6), Listing channels, Facebook Marketplace kits (15), Partner widget and feed, Channel partners (24), Partner rental companies, Fleet supplier route (21) as rental shops; Coverage choice, RentalCover quotes (17), Affiliate coverage link (14) (only with a signed partner); Field jobs, Field help, Field crew portal, Field staff manifest (7, 20, 27) only if staff do inspections or courier runs; Tolls, tickets, fines, Maintenance tracker (20); Supplier fee invoices, Automatic monthly debit, Missed debit recovery, Kickbacks, Finance model (22, 29); Owner exit, Move item, Profit extras, Owner referral links, Registry visits, Turo/marketplace import (21); Incident card (18) as item care card; Government forms (18 none); Investor portal and section 23 rows, Investor video, Investor search traction (off by default); AI car value estimate (11) as item value for deposits; Partner CRM sync (12); Camera (27); Chauffeur pattern N/A.
 
-Files: `api/channel/v1/[...path]`, `f/channel`, `docs/channel-api.md`, `api/feeds/[token]`, `app/partner-widget/[partner]`, `app/partner-feed/[partner]`, `f/partner`, `f/coverage`, `f/protection`, `f/field`, `f/maintenance`, `f/tolls`, `supabase/functions/owner-debit` (as a tick job), `f/investor`, `apps/carmacars/`. Migrations: `2304_r37_channel_api`, `0216_listing_channels`, `0410`, `0710`, `0093`, `0105`, `0361`, `0089`, `0009`, `0037`, `0038`, `0871`, `0543`, `0581`, `0390`.
+Files: `api/channel/v1/[...path]`, `f/channel`, `docs/channel-api.md`, `api/feeds/[token]`, `app/partner-widget/[partner]`, `app/partner-feed/[partner]`, `f/partner`, `f/coverage`, `f/protection`, `f/field`, `f/maintenance`, `f/tolls`, `supabase/functions/owner-debit` (as a tick job), `f/investor`. Migrations: `2304_r37_channel_api`, `0216_listing_channels`, `0410`, `0710`, `0093`, `0105`, `0361`, `0089`, `0009`, `0037`, `0038`, `0871`, `0543`, `0581`.
 
 Acceptance: 1. An aggregator key reads listings and availability in JSON and XML, rate limited, with no personal data. 2. Each optional feature stays off (404, not in sitemap) until its setting is on.
 
@@ -879,7 +890,7 @@ Rows covered: 1014. R1 324, R2 199, R3 172, R4 137, R5 92, Hub 69, Infra 13, Ski
 | Audits as records (2) | Y | `docs/audit/`, mig `0034_audit_fixes`, `0035_launch_audit`, `0079_audit_fixes`, `0104_audit3_fixes` | Security and launch audit as a doc, fixes as a migration |
 | CPU and storage trimming (3) | Y | mig `0076_cpu_and_storage`, `docs/sql/2026-10-21-audit-compaction.sql` | Audit-log compaction once volume exists |
 | Security audit release (5) | Y | mig `1600_r35sec_hardening`, `ch/11-11-r35-security-audit.md` | Run the `1600_r35sec_hardening` checklist against this repo |
-| Native app links (6) | Y | `api/app-links/{apple,android}` | Only when a store app ships |
+| Native app links (6) | Y | `api/app-links/{apple,android}` | Ships in R1A with the apps |
 | Partner portal (no sign-in key link) (7) | A | `/partners/portal/[id]/[key]`, `app/partner-widget/[partner]`, `app/partner-feed/[partner]`, `s/referral/portal.ts` | Influencers and local shops by keyed link |
 | Guide/guides links in emails (9) | A | mig `0681_licence_link_emails` | Port `0681` pattern |
 | Staff assistant (floating) (11) | A | `f/assistant`, `s/assistant.ts`, `api/staff/assistant`, mig `0080`, `0133`, `0810` | Port `f/assistant`, `s/assistant.ts`; change cards for this business's actions |
@@ -1053,7 +1064,7 @@ Rows covered: 1014. R1 324, R2 199, R3 172, R4 137, R5 92, Hub 69, Infra 13, Ski
 | Investor updates (23) | Y | `/investor/updates`, mig `0580` | Off by default |
 | Partner widget and feed (24) | Y | `app/partner-widget/[partner]`, `app/partner-feed/[partner]`, `s/partner-feed.ts` | Port `app/partner-widget/[partner]`, `app/partner-feed/[partner]` |
 | Channel partners (distribution) (24) | A | `f/channel`, `/admin/settings/partners` | Port `f/channel`, `/admin/settings/partners` |
-| Store app (Capacitor) (27) | A | `apps/carmacars/`, `wf/apps.yml`, `docs/apps/`, `l/native/`, mig `0390` | Capacitor shell |
+| Store app (Capacitor) (27) | A | `apps/carmacars/`, `wf/apps.yml`, `docs/apps/`, `l/native/`, mig `0390` | Capacitor shell; ships in R1A (Apps release), not R5 |
 | Field staff manifest (27) | A | `app/staff/field/manifest.webmanifest`, `web/scripts/gen-field-icons.mjs` | Only with field staff |
 | Camera + barcode in browser (27) | A | `f/vin`, `l/native/camera.ts`, mig `0560` | Camera capture for listing photos |
 | Missed debit recovery (29) | Y (hub watchdog, business signatures) | mig `0871` | With automatic debit |
