@@ -1,0 +1,79 @@
+name: infra
+
+# The server's own tooling (spec 8.2 "infra", phase 0 exit test). One combined check per change to infra/; the
+# deploy runs only by hand (workflow_dispatch) and only after the check passes.
+#   check   bash -n and shellcheck on every script, the database smoke test, and bootstrap.sh run twice on this
+#           throwaway runner VM (Ubuntu 24.04): the second run must make 0 changes
+#   deploy  sends infra/ to the server as deploy-infra (forced command: the gate) and runs bootstrap.sh there,
+#           then `almash up pg` and `almash up edge` when asked
+# Secrets (environment production): DEPLOY_HOST, DEPLOY_INFRA_SSH_KEY, DEPLOY_KNOWN_HOSTS.
+on:
+  pull_request:
+    paths: ['infra/**', '.github/workflows/infra.yml']
+  push:
+    branches: [main]
+    paths: ['infra/**', '.github/workflows/infra.yml']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Bootstrap the server with this commit's infra/
+        type: boolean
+        default: false
+      up:
+        description: Then start Postgres and Caddy (almash up pg, almash up edge)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax and shellcheck
+        run: |
+          cd infra
+          files=(bootstrap.sh bin/almash bin/almash-ssh-gate lib/*.sh pg/*.sh ci/*.sh tests/*.sh backup/*.sh compose/pg/wal-archive.sh)
+          for f in "${files[@]}"; do bash -n "$f"; done
+          shellcheck -x "${files[@]}"
+      - name: Database smoke test (roles, pg_hba, migrations, drift, isolation, backups)
+        run: sudo PG_BIN=/usr/lib/postgresql/16/bin bash infra/tests/smoke-pg.sh
+      - name: bootstrap.sh twice on this throwaway VM (the second run changes nothing)
+        run: |
+          key=$(ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/k" && cat "$RUNNER_TEMP/k.pub")
+          sudo ALMASH_ADMIN_KEY="$key" bash infra/bootstrap.sh
+          sudo ALMASH_ADMIN_KEY="$key" bash infra/bootstrap.sh | tee "$RUNNER_TEMP/second.log"
+          grep -q 'done: 0 changes' "$RUNNER_TEMP/second.log"
+          sudo /opt/almash/bin/almash net
+          docker network ls --format '{{.Name}}' | grep -c '^net-' | grep -qx 8
+
+  deploy:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    concurrency:
+      group: deploy-infra
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send infra/ and bootstrap the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_INFRA_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          UP: ${{ inputs.up && '--up' || '' }}
+        run: |
+          sha=$(git rev-parse --short=12 HEAD)
+          install -m 600 /dev/null "$RUNNER_TEMP/key"; printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          gate() { ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o StrictHostKeyChecking=yes "deploy-infra@$DEPLOY_HOST" "$@"; }
+          git rev-parse HEAD > infra/REVISION
+          tar -cf - infra | gate "upload infra-$sha.tar"
+          gate "bootstrap infra-$sha.tar $UP"
+          gate health || echo "::warning::almash health reports faults (expected before backups are configured)"
