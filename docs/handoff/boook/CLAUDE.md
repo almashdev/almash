@@ -165,7 +165,7 @@ This business's /careers page **syncs from the central hub**: it shows only this
 
 ## Existing site (build on it)
 
-The current Boook site is described file by file in `docs/handoff/EXISTING.md` (copied from the Almash repo with this pack). Build on it: its pages, URLs, copy, prices and look are imported first and kept; every BUILD_PLAN row says "Exists — keep", "Exists — upgrade (what)", "Copy from CarmaCars" or "New". Never drop an existing page, form, URL, price or piece of content without a BUILD_PLAN row that says why, and fix the security problems EXISTING.md lists before anything else.
+The current Boook site is described file by file in `docs/handoff/EXISTING.md` (copied from the Almash repo with this pack). Build on it: its pages, URLs, copy, prices and look are imported first and kept; every BUILD_PLAN row says "Exists: keep", "Exists: upgrade (what)", "Copy from CarmaCars" or "New". Never drop an existing page, form, URL, price or piece of content without a BUILD_PLAN row that says why, and fix the security problems EXISTING.md lists before anything else.
 
 ## Apps (owner rule)
 
