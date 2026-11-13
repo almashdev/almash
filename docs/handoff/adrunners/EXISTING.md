@@ -1,6 +1,6 @@
 # AdRunners: what the existing repo already does
 
-Snapshot read file by file: `almashdev/adrunners` at commit `404e2368`. Nothing here is thrown away without a reason; BUILD_PLAN.md marks every row "Exists — keep", "Exists — upgrade (...)", "Copy from CarmaCars" or "New" against this file.
+Snapshot read file by file: `almashdev/adrunners` at commit `404e2368`. Nothing here is thrown away without a reason; BUILD_PLAN.md marks every row "Exists: keep", "Exists: upgrade (...)", "Copy from CarmaCars" or "New" against this file.
 
 ## Stack and versions
 

@@ -22,7 +22,7 @@ Five releases. R1 is a deployable MVP: the existing site upgraded so the instant
 
 ## Check the existing repo first (first hour of the first session)
 
-The existing repo is already read: `docs/handoff/EXISTING.md` (this pack) lists every route, section, form, data source and problem. Confirm nothing changed since commit `d4e4ff4`, copy EXISTING.md into `docs/knowledge-base.md`, and work from the Status column of the row lists below ("Exists, keep", "Exists, upgrade (what)", "Copy from CarmaCars", "New"). Keep the existing public URLs (`/`, `/blog`, `/blog/[slug]`, and the `#estimator`, `#get-offer`, `#business-sales`, `#faq`, `#contact` anchors) and 301 any that move. The site has no database and no stored leads (forms post to the Almash hub), so start at `0001_platform.sql`; past leads stay in the hub.
+The existing repo is already read: `docs/handoff/EXISTING.md` (this pack) lists every route, section, form, data source and problem. Confirm nothing changed since commit `d4e4ff4`, copy EXISTING.md into `docs/knowledge-base.md`, and work from the Status column of the row lists below ("Exists: keep", "Exists: upgrade (what)", "Copy from CarmaCars", "New"). Keep the existing public URLs (`/`, `/blog`, `/blog/[slug]`, and the `#estimator`, `#get-offer`, `#business-sales`, `#faq`, `#contact` anchors) and 301 any that move. The site has no database and no stored leads (forms post to the Almash hub), so start at `0001_platform.sql`; past leads stay in the hub.
 
 ## R1 first steps (in this order)
 
@@ -35,19 +35,19 @@ The existing repo is already read: `docs/handoff/EXISTING.md` (this pack) lists 
 
 | Feature | Release | Status | What to build or change here |
 |---|---|---|---|
-| Estimator pricing rules (condition, storage, carrier lock multipliers; range minus 8 to plus 5 percent, rounded to $5) | R1 | Exists, upgrade | Rules become settings rows beside the price table; the shown range becomes one frozen quote price with a validity date (OPEN_QUESTIONS 1) |
-| Estimator quantity step with a bulk branch (10 or more sends to the business form) | R1 | Exists, keep | Threshold becomes a setting; carries device type and count into the bulk enquiry |
-| Estimator progress bar and step UX | R1 | Exists, keep | Same UX, reading models from the table |
-| Business and bulk enquiry form (company, contact, device-count band, device types, notes) | R1 | Exists, upgrade | Posts to local capture as a bulk lead; becomes the R3 bulk deal intake |
-| General contact form | R1 | Exists, upgrade | Local capture and lead; Turnstile; consent |
-| WhatsApp, call and email buttons | R1 | Exists, upgrade | Number and address read from site facts (shared line); WhatsApp moves to Meta messaging in R3 |
-| Payout method choice shown to sellers (cash, Interac, crypto, cheque) | R2 | Exists, upgrade | Site promises four methods; R2 builds the ledger with the methods OPEN_QUESTIONS 2 settles on and the copy changes to match |
-| Same-day payout and 2-hour response promises | R1 | Exists, upgrade | Become settings shown in copy; Unanswered and first-reply timers enforce the response time |
-| Hero sample quote card | R1 | Exists, upgrade | Reads a live price from the table instead of a fixed $650 to $720 |
-| Home stats strip (phones bought, happy sellers) | R1 | Exists, upgrade | Counts come from closed sales; hidden until real numbers exist |
-| Section copy: how it works, why us, FAQ (8), business benefits | R1 | Exists, keep | FAQ moves to the FAQ component with FAQPage JSON-LD |
-| Service-area towns (Toronto, Mississauga, Brampton, North York, Scarborough, Markham) | R1 | Exists, upgrade | Seed of the place set for SEO pages |
-| Blog from the Almash content API (`/api/blogs?source=buybackprogram`) | R1 | Exists, upgrade | Keep URLs; sanitise HTML; posts later move to the Guides feature |
+| Estimator pricing rules (condition, storage, carrier lock multipliers; range minus 8 to plus 5 percent, rounded to $5) | R1 | Exists: upgrade | Rules become settings rows beside the price table; the shown range becomes one frozen quote price with a validity date (OPEN_QUESTIONS 1) |
+| Estimator quantity step with a bulk branch (10 or more sends to the business form) | R1 | Exists: keep | Threshold becomes a setting; carries device type and count into the bulk enquiry |
+| Estimator progress bar and step UX | R1 | Exists: keep | Same UX, reading models from the table |
+| Business and bulk enquiry form (company, contact, device-count band, device types, notes) | R1 | Exists: upgrade | Posts to local capture as a bulk lead; becomes the R3 bulk deal intake |
+| General contact form | R1 | Exists: upgrade | Local capture and lead; Turnstile; consent |
+| WhatsApp, call and email buttons | R1 | Exists: upgrade | Number and address read from site facts (shared line); WhatsApp moves to Meta messaging in R3 |
+| Payout method choice shown to sellers (cash, Interac, crypto, cheque) | R2 | Exists: upgrade | Site promises four methods; R2 builds the ledger with the methods OPEN_QUESTIONS 2 settles on and the copy changes to match |
+| Same-day payout and 2-hour response promises | R1 | Exists: upgrade | Become settings shown in copy; Unanswered and first-reply timers enforce the response time |
+| Hero sample quote card | R1 | Exists: upgrade | Reads a live price from the table instead of a fixed $650 to $720 |
+| Home stats strip (phones bought, happy sellers) | R1 | Exists: upgrade | Counts come from closed sales; hidden until real numbers exist |
+| Section copy: how it works, why us, FAQ (8), business benefits | R1 | Exists: keep | FAQ moves to the FAQ component with FAQPage JSON-LD |
+| Service-area towns (Toronto, Mississauga, Brampton, North York, Scarborough, Markham) | R1 | Exists: upgrade | Seed of the place set for SEO pages |
+| Blog from the Almash content API (`/api/blogs?source=buybackprogram`) | R1 | Exists: upgrade | Keep URLs; sanitise HTML; posts later move to the Guides feature |
 
 ## R1: existing site upgraded, estimator to quote to lead (L)
 
@@ -142,7 +142,7 @@ Acceptance: 1. A device flagged by the IMEI check cannot be paid out until Admin
 
 Generated from the inventory: every row for this business, its release, the CarmaCars files the row cites, and what changes here.
 
-Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. Status column: "Exists, keep" or "Exists, upgrade (what)" where the existing site already does it (see `EXISTING.md`), otherwise "Copy from CarmaCars"; hub, infra and skipped rows say so. Features the existing site has that the inventory lacks are in "Business-specific features" above (13 rows).
+Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. Status column: "Exists: keep" or "Exists: upgrade (what)" where the existing site already does it (see `EXISTING.md`), otherwise "Copy from CarmaCars"; hub, infra and skipped rows say so. Features the existing site has that the inventory lacks are in "Business-specific features" above (13 rows).
 
 ### Rows in R1
 
@@ -271,7 +271,7 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | Accessibility (8) | Y | `docs/style-guide.md`, `web/tests/e2e` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Phone-first rule + overflow tool (8) | Y | `web/tests/tools/overflow.mjs` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Admin keeps scroll (8) | Y | `ch/2026-10-31-admin-keeps-scroll` ; earlier: `ch/10-31-admin-keeps-scroll.md`, `l/nav/same-page.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Brand kit (8) | Y | `f/brand`, `app/brand/email/[surface]`, `web/scripts/{gen-app-icons,og-image,og-pages}.mjs` | Take as is; rename CarmaCars nouns. | Exists, upgrade (navy and amber tokens, Sora and Plus Jakarta Sans, B tile wordmark; replace placeholder logo files) |
+| Brand kit (8) | Y | `f/brand`, `app/brand/email/[surface]`, `web/scripts/{gen-app-icons,og-image,og-pages}.mjs` | Take as is; rename CarmaCars nouns. | Exists: upgrade (navy and amber tokens, Sora and Plus Jakarta Sans, B tile wordmark; replace placeholder logo files) |
 | Small pop-ups on a schedule: 'What's new' (8) | Y | mig `2730_r43_whats_new`, `f/whats-new`, `s/whats-new.ts`, `l/whats-new.ts`, `sa/whats-new.ts`, `docs/releases/` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Sort control on every list (8) | Y | mig `2580_r41_newest_first`, `l/sort.ts`, `f/list-filters` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Motion layer (8) | Y | mig `0070`, `web/tests/e2e/motion.spec.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
@@ -328,7 +328,7 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | Booking likelihood score (12) | A | mig `0086_live_visitor_signals`, Admin `/admin/live/signals` ; earlier: `0086`, `0460` | Adapt: same engine, BuyBack nouns and rules. Here: a lead per sell request or bulk enquiry; intent reads device value, condition and return visits. | Copy from CarmaCars |
 | Signal alerts on their own (12) | Y | mig `0814_r34o_signal_alerts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Visitor history (12) | Y | `/admin/live/history`, mig `0118`, `0121` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Lead capture from every form (12) | Y | `f/capture`, `s/capture.ts`, `api/capture`, mig `0090`, `0344` | Take as is; rename CarmaCars nouns. | Exists, upgrade (3 forms post cross-origin with no Turnstile or consent; port capture) |
+| Lead capture from every form (12) | Y | `f/capture`, `s/capture.ts`, `api/capture`, mig `0090`, `0344` | Take as is; rename CarmaCars nouns. | Exists: upgrade (3 forms post cross-origin with no Turnstile or consent; port capture) |
 | One Sales lead list (12) | Y | `f/sales-leads`, `/admin/sales-leads`, `/staff/sales-leads`, mig `0950` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Claims with timers (12) | Y | mig `0950`, `0177` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Open pool (no auto-assign) (12) | Y | mig `1152`, `2428` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
@@ -360,7 +360,7 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | Owner leads from the application as it is filled in (12) | A | mig `0344`, `f/owner/apply-schema.ts`, `/list-your-car/apply`, `99_owner_unfinished_applications.sql` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. Here: a lead per sell request or bulk enquiry; intent reads device value, condition and return visits. | Copy from CarmaCars |
 | Missed calls and Hot visitors become leads (12) | Y | mig `0950`, `0969`, `app.job_capture` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Leads open to every salesperson: pacing and cap (12) | Y | mig `1152`, `app.sl_cap` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| SEO foundation (13) | Y | `f/seo`, `web/src/components/{JsonLd,Faq,AnswerBlock,Crumbs}.tsx`, mig `0061_seo`, `docs/blueprint/14-seo.md` | Take as is; rename CarmaCars nouns. | Exists, upgrade (root metadata only; add canonical, JSON-LD, per-page meta) |
+| SEO foundation (13) | Y | `f/seo`, `web/src/components/{JsonLd,Faq,AnswerBlock,Crumbs}.tsx`, mig `0061_seo`, `docs/blueprint/14-seo.md` | Take as is; rename CarmaCars nouns. | Exists: upgrade (root metadata only; add canonical, JSON-LD, per-page meta) |
 | Per-item search copy (13) | A (services) | mig `0061`, `0073`, `0074`, `0082` | Adapt: devices. Here: terms are device models; see SEO_PAGES.md. | Copy from CarmaCars |
 | Places gazetteer pipeline (13) | Y | `web/scripts/places/{build,load}.mjs`, `wf/places.yml`, `/place-data`, mig `0095`, `0108` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Sitemaps at scale (13) | Y | `app/sitemap*.xml`, `app/sitemap-*/*`, `app/sitemap-files/*`, mig `0107`, `0109`, `0110`, `0119`, `0124` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
@@ -390,23 +390,23 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | Index coverage buckets and IndexNow sizes (13) | Y | mig `1101`, `1103`, `features/seo/coverage.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Positive SEO copy rule and car data (13) | Y | mig `2000`, `2001` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Languages: how they are built (13) | Y | mig `2004` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Public pages set (14) | A | `web/src/app/{about,how-it-works,faq,contact,requirements,cancellation-policy,...}`, `f/home`, mig `0027_web_app`, `0563_hero_fleet` | Adapt: same engine, BuyBack nouns and rules. Here: the existing site pages, upgraded. | Exists, upgrade (home sections and /blog kept at the same URLs; add about, how it works, FAQ, contact, legal pages) |
-| Site facts (14) | Y | mig `0027` (`public.site_facts`) | Take as is; rename CarmaCars nouns. | Exists, upgrade (phone, email, service area and stats hard-coded in components move to site_facts) |
-| Catalogue listing + filters (14) | A (services) | `/cars`, `f/fleet`, mig `0102`, `0126`, `0352`, `0520`, `0035`, `0065` | Adapt: devices. Here: the existing site pages, upgraded. | Exists, upgrade (device list lives in estimator code; becomes the devices-we-buy page) |
+| Public pages set (14) | A | `web/src/app/{about,how-it-works,faq,contact,requirements,cancellation-policy,...}`, `f/home`, mig `0027_web_app`, `0563_hero_fleet` | Adapt: same engine, BuyBack nouns and rules. Here: the existing site pages, upgraded. | Exists: upgrade (home sections and /blog kept at the same URLs; add about, how it works, FAQ, contact, legal pages) |
+| Site facts (14) | Y | mig `0027` (`public.site_facts`) | Take as is; rename CarmaCars nouns. | Exists: upgrade (phone, email, service area and stats hard-coded in components move to site_facts) |
+| Catalogue listing + filters (14) | A (services) | `/cars`, `f/fleet`, mig `0102`, `0126`, `0352`, `0520`, `0035`, `0065` | Adapt: devices. Here: the existing site pages, upgraded. | Exists: upgrade (device list lives in estimator code; becomes the devices-we-buy page) |
 | Item page (14) | A | `/cars/[slug]`, `f/car`, `f/vehicle-page`, `f/listing-page` | Adapt: same engine, BuyBack nouns and rules. Here: the existing site pages, upgraded. | Copy from CarmaCars |
-| Earnings calculator (14) | A | mig `0354`, `/list-your-car` | Becomes the instant price estimator: device > model > storage > condition reads the price table and gives a real quote, saved as a lead when the visitor continues | Exists, upgrade (70-model price map and condition/storage/carrier multipliers in code become the DB price table; current values are the seed) |
+| Earnings calculator (14) | A | mig `0354`, `/list-your-car` | Becomes the instant price estimator: device > model > storage > condition reads the price table and gives a real quote, saved as a lead when the visitor continues | Exists: upgrade (70-model price map and condition/storage/carrier multipliers in code become the DB price table; current values are the seed) |
 | My request page (14) | A | `/my-request`, `/book/sent/[number]` | Adapt: same engine, BuyBack nouns and rules. Here: the existing site pages, upgraded. | Copy from CarmaCars |
 | Booking request form limits (14) | A (quotes) | mig `0019_booking_app` (`booking_min_notice_minutes`, `booking_open_request_limit`, `max_additional_drivers`, `max_baby_seats`, `request_note_max_chars`, `info_request_reply_hours`), `2670_r42_request_failures` | Adapt: offers; rename CarmaCars nouns. Here: the existing site pages, upgraded. | Copy from CarmaCars |
-| Site facts from settings (14) | A | mig `0027_web_app` (`public.site_facts`, `public.handover_places`, `public.delivery_origin`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. Here: the existing site pages, upgraded. | Exists, upgrade (same hard-coded values become settings) |
+| Site facts from settings (14) | A | mig `0027_web_app` (`public.site_facts`, `public.handover_places`, `public.delivery_origin`) | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. Here: the existing site pages, upgraded. | Exists: upgrade (same hard-coded values become settings) |
 | Sample photos for cars without photos (14) | Y | mig `0054`, `0065` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Real cars look like sample cars (page format) (14) | Y | mig `0073_real_car_listing_format`, `0074_car_seo_unique`, `web/src/app/cars/[slug]/page.tsx` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Studio stand-in images for real cars (14) | Y | mig `0073`, `web/src/features/listing/worker.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Car card photo hover and swipe (14) | Y | `l/card-photos.ts`, `Effects`, `.car-card__deck`, `tests/e2e/card-photos.spec.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Renter quick links and licence link in emails (14) | A | mig `0681`, `f/portal/quick-links.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. Here: the existing site pages, upgraded. | Copy from CarmaCars |
 | Logo watermark on public car photos (14) | A | `pages.css`, `f/brand/draw-logo.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. Here: the existing site pages, upgraded. | Copy from CarmaCars |
-| Customer reviews added from outside, with ratings on pages (14) | Y | mig `2002` | Take as is; rename CarmaCars nouns. | Exists, upgrade (4 hard-coded testimonials, unverified; keep only if real, no markup until then) |
+| Customer reviews added from outside, with ratings on pages (14) | Y | mig `2002` | Take as is; rename CarmaCars nouns. | Exists: upgrade (4 hard-coded testimonials, unverified; keep only if real, no markup until then) |
 | "How did you hear about us?" (15) | Y | mig `0410`, `/admin/marketing/report` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Request to book (16) | A (quote request) | `/book`, `/book/[slug]`, `f/booking`, `s/request.ts`, mig `0016`, `0019`, `0130` | Adapt: quote request. Here: sell request > offer > accepted > received > inspected > paid out. | Exists, upgrade (lead form posts to almash.ca/api/contact; becomes the sell request carrying the estimator answers) |
+| Request to book (16) | A (quote request) | `/book`, `/book/[slug]`, `f/booking`, `s/request.ts`, mig `0016`, `0019`, `0130` | Adapt: quote request. Here: sell request > offer > accepted > received > inspected > paid out. | Exists: upgrade (lead form posts to almash.ca/api/contact; becomes the sell request carrying the estimator answers) |
 | Legal texts for lawyer (18) | Y | mig `0051`, `0053` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Legal name alone on invoices, receipts and statements (18) | A | mig `0321`, `0322`, `f/documents/pdf.ts`, `pdf-company.test.ts` | Adapt: this business's nouns, fields and rules; rename CarmaCars nouns. Here: bill of sale with an ownership declaration. | Copy from CarmaCars |
 | Licence read checks (19) | A (customer ID) | mig `0602_licence_reader`, `0130`, `f/licence`, `s/licence-read.ts`, `sa/driver-licence.ts`, `ch/11-07-licence-reader.md` | Adapt: customer ID; rename CarmaCars nouns. Here: seller ID before payout. | Copy from CarmaCars |
@@ -777,7 +777,7 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | Claude connector: previews then confirms (6) | Y | mig `0732`, `f/api-access/tools.ts`, `tests/e2e/mcp-connector.spec.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Partner portal (no sign-in key link) (7) | A (realtors/property managers) | `/partners/portal/[id]/[key]`, `app/partner-widget/[partner]`, `app/partner-feed/[partner]`, `s/referral/portal.ts` | Adapt: realtors/property managers. | Copy from CarmaCars |
 | Site search (header) (8) | Y | `f/search`, `api/search/{index,mine}`, mig `0561_site_search`, `/admin/search` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Self-hosted fonts, no third-party requests (8) | Y | `web/src/app/fonts.ts`, `web/src/fonts/` | Take as is; rename CarmaCars nouns. | Exists, keep (next/font self-hosts both fonts) |
+| Self-hosted fonts, no third-party requests (8) | Y | `web/src/app/fonts.ts`, `web/src/fonts/` | Take as is; rename CarmaCars nouns. | Exists: keep (next/font self-hosts both fonts) |
 | Email volume pacing (9) | Y | mig `0583_email_volume`, `ch/11-06-email-volume.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Inbound email (9) | Y | `infra/cloudflare/email-forwarder/worker.js`, `l/platform/inbound-email.ts`, `api/inbound/{ask,turo}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Web push + native push (9) | Y | `f/push`, `l/push/{webpush,fcm}.ts`, `s/push.ts`, `api/jobs/push`, mig `0300_push_notifications`, `0463_customer_push_topics`, `0523_alert_prompts_app_links`, `scripts/deploy/vapid.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars (native part pulled into R2A) |
@@ -789,7 +789,7 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | No typed days or amounts in emails (9) | Y | mig `0051` (`app.ntf_setting_words`), `supabase/seed/0051_gen_catalogue.mjs` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Site Call button (Twilio bridge) (10) | A | `s/twilio-call.ts`, `f/phone/twilio.ts`, `api/webhooks/twilio/[leg]`, mig `0970_r35z_roles_alerts`, `1880_r35_call_recordings` | Adapt: same engine, BuyBack nouns and rules. Shared line: the hub owns Quo; this app answers `/customers/lookup?phone=`, keeps brand-tagged records and sends through `comms/text` (10b). | Copy from CarmaCars |
 | Live chat (10) | Y | `f/chat`, `s/chat.ts`, `api/chat`, mig `0060_live_visitors_chat`, `0100_games3_chat_greeting`, `0370_live_chat_ai_autoclose`, email `renter_chat_transcript`, `staff_chat_waiting` | Take as is; rename CarmaCars nouns. Shared line: the hub owns Quo; this app answers `/customers/lookup?phone=`, keeps brand-tagged records and sends through `comms/text` (10b). | Copy from CarmaCars |
-| Meta messaging (Messenger, Instagram, WhatsApp) (10) | Y | `i/meta-messaging.ts`, `api/webhooks/meta`, mig `2110_r36x_auto_replies` | Take as is; rename CarmaCars nouns. Shared line: the hub owns Quo; this app answers `/customers/lookup?phone=`, keeps brand-tagged records and sends through `comms/text` (10b). | Exists, upgrade (wa.me click-to-chat links only) |
+| Meta messaging (Messenger, Instagram, WhatsApp) (10) | Y | `i/meta-messaging.ts`, `api/webhooks/meta`, mig `2110_r36x_auto_replies` | Take as is; rename CarmaCars nouns. Shared line: the hub owns Quo; this app answers `/customers/lookup?phone=`, keeps brand-tagged records and sends through `comms/text` (10b). | Exists: upgrade (wa.me click-to-chat links only) |
 | AI auto-replies on all channels (10) | A | mig `2110` ; earlier: `f/auto-reply/{faq.ts,AutoReplies.tsx}`, `s/auto-reply.ts`, `api/inbound/ask`, `2110_r36x_auto_replies`, `2515_r40_go_live_settings` | Adapt: same engine, BuyBack nouns and rules. Shared line: the hub owns Quo; this app answers `/customers/lookup?phone=`, keeps brand-tagged records and sends through `comms/text` (10b). | Copy from CarmaCars |
 | AI auto-reply settings (10) | Y | mig `2110_r36x_auto_replies` (`auto_reply_*`), `2515_r40_go_live_settings`, `2751_r43_auto_reply_after_staff`, `s/auto-reply.ts`, `f/auto-reply`, `api/webhooks/meta` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Live chat staff handling and settings (10) | Y | mig `0060` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
@@ -838,7 +838,7 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | Greeting by name (14) | Y | mig `0324`, `ch/11-06-greeting-name.md` | Admin To do greeting name only (Settings > My profile stores `users.greeting_name`, mig `0324`); it is not a returning-visitor greeting (that is `0100`/`0060`, see Live chat). | Copy from CarmaCars |
 | Referral/partner links (14) | Y | `app/r/[code]`, `app/p/[code]/[slug]` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | PWA manifest + install (14) | Y | `app/manifest.webmanifest`, `app/app` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Guides on the public site (14) | Y | `/guides`, `/guides/[slug]` | Take as is; rename CarmaCars nouns. | Exists, upgrade (/blog reads almash.ca/api/blogs and renders unsanitised HTML; keep URLs, sanitise) |
+| Guides on the public site (14) | Y | `/guides`, `/guides/[slug]` | Take as is; rename CarmaCars nouns. | Exists: upgrade (/blog reads almash.ca/api/blogs and renders unsanitised HTML; keep URLs, sanitise) |
 | Discount game settings (14) | Y | mig `0069_discount_games` (`game_*`), `0081`, `0094`, `0172`, `0176`, `0353`, `f/games` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Phone-number box limits (14) | A (quote form) | mig `0280_phone_gate`, `0490_phone_gate_four_photos` (`phone_gate_*`), `sa/phone-gate.ts`, `api/phone-gate` | Adapt: quote form; rename CarmaCars nouns. Here: the existing site pages, upgraded. | Copy from CarmaCars |
 | Contact-capture follow-up (14) | Y | mig `0090_contact_capture` (`capture_*`), `0320` (`capture_followup_days`), email `renter_continue_request` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
