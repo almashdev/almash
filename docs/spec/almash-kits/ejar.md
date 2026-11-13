@@ -1,4 +1,4 @@
-# EJAR plan (ejar.rent)
+# EJAR plan (ajar.rent)
 
 ## What it does
 Peer-to-peer marketplace to rent anything. People list items, others request to rent, both sides are protected by trust and safety rules.
