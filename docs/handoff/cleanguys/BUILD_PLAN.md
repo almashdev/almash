@@ -131,7 +131,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 3 | Storage (files) backup | `infra/vps/bin/storage-backup`, `systemd/carmacars-storage-backup.*`, `infra/vps/scripts/backup-retention.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | VPS health probe | `wf/vps-health.yml`, `infra/vps/health/`, `infra/vps/bin/health-local` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | In-database site health + uptime | mig `0062_calendar_sync_recovery_uptime`, `0075_site_health_quiet`, `0104_audit3_fixes`; emails `staff_site_alert`, `staff_site_recovered`, `staff_job_failed` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| 3 | Scheduled jobs framework | mig `0001_foundation`, `0015_scheduled_jobs`, `0024_gap_fixes` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Vercel cron only; add job runs) |
+| 3 | Scheduled jobs framework | mig `0001_foundation`, `0015_scheduled_jobs`, `0024_gap_fixes` | Take as is; rename CarmaCars nouns. | Exists: upgrade (Vercel cron only; move to the server minute tick, then delete the Vercel project; add job runs) |
 | 3 | Outbox stale guard | mig `0601_outbox_stale`, `scripts/deploy/outbox-stale.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | Client error capture | `l/client-error/`, `l/chunk-guard.ts`, `api/client-error`, mig `0433_client_errors` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | 3 | Outage runbook | `docs/runbook-outage.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |

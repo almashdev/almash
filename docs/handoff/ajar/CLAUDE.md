@@ -87,6 +87,17 @@ Only write new code when no row covers the feature, and say so in the change rec
 - Settings (prices, fees, limits, wording an Admin may change) live in a settings table, never as constants in code.
 - No dead code. One implementation per rule: search before writing a helper.
 
+## Hosting (owner rule 2026-11-13)
+
+- Every business runs on the Almash OVH server: Next.js `output: 'standalone'` in its own container behind Caddy (`almash deploy <slug>`). Cloudflare is DNS (and proxy/cache) only.
+- No Vercel, no Cloudflare Workers (no OpenNext, no wrangler), no Workers paid plan.
+- Database: self-hosted Postgres/Supabase on the same server, numbered migrations, schema marker, RLS, generated types.
+- Files: the server's storage through the kit `storage` module (not R2, not Vercel Blob). Scheduled work: the server scheduler / minute tick (systemd timers or the hub tick), never `vercel.json` or Worker crons.
+- Email: SES for transactional, staff and booking mail; Resend free tier for marketing. No Cloudflare Email.
+- Analytics: first-party beacon only. Remove `@vercel/*` packages (Analytics, Speed Insights, Blob, KV) and `vercel.json` when importing an existing site.
+- Existing site cutover: move from Vercel to the Almash server, then delete the Vercel project.
+- CI/deploy: GitHub Actions (checks, DB slices, e2e), deploy to the server over SSH with the deploy key. GitHub is the source of truth.
+
 ## Security
 
 - Row-level security on every table in `public` and `app`. A new table gets an admin policy only and nothing for `anon` or `PUBLIC`; no write policy that is a plain `true`. `db/tests/01_rls.sql` enforces it.
