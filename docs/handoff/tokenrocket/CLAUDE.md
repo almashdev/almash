@@ -17,12 +17,25 @@ This file is read at the start of every Claude Code session in this repo. Follow
 9. Use the platform's own API or connector for site operations instead of clicking through a browser. If the API cannot do something, extend it.
 10. Fresh session per release, seeded from `docs/KNOWLEDGE_BASE.md`. Update that doc at the end of each release (what shipped, what is next, open owner steps).
 
+## Hosting (owner rule 2026-11-13)
+
+No Vercel. This business hosts exactly like CarmaCars: copy it, do not redesign it (read-only CarmaCars repo: `web/open-next.config.ts`, `web/wrangler.jsonc`, `scripts/deploy/cloudflare.sh`, `.github/workflows/ci.yml`, `docs/hosting/`).
+
+- Site: Next.js built with OpenNext and deployed as a Cloudflare Worker named `tokenrocket-prod` (`tokenrocket-staging` for staging) with `npx opennextjs-cloudflare build` and `deploy`. Custom domains are `routes` entries in `wrangler.jsonc`; `workers_dev` and preview URLs stay off. Not `output: 'standalone'`, not a Docker container behind Caddy, not Vercel.
+- Cloudflare bindings, as CarmaCars uses them: R2 for files, photos and the OpenNext page cache, KV for the page cache, D1 where CarmaCars uses it (the tag cache), Turnstile on every public form, the Cloudflare Email Service binding (`EMAIL`, wired by `scripts/deploy/email-binding.sh`) with Amazon SES in the sender chain exactly as this pack's email rules say (hosting does not change the sender order), Images. Domains are already on the owner's Cloudflare.
+- Cron: Worker cron trigger (`triggers.crons`, every minute, as CarmaCars' minute tick) calling the token-gated `/api/jobs/tick`. No `vercel.json` crons, no in-process timer.
+- Database: self-hosted Supabase/Postgres on the Almash server (OVH) as CarmaCars: numbered migrations, `SCHEMA_MARKER`, generated types, RLS, and a local database stack script like CarmaCars' `scripts/local-db.sh`. The Worker reaches it through the Supabase API at `api.<domain>`. Never Vercel Postgres, KV, Blob or Edge Config. The server runs only the databases, the slim Supabase services and the hub services; no business web app runs on it.
+- Analytics: the first-party beacon (`/api/t`). Never Vercel Analytics or Speed Insights. When importing an existing site, remove every `@vercel/*` package and `vercel.json`.
+- Deploy: GitHub Actions modelled on CarmaCars `ci.yml`: fast job, database slices, end to end, Worker smoke check in workerd, then a deploy job that runs `scripts/deploy/cloudflare.sh`. The only deploy secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (plus the Supabase connection); everything else is read from settings at deploy time.
+- Keep a `docs/hosting/` note in the repo as CarmaCars does, including its off-Cloudflare VPS fallback (`docs/hosting/off-cloudflare.md`); the fallback is not used in production.
+- Existing site: the cutover is "move from Vercel to the Cloudflare Worker, then delete the Vercel project".
+
 ## Stack
 
-- Next.js (App Router, TypeScript, `output: 'standalone'`) in one Docker container on the Almash server (slug `tokenrocket`, database code `tr`, network 172.30.5.0/24), behind Caddy, with Cloudflare's free proxy in front.
+- Next.js (App Router, TypeScript, Node 22) built with OpenNext and deployed as a Cloudflare Worker (slug `tokenrocket`, database code `tr`), exactly as CarmaCars (`web/open-next.config.ts`, `web/wrangler.jsonc`). Database on the Almash server, reached through the Supabase API. No Vercel, no Docker web container, no Caddy-served site (hub spec D1, section 1; see Hosting below).
 - Postgres with a slim Supabase set: auth, rest, storage (auth and storage only matter from R2, when client accounts and deliverables arrive). No Kong, no Studio, no Edge Functions runtime: anything CarmaCars runs as an Edge Function runs here in the minute tick (`/api/tick`).
 - Email: Amazon SES, Resend as the transactional fallback. Texts and calls: the shared Quo line through the hub gateway. Payments: Stripe, one account for this business, restricted keys.
-- Files: Supabase Storage on disk, served through the app after a permission check.
+- Files: Cloudflare R2 buckets through Worker bindings, served through the Worker after a permission check (short-lived signed links), as CarmaCars; Supabase Storage only where CarmaCars uses it.
 - Node 22. No package without a size check. Heavy libraries by dynamic `import()`.
 
 ## Repo layout
@@ -35,7 +48,7 @@ src/features/<area>/   UI + logic per area      src/server/             server-o
 src/integrations/<x>/  adapter, real, fake      src/lib/                db/repo.ts (only driver import), schema-marker.ts, site-seo.ts
 db/migrations/NNNN_lower_snake.sql              db/tests/*.sql
 emails/                catalogue.json, src/, build.mjs, check.mjs
-tests/e2e/, tests/lint/                         infra/site.caddy, infra/compose.yml
+tests/e2e/, tests/lint/                         web/wrangler.jsonc, web/open-next.config.ts, infra/site.caddy (api block), infra/compose.yml
 docs/KNOWLEDGE_BASE.md, docs/changes/, docs/releases/, docs/handoff/ (BUILD_PLAN, SETUP, OPEN_QUESTIONS)
 .github/workflows/ci.yml                        from the kit's src/ci/ci.yml
 ```
@@ -126,8 +139,8 @@ Only write new code when no row covers the feature, and say so in the change rec
 
 ## Testing and CI
 
-- `.github/workflows/ci.yml` from the kit: check job (text check, gitleaks, lint, types, migration guard, unit, DB suite, generated types, build, smoke + contract test, SEO audit, e2e at 375 and 1440 with axe, `npm audit`) then deploy only after the check passes, with a post-deploy live check that fails the deploy on 5xx or a broken sign-in.
-- One combined CI run per release. No scheduled workflows (health runs on the server).
+- `.github/workflows/ci.yml` from the kit: check job (text check, gitleaks, lint, types, migration guard, unit, DB suite, generated types, OpenNext Worker build, Worker smoke (workerd) + contract test, SEO audit, e2e at 375 and 1440 with axe, `npm audit`) then deploy (`scripts/deploy/cloudflare.sh`) only after the check passes, with a post-deploy live check that fails the deploy on 5xx or a broken sign-in.
+- One combined CI run per release. No scheduled workflows for health checks (the server's database health runs on its own timer; the Worker has the minute cron trigger).
 - Flaky is failure. No focused tests. Crawl as every role before a release.
 
 ## Look and copy
@@ -177,5 +190,5 @@ Owner decision 2026-11-13: TokenRocket gets real iOS and Android apps, not only 
 - TokenRocket's branding everywhere: icons, splash, colours, store listing copy in its voice, alert channel name. No CarmaCars or other brand marks.
 - Deep links and universal links for `tokenrocket.ca` pages; push notifications through Firebase Cloud Messaging (APNs on iPhone) for the moments listed in BUILD_PLAN R2a; native camera for photo fields.
 - Ships in BUILD_PLAN release R2a, right after R2 (the first release with customer accounts).
-- Store developer accounts: Almash Corp's Apple Developer Program and Google Play Console organisation accounts by default (OPEN_QUESTIONS). Keys, keystores and Firebase files never enter the repo: GitHub secrets and the server env only.
+- Store developer accounts: Almash Corp's Apple Developer Program and Google Play Console organisation accounts by default (OPEN_QUESTIONS). Keys, keystores and Firebase files never enter the repo: GitHub secrets and Worker secrets only.
 - Every later release that changes a page the app shows is checked inside the app shell too (`data-shell="app"` e2e at 375).
