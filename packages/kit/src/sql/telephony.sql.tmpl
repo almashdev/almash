@@ -1,0 +1,134 @@
+-- The shared phone line (kit/comms). One number serves every Almash business except CarmaCars, so every call, text, lead,
+-- note and consent row carries a BRAND. A business that has a single brand still fills it (one row in app.brand); a business
+-- that shares the line with others lists each brand it answers for. Run after platform.sql.tmpl and signals.sql.tmpl (it adds brand columns to app.lead and app.visitor_signal).
+create table app.brand (
+  id          text primary key check (id ~ '^[a-z][a-z0-9-]{1,39}$'),
+  name        text not null,
+  menu_digit  text unique check (menu_digit ~ '^[0-9*#]$'),
+  greetings   jsonb not null check (greetings ? 'unknown'),     -- { unknown, customer, customer_active, lead, owner, staff }
+  signature   text not null,
+  opt_out_line text not null,
+  hours_line  text,
+  active      boolean not null default true
+);
+
+-- Per-brand scripts for the call helper ('*' brand_id means shared by all brands).
+create table app.call_script (
+  id        uuid primary key default gen_random_uuid(),
+  brand_id  text references app.brand (id) on delete cascade,   -- null = shared
+  kind      text not null check (kind in ('situation', 'faq')),
+  code      text not null,
+  title     text not null,
+  body      jsonb not null,                                     -- situation: { steps: [...] }; faq: { a, keywords }
+  unique nulls not distinct (brand_id, kind, code)
+);
+
+-- A person on the phone: one row per phone number and brand (the thread). STOP sets opted_out on that row only.
+create table app.phone_thread (
+  id          uuid primary key default gen_random_uuid(),
+  phone       text not null check (phone ~ '^\+[0-9]{8,15}$'),
+  brand_id    text references app.brand (id),                   -- null until resolved or picked by staff
+  customer_id uuid,
+  lead_id     uuid references app.lead (id) on delete set null,
+  last_at     timestamptz not null default now(),
+  unread      integer not null default 0,
+  opted_out   boolean not null default false,
+  opted_out_at timestamptz,
+  unique nulls not distinct (phone, brand_id)
+);
+create index phone_thread_brand on app.phone_thread (brand_id, last_at desc);
+
+create table app.phone_call (
+  id           text primary key,                                -- the provider's call id
+  thread_id    uuid not null references app.phone_thread (id) on delete cascade,
+  brand_id     text references app.brand (id),
+  brand_how    text not null default 'none' check (brand_how in ('menu', 'source', 'history', 'staff', 'none')),
+  direction    text not null check (direction in ('in', 'out')),
+  line         text,
+  started_at   timestamptz not null,
+  answered_at  timestamptz,
+  ended_at     timestamptz,
+  missed       boolean not null default false,
+  answered_by  uuid references app.staff (id) on delete set null,
+  menu_digit   text,
+  followup_sent_at timestamptz
+);
+create index phone_call_started on app.phone_call (started_at desc);
+create index phone_call_brand on app.phone_call (brand_id, started_at desc);
+
+create table app.phone_message (
+  id         text primary key,
+  thread_id  uuid not null references app.phone_thread (id) on delete cascade,
+  brand_id   text references app.brand (id),
+  direction  text not null check (direction in ('in', 'out')),
+  at         timestamptz not null,
+  body       text not null,
+  sent_by    uuid references app.staff (id) on delete set null,
+  kind       text not null default 'transactional' check (kind in ('transactional', 'marketing', 'reply'))
+);
+create index phone_message_thread on app.phone_message (thread_id, at);
+
+create table app.phone_note (
+  id         uuid primary key default gen_random_uuid(),
+  thread_id  uuid not null references app.phone_thread (id) on delete cascade,
+  brand_id   text references app.brand (id),
+  body       text not null check (length(body) between 1 and 4000),
+  author     uuid references app.staff (id) on delete set null,
+  from_call  text references app.phone_call (id) on delete set null,
+  at         timestamptz not null default now()
+);
+
+-- A tracked source: a visitor tapped call or text on a brand's site or ad. The call that follows within 30 minutes from
+-- the same phone resolves to that brand (kit/comms/brand.ts). Written by the site when the visitor gave a number, or by a
+-- missed-call-back form.
+create table app.phone_source (
+  phone     text not null,
+  brand_id  text not null references app.brand (id),
+  at        timestamptz not null default now(),
+  path      text,
+  primary key (phone, at)
+);
+
+-- Consent per brand and channel (kit/track mayMarket); one brand's consent never covers another.
+create table app.contact_consent (
+  id        bigint generated always as identity primary key,
+  phone     text,
+  email     text,
+  brand_id  text not null references app.brand (id),
+  channel   text not null check (channel in ('email', 'text')),
+  status    text not null check (status in ('granted', 'withdrawn', 'none')),
+  basis     text not null check (basis in ('express', 'implied', 'transactional')),
+  at        timestamptz not null default now()
+);
+create index contact_consent_phone on app.contact_consent (phone, brand_id, channel, at desc);
+
+-- The lead and signal tables of signals.sql.tmpl gain the brand.
+alter table app.lead add column if not exists brand_id text references app.brand (id);
+alter table app.visitor_signal add column if not exists brand_id text references app.brand (id);
+create index if not exists lead_brand on app.lead (brand_id, status, created_at desc);
+
+-- The thread for a number and brand, made when missing. The webhook calls this, then inserts the call or message.
+create function app.phone_thread_for(p_phone text, p_brand text) returns uuid
+language plpgsql security definer set search_path = app as $$
+declare v uuid;
+begin
+  select id into v from app.phone_thread where phone = p_phone and brand_id is not distinct from p_brand;
+  if v is null then insert into app.phone_thread (phone, brand_id) values (p_phone, p_brand) returning id into v; end if;
+  return v;
+end $$;
+
+-- A STOP applies to the brand replied to; START lifts it for that brand only.
+create function app.phone_keyword(p_phone text, p_brand text, p_stop boolean) returns void
+language sql security definer set search_path = app as $$
+  update app.phone_thread set opted_out = p_stop, opted_out_at = case when p_stop then now() end
+   where phone = p_phone and brand_id is not distinct from p_brand $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['brand', 'call_script', 'phone_thread', 'phone_call', 'phone_message', 'phone_note', 'phone_source', 'contact_consent'] loop
+    execute format('alter table app.%I enable row level security', t);
+    execute format('revoke all on app.%I from public, anon, authenticated', t);
+  end loop;
+end $$;
+revoke all on function app.phone_thread_for(text, text), app.phone_keyword(text, text, boolean) from public, anon, authenticated;

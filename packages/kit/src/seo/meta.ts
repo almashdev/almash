@@ -31,13 +31,13 @@ export function checkMeta(m: { title?: string | null; description?: string | nul
   else {
     if (t.length < TITLE.min) out.push({ field: 'title', message: `The title is ${t.length} characters; write at least ${TITLE.min}.` });
     if (t.length + (t.endsWith(brandSuffix) ? 0 : brandSuffix.length) > TITLE.max) out.push({ field: 'title', message: `The title is ${t.length + (t.endsWith(brandSuffix) ? 0 : brandSuffix.length)} characters with the brand; keep it to ${TITLE.max} or search results cut it.` });
-    if (/[—–]/.test(t)) out.push({ field: 'title', message: 'The title has a long dash; use a comma, a colon or a full stop.' });
+    if (/[\u2014\u2013]/.test(t)) out.push({ field: 'title', message: 'The title has a long dash; use a comma, a colon or a full stop.' });
   }
   if (!d) out.push({ field: 'description', message: 'The description is missing.' });
   else {
     if (d.length < DESCRIPTION.min) out.push({ field: 'description', message: `The description is ${d.length} characters; write at least ${DESCRIPTION.min}.` });
     if (d.length > DESCRIPTION.max) out.push({ field: 'description', message: `The description is ${d.length} characters; keep it to ${DESCRIPTION.max} or search results cut it.` });
-    if (/[—–]/.test(d)) out.push({ field: 'description', message: 'The description has a long dash; use a comma, a colon or a full stop.' });
+    if (/[\u2014\u2013]/.test(d)) out.push({ field: 'description', message: 'The description has a long dash; use a comma, a colon or a full stop.' });
     if (t && d.toLowerCase() === t.toLowerCase()) out.push({ field: 'description', message: 'The description repeats the title.' });
   }
   return out;

@@ -1,6 +1,6 @@
 # @almash/kit/seo
 
-Search engine basics for every Almash site, including almash itself. Ported from CarmaCars (its landing pages, guides, sitemaps, Search Console sync and SEO CI job), generalised so a business supplies facts and the kit does the rest.
+Search engine basics for every Almash site, including almash itself. Generalised so a business supplies facts and the kit does the rest.
 
 ## What is in it
 

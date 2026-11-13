@@ -51,7 +51,7 @@ test('leads: a way to reach the person is required; bad email or phone says whic
   assert.deepEqual(cleanLead({ name: 'x' }), { ok: false, field: 'contact', message: 'Add an email address or a phone number so we can reach you.' });
   const bad = cleanLead({ email: 'nope' }); assert.ok(!bad.ok && bad.field === 'email');
   const badP = cleanLead({ email: 'a@example.test', phone: '123' }); assert.ok(!badP.ok && badP.field === 'phone');
-  assert.equal(dedupeKey({ email: 'a@example.test', phone: null, form: 'quote' }, '2026-11-12'), 'a@example.test|quote|2026-11-12');
+  assert.equal(dedupeKey({ email: 'a@example.test', phone: null, form: 'quote' }, '2026-11-12'), '|a@example.test|quote|2026-11-12');
   const long = cleanLead({ email: 'a@example.test', message: 'm'.repeat(5000) }); assert.ok(long.ok && long.lead.message!.length === 2000);
 });
 

@@ -8,7 +8,7 @@ import { crawl } from './crawl.mjs';
 const base = process.env.BASE_URL || 'http://localhost:3000';
 const extra = process.env.COPYLINT_EXTRA ? (await import(new URL(process.env.COPYLINT_EXTRA, `file://${process.cwd()}/`).href)).default : {};
 const pages = await crawl(base, ['/sign-in', '/no-such-page', ...(extra.paths ?? [])]);
-const RULES = [[/[—]|&mdash;/, 'em dash'], [/[–]|&ndash;/, 'en dash'], ...(extra.rules ?? [])];
+const RULES = [[/[\u2014]|&mdash;/, 'em dash'], [/[\u2013]|&ndash;/, 'en dash'], ...(extra.rules ?? [])];
 const problems = [];
 let checked = 0;
 for (const [path, p] of pages) {

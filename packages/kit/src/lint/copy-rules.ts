@@ -6,8 +6,8 @@ export interface CopyRule { re: RegExp; what: string }
 
 /** No em dash and no en dash (also as HTML entities). */
 export const DASH_RULES: readonly CopyRule[] = [
-  { re: /—|&mdash;/, what: 'em dash' },
-  { re: /–|&ndash;/, what: 'en dash' }
+  { re: /\u2014|&mdash;/, what: 'em dash' },
+  { re: /\u2013|&ndash;/, what: 'en dash' }
 ];
 
 export interface Hit { rule: string; excerpt: string; index: number }
@@ -36,6 +36,6 @@ export function lintCopy(text: string, rules: readonly CopyRule[] = DASH_RULES):
 /** Lines of source text (docs, SQL, copy files) with a long dash used as a sentence dash. */
 export function dashLines(source: string): number[] {
   const lines: number[] = [];
-  source.split('\n').forEach((l, i) => { if (/—| – /.test(l)) lines.push(i + 1); });
+  source.split('\n').forEach((l, i) => { if (/\u2014| \u2013 /.test(l)) lines.push(i + 1); });
   return lines;
 }

@@ -26,7 +26,7 @@ test('meta: lengths are checked in plain words, long dashes are refused', () => 
   assert.ok(checkMeta({ title: 'Short', description: DESC }).some((p) => p.field === 'title' && /at least/.test(p.message)));
   assert.ok(checkMeta({ title: 'T'.repeat(70), description: DESC }).some((p) => /keep it to 60/.test(p.message)));
   assert.ok(checkMeta({ title: TITLE, description: 'D'.repeat(200) }).some((p) => p.field === 'description'));
-  assert.ok(checkMeta({ title: TITLE + ' — more', description: DESC }).some((p) => /long dash/.test(p.message)));
+  assert.ok(checkMeta({ title: TITLE + ' \u2014 more', description: DESC }).some((p) => /long dash/.test(p.message)));
   assert.ok(checkMeta({ title: TITLE, description: TITLE }).some((p) => /repeats/.test(p.message)));
   assert.ok(checkMeta({ title: 'x'.repeat(50), description: DESC }, ' | Example Shop').some((p) => /with the brand/.test(p.message)), 'the suffix counts');
 });

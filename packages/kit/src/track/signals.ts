@@ -3,7 +3,7 @@
 // Weights are defaults; a business keeps its own in its settings table (prices, limits and wording an Admin may change
 // are settings rows, not constants) and passes them in.
 
-export interface SignalEvent { k: string; at: number; d?: Record<string, string> }
+export interface SignalEvent { k: string; at: number; d?: Record<string, string>; /** the brand the visitor was looking at (shared line: scores are per brand) */ brand?: string }
 export interface Weights { [kind: string]: number }
 export const DEFAULT_WEIGHTS: Weights = {
   page_view: 1, browse: 2, search: 3, quote_seen: 12, step: 8, form_started: 15, form_abandoned: 10, pay_left: 20,
@@ -41,4 +41,12 @@ export function hotAlertDue(prev: Level | null, next: Level, alreadyAlerted: boo
   if (next !== 'hot') return false;
   if (prev === 'hot') return false;
   return !alreadyAlerted || prev === 'cold';
+}
+
+/** On a shared line one visitor can browse several brands: score each brand on its own events (events without a brand
+ *  count for `fallback`, the site they came from). The call pop-up shows the score of the brand it resolved. */
+export function intentScoreByBrand(events: readonly SignalEvent[], now: number, fallback: string, w: Weights = DEFAULT_WEIGHTS): Record<string, Score> {
+  const by = new Map<string, SignalEvent[]>();
+  for (const e of events) { const b = e.brand ?? fallback; (by.get(b) ?? by.set(b, []).get(b)!).push(e); }
+  return Object.fromEntries([...by].map(([b, ev]) => [b, intentScore(ev, now, w)]));
 }
