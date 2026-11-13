@@ -1,10 +1,8 @@
--- 0007 the one shared phone number (spec: docs/spec/carmacars-inventory.md 10b; kit: packages/kit/src/comms).
--- The line does not guess the business. Every call rings everyone and staff greet with their own name. There is ONE thread
--- per phone number and the caller is one person across the businesses. The caller is matched by which business databases
--- know the number (the hub asks each business live and keeps the result in hub.phone_thread_match): one match tags that
--- business, several show each record, none is a new caller. The business is a TAG on notes (and on leads and jobs, which
--- live in each business), never on a call or a thread; untagged is allowed. No message bodies are stored (7.2): a text
--- keeps its length only. STOP from the number opts it out of marketing texts from every business on the line.
+-- 0007 one shared phone number for every Almash business (owner's decision, November 12, 2026). Calls and texts all
+-- arrive on the same line, so the brand is a first-class field on every call, text and note: the hub guesses it
+-- (the menu digit the caller pressed, the only business the caller is a customer of, or the brand of their last
+-- contact), staff confirm or change it, and every list and the incoming-call pop-up split by brand. No message bodies
+-- are stored (7.2): a text keeps its length only; call recordings and bodies stay with the phone provider.
 
 create table hub.comms_line (
   id          text primary key check (id ~ '^[a-z0-9-]{3,40}$'),
@@ -12,262 +10,247 @@ create table hub.comms_line (
   label       text not null,
   created_at  timestamptz not null default now()
 );
-
--- One thread per phone number on the line.
-create table hub.phone_thread (
-  id          uuid primary key default gen_random_uuid(),
+-- The brands answering on a line, with the menu digit that picks each (null: no menu entry).
+create table hub.comms_line_brand (
   line_id     text not null references hub.comms_line,
-  e164        text not null check (e164 ~ '^\+[1-9][0-9]{6,14}$'),
-  person_id   uuid references hub.person,                          -- the directory's person with this phone key, if any
-  last_at     timestamptz not null default now(),
-  marketing_opt_out_at timestamptz,                                -- STOP; START clears it
-  created_at  timestamptz not null default now(),
-  unique (line_id, e164)
-);
-create index on hub.phone_thread (last_at desc);
-create index on hub.phone_thread (person_id);
-
--- Which businesses know this number, from the last live lookup (kit lookupAll). The pop-up's default is decided by the
--- kit (routeCaller); this copy serves the Phone page's business filter.
-create table hub.phone_thread_match (
-  thread_id   uuid not null references hub.phone_thread on delete cascade,
   business    text not null references hub.business,
-  customer_id text not null check (length(customer_id) between 1 and 128),
-  matched_at  timestamptz not null default now(),
-  primary key (thread_id, business)
+  menu_digit  smallint check (menu_digit between 0 and 9),
+  primary key (line_id, business),
+  unique (line_id, menu_digit)
 );
-create index on hub.phone_thread_match (business, thread_id);
+create index on hub.comms_line_brand (business);
 
--- Per-business scripts for the pop-up's tabs (kit BrandScripts: situations and FAQ). The greeting is never stored: it is
--- the staff member's own name (kit greetingFor).
-create table hub.business_script (
+-- What staff say for each brand: the greeting, then short lines (offers, checks, what to ask). Shown in the pop-up.
+create table hub.brand_script (
   business    text primary key references hub.business,
-  scripts     jsonb not null default '{"situations": [], "faq": []}'
-              check (jsonb_typeof(scripts -> 'situations') = 'array' and jsonb_typeof(scripts -> 'faq') = 'array'
-                     and jsonb_array_length(scripts -> 'situations') <= 40 and jsonb_array_length(scripts -> 'faq') <= 200),
+  greeting    text not null check (length(greeting) between 1 and 300),
+  lines       jsonb not null default '[]' check (jsonb_typeof(lines) = 'array' and jsonb_array_length(lines) <= 20),
   updated_by  uuid references hub.staff,
   updated_at  timestamptz not null default now()
 );
-create index on hub.business_script (updated_by);
+create index on hub.brand_script (updated_by);
 
 create table hub.comms_event (
   id            uuid primary key default gen_random_uuid(),
-  thread_id     uuid not null references hub.phone_thread,
-  ext_id        text not null unique check (length(ext_id) between 1 and 128),
-  channel       text not null check (channel in ('call','text')),
+  line_id       text not null references hub.comms_line,
+  ext_id        text not null unique check (length(ext_id) between 1 and 128),    -- the provider's call or message id
+  channel       text not null check (channel in ('call','text','voicemail')),
   direction     text not null check (direction in ('in','out')),
+  other_e164    text not null check (other_e164 ~ '^\+[1-9][0-9]{6,14}$'),         -- the caller or the person texted
   at            timestamptz not null,
-  answered_at   timestamptz,
   ended_at      timestamptz,
-  status        text not null check (status in ('ringing','answered','ended','missed','sent','received')),
+  status        text not null check (status in ('ringing','answered','missed','voicemail','ended','sent','received','failed')),
+  duration_s    int check (duration_s >= 0),
   text_length   int check (text_length >= 0),
+  menu_digit    smallint check (menu_digit between 0 and 9),
+  brand         text references hub.business,                                   -- null until known
+  brand_source  text check (brand_source in ('menu','only_customer','last_contact','staff','outbound')),
+  person_id     uuid references hub.person,
   answered_by   uuid references hub.staff,
   handled_at    timestamptz, handled_by uuid references hub.staff,
   created_at    timestamptz not null default now()
 );
-create index on hub.comms_event (thread_id, at desc);
+create index on hub.comms_event (other_e164, at desc);
+create index on hub.comms_event (brand, at desc);
+create index on hub.comms_event (line_id, at desc);
 create index on hub.comms_event (at desc) where status = 'ringing';
+create index on hub.comms_event (at desc) where brand is null;
+create index on hub.comms_event (person_id);
 create index on hub.comms_event (answered_by);
 create index on hub.comms_event (handled_by);
 
 create table hub.comms_note (
   id          bigserial primary key,
-  thread_id   uuid not null references hub.phone_thread,
   event_id    uuid references hub.comms_event on delete set null,
-  business    text references hub.business,                        -- the tag; null = not tagged
+  other_e164  text not null check (other_e164 ~ '^\+[1-9][0-9]{6,14}$'),
+  business    text not null references hub.business,                          -- every note belongs to one brand
   staff_id    uuid not null references hub.staff,
   at          timestamptz not null default now(),
-  text        text not null check (length(text) between 1 and 4000)
+  text        text not null check (length(text) between 1 and 2000)
 );
-create index on hub.comms_note (thread_id, at desc);
+create index on hub.comms_note (other_e164, at desc);
 create index on hub.comms_note (business, at desc);
 create index on hub.comms_note (event_id);
 create index on hub.comms_note (staff_id);
 
--- Who works the line: every active staff member with a role in any business (the owner always). Calls ring everyone.
-create function app._on_line(p_staff uuid) returns boolean language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select exists (select 1 from app._vis(p_staff));
-$$;
--- A note is visible when it is untagged or tagged with a business the person works.
-create function app._note_ok(p_staff uuid, p_business text) returns boolean language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select p_business is null or p_business in (select business from app._vis(p_staff));
+-- The staff who work a line: anyone with a membership in a brand on it (the owner always).
+create function app._line_vis(p_staff uuid) returns table (line_id text, business text, role text, is_admin boolean)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select lb.line_id, v.business, v.role, v.is_admin from app._vis(p_staff) v join hub.comms_line_brand lb on lb.business = v.business;
 $$;
 
--- From the phone webhook (verified in Node): a call or text started or changed. One thread per number; idempotent by ext_id.
--- p.keyword 'stop' or 'start' (worked out from the text in Node; the body itself never reaches the database).
+-- The brand of an event: the menu digit, else the only business the caller is a customer of, else their last contact's
+-- brand in the last 90 days; else null and staff pick it.
+create function app._brand_guess(p_line text, p_e164 text, p_digit smallint, p_person uuid) returns table (brand text, source text)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select g.brand, g.source from (
+    select lb.business, 'menu'::text, 1 from hub.comms_line_brand lb where lb.line_id = p_line and p_digit is not null and lb.menu_digit = p_digit
+    union all
+    select min(l.business), 'only_customer', 2 from hub.person_link l join hub.comms_line_brand lb on lb.business = l.business and lb.line_id = p_line
+     where l.person_id = p_person having count(distinct l.business) = 1
+    union all
+    select x.brand, 'last_contact', 3 from (select e.brand from hub.comms_event e where e.other_e164 = p_e164 and e.brand is not null and e.at > now() - interval '90 days'
+                                            order by e.at desc limit 1) x
+  ) g(brand, source, rank) order by rank limit 1;
+$$;
+
+-- From the phone gateway (signed internal call): a call or text started or changed. Idempotent by ext_id.
 create function app.comms_record(p_line_e164 text, p jsonb) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare v_line text; v_e164 text := p ->> 'number'; v_thread uuid; v_person uuid; e hub.comms_event; v_at timestamptz := coalesce((p ->> 'at')::timestamptz, now());
+declare
+  v_line text; v_e164 text := p ->> 'other_e164'; v_person uuid; v_brand text; v_source text; v_digit smallint := (p ->> 'menu_digit')::smallint; e hub.comms_event;
 begin
   if jsonb_typeof(p) <> 'object' then raise exception 'event must be a JSON object' using errcode = '22023'; end if;
   select id into v_line from hub.comms_line where e164 = p_line_e164;
   if v_line is null then raise exception 'Unknown line.' using errcode = 'P0002'; end if;
   select k.person_id into v_person from hub.person_key k where k.kind = 'phone' and k.value_norm = v_e164;
-  insert into hub.phone_thread as t (line_id, e164, person_id, last_at) values (v_line, v_e164, v_person, v_at)
-  on conflict (line_id, e164) do update set last_at = greatest(t.last_at, excluded.last_at), person_id = coalesce(excluded.person_id, t.person_id)
-  returning id into v_thread;
-  if p ->> 'keyword' = 'stop' then update hub.phone_thread set marketing_opt_out_at = now() where id = v_thread;
-  elsif p ->> 'keyword' = 'start' then update hub.phone_thread set marketing_opt_out_at = null where id = v_thread;
-  end if;
   select * into e from hub.comms_event where ext_id = p ->> 'ext_id' for update;
   if found then
-    update hub.comms_event set status = coalesce(p ->> 'status', status), answered_at = coalesce((p ->> 'answered_at')::timestamptz, answered_at),
-           ended_at = coalesce((p ->> 'ended_at')::timestamptz, ended_at), answered_by = coalesce(app._staff_ref(p ->> 'answered_by'), answered_by)
+    update hub.comms_event set status = coalesce(p ->> 'status', status), ended_at = coalesce((p ->> 'ended_at')::timestamptz, ended_at),
+           duration_s = coalesce((p ->> 'duration_s')::int, duration_s), menu_digit = coalesce(v_digit, menu_digit),
+           answered_by = coalesce(app._staff_ref(p ->> 'answered_by'), answered_by)
      where id = e.id;
-    return jsonb_build_object('id', e.id, 'thread_id', v_thread, 'new', false);
+    if e.brand is null or e.brand_source in ('only_customer','last_contact') then
+      select g.brand, g.source into v_brand, v_source from app._brand_guess(v_line, v_e164, coalesce(v_digit, e.menu_digit), v_person) g;
+      if v_source = 'menu' then update hub.comms_event set brand = v_brand, brand_source = 'menu' where id = e.id; end if;
+    end if;
+    return jsonb_build_object('id', e.id, 'new', false);
   end if;
-  insert into hub.comms_event (thread_id, ext_id, channel, direction, at, answered_at, ended_at, status, text_length, answered_by)
-  values (v_thread, p ->> 'ext_id', p ->> 'channel', p ->> 'direction', v_at, (p ->> 'answered_at')::timestamptz, (p ->> 'ended_at')::timestamptz,
-          p ->> 'status', (p ->> 'text_length')::int, app._staff_ref(p ->> 'answered_by'))
+  if p ->> 'direction' = 'out' and p ? 'brand' then v_brand := p ->> 'brand'; v_source := 'outbound';
+  else select g.brand, g.source into v_brand, v_source from app._brand_guess(v_line, v_e164, v_digit, v_person) g;
+  end if;
+  insert into hub.comms_event (line_id, ext_id, channel, direction, other_e164, at, ended_at, status, duration_s, text_length, menu_digit, brand, brand_source, person_id, answered_by)
+  values (v_line, p ->> 'ext_id', p ->> 'channel', p ->> 'direction', v_e164, coalesce((p ->> 'at')::timestamptz, now()), (p ->> 'ended_at')::timestamptz,
+          p ->> 'status', (p ->> 'duration_s')::int, (p ->> 'text_length')::int, v_digit, v_brand, v_source, v_person, app._staff_ref(p ->> 'answered_by'))
   returning * into e;
-  return jsonb_build_object('id', e.id, 'thread_id', v_thread, 'new', true);
+  return jsonb_build_object('id', e.id, 'new', true, 'brand', e.brand);
 end $$;
 
--- The live lookup's result for a thread: p_checked lists the businesses that answered (a business that did not answer
--- keeps its last match), p_records the ones that know the number ({business, customer_id}).
-create function app.comms_match_save(p_staff uuid, p_thread uuid, p_checked text[], p_records jsonb) returns void language plpgsql
-security definer set search_path = pg_catalog, public, pg_temp as $$
-begin
-  if not app._on_line(p_staff) then raise exception 'No access.' using errcode = '42501'; end if;
-  delete from hub.phone_thread_match m where m.thread_id = p_thread and m.business = any (p_checked)
-     and m.business not in (select r ->> 'business' from jsonb_array_elements(coalesce(p_records, '[]')) r);
-  insert into hub.phone_thread_match (thread_id, business, customer_id)
-  select p_thread, r ->> 'business', r ->> 'customer_id' from jsonb_array_elements(coalesce(p_records, '[]')) r
-   where r ->> 'business' = any (p_checked) and exists (select 1 from hub.business b where b.slug = r ->> 'business')
-  on conflict (thread_id, business) do update set customer_id = excluded.customer_id, matched_at = now();
-end $$;
-
--- Calls ringing now: every call rings everyone who works the line.
+-- Calls ringing now (the pop-up polls this every few seconds): those on a line the person works.
 create function app.comms_ringing(p_staff uuid) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'thread_id', e.thread_id, 'number', t.e164, 'at', e.at) order by e.at desc), '[]')
-    from hub.comms_event e join hub.phone_thread t on t.id = e.thread_id
-   where app._on_line(p_staff) and e.status = 'ringing' and e.channel = 'call' and e.at > now() - interval '3 minutes';
+  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'other_e164', e.other_e164, 'at', e.at, 'brand', e.brand) order by e.at desc), '[]')
+    from hub.comms_event e
+   where e.status = 'ringing' and e.channel = 'call' and e.at > now() - interval '3 minutes'
+     and e.line_id in (select line_id from app._line_vis(p_staff))
+     and (e.brand is null or e.brand in (select business from app._line_vis(p_staff)));
 $$;
 
--- What the pop-up needs from the hub's own data (the records and open items come live from each business): the call, the
--- thread, the directory's name, past counts, the last matches and the notes this person may see.
+-- The incoming-call pop-up: who is calling (the directory, only the brands this person works), the brand guess and the
+-- brands to choose from, each brand's script, the caller's recent calls and texts and notes split by brand.
 create function app.call_popup(p_staff uuid, p_event uuid) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  with ev as (select e.* from hub.comms_event e where e.id = p_event and app._on_line(p_staff)),
-  th as (select t.* from hub.phone_thread t join ev on ev.thread_id = t.id)
+  with ev as (select e.* from hub.comms_event e where e.id = p_event and e.line_id in (select line_id from app._line_vis(p_staff))
+                and (e.brand is null or e.brand in (select business from app._line_vis(p_staff)))),
+  lv as (select distinct l.business, l.role, l.is_admin from app._line_vis(p_staff) l join ev on ev.line_id = l.line_id),
+  pp as (select p.* from hub.person p join ev on ev.person_id = p.id)
   select jsonb_build_object(
-    'event', (select jsonb_build_object('id', id, 'thread_id', thread_id, 'channel', channel, 'direction', direction, 'at', at, 'answered_at', answered_at,
-                                        'ended_at', ended_at, 'status', status) from ev),
-    'thread', (select jsonb_build_object('id', th.id, 'number', th.e164, 'marketing_opt_out', th.marketing_opt_out_at is not null,
-                                         'name', (select p.display_name from hub.person p where p.id = th.person_id)) from th),
-    'past', (select jsonb_build_object('calls', count(*) filter (where e.channel = 'call'), 'texts', count(*) filter (where e.channel = 'text'), 'last_at', max(e.at))
-               from hub.comms_event e, ev where e.thread_id = ev.thread_id and e.id <> ev.id),
-    'matches', (select coalesce(jsonb_agg(jsonb_build_object('business', m.business, 'customer_id', m.customer_id)), '[]')
-                  from hub.phone_thread_match m join ev on ev.thread_id = m.thread_id where m.business in (select business from app._vis(p_staff))),
-    'notes', (select coalesce(jsonb_agg(x order by x.at desc, x.id desc), '[]') from (
-                select n.id, n.business, n.at, n.text, s.name as author, n.event_id is not null as from_call
-                  from hub.comms_note n join hub.staff s on s.id = n.staff_id join ev on ev.thread_id = n.thread_id
-                 where app._note_ok(p_staff, n.business) order by n.at desc, n.id desc limit 50) x))
+    'event', (select jsonb_build_object('id', id, 'channel', channel, 'direction', direction, 'other_e164', other_e164, 'at', at, 'status', status,
+                                        'brand', brand, 'brand_source', brand_source, 'menu_digit', menu_digit) from ev),
+    'person', (select jsonb_build_object('id', pp.id, 'name', pp.display_name,
+                 'links', (select coalesce(jsonb_agg(jsonb_build_object('business', l.business, 'customer_id', l.customer_id, 'kind', l.kind) order by l.business), '[]')
+                             from hub.person_link l where l.person_id = pp.id and l.business in (select business from lv))) from pp),
+    'brands', (select coalesce(jsonb_agg(jsonb_build_object('business', b.slug, 'name', b.name, 'public_url', b.public_url, 'menu_digit', lb.menu_digit,
+                 'greeting', s.greeting, 'lines', coalesce(s.lines, '[]')) order by lb.menu_digit nulls last, b.sort), '[]')
+                 from lv join hub.business b on b.slug = lv.business join ev on true
+                 join hub.comms_line_brand lb on lb.line_id = ev.line_id and lb.business = b.slug
+                 left join hub.brand_script s on s.business = b.slug),
+    'history', (select coalesce(jsonb_agg(x order by x.at desc), '[]') from (
+                  select e.id, e.channel, e.direction, e.status, e.at, e.duration_s, e.brand from hub.comms_event e, ev
+                   where e.other_e164 = ev.other_e164 and e.id <> ev.id and (e.brand is null or e.brand in (select business from lv))
+                   order by e.at desc limit 10) x),
+    'notes', (select coalesce(jsonb_agg(x order by x.at desc), '[]') from (
+                select n.id, n.business, n.at, n.text, s.name as by from hub.comms_note n join hub.staff s on s.id = n.staff_id, ev
+                 where n.other_e164 = ev.other_e164 and n.business in (select business from lv) order by n.at desc limit 20) x))
   where exists (select 1 from ev);
 $$;
 
--- A note on the thread (optionally from a call), tagged with a business the person works, or untagged.
-create function app.comms_note_add(p_staff uuid, p_thread uuid, p_event uuid, p_business text, p_text text) returns bigint language plpgsql
+-- Staff set or change the brand of a call or text (any brand of that line they work).
+create function app.comms_set_brand(p_staff uuid, p_event uuid, p_business text) returns void language plpgsql
 security definer set search_path = pg_catalog, public, pg_temp as $$
-declare v bigint;
 begin
-  if not app._on_line(p_staff) or not exists (select 1 from hub.phone_thread where id = p_thread) then raise exception 'No such caller.' using errcode = 'P0002'; end if;
-  if p_event is not null and not exists (select 1 from hub.comms_event where id = p_event and thread_id = p_thread) then raise exception 'No such call.' using errcode = 'P0002'; end if;
-  if not app._note_ok(p_staff, p_business) then raise exception 'You do not work that business.' using errcode = '42501'; end if;
+  if not exists (select 1 from hub.comms_event e join app._line_vis(p_staff) l on l.line_id = e.line_id and l.business = p_business where e.id = p_event) then
+    raise exception 'You do not work that brand on this line.' using errcode = '42501';
+  end if;
   perform app._act(p_staff);
-  insert into hub.comms_note (thread_id, event_id, business, staff_id, text) values (p_thread, p_event, p_business, p_staff, trim(p_text)) returning id into v;
+  update hub.comms_event set brand = p_business, brand_source = 'staff' where id = p_event;
+end $$;
+
+-- A note on a call or text, or on a caller (no event), always for one brand.
+create function app.comms_note_add(p_staff uuid, p_event uuid, p_other_e164 text, p_business text, p_text text) returns bigint language plpgsql
+security definer set search_path = pg_catalog, public, pg_temp as $$
+declare v_e164 text := p_other_e164; v bigint;
+begin
+  if p_event is not null then
+    select e.other_e164 into v_e164 from hub.comms_event e where e.id = p_event and e.line_id in (select line_id from app._line_vis(p_staff));
+    if v_e164 is null then raise exception 'No such call.' using errcode = 'P0002'; end if;
+  end if;
+  if p_business not in (select business from app._line_vis(p_staff)) then raise exception 'You do not work that brand.' using errcode = '42501'; end if;
+  perform app._act(p_staff);
+  insert into hub.comms_note (event_id, other_e164, business, staff_id, text) values (p_event, v_e164, p_business, p_staff, trim(p_text)) returning id into v;
   update hub.comms_event set handled_at = coalesce(handled_at, now()), handled_by = coalesce(handled_by, p_staff) where id = p_event;
   return v;
 end $$;
 
--- The one-tap tag (or untag) of a note.
-create function app.comms_note_tag(p_staff uuid, p_note bigint, p_business text) returns void language plpgsql
-security definer set search_path = pg_catalog, public, pg_temp as $$
-begin
-  if not exists (select 1 from hub.comms_note n where n.id = p_note and app._note_ok(p_staff, n.business)) or not app._on_line(p_staff) then
-    raise exception 'No such note.' using errcode = 'P0002';
-  end if;
-  if not app._note_ok(p_staff, p_business) then raise exception 'You do not work that business.' using errcode = '42501'; end if;
-  perform app._act(p_staff);
-  update hub.comms_note set business = p_business where id = p_note;
-end $$;
-
--- The Phone page: one list of threads (one per number), newest first, with each thread's matched businesses and note tags.
--- p_business filters to threads known to that business or with a note tagged with it; 'none' to threads with neither.
-create function app.comms_inbox(p_staff uuid, p_business text default null, p_channel text default null, p_before timestamptz default null)
+-- The phone inbox: calls, texts and voicemails, split by brand (p_brand 'none' lists those still without one).
+create function app.comms_inbox(p_staff uuid, p_brand text default null, p_channel text default null, p_before timestamptz default null)
 returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  with vis as (select business from app._vis(p_staff)),
-  t as (
-    select t.*, (select coalesce(array_agg(distinct x.b order by x.b), '{}') from (
-                   select m.business as b from hub.phone_thread_match m where m.thread_id = t.id and m.business in (select business from vis)
-                   union select n.business from hub.comms_note n where n.thread_id = t.id and n.business in (select business from vis)) x) as businesses
-      from hub.phone_thread t where app._on_line(p_staff) and (p_before is null or t.last_at < p_before))
-  select coalesce(jsonb_agg(x order by x.last_at desc), '[]') from (
-    select t.id, t.e164 as number, t.last_at, t.businesses, t.marketing_opt_out_at is not null as marketing_opt_out,
-           (select p.display_name from hub.person p where p.id = t.person_id) as name,
-           (select jsonb_build_object('id', e.id, 'channel', e.channel, 'direction', e.direction, 'status', e.status, 'at', e.at, 'text_length', e.text_length)
-              from hub.comms_event e where e.thread_id = t.id and (p_channel is null or e.channel = p_channel) order by e.at desc limit 1) as last,
-           (select count(*) from hub.comms_event e where e.thread_id = t.id and e.handled_at is null and e.status in ('missed','received') and e.at > now() - interval '7 days') as waiting,
-           (select count(*) from hub.comms_note n where n.thread_id = t.id and app._note_ok(p_staff, n.business)) as notes
-      from t
-     where (p_business is null or (p_business = 'none' and cardinality(t.businesses) = 0) or p_business = any (t.businesses))
-       and (p_channel is null or exists (select 1 from hub.comms_event e where e.thread_id = t.id and e.channel = p_channel))
-     order by t.last_at desc limit 100) x;
+  select coalesce(jsonb_agg(x order by x.at desc), '[]') from (
+    select e.id, e.channel, e.direction, e.status, e.at, e.duration_s, e.text_length, e.other_e164, e.brand, b.name as brand_name, e.brand_source,
+           p.display_name as caller_name, e.handled_at is not null as handled,
+           (select count(*) from hub.comms_note n where n.event_id = e.id) as notes
+      from hub.comms_event e left join hub.business b on b.slug = e.brand left join hub.person p on p.id = e.person_id
+     where e.line_id in (select line_id from app._line_vis(p_staff))
+       and (e.brand is null or e.brand in (select business from app._line_vis(p_staff)))
+       and (p_brand is null or (p_brand = 'none' and e.brand is null) or e.brand = p_brand)
+       and (p_channel is null or e.channel = p_channel) and (p_before is null or e.at < p_before)
+     order by e.at desc limit 100) x;
 $$;
 
--- One thread for the Phone page: its calls and texts and the notes this person may see.
-create function app.comms_thread(p_staff uuid, p_thread uuid) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select jsonb_build_object('id', t.id, 'number', t.e164, 'marketing_opt_out', t.marketing_opt_out_at is not null,
-    'name', (select p.display_name from hub.person p where p.id = t.person_id),
-    'events', (select coalesce(jsonb_agg(x order by x.at desc), '[]') from (select e.id, e.channel, e.direction, e.status, e.at, e.ended_at, e.text_length, e.handled_at
-                 from hub.comms_event e where e.thread_id = t.id order by e.at desc limit 100) x),
-    'notes', (select coalesce(jsonb_agg(x order by x.at desc, x.id desc), '[]') from (select n.id, n.business, n.at, n.text, s.name as author, n.event_id is not null as from_call
-                 from hub.comms_note n join hub.staff s on s.id = n.staff_id where n.thread_id = t.id and app._note_ok(p_staff, n.business) order by n.at desc, n.id desc limit 100) x))
-    from hub.phone_thread t where t.id = p_thread and app._on_line(p_staff);
-$$;
-
--- Threads waiting (missed calls and texts not handled in 7 days), in total and per business the thread is known to.
+-- Counts per brand for the inbox tabs (the last 7 days; unhandled missed calls and voicemails).
 create function app.comms_counts(p_staff uuid) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  with w as (select distinct e.thread_id from hub.comms_event e where app._on_line(p_staff) and e.handled_at is null and e.status in ('missed','received') and e.at > now() - interval '7 days')
-  select jsonb_build_object('all', (select count(*) from w)) || coalesce((select jsonb_object_agg(m.business, m.n) from (
-           select m.business, count(*) as n from hub.phone_thread_match m join w on w.thread_id = m.thread_id
-            where m.business in (select business from app._vis(p_staff)) group by m.business) m), '{}');
+  select coalesce(jsonb_object_agg(coalesce(brand, 'none'), n), '{}') from (
+    select e.brand, count(*) as n from hub.comms_event e
+     where e.line_id in (select line_id from app._line_vis(p_staff)) and (e.brand is null or e.brand in (select business from app._line_vis(p_staff)))
+       and e.at > now() - interval '7 days' and e.handled_at is null and e.status in ('missed','voicemail','received')
+     group by e.brand) x;
 $$;
 
--- Per-business scripts: the owner or an admin of that business edits them; everyone on the line reads the ones they work.
-create function app.business_script_save(p_staff uuid, p_business text, p_scripts jsonb) returns void language plpgsql
+-- Owner or an admin of the brand edits its script.
+create function app.brand_script_save(p_staff uuid, p_business text, p_greeting text, p_lines jsonb) returns void language plpgsql
 security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   if not exists (select 1 from app._vis(p_staff) v where v.business = p_business and v.is_admin) then
-    raise exception 'Only the owner or an admin of that business can change its scripts.' using errcode = '42501';
+    raise exception 'Only the owner or an admin of that business can change its script.' using errcode = '42501';
   end if;
   perform app._act(p_staff);
-  insert into hub.business_script (business, scripts, updated_by) values (p_business, p_scripts, p_staff)
-  on conflict (business) do update set scripts = excluded.scripts, updated_by = excluded.updated_by, updated_at = now();
+  insert into hub.brand_script (business, greeting, lines, updated_by) values (p_business, p_greeting, coalesce(p_lines, '[]'), p_staff)
+  on conflict (business) do update set greeting = excluded.greeting, lines = excluded.lines, updated_by = excluded.updated_by, updated_at = now();
 end $$;
 
-create function app.comms_scripts(p_staff uuid) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(jsonb_object_agg(s.business, s.scripts), '{}') from hub.business_script s where s.business in (select business from app._vis(p_staff));
-$$;
-
--- Owner: the shared line.
-create function app.comms_line_save(p_actor uuid, p_id text, p_e164 text, p_label text) returns void language plpgsql
+-- Owner: the shared line and which brand each menu digit picks.
+create function app.comms_line_save(p_actor uuid, p_id text, p_e164 text, p_label text, p_brands jsonb) returns void language plpgsql
 security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   perform app._require_owner(p_actor); perform app._act(p_actor);
   insert into hub.comms_line (id, e164, label) values (p_id, p_e164, p_label) on conflict (id) do update set e164 = excluded.e164, label = excluded.label;
+  delete from hub.comms_line_brand where line_id = p_id;
+  insert into hub.comms_line_brand (line_id, business, menu_digit)
+  select p_id, b ->> 'business', (b ->> 'menu_digit')::smallint from jsonb_array_elements(coalesce(p_brands, '[]')) b;
 end $$;
 
 create function app.comms_lines(p_staff uuid) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'e164', l.e164, 'label', l.label) order by l.id), '[]') from hub.comms_line l where app._on_line(p_staff);
+  select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'e164', l.e164, 'label', l.label,
+           'brands', (select coalesce(jsonb_agg(jsonb_build_object('business', lb.business, 'menu_digit', lb.menu_digit) order by lb.menu_digit nulls last), '[]')
+                        from hub.comms_line_brand lb where lb.line_id = l.id))), '[]')
+    from hub.comms_line l where l.id in (select line_id from app._line_vis(p_staff));
 $$;
 
--- calls and texts are a log of the provider's events, and the match copy is refreshed on every call: no row trigger
-insert into app.audit_exempt values ('comms_event', 'a log of the phone provider''s calls and texts'), ('phone_thread_match', 'copy refreshed on every call');
+-- events are a log of the provider's calls and texts (high volume): no row trigger; notes and settings are audited
+insert into app.audit_exempt values ('comms_event', 'a log of the phone provider''s calls and texts');
 
 do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'app' and p.prosecdef and (p.proname like 'comms\_%' or p.proname in ('call_popup', 'business_script_save', '_on_line', '_note_ok')) loop
+            where n.nspname = 'app' and p.prosecdef and (p.proname like 'comms\_%' or p.proname in ('call_popup', 'brand_script_save', '_line_vis', '_brand_guess')) loop
     execute format('alter function %s set jit = off', f.sig);
   end loop;
 end $$;
