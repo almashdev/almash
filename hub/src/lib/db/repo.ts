@@ -17,6 +17,9 @@ function db(): Sql {
   return pool;
 }
 
+/** Close the pool (tests, scripts). */
+export async function closeDb(): Promise<void> { const p = pool; pool = null; if (p) await p.end({ timeout: 5 }); }
+
 const NAME = /^[a-z][a-z0-9_]{1,62}$/;
 export type Arg = string | number | boolean | null | undefined | Buffer | Date | readonly string[] | JsonArg;
 /** A jsonb argument: passed as the value itself (the driver serialises by the parameter type the server describes;
