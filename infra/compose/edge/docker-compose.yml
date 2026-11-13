@@ -39,6 +39,7 @@ services:
       net-tokenrocket: {}
       net-ajar: {}
       net-boook: {}
+      net-buyback: {}
 
 volumes:
   caddy-config:
@@ -52,3 +53,4 @@ networks:
   net-tokenrocket: {external: true}
   net-ajar: {external: true}
   net-boook: {external: true}
+  net-buyback: {external: true}
