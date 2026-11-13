@@ -1,0 +1,1478 @@
+From 37243c3691379ba3caded5e876156ddbe264c1a8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 13 Nov 2026 01:42:16 -0500
+Subject: [PATCH 1/2] Security: remove the open proxy, sign the admin session,
+ switch off marketing automation, escape email input
+
+- /api/proxy deleted: it fetched any URL for anyone and returned it with
+  frame protection stripped (open proxy, SSRF). Brand pages that relied
+  on it show the existing "open in new tab" panel; the admin preview
+  frames the site directly.
+- Admin session: the cookie held the admin password itself for 30 days.
+  It is now "v1.<expiry>.<HMAC-SHA256>" signed with the existing
+  ADMIN_PASSWORD value (7 days), verified in middleware (Web Crypto) and
+  in every /api/admin route (lib/adminSession.ts). Password, API key and
+  NOTIFY_SECRET comparisons are constant-time and fail closed when the
+  env var is unset. Login has a simple attempt limit; the post-login
+  redirect only goes to /admin pages. Everyone is signed out once.
+- almash-scheduler Edge Function is now a no-op that answers 204: no
+  follow-ups, no 60-day marketing, no cross-brand enrollment. Migration
+  016 drops the trigger that added every sign-up to the contacts list
+  and unschedules any pg_cron job for the function.
+- /api/contact: name and inquiry are HTML-escaped before they go into
+  the email; fields are typed and length-capped; the request body is no
+  longer logged; database error details are no longer returned; CORS no
+  longer accepts any *.vercel.app origin; simple per-address rate limit.
+- /api/notify: every string in `data` is HTML-escaped for the email
+  bodies (subjects keep the raw text).
+
+/api/contact, /api/notify and /api/blogs keep their contracts for the
+brand sites that call them. No new env var.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01YMhTSmStG6DS7r3LoaZBec
+---
+ app/admin/dashboards/page.tsx                 |   2 +-
+ app/admin/login/page.tsx                      |   4 +-
+ app/api/admin/login/route.ts                  |  44 +-
+ app/api/contact/route.ts                      | 102 ++-
+ app/api/notify/route.ts                       |  11 +-
+ app/api/proxy/route.ts                        |  56 --
+ components/business-embed.tsx                 |  16 +-
+ lib/adminAuth.ts                              |  14 +-
+ lib/adminSession.ts                           |  44 ++
+ lib/html-escape.ts                            |  21 +
+ middleware.ts                                 |  38 +-
+ supabase/DEPLOYMENT.md                        |  33 +-
+ supabase/functions/almash-scheduler/index.ts  | 723 +-----------------
+ .../016_disable_marketing_automation.sql      |  24 +
+ 14 files changed, 285 insertions(+), 847 deletions(-)
+ delete mode 100644 app/api/proxy/route.ts
+ create mode 100644 lib/adminSession.ts
+ create mode 100644 lib/html-escape.ts
+ create mode 100644 supabase/migrations/016_disable_marketing_automation.sql
+
+diff --git a/app/admin/dashboards/page.tsx b/app/admin/dashboards/page.tsx
+index b63da3c..485a289 100644
+--- a/app/admin/dashboards/page.tsx
++++ b/app/admin/dashboards/page.tsx
+@@ -46,7 +46,7 @@ export default function DashboardsPage() {
+             </div>
+           </div>
+           <iframe
+-            src={`/api/proxy?url=${encodeURIComponent(preview.url)}`}
++            src={preview.url}
+             className="w-full"
+             style={{ height: "70vh" }}
+             title={preview.name}
+diff --git a/app/admin/login/page.tsx b/app/admin/login/page.tsx
+index 0e1c497..baa2725 100644
+--- a/app/admin/login/page.tsx
++++ b/app/admin/login/page.tsx
+@@ -7,7 +7,9 @@ import { Suspense } from "react";
+ function LoginForm() {
+   const router = useRouter();
+   const searchParams = useSearchParams();
+-  const from = searchParams.get("from") ?? "/admin";
++  const fromParam = searchParams.get("from") ?? "/admin";
++  // only ever return to an admin page on this site
++  const from = /^\/admin(\/[A-Za-z0-9\/_-]*)?$/.test(fromParam) ? fromParam : "/admin";
+   const [password, setPassword] = useState("");
+   const [error, setError] = useState("");
+   const [loading, setLoading] = useState(false);
+diff --git a/app/api/admin/login/route.ts b/app/api/admin/login/route.ts
+index ddecf27..30c20ca 100644
+--- a/app/api/admin/login/route.ts
++++ b/app/api/admin/login/route.ts
+@@ -1,24 +1,58 @@
+ import { NextRequest, NextResponse } from "next/server";
++import {
++  ADMIN_COOKIE,
++  ADMIN_SESSION_SECONDS,
++  createAdminSession,
++  safeEqual,
++} from "@/lib/adminSession";
++
++// Per-instance brake on password guessing: 10 tries per 15 minutes per address.
++const WINDOW_MS = 15 * 60 * 1000;
++const MAX_TRIES = 10;
++const tries = new Map<string, number[]>();
++
++function tooMany(ip: string): boolean {
++  const now = Date.now();
++  const mine = (tries.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
++  mine.push(now);
++  tries.set(ip, mine);
++  if (tries.size > 5000) tries.clear();
++  return mine.length > MAX_TRIES;
++}
+ 
+ export async function POST(req: NextRequest) {
+-  const { password } = await req.json();
++  const ip =
++    req.headers.get("cf-connecting-ip") ||
++    req.headers.get("x-real-ip") ||
++    (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
++    "unknown";
++  if (tooMany(ip)) {
++    return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
++  }
++
++  let password: unknown;
++  try {
++    ({ password } = await req.json());
++  } catch {
++    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
++  }
+   const adminPassword = process.env.ADMIN_PASSWORD;
+ 
+   if (!adminPassword) {
+-    return NextResponse.json({ error: "ADMIN_PASSWORD not configured" }, { status: 500 });
++    return NextResponse.json({ error: "Admin sign-in is not configured" }, { status: 500 });
+   }
+ 
+-  if (password !== adminPassword) {
++  if (typeof password !== "string" || !safeEqual(password, adminPassword)) {
+     return NextResponse.json({ error: "Invalid password" }, { status: 401 });
+   }
+ 
+   const res = NextResponse.json({ success: true });
+-  res.cookies.set("admin_session", adminPassword, {
++  res.cookies.set(ADMIN_COOKIE, createAdminSession(adminPassword), {
+     httpOnly: true,
+     secure: process.env.NODE_ENV === "production",
+     sameSite: "lax",
+     path: "/",
+-    maxAge: 60 * 60 * 24 * 30, // 30 days
++    maxAge: ADMIN_SESSION_SECONDS,
+   });
+   return res;
+ }
+diff --git a/app/api/contact/route.ts b/app/api/contact/route.ts
+index 16f1503..a01dca7 100644
+--- a/app/api/contact/route.ts
++++ b/app/api/contact/route.ts
+@@ -4,16 +4,39 @@ import {
+   BrandSource,
+   BRAND_FROM,
+   BRAND_NAME,
+-  BRAND_RESEND_KEY,
+   REPLY_TO,
+   fromHeader,
+   getResendClient,
+ } from "@/lib/brand-email";
+ import { confirmationEmailHtml } from "@/lib/email-templates";
++import { escapeHtml } from "@/lib/html-escape";
+ 
+-console.log("[contact] module loaded");
+-console.log("[contact] SUPABASE_URL set:", !!process.env.NEXT_PUBLIC_SUPABASE_URL);
+-console.log("[contact] SUPABASE_SERVICE_ROLE_KEY set:", !!process.env.SUPABASE_SERVICE_ROLE_KEY);
++// Per-instance rate limit: 10 submissions per 10 minutes per address.
++const WINDOW_MS = 10 * 60 * 1000;
++const PER_IP = 10;
++const hits = new Map<string, number[]>();
++
++function limited(ip: string): boolean {
++  const now = Date.now();
++  const mine = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
++  if (mine.length >= PER_IP) {
++    hits.set(ip, mine);
++    return true;
++  }
++  mine.push(now);
++  hits.set(ip, mine);
++  if (hits.size > 5000) hits.clear();
++  return false;
++}
++
++/** Trimmed text with a length cap; undefined when not a non-empty string. */
++function text(value: unknown, max: number): string | undefined {
++  if (typeof value !== "string") return undefined;
++  const v = value.trim().slice(0, max);
++  return v || undefined;
++}
++
++const EMAIL_RE = /^[^\s@<>(),;:"\\]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+ 
+ const VALID_SOURCES: BrandSource[] = [
+   "cleanguys",
+@@ -38,10 +61,7 @@ const ALLOWED_ORIGINS = [
+ 
+ function isAllowedOrigin(origin: string | null): boolean {
+   if (!origin) return false;
+-  if (ALLOWED_ORIGINS.includes(origin)) return true;
+-  // Allow Vercel preview deployments
+-  if (/^https:\/\/[a-z0-9-]+(\.vercel\.app)$/.test(origin)) return true;
+-  return false;
++  return ALLOWED_ORIGINS.includes(origin);
+ }
+ 
+ function corsHeaders(origin: string | null) {
+@@ -50,11 +70,11 @@ function corsHeaders(origin: string | null) {
+     "Access-Control-Allow-Origin": allowed,
+     "Access-Control-Allow-Methods": "POST, OPTIONS",
+     "Access-Control-Allow-Headers": "Content-Type",
++    Vary: "Origin",
+   };
+ }
+ 
+ export async function OPTIONS(req: NextRequest) {
+-  console.log("[contact] OPTIONS preflight from origin:", req.headers.get("origin"));
+   const origin = req.headers.get("origin");
+   return new NextResponse(null, {
+     status: 204,
+@@ -86,15 +106,16 @@ async function getEmailTemplate(
+     .single();
+ 
+   if (data) {
++    // vars.name and vars.inquiry arrive HTML-escaped (see POST)
+     const { name, brandName, inquiry } = vars;
+     const greeting = name ? `Hi ${name},` : "Hi there,";
+     const inquiryBlock = inquiry
+       ? `<blockquote style="border-left:3px solid #ccc;padding-left:16px;color:#555;">${inquiry}</blockquote>`
+       : "";
+     const html = data.html_body
+-      .replace(/\{\{name\}\}/g, greeting)
+-      .replace(/\{\{brandName\}\}/g, brandName)
+-      .replace(/\{\{inquiry_block\}\}/g, inquiryBlock);
++      .replace(/\{\{name\}\}/g, () => greeting)
++      .replace(/\{\{brandName\}\}/g, () => brandName)
++      .replace(/\{\{inquiry_block\}\}/g, () => inquiryBlock);
+     const subject = data.subject.replace(/\{\{brandName\}\}/g, brandName);
+     return { subject, html };
+   }
+@@ -108,20 +129,43 @@ async function getEmailTemplate(
+ 
+ export async function POST(req: NextRequest) {
+   const origin = req.headers.get("origin");
+-  console.log("[contact] POST received from origin:", origin, "method:", req.method);
++
++  const ip =
++    req.headers.get("cf-connecting-ip") ||
++    req.headers.get("x-real-ip") ||
++    (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
++    "unknown";
++  if (limited(ip)) {
++    return NextResponse.json(
++      { error: "Too many requests. Please try again later." },
++      { status: 429, headers: corsHeaders(origin) }
++    );
++  }
+ 
+   try {
+     let body: ContactPayload;
+ 
+     try {
+-      body = await req.json();
+-      console.log("[contact] parsed body:", JSON.stringify(body));
+-    } catch (err) {
+-      console.error("[contact] JSON parse error:", err);
++      const raw = await req.text();
++      if (raw.length > 50_000) {
++        return NextResponse.json({ error: "Request too large" }, { status: 413, headers: corsHeaders(origin) });
++      }
++      body = JSON.parse(raw);
++      if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
++    } catch {
+       return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers: corsHeaders(origin) });
+     }
+ 
+-    const { name, email, phone, inquiry, source, form_data } = body;
++    // The request body is personal data: it is validated and stored, never logged.
++    const name = text(body.name, 200);
++    const email = text(body.email, 254);
++    const phone = text(body.phone, 50);
++    const inquiry = text(body.inquiry, 5000);
++    const source = body.source;
++    const form_data =
++      body.form_data && typeof body.form_data === "object" && !Array.isArray(body.form_data)
++        ? body.form_data
++        : undefined;
+ 
+     if (!email || !source) {
+       return NextResponse.json(
+@@ -130,6 +174,10 @@ export async function POST(req: NextRequest) {
+       );
+     }
+ 
++    if (!EMAIL_RE.test(email)) {
++      return NextResponse.json({ error: "Invalid email" }, { status: 400, headers: corsHeaders(origin) });
++    }
++
+     if (!VALID_SOURCES.includes(source)) {
+       return NextResponse.json({ error: "Invalid source" }, { status: 400, headers: corsHeaders(origin) });
+     }
+@@ -151,9 +199,9 @@ export async function POST(req: NextRequest) {
+       .single();
+ 
+     if (insertError) {
+-      console.error("[contact] insert error:", insertError);
++      console.error("[contact] insert error:", insertError.code, insertError.message);
+       return NextResponse.json(
+-        { error: "Failed to save contact", detail: insertError.message },
++        { error: "Failed to save contact" },
+         { status: 500, headers: corsHeaders(origin) }
+       );
+     }
+@@ -164,14 +212,17 @@ export async function POST(req: NextRequest) {
+     const brandName = BRAND_NAME[source];
+     const fromEmail = BRAND_FROM[source];
+ 
+-    const { subject, html } = await getEmailTemplate(source, "confirmation", { name, brandName, inquiry });
++    const { subject, html } = await getEmailTemplate(source, "confirmation", {
++      name: name ? escapeHtml(name) : undefined,
++      brandName,
++      inquiry: inquiry ? escapeHtml(inquiry).replace(/\r?\n/g, "<br />") : undefined,
++    });
+ 
+     let resendId: string | undefined;
+     let emailSuccess = true;
+     let emailError: string | undefined;
+ 
+     try {
+-      console.log("[contact] sending email via Resend (%s) to:", BRAND_RESEND_KEY[source], email);
+       const resend = getResendClient(source);
+       const { data: sendData, error: sendError } = await resend.emails.send({
+         from: fromHeader(source),
+@@ -184,7 +235,7 @@ export async function POST(req: NextRequest) {
+       if (sendError) {
+         emailSuccess = false;
+         emailError = sendError.message;
+-        console.error("[contact] Resend API error:", sendError);
++        console.error("[contact] Resend API error:", sendError.name);
+       } else {
+         resendId = sendData?.id;
+         console.log("[contact] email sent, resend id:", resendId);
+@@ -211,10 +262,9 @@ export async function POST(req: NextRequest) {
+     return NextResponse.json({ success: true, id: contact.id }, { status: 201, headers: corsHeaders(origin) });
+   } catch (err) {
+     const message = err instanceof Error ? err.message : String(err);
+-    const stack = err instanceof Error ? err.stack : undefined;
+-    console.error("[contact] unhandled error:", message, stack);
++    console.error("[contact] unhandled error:", message);
+     return NextResponse.json(
+-      { error: "Internal server error", detail: message },
++      { error: "Internal server error" },
+       { status: 500, headers: corsHeaders(origin) }
+     );
+   }
+diff --git a/app/api/notify/route.ts b/app/api/notify/route.ts
+index fcd4d26..196f8d6 100644
+--- a/app/api/notify/route.ts
++++ b/app/api/notify/route.ts
+@@ -9,6 +9,8 @@ import {
+   getResendClient,
+ } from "@/lib/brand-email";
+ import { notifyEmailHtml, notifyAdminEmailHtml } from "@/lib/email-templates";
++import { escapeHtml, escapeHtmlDeep } from "@/lib/html-escape";
++import { safeEqual } from "@/lib/adminSession";
+ 
+ const VALID_SOURCES: BrandSource[] = [
+   "cleanguys",
+@@ -140,7 +142,7 @@ interface NotifyPayload {
+ export async function POST(req: NextRequest) {
+   // Auth
+   const auth = req.headers.get("authorization");
+-  if (!process.env.NOTIFY_SECRET || auth !== `Bearer ${process.env.NOTIFY_SECRET}`) {
++  if (!process.env.NOTIFY_SECRET || !safeEqual(auth, `Bearer ${process.env.NOTIFY_SECRET}`)) {
+     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+   }
+ 
+@@ -172,8 +174,11 @@ export async function POST(req: NextRequest) {
+   const supabase = getSupabaseAdmin();
+ 
+   // ── Customer email ────────────────────────────────────────────────────────
++  // Text from the brand apps (names, notes, messages) is HTML-escaped before it
++  // goes into an email body; subjects are plain text and keep the raw values.
++  const htmlData = escapeHtmlDeep(data);
+   const customerSubject = subjectFor(type, brandName);
+-  const customerHtml = notifyEmailHtml({ type, source, data });
++  const customerHtml = notifyEmailHtml({ type, source, data: htmlData });
+ 
+   let resendId: string | undefined;
+   let emailSuccess = true;
+@@ -213,7 +218,7 @@ export async function POST(req: NextRequest) {
+   if (!ADMIN_TRIGGERED.has(type)) {
+     const adminTo = ADMIN_EMAILS[source];
+     const adminSubject = adminSubjectFor(type, brandName, data);
+-    const adminHtml = notifyAdminEmailHtml({ type, source, data, customerEmail: to });
++    const adminHtml = notifyAdminEmailHtml({ type, source, data: htmlData, customerEmail: escapeHtml(to) });
+ 
+     try {
+       const { data: adminSent, error: adminErr } = await resend.emails.send({
+diff --git a/app/api/proxy/route.ts b/app/api/proxy/route.ts
+deleted file mode 100644
+index 9239542..0000000
+--- a/app/api/proxy/route.ts
++++ /dev/null
+@@ -1,56 +0,0 @@
+-import { NextRequest, NextResponse } from "next/server";
+-
+-export async function GET(req: NextRequest) {
+-  const url = req.nextUrl.searchParams.get("url");
+-  if (!url) return new NextResponse("Missing url", { status: 400 });
+-
+-  let res: Response;
+-  try {
+-    res = await fetch(url, {
+-      headers: {
+-        "User-Agent":
+-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+-        Accept:
+-          "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+-        "Accept-Language": "en-US,en;q=0.9",
+-      },
+-      redirect: "follow",
+-      signal: AbortSignal.timeout(10000),
+-    });
+-  } catch {
+-    return new NextResponse("Failed to fetch", { status: 502 });
+-  }
+-
+-  const contentType = res.headers.get("content-type") ?? "text/html";
+-  const body = await res.text();
+-
+-  let finalBody = body;
+-  if (contentType.includes("text/html")) {
+-    // Inject base tag so relative URLs resolve against the real origin
+-    const baseTag = `<base href="${url}">`;
+-    if (/<head[^>]*>/i.test(finalBody)) {
+-      finalBody = finalBody.replace(/<head[^>]*>/i, (m) => `${m}${baseTag}`);
+-    } else {
+-      finalBody = baseTag + finalBody;
+-    }
+-
+-    // Neutralize common frame-busting JS patterns
+-    finalBody = finalBody
+-      .replace(
+-        /if\s*\(\s*(?:window\.)?top\s*!={1,2}=?\s*(?:window\.)?(?:self|window)\s*\)/gi,
+-        "if(false)"
+-      )
+-      .replace(
+-        /if\s*\(\s*(?:window\.)?(?:self|window)\s*!={1,2}=?\s*(?:window\.)?top\s*\)/gi,
+-        "if(false)"
+-      )
+-      .replace(/top\.location(?:\.href)?\s*=/gi, "void(0);/*")
+-      .replace(/window\.top\.location/gi, "window.self.location");
+-  }
+-
+-  const headers = new Headers({ "content-type": contentType });
+-  // Deliberately omit X-Frame-Options and Content-Security-Policy
+-  // so the browser allows this in an iframe
+-
+-  return new NextResponse(finalBody, { status: res.status, headers });
+-}
+diff --git a/components/business-embed.tsx b/components/business-embed.tsx
+index aa21fed..93a9f50 100644
+--- a/components/business-embed.tsx
++++ b/components/business-embed.tsx
+@@ -10,17 +10,17 @@ interface BusinessEmbedProps {
+ 
+ export function BusinessEmbed({ business }: BusinessEmbedProps) {
+   const noEmbed = "noEmbed" in business && business.noEmbed;
+-  const [isLoading, setIsLoading] = useState(true);
+-  const [iframeError, setIframeError] = useState(false);
++  const [isLoading, setIsLoading] = useState(!noEmbed);
++  const [iframeError, setIframeError] = useState(Boolean(noEmbed));
+ 
+   useEffect(() => {
+-    setIsLoading(true);
+-    setIframeError(false);
+-  }, [business.slug]);
++    setIsLoading(!noEmbed);
++    setIframeError(Boolean(noEmbed));
++  }, [business.slug, noEmbed]);
+ 
+-  const iframeSrc = noEmbed
+-    ? `/api/proxy?url=${encodeURIComponent(business.url)}`
+-    : business.url;
++  // Sites that refuse to be framed get the "open in new tab" panel; the old
++  // /api/proxy workaround (an open proxy) is gone.
++  const iframeSrc = business.url;
+ 
+   return (
+     <div className="pt-16 flex flex-col h-screen">
+diff --git a/lib/adminAuth.ts b/lib/adminAuth.ts
+index 18c6882..02f9971 100644
+--- a/lib/adminAuth.ts
++++ b/lib/adminAuth.ts
+@@ -1,28 +1,26 @@
+ import { NextRequest } from "next/server";
+ import { NextResponse } from "next/server";
++import { ADMIN_COOKIE, safeEqual, verifyAdminSession } from "@/lib/adminSession";
+ 
+ /**
+  * Returns true if the request is authorized as an admin.
+  *
+  * Two methods are supported:
+- *   1. Browser session: admin_session cookie matches ADMIN_PASSWORD
++ *   1. Browser session: signed admin_session cookie (lib/adminSession.ts)
+  *   2. Bot / API key:   X-Admin-Key header matches OPENCLAW_API_KEY env var
+  *
+- * Set OPENCLAW_API_KEY in Vercel env vars to enable bot access.
++ * Both fail closed when the matching env var is not set.
+  */
+ export function isAdminAuthorized(req: NextRequest): boolean {
+   const adminPassword = process.env.ADMIN_PASSWORD;
+   const apiKey = process.env.OPENCLAW_API_KEY;
+ 
+   // Method 1: browser session cookie
+-  const session = req.cookies.get("admin_session")?.value;
+-  if (adminPassword && session === adminPassword) return true;
++  const session = req.cookies.get(ADMIN_COOKIE)?.value;
++  if (verifyAdminSession(session, adminPassword)) return true;
+ 
+   // Method 2: API key header (for OpenClaw / bots)
+-  if (apiKey) {
+-    const headerKey = req.headers.get("x-admin-key");
+-    if (headerKey === apiKey) return true;
+-  }
++  if (apiKey && safeEqual(req.headers.get("x-admin-key"), apiKey)) return true;
+ 
+   return false;
+ }
+diff --git a/lib/adminSession.ts b/lib/adminSession.ts
+new file mode 100644
+index 0000000..9fc11aa
+--- /dev/null
++++ b/lib/adminSession.ts
+@@ -0,0 +1,44 @@
++import { createHmac, timingSafeEqual } from "crypto";
++
++/**
++ * Signed admin session.
++ *
++ * The cookie used to hold the admin password itself. It now holds
++ * "v1.<expiry ms>.<HMAC-SHA256 hex>", signed with the existing ADMIN_PASSWORD
++ * secret, so the password never leaves the server, the cookie expires on its
++ * own, and changing the password signs everyone out.
++ *
++ * middleware.ts verifies the same format with Web Crypto (the Edge runtime
++ * has no Node crypto); keep the two in step.
++ */
++export const ADMIN_COOKIE = "admin_session";
++export const ADMIN_SESSION_SECONDS = 60 * 60 * 24 * 7; // 7 days
++
++const PREFIX = "admin-session.v1.";
++
++function sign(expiry: string, secret: string): string {
++  return createHmac("sha256", secret).update(PREFIX + expiry).digest("hex");
++}
++
++/** Constant-time string compare; false when either side is missing or empty. */
++export function safeEqual(a: string | null | undefined, b: string | null | undefined): boolean {
++  if (typeof a !== "string" || typeof b !== "string" || !a || !b) return false;
++  const ha = createHmac("sha256", "cmp").update(a).digest();
++  const hb = createHmac("sha256", "cmp").update(b).digest();
++  return timingSafeEqual(ha, hb);
++}
++
++export function createAdminSession(secret: string): string {
++  const expiry = String(Date.now() + ADMIN_SESSION_SECONDS * 1000);
++  return `v1.${expiry}.${sign(expiry, secret)}`;
++}
++
++export function verifyAdminSession(token: string | undefined, secret: string | undefined): boolean {
++  if (!token || !secret) return false;
++  const parts = token.split(".");
++  if (parts.length !== 3 || parts[0] !== "v1") return false;
++  const [, expiry, mac] = parts;
++  if (!/^[0-9]{10,16}$/.test(expiry) || !/^[0-9a-f]{64}$/.test(mac)) return false;
++  if (Number(expiry) <= Date.now()) return false;
++  return safeEqual(mac, sign(expiry, secret));
++}
+diff --git a/lib/html-escape.ts b/lib/html-escape.ts
+new file mode 100644
+index 0000000..fe490cd
+--- /dev/null
++++ b/lib/html-escape.ts
+@@ -0,0 +1,21 @@
++/** HTML-escape text before it goes into an email body. */
++export function escapeHtml(value: unknown): string {
++  return String(value ?? "")
++    .replace(/&/g, "&amp;")
++    .replace(/</g, "&lt;")
++    .replace(/>/g, "&gt;")
++    .replace(/"/g, "&quot;")
++    .replace(/'/g, "&#39;");
++}
++
++/** Escapes every string inside a JSON-like value (objects and arrays, any depth). */
++export function escapeHtmlDeep<T>(value: T, depth = 0): T {
++  if (typeof value === "string") return escapeHtml(value) as unknown as T;
++  if (depth > 8 || value === null || typeof value !== "object") return value;
++  if (Array.isArray(value)) return value.map((v) => escapeHtmlDeep(v, depth + 1)) as unknown as T;
++  const out: Record<string, unknown> = {};
++  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++    out[k] = escapeHtmlDeep(v, depth + 1);
++  }
++  return out as T;
++}
+diff --git a/middleware.ts b/middleware.ts
+index 2fd7847..d83aede 100644
+--- a/middleware.ts
++++ b/middleware.ts
+@@ -1,6 +1,40 @@
+ import { NextRequest, NextResponse } from "next/server";
+ 
+-export function middleware(req: NextRequest) {
++// Verifies the signed admin session written by lib/adminSession.ts
++// ("v1.<expiry ms>.<HMAC-SHA256 hex>", key = ADMIN_PASSWORD) with Web Crypto,
++// because the Edge runtime has no Node crypto. Keep the two in step.
++const PREFIX = "admin-session.v1.";
++
++function hexToBytes(hex: string): Uint8Array {
++  const out = new Uint8Array(hex.length / 2);
++  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
++  return out;
++}
++
++async function validSession(token: string | undefined, secret: string | undefined): Promise<boolean> {
++  if (!token || !secret) return false;
++  const parts = token.split(".");
++  if (parts.length !== 3 || parts[0] !== "v1") return false;
++  const [, expiry, mac] = parts;
++  if (!/^[0-9]{10,16}$/.test(expiry) || !/^[0-9a-f]{64}$/.test(mac)) return false;
++  if (Number(expiry) <= Date.now()) return false;
++  try {
++    const enc = new TextEncoder();
++    const key = await crypto.subtle.importKey(
++      "raw",
++      enc.encode(secret),
++      { name: "HMAC", hash: "SHA-256" },
++      false,
++      ["verify"]
++    );
++    // subtle.verify compares in constant time
++    return await crypto.subtle.verify("HMAC", key, hexToBytes(mac), enc.encode(PREFIX + expiry));
++  } catch {
++    return false;
++  }
++}
++
++export async function middleware(req: NextRequest) {
+   const { pathname } = req.nextUrl;
+ 
+   // Only protect /admin routes (not /admin/login itself)
+@@ -8,7 +42,7 @@ export function middleware(req: NextRequest) {
+     const session = req.cookies.get("admin_session")?.value;
+     const adminPassword = process.env.ADMIN_PASSWORD;
+ 
+-    if (!adminPassword || session !== adminPassword) {
++    if (!(await validSession(session, adminPassword))) {
+       const loginUrl = req.nextUrl.clone();
+       loginUrl.pathname = "/admin/login";
+       loginUrl.searchParams.set("from", pathname);
+diff --git a/supabase/DEPLOYMENT.md b/supabase/DEPLOYMENT.md
+index 38a3e06..8c5cdfb 100644
+--- a/supabase/DEPLOYMENT.md
++++ b/supabase/DEPLOYMENT.md
+@@ -31,35 +31,14 @@ Then run `003_zillions_storage.sql` to apply storage RLS policies.
+   http://localhost:3001/**
+   ```
+ 
+-## 4. Deploy Edge Function
++## 4. Edge Function (switched off)
+ 
+-```bash
+-supabase functions deploy almash-scheduler
+-```
+-
+-Then in **Supabase Dashboard → Edge Functions → almash-scheduler → Schedule**, set:
+-
+-```
+-0 * * * *
+-```
+-
+-(runs every hour on the hour)
+-
+-### Edge Function Secrets
+-
+-In **Supabase Dashboard → Edge Functions → almash-scheduler → Secrets**, add:
+-
+-| Key                            | Value                                        |
+-|--------------------------------|----------------------------------------------|
+-| `SUPABASE_URL`                 | https://paiooahgaalwhhdwocel.supabase.co     |
+-| `SUPABASE_SERVICE_ROLE_KEY`    | (your service role key)                      |
+-| `RESEND_API_KEY_CLEANGUYS`     | (Resend API key for cleanguys.ca account)    |
+-| `RESEND_API_KEY_ALMASHAUTO`    | (Resend API key for almashauto.ca account)   |
+-| `RESEND_API_KEY_ADRUNNERS`     | (Resend API key for adrunners.ca account)    |
+-| `RESEND_API_KEY_BUYBACKPROGRAM`| (Resend API key for buybackprogram.ca account) |
+-| `RESEND_API_KEY_ZILLIONS`      | (Resend API key for zillions.ca account)     |
++`almash-scheduler` (hourly follow-ups, 60-day marketing, cross-brand enrollment) is **switched off**: the function is a no-op that answers 204. Do this once:
+ 
+-Note: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` may already be injected automatically.
++1. Push the repo (the workflow redeploys the no-op), or run `supabase functions deploy almash-scheduler`.
++2. In **Supabase Dashboard → Edge Functions → almash-scheduler → Schedule**, delete the `0 * * * *` schedule.
++3. Apply `supabase/migrations/016_disable_marketing_automation.sql` (SQL editor or `psql`): it drops the trigger that added every sign-up to the contacts list.
++4. The function's secrets (`SUPABASE_SERVICE_ROLE_KEY` and the five `RESEND_API_KEY_*`) are no longer read by it and can be deleted from the function's Secrets page.
+ 
+ ## 5. Vercel Environment Variables
+ 
+diff --git a/supabase/functions/almash-scheduler/index.ts b/supabase/functions/almash-scheduler/index.ts
+index 3ec8762..b157919 100644
+--- a/supabase/functions/almash-scheduler/index.ts
++++ b/supabase/functions/almash-scheduler/index.ts
+@@ -1,716 +1,19 @@
+ /**
+- * almash-scheduler — Supabase Edge Function
++ * almash-scheduler: Supabase Edge Function, SWITCHED OFF.
+  *
+- * Runs hourly via cron: 0 * * * *
++ * This function used to run every hour and send follow-up emails (12 hours,
++ * 3 / 7 / 14 days), a marketing email every 60 days, and every 21 days copy
++ * each contact into another brand's list ("cross-brand enrollment"). None of
++ * that had recorded consent or a one-click unsubscribe, so it is off.
+  *
+- * Handles:
+- *   A. 12-hour follow-up for new contacts without a quote
+- *   B. Follow-up sequence (3d / 7d / 14d)
+- *   C. Bi-monthly marketing (every 60 days)
+- *   D. Cross-brand list enrollment (every 21 days)
++ * It now does nothing and answers 204, whatever calls it. It reads no
++ * secrets, touches no table and sends no email. Pushing this file redeploys
++ * the function through .github/workflows/deploy-edge-functions.yml.
+  *
+- * Deploy:
+- *   supabase functions deploy almash-scheduler
+- *
+- * Schedule (Supabase Dashboard → Edge Functions → almash-scheduler):
+- *   0 * * * *
+- *
+- * Required env vars (set in Supabase Dashboard → Edge Functions → Secrets):
+- *   SUPABASE_URL
+- *   SUPABASE_SERVICE_ROLE_KEY
+- *   RESEND_API_KEY_CLEANGUYS
+- *   RESEND_API_KEY_ALMASHAUTO
+- *   RESEND_API_KEY_ADRUNNERS
+- *   RESEND_API_KEY_BUYBACKPROGRAM
+- *   RESEND_API_KEY_ZILLIONS
++ * Also remove the hourly schedule in the Supabase Dashboard
++ * (Edge Functions > almash-scheduler > Schedule) and apply migration
++ * 016_disable_marketing_automation.sql (see supabase/DEPLOYMENT.md).
++ * The previous implementation is in git history.
+  */
+ 
+-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+-
+-// ---------------------------------------------------------------------------
+-// Types
+-// ---------------------------------------------------------------------------
+-
+-type BrandSource =
+-  | "cleanguys"
+-  | "almashauto"
+-  | "adrunners"
+-  | "buybackprogram"
+-  | "zillions";
+-
+-type LeadStatus =
+-  | "new"
+-  | "quoted"
+-  | "follow_up_1"
+-  | "follow_up_2"
+-  | "follow_up_3"
+-  | "closed_won"
+-  | "closed_lost";
+-
+-interface Contact {
+-  id: string;
+-  name: string | null;
+-  email: string;
+-  source: BrandSource;
+-  status: LeadStatus;
+-  created_at: string;
+-  quote_sent_at: string | null;
+-  last_followup_at: string | null;
+-  last_marketing_at: string | null;
+-  cross_brand_index: number;
+-  last_cross_brand_at: string | null;
+-  inquiry: string | null;
+-}
+-
+-// ---------------------------------------------------------------------------
+-// Brand config
+-// ---------------------------------------------------------------------------
+-
+-const BRAND_FROM: Record<BrandSource, string> = {
+-  cleanguys: "info@cleanguys.ca",
+-  almashauto: "info@almashauto.ca",
+-  adrunners: "info@adrunners.ca",
+-  buybackprogram: "info@buybackprogram.ca",
+-  zillions: "info@zillions.ca",
+-};
+-
+-const BRAND_RESEND_KEY: Record<BrandSource, string> = {
+-  cleanguys: "RESEND_API_KEY_CLEANGUYS",
+-  almashauto: "RESEND_API_KEY_ALMASHAUTO",
+-  adrunners: "RESEND_API_KEY_ADRUNNERS",
+-  buybackprogram: "RESEND_API_KEY_BUYBACKPROGRAM",
+-  zillions: "RESEND_API_KEY_ZILLIONS",
+-};
+-
+-const BRAND_NAME: Record<BrandSource, string> = {
+-  cleanguys: "Clean Guys",
+-  almashauto: "Almash Auto",
+-  adrunners: "Ad Runners",
+-  buybackprogram: "BuyBack Program",
+-  zillions: "Zillions",
+-};
+-
+-const REPLY_TO = "info@almash.ca";
+-
+-const BRAND_ORDER: BrandSource[] = [
+-  "cleanguys",
+-  "almashauto",
+-  "adrunners",
+-  "buybackprogram",
+-  "zillions",
+-];
+-
+-function fromHeader(source: BrandSource): string {
+-  return `${BRAND_NAME[source]} <${BRAND_FROM[source]}>`;
+-}
+-
+-// ---------------------------------------------------------------------------
+-// Brand colours / templates
+-// ---------------------------------------------------------------------------
+-
+-const BRAND_COLOR: Record<BrandSource, string> = {
+-  cleanguys:      "#0EA5A0",
+-  almashauto:     "#0D0D0D",
+-  adrunners:      "#0D0D0D",
+-  buybackprogram: "#1A2035",
+-  zillions:       "#1A0A08",
+-};
+-
+-const BRAND_ACCENT: Record<BrandSource, string> = {
+-  cleanguys:      "#0EA5A0",
+-  almashauto:     "#C0392B",
+-  adrunners:      "#2B8FE8",
+-  buybackprogram: "#F5A623",
+-  zillions:       "#C4503A",
+-};
+-
+-const BRAND_WEBSITE: Record<BrandSource, string> = {
+-  cleanguys:      "cleanguys.ca",
+-  almashauto:     "almashauto.ca",
+-  adrunners:      "adrunners.ca",
+-  buybackprogram: "buybackprogram.ca",
+-  zillions:       "zillions.ca",
+-};
+-
+-const BRAND_TAGLINE: Record<BrandSource, string> = {
+-  cleanguys:      "If you don't take care of your home, we will.",
+-  almashauto:     "Private Mercedes rental fleet. Toronto, Canada.",
+-  adrunners:      "Door hanger campaigns that generate local customers.",
+-  buybackprogram: "Fast, fair offers on used devices. Same-day payment.",
+-  zillions:       "Custom merch production. Toronto-based. Ships across Canada.",
+-};
+-
+-type EmailType = "follow_up_quote" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "marketing";
+-
+-interface BrandTemplates {
+-  follow_up_quote: (name: string) => string;
+-  follow_up_1:     (name: string) => string;
+-  follow_up_2:     (name: string) => string;
+-  follow_up_3:     (name: string) => string;
+-  marketing:       (name: string) => string;
+-}
+-
+-const BRAND_TEMPLATES: Record<BrandSource, BrandTemplates> = {
+-
+-  cleanguys: {
+-    follow_up_quote: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">We noticed you reached out for a window cleaning quote. We would love to get those windows sparkling for you!</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Just reply to this email with your address and we will get a quote back to you quickly. Residential and commercial jobs welcome across the GTA.</p>`,
+-    follow_up_1: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Following up on your recent inquiry with Clean Guys. We want to make sure you got everything you needed.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">If you're still looking for a quote or want to book a cleaning, just reply here and we will take it from there.</p>`,
+-    follow_up_2: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">We're checking in one more time. We would hate to miss the chance to work with you!</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">If the timing wasn't right before, no problem. We're ready whenever you are. Reply or call us anytime.</p>`,
+-    follow_up_3: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">This is our last follow-up. We completely understand if now isn't the right time.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Whenever your windows need attention, we'll be here. Reach out anytime at cleanguys.ca.</p>`,
+-    marketing: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Spring is the perfect time for a fresh start on your home. Clean Guys is now booking residential and commercial window cleans across the GTA.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;font-weight:600;">Reply to book your clean or get a free quote.</p>`,
+-  },
+-
+-  almashauto: {
+-    follow_up_quote: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Thanks for reaching out to Almash Auto. We want to make sure you got the info you were looking for.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Whether you're buying, renting, or just exploring your options, reply to this email and we will get back to you fast.</p>`,
+-    follow_up_1: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Just checking in on your inquiry with Almash Auto. We're here to help and want to make sure you have everything you need.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply anytime. We typically respond the same day.</p>`,
+-    follow_up_2: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">We don't want to miss the opportunity to work with you. If your situation or timeline has changed, just let us know.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply here or reach us directly and we will make it easy.</p>`,
+-    follow_up_3: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">This is our final follow-up. No pressure. Whenever you're ready to move forward with a vehicle, we'd love to help.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">You can always find us at almashauto.ca.</p>`,
+-    marketing: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">New inventory just landed at Almash Auto. Whether you're looking to upgrade, rent, or just explore what's available, now is a great time to connect.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;font-weight:600;">Reply to this email or visit almashauto.ca to see what's available.</p>`,
+-  },
+-
+-  adrunners: {
+-    follow_up_quote: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Thanks for reaching out to AdRunners. We specialize in door hanger advertising, putting your message directly in the hands of your target neighbourhood.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">We can distribute up to 5,000 door hangers per day per region. Reply with your target area and we will put together a campaign plan for you.</p>`,
+-    follow_up_1: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Following up on your AdRunners inquiry. Local advertising works best when it's consistent. We would love to help you get your campaign off the ground.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply here to discuss your target area, timeline, and budget. No obligation.</p>`,
+-    follow_up_2: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Still thinking about your advertising campaign? We're here when you're ready.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Door hanger distribution is one of the most cost-effective ways to reach local customers. Just reply and we will handle the rest.</p>`,
+-    follow_up_3: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Last check-in from us. Whenever you're ready to run a local campaign, AdRunners is here to help make it happen.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Visit adrunners.ca or reply anytime to get started.</p>`,
+-    marketing: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Looking for a better way to reach local customers? AdRunners delivers your message directly to residential doors, up to 5,000 per day per region.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;font-weight:600;">Reply to start planning your next campaign.</p>`,
+-  },
+-
+-  buybackprogram: {
+-    follow_up_quote: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Thanks for reaching out to BuyBack Program. We would love to get you an offer on your device.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Just reply with the make, model, and condition of your device and we will send you a quote. Quick and no obligation.</p>`,
+-    follow_up_1: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Following up on your BuyBack Program inquiry. If you're still looking to sell your device, we're ready to make you an offer.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply with your device details and we will get back to you with a number.</p>`,
+-    follow_up_2: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Still have that device sitting around? We buy phones, tablets, laptops, and more, even if they're older models.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply anytime to get your offer. Takes less than a minute.</p>`,
+-    follow_up_3: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">This is our last follow-up. If you decide to sell your device down the road, we would love to make you an offer.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Find us at buybackprogram.ca whenever you're ready.</p>`,
+-    marketing: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">We're actively buying devices right now: phones, tablets, laptops, and more. Get cash for your old tech in just a few steps.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;font-weight:600;">Reply with your device model to get a free, no-obligation offer today.</p>`,
+-  },
+-
+-  zillions: {
+-    follow_up_quote: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Thanks for reaching out to Zillions. We received your inquiry and will follow up shortly about your order.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply if you have any questions or want to get started. We're happy to help.</p>`,
+-    follow_up_1: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Just following up on your Zillions inquiry. Whether it's screen printing, embroidery, DTF, or DTG, we would love to help you get your merch done right.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply anytime with questions.</p>`,
+-    follow_up_2: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Still thinking about your merch order? Zillions handles everything from print to production. Toronto-based, shipping across Canada.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Reply here and we will point you in the right direction.</p>`,
+-    follow_up_3: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Last note from us. Whenever you're ready to get your order started, Zillions is here.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Visit zillions.ca to start your order or get a free quote anytime.</p>`,
+-    marketing: (n) => `
+-      <p style="margin:0 0 16px;font-size:15px;color:#333333;">Hi${n},</p>
+-      <p style="margin:0 0 16px;font-size:15px;color:#444444;line-height:1.7;">Your brand deserves merch that looks as good as what you do. Zillions handles screen printing, embroidery, DTF, and DTG for brands that care about quality. Fast turnaround, no middleman.</p>
+-      <p style="margin:0;font-size:15px;color:#444444;font-weight:600;">Reply or visit zillions.ca to start your order.</p>`,
+-  },
+-};
+-
+-function emailHtml(type: string, contact: Contact, _brandName: string): string {
+-  const source   = contact.source as BrandSource;
+-  const name     = contact.name ? ` ${contact.name}` : "";
+-  const headerBg = BRAND_COLOR[source];
+-  const accent   = BRAND_ACCENT[source];
+-  const label    = BRAND_NAME[source];
+-  const tagline  = BRAND_TAGLINE[source];
+-  const website  = BRAND_WEBSITE[source];
+-  const tmpl     = BRAND_TEMPLATES[source];
+-  const bodyFn   = tmpl[type as EmailType] ?? ((_n: string) =>
+-    `<p style="margin:0 0 16px;font-size:15px;color:#444444;">Hi${_n},</p><p style="margin:0;font-size:15px;color:#444444;line-height:1.7;">Thanks for being a valued customer of ${label}.</p>`
+-  );
+-  const body  = bodyFn(name);
+-  const year  = new Date().getFullYear();
+-
+-  return `<!DOCTYPE html>
+-<html lang="en">
+-<head>
+-  <meta charset="utf-8" />
+-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+-  <title>${label}</title>
+-</head>
+-<body style="margin:0;padding:0;background:#efefef;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#efefef;">
+-    <tr><td style="padding:40px 16px;">
+-      <table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;">
+-        <tr>
+-          <td style="background:${headerBg};padding:32px 40px;border-radius:8px 8px 0 0;">
+-            <p style="margin:0;font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;">${label}</p>
+-            <p style="margin:8px 0 0;font-size:13px;color:#ffffff;opacity:0.55;">${tagline}</p>
+-          </td>
+-        </tr>
+-        <tr>
+-          <td style="background:#ffffff;padding:40px;">
+-            ${body}
+-            <p style="margin:24px 0 0;font-size:15px;color:#444444;">Best,<br /><strong style="color:#111111;">The ${label} Team</strong></p>
+-            <a href="https://${website}" style="display:inline-block;margin-top:24px;padding:12px 24px;background:${accent};color:#ffffff;text-decoration:none;border-radius:6px;font-size:14px;font-weight:600;">Visit ${website}</a>
+-          </td>
+-        </tr>
+-        <tr>
+-          <td style="background:#f7f7f7;padding:24px 40px;border-top:1px solid #e8e8e8;border-radius:0 0 8px 8px;">
+-            <p style="margin:0;font-size:12px;color:#999999;line-height:1.6;">
+-              You are receiving this because you contacted one of the Almash family of brands.
+-              Reply to this email or reach us at <a href="mailto:${REPLY_TO}" style="color:${accent};text-decoration:none;">${REPLY_TO}</a>.
+-            </p>
+-            <p style="margin:10px 0 0;font-size:11px;color:#cccccc;">&copy; ${year} ${label} &middot; ${website}</p>
+-          </td>
+-        </tr>
+-      </table>
+-    </td></tr>
+-  </table>
+-</body>
+-</html>`.trim();
+-}
+-
+-// ---------------------------------------------------------------------------
+-// Template cache (per invocation)
+-// ---------------------------------------------------------------------------
+-
+-const templateCache = new Map<string, { subject: string; html_body: string } | null>();
+-
+-async function getTemplate(
+-  supabase: ReturnType<typeof createClient>,
+-  source: string,
+-  emailType: string
+-): Promise<{ subject: string; html_body: string } | null> {
+-  const key = `${source}:${emailType}`;
+-  if (templateCache.has(key)) return templateCache.get(key)!;
+-
+-  const { data } = await supabase
+-    .from("email_templates")
+-    .select("subject, html_body")
+-    .eq("source", source)
+-    .eq("email_type", emailType)
+-    .single();
+-
+-  templateCache.set(key, data ?? null);
+-  return data ?? null;
+-}
+-
+-function renderTemplate(
+-  template: { subject: string; html_body: string },
+-  contact: Contact,
+-  brandName: string
+-): { subject: string; html: string } {
+-  const greeting = contact.name ? `Hi ${contact.name},` : "Hi there,";
+-  const html = template.html_body
+-    .replace(/\{\{name\}\}/g, greeting)
+-    .replace(/\{\{brandName\}\}/g, brandName)
+-    .replace(/\{\{inquiry_block\}\}/g, "");
+-  const subject = template.subject.replace(/\{\{brandName\}\}/g, brandName);
+-  return { subject, html };
+-}
+-
+-async function buildEmail(
+-  supabase: ReturnType<typeof createClient>,
+-  emailType: string,
+-  contact: Contact,
+-  source: BrandSource,
+-  brandName: string,
+-  fallbackSubject: string
+-): Promise<{ subject: string; html: string }> {
+-  const template = await getTemplate(supabase, source, emailType);
+-  if (template) {
+-    return renderTemplate(template, contact, brandName);
+-  }
+-  return {
+-    subject: fallbackSubject,
+-    html: emailHtml(emailType, contact, brandName),
+-  };
+-}
+-
+-// ---------------------------------------------------------------------------
+-// Resend helper (per-brand API key)
+-// ---------------------------------------------------------------------------
+-
+-interface EmailParams {
+-  source: BrandSource;
+-  from: string;
+-  to: string;
+-  subject: string;
+-  html: string;
+-}
+-
+-async function sendEmail(params: EmailParams): Promise<{ id?: string; error?: string }> {
+-  const apiKey = Deno.env.get(BRAND_RESEND_KEY[params.source]);
+-  if (!apiKey) {
+-    return { error: `Missing env var: ${BRAND_RESEND_KEY[params.source]}` };
+-  }
+-
+-  const res = await fetch("https://api.resend.com/emails", {
+-    method: "POST",
+-    headers: {
+-      Authorization: `Bearer ${apiKey}`,
+-      "Content-Type": "application/json",
+-    },
+-    body: JSON.stringify({
+-      from: params.from,
+-      to: params.to,
+-      reply_to: REPLY_TO,
+-      subject: params.subject,
+-      html: params.html,
+-    }),
+-  });
+-
+-  const body = await res.json();
+-  if (!res.ok) {
+-    return { error: body?.message ?? "Resend error" };
+-  }
+-  return { id: body.id };
+-}
+-
+-// ---------------------------------------------------------------------------
+-// Log helper
+-// ---------------------------------------------------------------------------
+-
+-async function logEmail(
+-  supabase: ReturnType<typeof createClient>,
+-  {
+-    contactId,
+-    emailType,
+-    subject,
+-    toEmail,
+-    fromEmail,
+-    resendId,
+-    success,
+-    error,
+-  }: {
+-    contactId: string;
+-    emailType: string;
+-    subject: string;
+-    toEmail: string;
+-    fromEmail: string;
+-    resendId?: string;
+-    success: boolean;
+-    error?: string;
+-  }
+-) {
+-  await supabase.from("email_log").insert({
+-    contact_id: contactId,
+-    email_type: emailType,
+-    subject,
+-    to_email: toEmail,
+-    from_email: fromEmail,
+-    resend_id: resendId,
+-    success,
+-    error,
+-  });
+-}
+-
+-// ---------------------------------------------------------------------------
+-// Main handler
+-// ---------------------------------------------------------------------------
+-
+-Deno.serve(async (_req) => {
+-  const supabase = createClient(
+-    Deno.env.get("SUPABASE_URL")!,
+-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+-  );
+-
+-  const now = new Date();
+-  const results: string[] = [];
+-
+-  // -------------------------------------------------------------------------
+-  // A. 12-hour follow-up
+-  //    Criteria: status = 'new', created_at >= 12h ago, quote_sent_at is null
+-  // -------------------------------------------------------------------------
+-  {
+-    const cutoff = new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString();
+-
+-    const { data: contacts } = await supabase
+-      .from("contacts")
+-      .select("*")
+-      .eq("status", "new")
+-      .lte("created_at", cutoff)
+-      .is("quote_sent_at", null);
+-
+-    for (const contact of contacts ?? []) {
+-      const source = contact.source as BrandSource;
+-      const brandName = BRAND_NAME[source];
+-      const fromEmail = BRAND_FROM[source];
+-      const fallbackSubject = `Following up on your inquiry — ${brandName}`;
+-
+-      const { subject, html } = await buildEmail(
+-        supabase, "follow_up_quote", contact, source, brandName, fallbackSubject
+-      );
+-
+-      const { id: resendId, error } = await sendEmail({
+-        source,
+-        from: fromHeader(source),
+-        to: contact.email,
+-        subject,
+-        html,
+-      });
+-
+-      await logEmail(supabase, {
+-        contactId: contact.id,
+-        emailType: "follow_up_quote",
+-        subject,
+-        toEmail: contact.email,
+-        fromEmail,
+-        resendId,
+-        success: !error,
+-        error,
+-      });
+-
+-      if (!error) {
+-        await supabase
+-          .from("contacts")
+-          .update({ last_followup_at: now.toISOString(), status: "quoted" })
+-          .eq("id", contact.id);
+-        results.push(`A: follow_up_quote → ${contact.email}`);
+-      }
+-    }
+-  }
+-
+-  // -------------------------------------------------------------------------
+-  // B. Follow-up sequence
+-  // -------------------------------------------------------------------------
+-  const followUpSteps: {
+-    sinceField: "created_at";
+-    days: number;
+-    fromStatus: LeadStatus;
+-    toStatus: LeadStatus;
+-    emailType: string;
+-    subjectSuffix: string;
+-  }[] = [
+-    { sinceField: "created_at", days: 3,  fromStatus: "quoted",      toStatus: "follow_up_1", emailType: "follow_up_1", subjectSuffix: "Checking in" },
+-    { sinceField: "created_at", days: 7,  fromStatus: "follow_up_1", toStatus: "follow_up_2", emailType: "follow_up_2", subjectSuffix: "Still here for you" },
+-    { sinceField: "created_at", days: 14, fromStatus: "follow_up_2", toStatus: "follow_up_3", emailType: "follow_up_3", subjectSuffix: "Final follow-up" },
+-  ];
+-
+-  for (const step of followUpSteps) {
+-    const cutoff = new Date(now.getTime() - step.days * 24 * 60 * 60 * 1000).toISOString();
+-
+-    const { data: contacts } = await supabase
+-      .from("contacts")
+-      .select("*")
+-      .eq("status", step.fromStatus)
+-      .lte("created_at", cutoff);
+-
+-    for (const contact of contacts ?? []) {
+-      const source = contact.source as BrandSource;
+-      const brandName = BRAND_NAME[source];
+-      const fromEmail = BRAND_FROM[source];
+-      const fallbackSubject = `${brandName} — ${step.subjectSuffix}`;
+-
+-      const { subject, html } = await buildEmail(
+-        supabase, step.emailType, contact, source, brandName, fallbackSubject
+-      );
+-
+-      const { id: resendId, error } = await sendEmail({
+-        source,
+-        from: fromHeader(source),
+-        to: contact.email,
+-        subject,
+-        html,
+-      });
+-
+-      await logEmail(supabase, {
+-        contactId: contact.id,
+-        emailType: step.emailType,
+-        subject,
+-        toEmail: contact.email,
+-        fromEmail,
+-        resendId,
+-        success: !error,
+-        error,
+-      });
+-
+-      if (!error) {
+-        await supabase
+-          .from("contacts")
+-          .update({ last_followup_at: now.toISOString(), status: step.toStatus })
+-          .eq("id", contact.id);
+-        results.push(`B: ${step.emailType} → ${contact.email}`);
+-      }
+-    }
+-  }
+-
+-  // -------------------------------------------------------------------------
+-  // C. Bi-monthly marketing (every 60 days)
+-  // -------------------------------------------------------------------------
+-  {
+-    const cutoff60 = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000).toISOString();
+-
+-    const { data: contacts } = await supabase
+-      .from("contacts")
+-      .select("*")
+-      .not("status", "in", '("closed_won","closed_lost")')
+-      .or(`last_marketing_at.is.null,last_marketing_at.lte.${cutoff60}`);
+-
+-    for (const contact of contacts ?? []) {
+-      const source = contact.source as BrandSource;
+-      const brandName = BRAND_NAME[source];
+-      const fromEmail = BRAND_FROM[source];
+-      const fallbackSubject = `News & updates from ${brandName}`;
+-
+-      const { subject, html } = await buildEmail(
+-        supabase, "marketing", contact, source, brandName, fallbackSubject
+-      );
+-
+-      const { id: resendId, error } = await sendEmail({
+-        source,
+-        from: fromHeader(source),
+-        to: contact.email,
+-        subject,
+-        html,
+-      });
+-
+-      await logEmail(supabase, {
+-        contactId: contact.id,
+-        emailType: "marketing",
+-        subject,
+-        toEmail: contact.email,
+-        fromEmail,
+-        resendId,
+-        success: !error,
+-        error,
+-      });
+-
+-      if (!error) {
+-        await supabase
+-          .from("contacts")
+-          .update({ last_marketing_at: now.toISOString() })
+-          .eq("id", contact.id);
+-        results.push(`C: marketing → ${contact.email}`);
+-      }
+-    }
+-  }
+-
+-  // -------------------------------------------------------------------------
+-  // D. Cross-brand list enrollment (every 21 days)
+-  //    Adds the contact to one new brand's contact list per cycle.
+-  //    The new contact row starts at status='new' and flows through the
+-  //    standard sequence (A → B) naturally from there.
+-  // -------------------------------------------------------------------------
+-  {
+-    const cutoff21 = new Date(now.getTime() - 21 * 24 * 60 * 60 * 1000).toISOString();
+-
+-    const { data: contacts } = await supabase
+-      .from("contacts")
+-      .select("*")
+-      .not("status", "in", '("closed_won","closed_lost")')
+-      .or(`last_cross_brand_at.is.null,last_cross_brand_at.lte.${cutoff21}`);
+-
+-    for (const contact of contacts ?? []) {
+-      const ownSource = contact.source as BrandSource;
+-
+-      // Pick the next brand in rotation that isn't their own
+-      let crossBrandIndex = (contact.cross_brand_index ?? 0) % BRAND_ORDER.length;
+-      let crossBrand = BRAND_ORDER[crossBrandIndex];
+-      let attempts = 0;
+-      while (crossBrand === ownSource && attempts < BRAND_ORDER.length) {
+-        crossBrandIndex = (crossBrandIndex + 1) % BRAND_ORDER.length;
+-        crossBrand = BRAND_ORDER[crossBrandIndex];
+-        attempts++;
+-      }
+-      if (crossBrand === ownSource) continue;
+-
+-      // Skip if already on that brand's list
+-      const { data: existing } = await supabase
+-        .from("contacts")
+-        .select("id")
+-        .eq("email", contact.email)
+-        .eq("source", crossBrand)
+-        .maybeSingle();
+-
+-      if (existing) {
+-        // Already enrolled — advance index and move on
+-        const nextIndex = (crossBrandIndex + 1) % BRAND_ORDER.length;
+-        await supabase
+-          .from("contacts")
+-          .update({ cross_brand_index: nextIndex, last_cross_brand_at: now.toISOString() })
+-          .eq("id", contact.id);
+-        results.push(`D: skip (already enrolled) ${crossBrand} → ${contact.email}`);
+-        continue;
+-      }
+-
+-      // Enroll: insert a fresh contact row for the new brand
+-      const { error: insertError } = await supabase.from("contacts").insert({
+-        name: contact.name,
+-        email: contact.email,
+-        phone: contact.phone,
+-        source: crossBrand,
+-        status: "new",
+-      });
+-
+-      if (!insertError) {
+-        const nextIndex = (crossBrandIndex + 1) % BRAND_ORDER.length;
+-        await supabase
+-          .from("contacts")
+-          .update({ last_cross_brand_at: now.toISOString(), cross_brand_index: nextIndex })
+-          .eq("id", contact.id);
+-        results.push(`D: enrolled ${crossBrand} → ${contact.email}`);
+-      } else {
+-        results.push(`D: insert failed ${crossBrand} → ${contact.email}: ${insertError.message}`);
+-      }
+-    }
+-  }
+-
+-  return new Response(
+-    JSON.stringify({ ok: true, processed: results.length, results }),
+-    { headers: { "Content-Type": "application/json" } }
+-  );
+-});
++Deno.serve(() => new Response(null, { status: 204 }));
+diff --git a/supabase/migrations/016_disable_marketing_automation.sql b/supabase/migrations/016_disable_marketing_automation.sql
+new file mode 100644
+index 0000000..b514760
+--- /dev/null
++++ b/supabase/migrations/016_disable_marketing_automation.sql
+@@ -0,0 +1,24 @@
++-- ============================================================
++-- 016_disable_marketing_automation.sql
++-- Security / consent hotfix. Safe to run more than once.
++--
++-- 1. Stop adding every new account (any brand's sign-up) to the CRM
++--    contacts list: drops the trigger on auth.users and its function
++--    (added in 015). Existing contacts are not touched.
++-- 2. Remove any database-side schedule that still calls the
++--    almash-scheduler Edge Function (only if pg_cron is installed).
++--    The function itself is now a no-op that answers 204.
++-- ============================================================
++
++drop trigger if exists on_auth_user_created on auth.users;
++drop function if exists public.handle_auth_signup_to_contacts();
++
++do $$
++begin
++  if to_regclass('cron.job') is not null then
++    perform cron.unschedule(jobid)
++      from cron.job
++     where command ilike '%almash-scheduler%';
++  end if;
++end;
++$$;
+-- 
+2.43.0
+

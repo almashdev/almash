@@ -1,0 +1,320 @@
+From 284d8922ac9381bcc148ed35d815d0f9569d89c6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 13 Nov 2026 03:15:05 -0500
+Subject: [PATCH 2/2] Hosting: build as a standalone Node server for the
+ company server; remove Vercel pieces
+
+The site leaves Vercel for a container on the company server (Next
+standalone output behind the reverse proxy).
+
+- next.config: output "standalone".
+- infra/Dockerfile: copy of the shared app image (runs .next/standalone).
+- /healthz (container health) and /api/health (deploy check: ok, biz,
+  version; no secrets, no database call).
+- Removed the @vercel/* packages and their components from the layout;
+  lockfile refreshed.
+- /api/blogs no longer accepts any *.vercel.app origin for CORS.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01YMhTSmStG6DS7r3LoaZBec
+---
+ app/api/blogs/route.ts  |   2 +-
+ app/api/health/route.ts |  15 +++++
+ app/healthz/route.ts    |   6 ++
+ app/layout.tsx          |   2 -
+ infra/Dockerfile        |  19 ++++++
+ next.config.mjs         |   3 +
+ package-lock.json       | 144 +++++++++++++++++++++++++++++-----------
+ package.json            |   1 -
+ 8 files changed, 149 insertions(+), 43 deletions(-)
+ create mode 100644 app/api/health/route.ts
+ create mode 100644 app/healthz/route.ts
+ create mode 100644 infra/Dockerfile
+
+diff --git a/app/api/blogs/route.ts b/app/api/blogs/route.ts
+index 276dcfd..909c656 100644
+--- a/app/api/blogs/route.ts
++++ b/app/api/blogs/route.ts
+@@ -16,7 +16,7 @@ const ALLOWED_ORIGINS = [
+ 
+ function corsHeaders(origin: string | null) {
+   const allowed =
+-    origin && (ALLOWED_ORIGINS.includes(origin) || origin.endsWith(".vercel.app"))
++    origin && ALLOWED_ORIGINS.includes(origin)
+       ? origin
+       : ALLOWED_ORIGINS[0];
+   return {
+diff --git a/app/api/health/route.ts b/app/api/health/route.ts
+new file mode 100644
+index 0000000..c47085d
+--- /dev/null
++++ b/app/api/health/route.ts
+@@ -0,0 +1,15 @@
++// Deploy check: which build is answering. No secrets, no database call.
++export const dynamic = 'force-dynamic';
++
++export function GET() {
++  return Response.json(
++    {
++      ok: true,
++      biz: process.env.ALMASH_BIZ ?? 'almash',
++      version: process.env.APP_VERSION ?? 'dev',
++      schema: null,
++      db_schema: null,
++    },
++    { headers: { 'Cache-Control': 'no-store' } }
++  );
++}
+diff --git a/app/healthz/route.ts b/app/healthz/route.ts
+new file mode 100644
+index 0000000..6f4ac7e
+--- /dev/null
++++ b/app/healthz/route.ts
+@@ -0,0 +1,6 @@
++// Container health check (infra/Dockerfile, the server's compose file).
++export const dynamic = 'force-dynamic';
++
++export function GET() {
++  return new Response('ok', { status: 200, headers: { 'Cache-Control': 'no-store' } });
++}
+diff --git a/app/layout.tsx b/app/layout.tsx
+index 15518fd..4cf1a59 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -1,6 +1,5 @@
+ import type { Metadata } from 'next'
+ import { DM_Sans, Pacifico, Geist_Mono } from 'next/font/google'
+-import { Analytics } from '@vercel/analytics/next'
+ import './globals.css'
+ 
+ const dmSans = DM_Sans({
+@@ -63,7 +62,6 @@ export default function RootLayout({
+     <html lang="en">
+       <body className={`${dmSans.variable} ${pacifico.variable} ${geistMono.variable} font-sans antialiased`}>
+         {children}
+-        <Analytics />
+       </body>
+     </html>
+   )
+diff --git a/infra/Dockerfile b/infra/Dockerfile
+new file mode 100644
+index 0000000..697ccf3
+--- /dev/null
++++ b/infra/Dockerfile
+@@ -0,0 +1,19 @@
++# The image of this site: a copy of the shared app image (infra/docker/app.Dockerfile in the platform repository).
++# Built on GitHub's runner from the check job's `next build` (output: 'standalone'); nothing is built here but the
++# final layer, and nothing is ever built on the server.
++#
++#   docker build -f infra/Dockerfile -t almash/<slug>-web:<commit> --build-arg VERSION=<commit> .
++#
++# The app answers GET /healthz (container health) and GET /api/health ({ok, biz, version, schema, db_schema}).
++FROM node:22-bookworm-slim
++ARG VERSION=dev
++ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 APP_VERSION=${VERSION}
++WORKDIR /app
++# the standalone server, its static files and public/ (the Node entry, if any, is part of the standalone folder)
++COPY --chown=node:node .next/standalone ./
++COPY --chown=node:node .next/static ./.next/static
++COPY --chown=node:node public ./public
++RUN install -d -o node -g node /data/copies
++USER node
++EXPOSE 3000
++CMD ["node", "server.js"]
+diff --git a/next.config.mjs b/next.config.mjs
+index 4cd9948..09cf427 100644
+--- a/next.config.mjs
++++ b/next.config.mjs
+@@ -1,5 +1,8 @@
+ /** @type {import('next').NextConfig} */
+ const nextConfig = {
++  // Self-contained Node server (.next/standalone) for the container on the
++  // company server (infra/Dockerfile). Not Vercel.
++  output: 'standalone',
+   typescript: {
+     ignoreBuildErrors: true,
+   },
+diff --git a/package-lock.json b/package-lock.json
+index 90a0fcc..d6e2e32 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -37,7 +37,6 @@
+         "@radix-ui/react-toggle-group": "1.1.11",
+         "@radix-ui/react-tooltip": "1.2.8",
+         "@supabase/supabase-js": "^2.100.0",
+-        "@vercel/analytics": "1.6.1",
+         "autoprefixer": "^10.4.20",
+         "class-variance-authority": "^0.7.1",
+         "clsx": "^2.1.1",
+@@ -2183,44 +2182,6 @@
+         "@types/node": "*"
+       }
+     },
+-    "node_modules/@vercel/analytics": {
+-      "version": "1.6.1",
+-      "resolved": "https://registry.npmjs.org/@vercel/analytics/-/analytics-1.6.1.tgz",
+-      "integrity": "sha512-oH9He/bEM+6oKlv3chWuOOcp8Y6fo6/PSro8hEkgCW3pu9/OiCXiUpRUogDh3Fs3LH2sosDrx8CxeOLBEE+afg==",
+-      "license": "MPL-2.0",
+-      "peerDependencies": {
+-        "@remix-run/react": "^2",
+-        "@sveltejs/kit": "^1 || ^2",
+-        "next": ">= 13",
+-        "react": "^18 || ^19 || ^19.0.0-rc",
+-        "svelte": ">= 4",
+-        "vue": "^3",
+-        "vue-router": "^4"
+-      },
+-      "peerDependenciesMeta": {
+-        "@remix-run/react": {
+-          "optional": true
+-        },
+-        "@sveltejs/kit": {
+-          "optional": true
+-        },
+-        "next": {
+-          "optional": true
+-        },
+-        "react": {
+-          "optional": true
+-        },
+-        "svelte": {
+-          "optional": true
+-        },
+-        "vue": {
+-          "optional": true
+-        },
+-        "vue-router": {
+-          "optional": true
+-        }
+-      }
+-    },
+     "node_modules/aria-hidden": {
+       "version": "1.2.6",
+       "resolved": "https://registry.npmjs.org/aria-hidden/-/aria-hidden-1.2.6.tgz",
+@@ -3576,6 +3537,111 @@
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"
+       }
++    },
++    "node_modules/@next/swc-darwin-arm64": {
++      "version": "16.1.6",
++      "resolved": "https://registry.npmjs.org/@next/swc-darwin-arm64/-/swc-darwin-arm64-16.1.6.tgz",
++      "integrity": "sha512-wTzYulosJr/6nFnqGW7FrG3jfUUlEf8UjGA0/pyypJl42ExdVgC6xJgcXQ+V8QFn6niSG2Pb8+MIG1mZr2vczw==",
++      "cpu": [
++        "arm64"
++      ],
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 10"
++      }
++    },
++    "node_modules/@next/swc-darwin-x64": {
++      "version": "16.1.6",
++      "resolved": "https://registry.npmjs.org/@next/swc-darwin-x64/-/swc-darwin-x64-16.1.6.tgz",
++      "integrity": "sha512-BLFPYPDO+MNJsiDWbeVzqvYd4NyuRrEYVB5k2N3JfWncuHAy2IVwMAOlVQDFjj+krkWzhY2apvmekMkfQR0CUQ==",
++      "cpu": [
++        "x64"
++      ],
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 10"
++      }
++    },
++    "node_modules/@next/swc-linux-arm64-gnu": {
++      "version": "16.1.6",
++      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-gnu/-/swc-linux-arm64-gnu-16.1.6.tgz",
++      "integrity": "sha512-OJYkCd5pj/QloBvoEcJ2XiMnlJkRv9idWA/j0ugSuA34gMT6f5b7vOiCQHVRpvStoZUknhl6/UxOXL4OwtdaBw==",
++      "cpu": [
++        "arm64"
++      ],
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 10"
++      }
++    },
++    "node_modules/@next/swc-linux-arm64-musl": {
++      "version": "16.1.6",
++      "resolved": "https://registry.npmjs.org/@next/swc-linux-arm64-musl/-/swc-linux-arm64-musl-16.1.6.tgz",
++      "integrity": "sha512-S4J2v+8tT3NIO9u2q+S0G5KdvNDjXfAv06OhfOzNDaBn5rw84DGXWndOEB7d5/x852A20sW1M56vhC/tRVbccQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 10"
++      }
++    },
++    "node_modules/@next/swc-linux-x64-musl": {
++      "version": "16.1.6",
++      "resolved": "https://registry.npmjs.org/@next/swc-linux-x64-musl/-/swc-linux-x64-musl-16.1.6.tgz",
++      "integrity": "sha512-oicJwRlyOoZXVlxmIMaTq7f8pN9QNbdes0q2FXfRsPhfCi8n8JmOZJm5oo1pwDaFbnnD421rVU409M3evFbIqg==",
++      "cpu": [
++        "x64"
++      ],
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 10"
++      }
++    },
++    "node_modules/@next/swc-win32-arm64-msvc": {
++      "version": "16.1.6",
++      "resolved": "https://registry.npmjs.org/@next/swc-win32-arm64-msvc/-/swc-win32-arm64-msvc-16.1.6.tgz",
++      "integrity": "sha512-gQmm8izDTPgs+DCWH22kcDmuUp7NyiJgEl18bcr8irXA5N2m2O+JQIr6f3ct42GOs9c0h8QF3L5SzIxcYAAXXw==",
++      "cpu": [
++        "arm64"
++      ],
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 10"
++      }
++    },
++    "node_modules/@next/swc-win32-x64-msvc": {
++      "version": "16.1.6",
++      "resolved": "https://registry.npmjs.org/@next/swc-win32-x64-msvc/-/swc-win32-x64-msvc-16.1.6.tgz",
++      "integrity": "sha512-NRfO39AIrzBnixKbjuo2YiYhB6o9d8v/ymU9m/Xk8cyVk+k7XylniXkHwjs4s70wedVffc6bQNbufk5v0xEm0A==",
++      "cpu": [
++        "x64"
++      ],
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 10"
++      }
+     }
+   }
+ }
+diff --git a/package.json b/package.json
+index 0556989..195459b 100644
+--- a/package.json
++++ b/package.json
+@@ -38,7 +38,6 @@
+     "@radix-ui/react-toggle-group": "1.1.11",
+     "@radix-ui/react-tooltip": "1.2.8",
+     "@supabase/supabase-js": "^2.100.0",
+-    "@vercel/analytics": "1.6.1",
+     "autoprefixer": "^10.4.20",
+     "class-variance-authority": "^0.7.1",
+     "clsx": "^2.1.1",
+-- 
+2.43.0
+
