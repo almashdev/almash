@@ -1,7 +1,4 @@
-// Security headers and the content security policy, shared by the Worker entry
-// (custom-worker.ts) and the local production server (scripts/serve.mjs).
-// Script files load only from this origin (and Turnstile's), and an inline script runs only with
-// the per-response nonce. No inline script runs without the nonce.
+// Security headers and the content security policy (spec 10.6), shared by the Node entry and the local server.
 
 export function newNonce(): string {
   const bytes = new Uint8Array(16);
@@ -11,46 +8,47 @@ export function newNonce(): string {
   return btoa(s);
 }
 
-// Stripe's Payment Element (its script and its card frame) and browser uploads straight to R2.
 const STRIPE_JS = 'https://js.stripe.com', STRIPE_HOOKS = 'https://hooks.stripe.com', STRIPE_API = 'https://api.stripe.com';
-const R2_UPLOADS = 'https://*.r2.cloudflarestorage.com';
+const TURNSTILE = 'https://challenges.cloudflare.com';
 
 export interface CspOptions {
+  /** Turnstile widget on public forms. */
   turnstile?: boolean;
-  /** Extra origins images may come from (the vehicle photo bucket). */
+  /** Stripe's Payment Element (its script, card frame and API). */
+  stripe?: boolean;
+  /** Extra origins images may come from (the business's storage origin). */
   imgOrigins?: string[];
-  /** Extra origins the browser may call (Supabase). */
+  /** Extra origins the browser may call (its own Supabase API origin, an upload bucket). */
   connectOrigins?: string[];
+  /** Extra origins for media (video, audio). */
+  mediaOrigins?: string[];
   /** Add upgrade-insecure-requests (on for https; off for the local http server). */
   upgrade?: boolean;
-  /** Who may frame the page: 'none' unless the page is embeddable (the partner widget, 0147). */
+  /** Who may frame the page: 'none' unless the page is embeddable (the Zillions white-label embed is the one exception). */
   frameAncestors?: string;
+  /** Allow WebAssembly (no string eval). */
+  wasm?: boolean;
 }
 
-/** The pages other sites may put in an iframe: the partner inventory widget only (migration 0147). */
-export function embeddable(path: string): boolean {
-  return /^\/partner-widget\/[0-9a-f-]{36}$/.test(path);
-}
-
+/** The nonce CSP: scripts load only from this origin (and Turnstile / Stripe when on); an inline script runs only with
+ *  the per-response nonce; styles may be inline. */
 export function cspHeader(nonce: string, o: CspOptions = {}): string {
-  const turnstile = o.turnstile ? ' https://challenges.cloudflare.com' : '';
+  const t = o.turnstile ? ` ${TURNSTILE}` : '';
+  const stripe = o.stripe ? ` ${STRIPE_JS}` : '';
   const img = ['\'self\'', 'data:', 'blob:', ...(o.imgOrigins ?? [])].join(' ');
-  const connect = ['\'self\'', ...(o.connectOrigins ?? []), 'https://*.supabase.co', 'wss://*.supabase.co', STRIPE_API, R2_UPLOADS].join(' ');
+  const connect = ['\'self\'', ...(o.connectOrigins ?? []), ...(o.stripe ? [STRIPE_API] : [])].join(' ');
+  const media = ['\'self\'', 'blob:', ...(o.mediaOrigins ?? o.connectOrigins ?? [])].join(' ');
+  const frames = [...(o.turnstile ? [TURNSTILE] : []), ...(o.stripe ? [STRIPE_JS, STRIPE_HOOKS] : [])].join(' ');
   return [
     `default-src 'self'`,
-    // 'wasm-unsafe-eval': WebAssembly only (release 28: the VIN barcode reader, self-hosted zxing-wasm), never eval of strings
-    `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'${turnstile} ${STRIPE_JS}`,
+    `script-src 'self' 'nonce-${nonce}'${o.wasm ? " 'wasm-unsafe-eval'" : ''}${t}${stripe}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src ${img} https:`,
     `font-src 'self'`,
-    // the investor deck's narrated video, its poster and captions: short-lived signed links to Supabase Storage
-    `media-src 'self' blob: ${['https://*.supabase.co', ...(o.connectOrigins ?? [])].join(' ')}`,
-    `connect-src ${connect}${turnstile}`,
-    `frame-src${turnstile} ${STRIPE_JS} ${STRIPE_HOOKS}`,
+    `media-src ${media}`,
+    `connect-src ${connect}${t}`,
+    `frame-src ${frames || "'none'"}`,
     `frame-ancestors ${o.frameAncestors ?? "'none'"}`,
-    // phone alerts (migration 0300): the alerts service worker (/push-sw.js) and the web app manifest come from this
-    // origin only. Both were already allowed (worker-src falls back to script-src, manifest-src to default-src); naming
-    // them keeps a future script-src origin (Stripe, Turnstile) from ever running a worker here.
     `worker-src 'self'`,
     `manifest-src 'self'`,
     `form-action 'self'`,

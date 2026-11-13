@@ -1,5 +1,5 @@
-// Raw database errors never reach staff screens (0151). The database's own refusals are written for people ("Do not
-// release the car: ...", "Enter the e-Transfer reference number") and pass through as they are. A raw PostgreSQL error
+// Raw database errors never reach staff screens. The database's own refusals are written for people ("Enter the
+// e-Transfer reference number") and pass through as they are. A raw PostgreSQL error
 // (a constraint name, a type cast, a missing column, a timeout) becomes a plain sentence with a short reference, and the
 // original is logged on the server with that reference, the call and its code, with email addresses and phone numbers
 // masked.
@@ -44,16 +44,12 @@ export function isRawDbError(e: DbLike | null | undefined): boolean {
   return RAW.some((r) => r.test(m));
 }
 
-// 0148: the constraints a person can act on, by name (the simulation of October 24, 2026, item 15)
+// Constraints a person can act on, by name. A business registers its own with registerConstraints(); the kit ships
+// only the ones every business has.
 const CONSTRAINT: Record<string, string> = {
-  bookings_bill_to_insurer: 'An insurer is billed only when the insurer is chosen: pick the insurer (Admin > Settings > Insurers adds one), or choose another way of payment.',
-  bookings_billable_days_check: 'The rental is too long or too short: check the pickup and return dates.',
-  bookings_check: 'The return must be after the pickup.',
-  bookings_check1: 'The days do not match the dates: check the pickup and return.',
-  bookings_check4: 'The discount is larger than the rental charge.',
-  renters_email_key: 'A renter with this email address already exists: find them by email instead of adding a new one.',
   users_email_key: 'An account with this email address already exists.'
 };
+export function registerConstraints(more: Record<string, string>) { Object.assign(CONSTRAINT, more); }
 
 /** The sentence a person reads for a raw error. */
 export function friendlyText(e: DbLike, ref: string): string {
