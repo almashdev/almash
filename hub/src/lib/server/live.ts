@@ -26,7 +26,7 @@ export async function liveList<T>(sid: string, staff: string, businesses: Array<
 
 export async function liveOne<T>(sid: string, business: string, path: string) {
   const actor = await actorFor(sid, business);
-  if (!actor) return { ok: false as const, status: 403, message: 'No access.' };
+  if (!actor) return { ok: false as const, message: 'No access.' };
   const r = await callBusiness<T>(business, 'GET', path, { actor });
-  return r.ok ? { ok: true as const, data: r.data } : { ok: false as const, status: r.status, message: r.message };
+  return r.ok ? { ok: true as const, data: r.data } : { ok: false as const, message: r.message };
 }
