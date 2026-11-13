@@ -25,6 +25,8 @@ The Ajar brand repo already has working pages. List every existing page, form, t
 
 ## R1: listings and rent requests (XL)
 
+- **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
+
 - **About page explains the name** (see CLAUDE.md, "The name"): the Arabic root of rent (إيجار) and the English "a door left ajar". Acceptance: /about shows both meanings; the footer tagline uses the short version.
 
 Features (inventory rows):

@@ -25,6 +25,8 @@ The Boook brand repo already has working pages. List every existing page, form, 
 
 ## R1: property pages and stay requests (L)
 
+- **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
+
 Features (inventory rows):
 - Platform, security, CI, SEO, email, signals, leads, to-dos and the hub contract (the common platform set, listed in the R1 table at the end), with `orders.kind = booking`.
 - Properties: Catalogue listing (14) by city, area, type, guests, dates; Item page (14) as property page; Per-item search copy (13); Fleet signature (1) rebuilds pages on change; Sample items (21) only until real properties are loaded; Address autofill (8) for property addresses (exact address never public).
