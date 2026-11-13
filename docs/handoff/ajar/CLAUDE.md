@@ -14,6 +14,8 @@ A peer-to-peer marketplace to rent anything. Listers list items, renters request
 
 This file is read at the start of every Claude Code session in this repo. Follow it as written. Output is final, not a brainstorm: no filler, no re-explaining basics. If something here or in the code is wrong, say so, fix it and carry on.
 
+Feature parity target: YORENT_PARITY.md (features only; never copy Yo!Rent's code, text or design).
+
 ## How to work
 
 1. Answer first, then next steps, then how it was checked, then edge cases only.

@@ -14,7 +14,7 @@ You are building Ajar, a peer-to-peer marketplace to rent anything (ajar.rent): 
 
 ## Step 1: set up the repo's standing instructions (first 15 minutes)
 
-1. Copy `docs/handoff/ajar/CLAUDE.md` from the Almash repo to the root of the Ajar repo as `CLAUDE.md` (merge any existing CLAUDE.md into it, keeping its rules where they do not conflict). Copy `BUILD_PLAN.md`, `SETUP.md`, `OPEN_QUESTIONS.md` and this file into `docs/handoff/` of the Ajar repo.
+1. Copy `docs/handoff/ajar/CLAUDE.md` from the Almash repo to the root of the Ajar repo as `CLAUDE.md` (merge any existing CLAUDE.md into it, keeping its rules where they do not conflict). Copy `BUILD_PLAN.md`, `SETUP.md`, `OPEN_QUESTIONS.md`, `YORENT_PARITY.md` and this file into `docs/handoff/` of the Ajar repo.
 2. Read `CLAUDE.md`, `docs/handoff/BUILD_PLAN.md`, `docs/handoff/SETUP.md`, `docs/handoff/OPEN_QUESTIONS.md`, and in the Almash repo `docs/spec/carmacars-inventory.md`, `docs/spec/almash-hub-spec.md` sections 0, 3.4, 4, 6.5, 7, 8, 9 and 10, and the README of every kit module you will use.
 3. Follow CLAUDE.md for everything: copy from CarmaCars first, numbered immutable migrations in `db/migrations/` with the schema marker, RLS everywhere, SECURITY DEFINER granted to `service_role` only, one combined CI run per release, full checks before every deploy, no personal data or secrets anywhere in the repo, no long dashes in copy.
 
