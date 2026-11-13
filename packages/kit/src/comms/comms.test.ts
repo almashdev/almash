@@ -21,8 +21,8 @@ test('routing by which business database the number exists in', async () => {
   assert.equal(open.tagged, 'zillions', 'an open item beats a newer closed one');
   assert.equal(routeCaller([rec('gone', [])], brands).mode, 'none', 'unknown businesses are ignored');
   // the live lookup asks every business; a failing or slow one is reported, never blocking
-  const m = await lookupAll('+14165550142', { zillions: async () => rec('x', [item({})]), cleanguys: async () => null, ejar: async () => { throw new Error('down'); } }, [...brands, { id: 'ejar', name: 'EJAR' }], 200);
-  assert.deepEqual([m.mode, m.tagged, m.unreachable], ['one', 'zillions', ['ejar']]);
+  const m = await lookupAll('+14165550142', { zillions: async () => rec('x', [item({})]), cleanguys: async () => null, ajar: async () => { throw new Error('down'); } }, [...brands, { id: 'ajar', name: 'AJAR' }], 200);
+  assert.deepEqual([m.mode, m.tagged, m.unreachable], ['one', 'zillions', ['ajar']]);
   const slow = await lookupAll('+1', { zillions: () => new Promise(() => {}) }, brands, 20); assert.deepEqual([slow.mode, slow.unreachable], ['none', ['zillions']]);
 });
 const call = (o: Partial<LiveCall> = {}): LiveCall => ({ id: 'c1', thread_id: 't1', number: '+14165550142', display: '(416) 555-0142', at: '2026-11-12T15:00:00Z', answered_at: null, ended_at: null, missed: false, live: true, match: routeCaller([rec('zillions', [item({ id: 'a', brand: 'zillions', kind: 'job', label: 'Mug order' }), item({ id: 'c', brand: null, label: 'Loose lead', at: NOW - 2 * DAY })]), rec('cleanguys', [item({ id: 'b', brand: 'cleanguys', kind: 'booking', label: 'Deep clean', open: false, at: NOW - DAY })])], brands), past: { calls: 3, texts: 5, lastAt: null }, notes: [{ id: '1', brand: 'zillions', body: 'a', at: '2026-01-01', author: '', from_call: false }, { id: '2', brand: 'cleanguys', body: 'b', at: '2026-01-02', author: '', from_call: true }, { id: '3', brand: null, body: 'c', at: '2026-01-03', author: '', from_call: false }], ...o });

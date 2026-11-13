@@ -49,10 +49,10 @@ test('every business in parallel; one stopped business only records its failure'
 });
 
 test('an error while applying is recorded as a failure of that stream, the next stream still runs', async () => {
-  const { d, log } = deps({ 'ejar /money/days': { ok: true, data: [], next_cursor: null }, 'ejar /meta': { ok: true, data: {}, next_cursor: null } },
-    [{ business: 'ejar', streams: ['money', 'meta'], cursor: null, customers_cursor: null }]);
+  const { d, log } = deps({ 'ajar /money/days': { ok: true, data: [], next_cursor: null }, 'ajar /meta': { ok: true, data: {}, next_cursor: null } },
+    [{ business: 'ajar', streams: ['money', 'meta'], cursor: null, customers_cursor: null }]);
   d.apply.money = async () => { throw new Error('invalid input syntax for type date'); };
   const s = await syncOnce(d);
-  assert.deepEqual(s, [{ business: 'ejar', ok: ['meta'], failed: ['money'] }]);
-  assert.ok(log.includes('failed ejar money apply: invalid input syntax for type date'));
+  assert.deepEqual(s, [{ business: 'ajar', ok: ['meta'], failed: ['money'] }]);
+  assert.ok(log.includes('failed ajar money apply: invalid input syntax for type date'));
 });

@@ -4,12 +4,12 @@ import { routeCaller } from '../../../../packages/kit/src/comms/brand.ts';
 import { greetingFor, scriptTabs } from '../../../../packages/kit/src/comms/calls.ts';
 import { buildLiveCall, toRecord, type PopupRow } from './live-call.ts';
 
-const brands = [{ id: 'cleanx', name: 'Clean X' }, { id: 'zillx', name: 'Zill X' }, { id: 'ejarx', name: 'Ejar X' }];
+const brands = [{ id: 'cleanx', name: 'Clean X' }, { id: 'zillx', name: 'Zill X' }, { id: 'ajarx', name: 'Ajar X' }];
 const row: PopupRow = {
   event: { id: 'e1', thread_id: 't1', channel: 'call', at: '2026-11-12T15:00:00Z', answered_at: null, ended_at: null, status: 'ringing' },
   thread: { id: 't1', number: '+14165559999', name: 'Robin Caller', marketing_opt_out: false },
   past: { calls: 2, texts: 1, last_at: '2026-11-10T15:00:00Z' },
-  matches: [{ business: 'ejarx', customer_id: 'old-7' }],
+  matches: [{ business: 'ajarx', customer_id: 'old-7' }],
   notes: [{ id: 3, business: null, at: '2026-11-11T15:00:00Z', text: 'Untagged note', author: 'Cara', from_call: true }]
 };
 
@@ -33,9 +33,9 @@ test('one match tags that business; several default to the most recent open item
 });
 
 test('a business that did not answer keeps its last known match, listed as unreachable', () => {
-  const c = buildLiveCall(row, brands, routeCaller([], brands, ['ejarx']));
-  assert.deepEqual(c.match.records.map((r) => r.brand), ['ejarx']);
-  assert.deepEqual(c.match.unreachable, ['ejarx']);
+  const c = buildLiveCall(row, brands, routeCaller([], brands, ['ajarx']));
+  assert.deepEqual(c.match.records.map((r) => r.brand), ['ajarx']);
+  assert.deepEqual(c.match.unreachable, ['ajarx']);
   assert.equal(c.match.records[0]!.name, 'Robin Caller', 'the directory name fills in');
 });
 

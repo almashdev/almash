@@ -8,14 +8,14 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 - **Type**: **G** generic (any business, as is), **A** adaptable (same engine, the business's own nouns and rules), **S** CarmaCars-specific (car rental only; listed so nobody ports it by mistake, or so its pattern is reused knowingly).
 - **Business columns**: **Y** take it as is, **A** adapt it (the reason names what changes), **N** not needed (reason given).
-- Business nature (from `almash-kits/*.md`): **almash** parent site + hub (SSO, combined staff portal, cross-business inbox); **zillions** custom merch: customers order designed products, suppliers fulfil, white-label brand sites; **cleanguys** exterior property maintenance: quotes, crews, jobs; **adrunners** flyer/door-hanger ad slots: advertisers, areas, runs, distributors; **tokenrocket** web3 launch/growth services: enquiries, proposals, client projects, possible crypto payments; **ejar** P2P rent-anything marketplace: listers, renters, trust and safety; **boook** property rentals: guests, properties, property owners, stays.
+- Business nature (from `almash-kits/*.md`): **almash** parent site + hub (SSO, combined staff portal, cross-business inbox); **zillions** custom merch: customers order designed products, suppliers fulfil, white-label brand sites; **cleanguys** exterior property maintenance: quotes, crews, jobs; **adrunners** flyer/door-hanger ad slots: advertisers, areas, runs, distributors; **tokenrocket** web3 launch/growth services: enquiries, proposals, client projects, possible crypto payments; **ajar** P2P rent-anything marketplace: listers, renters, trust and safety; **boook** property rentals: guests, properties, property owners, stays.
 - Paths: `mig` = `supabase/migrations/`, `f/` = `web/src/features/`, `s/` = `web/src/server/`, `sa/` = `web/src/server/actions/`, `i/` = `web/src/integrations/`, `l/` = `web/src/lib/`, `api/` = `web/src/app/api/`, `wf/` = `.github/workflows/`, `ch/` = `docs/changes/`.
 
 ---
 
 ## 1. Hosting, runtime and deploy
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | One Next.js app for site + every portal | Public site and all portals (renter, owner, investor, partner, staff, admin) as route groups of one phone-first app | `web/src/app`, `web/README.md`, `docs/architecture.md` | G | Y | Y | Y | Y | Y | Y | Y |
 | Self-hosted Supabase on a VPS | Postgres, Auth, Storage, Edge Functions, pg_cron in Docker on the company server; cloud-init bootstrap, systemd units, helper CLIs (`stack-up`, `sql-load`, `fn-deploy`, `fn-secrets`, `auth-config`, `db-reset`, `dc`, `secret`) | `infra/vps/` (`bootstrap.sh`, `cloud-init.yaml`, `supabase/docker-compose.yml`, `bin/`), mig `0194_self_hosted_usage_safeupdate` | G | Y (hub server) | Y | Y | Y | Y | Y | Y |
@@ -50,7 +50,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 ## 2. CI/CD, release process and quality gates
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | CI pipeline | Jobs: fast (text check, lint, types, unit), db (sliced SQL suites merged by gate), e2e (parallel shards + report), lighthouse, full, deploy only after gates | `wf/ci.yml`, `.github/ci-run.sh`, `scripts/test-merge.sh`, `docs/ci-minutes.md` | G | Y | Y | Y | Y | Y | Y | Y |
 | CI minutes budget | Rules and measurements to keep Actions minutes inside the free tier (one combined run per release) | `docs/ci-minutes.md` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -75,7 +75,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 ## 3. Backups, self-heal, health and usage
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Encrypted nightly backup + restore test | Encrypted dump to object storage nightly, restored into a throwaway DB as proof; weekly check; report pruning | `wf/backup.yml`, `scripts/backup/{backup,restore-test,prune-reports,keep}.sh`, `docs/backups.md` | G | Y | Y | Y | Y | Y | Y | Y |
 | WAL archiving + point-in-time restore test | wal-g base backups and WAL push on timers; weekly PITR restore test on the server; retention Also: Postgres 17 runs `wal_compression=lz4` and `checkpoint_timeout=15min` (`max_wal_size` 4 GB, `archive_timeout` 5 minutes so at most 5 minutes of changes can be lost); wal-g takes a full backup once a week and deltas the other six nights (`WALG_DELTA_MAX_STEPS=6`), keeps the newest 7 backups counting deltas (`WALG_RETAIN_FULL`, `delete retain FIND_FULL`) plus the full they start from, giving point-in-time recovery over the last 7 to 13 days; the object-storage backup bucket (free 10 GB tier) had reached 8 GB with about 2.5 GB of WAL a day and 7 full copies; the bucket report projects 2 fulls + deltas + WAL for kept + 7 days; applying it on the server is an owner step in a quiet hour away from the 06:10 UTC base backup, then check `pg_settings`, `pg_stat_archiver.failed_count` 0 and run vps-ops `backup-report` a week later. | `wf/vps-backup.yml`, `infra/vps/bin/{walg,walg-base,wal-push,wal-archive,walg-restore-test,backup-configure}`, `infra/vps/systemd/*`, `ch/10-30-backup-wal-size.md` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -111,7 +111,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 ## 4. Database foundation
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Database holds the rules | Business rules, status flows, money math and role checks as SQL functions/triggers; UI only mirrors them | `docs/architecture.md`, `docs/data-model.md` | G | Y | Y | Y | Y | Y | Y | Y |
 | Foundation schema | Users and roles, program settings, documents, e-signature records, audit log, job runs | mig `0001_foundation` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -138,7 +138,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 ## 5. Security and privacy
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | RLS on every table | Every table (internal too) has RLS; new table gets admin-only policy; nothing for anon/PUBLIC; tested | mig `0012_security`, `1600_r35sec_hardening`, `supabase/tests/04_rls.sql`, `99_r35sec_security.sql`, `docs/permissions.md` | G | Y | Y | Y | Y | Y | Y | Y |
 | Function grants fixed in a test | SECURITY DEFINER with fixed search_path; revoked from public/anon/authenticated; the callable list is pinned by test | `99_r35sec_security.sql`, mig `2426_r40_policies_audit_grants` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -181,7 +181,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 ## 6. Identity, sign-in and API access
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Email + password sign-in and sign-up | Sign-in for every portal, create-account, choose-portal for multi-role people | `/sign-in`, `/create-account`, `/choose-portal`, `l/auth/`, `sa/auth.ts`, mig `0036_sign_in` | G | Y (hub SSO) | Y | Y | Y | Y | Y | Y |
 | Password links | Reset and update password pages, link-expired page with a fresh-link button | `/reset-password`, `/update-password`, `/link-expired`, `s/auth-links.ts`, email `account_password_reset` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -216,7 +216,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 | Finance works the Partners section | Finance opens `/staff/partners` and `/staff/referral-partners` with every action an Admin has in the Partners section (the door delegates exactly `app.partner_section_names` reads/actions as for an assistant; one component for both portals `features/partners-section`); view as and invitations stay Admin only | mig `1061` | A | Y | Y | Y | Y | Y | Y | Y |
 ## 7. Portals and roles
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Role matrix | Admin; staff functions Sales (in person / remote modes), Customer service, Fleet, Finance, Marketing, Field; Owner; Renter; Investor; Partner | `docs/permissions.md`, mig `0012_security`, `0197_staff_portal`, `0970_r35z_roles_alerts` | A | A (Almash Admin + per-business roles) | A (Sales, Support, Production, Finance, Supplier, Brand owner, Customer) | A (Sales, Dispatch, Finance, Crew, Client) | A (Sales, Ops, Finance, Distributor, Advertiser) | A (Sales, Delivery, Finance, Client) | A (Support, T&S, Finance, Lister, Renter) | A (Sales, Guest support, Ops, Finance, Property owner, Guest) |
 | Admin portal | Today (To do, alerts, usage banner, owner steps), Overview, Bookings, Requests, Leads, Vehicles, Owners, Money, Marketing, Hiring, Team, Settings (sections), Style guide; five pages an area | `web/src/app/admin/*` (~140 pages), `f/admin`, mig `0030_admin_portal`, `0157_admin_portal_design`, `0500_consolidation`, `ch/11-05-fewer-pages.md` | A | Y (combined portal) | A | A | A | A | A | A |
@@ -257,7 +257,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 ## 8. Design system and UX infrastructure
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Shared UI kit + tokens | Pill buttons, tabs, page head, cards, tables-as-cards on phone, badges, chips, empty states; CSS guard test; live style guide page | `web/src/styles/{ui-kit,tokens}.css`, `web/src/components/ui/`, `docs/style-guide.md`, `/admin/style-guide` | G | Y (source of shared kit) | Y | Y | Y | Y | Y | Y |
 | Portal UI parts | Stat cards, money cards, progress ring, timeline, document rows, hero, action tiles, animated numbers, charts | `web/src/components/portal-ui/` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -290,7 +290,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 ## 9. Notifications: email, SMS, push, in-app
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Outbox pattern | App only writes `notification_outbox`; `send-outbox` sends; instant kick for urgent items; render once per send Also: instant kick (`public.server_notify_kick(kinds)`, mig `0670`): turns waiting events into notices now (`app.process_events`, skip locked) and answers what is due (push, text, urgent email); when an urgent email waits it runs the sender's cron call (`carmacars-send-outbox`) at once, at most every 20 s. The Worker asks it after every POST that reached the app (`waitUntil`, debounced per isolate: at once then 2 s after a burst; `l/edge/notify-kick.ts`) and runs `/api/jobs/push` and `/api/jobs/phone` when due; the cron runs every minute, jobs keep their five-minute turn. A phone push is due when its notice is written; customer and staff quiet hours still hold non-urgent pushes. Urgent emails skip the hour's pace: a staff alert marked urgent (still at most 3 an hour per person) and a first-class customer email written in the last 15 minutes are claimed first; the day's cap still applies. | `supabase/functions/send-outbox`, mig `0018_notifications`, `0023_notification_wiring`, `0670_instant_notifications`, `0827_r34p_notify_speed`, `l/edge/notify-kick.ts` | G | Y | Y | Y | Y | Y | Y | Y |
 | Notification catalogue | 221 messages, each a row (event key, audience, channel, reply-to desk, template), generated from `emails/catalogue.json` | `emails/catalogue.json`, mig `0018_notifications`, `0026_reply_to_alignment` | A | A | A | A | A | A | A | A |
@@ -349,7 +349,7 @@ This document supersedes `platform-catalog.md` as the reuse map. A second, line-
 
 **Build for Almash: every row here.** In this table "A (shared line)" means: build it once at the Almash hub on the one shared Quo number, with the brand resolved per call/text as described in section 10b. CarmaCars runs one dedicated Quo number per business (`site_settings.phone`), so every row below assumes a dedicated number unless 10b says otherwise.
 
-| Process | What it does (end to end) | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does (end to end) | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Quo webhook intake | Every call and text on the company number arrives by signed webhook; kept as `phone_threads` (one per outside number) and `phone_activity` (one row per call/text, direction, duration, Quo user who handled it) | `api/webhooks/quo`, `f/phone/webhook.ts`, mig `0085_quo_phone`, `0270`, `0535` | G | Y (owns the line) | A (shared line) | A (shared line) | A (shared line) | A (shared line) | A (shared line) | A (shared line) |
 | Caller matching | Each number normalised to E.164 and matched: staff first, then customer (or one of their drivers, with active/next booking), supplier/partner, then lead (lead, game claim, chat that gave the phone); newest wins; manual link overrides; unknown = "Unknown caller" with Create lead / Link to a renter | mig `0085_quo_phone` (`app.phone_match`), `0190_quo_contacts_visitor_names` | G | Y (cross-brand match) | A (shared line) | A (shared line) | A (shared line) | A (shared line) | A (shared line) | A (shared line) |
@@ -404,7 +404,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 **Build for Almash: every row.**
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | LLM adapter (Workers AI) + fake | Text generation through Workers AI free allowance; fake for tests | `i/llm/{workers-ai,fake,index}.ts` | G | Y | Y | Y | Y | Y | Y | Y |
 | AI budget by feature | Daily free neuron allowance split by feature (foreground vs background share); hard stop; "paused" state shown | mig `0133_ai_budget_and_assistant_tools`, `i/ai/{guard,paused}.ts` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -433,7 +433,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 **Build for Almash: every row** (signals and leads are brand-tagged; the hub shows one cross-brand lead inbox and one person timeline).
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | First-party beacon | No third-party analytics; page views, heartbeat, price shown, form step, question opened, tap to call/message, photos looked, sort/filter, form errors/rage taps, ad click flag; analytics consent only; no keystrokes/IP | `l/track/{emit,shared}.ts`, `api/t`, mig `0060`, `0086`, `0103_live_visitors_heartbeat` | G | Y | Y | Y | Y | Y | Y | Y |
 | Live visitors | Who is on the site now, pages, cars, source, place; names when known | `f/visitors`, `/admin/visitors`, `/staff/visitors`, `/admin/live`, mig `0060`, `0103`, `0190` | G | Y (all sites) | Y | Y | Y | Y | Y | Y |
@@ -498,7 +498,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 | Leads open to every salesperson: pacing and cap | No lead is auto-assigned: `app.lead_real_assignee` names nobody and `app.submit_lead` picks nobody, so a new lead from any path lands unassigned on the Sales lead list (exceptions: a salesperson's own lead, an Admin's assignment, a verify account's test lead). Pacing: one new claim every `claim_cooldown_minutes` (5) per person (Admins not paced). Cap (`app.sl_cap`): `lead_cap_base` 3 open leads, plus 1 for every `lead_cap_per_wins` (5) leads won in the last 30 days, up to `lead_cap_max` 10; at the cap a claim is refused until a lead is won, lost, handled, unclaimed, released or runs out. Screens: "you hold n of N", wins to the next slot, "next claim in m:ss"; Settings > Sales has the pacing and cap settings; the dashboard team table shows each person's holding of the cap. One-time: leads given by themselves (no claim, contact or outcome by the assignee, not their own lead) went back to the list logged "Claim released (Auto-assigned)" | mig `1152`, `app.sl_cap` | G | Y | Y | Y | Y | Y | Y | Y |
 ## 13. SEO end to end
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | SEO foundation | Titles, descriptions, canonicals, robots, crumbs, JSON-LD (LocalBusiness, Product/Vehicle, FAQ, Breadcrumb, Review), answer blocks, FAQ blocks | `f/seo`, `web/src/components/{JsonLd,Faq,AnswerBlock,Crumbs}.tsx`, mig `0061_seo`, `docs/blueprint/14-seo.md` | G | Y | Y | Y | Y | Y | Y | Y |
 | Per-item search copy | One unique title/description per item built from its data; no person types listing copy | mig `0061`, `0073`, `0074`, `0082` | A | N | A (products) | A (services) | A (areas) | A (services) | A (listings) | A (properties) |
@@ -572,7 +572,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 14. Public site and conversion
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Public pages set | Home (hero from real items), about, how it works, FAQ, contact, requirements, cancellation policy, terms, privacy, careers, investors, list-your-car, guides | `web/src/app/{about,how-it-works,faq,contact,requirements,cancellation-policy,...}`, `f/home`, mig `0027_web_app`, `0563_hero_fleet` | A | Y | A | A | A | A | A | A |
 | Site facts | Policy numbers and public fee catalogue printed by the site from the DB | mig `0027` (`public.site_facts`) | G | Y | Y | Y | Y | Y | Y | Y |
@@ -619,7 +619,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 15. Marketing
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Email campaigns | Weekly deals email, new-item email; audience, waiting/queued/sent, per-campaign switch and timing, volume rises to free capacity; Admin + Sales Marketing tab | `f/marketing-emails`, `/admin/marketing/emails`, `/staff/marketing/emails`, mig `2520`, `2521`, emails `marketing_weekly`, `marketing_new_vehicle` | G | Y | Y | Y | Y | Y | Y | Y |
 | Social scheduler | Queue of posts to Instagram, Facebook, TikTok, Reels; Meta publishing connection | `f/social/SocialQueue.tsx`, `/admin/marketing/social`, `/admin/settings/meta-publishing`, `i/meta.ts`, mig `2220` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -655,7 +655,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 | Calendar link in the confirmation email and Apple Wallet pass | Confirmed email carries "Add pickup and return to my calendar" (`/api/booking-ics/<bookings.calendar_token>`, two events with the address, only while confirmed or on rent). Apple Wallet: complete .pkpass builder (event ticket with booking number, car, pickup/return times, address, QR code of the booking number; manifest and detached CMS signature made with WebCrypto, verified with `openssl cms -verify` against a test certificate); needs the company's own Pass Type ID certificate: until `WALLET_PASS_CERT`, `WALLET_PASS_KEY` (PKCS #8), `WALLET_WWDR_CERT`, `WALLET_PASS_TYPE_ID` and `WALLET_TEAM_ID` are set the button is hidden, the route answers 404 and Admin > Settings shows the step in its Setup checklist; Google Wallet out of scope | mig `0215_booking_calendar_wallet`, `f/wallet/pkpass.ts`, `f/portal/booking-ics.ts`, `api/booking-ics/[token]` | G | Y | Y | Y | Y | Y | Y | Y |
 ## 16. Customer flow: requests, offers, bookings
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Request to book | Visitor sends a request (quote, dates, extras, licence at the request); staff answer with an offer; renter accepts, signs, pays | `/book`, `/book/[slug]`, `f/booking`, `s/request.ts`, mig `0016`, `0019`, `0130` | A | N | A (quote request) | A (quote request) | A (slot request) | A (proposal request) | A (rent request) | A (stay request) |
 | One offer per request | Only one staff answer per request (claims), offer history with revert, offers in three steps Also (mig `1300`): `booking_request_snapshots` keeps the request exactly as sent (car, dates, places, coverage choice, add-ons, note, request details, price shown with lines), taken once by a deferred trigger and never changed; pre-r35 requests get one rebuilt from what the booking kept (dates, choices, note always; car and price only when no offer or staff edit changed them, else said on screen). Booking page for Admin, customer service, Sales, Fleet shows "Original request, as the renter sent it" and "Offer history" (each version newest first: status, who sent, when, car and dates, message, total change since the version before, price breakdown; `ops_read request_history`). "Revert to this offer" (customer service, Sales, Admin; `offer_revert`) loads that version's car, dates, rate type, rates, rental charge, deposit, km, discount and reason, fees, Protection Plan price, promo and message into the review as a NEW offer, nothing changes until sent, the version out now cannot be reverted to. Offers in three steps (1 Car and dates, 2 Price, 3 Review and send) with a step bar, advanced options under More options, Send waits while the price is recomputed for changed dates, one send at a time, a refusal or dropped connection always says something (`src/lib/db/refusal.ts`). Coverage card at the top of the request/booking shows the chosen coverage and proof state (not sent, waiting review, confirmed, rejected with reason, not needed) and when it differs from the first choice. | `f/offers`, `/admin/offers/new`, `/staff/offers/new`, `/staff/quotes/new`, mig `0129`, `0177`, `1300` | A | N | A | A | A | A | A | A |
@@ -788,7 +788,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 17. Payments and deposits
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Stripe payments | Pay page, card on file, receipts, payment failed, pay again after refusal | `i/payments/stripe.ts`, `s/pay-card.ts`, `/account/bookings/[number]/pay`, `s/stripe-events.ts`, `api/webhooks/stripe` | G | Y | Y | Y | Y | Y (+crypto option new) | Y | Y |
 | Pay links | Tokenised pay link that confirms like the pay page; saved-card charge | `/pay/[token]`, `s/{paylink,pay-token}.ts`, mig `0260` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -850,7 +850,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 18. Agreements, e-sign, documents and forms
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | In-house e-signature everywhere | Signing session (typed/drawn, initials clearable), code optional, certified copy, signature lines; no paper for anyone | `f/signing`, `s/signing/{certified,content,prepare}.ts`, `api/sign/prepare`, mig `0154`, `0186`, `0193`, `0720`, `0790` | G | Y | Y | Y | Y | Y | Y | Y |
 | Sign links and sign-now | Token sign pages for agreement, driver, owner; staff "sign now" on the spot | `/sign/agreement/[token]`, `/sign/driver/[token]`, `/sign/owner/[token]`, `/admin/bookings/[number]/sign-now`, `s/sign-requests.ts` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -897,7 +897,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 19. Identity verification
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | ID/licence upload + read | Licence photo read on upload (any format incl. HEIC/PDF), checks, main driver | `f/licence`, `s/licence-read.ts`, `sa/driver-licence.ts`, `/account/bookings/[number]/verify`, mig `0602` | A | A (hub KYC) | N | N | N | A (KYC) | Y | Y |
 | Identity review queue | Approve/reject with counts, by Admin, Sales, field staff Also: Sales review licence front, back and selfie only (queue "Licences to check" on /va, "Renter licence" card on the booking, /va/verify/<number> with no coverage card, Approve all); allowed on a requested, offered, tentative, pending payment, confirmed or on-rent booking or with an image waiting; proof of coverage and Protection Plan stay with customer service/Admin (Sales uploads of coverage refused); same decision function, renter emails and booking history as customer service, plus `details.reviewer_role = 'sales'` ("Licence reviewed by sales staff") and a `data_access_log` entry; mig `0169_sales_licence_review`, `app.sales_licence_can/read/decide`, `va_read licences_waiting`. Also (mig `0310`): customer service may open the review page (`app.doc_review_can`) of a booking whose review task (`verify_renter` and the other review tasks) is still open in their queue even when nothing is waiting any more (Sales may have reviewed the photos first); before it answered 404 from the queue's "Review the licence" link; once the task is done the usual rule (awaiting payment, confirmed, on rent, or photos waiting) applies again. | `/staff/verify/[number]`, mig `0162`, `0169`, `0780`, emails `renter_identity_*`, `staff_identity_review` | A | A | N | N | N | A | Y | Y |
@@ -914,7 +914,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 | What we still need from you (renter checklist) | `app.renter_still_needed(booking)` lists every item the booking requires of the renter with status (missing, review, rejected with reason, done) and one action: open question, offer to approve, date of birth, home address, signature, payment, each driver's licence front/back and selfie, each additional driver's acceptance, proof of coverage (options 1 and 2), deposit; carried as `still_needed` by `my_booking`/`my_bookings`; shown first on /account for each current and upcoming trip, at the top of each request and booking, and the reminders' "Still missing: ..." lists the same items (`needed_items`) | mig `1203`, `features/portal/StillNeeded.tsx` | A | N | A | A | A | A | Y | Y |
 ## 20. Field operations and service delivery
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Field jobs | Jobs (delivery, pickup, return, cleaning, inspection) created from bookings, belong to shifts not people, auto-assign only to academy-passed staff on a planned shift | `f/field`, `/admin/field-jobs`, `/staff/field/jobs/[id]`, mig `0006`, `0020`, `0880`, `1051`, emails `staff_field_job_*` | A | N | A (production/shipping jobs) | Y (crew jobs) | Y (distribution runs) | N | A (inspections) | Y (turnovers) |
 | Handover (check-out/check-in) | One-screen pickup/return: licence approved, agreement signed, photos (many at once, angle tags, who took them), odometer + fuel from dashboard photo; handover essentials as hard gate; Admin override Also: naming: since 0740 check-in is the pickup (start of the booking) and check-out is the return (drop-off); every visible word was flipped (field buttons "Check in (pickup)" and "Check out (return)", job kind "Return check-out", "Check-out statement", emails and 0740 rewrote database messages); no code, enum, column, URL or test id changed (`pickup`/`return`, `return_check_in`, `checkin_*`); the mid-trip message is "Mid-trip check"; the signed rental agreement's defined term "Check-in" (the return, section 4.3) is unchanged until a new agreement version Also: (mig `0910`): the dashboard photo, odometer and fuel in eighths and a live front-camera selfie at the car (`capture="user"`, capture time and place kept) are required at every check-out and check-in, staff and renter, and on the renter's "I've returned the car"; server actions and return route refuse without them (`serverReadingProblem`; Admin override or past trip exempt); dashboard photo may come from the camera roll; `/api/handover/dash-read` (`server_dash_read_gate`, purpose `dash_read`, live tier of the AI allowance) reads it with Workers AI first, Gemini only if `GEMINI_API_KEY` set, shows "Odometer 45,210 km, fuel 3/4: correct?" or typed entry when unread; only the call is recorded; `handover_readings` keeps source (read and confirmed or typed), selfie capture details, note to staff if the selfie has no fresh capture time (a note, never a block); return charges km over allowance and fuel short counted to the nearest eighth (`assess_check_in`), shown on renter's return receipt and to staff with both dashboard photos side by side Also: (mig `2710`): one screen replaced the 14-step pickup / 10-step return wizard (`Checklist.tsx`): every part in order with ticks, one button at bottom plus one above naming what is still needed; `app.handover_defaults` prefills odometer and fuel from the tracker when it reported in the last 30 minutes else the car's last report, the pickup's fuel and keys for a return, Standard cleanliness, the renter present at a return (return odometer never prefilled lower than pickup), each saying where it came from; renter, licence and card are one tap each; "Car ready" is answered by the fuel reading; answers save a moment after each change, stay on the phone without signal and reopen where left; the same screen for the field job and the check-in/check-out an Admin or assistant opens from the booking or To do (first button "Start the check-in (pickup)"/"Start the check-out (return)"; gallery form folded under); "Start the check-in now" on an unstarted job acknowledges, starts and opens in one tap; requirements unchanged (`complete_handover`/`complete_return` check the same). Hotfix: the renter's own check-out (`POST /api/returned/<token>`) is always taken - with dashboard photo, odometer, fuel and live selfie it completes at once, without them staff confirm the return and the form says which part is missing; the photo picker leaves room for the two reading photos (30 in all) | `f/handover`, `/admin/bookings/[number]/handover/[job]`, `api/handover-photo`, `api/handover/dash-read`, mig `0130`, `0263`, `0545`, `0549`, `0740`, `0770`, `0910` | A | N | N | A (before/after job photos) | A (proof of delivery photos) | N | Y | Y (check-in/out inspection) |
@@ -1000,7 +1000,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 21. Supply side: owners, suppliers, onboarding
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Supplier application | Apply form saved as typed, resume link, approval/decline/info requested emails | `/list-your-car/apply`, `app/list-your-car/apply/resume`, `/admin/applications`, `sa/apply.ts`, mig `0022`, `0344`, emails `owner_application_*` | A | N | A (supplier/brand apply) | A (subcontractor apply) | A (distributor apply) | N | Y (lister) | Y (property owner) |
 | Onboarding checklist | Editable checklist (owner details, ownership permit, registry forms, agreements signed, upfront payment, registry visit, Tracker, insurer confirmation, listing photos, listing) worked out from records with who it waits on and next action; staff can mark by hand. Exit: notice period `notice_period_days`; Exit Date = end of notice or later the end of a confirmed/on-rent booking running then; who pays transfer-back fees by months on fleet and `free_retransfer_months`; re-transfer due after `retransfer_business_days`; vehicle `exit_notice` + open-ended exit block; withdrawable before the Exit Date; `complete_exit` (Fleet/Admin, on or after Exit Date) moves vehicle to `exited` and takes its listing off the website with a redirect. Bank/payment method change: new payout account stored not-current and unverified, Admin `verify_payout_account` task, security notice; Admin verifies with how it was verified; card/debit authorization recorded by the server after the processor confirms Also (mig `0820` to `0827`): documents of kind ownership permit, insurance slip and lender's permission have a review state (`documents.review_status` waiting/approved/rejected) and soft removal (`removed_at/by/reason`, `replaced_by`); owner (own car), Admin, customer service, fleet can Replace or Remove (staff give a reason), staff/Admin Approve or "Not accepted" with what is wrong (approving the permit ticks "Check the ownership permit"); an approved photo that is replaced/removed goes back to review (`onboarding_photo_back_to_review`) and clears the tick; a removed photo stops counting everywhere; shown in "Onboarding photos" on the owner's car page, Admin owner page and staff owner page `/staff/owners/<id>` (owners list searches name, email, plate or VIN); staff open photos via `/staff/documents/<id>`. `app.onboarding_overview` feeds one component (`OnboardingChecklist.tsx`, rules in `steps.ts`): each step done / to do (who it waits on) / blocked (why) / not needed with at most one next action for the viewer; replaces the old Onboarding list on owner Home and car pages and the Admin owner page's Forms C/D card and "Still missing" | mig `0022` (`onboarding_checklist_items`, `app.onboarding_checklist`, `app.give_exit_notice`, `app.complete_exit`, `app.submit_payout_account`, `app.verify_payout_account`) ; earlier: `f/onboarding`, `s/onboarding.ts`, `0821`, `0823`, `owner_onboarding_steps` | A | N | A | A | A | N | Y | Y |
@@ -1092,7 +1092,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 22. Finance and accounting
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Supplier fee invoices | One invoice per item, first/last month (1.5 months option), late fees, arrears, voids, upfront invoice, registration fees | `f/owner-billing`, `/owner/invoices`, `/admin/invoices`, mig `0007`, `0067`, `0077`, `0874`, emails `owner_invoice_*`, `owner_fee_invoice`, `owner_in_arrears` | A | N | A | A | A | N | A | Y |
 | Supplier statements | Monthly statement per supplier, PDF by email, periods, ties to invoices, not-yet-collected line, approval | `s/statement-mail.ts`, `/owner/statements`, `/admin/statements`, `api/jobs/statements`, mig `0007`, `0039`, `0281`, `1155`, `1702`, emails `owner_statement_ready`, `staff_statements_ready_for_approval` | A | N | Y | A (subcontractor) | Y (distributor) | N | Y | Y |
@@ -1151,7 +1151,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 23. Investors
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Investor register + contracts | Investors, contracts, Schedule A tranches, lockup, monthly returns (paid or reinvested), elections, redemptions; Admin adds an investor | `/admin/investors`, mig `0010`, `0210`, `docs/source/v2_investment.md`, emails `investor_*` | A | Y | A | N | N | A | A | A |
 | Investor deck | Web deck with live figures, calculator, pitch terms, Admin preview, forbidden-number rule Also: the investor deck is the 2026 eight-slide pitch (cover, model, competitors, difference, demand, per car, the ask, about) in HTML with counter, keyboard, swipe and Download PDF (one slide a landscape page); every word and number lives in one file (`features/deck/pitch.ts`), so Investor Home, Live sheets (How it works, Excel, PDF, Fund a car) and the investor guide chapters state the same two offers (fixed return paid monthly as simple interest, or a profit share), prospectus exemption and "final terms in the signed agreement"; calculator default return 10% (`deck_return_bps` 1000) for an investor without an agreement; Admins always see the deck, investors only while shown; the older 40-slide deck stays in code only for the video script; a test rejects fleet size, utilization, insurance premiums, internal costs and any entity other than the one company. | `f/deck`, `/investor/deck`, `/admin/investors/deck`, mig `0083`, `0851` | A | Y | A | N | N | A | A | A |
@@ -1168,7 +1168,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 24. Partners and referral
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Referral partners | Body shops, tow trucks, brokers refer customers; commission % or flat, sourced-by staff credit, partner flyer, portal link, partner pages | `f/referral`, `f/referral-agreement`, `/admin/referral-partners`, `app/admin/referral-partners/[id]/flyer`, `/partners/body-shops`, `/partners/tow-trucks`, mig `0164`, `2361`, `2424` | A | Y | A (resellers, agencies) | A (realtors, property managers) | A (print shops) | A (KOLs, launchpads) | A (influencers) | A (local agents) |
 | Partner widget and feed | Read-only feed `/partner-feed/<partner id>?key=...&format=json/csv` (CSV safe for spreadsheets) and plain-HTML widget `/partner-widget/<partner id>?key=...` (no script, light/dark, cards open the booking link in a new tab). Key is an HMAC of partner and key version with `LINK_SIGNING_KEY` (nothing secret stored); "New key" ends old addresses at once. The widget is the only page other sites may frame (`frame-ancestors https:` on that path; all else `frame-ancestors 'none'` and `X-Frame-Options: DENY`) | `web/src/app/partner-feed`, `partner-widget`, `feed-key.ts`, `widget.ts`, `csp.ts` ; earlier: `app/partner-widget/[partner]`, `app/partner-feed/[partner]`, `s/partner-feed.ts` | A | N | Y | A | A | N | Y | Y |
@@ -1193,7 +1193,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 **Build for Almash: every row** (one careers site per brand or one Almash careers hub; one academy with a shared core path plus brand paths).
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Careers site + applications | Roles, apply form, location rules (abroad vs in-person), screening questions per role, knockouts (spoken English, experience), firm rate confirmation Also: knock-out detail (mig `0219`): "Basic: I am more comfortable in writing" spoken English is a knock-out on every role (Field staff and Sales in person now ask it, just before the start date, with the same answers and points as the remote roles); "Under 1 year" on a role's years question is a knock-out (every remote role and Sales in person; Field staff keeps its own two-year driving minimum); a knocked-out candidate gets no booking link, the role's referral rule offers the next role with the reason or a polite decline; applications already received keep their status. | `/careers`, `/careers/[slug]/apply`, `f/careers`, `s/careers.ts`, mig `0173`, `0179`, `0180`, `0219`, `1067`, `docs/source/va_hiring_package.md` | G | Y (one hiring hub) | Y | Y | Y | Y | Y | Y |
 | Scoring and stages | Score against a rubric, stages, decisions, decision emails sent together, referred candidates | `/admin/hiring`, `sa/hiring.ts`, mig `0173`, `0226`, emails `applicant_*` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -1246,7 +1246,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 26. Staff productivity, help and guides
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | To do (tasks) | Auto tasks per person/team that close themselves when the condition is met; counts lines; Your teams; queue hygiene (no duplicates, overdue sorted) "Need you" counts lines, not records (same-kind work is one line via group.ts; a count line is one line whatever its count; computed in the database by `app.todo_need`; page shows the first 8, rest under "N more, less urgent"; the staff assistant reads the same number and lines). A staff queue's tasks no longer reach the Admin as prompts, staffed or not; "Your teams" shows one quiet line per team ("Customer service has 42 open, 3 overdue") with its count lines (sales: unfinished forms, chauffeur quotes; fleet: maintenance, listings, calendar links, Turo emails, insurance; finance: services to bill, tolls, commissions, deposits due back, failed payments), never in "need you". Unfinished-form follow-ups go to Sales' queue and close by themselves after 7 days (`capture_followup_days`); the person stays on Admin > Leads. Cause of the first "380 things need you": unfinished forms counted twice, every staff queue's tasks and per-record count lines. | `/admin/tasks`, `/staff/tasks/[id]`, mig `0020`, `0235`, `0320`, `0325` | G | Y (combined To do) | Y | Y | Y | Y | Y | Y |
 | Guided actions | Every recurring task prompted to the right person in a pre-filled pop-up on Today and on the record | `sa/guided.ts`, mig `0078`, `ch/10-21-guided-actions.md` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -1282,7 +1282,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 27. Native apps and devices
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Store app (Capacitor) | iOS/Android shell around the site, native camera and push bridge, store listings, build workflow Also (mig `0390`, `0391`): one app "CarmaCars" for every role (bundle and package id `ca.carmacars.app`, iOS + Android; Apple guideline 4.3 refuses near-identical wrapper apps); Capacitor 8 shell opens the site's `/app` so each site release reaches the app at once; pages of the company site and the payment provider's pages stay inside the app, other links open the browser; native value (guideline 4.2): push via Firebase Cloud Messaging (APNs on iPhone), native camera for licence/selfie/condition photos, Face ID / Touch ID / fingerprint unlock, universal links and app links, share sheet on car pages, haptics, black status bar and splash, offline screen with Try again (reloads itself when back online); assets generated by `scripts/gen-assets.mjs` (iOS icon without transparency, Android adaptive icon, 2732 px splash, alert icon in five densities, Play icon and feature graphic); native projects are NOT committed (each build makes them with `npx cap add` and `scripts/native-setup.mjs` / `ios-project.rb`: permission texts, push and universal-link entitlements, Firebase files, alert icon/colour/channel, signing from the environment, version; idempotent); builds by `apps.yml` run manually only (Android signed bundle + Internal testing when the Play key exists; iPhone archived with cloud signing and uploaded to TestFlight; a platform with missing secrets is skipped with a notice; never run yet); store listing drafts in `store/ios/en-CA`, `store/android/en-CA`, `docs/apps/store-listing.md` (privacy labels, data safety, age rating, screenshots plan, review notes); `scripts/check-app.mjs` on every push (config, offline screen, plugins, icon sizes, listing limits, no keys in the folder). Site inside the app: the shell adds `CarmaCarsApp/1 ios/android` to the user agent, a script sets `<html data-shell="app">` before first paint (`l/native/shell.ts`, `s/app-shell.ts`); hidden in the app: footer link lists and giant wordmark, "Continue with Google" and other provider buttons (the app signs in by email, phone or saved password so no Sign in with Apple is needed), the iPhone Add-to-Home-Screen steps; app layer (`f/app-shell/AppShell.tsx`): splash hidden after paint, deep links and tapped alerts open site pages only (`appPathOf`), tapping a photo field opens the camera and returns the photo to the same field (`l/native/camera.ts`), a bar when the connection drops, in-app banner for alerts with Open, plugins called through the shell's own bridge (`l/native/bridge.ts`); App lock on Profile (phones with biometrics): asked on open and after 5 minutes away, veiled in the app switcher, "Sign out instead", setting stays on the phone; Share on car pages in the app only; `/.well-known/apple-app-site-association` and `assetlinks.json` from repository variables `APP_APPLE_TEAM_ID` and `APP_ANDROID_CERT_SHA256` (404 until set). Push kinds: `push_subscriptions` rows are `web` (browser) or `fcm` (endpoint `fcm:<token>`, platform); `server_push_due(p_limit, p_kinds)` and `server_push_waiting(p_kinds)` claim only kinds the Worker can send (browsers with VAPID keys, the app with the Firebase service account); an alert not sent within 3 days is dropped as stale; FCM HTTP v1 sender (`l/push/fcm.ts`, service-account RS256 JWT via WebCrypto, one token an hour, high priority, grouped by notice, time-sensitive on iPhone when urgent): 404 / UNREGISTERED / SENDER_ID_MISMATCH delete the device, 400 counts as a refusal (three in a row end it), 401/429/5xx retry in 5 minutes; off until vault secret `deploy_fcm_service_account` becomes Worker secret `FCM_SERVICE_ACCOUNT` (without it no alerts card in the app and app devices never claimed; browser alerts unaffected); Android gets the "CarmaCars alerts" channel, devices listed as "CarmaCars app on iPhone/Android". Owner steps (docs/apps/publish.md): D-U-N-S number, store developer accounts as the company, Firebase project, Android upload key, GitHub secrets/variables and vault secret, first builds and tests on both phones, listings and reviews, demo account for reviewers. | `apps/carmacars/`, `wf/apps.yml`, `docs/apps/`, `l/native/`, mig `0390` | A | A (one staff app for all brands) | A | A (crew app) | A | N | A | A |
 | Field staff manifest | Separate installable field app | `app/staff/field/manifest.webmanifest`, `web/scripts/gen-field-icons.mjs` | A | N | A | Y | Y | N | A | A |
@@ -1290,7 +1290,7 @@ When porting, each of these uses the shared line plus the database-match tag abo
 
 ## 28. Testing and quality
 
-| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ejar | boook |
+| Process | What it does | Key files | Type | almash | zillions | cleanguys | adrunners | tokenrocket | ajar | boook |
 |---|---|---|---|---|---|---|---|---|---|---|
 | E2E (Playwright) | 141 specs at 375 and 1440 with axe, every portal and role | `web/tests/e2e/`, `web/playwright.config.ts` | G | Y | Y | Y | Y | Y | Y | Y |
 | Crawl as every role | Broken page and console error crawl per role | `web/tests/lint/{crawl,crawl-roles}.mjs` | G | Y | Y | Y | Y | Y | Y | Y |
@@ -1368,7 +1368,7 @@ Every email is one row of `emails/catalogue.json` (generated by `emails/build.mj
 | Staff: platform health | `staff_site_alert`, `staff_site_recovered`, `staff_job_failed`, `staff_usage_alert`, `staff_agreement_reminder`, `staff_team_group`, `staff_inactivity_warning` | Site check every 5 minutes; usage guard hourly; agreement reminder 3 days after sending; team-group link once academy and agreement are done; inactivity warning on day 7 |
 | Applicants (hiring) | `applicant_received`, `applicant_invited`, `applicant_declined`, `applicant_referred`, `applicant_ai_interview`, `applicant_ai_interview_sorry`, `applicant_new_times`, `applicant_booked`, `applicant_confirm`, `applicant_reminder`, `applicant_unconfirmed`, `applicant_cancelled`, `applicant_no_show`, `applicant_hired` | Confirm request 24 h before the call, reminder at 18:00 the evening before (text only where possible), unconfirmed call cancelled; hired/declined/no-show decisions sent together by an Admin |
 
-**Build for Almash:** one email system at the hub (outbox, catalogue, sender chain, desks); each brand keeps only the groups that fit its lifecycle (Zillions: order, supplier and payout groups; CleanGuys: quote, job and crew groups; AdRunners: advertiser, run and distributor groups; TokenRocket: enquiry, proposal and client-project groups; EJAR: lister, renter and trust groups; Boook: guest, owner and stay groups). The auth, staff-digest, platform-health, applicant and investor groups are generic.
+**Build for Almash:** one email system at the hub (outbox, catalogue, sender chain, desks); each brand keeps only the groups that fit its lifecycle (Zillions: order, supplier and payout groups; CleanGuys: quote, job and crew groups; AdRunners: advertiser, run and distributor groups; TokenRocket: enquiry, proposal and client-project groups; Ajar: lister, renter and trust groups; Boook: guest, owner and stay groups). The auth, staff-digest, platform-health, applicant and investor groups are generic.
 
 ## Gaps vs platform-catalog.md
 
