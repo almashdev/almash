@@ -8,7 +8,7 @@ Read this first in a new session. It says what exists, how to check it and what 
 |---|---|
 | `site/` | almash.ca: public pages, enquiry form, central careers pages, staff portal behind hub sign-in, internal API v1, the old relay routes, email outbox, minute tick |
 | `hub/` | hub.almash.ca: staff sign-in, portal, shared phone line, hiring with careers roles, texts for the businesses |
-| `packages/kit/` | @almash/kit 0.1.2 (compiled from source by both apps) |
+| `packages/kit/` | @almash/kit 0.1.3 (compiled from source by both apps) |
 | `infra/` | server tooling, `businesses.conf`, Caddy, deploy script |
 | `docs/releases/r1.md` | what R1 shipped, what is left, defaults used |
 | `docs/handoff/OWNER_STEPS.md` | every step that needs the owner |
@@ -40,6 +40,7 @@ hub:   npm run typecheck && npm run test:unit && HUB_TEST_PGURL=<superuser url> 
 - The site's server role has no table privileges. Every read and write is a function in schema `app`; the exact list is in `site/db/tests/02_security.sql`. Adding a function means adding it there.
 - `app.door_route` is the staff allow-list. A new staff page adds a `when` there in a new migration (copy the newest definition).
 - The schema marker (`site/src/lib/schema-marker.ts`, `hub/src/lib/schema-marker.ts`) must equal the newest migration; each migration ends by writing its own number.
+- Careers: PiggyBank's own roles come from its `/careers/feed.json` (site 0013, `app.careers_outside_role`), listed beside the hub's and linking to PiggyBank's apply page.
 - Careers: the hub owns roles and applicants. The site keeps only a copy of open roles (`app.careers_role`). Pay is typed in hub Hiring and is never in the repository.
 - A careers page is in the sitemap only when it passes the quality gate (`site/src/features/careers/roles.ts`, `gate`). Staff see the verdict and the reason at `/staff/careers`.
 - Emails: one theme (`site/src/emails/theme.ts`), templates in `templates.ts`. Nothing is sent from Almash in another brand's name.
