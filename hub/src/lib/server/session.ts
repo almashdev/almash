@@ -1,0 +1,56 @@
+import 'server-only';
+import { cache } from 'react';
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { call } from '../db/repo.ts';
+import { readSid, signSid, cookieOptions } from '../auth/cookie.ts';
+import { sha256hex } from '../crypto/enc.ts';
+import { env } from './env.ts';
+
+export interface Session { sid: string; staff_id: string; email: string; name: string; is_owner: boolean; aal: 'aal1' | 'aal2'; sfa: string | null; enrolled: boolean; expires_at: string }
+
+/** The request's hub session, or null. One database read per request (React cache). */
+export const getSession = cache(async (): Promise<Session | null> => {
+  const jar = await cookies();
+  let sid: string | null = null;
+  try { sid = readSid(env.cookieSecret(), jar.get(env.cookieName())?.value); } catch { return null; }
+  if (!sid) return null;
+  return (await call<Session | null>('session_get', sid)) ?? null;
+});
+
+/** A signed-in page: no session goes to sign-in, a session without the second factor finishes it first. */
+export async function requireStaff(next = '/today'): Promise<Session> {
+  const s = await getSession();
+  if (!s) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
+  if (s.aal !== 'aal2') redirect(`/sign-in/second-factor?next=${encodeURIComponent(next)}`);
+  return s;
+}
+
+export async function requireOwner(next = '/today'): Promise<Session> {
+  const s = await requireStaff(next);
+  if (!s.is_owner) redirect('/today');
+  return s;
+}
+
+export async function setSessionCookie(sid: string) {
+  (await cookies()).set(env.cookieName(), signSid(env.cookieSecret(), sid), { ...cookieOptions, secure: env.secureCookie() });
+}
+export async function clearSessionCookie() {
+  (await cookies()).set(env.cookieName(), '', { ...cookieOptions, secure: env.secureCookie(), maxAge: 0 });
+}
+
+/** A salted hash of the caller's address (10.4: keys never hold the address itself). Caddy sets x-forwarded-for. */
+export async function ipHash(): Promise<string> {
+  const h = await headers();
+  const ip = (h.get('x-forwarded-for') ?? '').split(',')[0]!.trim() || h.get('x-real-ip') || 'unknown';
+  return sha256hex(`${env.ipSalt()}:${ip}`).slice(0, 32);
+}
+export async function userAgent(): Promise<string> {
+  return ((await headers()).get('user-agent') ?? '').slice(0, 300);
+}
+
+/** The return path after sign-in: a path on the hub only. */
+export function safeNext(next: unknown, fallback = '/today'): string {
+  if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\') || next.length > 1024 || /[\r\n]/.test(next)) return fallback;
+  return next;
+}
