@@ -213,3 +213,18 @@ For every feature:
 ## Email branding (owner rule)
 
 Every email this business sends — transactional, marketing, staff, owner, supplier, hiring — is written and designed in **this business's own brand**: its name, logo, colours, fonts, tone of voice, sender name and address (on its own domain), signature and footer (legal line, address, unsubscribe). Never send as another Almash brand, never as CarmaCars, never unbranded. Build one brand theme for the email templates in R1 (copy CarmaCars' email layout and catalogue from `emails/` and `web/src/emails`, then re-skin) and use it for every email in every later release. Acceptance: every template renders with this brand's theme in the email preview test; no other brand's name or colours appear.
+
+## Existing code
+
+The current repo is not thrown away. `docs/handoff/almash/EXISTING.md` lists every page, route, form, table and integration it has today, its security problems and what to keep. The import comes first in R1; every BUILD_PLAN row carries a Status ("Exists: keep", "Exists: upgrade", "Copy from CarmaCars", "New"). Before replacing any existing feature, the replacement passes the same checks; nothing the old site does is dropped without a row saying so.
+
+## Apps (owner rule)
+
+Owner decision 2026-11-13: Almash ships real iOS and Android apps, not only a website. Release R2b of BUILD_PLAN.md builds them right after the web release that has accounts.
+
+- Copy CarmaCars' store app, do not write one: `apps/carmacars/` (Capacitor shell, asset and native-setup scripts, `check-app.mjs`, store listing drafts), `.github/workflows/apps.yml` (manual builds), `docs/apps/` (publish steps, store listing), `web/src/lib/native/` (bridge, shell, camera), `web/src/features/app-shell/`, `web/src/server/app-shell.ts`, `web/src/app/app/route.ts`, `web/src/lib/push/fcm.ts`, `api/app-links/`, migrations `0390_native_apps`, `0391_native_apps_guides`; inventory rows "Store app (Capacitor)", "Native app links", "Web push + native push", "Account deletion".
+- One app for every role: the hub staff app for every Almash brand (Admin, Sales, Service, Finance, Field) plus careers applicants; each business's own app also serves its staff. The shell opens the site's `/app`, so each web release reaches the app at once; a new store build is needed only when the shell itself changes.
+- In this brand only: app name, icon, splash, colours, alert channel name, store listing copy, screenshots and review notes in Almash's voice. No CarmaCars name, icon or colour anywhere in `apps/`.
+- Deep links (universal links and app links on almash.ca and hub.almash.ca), push through Firebase Cloud Messaging with the existing push topics and quiet hours, native camera for photo fields, account deletion and app lock.
+- Store accounts: Apple Developer and Google Play under Almash Corp (one team for every Almash business, one app record each), unless OPEN_QUESTIONS says otherwise. PiggyBank is separate and never uses these accounts. Owner clicks are in SETUP.md.
+

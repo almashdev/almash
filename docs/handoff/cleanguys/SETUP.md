@@ -23,6 +23,9 @@ browser on are marked (browser).
 7. **Google Business Profile.** Create or claim the CleanGuys profile as a service-area business (GTA cities from settings) and verify it (video or postcard). Then click Connect Google in Admin > Settings > Reviews (browser).
 8. **Hub sign-in.** Open the hub and approve your own CleanGuys Admin membership if asked; set the break-glass password and its second factor for CleanGuys (browser).
 9. **Legal.** Approve the privacy and terms wording once the lawyer has reviewed it (one Approve click in Admin > Settings > Terms).
+10. **Apple Developer account (browser, once for every Almash business).** Enrol Almash Corp in the Apple Developer Program as an organisation (needs the company's D-U-N-S number; request it free from Apple's D-U-N-S lookup if Almash Corp has none), pay the yearly fee, accept the agreements. Then add Claude's App Store Connect API key when asked (Users and Access > Integrations > Generate, role App Manager). Skip if another Almash business already did it. PiggyBank never uses this account.
+11. **Google Play Console (browser, once for every Almash business).** Create the Almash Corp organisation developer account (one-time fee, identity and D-U-N-S check), then invite the service account Claude gives you with the Release manager permission. Skip if already done.
+12. **CleanGuys app records (browser, 2 clicks).** Approve the App Store Connect app record and the Play Console app Claude creates for CleanGuys, and submit each for review when Claude says the listing is ready (R2b).
 
 ## Claude does
 
@@ -39,3 +42,4 @@ browser on are marked (browser).
 11. Uptime monitor entry for `https://<cleanguys domain>/api/health`, owner-steps annotation on every deploy listing anything still waiting on the owner.
 12. Maps: key restricted to the domain and the Places and Geocoding APIs, daily caps per SKU (inventory row "Google Maps daily caps").
 13. AI (from R5): Workers AI through the same Cloudflare account and token (scope added by API), budget per feature as settings.
+14. Apps (R2b): Firebase project for CleanGuys under the Almash Google account, Android and iOS apps registered, service account for push (`FCM_SERVICE_ACCOUNT` on the server), Android upload key generated and stored as a GitHub secret, App Store Connect API key and Play service account stored as GitHub secrets, repository variables `APP_APPLE_TEAM_ID` and `APP_ANDROID_CERT_SHA256` (they switch on the deep-link files), bundle and package id from the domain, app records, store listing text and screenshots, privacy labels and data safety answers, a reviewer demo account on `example.test`, first Internal testing and TestFlight builds.
