@@ -4,7 +4,7 @@ select test.suite('08 shared line');
 
 select test.mk_business('cleanx');
 select test.mk_business('zillx');
-select test.mk_business('ejarx');
+select test.mk_business('ajarx');
 select test.mk_staff('line_owner_lou', true);
 select test.mk_staff('cs_cara');
 select test.mk_staff('zil_only_zed');
@@ -43,7 +43,7 @@ reset role;
 do $$
 declare v uuid := (select id from hub.comms_event where ext_id = 'c2'); th uuid := (select thread_id from hub.comms_event where ext_id = 'c2'); p jsonb; n bigint;
 begin
-  -- the live lookup found the number in two businesses; ejarx did not answer
+  -- the live lookup found the number in two businesses; ajarx did not answer
   perform app.comms_match_save(test.id('staff:cs_cara'), th, array['cleanx','zillx'], '[{"business":"zillx","customer_id":"z9"},{"business":"cleanx","customer_id":"k4"}]');
   p := app.call_popup(test.id('staff:zil_only_zed'), v);
   perform test.eq('pop-up: the caller''s name and number', (p -> 'thread' ->> 'name') || ' ' || (p -> 'thread' ->> 'number'), 'Robin Caller +14165559999');
@@ -56,7 +56,7 @@ begin
   perform test.eq('a note can be untagged', (select business from hub.comms_note where id = n), null);
   perform app.comms_note_tag(test.id('staff:cs_cara'), n, 'cleanx');
   perform test.eq('one tap tags it', (select business from hub.comms_note where id = n), 'cleanx');
-  perform test.throws('a tag the person does not work is refused', format('select app.comms_note_tag(%L, %L, ''ejarx'')', test.id('staff:cs_cara'), n), 'do not work');
+  perform test.throws('a tag the person does not work is refused', format('select app.comms_note_tag(%L, %L, ''ajarx'')', test.id('staff:cs_cara'), n), 'do not work');
   perform test.eq('a note tagged with a business Zed does not work is hidden from him', jsonb_array_length(app.call_popup(test.id('staff:zil_only_zed'), v) -> 'notes'), 0);
   perform app.comms_note_add(test.id('staff:zil_only_zed'), th, null, 'zillx', 'Wants 50 hoodies by Friday');
   perform test.eq('notes across the businesses, newest first', (select string_agg(x ->> 'text', ' | ') from jsonb_array_elements(app.call_popup(test.id('staff:cs_cara'), v) -> 'notes') x),

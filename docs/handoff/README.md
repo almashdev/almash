@@ -11,7 +11,7 @@ Each Almash business is built in its own Claude Code project, fast, by copying c
 | `<slug>/OPEN_QUESTIONS.md` | At most 5 blocking decisions, each with a default so work never waits |
 | `SHARED_TODO.md` | What the kit, hub or infra still lacks that two or more businesses need, with the CarmaCars files to port |
 
-Businesses: `almash`, `zillions`, `cleanguys`, `adrunners` (handoff batch A), `tokenrocket`, `ejar`, `boook`, `piggybank` (batch B). PiggyBank is a standalone build outside the Almash platform.
+Businesses: `almash`, `zillions`, `cleanguys`, `adrunners` (handoff batch A), `tokenrocket`, `ajar`, `boook`, `piggybank` (batch B). PiggyBank is a standalone build outside the Almash platform.
 
 ## How the owner launches a project (about 5 minutes, once per business)
 
@@ -33,10 +33,10 @@ Until the `almashdev` organisation exists, projects cannot start; the handoff fi
 | 1 | `almash` | Hub phase 2 passed | Smallest site, no customers: proves the kit, the deploy path and the hub contract end to end (spec phase 3). |
 | 2 | `tokenrocket` | `almash` R1 live | Enquiry-only at R1 (no bookings, no deposits, no supply side): the lowest-risk real business; first to prove email through SES, leads, signals and the phone lookup with customers. Spec 12.1 puts it second. |
 | 3 | `adrunners` | `tokenrocket` R1 live | Batch A plan; spec 12.1 order. |
-| 4 | `boook` | Hub comms gateway (phase 4) live | Single-sided inventory that maps almost one to one onto the CarmaCars booking engine (request, offer, sign, pay, deposit, handover, owners, statements), so it reuses the most code with the fewest changes. Its R2 builds the shared payments holds and e-sign pieces that EJAR then reuses. |
+| 4 | `boook` | Hub comms gateway (phase 4) live | Single-sided inventory that maps almost one to one onto the CarmaCars booking engine (request, offer, sign, pay, deposit, handover, owners, statements), so it reuses the most code with the fewest changes. Its R2 builds the shared payments holds and e-sign pieces that Ajar then reuses. |
 | 5 | `cleanguys` | `boook` R1 live | Batch A plan; spec 12.1 order. |
-| 6 | `ejar` | `boook` R2 live | Two-sided marketplace: needs everything Boook proved plus Stripe Connect payouts, contact masking and trust and safety. Starting after Boook R2 means holds, e-sign, iCal and photo pipeline are already ported once. |
-| 7 | `zillions` | `ejar` R1 live | Largest (suppliers, white label, on-demand TLS); spec 12.1 cuts it over last. Batch A plan. |
+| 6 | `ajar` | `boook` R2 live | Two-sided marketplace: needs everything Boook proved plus Stripe Connect payouts, contact masking and trust and safety. Starting after Boook R2 means holds, e-sign, iCal and photo pipeline are already ported once. |
+| 7 | `zillions` | `ajar` R1 live | Largest (suppliers, white label, on-demand TLS); spec 12.1 cuts it over last. Batch A plan. |
 | 8 | `piggybank` | All Almash R1s live | Lowest priority and standalone: own server, accounts and sign-in, so nothing it needs comes from the hub. It copies the finished kit and infra, so starting last gets the most mature copies. |
 
 Projects 2 onward can overlap: a project starts when its "starts when" is met, not when the one before it is finished. Keep at most two projects in active release at once to respect the per-project helper and CI limits.
@@ -47,7 +47,7 @@ Projects 2 onward can overlap: a project starts when its "starts when" is met, n
 |---|---|---|
 | tokenrocket | Hub phase 2 (sign-in, SSO endpoints, JWKS), server slot `tokenrocket`, kit tag with `sso`, `internal`, `security`, `platform`, `email`, `track`, `alerts`, `seo`, `ui` and the SQL templates; SES account (phase 3) | Email template builder, settings/events/status-flow SQL, lead pipeline extras, cookie and unsubscribe pages |
 | boook | All of the above, plus hub comms gateway (phase 4: Quo webhooks, `comms/text`, caller lookup fan-out) and the hub `app.brand` row | Payments holds and pay links, e-sign and PDF, iCal sync job, places gazetteer, image pipeline |
-| ejar | All of the above, plus the Boook ports of payments holds, e-sign, iCal and image pipeline moved into the kit (or copied from the Boook repo) | Stripe Connect payouts, contact masking, ID read and review queue, risk panel |
+| ajar | All of the above, plus the Boook ports of payments holds, e-sign, iCal and image pipeline moved into the kit (or copied from the Boook repo) | Stripe Connect payouts, contact masking, ID read and review queue, risk panel |
 | piggybank | Nothing from the hub. A kit tag to vendor and the `infra/` folder to copy | Everything; it vendors and copies |
 
 Phone rule for every Almash business except PiggyBank: the hub owns the one shared Quo number; a business never holds a Quo key, answers `customers/lookup?phone=`, and sends texts through `POST hub/internal/v1/comms/text` (inventory section 10b).

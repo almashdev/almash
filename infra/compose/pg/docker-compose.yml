@@ -96,7 +96,7 @@ services:
       net-cleanguys: {}
       net-adrunners: {}
       net-tokenrocket: {}
-      net-ejar: {}
+      net-ajar: {}
       net-boook: {}
 
 volumes:
@@ -110,5 +110,5 @@ networks:
   net-cleanguys: {external: true}
   net-adrunners: {external: true}
   net-tokenrocket: {external: true}
-  net-ejar: {external: true}
+  net-ajar: {external: true}
   net-boook: {external: true}
