@@ -1,9 +1,0 @@
-[Unit]
-Description=Almash: weekly wal-g base backup (spec 5.1) (timer)
-
-[Timer]
-OnCalendar=Sun *-*-* 08:30:00 UTC
-Persistent=true
-
-[Install]
-WantedBy=timers.target

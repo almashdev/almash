@@ -18,7 +18,7 @@ export function verifyQuo(o: { secret: string | undefined; header: string | null
 export const signQuoForTest = (secret: string, rawBody: string, ts: number): string => `hmac;1;${ts};${createHmac('sha256', Buffer.from(secret, 'base64')).update(`${ts}.${rawBody}`).digest('base64')}`;
 
 export type PhoneEvent =
-  | { kind: 'call'; id: string; phase: 'ringing' | 'answered' | 'ended'; missed: boolean; direction: 'in' | 'out'; number: string; line: string; at: number; answeredAt: number | null; endedAt: number | null; menuDigit: string | null; userId: string | null }
+  | { kind: 'call'; id: string; phase: 'ringing' | 'answered' | 'ended'; missed: boolean; direction: 'in' | 'out'; number: string; line: string; at: number; answeredAt: number | null; endedAt: number | null; userId: string | null }
   | { kind: 'message'; id: string; direction: 'in' | 'out'; number: string; line: string; at: number; body: string };
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
@@ -39,7 +39,7 @@ export function parseQuo(raw: string): PhoneEvent | null {
     const status = s(o.status);
     const missed = type === 'call.completed' && ['missed', 'no-answer', 'voicemail', 'canceled'].includes(status);
     const phase = type === 'call.ringing' ? 'ringing' : type === 'call.completed' ? 'ended' : 'answered';
-    return { kind: 'call', id, phase, missed, direction, number, line, at: time(o.createdAt) ?? Date.now(), answeredAt: time(o.answeredAt), endedAt: time(o.completedAt), menuDigit: s(obj(o.ivr).digit) || null, userId: s(o.userId) || null };
+    return { kind: 'call', id, phase, missed, direction, number, line, at: time(o.createdAt) ?? Date.now(), answeredAt: time(o.answeredAt), endedAt: time(o.completedAt), userId: s(o.userId) || null };
   }
   if (type === 'message.received' || type === 'message.delivered') return { kind: 'message', id, direction: type === 'message.received' ? 'in' : 'out', number, line, at: time(o.createdAt) ?? Date.now(), body: s(o.text) || s(o.body) };
   return null;
