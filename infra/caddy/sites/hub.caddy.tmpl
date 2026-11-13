@@ -1,0 +1,12 @@
+# The hub (spec 6): hub.__DOMAIN__, installed as caddy/sites/hub.caddy by `almash deploy hub`.
+hub.__DOMAIN__ {
+	import almash_common
+	request_body {
+		max_size 5MB
+	}
+	import almash_app hub-web:3000
+	log {
+		output stdout
+		format console
+	}
+}
