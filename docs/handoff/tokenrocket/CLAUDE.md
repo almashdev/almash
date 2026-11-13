@@ -1,4 +1,4 @@
-# TokenRocket (the domain in the existing repo's site config (see OPEN_QUESTIONS 1 if none))
+# TokenRocket (tokenrocket.ca, OPEN_QUESTIONS 1)
 
 Web3 launch and growth services. A public marketing site that turns visitors into project enquiries, proposals the client accepts, signs and pays, and a client portal to follow the project. Customers are companies and project teams, worldwide.
 
@@ -163,3 +163,19 @@ Every email this business sends — transactional, marketing, staff, owner, supp
 ## Careers page (owner rule)
 
 This business's /careers page **syncs from the central hub**: it shows only this business's open roles (read from the hub's public role feed), in this business's branding, and every Apply button opens the central Almash application with the role pre-selected. Don't build applicant tables, interviews or a hiring pipeline here; all of it lives in the hub, and every role also appears on almash.ca/careers. Shared roles (Executive Assistant / Customer Service / Operations, Sales) are Almash's and are listed centrally.
+
+## Existing site (build on it)
+
+The current TokenRocket site is described file by file in `docs/handoff/EXISTING.md` (copied from the Almash repo with this pack). Build on it: its pages, URLs, copy, prices and look are imported first and kept; every BUILD_PLAN row says "Exists — keep", "Exists — upgrade (what)", "Copy from CarmaCars" or "New". Never drop an existing page, form, URL, price or piece of content without a BUILD_PLAN row that says why, and fix the security problems EXISTING.md lists before anything else.
+
+## Apps (owner rule)
+
+Owner decision 2026-11-13: TokenRocket gets real iOS and Android apps, not only a website.
+
+- Built by copying CarmaCars' store app: the Capacitor shell (`apps/carmacars/`), the native camera and push bridge (`web/src/lib/native/`, `web/src/features/app-shell/`, `web/src/server/app-shell.ts`, `l/push/fcm.ts`), the store listings (`apps/carmacars/store/`, `docs/apps/store-listing.md`), the build workflow (`.github/workflows/apps.yml`), the owner steps (`docs/apps/publish.md`) and mig `0390_native_apps` / `0391_native_apps_guides`. Inventory rows: Store app (Capacitor) (27), Native app links (6), Web push + native push (9), Account deletion (5).
+- One app for clients (Apple guideline 4.3 refuses near-identical wrapper apps). Folder `apps/tokenrocket/`, bundle and package id `ca.tokenrocket.app`, app name `TokenRocket`. The shell opens `https://tokenrocket.ca/app`, so each site release reaches the app at once.
+- TokenRocket's branding everywhere: icons, splash, colours, store listing copy in its voice, alert channel name. No CarmaCars or other brand marks.
+- Deep links and universal links for `tokenrocket.ca` pages; push notifications through Firebase Cloud Messaging (APNs on iPhone) for the moments listed in BUILD_PLAN R2a; native camera for photo fields.
+- Ships in BUILD_PLAN release R2a, right after R2 (the first release with customer accounts).
+- Store developer accounts: Almash Corp's Apple Developer Program and Google Play Console organisation accounts by default (OPEN_QUESTIONS). Keys, keystores and Firebase files never enter the repo: GitHub secrets and the server env only.
+- Every later release that changes a page the app shows is checked inside the app shell too (`data-shell="app"` e2e at 375).
