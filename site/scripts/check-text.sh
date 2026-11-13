@@ -14,7 +14,7 @@ while IFS= read -r -d '' f; do
   if out="$(LC_ALL=C grep -n -I -E -e "$SECRET" -- "$f")"; then echo "$f: secret? $out"; HITS=$((HITS + 1)); fi
   case "$f" in *.test.ts|*.test.tsx) if out="$(grep -n -E -e "$FOCUS" -- "$f")"; then echo "$f: focused or skipped test: $out"; HITS=$((HITS + 1)); fi ;; esac
   # test data uses example.test; the only real domains allowed in addresses are the brands' own sender domains
-  if out="$(grep -n -I -o -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}' -- "$f" | grep -v -E '@(example\.test|almash\.ca|fontsource)' | grep -v -E 'no-reply@|@kit/|@/|@types|@typescript|@next|@almash/' )"; then echo "$f: an address that is not example.test: $out"; HITS=$((HITS + 1)); fi
+  if out="$(grep -n -I -o -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}' -- "$f" | grep -v -i -E '@(example\.test|almash\.ca|fontsource)' | grep -v -E 'no-reply@|@kit/|@/|@types|@typescript|@next|@almash/' )"; then echo "$f: an address that is not example.test: $out"; HITS=$((HITS + 1)); fi
 done < <(git ls-files -z -- . ; git ls-files -z --others --exclude-standard -- .)
 [ "$HITS" -eq 0 ] || { echo "TEXT CHECK FAILED: $HITS file(s)"; exit 1; }
 echo "text check passed"

@@ -22,6 +22,7 @@ const KEY = { id: 'hub-to-almash-test', secret: 'test-secret-hub-to-almash-01234
 const HUB_KEY = { id: 'almash-to-hub-test', secret: 'test-secret-almash-to-hub-0123456789' };
 const OWNER = '00000000-0000-4000-8000-000000000001';
 
+const LONG_DASH = new RegExp(`[${String.fromCharCode(0x2014, 0x2013)}]`);
 const results: Array<{ name: string; ok: boolean; detail?: string }> = [];
 const check = (name: string, ok: boolean, detail?: string) => { results.push({ name, ok, detail: ok ? undefined : detail }); };
 
@@ -44,7 +45,7 @@ const hubServer = createServer(async (req, res) => {
   const send = (status: number, data: unknown) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
   const env = (data: unknown) => send(200, { data, next_cursor: null, as_of: new Date().toISOString() });
   if (req.url === '/.well-known/jwks.json') return send(200, hub.jwks);
-  if (req.url === '/api/careers/roles') return env({ roles: ROLES });
+  if (req.url === '/api/careers/feed') return env({ roles: ROLES });
   if (req.method === 'POST' && req.headers['x-almash-key'] !== HUB_KEY.id) return send(401, { error: { code: 'unauthorized', message: 'no' } });
   if (req.url === '/internal/v1/sso/exchange') return nextAssertion ? env({ assertion: await nextAssertion() }) : send(403, { error: { code: 'invalid_code', message: 'no' } });
   if (req.url === '/internal/v1/sso/check') return env({ active: true });
@@ -102,7 +103,7 @@ try {
   check('every script tag on the home page carries the nonce', [...homeHtml.matchAll(/<script(?![^>]*application\/ld\+json)[^>]*>/g)].every((m) => /nonce=/.test(m[0])), 'a script tag has no nonce');
   check('no x-powered-by header', !home.headers.get('x-powered-by'));
   check('exactly one h1 on the home page', (homeHtml.match(/<h1[\s>]/g) ?? []).length === 1);
-  check('the page has no long dash', !/[—–]/.test(homeHtml));
+  check('the page has no long dash', !LONG_DASH.test(homeHtml));
 
   // ---- the security fixes of the existing site
   check('the open proxy is gone (/api/proxy is 404)', (await get('/api/proxy?url=https://example.test')).status === 404);
@@ -129,6 +130,11 @@ try {
   check('its country pages answer 410 too', (await get('/careers/sales/canada')).status === 410);
   check('an unknown role answers 404', (await get('/careers/no-such-role')).status === 404);
   check('a country the role is not open in answers 404', (await get('/careers/operations-assistant/india')).status === 404);
+  const feed = await get('/api/careers/roles?business=cleanguys');
+  const feedBody = await feed.json() as { roles: Array<Record<string, string>>; updated_at: string };
+  check('the careers feed for business sites has exactly the agreed shape', feed.status === 200 && feedBody.roles.length === 1 && Object.keys(feedBody.roles[0]!).join(',') === 'id,title,business,type,location,summary,apply_url'
+    && feedBody.roles[0]!.apply_url === `${BASE}/careers/field-crew/apply` && !Number.isNaN(Date.parse(feedBody.updated_at)) && feed.headers.get('access-control-allow-origin') === '*', JSON.stringify(feedBody).slice(0, 300));
+  check('the feed without a business lists every open role', ((await (await get('/api/careers/roles')).json()) as { roles: unknown[] }).roles.length === 2);
   const rolePage = await (await get('/careers/operations-assistant')).text();
   check('the role page carries no pay line when the hub has none', !/>Pay</.test(rolePage));
   const place = await get('/careers/operations-assistant/philippines');
@@ -181,7 +187,7 @@ try {
   for (const p of ['/staff', '/staff/enquiries', `/staff/enquiries/${lead?.id}`, '/staff/visitors', '/staff/careers', '/staff/outbox', '/staff/health', '/staff/settings']) {
     const r = await get(p, { headers: { cookie: session } });
     const t = await r.text();
-    check(`staff page ${p.replace(String(lead?.id), ':id')} renders for an admin`, r.status === 200 && t.includes('Almash site') && !/[—–]/.test(t), `status ${r.status}`);
+    check(`staff page ${p.replace(String(lead?.id), ':id')} renders for an admin`, r.status === 200 && t.includes('Almash site') && !LONG_DASH.test(t), `status ${r.status}`);
   }
   // a non-admin is refused admin pages by the database
   const st = await get('/sso/start');

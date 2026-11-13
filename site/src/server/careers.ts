@@ -22,7 +22,7 @@ export const gateRules = cache(async (): Promise<GateRules> => {
 
 /** The tick's careers step: the hub's public feed replaces the copy. */
 export async function syncCareers(): Promise<number> {
-  const r = await hubGet<{ roles: unknown[] }>('/api/careers/roles');
+  const r = await hubGet<{ roles: unknown[] }>('/api/careers/feed');
   if (!r.ok || !Array.isArray(r.data?.roles)) { await call('careers_sync_failed', r.ok ? 'bad feed' : r.code); throw new Error('careers feed'); }
   const n = await call<number>('careers_apply_feed', r.data.roles as never);
   forgetGone();
