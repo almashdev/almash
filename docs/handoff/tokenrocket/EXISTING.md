@@ -74,7 +74,3 @@ Resend, Vercel Analytics, Vercel Speed Insights, a Telegram link (an Almash Tele
 | Results stats | Keep as settings with proof; hidden without proof. |
 | Telegram link | Keep; the handle comes from settings. |
 | Vercel analytics, unused shadcn files and hooks, v0 README | Remove. |
-
-## Hosting cutover (owner rule 2026-11-13)
-
-The site runs on Vercel today. No Vercel in the target: the cutover is "move from Vercel to the Cloudflare Worker (OpenNext, as CarmaCars), then delete the Vercel project". Remove every `@vercel/*` package and `vercel.json` while importing the code. Vercel Analytics and Speed Insights are replaced by the first-party beacon; the domain's DNS moves to Cloudflare if it is not there yet, because the Worker's custom domains need it.

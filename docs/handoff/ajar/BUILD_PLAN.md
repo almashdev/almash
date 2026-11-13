@@ -23,7 +23,7 @@ Five releases. R1 is a deployable MVP: listers list items, renters send rent req
 
 ## Before R1: existing repo check (first hour of the first session)
 
-No existing Ajar repo was provided (`EXISTING.md`): Ajar is built new from CarmaCars and the kit. Start at `0001_platform.sql`. If an old Ajar site or data turns up, list it in `docs/KNOWLEDGE_BASE.md`, keep its URLs (301 any that move) and move its data by the hub spec section 12 cutovers before R1 ships (an old Vercel deployment moves to the Cloudflare Worker, then the Vercel project is deleted).
+No existing Ajar repo was provided (`EXISTING.md`): Ajar is built new from CarmaCars and the kit. Start at `0001_platform.sql`. If an old Ajar site or data turns up, list it in `docs/KNOWLEDGE_BASE.md`, keep its URLs (301 any that move) and move its data by the hub spec section 12 cutovers before R1 ships.
 
 ## R1: listings and rent requests (XL)
 
@@ -178,20 +178,20 @@ Rows covered: 1014. R1 324, R2 199, R3 172, R4 137, R5 92, Hub 69, Infra 13, Ski
 | Inventory row (section) | Mark | CarmaCars files to open | What to build or change here |
 |---|---|---|---|
 | One Next.js app for site + every portal (1) | Y | `web/src/app`, `web/README.md`, `docs/architecture.md` | One app, route groups `(site)`, `admin`, `staff`, `account`; keep the existing brand repo's pages and move them into the groups |
-| Website as a Cloudflare Worker (OpenNext) (1) | Y | `web/open-next.config.ts`, `web/wrangler.jsonc`, `web/custom-worker.ts`, `l/platform/{runtime,cron-plan}.ts`, `docs/hosting/` | OpenNext Worker `ajar-prod` per `wrangler.jsonc`; the minute tick is the Worker cron trigger |
-| Deploy pipeline (Cloudflare Worker) (1) | Y | `wf/ci.yml` deploy job, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,email-binding.sh,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Modelled on CarmaCars `ci.yml` deploy job + `scripts/deploy/cloudflare.sh`; secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` only; drop Edge Function and VAPID push steps until used |
+| Website as Node server in Docker behind Caddy (1) | Y | `infra/vps/web/{Dockerfile,site.caddy,docker-compose.yml}`, `web/scripts/vps-server.mjs`, `l/platform/{runtime,node-edge,cron-plan}.ts`, `docs/hosting/off-cloudflare.md` | `output: standalone`, `infra/docker/app.Dockerfile`, `infra/caddy/sites/biz.caddy.tmpl`; minute tick from `kit/platform` |
+| Deploy pipeline (VPS) (1) | Y | `wf/deploy-vps.yml`, `scripts/deploy/{vps.sh,web-vps.sh,web-vps-remote.sh,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Kit `ci/ci.yml` deploy job + `infra/ci/deploy-app.sh`; drop Edge Function and VAPID push steps until used |
 | Owner-steps annotation (1) | Y | mig `0321_owner_steps`, `scripts/deploy/owner-steps.sh` | Port `owner-steps.sh` and the `owner_steps` table; lists SETUP.md steps still open |
-| Worker smoke and bundle budget (1) | Y | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Worker smoke in workerd plus the Worker size budget, as CarmaCars `ci.yml` |
+| Worker/Node smoke and bundle budget (1) | Y | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Node smoke only (kit ci.yml step 7) |
 | Cloudflare free tier in front (1) | Y | `infra/cloudflare/email-forwarder/`, `i/turnstile`, `f/forms/Turnstile.tsx` | Proxied DNS, Turnstile widget; email forwarder Worker in a later release (inbound email row) |
 | Integration adapters with fakes (1) | Y | `i/README.md` and 17 adapters | Copy the `i/README.md` rule: interface, real, fake by dynamic import |
-| Edge page cache + last-good copy (1) | Y | `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | Copy as is: Worker edge copy (`custom-worker.ts`) with the OpenNext KV and R2 page cache |
+| Edge page cache + last-good copy (1) | Y | `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | `kit/platform` `LastGood` + disk cache on Node only |
 | Public read cache in the database (1) | Y | mig `0533_public_read_cache`, `0534_public_read_cache_safeupdate` | Port `0533`/`0534` as one migration; drop on settings change |
 | Fleet signature + public rebuild (1) | A (listings) | `l/edge/fleet-sig.ts`, `api/jobs/public-rebuild` | Listings signature rebuilds category and city pages when a listing changes |
 | Minute/5-minute cron plan + jobs-due gate (1) | Y | `l/platform/cron-plan.ts`, `l/edge/cron-gate.ts`, mig `0076_cpu_and_storage` | `kit/platform` `tick` and `due`; port `cron-plan.ts` job list idea |
 | Token-gated job endpoints (1) | Y | `api/jobs/*`, `s/job-auth.ts` | One `/api/tick` with shared secret calls jobs in-process; keep `s/job-auth.ts` for any manual job route |
 | Edge Functions for outside calls (1) | A (+ lister payouts, iCal) | `supabase/functions/*` | No Edge runtime (spec D2): `send-outbox` becomes `kit/email` outbox in the minute tick |
 | Setup and env documentation (1) | Y | `docs/setup.md`, `docs/decisions/`, `infra/vps/web/web.env.example` | `docs/setup.md` + `.env.example` from SETUP.md |
-| GeoIP and visitor place (1) | Y | `l/platform/node-edge.ts` | Visitor location from `request.cf` in the Worker, as CarmaCars |
+| GeoIP and visitor place (1) | Y | `l/platform/node-edge.ts` | Cloudflare visitor location headers (spec 9 Cloudflare row) |
 | CI pipeline (2) | Y | `wf/ci.yml`, `.github/ci-run.sh`, `scripts/test-merge.sh`, `docs/ci-minutes.md` | Copy kit `src/ci/ci.yml` and `seo-check.yml`; one combined run per release |
 | CI minutes budget (2) | Y | `docs/ci-minutes.md` | Copy `docs/ci-minutes.md` rules |
 | Migration guard (2) | Y | `scripts/check-migrations.mjs`, `docs/engineering-rules.md` | `npx almash-check-migrations` (kit), folder `db/migrations` |
@@ -710,7 +710,7 @@ Rows covered: 1014. R1 324, R2 199, R3 172, R4 137, R5 92, Hub 69, Infra 13, Ski
 
 | Inventory row (section) | Mark | CarmaCars files to open | What to build or change here |
 |---|---|---|---|
-| Usage-based degrade to saved copy (1) | Y | mig `1860_r35g3_seo_loop`, `l/edge/page-cache.ts` | Worker and Cloudflare usage counters, as CarmaCars (`cf-analytics`) |
+| Usage-based degrade to saved copy (1) | Y | mig `1860_r35g3_seo_loop`, `l/edge/page-cache.ts` | Server-side counters only (no Cloudflare usage API) |
 | Usage guard (3) | Y | mig `0080_usage_guard_assistant`, `0221_usage_alert_texts`, `0320_owner_todo_usage_noise`, `0323_usage_alerts_in_app`, `f/usage`, `wf/usage.yml`, `web/scripts/cf-usage.mjs`, `api/jobs/usage`, `/admin/settings/usage` | Ledger for AI, email, maps; arrives with AI features |
 | Google Maps daily caps (3) | Y | mig `0113_maps_daily_cap`, `i/maps/{budget,address-book}.ts` | Only if Google Places is used for address autofill |
 | Account merge (4) | Y | mig `0955_r35y_account_merge`, email `renter_accounts_merged` | Port `0955` and email `renter_accounts_merged` |
@@ -1218,14 +1218,14 @@ Rows covered: 1014. R1 324, R2 199, R3 172, R4 137, R5 92, Hub 69, Infra 13, Ski
 
 | Inventory row (section) | Mark | CarmaCars files to open | What to build or change here |
 |---|---|---|---|
-| Cloudflare Worker target (OpenNext) (1) | Y | `web/custom-worker.ts`, `web/wrangler.jsonc`, `web/open-next.config.ts`, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,open-next/}` | Spec D1: OpenNext on Cloudflare Workers (owner rule 2026-11-13) |
-| Dual hosting switch (1) | Y | `l/platform/runtime.ts`, `docs/hosting/off-cloudflare.md` | Copy as is so the documented VPS fallback stays possible; production is the Worker |
-| Worker rollback, tail and logs (1) | Y | `wf/worker-rollback.yml`, `worker-tail.yml`, `cf-logs.yml`, `web/scripts/{cf-errors,cf-traffic,cf-analytics}.mjs` | Copy `worker-rollback.yml`: rollback to the previous Worker version |
+| Cloudflare Worker target (OpenNext) (1) | Y | `web/custom-worker.ts`, `web/wrangler.jsonc`, `web/open-next.config.ts`, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,open-next/}` | Spec D1: Node standalone in Docker only |
+| Dual hosting switch (1) | Y | `l/platform/runtime.ts`, `docs/hosting/off-cloudflare.md` | Spec D1: one hosting target, no `HOSTING_TARGET` |
+| Worker rollback, tail and logs (1) | Y | `wf/worker-rollback.yml`, `worker-tail.yml`, `cf-logs.yml`, `web/scripts/{cf-errors,cf-traffic,cf-analytics}.mjs` | Rollback is `ci.yml` workflow_dispatch `rollback` (previous image) |
 | Owner's own trip (16) | Y | mig `1301` | n/a: a lister blocks dates instead |
 | GPS tracker dashboard (20) | A | `f/tracking`, `f/tracker-product`, `s/tracker.ts`, `api/tracker/ingest`, `/admin/vehicles/tracking`, `web/scripts/tracker-sim.mjs`, mig `0400`, `0239` | Not built: no trackers on listed items |
-| Edge copy of public pages (rules) (1) | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Worker feature: kept (owner rule 2026-11-13) |
-| Worker size guard (1) | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Worker feature: kept (owner rule 2026-11-13) |
-| Kept assets across deploys (1) | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Worker feature: kept (owner rule 2026-11-13) |
+| Edge copy of public pages (rules) (1) | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
+| Worker size guard (1) | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
+| Kept assets across deploys (1) | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature |
 
 ## SEO pages (programmatic)
 

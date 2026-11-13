@@ -26,7 +26,7 @@ The existing repo is already read: `docs/handoff/EXISTING.md` (this pack) lists 
 
 ## R1 first steps (in this order)
 
-1. **Import the existing repo into the new structure.** Move `app/`, `components/sections/*`, `components/{navigation,footer,blog-nav}.tsx`, the brand tokens in `app/globals.css`, the fonts and the favicons into `src/app` and `src/features/home` unchanged, so the live site looks and reads the same on the new stack. Drop the unused `styles/globals.css`, the v0 placeholder images, the unused shadcn components and deps, `ignoreBuildErrors`, `images.unoptimized` and Vercel Analytics. Add the OpenNext Worker config (`web/open-next.config.ts`, `web/wrangler.jsonc`, as CarmaCars). Deploy this first: same pages, same copy, now on the Cloudflare Worker (hub spec cutover A: move from Vercel to the Worker, then delete the Vercel project).
+1. **Import the existing repo into the new structure.** Move `app/`, `components/sections/*`, `components/{navigation,footer,blog-nav}.tsx`, the brand tokens in `app/globals.css`, the fonts and the favicons into `src/app` and `src/features/home` unchanged, so the live site looks and reads the same on the new stack. Drop the unused `styles/globals.css`, the v0 placeholder images, the unused shadcn components and deps, `ignoreBuildErrors`, `images.unoptimized` and Vercel Analytics. Add `output: 'standalone'`. Deploy this first: same pages, same copy, now on the Almash server (hub spec cutover A).
 2. **Seed the price table** from the estimator's maps: 70 models in 6 device types (Apple, Samsung, Google Pixel, other Android), base prices, and the condition, storage and carrier multipliers as pricing rules, so the estimator gives the same numbers on day one, then reads only the table.
 3. **Layer the hub and the kit:** platform migrations, door, SSO, internal API, signals, alerts, telephony, SEO, outbox. Then re-wire each existing form (lead, business, contact) from `almash.ca/api/contact` to local capture and leads with Turnstile and consent, and carry the estimator result into the sell request.
 4. Then the rest of R1 below.
@@ -54,7 +54,7 @@ The existing repo is already read: `docs/handoff/EXISTING.md` (this pack) lists 
 - **Branded email theme** (CLAUDE.md, "Email branding"): every email in this business's own brand from the first send.
 
 Features (inventory rows):
-- Platform: One Next.js app (1), Website as a Cloudflare Worker (OpenNext) (1), Deploy pipeline (1), CI pipeline (2), Migration guard (2), Schema marker (2), Post-deploy live verification (2), Foundation schema (4), The door (4), Audit every change (4), Events core (4), RLS on every table (5), Function grants fixed in a test (5), Nonce CSP + security headers (5), Rate limits (5), Turnstile on forms (5), Bot shield (5), Client error capture (3), In-database site health (3).
+- Platform: One Next.js app (1), Website as Node server in Docker behind Caddy (1), Deploy pipeline (1), CI pipeline (2), Migration guard (2), Schema marker (2), Post-deploy live verification (2), Foundation schema (4), The door (4), Audit every change (4), Events core (4), RLS on every table (5), Function grants fixed in a test (5), Nonce CSP + security headers (5), Rate limits (5), Turnstile on forms (5), Bot shield (5), Client error capture (3), In-database site health (3).
 - Price table and estimator: new `device_models` and `device_prices` (model, storage, condition, price, set on, active) with an Admin screen, CSV import and a weekly review to-do; the estimator (Earnings calculator row, 14) reads it for device > model > storage > condition and shows a real quote with its validity, saved against the visitor and carried into the sell request.
 - Hub: Role matrix (7), One staff portal (7), Admin portal (7) with Today, Leads, Quotes, Price table, Settings; hub SSO and the internal API v1 with `orders.kind = sale`.
 - Public site: Public pages set (14), Site facts (14), Catalogue listing (14) as devices we buy, Item page (14) as model page, My request page (14), Request to book (16) as the sell request form (device, condition answers, contact, optional photos), the business and bulk enquiry form, "How did you hear about us?" (15), Cookie notice (5), Legal texts managed in DB (5), Consents (5), CASL implied consent + one-click unsubscribe (5).
@@ -149,10 +149,10 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 | Inventory row (section) | Mark | CarmaCars files to open | What to build or change here | Status |
 |---|---|---|---|---|
 | One Next.js app for site + every portal (1) | Y | `web/src/app`, `web/README.md`, `docs/architecture.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Website as a Cloudflare Worker (OpenNext) (1) | Y | `web/open-next.config.ts`, `web/wrangler.jsonc`, `web/custom-worker.ts`, `l/platform/{runtime,cron-plan}.ts`, `docs/hosting/` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Deploy pipeline (Cloudflare Worker) (1) | Y | `wf/ci.yml` deploy job, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,email-binding.sh,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| Website as Node server in Docker behind Caddy (1) | Y | `infra/vps/web/{Dockerfile,site.caddy,docker-compose.yml}`, `web/scripts/vps-server.mjs`, `l/platform/{runtime,node-edge,cron-plan}.ts`, `docs/hosting/off-cloudflare.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| Deploy pipeline (VPS) (1) | Y | `wf/deploy-vps.yml`, `scripts/deploy/{vps.sh,web-vps.sh,web-vps-remote.sh,supabase.sh,sb.sh,email-templates-sql.mjs,auth-templates.mjs,vapid.sh,quo.mjs,fee-audit.sh,owner-steps.sh,lib.sh}` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Owner-steps annotation (1) | Y | mig `0321_owner_steps`, `scripts/deploy/owner-steps.sh` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
-| Worker smoke and bundle budget (1) | Y | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
+| Worker/Node smoke and bundle budget (1) | Y | `web/scripts/{worker-smoke,node-smoke,worker-size}.mjs`, `ch/10-22-worker-size.md` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Cloudflare free tier in front (1) | Y | `infra/cloudflare/email-forwarder/`, `i/turnstile`, `f/forms/Turnstile.tsx` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Integration adapters with fakes (1) | Y | `i/README.md` and 17 adapters | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
 | Edge page cache + last-good copy (1) | Y | `l/edge/{global-store,page-cache}.ts`, `web/custom-worker.ts`, mig `0670` ; earlier: `l/edge/{page-cache,global-store,warm,tag-cache-gen}.ts` | Take as is; rename CarmaCars nouns. | Copy from CarmaCars |
@@ -1064,13 +1064,13 @@ Rows covered: 1132. R1 296, R2 303, R3 135, R4 73, Hub 68, Infra 11, Skip 246. S
 
 | Inventory row (section) | Mark | CarmaCars files to open | What to build or change here | Status |
 |---|---|---|---|---|
-| Cloudflare Worker target (OpenNext) (1) | Y | `web/custom-worker.ts`, `web/wrangler.jsonc`, `web/open-next.config.ts`, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,open-next/}` | Spec D1: OpenNext on Cloudflare Workers (owner rule 2026-11-13) | Copy from CarmaCars |
-| Dual hosting switch (1) | Y | `l/platform/runtime.ts`, `docs/hosting/off-cloudflare.md` | Copy as is so the documented VPS fallback stays possible; production is the Worker | Copy from CarmaCars |
-| Worker rollback, tail and logs (1) | Y | `wf/worker-rollback.yml`, `worker-tail.yml`, `cf-logs.yml`, `web/scripts/{cf-errors,cf-traffic,cf-analytics}.mjs` | Copy `worker-rollback.yml`: rollback to the previous Worker version | Copy from CarmaCars |
+| Cloudflare Worker target (OpenNext) (1) | Y | `web/custom-worker.ts`, `web/wrangler.jsonc`, `web/open-next.config.ts`, `scripts/deploy/{cloudflare.sh,wrangler-config.mjs,keep-assets.mjs,open-next/}` | Spec D1: Node standalone in Docker only | Not built |
+| Dual hosting switch (1) | Y | `l/platform/runtime.ts`, `docs/hosting/off-cloudflare.md` | Spec D1: one hosting target, no `HOSTING_TARGET` | Not built |
+| Worker rollback, tail and logs (1) | Y | `wf/worker-rollback.yml`, `worker-tail.yml`, `cf-logs.yml`, `web/scripts/{cf-errors,cf-traffic,cf-analytics}.mjs` | Rollback is `ci.yml` workflow_dispatch `rollback` (previous image) | Not built |
 | Hardware telemetry relay (1) | N | `infra/vps/tracker-relay/`, `i/tracker/gt06.ts`, `docs/tracker-ingest.md` | car-only | Not built |
-| Edge copy of public pages (rules) (1) | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Worker feature: kept (owner rule 2026-11-13) | Copy from CarmaCars |
-| Worker size guard (1) | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Worker feature: kept (owner rule 2026-11-13) | Copy from CarmaCars |
-| Kept assets across deploys (1) | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Worker feature: kept (owner rule 2026-11-13) | Copy from CarmaCars |
+| Edge copy of public pages (rules) (1) | Y | mig `0076` (`public.server_jobs_due()`), `web/src/lib/edge/*`, `wrangler.jsonc` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature | Not built |
+| Worker size guard (1) | Y | `web/scripts/worker-size.mjs`, `.github/workflows/ci.yml` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature | Not built |
+| Kept assets across deploys (1) | Y | `scripts/deploy/keep-assets.mjs`, `l/chunk-guard.ts`, `tests/e2e/calendar-widths.spec.ts` | Spec D1: Node standalone in Docker only; Cloudflare Worker feature | Not built |
 | Owner fee privacy (5) | N | mig `1830_r35g_owner_fee_privacy`, `0156_owner_hide_revenue` | not needed for BuyBack | Not built |
 | Channel API for distribution partners (6) | N | `api/channel/v1/[...path]`, `f/channel`, `docs/channel-api.md`, mig `2304_r37_channel_api` | not needed for BuyBack | Not built |
 | Investor portal (7) | N | `web/src/app/investor/*`, `f/investor`, mig `0031_staff_investor_portals`, `0150_owner_investor_portal_design` | not needed for BuyBack | Not built |

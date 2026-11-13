@@ -90,7 +90,3 @@ Resend (unused), Vercel Analytics, Vercel Speed Insights, the Almash hub contact
 | Landing-page add-on | Keep as a sellable add-on on the slot booking. |
 | Dead Resend routes, MDX example, shadcn starter, unused hooks and PNGs, Vercel analytics | Remove; replaced by the outbox, Guides, kit UI, first-party beacon. |
 | `ignoreBuildErrors`, `unoptimized` images | Turn type errors on; keep the image optimizer closed (inventory row "Image optimizer path closed"). |
-
-## Hosting cutover (owner rule 2026-11-13)
-
-The site runs on Vercel today. No Vercel in the target: the cutover is "move from Vercel to the Cloudflare Worker (OpenNext, as CarmaCars), then delete the Vercel project". Remove every `@vercel/*` package and `vercel.json` while importing the code. Vercel Analytics and Speed Insights are replaced by the first-party beacon; the domain's DNS moves to Cloudflare if it is not there yet, because the Worker's custom domains need it.
