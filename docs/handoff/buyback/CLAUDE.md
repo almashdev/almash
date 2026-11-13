@@ -1,6 +1,6 @@
 # BuyBack Program (buybackprogram.ca)
 
-Used Apple device buyback. People (and businesses with fleets of devices) get an instant price estimate, turn it into a real offer, send or drop off the device, have it inspected, and get paid. The existing site (a Next.js app built with v0, repo `almashdev/buybackprogram.ca`) has the pages; this build upgrades it onto the Almash platform.
+Used phone, tablet and laptop buyback (iPhone, iPad, MacBook, Samsung, Google Pixel and other Android, as the existing estimator already prices). People (and businesses with fleets of devices) get an instant price estimate, turn it into a real offer, send or drop off the device, have it inspected, and get paid. The existing site (a Next.js app built with v0, repo `almashdev/buybackprogram.ca`) has the pages; this build upgrades it onto the Almash platform.
 
 This file is read at the start of every Claude Code session in this repo. Follow it as written. Output is final, not a brainstorm: no filler, no re-explaining basics. If something here or in the code is wrong, say so, fix it and carry on.
 
@@ -101,7 +101,16 @@ Do not put plans, numbers or details of other Almash businesses in this repo's d
 
 ## Check the existing repo first
 
-Before building anything, read `almashdev/buybackprogram.ca` as it stands: every page (hero, instant price estimator, how it works, lead and quote form, business and bulk sales, why us, reviews, FAQ, CTA, contact), every form and where it posts, every table, every integration and every environment variable. Write the result in `docs/knowledge-base.md`, mark each R1 row of the build plan "exists, upgrade", "exists, replace with port" or "new", keep existing public URLs (301 any that move), and keep the device list and prices the estimator already uses as the seed of the price table (check them with the owner only if they look wrong). Reviews already on the site count only if they are real and can be traced to a source; otherwise they are removed from structured data and shown as sample text or not at all.
+The existing repo has already been read: `docs/handoff/EXISTING.md` in this pack lists every route, form, data source, content asset and problem, and the BUILD_PLAN Status column marks what exists. Still confirm the repo has not changed since that read: every page (hero, instant price estimator, how it works, lead and quote form, business and bulk sales, why us, reviews, FAQ, CTA, contact), every form and where it posts, every table, every integration and every environment variable. Write the result in `docs/knowledge-base.md`, mark each R1 row of the build plan "exists, upgrade", "exists, replace with port" or "new", keep existing public URLs (301 any that move), and keep the device list and prices the estimator already uses as the seed of the price table (check them with the owner only if they look wrong). Reviews already on the site count only if they are real and can be traced to a source; otherwise they are removed from structured data and shown as sample text or not at all.
+
+## Apps (owner rule)
+
+Owner decision 2026-11-13: every Almash business ships real iOS and Android apps. BuyBack's apps are built by copying the CarmaCars store app (Capacitor shell, inventory row "Store app (Capacitor)": `apps/carmacars/`, `wf/apps.yml`, `docs/apps/`, `web/src/lib/native/`, mig `0390`), never written from scratch, and ship in release R2A, right after R2 gives sellers accounts.
+
+- One app for every role: sellers by default, an Intake mode for Intake staff. The shell opens the site's `/app`, so every web release reaches the app with no store update.
+- BuyBack branding throughout (name, icon, splash, colours), bundle and package id `ca.buybackprogram.app`, universal links and app links for `buybackprogram.ca`, push notifications for every time-sensitive seller notice (offer ready, offer expiring, label ready, device received, final offer, payout sent), native camera for device and ID photos, biometric unlock.
+- Store listing copy, keywords and screenshots written for BuyBack. Apple guideline 4.3: each Almash app must carry real native value, as they publish from one developer account.
+- Developer accounts: Almash Corp's Apple Developer Program and Google Play Console (default, OPEN_QUESTIONS 6). Keys and signing files go to GitHub secrets, never the repo. Owner steps are in SETUP.md.
 
 ## Stack
 
