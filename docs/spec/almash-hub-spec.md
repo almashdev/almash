@@ -1136,7 +1136,7 @@ Writes `docs/migration/inventory.md` and one `docs/migration/<slug>.md` with, pe
 Done when: every table, function, bucket and job in the old project is assigned to exactly one business, to
 "copied to several", or to "retired", with no row left "unknown".
 
-### 12.3 Cutover A, per business: the app moves from Vercel to the server (database unchanged)
+### 12.3 Cutover A, per business: the app moves from Vercel to the server (database unchanged), then the Vercel project is deleted
 
 1. In the repository: add the standalone build, the Node entry, `infra/Dockerfile`, `infra/site.caddy`, the
    health route and schema marker. Replace each Vercel-only feature found in the inventory (Vercel Cron becomes the
