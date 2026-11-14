@@ -1,6 +1,6 @@
 # Guides, academy and investor deck: how a business adds content
 
-Kit 0.1.5, module `@almash/kit/learn`. Every business repository has the same three things wired in:
+Kit 0.1.6, module `@almash/kit/learn`. Every business repository has the same three things wired in:
 
 - **User guides**, one per portal (staff, admin, a customer portal...), written in Markdown, shown on the staff portal's **Guide** page.
 - **The academy**: training paths per staff role, each path a list of sections; a section has lessons and a quiz of at least 5 questions. A quiz passes at 80% by default. Passing a section opens the next one. Staff see it on the **Academy** page; an Admin changes the pass mark, turns the gate on or off, edits lessons and questions and sees everyone's progress on **Academy setup**.
@@ -74,7 +74,7 @@ The body uses the kit's guide Markdown:
 
 Nothing the author types becomes raw HTML: everything is escaped.
 
-**The upkeep check.** Every bold label in a guide must be on a screen: `learn:check` reads every string and JSX text in the folders under `ui` in `learn.config.json` (and the kit's own guide and academy screens) and fails on a bold label it cannot find, naming the file and section. Fix the guide to use the label the screen shows. Bold words that are emphasis (never, only, first, a number, a price) are skipped; anything else that is not a label (a keyboard key) goes in `ignoreLabels` in `learn.config.json`.
+**The upkeep check.** Every bold label in a guide must be on a screen: `learn:check` reads every string, JSX attribute value (`label="Snooze a day"`) and JSX text in the folders under `ui` in `learn.config.json` (and the kit's own guide and academy screens) and fails on a bold label it cannot find, naming the file and section. Fix the guide to use the label the screen shows. Bold words that are emphasis (never, only, first, a number, a price) are skipped; anything else that is not a label (a keyboard key) goes in `ignoreLabels` in `learn.config.json`.
 
 ## Academy
 
