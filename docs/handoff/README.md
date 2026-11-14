@@ -99,4 +99,4 @@ Every Almash business ships real iOS and Android apps, not only a website. Each 
 
 ## Central careers
 
-almash.ca/careers lists every role across the businesses; each business's /careers syncs from the hub (its own roles, its branding, central application). Almash hires the shared Executive Assistant / Customer Service / Operations role (US$500/month, full time) and Sales (commission only). PiggyBank stays separate.
+almash.ca/careers lists every role across the businesses; each business's /careers syncs from the hub (its own roles, its branding, central application). Almash hires the shared Executive Assistant / Customer Service / Operations role (full time; pay is typed in hub Hiring, never in the repository) and Sales (commission only). PiggyBank stays separate.

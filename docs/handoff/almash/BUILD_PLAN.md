@@ -1431,7 +1431,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 - **Roles Almash itself hires for (shared across the businesses):**
   1. **Executive Assistant / Customer Service / Operations** (remote): supports the owner directly (inbox, calendar, follow-ups, research, supplier and applicant messages), answers calls, texts and chats on the shared line for every business, handles bookings/orders/jobs, dispatches field work, keeps records complete.
   2. **Sales** (remote or in-person): commission only, sells for every business; tiered commission per business set in the hub.
-  Pay (owner decision 2026-11-13): Executive Assistant / Customer Service / Operations **US$500/month**, full time, 6 days a week, 10 hours a day; Sales commission-only, no base. Minimum for every role: prior experience and good spoken English; no tests of any kind; process is apply, AI video interview, short interview, hire.
+  Pay: typed by the owner in hub Hiring, never in the repository (owner rule). Executive Assistant / Customer Service / Operations is full time, 6 days a week, 10 hours a day; Sales commission-only, no base. Minimum for every role: prior experience and good spoken English; no tests of any kind; process is apply, AI video interview, short interview, hire.
 - Acceptance: a role created in the hub appears on almash.ca/careers and on its business's /careers within 5 minutes; applying from either lands in the same hub pipeline tagged with the business; a paused role disappears from both.
 
 ## SEO pages (programmatic)
