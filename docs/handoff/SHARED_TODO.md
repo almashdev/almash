@@ -6,6 +6,10 @@ Batch A's businesses (almash, zillions, cleanguys, adrunners) may add rows; keep
 
 Priority: P1 blocks an R1 somewhere, P2 blocks an R2, P3 later.
 
+## Re-vendor the kit: 0.1.6, guide label check reads every attribute (2026-11-14)
+
+Every business: kit `0.1.6` from `main`. Fix only. The `learn:check` upkeep check missed screen labels that came after a one-letter string on the same line (`key="d"`, `days: '1'`) or after an apostrophe in JSX text, so labels such as `label="Snooze a day"` could not be bolded in a guide. It now pairs literals of any length and reads JSX attribute values on their own. Re-vendor, run `npm run learn:check`, and bold any guide label that was left plain because of it.
+
 ## Re-vendor the kit: 0.1.5, guides, academy and investor deck (2026-11-14)
 
 Every business: kit `0.1.5` from `main` (already vendored and wired into all nine repositories with empty content scaffolding). Additive.
