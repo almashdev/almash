@@ -6,6 +6,14 @@ Batch A's businesses (almash, zillions, cleanguys, adrunners) may add rows; keep
 
 Priority: P1 blocks an R1 somewhere, P2 blocks an R2, P3 later.
 
+## Re-vendor the kit: 0.1.5, guides, academy and investor deck (2026-11-14)
+
+Every business: kit `0.1.5` from `main` (already vendored and wired into all nine repositories with empty content scaffolding). Additive.
+
+- `@almash/kit/learn` (new): user guides per portal (Markdown in `docs/guides/src`, built to JSON, loaded by content migrations, the Guide page, the upkeep check that every bold label is on a screen), the staff academy (paths per role, sections, lessons, quizzes of at least 5 questions, pass mark 80% by default, progress, optional gate, Admin setup page) and the investor deck page (slides from `src/content/deck.ts`, updates generated from `docs/releases`). Screens in `learn/ui`, styles in `learn/learn.css`.
+- `sql/learn.sql.tmpl` (new) with the placeholders `{{STAFF_TABLE}}`, `{{STAFF_ACTIVE}}`, `{{STAFF_ADMIN}}`; `almash-learn` (`bin/learn.mjs`: build, migration, check, sql).
+- How a repository adds content: `docs/kit/guides-academy-deck.md`.
+
 ## Re-vendor the kit: 0.1.4, browser calls, hub call intents, capture re-check (2026-11-13)
 
 Every business: take kit `0.1.4` from `main` in your next release. Additive except one behaviour fix.
