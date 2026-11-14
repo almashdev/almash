@@ -127,7 +127,7 @@ create index academy_attempt_section on app.academy_attempt (section_id);
 
 -- ------------------------------------------------------------------------------------------------ who is asking
 create function app.learn_role(p_staff uuid) returns text
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare v text;
 begin
   select s.role into v from {{STAFF_TABLE}} s where s.id = p_staff and {{STAFF_ACTIVE}};
@@ -136,13 +136,13 @@ begin
 end $$;
 
 create function app.learn_is_admin(p_staff uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select coalesce((select {{STAFF_ADMIN}} from {{STAFF_TABLE}} s where s.id = p_staff and {{STAFF_ACTIVE}}), false)
 $$;
 
 -- The status of every section on the paths of one person: passed, open (the first not yet passed of a path) or locked.
 create function app.learn_status(p_staff uuid) returns table (path_code text, section_id uuid, sort integer, status text, best_bps integer)
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   with best as (
     select a.section_id, max(a.score_bps) as best_bps, bool_or(a.passed) as passed
       from app.academy_attempt a where a.staff_id = p_staff group by a.section_id
@@ -160,7 +160,7 @@ $$;
 -- ------------------------------------------------------------------------------------------------ reads
 -- The guides a staff member reads: their role's, every staff guide, and all of them for an administrator.
 create function app.learn_guides(p_staff uuid) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare v_role text := app.learn_role(p_staff); v_admin boolean := app.learn_is_admin(p_staff);
 begin
   return coalesce((
@@ -173,7 +173,7 @@ end $$;
 
 -- A guide anyone may read (audience public), for a customer portal's help page. Null when there is none.
 create function app.learn_guide_public(p_portal text) returns jsonb
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select jsonb_build_object('portal', g.portal, 'title', g.title, 'blurb', g.blurb, 'sections',
            coalesce((select jsonb_agg(jsonb_build_object('slug', s.slug, 'kind', s.kind, 'title', s.title, 'blurb', s.blurb, 'html', s.html) order by s.sort)
                        from app.guide_section s where s.portal = g.portal), '[]'::jsonb))
@@ -182,7 +182,7 @@ $$;
 
 -- The academy home of one person: their paths with each section's status, the pass mark and the gate.
 create function app.learn_home(p_staff uuid) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare v_role text := app.learn_role(p_staff); v_admin boolean := app.learn_is_admin(p_staff); v_set app.learn_setting;
 begin
   select * into v_set from app.learn_setting where id;
@@ -201,7 +201,7 @@ end $$;
 
 -- The status of one section for one person: passed or open on any of their paths wins; locked otherwise.
 create function app.learn_section_status(p_staff uuid, p_section uuid) returns text
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select case when app.learn_is_admin(p_staff) then coalesce(min(st.status) filter (where st.status = 'passed'), 'open')
               else coalesce(min(st.status) filter (where st.status = 'passed'), min(st.status) filter (where st.status = 'open'), 'locked') end
     from app.learn_status(p_staff) st join app.academy_path p on p.code = st.path_code
@@ -210,7 +210,7 @@ $$;
 
 -- One section to study: its lessons and the quiz without the answers. A locked section is refused.
 create function app.learn_section(p_staff uuid, p_slug text) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare v_sec app.academy_section; v_status text; v_pass integer;
 begin
   perform app.learn_role(p_staff);
@@ -233,7 +233,7 @@ end $$;
 
 -- The gate: on, and the person is not an administrator, and some section of their role's paths is not passed yet.
 create function app.learn_gate(p_staff uuid) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 declare v_gate boolean; v_role text := app.learn_role(p_staff);
 begin
   select gate into v_gate from app.learn_setting where id;
@@ -245,7 +245,7 @@ end $$;
 
 -- ------------------------------------------------------------------------------------------------ the learner's writes
 create function app.learn_lesson_seen(p_staff uuid, p_lesson uuid) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare v_section uuid;
 begin
   perform app.learn_role(p_staff);
@@ -259,7 +259,7 @@ end $$;
 -- A quiz attempt: p_answers is {"answers": [the chosen option of each question, in the quiz's order]} (an object, so every
 -- driver sends it as jsonb). Graded here, never by the browser.
 create function app.learn_attempt(p_staff uuid, p_slug text, p_answers jsonb) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare v_sec app.academy_section; v_total integer; v_correct integer; v_pass integer; v_bps integer; v_results jsonb; v_ans jsonb := p_answers -> 'answers';
 begin
   perform app.learn_role(p_staff);
@@ -285,7 +285,7 @@ end $$;
 
 -- ------------------------------------------------------------------------------------------------ administrators
 create function app.learn_admin(p_staff uuid) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
 begin
   if not app.learn_is_admin(p_staff) then raise exception 'This is for administrators.' using errcode = '42501'; end if;
   return jsonb_build_object(
@@ -308,7 +308,7 @@ begin
 end $$;
 
 create function app.learn_check_scenes(p jsonb) returns jsonb
-language plpgsql immutable set search_path = '' as $$
+language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
 begin
   if jsonb_typeof(p) is distinct from 'array' or jsonb_array_length(p) = 0 then raise exception 'A lesson needs at least one scene.' using errcode = 'P0001'; end if;
   if exists (select 1 from jsonb_array_elements(p) e where jsonb_typeof(e) <> 'object' or length(btrim(coalesce(e ->> 'caption', ''))) = 0) then
@@ -319,7 +319,7 @@ end $$;
 
 -- One edit by an administrator: p.op is settings, section, lesson, question, question_add or question_delete.
 create function app.learn_admin_save(p_staff uuid, p jsonb) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare v_op text := p ->> 'op'; v_sec uuid; v_n integer; v_opts jsonb;
 begin
   if not app.learn_is_admin(p_staff) then raise exception 'This is for administrators.' using errcode = '42501'; end if;
@@ -368,7 +368,7 @@ end $$;
 -- The whole content of the repository (almash-learn migration): guides replace what is there; academy paths and their
 -- order are replaced; a section an Admin edited keeps its lessons and questions, every other one takes the repository's.
 create function app.learn_seed(p jsonb) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare g jsonb; s jsonb; v_sec uuid; v_kept text[] := '{}'; v_i integer;
 begin
   delete from app.guide where portal not in (select x ->> 'portal' from jsonb_array_elements(coalesce(p -> 'guides', '[]'::jsonb)) x);
