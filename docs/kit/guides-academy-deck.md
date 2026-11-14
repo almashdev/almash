@@ -157,8 +157,9 @@ The repository's text check and migration guard apply too: content migrations ar
 ## For developers: what each repository has
 
 - `learn.config.json`: roles, folders and the staff table placeholders for the SQL template.
+  Two options for stricter databases under `sql`: `tableSelect: false` (the server role gets no select on the learn tables; zillions, cleanguys, ajar, piggybank, almash) and `entry: "public.learn"` (one pinned entry function dispatches to the `app.learn_*` functions, which then lose their direct grant; cleanguys uses `public.learn`, ajar `app.learn`). A repository whose database tests pin the server role's callable functions lists the learn functions (or the entry) there.
 - Migrations: `NNNN_learn.sql` (from `almash-learn sql`: tables `app.guide`, `app.guide_section`, `app.academy_path`, `app.academy_section`, `app.academy_path_section`, `app.academy_lesson`, `app.academy_question`, `app.academy_lesson_view`, `app.academy_attempt`, `app.learn_setting`; functions `app.learn_*`) and the content migrations.
-- Pages: the staff portal's guide and academy pages, the academy setup page and the investor deck page, each a few lines calling `createLearn(rpc)` from `@almash/kit/learn` and a screen from `@almash/kit/learn/ui`, with `@almash/kit/learn/learn.css`.
+- Pages (repositories that import the kit through the `@kit/*` path alias, almash and piggybank, use `@kit/learn/index.ts`, `@kit/learn/ui.tsx` and `@kit/learn/learn.css`): the staff portal's guide and academy pages, the academy setup page and the investor deck page, each a few lines calling `createLearn(rpc)` from `@almash/kit/learn` and a screen from `@almash/kit/learn/ui`, with `@almash/kit/learn/learn.css`.
 - Server actions: the quiz, lesson read and setup forms, parsed with `parseQuiz` and `parseAdminChange`; the staff id always comes from the session.
 - Navigation: Guide and Academy for every staff role; Academy setup and Investor deck for Admins.
 - The gate: the staff layout calls `learn.gate(staff.id)` and, when blocked, sends any page other than the academy and the guide (`gateAllows`) to the academy.
