@@ -87,7 +87,7 @@ export function entrySql(entry: string): string {
     `-- The one entry to the learn functions for the server role (${entry}(name, arguments)): the app.learn_* functions`,
     '-- lose their direct grant, as every other function of this database is reached through a pinned entry.',
     `create function ${entry}(p_name text, p jsonb default '{}'::jsonb) returns jsonb`,
-    "language plpgsql security definer set search_path = '' as $$",
+    "language plpgsql security definer set search_path = pg_catalog, pg_temp as $$",
     'begin',
     '  case p_name',
     ...Object.entries(LEARN_CALLS).map(([k, v]) => `    when '${k}' then return ${v};`),
