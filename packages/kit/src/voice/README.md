@@ -14,8 +14,8 @@ Call button asks the hub for a call intent (`requestHubCall` in `@almash/kit/com
 - `client.ts` (`@almash/kit/voice/client`, browser): the page's one phone. `configureVoice({ sdk, endpoint, appName })`,
   `startVoice()` (registers for incoming calls only when the server says this person rings), `placeCall({ number | intent })`,
   `answer`, `decline`, `hangUp`, `toggleMute`, `sendDigit`, and the state for a bar (`subscribeVoice`, `voiceState`).
-- `VoiceDock.tsx` and `voice.css` (`@almash/kit/voice/dock`): the bar: incoming (Answer, Decline), calling, in call (timer,
-  Mute, Keypad, Hang up) and what went wrong.
+- `voice.css` (`@almash/kit/voice/voice.css`): the styles of the call bar (`.vd`). The bar itself is the hub's
+  `hub/src/components/VoiceDock.tsx` (React lives in the app: the kit stays free of a React install for the hub's build).
 
 Wire up (the hub): the SDK file self-hosted under `public/vendor/twilio-voice-sdk-<version>/`; CSP `connect-src` adds
 `wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com` on portal pages and `Permissions-Policy` allows
