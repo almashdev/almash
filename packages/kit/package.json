@@ -18,7 +18,6 @@
     "./payments": "./src/payments/index.ts",
     "./voice": "./src/voice/index.ts",
     "./voice/client": "./src/voice/client.ts",
-    "./voice/dock": "./src/voice/VoiceDock.tsx",
     "./voice/voice.css": "./src/voice/voice.css",
     "./esign": "./src/esign/index.ts",
     "./storage": "./src/storage/index.ts",

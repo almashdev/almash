@@ -2,7 +2,7 @@
 // calls on the shared line from the portal with Twilio's Voice SDK (self-hosted under /vendor, loaded only on a portal
 // page that needs it). Staff abroad never use their own number. The server gives a token (an hour, renewed before it
 // ends), checks every call and keeps it; the browser gets only a call's id and our token for it.
-// One phone a page: this module keeps it and its state; VoiceDock shows it, the Call buttons start calls through it.
+// One phone a page: this module keeps it and its state; the app's call bar shows it, the Call buttons start calls through it.
 // configureVoice() sets the app's endpoint (GET ?what=voice_token, POST {action: voice_presence | phone_call}).
 
 export const VOICE_SDK_VERSION = '2.18.5';

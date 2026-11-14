@@ -10,7 +10,7 @@ Priority: P1 blocks an R1 somewhere, P2 blocks an R2, P3 later.
 
 Every business: take kit `0.1.4` from `main` in your next release. Additive except one behaviour fix.
 
-- `@almash/kit/voice` (new): calls in the browser on the shared line through Twilio Voice, ported from the reference platform's release 44: Twilio signature check (fail closed), per-call token, Voice access token, E.164, TwiML for browser calls, incoming ring and no answer; `voice/client` (the page's phone) and `voice/dock` (the call bar). The hub owns it; businesses do not hold Twilio keys.
+- `@almash/kit/voice` (new): calls in the browser on the shared line through Twilio Voice, ported from the reference platform's release 44: Twilio signature check (fail closed), per-call token, Voice access token, E.164, TwiML for browser calls, incoming ring and no answer; `voice/client` (the page's phone) and `voice/voice.css` (the call bar's styles). The hub owns it; businesses do not hold Twilio keys.
 - `@almash/kit/comms` `requestHubCall`: a business's Call button asks the hub (`POST /internal/v1/comms/call`, signed with the business key) for a call intent and opens the hub page it returns. No number in any URL.
 - `@almash/kit/payments` `captureChecked`: a capture that fails asks the processor before anything is marked failed (a retry or a second settlement may have captured it). `settlePayLink` and `captureHold` use it. Use it wherever you capture an authorization yourself.
 - `esign/pdf.ts` writes its dash class as `\u2013\u2014`, so the text check passes in a vendored copy: drop local patches of that line.
