@@ -14,7 +14,7 @@ Content lives in the repository (GitHub is the source of truth). It reaches the 
 2. `npm run learn:build` (regenerates the guide JSON and the investor updates).
 3. `npm run learn:migration` (writes the next `NNNN_learn_content.sql` when guides or academy changed; it also moves the schema marker, in the migration and in `src/lib/schema-marker.ts`, to that number). If the repository generates database types (`npm run db:types` or `npm run types`), run it next: the types file names the schema number.
 4. `npm run learn:check` (must say `learn check passed`), then the repository's full check.
-5. Commit the sources, the generated JSON and the new migration together.
+5. Commit the sources, the generated JSON and the new migration together, with the change record the repository keeps for every migration (`docs/changes/`, in that repository's naming), and update any pinned schema number in its database tests (ajar, tokenrocket and the almash site pin it in their database tests).
 
 The repository's full check runs `learn:check`, so a guide naming a button that no screen shows, a quiz with 4 questions, a figure with no source, a long dash, or content that was changed without a new migration all fail the build.
 
