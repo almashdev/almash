@@ -80,3 +80,14 @@ Bugs and gaps: build ignores type errors; most brand sites refuse iframes, so `/
 | Parent site pages and copy, timeline and brand list, brand tokens, `/confirm` page idea (each business gets its own on its domain), per-brand email copy (handed to each business), CRM data export, admin ideas listed above | Admin cookie (hub SSO), `/api/proxy` and iframe pages (brand pages with real content and links out), the email relay (`/api/contact`, `/api/notify`) once every brand has its own outbox, the Edge Function scheduler (hub minute tick; follow-ups per business with consent), cross-brand enrollment and the sign-up trigger (removed), the shared Supabase project (own databases per business) |
 
 Cutover order matters: CleanGuys, Zillions and the other brand sites still call `almash.ca/api/contact`, `/api/notify` and `/api/blogs`. Keep those three routes answering (behind rate limits, with the open proxy removed) until the last brand has moved its forms and emails to its own app, then retire them.
+
+## Side branch platform
+
+Read 2026-11-15. `platform` (57 commits, 12 to 13 November 2026, last `d7c636c3` "Kit: Ontario places module") is the earlier home of the shared kit (`packages/kit`), the hub, `infra` and the handoff packs; it never touched the almash.ca site code, so the inventory above is unchanged. Checked against `almash-rebuild` file by file:
+
+| Item on the branch | Decision |
+|---|---|
+| Kit 0.1.0 to 0.1.2 (jsonb fix, email routed by category, payments, Connect, e-sign, booking core), the Ontario places module and `places.sql.tmpl`, the fail-closed SQL templates | Already in almash-rebuild: every file of the branch is present there, at kit 0.1.7 (newer versions of the same files). |
+| Hub (careers, texts, digests, browser calls) | Already in almash-rebuild (R1 and R2 of the hub, newer). |
+| Handoff packs for every business (build plans, existing-code audits, SEO pages, owner steps, shared to do) | Already in almash-rebuild under `docs/handoff`, newer. The branch's reverted "every business hosts like CarmaCars" commit stays reverted (hosting is the Almash server, no Vercel). |
+| Anything only on the branch | None: no file of the branch is missing from almash-rebuild. Nothing to port. |
