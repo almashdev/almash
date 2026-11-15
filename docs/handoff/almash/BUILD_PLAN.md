@@ -227,8 +227,8 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 10 | Transactional texts | hub | mig `0085_quo_phone`, `0213_deposit_link_text`, `f/phone/templates.ts`, `scripts/deploy/quo.mjs` | Take as is; rename CarmaCars nouns. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
 | 10 | Quo contacts sync | hub | `f/phone/quo-contacts.ts`, `api/jobs/phone`, mig `0190_quo_contacts_visitor_names` | Take as is; rename CarmaCars nouns. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
 | 10 | Call and Text buttons via Quo | hub | `f/phone/{QuoButtons.tsx,quo-links.ts}`, mig `0500_consolidation` | Take as is; rename CarmaCars nouns. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
-| 10 | Site Call button (Twilio bridge) | hub | `s/twilio-call.ts`, `f/phone/twilio.ts`, `api/webhooks/twilio/[leg]`, mig `0970_r35z_roles_alerts`, `1880_r35_call_recordings` | Take as is; rename CarmaCars nouns. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
-| 10 | Caller's own mobile | hub | `f/phone/my-number.ts`, mig `2460_r40_caller_mobile`, `2461_r40_calls_guides` | Take as is; rename CarmaCars nouns. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
+| 10 | Site Call button (Twilio bridge) | hub | `s/twilio-call.ts`, `f/phone/twilio.ts`, `api/webhooks/twilio/[leg]`, mig `0970_r35z_roles_alerts`, `1880_r35_call_recordings`, `2790_r44_browser_calls` | Calls in the browser (release 44 way), never the staff member's own mobile; businesses call through hub call intents. | Done (hub 0011, kit 0.1.4 voice) |
+| 10 | Caller's own mobile | hub | `f/phone/my-number.ts`, mig `2460_r40_caller_mobile`, `2461_r40_calls_guides` | Not ported: owner rule, never a staff member's own number; calls are placed in the browser (hub 0011). | Dropped (replaced by 0011) |
 | 10 | Number masking for Sales | hub | mig `0970_r35z_roles_alerts` | Take as is; rename CarmaCars nouns. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
 | 10 | Call lanes (Fleet vs CS) | hub | mig `0970_r35z_roles_alerts`, `/staff/fleet/calls` | Adapt: same engine, Almash nouns and rules. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
 | 10 | Lead hold on a call | hub | mig `2320_r37_cs_lead_hold` | Take as is; rename CarmaCars nouns. Built at the hub on the one shared number (10b). | Copy from CarmaCars |
@@ -1423,6 +1423,23 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 24 | Partner fleet on our own pricing (listed rates, discount, kickback) | not needed for Almash |
 | 24 | Referral links between owners | not needed for Almash |
 | 26 | Find a renter, staff quotes, Turo trip import | not needed for Almash |
+
+## Release 44 port (CarmaCars release 44, 2026-11-13)
+
+What the reference platform's release 43 and 44 changed, placed for Almash. Status says where it landed.
+
+| Piece | Where | From | Almash change | Status |
+|---|---|---|---|---|
+| Calls in the browser on the shared line (call bar, Twilio webhooks with signature checks, E.164 caller ID, incoming optional) | hub | `2790_r44_browser_calls`, `s/twilio-call.ts`, `f/phone/{twilio,voice}.ts`, `VoiceDock.tsx` | Kit 0.1.4 `voice`; hub owns it; rings everyone on the line; no own mobile, no recording | Done (R2 part 1, hub 0011) |
+| Every business calls through the hub | hub + each business | new | `POST /internal/v1/comms/call` and kit `requestHubCall`; one-time `/phone/call/<id>` page | Done at the hub; each business wires its Call button (its own BUILD_PLAN) |
+| Payment capture asks the processor before marking a payment failed | kit | `s/portal/payment.ts` (r44) | Kit `captureChecked`, used by `settlePayLink` and `captureHold` | Done (kit 0.1.4) |
+| Sales reads only their own leads | each business | `2790` (two restrictive row policies) | Each business's internal `/leads` answers only the actor's own leads when the actor works Sales only; the hub shows what comes back | Each business's BUILD_PLAN |
+| Hiring: the AI interview decides by itself by default (only Sales passes are hired, other roles book an interview) | hub | `2791_r44_calls_hiring_guides`, `2590`, r43 hiring rules | Default `hiring_ai_auto_decide` on when the AI interview is built | R3 (AI interviews row) |
+| New-hire welcome: no start date, training and claiming shifts first, a hello in the team chat, member tag "Name - Position" | hub | `emails/src/emails/applicant_hired.mjs` (r44) | Hub `staff_welcome` email in Almash's brand, written that way from the start; first-day To-do | R3 (Scoring and stages row) |
+| Staff location and agreement terms by country (staff in Canada get Canadian terms: Canada, CAD, Interac e-Transfer or direct deposit) | hub | `2820_r44_staff_in_canada` (`app.staff_in_canada`) | Hub staff location, and the agreement's country, currency and pay method from it; remote assistant defaults stay for everyone else | R3 (staff agreements) |
+| AI auto-reply waits 30 minutes after a person replied (matched by address, person, account and item; the live chat hands over) | hub + each business | `2814`, r43 `phone_ai_*` | Wherever an AI answer is built (R5 here) | R5 |
+| Portal phone menu stays closable when long (Esc closes it) | hub | `GroupNav.tsx`, `admin.css` (r44) | The hub nav scrolls sideways and has no drawer: nothing to fix | Not needed |
+| Owner statements, rental history, availability view, check-in lists, insurer documents, listing photos | businesses with owners, bookings or listings | r44 | Not in the hub | Not needed here |
 
 ## Careers: one central hub (owner decision 2026-11-12)
 

@@ -9,6 +9,9 @@ export const metadata = { title: 'Hiring' };
 type Cand = { id: string; business: string; business_name: string; role: string; role_label: string; name: string; email: string; phone: string | null; source: string;
   stage: string; score: number | null; next_step: string | null; next_at: string | null; created_at: string; staff_id: string | null; staff_status: string | null; enrolled: boolean | null;
   notes: Array<{ at: string; text: string; by: string | null }> };
+type Role = { id: string; slug: string; business: string; business_name: string; grant_role: string; title: string; summary: string; duties: string[]; requirements: string[]; work_mode: string;
+  employment: string | null; hours: string | null; schedule: string | null; pay: string | null; applicant_countries: string[]; brands: string[]; status: string; sort: number; candidates: number };
+const MODES: Array<[string, string]> = [['remote', 'Remote'], ['in_person', 'In person'], ['hybrid', 'Hybrid'], ['remote_or_in_person', 'Remote or in person']];
 const NEXT: Partial<Record<Stage, Array<[string, string]>>> = {
   applied: [['screen', 'Screen']], screen: [['interview', 'Interview']], interview: [['offer', 'Offer']]
 };
@@ -22,6 +25,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
   const can = me.businesses.filter((b) => b.is_admin);
   const roles = me.is_owner ? await call<Array<{ business: string; role: string; label: string }>>('portal_roles', s.staff_id) : [];
   const all = await call<Cand[]>('hire_list', s.staff_id);
+  const openRoles = await call<Role[]>('hire_roles', s.staff_id);
   const rows = all.filter((c) => !sp.business || c.business === sp.business);
   const g = groupPipeline(rows);
   if (!can.length) return <PageHead title="Hiring" purpose="The owner and each business's admins hire here." />;
@@ -35,6 +39,39 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
           { name: 'phone', label: 'Phone (+1...)', type: 'tel' }, { name: 'source', label: 'Where they came from' }
         ]} done="Added." />
       </PageHead>
+      <section className="h-card" aria-labelledby="roles-h">
+        <h2 id="roles-h">Roles on the careers page <span className="muted">({openRoles.filter((r) => r.status === 'open').length} open)</span></h2>
+        <p className="small muted">An open role shows on almash.ca/careers and on its business's careers page within five minutes. Pause or fill it and it leaves both. Pay is shown on the role page only when you type it here.</p>
+        <ul className="h-list">{openRoles.map((r) => {
+          const fields = [
+            { name: 'title', label: 'Title', required: true, value: r.title }, { name: 'summary', label: 'One or two sentences', type: 'textarea' as const, required: true, value: r.summary },
+            { name: 'duties', label: 'What they will do (one per line)', type: 'textarea' as const, value: r.duties.join('\n') }, { name: 'requirements', label: 'What we look for (one per line)', type: 'textarea' as const, value: r.requirements.join('\n') },
+            { name: 'work_mode', label: 'Work mode', type: 'select' as const, options: MODES, value: r.work_mode }, { name: 'employment', label: 'Type (for example Full time)', value: r.employment ?? '' },
+            { name: 'hours', label: 'Hours', value: r.hours ?? '' }, { name: 'schedule', label: 'Schedule', value: r.schedule ?? '' }, { name: 'pay', label: 'Pay (shown publicly when filled in)', value: r.pay ?? '' },
+            { name: 'applicant_countries', label: 'Countries people may apply from (codes: CA, PH)', value: r.applicant_countries.join(', ') }, { name: 'brands', label: 'Works for (business slugs)', value: r.brands.join(', ') },
+            { name: 'sort', label: 'Order on the page', type: 'number' as const, value: String(r.sort) }];
+          return (
+            <li key={r.id}>
+              <span><b>{r.title}</b> {r.business_name}, {r.status}, {r.candidates} in the pipeline<span className="small muted"><br />almash.ca/careers/{r.slug}</span></span>
+              <span className="row">
+                <Act action="hire.role.save" payload={{ slug: r.slug, business: r.business, grant_role: r.grant_role }} label="Edit" fields={fields} done="Saved." />
+                {r.status === 'open'
+                  ? <><Act action="hire.role.status" payload={{ id: r.id, status: 'paused' }} label="Pause" confirm={`Pause ${r.title}? It leaves the careers pages.`} done="Paused." />
+                      <Act action="hire.role.status" payload={{ id: r.id, status: 'filled' }} label="Filled" confirm={`Mark ${r.title} as filled?`} done="Filled." /></>
+                  : <Act action="hire.role.status" payload={{ id: r.id, status: 'open' }} label="Reopen" variant="primary" done="Open again." />}
+              </span>
+            </li>);
+        })}</ul>
+        <Act action="hire.role.save" label="Add a role" fields={[
+          { name: 'business', label: 'Business', type: 'select', required: true, options: can.map((b) => [b.slug, b.name]) },
+          { name: 'grant_role', label: 'Staff role a hire gets', required: true, type: roles.length ? 'select' : 'text', options: roles.map((r) => [r.role, `${r.label} (${r.business})`]) },
+          { name: 'slug', label: 'Address (lower case, hyphens): almash.ca/careers/...', required: true }, { name: 'title', label: 'Title', required: true },
+          { name: 'summary', label: 'One or two sentences', type: 'textarea', required: true }, { name: 'duties', label: 'What they will do (one per line)', type: 'textarea' },
+          { name: 'requirements', label: 'What we look for (one per line)', type: 'textarea' }, { name: 'work_mode', label: 'Work mode', type: 'select', options: MODES },
+          { name: 'employment', label: 'Type (for example Full time)' }, { name: 'hours', label: 'Hours' }, { name: 'schedule', label: 'Schedule' }, { name: 'pay', label: 'Pay (shown publicly when filled in)' },
+          { name: 'applicant_countries', label: 'Countries people may apply from (codes: CA, PH)' }, { name: 'brands', label: 'Works for (business slugs)' }
+        ]} done="Role added. It is open now." />
+      </section>
       <Filters base="/hiring" name="business" value={sp.business ?? ''} sp={sp} options={[['', 'All'], ...can.map((b) => [b.slug, b.name] as [string, string])]} />
       <nav className="h-filters" aria-label="Pipeline stages">{STAGES.map((st) => <a key={st.key} href={`#stage-${st.key}`}>{st.label} <b>{g.counts[st.key]}</b></a>)}</nav>
       <div className="stack">

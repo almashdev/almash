@@ -1,0 +1,97 @@
+{
+  "slug": "admin-pages",
+  "title": "Admin pages",
+  "blurb": "Settings, the academy and the investor deck.",
+  "lessons": [
+    {
+      "title": "Settings",
+      "scenes": [
+        {
+          "caption": "Settings hold values the site reads without a deploy. Change the value and press Save on its line.",
+          "points": [
+            "Lists take commas",
+            "Numbers take digits",
+            "Every change is recorded"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The academy and the deck",
+      "scenes": [
+        {
+          "caption": "Academy setup sets the pass mark (80% by default) and the gate. Admins are never gated.",
+          "points": [
+            "Progress shows each person",
+            "An edit made here is kept by later updates"
+          ]
+        },
+        {
+          "caption": "The investor deck comes from the repository. Every figure names its source; investor updates come from the release notes."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "prompt": "Where do you change the contact phone shown on the site?",
+      "options": [
+        "Health",
+        "Emails",
+        "Settings"
+      ],
+      "answer": 2,
+      "explain": "Values the site reads without a deploy live in Settings."
+    },
+    {
+      "prompt": "What is the default pass mark?",
+      "options": [
+        "80%",
+        "50%",
+        "100%"
+      ],
+      "answer": 0,
+      "explain": "The pass mark is 80% unless an Admin changes it (50% to 100%)."
+    },
+    {
+      "prompt": "The gate is on. Which pages can a new staff member open before passing?",
+      "options": [
+        "Every page",
+        "The academy and the guide",
+        "Only Today"
+      ],
+      "answer": 1,
+      "explain": "The gate keeps the rest of the portal closed until the path is passed."
+    },
+    {
+      "prompt": "You edit a quiz question in Academy setup. What happens on the next content update?",
+      "options": [
+        "Your edit is lost",
+        "The section is deleted",
+        "Your edit is kept and the section shows Edited here"
+      ],
+      "answer": 2,
+      "explain": "Edited sections are kept; copy the change into the repository to make it permanent."
+    },
+    {
+      "prompt": "A slide needs a number with no known source. What goes on the slide?",
+      "options": [
+        "No number, or the value marked to confirm",
+        "A good estimate",
+        "The number from memory"
+      ],
+      "answer": 0,
+      "explain": "Every figure must name its source; never invent traction or financials."
+    },
+    {
+      "prompt": "Where do investor updates come from?",
+      "options": [
+        "Staff notes",
+        "The release notes",
+        "The enquiry list"
+      ],
+      "answer": 1,
+      "explain": "Each release note adds one update, newest first."
+    }
+  ]
+}

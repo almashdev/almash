@@ -118,6 +118,19 @@ const H: Record<string, Handler> = {
   },
 
   // hiring
+  'hire.role.save': async (s, raw) => {
+    const lines = z.string().max(2000).optional().transform((v) => (v ?? '').split(/\n/).map((x) => x.trim()).filter(Boolean));
+    const codes = z.string().max(400).optional().transform((v) => (v ?? '').split(/[\s,]+/).map((x) => x.trim()).filter(Boolean));
+    const p = z.object({ slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,60}$/, 'Lower-case letters, numbers and hyphens.'), business: slug, grant_role: z.string().min(1).max(31), title: text(80), summary: z.string().trim().min(20).max(300),
+      duties: lines, requirements: lines, work_mode: z.enum(['remote', 'in_person', 'hybrid', 'remote_or_in_person']), employment: z.string().max(40).optional(), hours: z.string().max(120).optional(),
+      schedule: z.string().max(120).optional(), pay: z.string().max(160).optional(), applicant_countries: codes, brands: codes, sort: z.coerce.number().int().min(0).max(999).optional() }).parse(raw);
+    return ok(await call('hire_role_save', s.staff_id, json(p)));
+  },
+  'hire.role.status': async (s, raw) => {
+    const p = z.object({ id: uuid, status: z.enum(['open', 'paused', 'filled']) }).parse(raw);
+    await call('hire_role_status', s.staff_id, p.id, p.status);
+    return ok();
+  },
   'hire.add': async (s, raw) => {
     const p = z.object({ business: slug, role: z.string().max(31), name: text(120), email: z.string().email().max(200), phone: z.string().regex(/^\+[1-9]\d{6,14}$/).optional().or(z.literal('')).nullable(), source: z.string().max(60).optional().nullable() }).parse(raw);
     return ok(await call('hire_add', s.staff_id, p.business, p.role, p.name, p.email, p.phone || null, p.source ?? null));

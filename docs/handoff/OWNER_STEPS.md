@@ -1,0 +1,24 @@
+# Owner steps for Almash (almash.ca and the hub)
+
+Only the steps a person must do. Everything else is done by Claude once these are in place. Nothing here has been clicked yet: no accounts, DNS or GitHub settings were touched during the build.
+
+| # | Where | Exact step | Needs your browser |
+|---|---|---|---|
+| 1 | GitHub | Connect the `almashdev/almash` repository (accept the organisation invite and install the Claude GitHub app on it) | yes |
+| 2 | Domain registrar | If almash.ca is not on Cloudflare yet: change the two nameservers to the ones Claude gives you | yes, 2 minutes |
+| 3 | AWS | Paste the Almash AWS admin key once (or create the account), then submit the SES production access form | yes, one form |
+| 4 | Resend | Paste the API key of the existing Almash Resend account | no |
+| 5 | Quo | Paste the Quo API key of the Almash workspace (never the CarmaCars one) and tick which number is the shared line | no |
+| 6 | Hub | Open hub.almash.ca, set the break-glass password and its second factor, approve your own Admin membership | yes |
+| 7 | Hub > Businesses | Press "New key" for Almash in each direction (Claude stores both; they are shown once) and set Almash to live | yes |
+| 8 | Hub > Hiring > Roles | Open each of the two roles, press Edit, type Pay, Hours and Schedule, and confirm the countries people may apply from | yes |
+| 9 | Almash site > Staff > Settings | Type the legal entity name and mailing address (marketing email stays off until both are set), the shared phone number to show, and the public contact email | yes |
+| 10 | Google | Sign in when Claude asks, then press Connect Google Search Console | yes |
+| 11 | Legal | Approve the privacy and terms wording once the lawyer has reviewed it (both pages are drafts) | no |
+| 12 | Old site | After the new site is live: confirm the old Supabase scheduler and the sign-up trigger are switched off (Claude does it; you confirm the date), and that the Vercel project can be deleted | no |
+
+Decisions waiting on you (the build used the default shown):
+
+1. Applicant countries for the two Almash roles: Philippines for the assistant role; Canada and Philippines for Sales. Change in hub Hiring.
+2. PiggyBank is listed on almash.ca with the other companies, as on the old site. Say if it should be hidden (one switch).
+3. The brand name and address for the rental marketplace: shown as Ajar at ajar.rent.

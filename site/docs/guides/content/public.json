@@ -1,0 +1,43 @@
+{
+  "portal": "public",
+  "title": "Help for visitors",
+  "blurb": "How to write to Almash, apply for a role and stop our emails.",
+  "audience": [
+    "public"
+  ],
+  "sort": 4,
+  "sections": [
+    {
+      "slug": "contact",
+      "kind": "start",
+      "title": "Write to Almash",
+      "blurb": "Partnerships, press, investing, careers or a question about one of our companies.",
+      "body_md": "A person reads every message and replies within a business day.\n\n1. Open the Contact page.\n2. Write your **Name**, and your **Email** or **Phone**: one is enough.\n3. Choose a **Topic**. If it is about one of our companies, choose it under **About**.\n4. Write your **Message**.\n5. Tick the box only if you would like Almash news. Leaving it empty never stops us answering you.\n6. Press **Send message**. You will see \"Thanks, we got your message\".",
+      "html": "<p class=\"gd-p\">A person reads every message and replies within a business day.</p><div class=\"gd-stepblock\"><ol class=\"gd-ol\"><li><span class=\"gd-n\" aria-hidden=\"true\">1</span><div class=\"gd-t\">Open the Contact page.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">2</span><div class=\"gd-t\">Write your <b class=\"gd-ui\">Name</b>, and your <b class=\"gd-ui\">Email</b> or <b class=\"gd-ui\">Phone</b>: one is enough.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">3</span><div class=\"gd-t\">Choose a <b class=\"gd-ui\">Topic</b>. If it is about one of our companies, choose it under <b class=\"gd-ui\">About</b>.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">4</span><div class=\"gd-t\">Write your <b class=\"gd-ui\">Message</b>.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">5</span><div class=\"gd-t\">Tick the box only if you would like Almash news. Leaving it empty never stops us answering you.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">6</span><div class=\"gd-t\">Press <b class=\"gd-ui\">Send message</b>. You will see &quot;Thanks, we got your message&quot;.</div></li></ol></div>"
+    },
+    {
+      "slug": "careers",
+      "kind": "chapter",
+      "title": "Apply for a role",
+      "blurb": "Open roles across the Almash companies.",
+      "body_md": "1. Open Careers. Every open role is listed with what you would do and what we look for.\n2. Open a role and apply on its page. Some roles take applicants only from the countries named on the page.\n3. If every role is filled, write to us and we can keep your details for the next one.",
+      "html": "<div class=\"gd-stepblock\"><ol class=\"gd-ol\"><li><span class=\"gd-n\" aria-hidden=\"true\">1</span><div class=\"gd-t\">Open Careers. Every open role is listed with what you would do and what we look for.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">2</span><div class=\"gd-t\">Open a role and apply on its page. Some roles take applicants only from the countries named on the page.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">3</span><div class=\"gd-t\">If every role is filled, write to us and we can keep your details for the next one.</div></li></ol></div>"
+    },
+    {
+      "slug": "unsubscribe",
+      "kind": "chapter",
+      "title": "Stop our emails",
+      "blurb": "One click, every time.",
+      "body_md": "1. Press the unsubscribe link at the bottom of any Almash marketing email.\n2. Press **Unsubscribe** on the page that opens.\n\nEmails about a message you sent us still reach you, so we can answer it.",
+      "html": "<div class=\"gd-stepblock\"><ol class=\"gd-ol\"><li><span class=\"gd-n\" aria-hidden=\"true\">1</span><div class=\"gd-t\">Press the unsubscribe link at the bottom of any Almash marketing email.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">2</span><div class=\"gd-t\">Press <b class=\"gd-ui\">Unsubscribe</b> on the page that opens.</div></li></ol></div><p class=\"gd-p\">Emails about a message you sent us still reach you, so we can answer it.</p>"
+    },
+    {
+      "slug": "trouble",
+      "kind": "reference",
+      "title": "If something goes wrong",
+      "blurb": "",
+      "body_md": "| What you see | What to do |\n| --- | --- |\n| The form says something is missing | Fill in the fields it names beside the send button; what you typed is kept |\n| The form will not send | Check your email or phone, wait a minute and press **Send message** again |\n| No reply after one business day | Write again or call the number on the Contact page |\n| A role page is gone | The role was filled or paused; see the other open roles on Careers |",
+      "html": "<div class=\"gd-tablewrap\"><table class=\"gd-table\"><thead><tr><th scope=\"col\">What you see</th><th scope=\"col\">What to do</th></tr></thead><tbody><tr><td>The form says something is missing</td><td>Fill in the fields it names beside the send button; what you typed is kept</td></tr><tr><td>The form will not send</td><td>Check your email or phone, wait a minute and press <b class=\"gd-ui\">Send message</b> again</td></tr><tr><td>No reply after one business day</td><td>Write again or call the number on the Contact page</td></tr><tr><td>A role page is gone</td><td>The role was filled or paused; see the other open roles on Careers</td></tr></tbody></table></div>"
+    }
+  ]
+}
