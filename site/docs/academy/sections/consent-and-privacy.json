@@ -1,0 +1,99 @@
+{
+  "slug": "consent-and-privacy",
+  "title": "Consent and privacy",
+  "blurb": "Who may get marketing, and what staff never share.",
+  "lessons": [
+    {
+      "title": "Consent is per business",
+      "scenes": [
+        {
+          "caption": "A person agrees to marketing from one business at a time. One business's consent never covers another.",
+          "points": [
+            "Almash news is its own list",
+            "A link between businesses is never consent"
+          ]
+        },
+        {
+          "caption": "On an enquiry, Almash news says whether they asked for it. \"Did not ask for it\" means no list, ever."
+        }
+      ]
+    },
+    {
+      "title": "Personal details stay inside",
+      "scenes": [
+        {
+          "caption": "Visitors shows no names, emails or addresses. A visitor becomes a person only when they write to us."
+        },
+        {
+          "caption": "Never put a customer's email or phone in a chat, a screenshot or a file outside the portal.",
+          "points": [
+            "Use the portal link instead",
+            "Logs carry ids, not emails"
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "prompt": "An enquirer did not tick the Almash news box. May you add them to a list?",
+      "options": [
+        "Yes, if they seem interested",
+        "No, never",
+        "Yes, after a week"
+      ],
+      "answer": 1,
+      "explain": "Marketing needs the person's own consent for that business."
+    },
+    {
+      "prompt": "A person agreed to emails from one Almash business. Does that cover another business?",
+      "options": [
+        "Yes, it covers all of them",
+        "Only for texts",
+        "No, consent is per business"
+      ],
+      "answer": 2,
+      "explain": "One business's consent never covers another."
+    },
+    {
+      "prompt": "The hub links a person across two businesses. Is that consent to message them?",
+      "options": [
+        "No",
+        "Yes",
+        "Only by phone"
+      ],
+      "answer": 0,
+      "explain": "A link is about records, not consent."
+    },
+    {
+      "prompt": "What does Visitors show about a visitor?",
+      "options": [
+        "Their name and email",
+        "Pages, device and country, never a name",
+        "Their home address"
+      ],
+      "answer": 1,
+      "explain": "The first-party beacon records visits, not people."
+    },
+    {
+      "prompt": "A colleague asks for a customer's phone in a chat. What do you send?",
+      "options": [
+        "The phone number",
+        "A screenshot of the record",
+        "The portal link to the record"
+      ],
+      "answer": 2,
+      "explain": "Personal details stay in the portal, where access is checked and recorded."
+    },
+    {
+      "prompt": "Where does a person stop marketing emails?",
+      "options": [
+        "The unsubscribe link in any marketing email",
+        "Only by calling us",
+        "They cannot"
+      ],
+      "answer": 0,
+      "explain": "Every marketing email has a one-click unsubscribe."
+    }
+  ]
+}

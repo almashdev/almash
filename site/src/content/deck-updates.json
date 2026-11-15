@@ -1,0 +1,30 @@
+[
+  {
+    "id": "r2",
+    "title": "R2: hub combined portal (in progress)",
+    "date": "2026-11-13",
+    "summary": "Status: part 1 built and checked on the build machine. Not deployed (no server, GitHub not connected).",
+    "points": [
+      "Staff call from the hub portal on the shared line: Phone, open a caller, Call. The call bar on every portal page has the timer, Mute, Keypad and Hang up. Your own number is never used or shown.",
+      "Each business's Call button opens the call in the hub (a one-time page for that staff member); the business never holds phone keys.",
+      "Incoming calls can ring the browsers of everyone with a portal page open, once the owner points the shared number at the hub; nobody answering gives a short message or a forward an Admin sets.",
+      "Every request from the phone service is checked against its signature, fail closed.",
+      "Four guides: the site staff guide (enquiries, visitors, careers pages, emails, health), the Admin guide (settings, the academy, the deck), the hub guide (to-dos, leads, the shared line, people,...",
+      "The academy: an Almash staff path (4 sections) and an Almash Admin path (5 sections), 6 sections and 36 quiz questions in all, each with its explanation."
+    ]
+  },
+  {
+    "id": "r1",
+    "title": "R1: parent site and the shared phone gateway",
+    "date": "2026-11-13",
+    "summary": "Status: built and checked on the build machine. Not deployed: GitHub is not connected yet and there is no server run (owner steps in docs/handoff/OWNER_STEPS.md).",
+    "points": [
+      "Hosting (2026-11-13): Next.js standalone on the Almash server behind Caddy. No Vercel, no Workers. @vercel/analytics and the Vercel-only parts of the old site are not carried over.",
+      "Careers feed contract (2026-11-13): GET https://almash.ca/api/careers/roles?business=<slug> returns { roles: [{ id, title, business, type, location, summary, apply_url }], updated_at }.",
+      "Kit 0.1.1 (fail closed, tighter grants) and 0.1.2 (email routed by category): merged, with the upgrade migrations (site 0011 and 0012).",
+      "Email routing (decision 0002): replies and staff email go through Amazon SES; marketing goes through Resend only. Every template declares its category. The site sends no marketing email in R1.",
+      "Next.js 16.4.6 on both apps: 16.3.8 had critical advisories, and npm audit --omit=dev now shows none.",
+      "Every email in Almash's own brand; nothing is sent from Almash in another brand's name."
+    ]
+  }
+]

@@ -1,0 +1,104 @@
+{
+  "slug": "sign-in-and-portals",
+  "title": "Sign-in and the two portals",
+  "blurb": "One hub sign-in, the site portal and the hub portal.",
+  "lessons": [
+    {
+      "title": "One sign-in for everything",
+      "scenes": [
+        {
+          "caption": "You sign in once, at the Almash hub, with your password and the 6-digit code from your authenticator app.",
+          "points": [
+            "The hub is hub.almash.ca",
+            "The code changes every 30 seconds",
+            "Never share your code"
+          ]
+        },
+        {
+          "caption": "The almash.ca staff portal sends you to the hub to sign in and brings you back.",
+          "points": [
+            "Same account",
+            "Same role"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Which portal for what",
+      "scenes": [
+        {
+          "caption": "The almash.ca staff portal holds enquiries from the contact form, visitors, the careers pages, emails and site health."
+        },
+        {
+          "caption": "The hub holds every business side by side: to-dos, leads, orders, the shared phone line, people and hiring.",
+          "points": [
+            "Today shows one card per business",
+            "An amber chip means a business is not updating"
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "prompt": "Where do you sign in for the almash.ca staff portal?",
+      "options": [
+        "On the contact page",
+        "At the Almash hub",
+        "With a separate password for each page"
+      ],
+      "answer": 1,
+      "explain": "Every Almash portal signs you in through the hub, with one account."
+    },
+    {
+      "prompt": "What do you need besides your password?",
+      "options": [
+        "A code sent by email",
+        "Nothing else",
+        "The 6-digit code from your authenticator app"
+      ],
+      "answer": 2,
+      "explain": "Two-step sign-in is required for all staff."
+    },
+    {
+      "prompt": "Where do enquiries from the almash.ca contact form land?",
+      "options": [
+        "Enquiries in the almash.ca staff portal",
+        "Hiring in the hub",
+        "Emails"
+      ],
+      "answer": 0,
+      "explain": "The site portal keeps enquiries; the hub reads them through the business API."
+    },
+    {
+      "prompt": "A business card on the hub Today page has an amber chip. What does it mean?",
+      "options": [
+        "The business is closed for good",
+        "The business is not updating; its last numbers stay",
+        "You lost your role there"
+      ],
+      "answer": 1,
+      "explain": "The hub shows its last copy, so nothing is lost while a business does not answer."
+    },
+    {
+      "prompt": "The page says the sign-in service is not answering. What do you do?",
+      "options": [
+        "Close every tab at once",
+        "Make a new account",
+        "Keep working; you have up to 30 minutes"
+      ],
+      "answer": 2,
+      "explain": "A grace period lets you finish; sign in again later."
+    },
+    {
+      "prompt": "Where do you open hub Hiring from on the site?",
+      "options": [
+        "The link at the top of Careers",
+        "The Settings page",
+        "The Emails page"
+      ],
+      "answer": 0,
+      "explain": "Roles live in the hub; the site Careers page links to it."
+    }
+  ]
+}

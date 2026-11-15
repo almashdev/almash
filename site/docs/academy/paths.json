@@ -1,0 +1,33 @@
+{
+  "paths": [
+    {
+      "code": "staff",
+      "title": "Almash staff",
+      "blurb": "Your first week: sign-in, enquiries, the shared line and consent.",
+      "roles": [
+        "staff"
+      ],
+      "sections": [
+        "sign-in-and-portals",
+        "enquiries",
+        "shared-line",
+        "consent-and-privacy"
+      ]
+    },
+    {
+      "code": "admin",
+      "title": "Almash Admin",
+      "blurb": "Everything staff learn, plus settings, the academy and hiring.",
+      "roles": [
+        "admin"
+      ],
+      "sections": [
+        "sign-in-and-portals",
+        "enquiries",
+        "consent-and-privacy",
+        "admin-pages",
+        "hiring-and-careers"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "slug": "enquiries",
+  "title": "Answering enquiries",
+  "blurb": "From a new message to a reply within one business day.",
+  "lessons": [
+    {
+      "title": "A new enquiry",
+      "scenes": [
+        {
+          "caption": "A new enquiry makes a reply to-do on Today. The contact page promises a reply within one business day.",
+          "points": [
+            "Open it from Today or Enquiries",
+            "Read the topic and the company it is about"
+          ]
+        },
+        {
+          "caption": "Take it first: choose yourself as Owner and press Assign, so nobody else answers the same person."
+        }
+      ]
+    },
+    {
+      "title": "Reply and record",
+      "scenes": [
+        {
+          "caption": "Reply by email or phone and greet with your own name. Then add a note of what was said.",
+          "points": [
+            "Notes are for the next person",
+            "Write facts, not opinions"
+          ]
+        },
+        {
+          "caption": "Set the status. Any status other than new closes the reply to-do.",
+          "points": [
+            "Contacted: you replied",
+            "Qualified: a real opportunity",
+            "Spam: not a real request"
+          ]
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "prompt": "How soon should an enquiry get a reply?",
+      "options": [
+        "Within one business day",
+        "Within a week",
+        "Only when it is urgent"
+      ],
+      "answer": 0,
+      "explain": "The contact page promises a reply within one business day."
+    },
+    {
+      "prompt": "What is the first thing to do when you open a new enquiry you will answer?",
+      "options": [
+        "Mark it Won",
+        "Assign it to yourself",
+        "Delete it"
+      ],
+      "answer": 1,
+      "explain": "Assigning stops two people answering the same person."
+    },
+    {
+      "prompt": "Which status closes the reply to-do?",
+      "options": [
+        "Only Won",
+        "Only Spam",
+        "Any status other than new"
+      ],
+      "answer": 2,
+      "explain": "Moving off new means someone has acted on it."
+    },
+    {
+      "prompt": "You replied by email and wait for an answer. Which status fits?",
+      "options": [
+        "Contacted",
+        "Qualified",
+        "Lost"
+      ],
+      "answer": 0,
+      "explain": "Contacted means you replied and wait for them."
+    },
+    {
+      "prompt": "A message is clearly not a real request. What do you do?",
+      "options": [
+        "Reply to it",
+        "Mark it Spam",
+        "Leave it as new"
+      ],
+      "answer": 1,
+      "explain": "Spam keeps the lists clean and closes the to-do."
+    },
+    {
+      "prompt": "The enquiry is about one of the companies. What do you do?",
+      "options": [
+        "Ignore it",
+        "Forward it to your personal email",
+        "Assign it to the person who looks after that company, with a note"
+      ],
+      "answer": 2,
+      "explain": "The right person answers, and the note says what you already did."
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "slug": "shared-line",
+  "title": "The shared phone line",
+  "blurb": "One number for every business, and how to greet.",
+  "lessons": [
+    {
+      "title": "One number, rings everyone",
+      "scenes": [
+        {
+          "caption": "Every Almash business shares one phone number. A call rings everyone with a hub page open.",
+          "points": [
+            "Greet with your own name only",
+            "Never say a business name first"
+          ]
+        },
+        {
+          "caption": "The call box shows the businesses that know the caller and opens the scripts on that business.",
+          "points": [
+            "Press another business to switch",
+            "An unknown caller is untagged"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "After the call",
+      "scenes": [
+        {
+          "caption": "Open Phone, open the caller and add a note. Tag it with the business it was about."
+        },
+        {
+          "caption": "STOP opts a number out of marketing texts from every business. Texts about an open order or booking still go."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "prompt": "How do you answer the shared line?",
+      "options": [
+        "With the business name",
+        "With the owner's name",
+        "With your own name"
+      ],
+      "answer": 2,
+      "explain": "One line serves every business, so staff greet with their own name only."
+    },
+    {
+      "prompt": "Whose number does the caller see when you call from the hub?",
+      "options": [
+        "The shared number",
+        "Your own mobile",
+        "A number for each business"
+      ],
+      "answer": 0,
+      "explain": "Your own number is never used or shown."
+    },
+    {
+      "prompt": "A caller is known to two businesses. Which scripts open first?",
+      "options": [
+        "Always the first business in the menu",
+        "The business with the most recent open item",
+        "None"
+      ],
+      "answer": 1,
+      "explain": "The pop-up defaults to the most recent open item; you can switch."
+    },
+    {
+      "prompt": "A number has sent STOP. What still goes to it?",
+      "options": [
+        "Marketing texts from another business",
+        "Nothing at all, ever",
+        "Texts about an open order or booking"
+      ],
+      "answer": 2,
+      "explain": "STOP covers marketing from every business; transactional texts for open work still go."
+    },
+    {
+      "prompt": "Where do you write what a call was about?",
+      "options": [
+        "A note on the caller in Phone, tagged with the business",
+        "A sticky note",
+        "Nowhere"
+      ],
+      "answer": 0,
+      "explain": "Notes keep one thread per number that everyone can read."
+    },
+    {
+      "prompt": "Do you tell callers the call may be recorded?",
+      "options": [
+        "Yes, every time",
+        "No, there is no recording notice",
+        "Only to new callers"
+      ],
+      "answer": 1,
+      "explain": "The owner rule is no recording notice on the shared line."
+    }
+  ]
+}

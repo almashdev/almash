@@ -5,11 +5,12 @@ import { requireStaff } from '@/lib/server/session';
 import { signOutAction } from '@/app/sign-in/actions';
 import { Nav } from '@/components/Nav';
 import { CallPopup } from '@/components/CallPopup';
+import { PortalPhone } from '@/components/PortalPhone';
 
 export interface Me { is_owner: boolean; unseen_alerts: number; businesses: Array<{ slug: string; name: string; role: string; is_admin: boolean; money: boolean; public_url: string; status: string }> }
 
 // Every portal page: signed in with the second factor; the nav shows what this person may open; the incoming-call
-// pop-up sits on every page (the shared line, 0007).
+// pop-up and the browser phone (0011) sit on every page (the shared line, 0007).
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const s = await requireStaff();
   const me = await call<Me>('portal_me', s.staff_id);
@@ -33,6 +34,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
       </header>
       <main className="h-main">{children}</main>
       <CallPopup />
+      <PortalPhone />
     </>
   );
 }

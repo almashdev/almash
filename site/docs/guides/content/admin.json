@@ -1,0 +1,51 @@
+{
+  "portal": "admin",
+  "title": "Almash site admin guide",
+  "blurb": "Settings, the academy and the investor deck: what only an Admin does.",
+  "audience": [
+    "admin"
+  ],
+  "sort": 2,
+  "sections": [
+    {
+      "slug": "getting-started",
+      "kind": "start",
+      "title": "Getting started as an Admin",
+      "blurb": "What an Admin sees that staff do not.",
+      "body_md": "An Admin has every staff page plus three more in the menu: **Settings**, **Academy setup** and **Investor deck**. The database checks the role on every save, so a page an Admin opens is refused to anyone else, and every change is recorded with who made it.\n\n1. Sign in through the hub as usual. Your role comes from the hub.\n2. Read the staff guide first: Admins answer enquiries too.\n3. Check **Health** once a day: scheduled jobs, alerts, the email queue and the careers feed.",
+      "html": "<p class=\"gd-p\">An Admin has every staff page plus three more in the menu: <b class=\"gd-ui\">Settings</b>, <b class=\"gd-ui\">Academy setup</b> and <b class=\"gd-ui\">Investor deck</b>. The database checks the role on every save, so a page an Admin opens is refused to anyone else, and every change is recorded with who made it.</p><div class=\"gd-stepblock\"><ol class=\"gd-ol\"><li><span class=\"gd-n\" aria-hidden=\"true\">1</span><div class=\"gd-t\">Sign in through the hub as usual. Your role comes from the hub.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">2</span><div class=\"gd-t\">Read the staff guide first: Admins answer enquiries too.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">3</span><div class=\"gd-t\">Check <b class=\"gd-ui\">Health</b> once a day: scheduled jobs, alerts, the email queue and the careers feed.</div></li></ol></div>"
+    },
+    {
+      "slug": "settings",
+      "kind": "chapter",
+      "title": "Change a setting",
+      "blurb": "Wording, limits and switches the site reads without a deploy.",
+      "body_md": "Settings hold values that change without a new release: the contact phone, wording on the site and similar values. Each is grouped under its heading.\n\n1. Open **Settings**.\n2. Find the setting in its group. A tick box is on or off; a list is written with commas between the items.\n3. Change the value and press **Save** on that line. The time beside it shows the last change.\n4. A red message at the top means the value was refused. Read it, fix the value and save again.\n\n> Watch out: A number setting takes a number only. Write `5`, not `five`.",
+      "html": "<p class=\"gd-p\">Settings hold values that change without a new release: the contact phone, wording on the site and similar values. Each is grouped under its heading.</p><div class=\"gd-stepblock\"><ol class=\"gd-ol\"><li><span class=\"gd-n\" aria-hidden=\"true\">1</span><div class=\"gd-t\">Open <b class=\"gd-ui\">Settings</b>.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">2</span><div class=\"gd-t\">Find the setting in its group. A tick box is on or off; a list is written with commas between the items.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">3</span><div class=\"gd-t\">Change the value and press <b class=\"gd-ui\">Save</b> on that line. The time beside it shows the last change.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">4</span><div class=\"gd-t\">A red message at the top means the value was refused. Read it, fix the value and save again.</div></li></ol></div><aside class=\"gd-box gd-box--warn\"><span class=\"gd-lbl\">Watch out</span><div>A number setting takes a number only. Write <span class=\"gd-url\">5</span>, not <span class=\"gd-url\">five</span>.</div></aside>"
+    },
+    {
+      "slug": "academy-setup",
+      "kind": "chapter",
+      "title": "Run the academy",
+      "blurb": "The pass mark, the gate, lessons and questions, and everyone's progress.",
+      "body_md": "Each staff role has a path of short sections. A section has lessons and a quiz; passing it opens the next one.\n\n1. Open **Academy setup**.\n2. Under **Pass mark and gate**, set the pass mark (50% to 100%, 80% by default) and press **Save settings**.\n3. Turn the gate on when every new person must finish their path before the rest of the portal opens. Admins are never gated.\n4. Under **Progress**, see each person's path, the sections passed and their last try.\n5. To fix a lesson or a question, open the section, change it and press **Save lesson** or **Save question**. The section is then marked **Edited here** and later updates from the repository keep your edit.\n\n> Good to know: Quizzes are marked in the database. The right answers never reach a staff member's browser.",
+      "html": "<p class=\"gd-p\">Each staff role has a path of short sections. A section has lessons and a quiz; passing it opens the next one.</p><div class=\"gd-stepblock\"><ol class=\"gd-ol\"><li><span class=\"gd-n\" aria-hidden=\"true\">1</span><div class=\"gd-t\">Open <b class=\"gd-ui\">Academy setup</b>.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">2</span><div class=\"gd-t\">Under <b class=\"gd-ui\">Pass mark and gate</b>, set the pass mark (50% to 100%, 80% by default) and press <b class=\"gd-ui\">Save settings</b>.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">3</span><div class=\"gd-t\">Turn the gate on when every new person must finish their path before the rest of the portal opens. Admins are never gated.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">4</span><div class=\"gd-t\">Under <b class=\"gd-ui\">Progress</b>, see each person&#39;s path, the sections passed and their last try.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">5</span><div class=\"gd-t\">To fix a lesson or a question, open the section, change it and press <b class=\"gd-ui\">Save lesson</b> or <b class=\"gd-ui\">Save question</b>. The section is then marked <b class=\"gd-ui\">Edited here</b> and later updates from the repository keep your edit.</div></li></ol></div><aside class=\"gd-box\"><span class=\"gd-lbl\">Good to know</span><div>Quizzes are marked in the database. The right answers never reach a staff member&#39;s browser.</div></aside>"
+    },
+    {
+      "slug": "deck",
+      "kind": "chapter",
+      "title": "Present the investor deck",
+      "blurb": "The slides and the investor updates written from each release.",
+      "body_md": "1. Open **Investor deck**.\n2. The slides come from the repository. Every figure on a slide names where it comes from; a value without a source is never shown.\n3. **Investor updates** are written from the release notes, newest first. Each release note adds one update.\n4. To change a slide, ask a developer: slides change through the repository so every version is kept.",
+      "html": "<div class=\"gd-stepblock\"><ol class=\"gd-ol\"><li><span class=\"gd-n\" aria-hidden=\"true\">1</span><div class=\"gd-t\">Open <b class=\"gd-ui\">Investor deck</b>.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">2</span><div class=\"gd-t\">The slides come from the repository. Every figure on a slide names where it comes from; a value without a source is never shown.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">3</span><div class=\"gd-t\"><b class=\"gd-ui\">Investor updates</b> are written from the release notes, newest first. Each release note adds one update.</div></li><li><span class=\"gd-n\" aria-hidden=\"true\">4</span><div class=\"gd-t\">To change a slide, ask a developer: slides change through the repository so every version is kept.</div></li></ol></div>"
+    },
+    {
+      "slug": "trouble",
+      "kind": "reference",
+      "title": "If something goes wrong",
+      "blurb": "The usual problems on Admin pages.",
+      "body_md": "| What you see | What to do |\n| --- | --- |\n| **Settings** shows a message instead of the settings | Your role is not Admin in the hub. Ask the owner |\n| A saved setting does not show on the site | Pages are cached for a short time; check again after a minute |\n| A staff member says the academy blocks them | The gate is on. Check their **Progress** or turn the gate off under **Pass mark and gate** |\n| A quiz question is wrong | Fix it in **Academy setup**, then tell a developer so the repository gets the same fix |\n| The deck shows an old update | A new release note has not been built yet. Ask a developer |",
+      "html": "<div class=\"gd-tablewrap\"><table class=\"gd-table\"><thead><tr><th scope=\"col\">What you see</th><th scope=\"col\">What to do</th></tr></thead><tbody><tr><td><b class=\"gd-ui\">Settings</b> shows a message instead of the settings</td><td>Your role is not Admin in the hub. Ask the owner</td></tr><tr><td>A saved setting does not show on the site</td><td>Pages are cached for a short time; check again after a minute</td></tr><tr><td>A staff member says the academy blocks them</td><td>The gate is on. Check their <b class=\"gd-ui\">Progress</b> or turn the gate off under <b class=\"gd-ui\">Pass mark and gate</b></td></tr><tr><td>A quiz question is wrong</td><td>Fix it in <b class=\"gd-ui\">Academy setup</b>, then tell a developer so the repository gets the same fix</td></tr><tr><td>The deck shows an old update</td><td>A new release note has not been built yet. Ask a developer</td></tr></tbody></table></div>"
+    }
+  ]
+}

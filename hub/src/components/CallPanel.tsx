@@ -1,11 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { useAct } from './useAct';
+import { dayClockTo } from '../../../packages/kit/src/time/clock.ts';
 import { tagLabel } from '../../../packages/kit/src/comms/brand.ts';
 import { callState, callTimer, callerTitle, greetingFor, itemsView, notesView, recordTabs, scriptTabs, tagChoice } from '../../../packages/kit/src/comms/calls.ts';
 import type { PopupData } from '@/lib/phone/types';
 
-const time = (iso: string | number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+// the kit clock: the same words on the server and in every browser (no hydration mismatch, CarmaCars Release 46)
+const time = (iso: string | number) => dayClockTo(iso);
 
 /** The call pop-up's body (inventory 10b, kit comms): the caller as one person across the businesses, the greeting with the
  *  staff member's own name, each business's record (default: the match), script tabs, and notes tagged by business. */
