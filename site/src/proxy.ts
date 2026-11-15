@@ -1,11 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { cspHeader, newNonce, securityHeaders } from '@kit/security/csp.ts';
 import { CROSS_SITE_REFUSAL, crossSiteWriteRefused, unusedFrameworkPath, SIGNED_SENDER_PREFIXES } from '@kit/security/request-guard.ts';
-import { BLOCKED_BOT } from '@kit/security/bot-shield.ts';
 import { goneRole } from '@/server/gone';
 
-// Before every page and route: a nonce content security policy, the security headers, the cross-site write guard and
-// the scraper refusal. Routes that check their own sender (signed, bearer or an origin allow-list) pass the guard.
+// Before every page and route: a nonce content security policy, the security headers and the cross-site write guard;
+// no crawler is refused (the owner). Routes that check their own sender (signed, bearer or an origin allow-list) pass the guard.
 const SELF_CHECKED = [...SIGNED_SENDER_PREFIXES, '/api/contact', '/api/notify', '/api/tick'];
 
 // What people see at the address of a role that is no longer open (410 tells search engines to drop it).
@@ -16,8 +15,6 @@ const GONE_PAGE = `<!doctype html><html lang="en-CA"><head><meta charset="utf-8"
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (unusedFrameworkPath(path)) return new NextResponse('Not found.', { status: 404 });
-  const ua = req.headers.get('user-agent') ?? '';
-  if (BLOCKED_BOT.test(ua) && path !== '/robots.txt') return new NextResponse('Not available.', { status: 403 });
   const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? req.nextUrl.host;
   if (crossSiteWriteRefused(req.method, `https://${host}${path}`, req.headers.get('origin'), req.headers.get('sec-fetch-site'), SELF_CHECKED)) {
     return new NextResponse(CROSS_SITE_REFUSAL, { status: 403, headers: { 'cache-control': 'no-store' } });

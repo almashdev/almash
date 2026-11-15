@@ -7,7 +7,7 @@ import { brands } from './settings';
 // The list of indexable pages: the sitemap, llms.txt and the checks all read this one list. A careers page is in it
 // only when it passes the quality gate.
 export interface PageRow { path: string; title: string; lastmod: string | null; group: 'main' | 'brands' | 'careers' }
-export const FIXED: ReadonlyArray<[path: string, title: string]> = [['/', 'Almash'], ['/brands', 'Almash companies'], ['/about', 'About Almash'], ['/careers', 'Careers at Almash'], ['/contact', 'Contact Almash'], ['/privacy', 'Privacy at Almash'], ['/terms', 'Terms of use']];
+export const FIXED: ReadonlyArray<[path: string, title: string]> = [['/', 'Almash'], ['/brands', 'Almash companies'], ['/about', 'About Almash'], ['/careers', 'Careers at Almash'], ['/contact', 'Contact Almash'], ['/faq', 'Questions about Almash'], ['/help', 'Help for visitors'], ['/privacy', 'Privacy at Almash'], ['/terms', 'Terms of use']];
 
 export async function indexablePages(): Promise<PageRow[]> {
   const [list, c, rules] = await Promise.all([brands(), careers(), gateRules()]);
