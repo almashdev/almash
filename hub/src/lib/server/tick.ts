@@ -37,6 +37,7 @@ async function minuteTick(s: State) {
   s.minute = true;
   try {
     await call('tick_clean');
+    await call('voice_clean');
     await call('jobs_watch');
     await rotateSigningKeys();
   } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); } finally { s.minute = false; }

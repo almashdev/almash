@@ -1,12 +1,15 @@
+import { dayClockTo, torontoAt } from '../../../../packages/kit/src/time/clock.ts';
+
 // Times and money, shown the same way on every page. Toronto time; money from integer cents with its currency.
-const TZ = 'America/Toronto';
-const dtf = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const df = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: 'short', day: 'numeric' });
+// Times use the kit clock (Intl's numbers, our words: "Nov 8, 3:05 p.m."), so the server and every browser write the
+// same text and a page never fails to hydrate on a time (ported from CarmaCars Release 46).
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dateOnly = (d: Date) => { const p = torontoAt(d); return p ? `${MON[p.month - 1]} ${p.day}, ${p.year}` : ''; };
 
 export function when(iso: string | null | undefined, withTime = true): string {
   if (!iso) return '';
   const d = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
-  return Number.isNaN(d.getTime()) ? '' : (withTime && iso.length > 10 ? dtf : df).format(d);
+  return Number.isNaN(d.getTime()) ? '' : withTime && iso.length > 10 ? dayClockTo(d) : dateOnly(d);
 }
 
 /** Waits in one humane format: "40 s", "12 min", "3 h", "6 days". */

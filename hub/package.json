@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
@@ -14,7 +16,7 @@
     "bootstrap-owner": "node scripts/bootstrap-owner.mjs"
   },
   "dependencies": {
-    "next": "16.3.8",
+    "next": "16.4.6",
     "postgres": "^3.4.9",
     "qrcode-generator": "2.0.4",
     "react": "^19.3.0",

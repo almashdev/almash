@@ -3,6 +3,7 @@ import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
 import { CallView } from '@/components/CallView';
+import { CallButton } from '@/components/PortalPhone';
 import { Badge, Card, Filters, PageHead, Table, when, type Col } from '@/components/ui';
 import type { Me } from '../layout';
 
@@ -45,7 +46,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
         ...me.businesses.map((b) => [b.slug, `${b.name}${counts[b.slug] ? ` (${counts[b.slug]})` : ''}`] as [string, string]), ['none', 'Not tagged']]} />
       <Filters base="/phone" name="channel" value={sp.channel ?? ''} sp={sp} options={[['', 'Calls and texts'], ['call', 'Calls'], ['text', 'Texts']]} />
       {thread && (
-        <Card title={thread.name ?? thread.number} aside={<Link className="btn btn--ghost btn--sm" href={href({ thread: '' })}>Close</Link>}>
+        <Card title={thread.name ?? thread.number} aside={<><CallButton number={thread.number} name={thread.name} /> <Link className="btn btn--ghost btn--sm" href={href({ thread: '' })}>Close</Link></>}>
           {lastCall ? <CallView id={lastCall.id} /> : (
             <Act action="call.note" payload={{ thread: thread.id }} label="Add a note" fields={[{ name: 'text', label: 'Note', type: 'textarea', required: true },
               { name: 'business', label: 'Tag (optional)', type: 'select', options: me.businesses.map((b) => [b.slug, b.name]) }]} done="Saved." />

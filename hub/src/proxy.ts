@@ -14,9 +14,15 @@ export function proxy(req: NextRequest) {
   }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
+  // 0011: the browser phone (Twilio's Voice SDK, self-hosted under /vendor) on portal pages: signalling on wss://*.twilio.com,
+  // call insights on eventgw, the ringing tones on sdk.twilio.com; the microphone for this origin only. Sign-in and the
+  // API keep the closed policy.
+  const p = req.nextUrl.pathname;
+  const voice = !(p.startsWith('/sign-in') || p.startsWith('/sso') || p.startsWith('/api/') || p.startsWith('/internal/') || p.startsWith('/no-access'));
   const csp = [
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`, `style-src 'self' 'unsafe-inline'`,
-    "img-src 'self' data:", "font-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
+    "img-src 'self' data:", "font-src 'self'", `connect-src 'self'${voice ? ' wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com' : ''}`,
+    `media-src 'self'${voice ? ' https://sdk.twilio.com' : ''}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
   ].join('; ');
   const h = new Headers(req.headers);
   h.set('x-nonce', nonce);
@@ -26,7 +32,7 @@ export function proxy(req: NextRequest) {
   res.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
   res.headers.set('x-content-type-options', 'nosniff');
   res.headers.set('referrer-policy', 'same-origin');
-  res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+  res.headers.set('permissions-policy', `camera=(), microphone=${voice ? '(self)' : '()'}, geolocation=()`);
   return res;
 }
 

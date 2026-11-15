@@ -98,3 +98,23 @@ h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0; }
 .h-call__script { background: var(--surface); border-radius: 8px; padding: var(--s3); margin: var(--s2) 0; }
 .h-call__script ul { margin: var(--s2) 0 0; padding-left: 1.2em; }
 @media (max-width: 640px) { .h-call { right: var(--s2); left: var(--s2); bottom: var(--s2); width: auto; } }
+
+/* Phone net (ported from CarmaCars Release 46): every dialog, the call pop-up, the call bar and the top row fit a 375 and a
+   320 px screen with nothing past either side. Labels wrap inside their buttons, a long word or number wraps instead of
+   running off, and the notch's safe area is kept. */
+dialog, .h-dialog { max-width: calc(100% - 6px - 2em - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); max-height: calc(100dvh - 2rem); overflow-y: auto; overflow-wrap: anywhere; }
+dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p, li, label, div) { min-width: 0; }
+.h-main { padding-left: max(var(--s4), env(safe-area-inset-left, 0px)); padding-right: max(var(--s4), env(safe-area-inset-right, 0px)); }
+.h-main > * { min-width: 0; }
+.h-kv dd, .h-list li > span, .h-card { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .h-top__in { flex-wrap: wrap; gap: var(--s2); padding-left: max(var(--s3), env(safe-area-inset-left, 0px)); padding-right: max(var(--s3), env(safe-area-inset-right, 0px)); }
+  .h-nav { order: 3; flex: 1 1 100%; }
+  .btn { white-space: normal; height: auto; min-height: 40px; text-align: center; }
+  .h-dialog { width: calc(100vw - 1rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); padding: var(--s3); }
+  .h-call { left: max(var(--s2), env(safe-area-inset-left, 0px)); right: max(var(--s2), env(safe-area-inset-right, 0px)); bottom: max(var(--s2), env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 1rem); overflow-wrap: anywhere; }
+  .h-kv { grid-template-columns: minmax(0, 1fr); }
+  .h-grid { grid-template-columns: minmax(0, 1fr); }
+  .h-table td { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
+  .h-search { max-width: 100%; }
+}
