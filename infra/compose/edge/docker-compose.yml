@@ -1,5 +1,6 @@
 # Project almash-edge: Caddy, the only container with public ports (80, 443 TCP, 443 UDP) (spec 2.1, 2.2, 9).
 # It joins every network so it can reach each app (<slug>-web) and its slim Supabase services by name.
+# Certificates: Cloudflare Origin CA (caddy/certs/<domain>/) where present, else Let's Encrypt.
 # .env holds CF_RANGES (Cloudflare's published ranges, refreshed by `almash up edge`) and ACME_EMAIL.
 name: almash-edge
 
@@ -23,6 +24,9 @@ services:
     volumes:
       - /opt/almash/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - /opt/almash/caddy/sites:/etc/caddy/sites:ro
+      # Cloudflare Origin CA certificates, one folder per domain (`almash cert install`, from the server-provision
+      # workflow; the Cloudflare token never reaches this server)
+      - /opt/almash/caddy/certs:/etc/caddy/certs:ro
       - /opt/almash/data/caddy:/data
       - caddy-config:/config
     healthcheck:

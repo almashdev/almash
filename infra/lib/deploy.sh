@@ -63,16 +63,28 @@ caddy_install_site() {
   say "Caddy refused sites/$s.caddy: $(tail -n 3 "$STATE/caddy-validate.log" | tr '\n' ' ')"; return 1
 }
 
-# site_render <slug> <out>: the template, when the bundle brings no site.caddy
+# site_domain <slug>: the domain the site file is written for (the business's compose .env, else the registry)
+site_domain() {
+  local d=""
+  if [ "$1" = hub ]; then d="${ALMASH_HUB_DOMAIN:-}"; else d=$(env_get "$(compose_dir "$1")/.env" DOMAIN 2>/dev/null || true); fi
+  [ -n "$d" ] || d=$(reg_get "$1" domain 2>/dev/null || true)
+  echo "${d:-$1.invalid}"
+}
+
+# site_render <slug> <out> [source]: the repository's own site file (source) or the template, with __SLUG__ and
+# __DOMAIN__ filled in, the api block left out for a business without Auth, REST or Storage, and a `tls` line for
+# every site an installed Cloudflare Origin CA certificate covers (lib/tls.sh)
 site_render() {
-  local s="$1" domain tmpl=biz
+  local s="$1" out="$2" src="${3:-}" domain tmpl=biz
   [ "$s" = hub ] && tmpl=hub
-  domain=$(env_get "$(compose_dir "$s")/.env" DOMAIN); [ "$s" = hub ] && domain="${ALMASH_HUB_DOMAIN:-almash.ca}"
-  sed -e "s/__SLUG__/$s/g" -e "s/__DOMAIN__/$domain/g" "$SHARE/caddy/sites/$tmpl.caddy.tmpl" > "$2"
+  [ -n "$src" ] || src="$SHARE/caddy/sites/$tmpl.caddy.tmpl"
+  domain=$(site_domain "$s")
+  sed -e "s/__SLUG__/$s/g" -e "s/__DOMAIN__/$domain/g" "$src" > "$out"
   if ! { reg_has_service "$s" auth || reg_has_service "$s" rest || reg_has_service "$s" storage; }; then
     # no Supabase services: the api.<domain> block is left out
-    sed -i '/^# api-begin/,/^# api-end/d' "$2"
+    sed -i '/^# api-begin/,/^# api-end/d' "$out"
   fi
+  site_tls "$out"
 }
 
 # in_net <slug> <wget args>: a request from inside the business's network (Caddy is on every network)
@@ -168,7 +180,7 @@ cmd_deploy() {
   echo "$tag" > "$STATE/web-$s.tag"
   # 6. Caddy's site file
   local site; site=$(mktemp); CLEANUP_DIRS+=("$site")
-  if [ -n "$bundle" ] && [ -f "$bundle/site.caddy" ]; then cp "$bundle/site.caddy" "$site"; else site_render "$s" "$site"; fi
+  if [ -n "$bundle" ] && [ -f "$bundle/site.caddy" ]; then site_render "$s" "$site" "$bundle/site.caddy"; else site_render "$s" "$site"; fi
   caddy_install_site "$s" "$site" || say "the site file was refused; Caddy keeps the previous one"
   # 7. verify, or roll back by itself
   if ! verify_live "$s" "$tag" "${bundle:+$bundle/pages.txt}"; then

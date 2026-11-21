@@ -1,5 +1,8 @@
 # Runbook: bootstrap the server
 
+> Delivery day uses the `server-provision` workflow, which runs every step below over SSH (docs/server/GO-LIVE.md).
+> This page is the by-hand version and the reference for what each step does.
+
 From an ordered VPS (spec 1.1: 8 vCPU, 24 GB, 200 GB NVMe, Ubuntu 24.04, Canada) to Postgres and Caddy running with
 backups on. Everything below runs from GitHub Actions or as root on the server; the owner only pastes keys.
 

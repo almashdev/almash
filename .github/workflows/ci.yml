@@ -115,9 +115,11 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_SSH_KEY: ${{ inputs.app == 'hub' && secrets.DEPLOY_SSH_KEY_HUB || secrets.DEPLOY_SSH_KEY_ALMASH }}
         run: bash ../infra/ci/deploy-app.sh ${{ inputs.action }} ${{ inputs.app }}
-      - name: Live check
+      - name: Live check (on the server by name; before the DNS switch the public name still reaches the old host)
         if: inputs.action == 'deploy'
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          HOST: ${{ inputs.app == 'hub' && 'hub.almash.ca' || 'almash.ca' }}
         run: |
-          url=${{ inputs.app == 'hub' && 'https://hub.almash.ca' || 'https://almash.ca' }}
-          for i in $(seq 1 30); do curl -fsS "$url/api/health" | grep -q '"ok":true' && exit 0; sleep 4; done
+          for _ in $(seq 1 30); do curl -fsSk --resolve "$HOST:443:$DEPLOY_HOST" "https://$HOST/api/health" | grep -q '"ok":true' && exit 0; sleep 4; done
           echo "the live health check did not pass" >&2; exit 1

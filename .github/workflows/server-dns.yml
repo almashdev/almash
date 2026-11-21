@@ -1,0 +1,90 @@
+name: server-dns
+
+# The DNS cutover of an app to the Almash server, with Cloudflare's API on the runner (infra/server/dns.sh; the token
+# never reaches the server). Run by hand, one app at a time or all of them:
+#   check     the server answers for every name (asked directly, nothing changes)
+#   apply     check, save the current records (artifact dns-records), one proxied A record per name to the server,
+#             SSL "Full (strict)", then /api/health through Cloudflare; a failure there restores the saved records
+#   rollback  the records saved by an apply run (its run id) back, this server's records removed
+# The apps on the server are listed in infra/server/live (committed here), which server-health watches.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [all, almash, hub, zillions, cleanguys, adrunners, tokenrocket, ajar, boook, buyback]
+      action:
+        description: check, apply or rollback
+        type: choice
+        options: [check, apply, rollback]
+        default: check
+      apply_run:
+        description: For rollback, the run id of the apply run whose saved records to restore
+        type: string
+        default: ''
+
+permissions:
+  contents: write   # infra/server/live
+  actions: read     # the saved records of an earlier run
+
+concurrency:
+  group: server-dns
+  cancel-in-progress: false
+
+jobs:
+  dns:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      APP: ${{ inputs.app }}
+      ACTION: ${{ inputs.action }}
+      OUT: ${{ github.workspace }}/dns-records
+    steps:
+      - uses: actions/checkout@v4
+      - name: Records saved by the apply run
+        if: inputs.action == 'rollback'
+        uses: actions/download-artifact@v4
+        with:
+          name: dns-records
+          path: dns-records
+          run-id: ${{ inputs.apply_run }}
+          github-token: ${{ github.token }}
+      - name: ${{ inputs.action }} ${{ inputs.app }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::the CLOUDFLARE_API_TOKEN secret is missing"; exit 1; }
+          mkdir -p "$OUT"
+          if [ "$APP" = all ]; then apps=$(grep -vE '^[[:space:]]*(#|$)' infra/server/dns.conf | awk '{print $1}'); else apps="$APP"; fi
+          fails=()
+          for a in $apps; do
+            case "$ACTION" in
+              check) infra/server/dns.sh check "$a" || fails+=("$a") ;;
+              apply)
+                if infra/server/dns.sh apply "$a" "$OUT/$a.json"; then
+                  grep -qx "$a" infra/server/live || echo "$a" >> infra/server/live
+                else fails+=("$a"); fi ;;
+              rollback)
+                if infra/server/dns.sh rollback "$a" "$OUT/$a.json"; then sed -i "/^$a\$/d" infra/server/live; else fails+=("$a"); fi ;;
+            esac
+          done
+          [ "${#fails[@]}" = 0 ] || { echo "::error::$ACTION failed for: ${fails[*]}"; exit 1; }
+      - name: Keep the saved records (for a rollback)
+        if: always() && inputs.action == 'apply'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dns-records
+          path: dns-records
+          retention-days: 90
+          if-no-files-found: ignore
+      - name: Commit infra/server/live
+        if: always() && inputs.action != 'check'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git add infra/server/live
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "server-dns: $ACTION $APP [skip ci]"
+          git push -q origin "HEAD:$BRANCH" || echo "::warning::could not push infra/server/live to $BRANCH: update it by hand ($(grep -v '^#' infra/server/live | tr '\n' ' '))"

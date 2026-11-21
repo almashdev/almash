@@ -23,7 +23,7 @@ A deploy that fails its own verification rolls back by itself (runbook deploy).
 
 Never by hand. Write the fix as the next migration and deploy it. If data was damaged, restore it (runbook restore,
 "A few rows lost" or "One database"); the deploy's own pre-deploy dump is the newest restore point
-(`dumps/<slug>/<stamp>/`, the stamp just before the deploy in `log/jobs.jsonl`).
+(`almash/<slug>/dumps/<stamp>/`, the stamp just before the deploy in `log/jobs.jsonl`).
 
 ## Caddy's site file
 

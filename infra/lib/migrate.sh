@@ -9,6 +9,11 @@
 
 MIG_NAME_RE='^([0-9]{4})_([a-z0-9]+(_[a-z0-9]+)*)\.sql$'
 
+# mig_toplevel <file>: the SQL with comments and dollar-quoted bodies ($$...$$, $tag$...$tag$) removed
+mig_toplevel() {
+  perl -0777 -pe 's/--[^\n]*//g; s/\$([A-Za-z_][A-Za-z0-9_]*|)\$.*?\$\1\$/\$\$/gs' "$1"
+}
+
 mig_dirs() { # dir -> sets MIG_DIR and EXT_FILE
   local d="${1%/}"
   [ -d "$d" ] || die "no such folder: $d"
@@ -29,15 +34,23 @@ mig_scan() {
     MIG_BASE[$n]="$base"
     MIG_SHA[$n]=$(sha256sum "$f" | cut -d' ' -f1)
     MIG_FILES+=("$f")
-    # one transaction per file is the runner's: no transaction control, no psql commands, no extensions
-    if sed -e 's/--.*$//' "$f" | grep -qiE '^[[:space:]]*(begin|commit|rollback|end|start[[:space:]]+transaction|abort)[[:space:]]*(transaction|work)?[[:space:]]*;'; then
+    # one transaction per file is the runner's: no transaction control, no psql commands, no extensions. Checked on
+    # the top level only: a function body ($$ ... $$) may end a block with `end;`, which is not transaction control.
+    if mig_toplevel "$f" | grep -qiE '^[[:space:]]*(begin|commit|rollback|end|start[[:space:]]+transaction|abort)[[:space:]]*(transaction|work)?[[:space:]]*;'; then
       bad+=("$base: holds transaction control (each file already runs in one transaction)")
     fi
     # shellcheck disable=SC1003 # a literal backslash
     if grep -qE '^[[:space:]]*\\' "$f"; then bad+=("$base: holds a psql command (a line starting with a backslash)"); fi
-    if sed -e 's/--.*$//' "$f" | grep -qiE '(create|drop|alter)[[:space:]]+extension'; then
+    # `create extension if not exists <name>` is a no-op for a name db/extensions.txt lists (created first, by the
+    # superuser); anything else that creates, drops or changes an extension is refused
+    local stmt ext
+    while IFS= read -r stmt; do
+      [ -n "$stmt" ] || continue
+      ext=$(sed -nE 's/^create[[:space:]]+extension[[:space:]]+if[[:space:]]+not[[:space:]]+exists[[:space:]]+"?([a-z0-9_-]+)"?.*$/\1/ip' <<<"$stmt")
+      if [ -n "$ext" ] && [ -f "$EXT_FILE" ] && sed 's/#.*//' "$EXT_FILE" | tr -d ' \t' | grep -qxiF "$ext"; then continue; fi
       bad+=("$base: creates or changes an extension (ask for it in db/extensions.txt instead)")
-    fi
+      break
+    done < <(mig_toplevel "$f" | tr '\n' ' ' | grep -oiE '(create|drop|alter)[[:space:]]+extension[^;]*' || true)
   done < <(find "$MIG_DIR" -maxdepth 1 -type f \( -name '*.sql' -o -name '*.SQL' \) | sort)
   if [ "${#bad[@]}" -gt 0 ]; then printf '[almash] migration refused: %s\n' "${bad[@]}" >&2; exit 1; fi
 }
