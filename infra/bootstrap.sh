@@ -114,7 +114,9 @@ put - /etc/sudoers.d/20-almash-deploy 440 <<EOF || true
 Defaults!$A/bin/almash-ssh-gate env_keep += "SSH_ORIGINAL_COMMAND"
 $(for s in "${DEPLOY_SLUGS[@]}"; do echo "deploy-$s ALL=(root) NOPASSWD: $A/bin/almash-ssh-gate $s"; done)
 EOF
-visudo -cq || { echo "sudoers check failed" >&2; exit 1; }
+for f in /etc/sudoers.d/10-almash-admin /etc/sudoers.d/20-almash-deploy; do
+  visudo -c -f "$f" || { echo "sudoers check failed: $f" >&2; cat "$f" >&2; exit 1; }
+done
 
 # ---------------------------------------------------------------- 3. SSH
 if put - /etc/ssh/sshd_config.d/10-almash.conf 644 <<EOF
