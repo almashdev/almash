@@ -48,7 +48,8 @@ jobs:
           sudo ALMASH_ADMIN_KEY="$key" bash infra/bootstrap.sh | tee "$RUNNER_TEMP/second.log"
           grep -q 'done: 0 changes' "$RUNNER_TEMP/second.log"
           sudo /opt/almash/bin/almash net
-          docker network ls --format '{{.Name}}' | grep -c '^net-' | grep -qx 8
+          want=$(grep -cvE '^[[:space:]]*(#|$)' infra/businesses.conf)   # one network per business in businesses.conf
+          docker network ls --format '{{.Name}}' | grep -c '^net-' | grep -qx "$want"
 
   deploy:
     needs: check
