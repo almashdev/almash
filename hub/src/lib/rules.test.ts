@@ -23,7 +23,7 @@ test('no browser module imports server code', () => {
 test('CASL rule 3: directory reads only through the capped functions, and no route handler returns person keys', () => {
   const dirFns = /'(people_search|person_get|suggestions_open)'/;
   const users = all.filter((f) => dirFns.test(f.s) && !f.p.endsWith('.test.ts')).map((f) => f.p).sort();
-  assert.deepEqual(users, ['app/(portal)/people/page.tsx']);
+  assert.deepEqual(users, ['app/(portal)/(skeleton)/people/page.tsx']);
   const routes = all.filter((f) => f.p.endsWith('route.ts') && /person_key|people_search|person_get|customers\/changes/.test(f.s)).map((f) => f.p);
   assert.deepEqual(routes, []);
   assert.ok(!all.some((f) => /export.*csv|text\/csv/i.test(f.s)), 'no export');

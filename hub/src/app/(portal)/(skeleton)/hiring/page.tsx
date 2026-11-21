@@ -3,7 +3,7 @@ import { requireStaff } from '@/lib/server/session';
 import { groupPipeline, STAGES, type Stage } from '@/lib/hiring/pipeline';
 import { Act } from '@/components/Act';
 import { Filters, PageHead, when } from '@/components/ui';
-import type { Me } from '../layout';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Hiring' };
 type Cand = { id: string; business: string; business_name: string; role: string; role_label: string; name: string; email: string; phone: string | null; source: string;

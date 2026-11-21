@@ -111,7 +111,9 @@ try {
   check('an old brand address redirects to the real brand page', (await get('/cleanguys')).headers.get('location')?.endsWith('/brands/cleanguys') === true);
   const cross = await fetch(`${BASE}/contact`, { method: 'POST', headers: { origin: 'https://evil.example.test', 'content-type': 'application/x-www-form-urlencoded' }, body: 'a=b', redirect: 'manual' });
   check('a form posted from another site is refused (403)', cross.status === 403, `got ${cross.status}`);
-  check('/staff without a session goes to hub sign-in', (await get('/staff')).headers.get('location')?.includes('/sso/start') === true);
+  { const r = await get('/staff'); check('/staff without a session goes to hub sign-in: a real 307 with its Location, never a streamed 200', r.status === 307 && r.headers.get('location')?.includes('/sso/start') === true, `${r.status} ${r.headers.get('location')}`); }
+  // no soft 404s (docs/almash-port/design-rules-reels.md, HTTP status): a real 404 status, never a 200 not-found page
+  for (const p of ['/no-such-page-here', '/brands/no-such-brand']) { const r = await get(p); check(`missing ${p} answers a real 404`, r.status === 404 && !/http-equiv="refresh"/.test(await r.text()), String(r.status)); }
   check('/staff answers noindex', (await get('/staff')).headers.get('x-robots-tag')?.includes('noindex') === true);
   check('/internal/v1/health unsigned is 401', (await get('/internal/v1/health')).status === 401);
   check('/api/notify without the secret is 401', (await fetch(`${BASE}/api/notify`, { method: 'POST', body: '{}' })).status === 401);
@@ -134,7 +136,6 @@ try {
   const feedBody = await feed.json() as { roles: Array<Record<string, string>>; updated_at: string };
   check('the careers feed for business sites has exactly the agreed shape', feed.status === 200 && feedBody.roles.length === 1 && Object.keys(feedBody.roles[0]!).join(',') === 'id,title,business,type,location,summary,apply_url'
     && feedBody.roles[0]!.apply_url === `${BASE}/careers/field-crew/apply` && !Number.isNaN(Date.parse(feedBody.updated_at)) && feed.headers.get('access-control-allow-origin') === '*', JSON.stringify(feedBody).slice(0, 300));
-  const all = (await (await get('/api/careers/roles')).json()) as { roles: Array<Record<string, string>> };
   const all = (await (await get('/api/careers/roles')).json()) as { roles: Array<Record<string, string>> };
   check('the feed without a business lists every open hub role and nothing outside it', all.roles.length === 2 && !/piggy/i.test(JSON.stringify(all)), JSON.stringify(all).slice(0, 300));
   check('/careers never names PiggyBank', !/piggy/i.test(careersHtml));

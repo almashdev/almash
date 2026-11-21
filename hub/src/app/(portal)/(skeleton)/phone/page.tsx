@@ -5,7 +5,7 @@ import { Act } from '@/components/Act';
 import { CallView } from '@/components/CallView';
 import { CallButton } from '@/components/PortalPhone';
 import { Badge, Card, Filters, PageHead, Table, when, type Col } from '@/components/ui';
-import type { Me } from '../layout';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Phone' };
 type Thread = { id: string; number: string; name: string | null; last_at: string; businesses: string[]; marketing_opt_out: boolean; waiting: number; notes: number;

@@ -12,6 +12,11 @@ const config: NextConfig = {
   experimental: { externalDir: true },
   turbopack: { root: path.join(import.meta.dirname, '..') },
   outputFileTracingRoot: path.join(import.meta.dirname, '..'),
+  // the portal's front door: a real 307 before routing (a redirect() in a page under the portal's loading skeleton
+  // streams as a 200 meta refresh; docs/almash-port/design-rules-reels.md, HTTP status)
+  async redirects() {
+    return [{ source: '/', destination: '/today', permanent: false }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: [{ key: 'x-almash-schema', value: SCHEMA_MARKER }, { key: 'x-almash-contract', value: 'v1' }] }];
   }
