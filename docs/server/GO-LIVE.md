@@ -57,7 +57,7 @@ Without `ALMASH_ADMIN_TOKEN`, the provision summary lists the variables to set b
 | ~35 | Claude | Read the summary. Every section should be green; a failed one names what to fix. Re-run with `steps: <that step>` |
 | ~35 | Claude | Deploy, in parallel: `almashdev/almash` ci (Run workflow, app `almash`, then app `hub`), and `ci` (action `deploy`) on `main` in each brand. Each one builds the image on GitHub, then dump, migrate, start, switch, verify. About 10 minutes |
 | ~45 | Claude | **server-dns**, app `all`, action `check`: the server answers for every name. Then action `apply` (all, or app by app). Each app is switched, then checked through Cloudflare, and rolled back by itself if that fails |
-| ~50 | Claude | **server-health**, Run workflow: green. From now on it runs every 5 minutes and emails info@almash.ca on trouble |
+| ~50 | Claude | **server-health**, Run workflow: green. From now on it runs every 15 minutes and emails info@almash.ca on trouble |
 | ~55 | Claude | Smoke in a browser on each domain (home, sign-in, a form). Post the update |
 
 ### If something fails
