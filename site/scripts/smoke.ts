@@ -46,9 +46,6 @@ const hubServer = createServer(async (req, res) => {
   const env = (data: unknown) => send(200, { data, next_cursor: null, as_of: new Date().toISOString() });
   if (req.url === '/.well-known/jwks.json') return send(200, hub.jwks);
   if (req.url === '/api/careers/feed') return env({ roles: ROLES });
-  if (req.url === '/piggybank/careers/feed.json') return send(200, { roles: [
-    { id: 'card-support', title: 'Card Support Agent', business: 'piggybank', type: 'Full time', location: 'Remote', summary: 'Help card holders by chat.', apply_url: 'https://piggybank.cards/careers/card-support' },
-    { id: 'bad-link', title: 'Bad Link', business: 'piggybank', type: null, location: null, summary: 'x', apply_url: 'https://example.test/steal' }], updated_at: '2026-11-13T00:00:00Z' });
   if (req.method === 'POST' && req.headers['x-almash-key'] !== HUB_KEY.id) return send(401, { error: { code: 'unauthorized', message: 'no' } });
   if (req.url === '/internal/v1/sso/exchange') return nextAssertion ? env({ assertion: await nextAssertion() }) : send(403, { error: { code: 'invalid_code', message: 'no' } });
   if (req.url === '/internal/v1/sso/check') return env({ active: true });
@@ -65,7 +62,7 @@ cpSync(path.join(ROOT, '.next/static'), path.join(standalone, '.next/static'), {
 cpSync(path.join(ROOT, 'public'), path.join(standalone, 'public'), { recursive: true });
 const server = spawn('node', ['server.js'], { cwd: standalone, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(PORT), HOSTNAME: '127.0.0.1', NODE_ENV: 'production',
   DATABASE_URL: DB.replace('postgres@', 'alm_app@'), SITE_ORIGIN: BASE, SESSION_SECRET: 'smoke-session-secret-0123456789-abcdefghij', IP_SALT: 'smoke-ip-salt-0123456789', TICK_SECRET: 'smoke-t' + 'ick-sec' + 'ret-012' + '3456789',
-  PIGGYBANK_CAREERS_FEED_URL: `${hubUrl}/piggybank/careers/feed.json`, HUB_INTERNAL_URL: hubUrl, HUB_PUBLIC_URL: hubUrl, HUB_ISSUER: 'https://hub.almash.ca', INTERNAL_KEY_ID: KEY.id, INTERNAL_KEY_SECRET: KEY.secret, HUB_KEY_ID: HUB_KEY.id, HUB_KEY_SECRET: HUB_KEY.secret,
+  HUB_INTERNAL_URL: hubUrl, HUB_PUBLIC_URL: hubUrl, HUB_ISSUER: 'https://hub.almash.ca', INTERNAL_KEY_ID: KEY.id, INTERNAL_KEY_SECRET: KEY.secret, HUB_KEY_ID: HUB_KEY.id, HUB_KEY_SECRET: HUB_KEY.secret,
   NOTIFY_SECRET: 'smoke-n' + 'otify-s' + 'ecret-0' + '1234567' + '89', TURNSTILE_OPTIONAL: '1', EMAIL_FAKE: '1', SITE_TICK: 'off', RESEND_API_KEY: '', AWS_SES_ACCESS_KEY_ID: '' } });
 let log = '';
 server.stdout.on('data', (d) => { log += d; }); server.stderr.on('data', (d) => { log += d; });
@@ -138,11 +135,9 @@ try {
   check('the careers feed for business sites has exactly the agreed shape', feed.status === 200 && feedBody.roles.length === 1 && Object.keys(feedBody.roles[0]!).join(',') === 'id,title,business,type,location,summary,apply_url'
     && feedBody.roles[0]!.apply_url === `${BASE}/careers/field-crew/apply` && !Number.isNaN(Date.parse(feedBody.updated_at)) && feed.headers.get('access-control-allow-origin') === '*', JSON.stringify(feedBody).slice(0, 300));
   const all = (await (await get('/api/careers/roles')).json()) as { roles: Array<Record<string, string>> };
-  check('the feed without a business lists every open role, PiggyBank\'s own feed included', all.roles.length === 3 && all.roles.some((r) => r.business === 'piggybank' && r.apply_url === 'https://piggybank.cards/careers/card-support'), JSON.stringify(all).slice(0, 300));
-  check('a PiggyBank role with an apply link off its own domain is dropped', !JSON.stringify(all).includes('example.test/steal'));
-  const pb = (await (await get('/api/careers/roles?business=piggybank')).json()) as { roles: Array<Record<string, string>> };
-  check('the feed filters PiggyBank roles by business', pb.roles.length === 1 && Object.keys(pb.roles[0]!).join(',') === 'id,title,business,type,location,summary,apply_url');
-  check('a PiggyBank role is listed on /careers with its own apply link', careersHtml.includes('Card Support Agent') && careersHtml.includes('href="https://piggybank.cards/careers/card-support"'));
+  const all = (await (await get('/api/careers/roles')).json()) as { roles: Array<Record<string, string>> };
+  check('the feed without a business lists every open hub role and nothing outside it', all.roles.length === 2 && !/piggy/i.test(JSON.stringify(all)), JSON.stringify(all).slice(0, 300));
+  check('/careers never names PiggyBank', !/piggy/i.test(careersHtml));
   const rolePage = await (await get('/careers/operations-assistant')).text();
   check('the role page carries no pay line when the hub has none', !/>Pay</.test(rolePage));
   const place = await get('/careers/operations-assistant/philippines');
