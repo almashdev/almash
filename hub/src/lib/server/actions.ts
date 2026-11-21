@@ -98,6 +98,33 @@ const H: Record<string, Handler> = {
     console.info(`[hub] second factor reset for staff ${p.staff}; notice to send to their email`);
     return ok(null, `Reset. ${r.email} sets up a new authenticator at next sign-in.`);
   },
+  // onboarding: agreement first, then the academy, then the group links and the member tag (0014); the database holds the order
+  'onboarding.sign': async (s, raw) => {
+    const p = z.object({ name: text(120), version: text(20) }).parse(raw);
+    await call('agreement_sign', s.staff_id, p.name, p.version);
+    return ok(null, 'Signed. The academy is open.');
+  },
+  'onboarding.academy': async (s, raw) => {
+    const p = z.object({ done: z.boolean() }).parse(raw);
+    await call('academy_progress', s.staff_id, p.done);
+    return ok(null, p.done ? 'Academy done.' : 'Started.');
+  },
+  'onboarding.joined': async (s) => { await call('whatsapp_joined', s.staff_id); return ok(null, 'Thank you. An admin will tag you as a member.'); },
+  'onboarding.tag': async (s, raw) => {
+    const p = z.object({ staff: uuid }).parse(raw);
+    await call('whatsapp_tag', s.staff_id, p.staff);
+    return ok(null, 'Tagged.');
+  },
+  'onboarding.kind': async (s, raw) => {
+    const p = z.object({ staff: uuid, kind: z.enum(['employee', 'contractor']) }).parse(raw);
+    await call('onboarding_kind_set', s.staff_id, p.staff, p.kind);
+    return ok(null, 'Saved.');
+  },
+  'onboarding.links': async (s, raw) => {
+    const p = z.object({ team: z.string().trim().max(120), sales: z.string().trim().max(120) }).parse(raw);
+    await call('onboarding_links_save', s.staff_id, p.team, p.sales);
+    return ok(null, 'Saved.');
+  },
   'session.revoke': async (s, raw) => {
     const p = z.object({ session: uuid }).parse(raw);
     const r = await call<{ businesses: string[] }>('session_revoke', s.staff_id, p.session);
