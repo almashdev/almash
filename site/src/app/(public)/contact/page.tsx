@@ -22,7 +22,7 @@ export default async function Contact({ searchParams }: { searchParams: Promise<
           <h1 className="h-1">Contact Almash</h1>
           <p className="lead">Partnerships, press, investing, careers or a question about one of our companies. A person reads every message.</p>
           {s.contact_phone ? <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Prefer to talk? Call or text <a href={`tel:${s.contact_phone.replace(/[^+0-9]/g, '')}`}>{s.contact_phone}</a>.</p> : null}
-          <EnquiryForm brands={list.map((b) => ({ id: b.id, name: b.name }))} about={about} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null} consentText={CONSENT_TEXT} nonce={h.get('x-nonce') ?? undefined} />
+          <EnquiryForm brands={list.map((b) => ({ id: b.id, name: b.name }))} about={about} siteKey={process.env.TURNSTILE_SITE_KEY || null} consentText={CONSENT_TEXT} nonce={h.get('x-nonce') ?? undefined} />
         </div>
       </section>
     </>
