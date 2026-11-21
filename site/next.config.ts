@@ -31,7 +31,7 @@ const config: NextConfig = {
   },
   // the old site served each brand at /<slug>; those addresses now open the real brand page
   async redirects() {
-    return ['cleanguys', 'zillions', 'almash-auto', 'tokenrocket', 'adrunners', 'piggybank'].map((s) => ({ source: `/${s}`, destination: `/brands/${s}`, permanent: true }))
+    return ['cleanguys', 'zillions', 'almash-auto', 'tokenrocket', 'adrunners'].map((s) => ({ source: `/${s}`, destination: `/brands/${s}`, permanent: true }))
       .concat([{ source: '/ejar', destination: '/brands/ajar', permanent: true }, { source: '/buybackprogram', destination: '/brands/buyback', permanent: true }]);
   }
 };
