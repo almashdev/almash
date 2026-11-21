@@ -1,4 +1,5 @@
 # shellcheck settings for infra/ (run: shellcheck -x <files>)
-# SC2012 ls on fixed names, SC2001 sed is clearer, SC2013 slugs are single words, SC2153 SHARE comes from common.sh
-disable=SC2012,SC2001,SC2013,SC2153
+# SC2012 ls on fixed names, SC2001 sed is clearer, SC2013 slugs are single words, SC2153 SHARE comes from common.sh,
+# SC2015 the guards here are `test && test || die`: the die is meant to run when either test fails (older shellcheck flags them)
+disable=SC2012,SC2001,SC2013,SC2153,SC2015
 external-sources=true

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.2" baseProfile="tiny-ps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Almash</title>
+  <desc>Almash logo: a red letter A on a solid black square.</desc>
+  <rect width="64" height="64" fill="#0B0B0B"/>
+  <path d="M20 46 30 16h4l10 30h-6l-2-7H28l-2 7zm9.5-12h5L32 24z" fill="#C0392B"/>
+</svg>
