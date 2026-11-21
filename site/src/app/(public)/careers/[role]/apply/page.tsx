@@ -26,7 +26,7 @@ export default async function Apply({ params, searchParams }: Props) {
           <p className="kicker">{r.business_name}</p>
           <h1 className="h-1">Apply for {r.title}</h1>
           <p className="lead">It takes a few minutes. After this comes a short video interview you record at any time, then a short conversation with a person. No tests of any kind.</p>
-          <ApplyForm role={r.slug} roleTitle={r.title} countries={list} from={from} siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || null} nonce={h.get('x-nonce') ?? undefined} />
+          <ApplyForm role={r.slug} roleTitle={r.title} countries={list} from={from} siteKey={process.env.TURNSTILE_SITE_KEY || null} nonce={h.get('x-nonce') ?? undefined} />
         </div>
       </section>
     </>

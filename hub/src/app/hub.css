@@ -118,3 +118,16 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
   .h-table td { flex-wrap: wrap; min-width: 0; overflow-wrap: anywhere; }
   .h-search { max-width: 100%; }
 }
+
+/* ---- Motion and skeletons (port brief items 1 and 2). Ease-in-out, under 300 ms, hover only where hover exists, reduced motion respected. ---- */
+:root { --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); --t-1: 120ms; --t-2: 200ms; --t-line: 1200ms; }
+.h-loader { display: flex; justify-content: center; padding: var(--s5) 0; }
+.logo-line path, .logo-line circle { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: h-line-draw var(--t-line) var(--ease-in-out) infinite alternate; }
+@keyframes h-line-draw { to { stroke-dashoffset: 0; } }
+.h-skel { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--surface), var(--line), var(--surface)); background-size: 200% 100%; animation: h-shimmer 1.4s var(--ease-in-out) infinite; }
+.h-skel--h1 { height: 2rem; width: 40%; margin-bottom: var(--s4); } .h-skel--row { height: 2.5rem; margin-bottom: var(--s2); }
+@keyframes h-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.btn { transition: background-color var(--t-2) var(--ease-in-out), border-color var(--t-2) var(--ease-in-out), transform var(--t-1) var(--ease-in-out); }
+.btn:active:not(:disabled) { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) { .h-skel, .logo-line path, .logo-line circle { animation: none; } .btn:active:not(:disabled) { transform: none; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
