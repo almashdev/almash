@@ -1,0 +1,6 @@
+# Fake test keys and false positives, checked by hand on 2026-11-20 (owner approved option 1).
+# Each line is one exact finding (commit:file:rule:line). A real secret is never listed here.
+61847bb1b19821298b87af14815d45e3b74dcccf:packages/kit/src/auth/totp.test.ts:generic-api-key:6
+a1f9acadb735eaa76dda8082395f94a678ec2b1e:packages/kit/src/auth/totp.test.ts:generic-api-key:6
+f696239c426e83b7e927f3180e37cb18a38a7fd3:packages/kit/src/auth/totp.test.ts:generic-api-key:6
+f8e09f56625fb3c3b48a4f2065ebc48b7ddf86d9:packages/kit/src/auth/totp.test.ts:generic-api-key:6
