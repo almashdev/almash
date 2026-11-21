@@ -5,14 +5,16 @@ select test.suite('02 security');
 select test.eq('the functions hub_app may execute, exactly',
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and has_function_privilege('hub_app', p.oid, 'execute')),
-  'actor_claims,alert_mark_seen,audit_chain_ok,bootstrap_owner,business_save,business_script_save,call_popup,card_key,card_list,card_save,careers_apply,careers_feed,'
-  'comms_counts,comms_inbox,comms_line_save,comms_lines,comms_match_save,comms_note_add,comms_note_tag,comms_record,comms_ringing,comms_scripts,comms_text_done,comms_text_request,comms_thread,db_schema,digest_due,email_suppress,hire_add,hire_list,hire_make_staff,hire_move,hire_role_save,hire_role_status,hire_roles,job_run_record,'
-  'jobs_watch,jwks,membership_end,membership_grant,notify_get,notify_set,outbox_due,outbox_purge,outbox_queue,outbox_result,people_search,person_get,person_merge,person_unlink,portal_activity,portal_alerts,'
-  'portal_audit,portal_audit_check,portal_businesses,portal_me,portal_money,portal_roles,portal_sessions,portal_staff,portal_today,portal_todos,'
-  'rate_check,recovery_use,second_factor_reset,service_key_add,service_key_for,service_key_lookup,session_get,session_revoke,setting_save,settings,'
-  'signin_finish,signin_start,signing_key_add,signing_key_current,signing_key_retire,signing_key_status,signout,sso_authorize,sso_check,sso_exchange,staff_invite,'
-  'staff_set_status,suggestion_decide,suggestions_open,sync_changes,sync_customers,sync_failed,sync_meta,sync_money,sync_plan,tick_clean,'
-  'todo_after_action,totp_enrol_secret,totp_fail,totp_material,totp_pass,voice_call_event,voice_call_get,voice_call_start,voice_clean,voice_intent_create,voice_intent_get,voice_presence,voice_ring,voice_settings');
+    'academy_progress,actor_claims,agreement_sign,agreement_terms,alert_mark_seen,audit_chain_ok,bootstrap_owner,business_save,business_script_save,call_popup,card_key,'
+  'card_list,card_save,careers_apply,careers_feed,comms_counts,comms_inbox,comms_line_save,comms_lines,comms_match_save,comms_note_add,comms_note_tag,comms_record,'
+  'comms_ringing,comms_scripts,comms_text_done,comms_text_request,comms_thread,db_schema,digest_due,email_suppress,hire_add,hire_list,hire_make_staff,hire_move,'
+  'hire_role_save,hire_role_status,hire_roles,job_run_record,jobs_watch,jwks,membership_end,membership_grant,notify_get,notify_set,onboarding_kind_set,onboarding_links_save,'
+  'onboarding_nudges,onboarding_roster,onboarding_state,outbox_due,outbox_purge,outbox_queue,outbox_result,people_search,person_get,person_merge,person_unlink,'
+  'portal_activity,portal_alerts,portal_audit,portal_audit_check,portal_businesses,portal_me,portal_money,portal_roles,portal_sessions,portal_staff,portal_today,portal_todos,'
+  'rate_check,recovery_use,second_factor_reset,service_key_add,service_key_for,service_key_lookup,session_get,session_revoke,setting_save,settings,signin_finish,signin_start,'
+  'signing_key_add,signing_key_current,signing_key_retire,signing_key_status,signout,sso_authorize,sso_check,sso_exchange,staff_invite,staff_set_status,suggestion_decide,'
+  'suggestions_open,sync_changes,sync_customers,sync_failed,sync_meta,sync_money,sync_plan,tick_clean,todo_after_action,totp_enrol_secret,totp_fail,totp_material,totp_pass,'
+  'voice_call_event,voice_call_get,voice_call_start,voice_clean,voice_intent_create,voice_intent_get,voice_presence,voice_ring,voice_settings,whatsapp_joined,whatsapp_tag');
 select test.eq('no function is executable by PUBLIC in app',
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')), 0::bigint);
