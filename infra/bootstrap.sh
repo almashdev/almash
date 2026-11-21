@@ -218,7 +218,7 @@ newdir 700 "$A/data/pg" "$A/data/caddy" "$A/backup/wal-spool" "$A/run/pg-socket"
 for s in "${DEPLOY_SLUGS[@]}"; do [ "$s" = infra ] || dir 750 root:root "$A/images/$s"; done
 # the source of everything else: this folder, as the installed share/
 # (the top folder's own mode and time are set by dir() above: leave that line out, or every run would report it)
-if [ -n "$(rsync -a --chmod=D755 --delete --checksum --itemize-changes --exclude keys/ "$SRC/" "$A/share/" | grep -v '^\.d[^ ]* \./$' || true)" ]; then changed "$A/share"; fi
+if [ -n "$(rsync -a --no-owner --no-group --chmod=D755 --delete --checksum --itemize-changes --exclude keys/ "$SRC/" "$A/share/" | grep -v '^\.d[^ ]* \./$' || true)" ]; then changed "$A/share"; fi
 put "$SRC/bin/almash" "$A/bin/almash" 755 || true
 put "$SRC/bin/almash-ssh-gate" "$A/bin/almash-ssh-gate" 755 || true
 for f in "$SRC"/lib/*.sh; do put "$f" "$A/lib/$(basename "$f")" 644 || true; done
