@@ -6,6 +6,8 @@ import { hashPassword, newSetupPassword } from '../auth/password.ts';
 import { callBusiness } from './bizclient.ts';
 import { actorFor } from './actor.ts';
 import { newServiceKey } from './keys.ts';
+import { seal } from '../crypto/enc.ts';
+import { env } from './env.ts';
 import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
 import type { Session } from './session.ts';
 
@@ -108,6 +110,19 @@ const H: Record<string, Handler> = {
     const p = z.object({ slug, name: text(80), internal_url: z.string().regex(/^https?:\/\/[a-z0-9.-]+(:\d+)?$/), public_url: z.string().regex(/^https:\/\/[a-z0-9.-]+$/),
       sso_redirect: z.string().url().max(300), status: z.enum(['setup', 'live', 'paused']), sort: z.coerce.number().int().min(0).max(1000).optional() }).parse(raw);
     await call('business_save', s.staff_id, p.slug, p.name, p.internal_url, p.public_url, p.sso_redirect, p.status, p.sort ?? 100);
+    return ok();
+  },
+  'card.save': async (s, raw) => {
+    const p = z.object({ slug, name: text(80), mode: z.enum(['contract', 'bearer']), summary_url: z.string().max(200).optional(), key: z.string().trim().min(16).max(300).optional() }).parse(raw);
+    if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
+    if (p.mode === 'bearer' && p.summary_url && !/^https:\/\/[a-z0-9.-]+(:\d+)?\/[A-Za-z0-9/_.-]{1,120}$/.test(p.summary_url)) return { ok: false, message: 'The card address must be an https address.', fieldErrors: { summary_url: 'Use https.' } };
+    const sealed = p.key ? seal(env.keyEnc(), p.key, `card-key:${p.slug}`) : null;
+    await call('card_save', s.staff_id, p.slug, p.name, p.mode, p.mode === 'bearer' ? p.summary_url ?? '' : '', sealed);
+    return ok();
+  },
+  'notify.save': async (s, raw) => {
+    const p = z.object({ digest_morning: z.boolean().optional(), digest_eod: z.boolean().optional() }).parse(raw);
+    await call('notify_set', s.staff_id, json({ digest_morning: Boolean(p.digest_morning), digest_eod: Boolean(p.digest_eod) }));
     return ok();
   },
   'business.key': async (s, raw) => {
