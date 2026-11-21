@@ -1,0 +1,38 @@
+name: server-key
+
+# Before the server is delivered (docs/server/GO-LIVE.md): makes the SSH key pair the server is installed with. The
+# private half becomes this repository's secret ALMASH_SSH_KEY (environment production) and is never shown; the
+# public half is printed in the run summary, to paste into the OVH panel's SSH key field when installing Ubuntu.
+# Needs ALMASH_ADMIN_TOKEN. Refuses to replace an existing ALMASH_SSH_KEY unless `replace` is ticked.
+on:
+  workflow_dispatch:
+    inputs:
+      replace:
+        description: Replace an existing ALMASH_SSH_KEY (the server then needs the new public key)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - name: Make the pair, keep the private half as a secret, show the public half
+        env:
+          GH_TOKEN: ${{ secrets.ALMASH_ADMIN_TOKEN }}
+          REPLACE: ${{ inputs.replace }}
+        run: |
+          [ -n "$GH_TOKEN" ] || { echo "::error::the ALMASH_ADMIN_TOKEN secret is missing (docs/server/GO-LIVE.md, step 2)"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/environments/production" > /dev/null 2>&1 || gh api -X PUT "repos/$GITHUB_REPOSITORY/environments/production" > /dev/null
+          if gh secret list --env production -R "$GITHUB_REPOSITORY" | grep -q '^ALMASH_SSH_KEY\b' && [ "$REPLACE" != true ]; then
+            echo "::error::ALMASH_SSH_KEY already exists; tick replace to make a new one"; exit 1
+          fi
+          d=$(mktemp -d); chmod 700 "$d"
+          ssh-keygen -q -t ed25519 -N '' -C almash-server-install -f "$d/k"
+          gh secret set ALMASH_SSH_KEY --env production -R "$GITHUB_REPOSITORY" < "$d/k"
+          { echo "### Paste this public key into the OVH panel (SSH key of the Ubuntu 24.04 install)"; echo; echo '```'; cat "$d/k.pub"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          rm -rf "$d"

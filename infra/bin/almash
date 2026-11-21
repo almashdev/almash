@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Almash server helper (spec 2.3). Installed to /opt/almash/bin/almash by infra/bootstrap.sh; runs as root.
 #
-#   almash up <pg|edge|hub|slug>                 docker compose up -d for one project, waits for healthy
+#   almash up <pg|edge|ai|hub|slug> [--domain d] docker compose up -d for one project, waits for healthy
 #   almash net                                   creates the per-business Docker networks (spec 2.2)
 #   almash secret new <file>/<NAME> [--bytes N] [--rotate]
 #                                                makes a random secret in env/<file>.env, never prints it
@@ -17,12 +17,13 @@
 #   almash deploy <slug> <image.tar.zst> [--bundle <dir>]  (spec 8.2)
 #   almash rollback <slug>
 #   almash report                                memory, CPU, disk, connections, top queries (spec 1.5)
-#   almash health [--quiet]                      every check of spec 11; exits non-zero on a fault
+#   almash health [--quiet] [--no-alert]         every check of spec 11; exits non-zero on a fault
+#   almash cert install <domain> | cert status   Cloudflare Origin CA certificates (PEM cert + key on stdin)
 set -euo pipefail
 umask 077
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 LIB="${ALMASH_LIB:-$(cd "$(dirname "$SELF")/.." && pwd)/lib}"
-for f in common db migrate backup deploy ops; do
+for f in common db migrate backup deploy ops tls; do
   # shellcheck source=/dev/null
   . "$LIB/$f.sh"
 done
@@ -42,6 +43,7 @@ case "$cmd" in
   rollback) cmd_rollback "$@" ;;
   report) cmd_report "$@" ;;
   health) cmd_health "$@" ;;
+  cert) cmd_cert "$@" ;;
   ""|-h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

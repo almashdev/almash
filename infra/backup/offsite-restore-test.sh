@@ -5,7 +5,7 @@
 # compared with its manifest. A database whose newest dump is older than 8 days fails ("missing").
 #
 # Environment: BACKUP_AGE_IDENTITY (the age private key), BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET, BACKUP_S3_ACCESS_KEY_ID,
-# BACKUP_S3_SECRET_ACCESS_KEY; PG_BIN (Postgres 17 server binaries: the dumps are made by Postgres 17).
+# BACKUP_S3_SECRET_ACCESS_KEY, BACKUP_S3_PREFIX (default almash: dumps are <prefix>/<slug>/dumps/<stamp>/); PG_BIN (Postgres 17 server binaries: the dumps are made by Postgres 17).
 # Needs: rclone, age, jq, a `postgres` OS user; runs as root (sudo -E).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,15 +25,16 @@ export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONF
   RCLONE_CONFIG_R2_REGION=auto RCLONE_CONFIG_R2_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID" \
   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
 [[ "$BACKUP_S3_ENDPOINT" == *r2.cloudflarestorage.com* ]] || export RCLONE_CONFIG_R2_PROVIDER=Other
+P="${BACKUP_S3_PREFIX:-almash}"
 install -m 600 /dev/null "$W/identity"; printf '%s\n' "$BACKUP_AGE_IDENTITY" > "$W/identity"
 
 results=(); fails=0; now=$(date +%s)
 for s in $(reg_slugs); do
-  stamp=$(rclone lsf --dirs-only "r2:$BACKUP_S3_BUCKET/dumps/$s/" 2>/dev/null | tr -d / | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z$' | sort | tail -n 1 || true)
+  stamp=$(rclone lsf --dirs-only "r2:$BACKUP_S3_BUCKET/$P/$s/dumps/" 2>/dev/null | tr -d / | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z$' | sort | tail -n 1 || true)
   if [ -z "$stamp" ]; then results+=("{\"biz\":\"$s\",\"ok\":null,\"note\":\"no dump in the bucket (database not created yet?)\"}"); continue; fi
   age_h=$(( (now - $(date -u -d "${stamp:0:10} ${stamp:11:2}:${stamp:13:2}" +%s)) / 3600 ))
   d="$W/$s"; mkdir -p "$d"
-  rclone copy "r2:$BACKUP_S3_BUCKET/dumps/$s/$stamp" "$d" -q
+  rclone copy "r2:$BACKUP_S3_BUCKET/$P/$s/dumps/$stamp" "$d" -q
   r='{"ok":false,"error":"unknown"}'
   if [ "$(sha256sum "$d/dump.age" | cut -d' ' -f1)" != "$(jq -r .encrypted.sha256 "$d/manifest.json")" ]; then
     r='{"ok":false,"error":"dump.age does not match its manifest"}'

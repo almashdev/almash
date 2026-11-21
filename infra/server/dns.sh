@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# The DNS cutover of one app to the Almash server, through Cloudflare's API on the runner (server-dns workflow). The
+# Cloudflare token never reaches the server.
+#
+#   dns.sh check <slug>            the server answers for each host of dns.conf, asked directly (curl --resolve):
+#                                  /api/health ok on the site with schema = database schema, www redirects, Auth on api
+#   dns.sh apply <slug> <out.json> check, then the records saved to out.json (A, AAAA, CNAME of each host and the
+#                                  zone's SSL mode), replaced by one proxied A record to the server, SSL "Full (strict)",
+#                                  then /api/health through Cloudflare; a failure there restores out.json by itself
+#   dns.sh rollback <slug> <file>  the records of <file> back (and the SSL mode), this server's records removed
+#
+# Environment: CLOUDFLARE_API_TOKEN (Zone DNS Edit, Zone Settings Edit on the domains), SERVER_IP or infra/server/host.
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+CF=https://api.cloudflare.com/client/v4
+# no filename globbing: dns.conf holds the wildcard host *
+set -f
+cf() { # cf <method> <path> [json]
+  local out
+  out=$(curl -sS -X "$1" "$CF$2" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN:?}" -H 'content-type: application/json' ${3:+--data "$3"})
+  jq -e '.success' <<<"$out" > /dev/null || { say "Cloudflare $1 $2: $(jq -c '.errors' <<<"$out" 2>/dev/null | cut -c1-300)"; return 1; }
+  echo "$out"
+}
+summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat >> "$GITHUB_STEP_SUMMARY" || cat >&2; }
+
+hosts() { # hosts <slug>: the full names of dns.conf
+  local slug="$1" domain h
+  domain=$(reg_field "$slug" 8); [ -n "$domain" ] || die "unknown slug $slug"
+  for h in $(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/dns.conf" | awk -v s="$slug" '$1 == s {for (i = 2; i <= NF; i++) print $i}'); do
+    if [ "$h" = @ ]; then echo "$domain"; else echo "$h.$domain"; fi
+  done
+}
+# the host that carries the app's /api/health
+main_host() { if [ "$1" = hub ]; then echo "hub.$(reg_field hub 8)"; else reg_field "$1" 8; fi; }
+
+health_ok() { # health_ok <json>
+  jq -e '.ok == true and ((.schema // "x") | tostring | tonumber? // -1) == ((.db_schema // "y") | tostring | tonumber? // -2)' <<<"$1" > /dev/null 2>&1
+}
+
+cmd_check() {
+  local slug="$1" ip h code body problems=()
+  ip=$(server_ip)
+  for h in $(hosts "$slug"); do
+    case "$h" in
+      \*.*) continue ;;
+      www.*) code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 --resolve "$h:443:$ip" "https://$h/")
+        [[ "$code" =~ ^30[178]$ ]] || problems+=("$h answered $code (expected a redirect)") ;;
+      api.*) code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 --resolve "$h:443:$ip" "https://$h/auth/v1/health")
+        [ "$code" = 200 ] || problems+=("$h/auth/v1/health answered $code") ;;
+      *) body=$(curl -sk --max-time 15 --resolve "$h:443:$ip" "https://$h/api/health" || true)
+        health_ok "$body" || problems+=("$h/api/health: ${body:0:200}") ;;
+    esac
+  done
+  if [ "${#problems[@]}" -gt 0 ]; then printf '::error title=dns check::%s\n' "${problems[@]}"; return 1; fi
+  say "$slug: the server answers for $(hosts "$slug" | tr '\n' ' ')"
+}
+
+zone_id() { cf GET "/zones?name=$1" | jq -r '.result[0].id // empty'; }
+
+cmd_apply() {
+  local slug="$1" out="$2" ip domain zone h recs prev_ssl body i ok=""
+  [ "${FORCE:-false}" = true ] || cmd_check "$slug" || die "$slug: the server is not ready for these names; nothing was changed"
+  ip=$(server_ip); domain=$(reg_field "$slug" 8)
+  zone=$(zone_id "$domain"); [ -n "$zone" ] || die "the token cannot see the zone $domain"
+  prev_ssl=$(cf GET "/zones/$zone/settings/ssl" | jq -r '.result.value')
+  # 1. what is there now, saved before anything changes
+  recs='[]'
+  for h in $(hosts "$slug"); do
+    recs=$(jq -c --argjson add "$(cf GET "/zones/$zone/dns_records?name=$h&per_page=100" | jq -c '[.result[] | select(.type == "A" or .type == "AAAA" or .type == "CNAME") | {type, name, content, proxied, ttl, comment}]')" '. + $add' <<<"$recs")
+  done
+  jq -n --arg slug "$slug" --arg zone "$zone" --arg domain "$domain" --arg ip "$ip" --arg ssl "$prev_ssl" --argjson records "$recs" \
+    '{slug: $slug, domain: $domain, zone: $zone, server: $ip, ssl: $ssl, records: $records, at: (now | todate)}' > "$out"
+  # 2. the switch: each name's A/AAAA/CNAME records out, one proxied A record to the server in
+  for h in $(hosts "$slug"); do
+    for i in $(cf GET "/zones/$zone/dns_records?name=$h&per_page=100" | jq -r '.result[] | select(.type == "A" or .type == "AAAA" or .type == "CNAME") | .id'); do
+      cf DELETE "/zones/$zone/dns_records/$i" > /dev/null
+    done
+    body=$(jq -nc --arg n "$h" --arg ip "$ip" '{type: "A", name: $n, content: $ip, proxied: true, ttl: 1, comment: "Almash server (infra/server/dns.sh)"}')
+    cf POST "/zones/$zone/dns_records" "$body" > /dev/null || { say "$h could not be created: restoring"; cmd_rollback "$slug" "$out"; die "$slug: DNS switch failed and was undone"; }
+  done
+  [ "$prev_ssl" = strict ] || cf PATCH "/zones/$zone/settings/ssl" '{"value":"strict"}' > /dev/null || say "SSL mode not set to strict (the token needs Zone Settings Edit)"
+  # 3. through Cloudflare now (its resolver, so the runner's DNS cache does not matter)
+  h=$(main_host "$slug")
+  for i in $(seq 1 24); do
+    body=$(curl -sS --max-time 15 --doh-url https://1.1.1.1/dns-query "https://$h/api/health" 2>/dev/null || true)
+    if health_ok "$body"; then ok=1; break; fi
+    sleep 5
+  done
+  if [ -z "$ok" ]; then
+    say "https://$h/api/health did not pass through Cloudflare within 2 minutes (${body:0:200}): rolling back"
+    cmd_rollback "$slug" "$out"; die "$slug: switched and rolled back (see the step above)"
+  fi
+  { echo "### DNS: $slug is live on the server"; echo; hosts "$slug" | sed "s/^/- /; s/\$/ -> $ip (proxied)/"
+    echo "- SSL mode: strict (was $prev_ssl). Previous records kept in the run's artifact \`dns-$slug\` for a rollback"; echo; } | summary
+}
+
+cmd_rollback() {
+  local slug="$1" file="$2" zone ip h i r
+  [ -s "$file" ] || die "rollback: no saved records file ($file)"
+  zone=$(jq -r .zone "$file"); ip=$(jq -r .server "$file")
+  for h in $(jq -r '.records[].name' "$file" | sort -u) $(hosts "$slug"); do
+    for i in $(cf GET "/zones/$zone/dns_records?name=$h&type=A&content=$ip" | jq -r '.result[].id'); do cf DELETE "/zones/$zone/dns_records/$i" > /dev/null; done
+  done
+  while IFS= read -r r; do
+    cf POST "/zones/$zone/dns_records" "$(jq -c 'del(.comment | nulls)' <<<"$r")" > /dev/null || say "could not restore $(jq -r '.type + " " + .name' <<<"$r")"
+  done < <(jq -c '.records[]' "$file")
+  cf PATCH "/zones/$zone/settings/ssl" "$(jq -c '{value: .ssl}' "$file")" > /dev/null || true
+  { echo "### DNS: $slug rolled back"; echo; jq -r '.records[] | "- \(.type) \(.name) -> \(.content)\(if .proxied then " (proxied)" else "" end)"' "$file"; echo; } | summary
+}
+
+case "${1:-}" in
+  check) cmd_check "${2:?slug}" ;;
+  apply) cmd_apply "${2:?slug}" "${3:?out.json}" ;;
+  rollback) cmd_rollback "${2:?slug}" "${3:?records.json}" ;;
+  *) echo "usage: dns.sh check <slug> | apply <slug> <out.json> | rollback <slug> <records.json>" >&2; exit 2 ;;
+esac

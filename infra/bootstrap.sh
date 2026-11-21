@@ -5,7 +5,7 @@
 #   sudo bash infra/bootstrap.sh [--up]
 #
 # Idempotent: every step compares first and changes only what differs; the last line counts the changes, so a
-# second run on the same commit ends with "0 changes". --up then runs `almash up pg` and `almash up edge`.
+# second run on the same commit ends with "0 changes". --up then runs `almash up pg`, `up edge`, `up ai`.
 #
 #   1. UTC clock, packages, unattended security upgrades (never an automatic reboot: the database runs here)
 #   2. users: one admin (sudo, SSH key) and deploy-<slug> per repository (forced command, no shell, no tunnels)
@@ -14,7 +14,8 @@
 #   5. swap 4 GB, kernel settings
 #   6. Docker Engine and compose (Docker's apt repository), log rotation
 #   7. wal-g (pinned release, checksum checked)
-#   8. /opt/almash: bin, lib, share (this folder), compose, caddy, env, data, backup, images, log; systemd timers
+#   8. /opt/almash: bin, lib, share (this folder), compose (pg, edge, hub, ai, biz), caddy (sites, certs), env, data,
+#      backup, images, log; systemd timers
 #
 # Settings (environment): ALMASH_ADMIN_USER (default almash), ALMASH_ADMIN_KEY (an SSH public key line for the admin
 # when it has none yet; otherwise root's or ubuntu's authorized_keys are copied once).
@@ -85,9 +86,13 @@ id -nG "$ADMIN" | grep -qw sudo || { usermod -aG sudo "$ADMIN"; changed "$ADMIN 
 AK="/home/$ADMIN/.ssh/authorized_keys"
 if [ ! -s "$AK" ]; then
   dir 700 "$ADMIN:$ADMIN" "/home/$ADMIN/.ssh"
+  # the given key, else root's usable lines (a cloud image's root line is often only "please log in as ubuntu"),
+  # else the install-time user's
   if [ -n "${ALMASH_ADMIN_KEY:-}" ]; then echo "$ALMASH_ADMIN_KEY" > "$AK"
-  elif [ -s /root/.ssh/authorized_keys ]; then grep -E '^(ssh-|sk-|ecdsa-)' /root/.ssh/authorized_keys > "$AK" || true
-  elif [ -s /home/ubuntu/.ssh/authorized_keys ]; then cp /home/ubuntu/.ssh/authorized_keys "$AK"; fi
+  else
+    grep -hE '^(ssh-|sk-|ecdsa-)' /root/.ssh/authorized_keys > "$AK" 2>/dev/null || true
+    [ -s "$AK" ] || grep -hE '^(ssh-|sk-|ecdsa-)' /home/ubuntu/.ssh/authorized_keys > "$AK" 2>/dev/null || true
+  fi
   [ -s "$AK" ] && { chown "$ADMIN:$ADMIN" "$AK"; chmod 600 "$AK"; changed "$AK"; }
 fi
 # the admin runs sudo with its key only (no password is ever set)
@@ -210,11 +215,13 @@ fi
 
 # ---------------------------------------------------------------- 8. /opt/almash (spec 2.1)
 dir 755 root:root "$A/lib" "$A/share" "$A/compose" "$A/compose/pg" "$A/compose/edge" "$A/compose/hub" "$A/compose/biz" \
-  "$A/caddy" "$A/caddy/sites" "$A/data" "$A/data/storage" "$A/data/copies" "$A/data/pg-conf" "$A/run" "$A/images"
+  "$A/compose/ai" "$A/caddy" "$A/caddy/sites" "$A/data" "$A/data/storage" "$A/data/copies" "$A/data/pg-conf" "$A/run" "$A/images"
+# Cloudflare Origin CA certificates (almash cert install): root only; Caddy (root in its container) reads them
+dir 700 root:root "$A/caddy/certs"
 dir 700 root:root "$A/env" "$A/backup" "$A/backup/work" "$A/state" "$A/log"
 dir 755 root:root "$A/backup/flag"
 # owned by the containers once they run (Postgres chowns its data directory and the WAL spool): only made here
-newdir 700 "$A/data/pg" "$A/data/caddy" "$A/backup/wal-spool" "$A/run/pg-socket"
+newdir 700 "$A/data/pg" "$A/data/caddy" "$A/data/ai" "$A/backup/wal-spool" "$A/run/pg-socket"
 for s in "${DEPLOY_SLUGS[@]}"; do [ "$s" = infra ] || dir 750 root:root "$A/images/$s"; done
 # the source of everything else: this folder, as the installed share/
 # (the top folder's own mode and time are set by dir() above: leave that line out, or every run would report it)
@@ -228,6 +235,9 @@ put "$SRC/compose/pg/docker-compose.yml" "$A/compose/pg/docker-compose.yml" 644 
 put "$SRC/compose/pg/wal-archive.sh" "$A/compose/pg/wal-archive.sh" 755 || true
 put "$SRC/compose/edge/docker-compose.yml" "$A/compose/edge/docker-compose.yml" 644 || true
 put "$SRC/compose/hub/docker-compose.yml" "$A/compose/hub/docker-compose.yml" 644 || true
+put "$SRC/compose/ai/docker-compose.yml" "$A/compose/ai/docker-compose.yml" 644 || true
+put "$SRC/compose/ai/.env" "$A/compose/ai/.env" 644 || true
+put "$SRC/compose/ai/warm.sh" "$A/compose/ai/warm.sh" 755 || true
 merge_env() { # committed defaults into the server's .env, keeping keys the helper wrote
   local src="$1" dst="$2" t
   t=$(mktemp)
@@ -251,6 +261,7 @@ done
 if [ -n "$UP" ]; then
   "$A/bin/almash" up pg
   "$A/bin/almash" up edge
+  "$A/bin/almash" up ai
 fi
 [ -f /var/run/reboot-required ] && say "NOTE: a reboot is pending (kernel or libc update)"
 say "done: $CHANGES changes"

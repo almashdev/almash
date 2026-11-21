@@ -1,11 +1,16 @@
 # shellcheck shell=bash
 # almash backup ... (spec section 5). Sourced by bin/almash.
 #
-# Offsite bucket (S3 API; start: Cloudflare R2 `almash-backups`), laid out as spec 5.1:
-#   dumps/<slug>/<stamp>/dump.age, manifest.json   nightly per-database pg_dump -Fc, age-encrypted
-#   walg/                                            wal-g base backups and WAL (libsodium-encrypted by wal-g)
-#   files/<slug>/current/, files/<slug>/old/<day>/   uploaded files (rclone sync; replaced or deleted files kept 30 days)
-#   config/<stamp>.tar.gz.age                        env/, caddy/, compose/ (14 kept)
+# Offsite bucket (S3 API; Cloudflare R2), everything under one prefix (BACKUP_PREFIX in walg.env, default `almash`;
+# docs/server/RUNBOOK.md), one folder per business:
+#   almash/<slug>/dumps/<stamp>/dump.age, manifest.json   nightly and pre-deploy pg_dump -Fc of that database only,
+#                                                          age-encrypted: the per-business restore point
+#   almash/<slug>/files/current/, files/old/<day>/        its uploaded files (rclone sync; old versions kept 30 days)
+#   almash/_cluster/walg/                                  wal-g base backups and WAL of the one Postgres cluster
+#                                                          (physical: wal-g cannot split a cluster by database; a
+#                                                          point-in-time restore of one business replays the cluster
+#                                                          into a scratch server and dumps that database from it)
+#   almash/_server/config/<stamp>.tar.gz.age               env/, caddy/, compose/ (14 kept)
 # Settings: $A/backup/walg.env (bucket, keys, wal-g key; written by `almash backup configure`) and
 # $A/backup/age-recipient.txt (the age public key; the private key never touches the server).
 
@@ -17,6 +22,8 @@ WALG_RUN_IMAGE="${ALMASH_WALG_RUN_IMAGE:-ubuntu:24.04}"
 
 backup_configured() { [ -s "$WALG_ENV" ] && [ -s "$AGE_RECIPIENT" ]; }
 bucket_name() { local p; p=$(env_get "$WALG_ENV" WALG_S3_PREFIX); p="${p#s3://}"; echo "${p%%/*}"; }
+# bk <path>: r2:<bucket>/<prefix>/<path>
+bk() { local p; p=$(env_get "$WALG_ENV" BACKUP_PREFIX); echo "r2:$(bucket_name)/${p:-almash}/$1"; }
 
 # rcl <rclone args>: rclone in a throwaway container, the bucket as remote `r2:`; settings by environment only
 rcl() {
@@ -154,7 +161,7 @@ backup_one() {
       '.encrypted = {file: "dump.age", bytes: $bytes, sha256: $sha} | .restore_test = $rt' "$w/manifest.json" > "$w/manifest.json.new"
     mv "$w/manifest.json.new" "$w/manifest.json"
     rm -f "$w/dump.pgc"
-    rcl copy "$w" "r2:$(bucket_name)/dumps/$s/$stamp" --include 'dump.age' --include 'manifest.json' --s3-no-check-bucket -q
+    rcl copy "$w" "$(bk "$s/dumps/$stamp")" --include 'dump.age' --include 'manifest.json' --s3-no-check-bucket -q
     rm -rf "$w" "$WORK_LOG"
   else
     # no bucket yet: the newest three dumps stay on this server, unencrypted, root only
@@ -172,12 +179,12 @@ backup_prune() {
   local s stamp now; now=$(date +%s)
   backup_configured || return 0
   for s in $(reg_slugs); do
-    for stamp in $(rcl lsf --dirs-only "r2:$(bucket_name)/dumps/$s/" 2>/dev/null | tr -d /); do
-      dump_keep "$stamp" "$now" || { rcl purge "r2:$(bucket_name)/dumps/$s/$stamp" -q && say "pruned dumps/$s/$stamp"; }
+    for stamp in $(rcl lsf --dirs-only "$(bk "$s/dumps/")" 2>/dev/null | tr -d /); do
+      dump_keep "$stamp" "$now" || { rcl purge "$(bk "$s/dumps/$stamp")" -q && say "pruned $s/dumps/$stamp"; }
     done
   done
-  for stamp in $(rcl lsf "r2:$(bucket_name)/config/" 2>/dev/null | sort -r | tail -n +15); do
-    rcl deletefile "r2:$(bucket_name)/config/$stamp" -q
+  for stamp in $(rcl lsf "$(bk _server/config/)" 2>/dev/null | sort -r | tail -n +15); do
+    rcl deletefile "$(bk "_server/config/$stamp")" -q
   done
 }
 
@@ -188,7 +195,7 @@ backup_config() {
   stamp=$(now_stamp); w=$(work_dir config)
   tar -C "$A" -czf "$w/config.tar.gz" env caddy compose 2>/dev/null || tar -C "$A" -czf "$w/config.tar.gz" env
   age -R "$AGE_RECIPIENT" -o "$w/$stamp.tar.gz.age" "$w/config.tar.gz"
-  rcl copy "$w/$stamp.tar.gz.age" "r2:$(bucket_name)/config/" --s3-no-check-bucket -q
+  rcl copy "$w/$stamp.tar.gz.age" "$(bk _server/config/)" --s3-no-check-bucket -q
   say "config backup $stamp uploaded"
 }
 
@@ -198,13 +205,13 @@ backup_files() {
   backup_configured || { say "files backup skipped: no bucket configured"; return 0; }
   for s in $(reg_slugs biz); do
     [ -d "$A/data/storage/$s" ] || continue
-    rcl sync "$A/data/storage/$s" "r2:$(bucket_name)/files/$s/current" --backup-dir "r2:$(bucket_name)/files/$s/old/$day" \
+    rcl sync "$A/data/storage/$s" "$(bk "$s/files/current")" --backup-dir "$(bk "$s/files/old/$day")" \
       --s3-no-check-bucket --fast-list -q || { alert "backup-files-$s" fault "$s: file backup failed"; continue; }
     alert "backup-files-$s" clear "$s: file backup works again"
     # old versions: 30 days
-    rcl lsf --dirs-only "r2:$(bucket_name)/files/$s/old/" 2>/dev/null | tr -d / | while read -r d; do
+    rcl lsf --dirs-only "$(bk "$s/files/old/")" 2>/dev/null | tr -d / | while read -r d; do
       [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
-      [ $(( $(date +%s) - $(date -u -d "$d" +%s) )) -gt $(( 30 * 86400 )) ] && rcl purge "r2:$(bucket_name)/files/$s/old/$d" -q
+      [ $(( $(date +%s) - $(date -u -d "$d" +%s) )) -gt $(( 30 * 86400 )) ] && rcl purge "$(bk "$s/files/old/$d")" -q
     done
     job_run backup-files "$s" ok '{}'
   done
@@ -296,8 +303,9 @@ backup_pitr_test() {
 }
 
 # ---------------------------------------------------------------- configure (once; again to change keys)
-# Reads JSON on stdin: endpoint, region (auto for R2), bucket, access_key_id, secret_access_key, and when rebuilding
-# a server the saved keys: walg_key (hex) and age_recipient (the public key: `age-keygen -y` of the saved identity).
+# Reads JSON on stdin: endpoint, region (auto for R2), bucket, prefix (default almash), access_key_id,
+# secret_access_key, and the saved keys: walg_key (hex) and age_recipient (the public key: `age-keygen -y` of the
+# saved identity). The server-provision workflow always sends both, so nothing secret is ever printed there.
 # Makes the age key pair and the wal-g key when they do not exist yet and prints the two private keys ONCE (the
 # owner saves them in the password manager); the server keeps only the age public key and the wal-g key.
 backup_configure() {
@@ -306,6 +314,8 @@ backup_configure() {
   endpoint=$(v endpoint); [[ "$endpoint" == http* ]] || endpoint="https://$endpoint"; endpoint="${endpoint%/}"
   [[ "$endpoint" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "configure: endpoint must be https://host"
   [[ "$(v bucket)" =~ ^[a-z0-9][a-z0-9.-]+$ ]] || die "configure: bucket"
+  local prefix; prefix=$(v prefix); prefix="${prefix:-almash}"
+  [[ "$prefix" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die "configure: prefix (letters, digits, - and _)"
   [ -n "$(v access_key_id)" ] && [ -n "$(v secret_access_key)" ] || die "configure: access_key_id and secret_access_key"
   install -d -m 700 "$B" "$B/work"
   install -d -m 755 "$B/flag"
@@ -316,7 +326,8 @@ backup_configure() {
   local f; f=$(mktemp "$B/walg.env.XXXXXX")
   {
     echo "# wal-g and bucket settings (almash backup configure). Secret."
-    echo "WALG_S3_PREFIX='s3://$(v bucket)/walg'"
+    echo "WALG_S3_PREFIX='s3://$(v bucket)/$prefix/_cluster/walg'"
+    echo "BACKUP_PREFIX='$prefix'"
     echo "AWS_ENDPOINT='$endpoint'"
     echo "AWS_REGION='$(v region | sed 's/^$/auto/')'"
     echo "AWS_S3_FORCE_PATH_STYLE='true'"
@@ -351,7 +362,7 @@ backup_report() {
   local used free
   used=$(rcl size "r2:$(bucket_name)" --json | jq .bytes)
   free=$(env_get "$WALG_ENV" BACKUP_FREE_BYTES); free="${free:-10737418240}"
-  for p in dumps walg files config; do printf '%-8s %s\n' "$p" "$(rcl size "r2:$(bucket_name)/$p" --json 2>/dev/null | jq -r '.bytes')"; done
+  for p in $(reg_slugs) _cluster _server; do printf '%-12s %s\n' "$p" "$(rcl size "$(bk "$p")" --json 2>/dev/null | jq -r '.bytes')"; done
   echo "total    $used of $free ($(( used * 100 / free ))%)"
   [ $(( used * 100 / free )) -lt 80 ] || { alert backup-bucket-size fault "backup bucket at $(( used * 100 / free ))% of its free size"; return 1; }
 }
@@ -365,7 +376,7 @@ backup_restore() {
   [ -f "$ident" ] || die "--identity: the age private key file (paste it into a 0600 file; delete it afterwards)"
   db=$(reg_get "$s" db); code=$(reg_get "$s" code)
   w=$(work_dir restore)
-  rcl copy "r2:$(bucket_name)/dumps/$s/$stamp" "$w" -q
+  rcl copy "$(bk "$s/dumps/$stamp")" "$w" -q
   [ "$(sha256sum "$w/dump.age" | cut -d' ' -f1)" = "$(jq -r .encrypted.sha256 "$w/manifest.json")" ] || die "dump.age does not match its manifest"
   age -d -i "$ident" -o "$w/dump.pgc" "$w/dump.age"
   [ "$(sha256sum "$w/dump.pgc" | cut -d' ' -f1)" = "$(jq -r .dump.sha256 "$w/manifest.json")" ] || die "the decrypted dump does not match its manifest"

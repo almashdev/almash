@@ -1,0 +1,152 @@
+name: deploy-brand
+
+# The one deploy of every Almash app to the Almash server (docs/server/RUNBOOK.md, "Deploy"). Each repository's ci.yml
+# calls it after its check job passed:
+#
+#   deploy:
+#     needs: check
+#     if: ...
+#     uses: almashdev/almash/.github/workflows/deploy-brand.yml@main
+#     with: { slug: cleanguys, action: deploy, artifact: standalone, artifact_path: .next/standalone }
+#     secrets: inherit
+#
+# The image is built here on GitHub's runner from the check job's build (never on the server), sent with the release
+# bundle (db/migrations, db/extensions.txt, infra/site.caddy, infra/pages.txt, APP_SECRETS) over SSH as deploy-<slug>,
+# whose key may only run the server's gate for its own slug. The server then: loads the image, takes a dump of this
+# business's database, checks for drift, applies its migrations, starts the new container beside the old one, switches
+# when it is healthy, installs the Caddy site file, verifies /api/health (version and schema) and rolls back by itself
+# when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside; a failure rolls back.
+#
+# From the caller repository's environment `production` (set by server-provision): variables DEPLOY_HOST,
+# DEPLOY_KNOWN_HOSTS (the pinned host key: no trust on first use) and PUBLIC_HOST; secret DEPLOY_SSH_KEY; optional
+# secret APP_SECRETS (KEY='value' lines of third-party settings merged into the server's env/<slug>.env; the server's
+# own keys are never replaced).
+on:
+  workflow_call:
+    inputs:
+      slug:
+        description: The app's slug in infra/businesses.conf
+        type: string
+        required: true
+      action:
+        description: deploy or rollback
+        type: string
+        default: deploy
+      artifact:
+        description: The check job's build artifact (empty when `build` builds here)
+        type: string
+        default: standalone
+      artifact_path:
+        description: Where that artifact is unpacked
+        type: string
+        default: .next
+      build:
+        description: A build command to run here instead of downloading an artifact
+        type: string
+        default: ''
+      target:
+        description: The Dockerfile stage to build (empty for the last one)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-${{ inputs.slug }}
+      cancel-in-progress: false
+    env:
+      SLUG: ${{ inputs.slug }}
+      ACTION: ${{ inputs.action }}
+      TARGET: ${{ inputs.target }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+      PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+    steps:
+      - name: Settings
+        run: |
+          [[ "$SLUG" =~ ^[a-z][a-z0-9]{1,20}$ ]] || { echo "::error::slug '$SLUG'"; exit 1; }
+          [[ "$ACTION" =~ ^(deploy|rollback)$ ]] || { echo "::error::action must be deploy or rollback"; exit 1; }
+          for v in DEPLOY_HOST DEPLOY_KNOWN_HOSTS PUBLIC_HOST DEPLOY_SSH_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v is missing in this repository's environment production (run server-provision in almashdev/almash, or docs/server/GO-LIVE.md)"; exit 1; }
+          done
+          install -m 700 -d "$RUNNER_TEMP/ssh"
+          install -m 600 /dev/null "$RUNNER_TEMP/ssh/key"; printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+      - uses: actions/checkout@v4
+        if: inputs.action == 'deploy'
+      - uses: actions/download-artifact@v4
+        if: inputs.action == 'deploy' && inputs.build == '' && inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ inputs.artifact_path }}
+      - uses: actions/setup-node@v4
+        if: inputs.action == 'deploy' && inputs.build != ''
+        with: { node-version: 22, cache: npm }
+      - name: Build
+        if: inputs.action == 'deploy' && inputs.build != ''
+        env:
+          BUILD: ${{ inputs.build }}
+        run: bash -c "$BUILD"
+      - name: Image (built here, never on the server)
+        if: inputs.action == 'deploy'
+        run: |
+          # the standalone server's static files beside it, where the Dockerfiles copy them from
+          if [ ! -d .next/static ] && [ -d .next/standalone/.next/static ]; then mkdir -p .next/static; cp -r .next/standalone/.next/static/. .next/static/; fi
+          [ -d .next/standalone ] || { echo "::error::no .next/standalone (the build artifact or the build command)"; exit 1; }
+          tag="${GITHUB_SHA:0:12}"
+          docker build -q -f infra/Dockerfile ${TARGET:+--target "$TARGET"} --build-arg VERSION="$GITHUB_SHA" -t "almash/$SLUG-web:$tag" . > /dev/null
+          docker save "almash/$SLUG-web:$tag" | zstd -q -T0 -10 > "$RUNNER_TEMP/image.tar.zst"
+          echo "::notice::almash/$SLUG-web:$tag, $(du -h "$RUNNER_TEMP/image.tar.zst" | cut -f1)"
+      - name: Bundle (migrations, site file, key pages, app settings)
+        if: inputs.action == 'deploy'
+        env:
+          APP_SECRETS: ${{ secrets.APP_SECRETS }}
+        run: |
+          b="$RUNNER_TEMP/bundle"; mkdir -p "$b"
+          [ -d db/migrations ] && { mkdir -p "$b/db"; cp -r db/migrations "$b/db/"; [ -f db/extensions.txt ] && cp db/extensions.txt "$b/db/"; }
+          [ -f infra/site.caddy ] && cp infra/site.caddy "$b/site.caddy"
+          [ -f infra/pages.txt ] && cp infra/pages.txt "$b/pages.txt"
+          [ -n "$APP_SECRETS" ] && { install -m 600 /dev/null "$b/env.add"; printf '%s\n' "$APP_SECRETS" > "$b/env.add"; }
+          echo "::notice::bundle: $(cd "$b" && find . -type f | grep -c .) files, $(find "$b/db/migrations" -name "*.sql" 2>/dev/null | wc -l) migrations"
+      - name: ${{ inputs.action }} on the server
+        run: |
+          gate() { ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+            -o StrictHostKeyChecking=yes -o BatchMode=yes -o ServerAliveInterval=30 "deploy-$SLUG@$DEPLOY_HOST" "$@"; }
+          if [ "$ACTION" = rollback ]; then gate "rollback $SLUG"; exit 0; fi
+          tag="${GITHUB_SHA:0:12}"
+          tar -C "$RUNNER_TEMP/bundle" -cf - . | gate "upload $SLUG-$tag.bundle.tar"
+          rm -rf "$RUNNER_TEMP/bundle"
+          gate "upload $SLUG-$tag.tar.zst" < "$RUNNER_TEMP/image.tar.zst"
+          gate "deploy $SLUG $SLUG-$tag.tar.zst"
+      - name: Live check from outside (rolls back on failure)
+        if: inputs.action == 'deploy'
+        run: |
+          gate() { ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+            -o StrictHostKeyChecking=yes -o BatchMode=yes "deploy-$SLUG@$DEPLOY_HOST" "$@"; }
+          # the server itself, by name (before the DNS switch the public name still reaches the old host)
+          ok=""
+          for _ in $(seq 1 12); do
+            h=$(curl -sk --max-time 15 --resolve "$PUBLIC_HOST:443:$DEPLOY_HOST" "https://$PUBLIC_HOST/api/health" || true)
+            if jq -e --arg v "$GITHUB_SHA" '.ok == true and ((.version // "") as $x | ($v | startswith($x)) and ($x | length) >= 7)
+                 and ((.schema | tostring | tonumber? // -1) == (.db_schema | tostring | tonumber? // -2))' <<<"$h" > /dev/null 2>&1; then ok=1; break; fi
+            sleep 5
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::https://$PUBLIC_HOST/api/health on the server: ${h:0:300}"
+            gate "rollback $SLUG" || true
+            exit 1
+          fi
+          echo "::notice::live on the server: $(jq -c '{version, schema, db_schema}' <<<"$h")"
+          # through Cloudflare, once the name points at the server (information only before the switch)
+          pub=$(curl -sS --max-time 15 -D - -o /dev/null "https://$PUBLIC_HOST/api/health" 2>/dev/null | grep -i '^x-almash-schema' || true)
+          echo "::notice::public https://$PUBLIC_HOST: ${pub:-not on this server yet (DNS switch: server-dns in almashdev/almash)}"
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/image.tar.zst" "$RUNNER_TEMP/bundle"

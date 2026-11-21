@@ -38,7 +38,7 @@ cmd_secret() {
 # ---------------------------------------------------------------- compose projects
 # compose_dir <project>: pg, edge, hub or a business slug
 compose_dir() {
-  case "$1" in pg | edge | hub) echo "$A/compose/$1" ;; *) echo "$A/compose/biz/$1" ;; esac
+  case "$1" in pg | edge | hub | ai) echo "$A/compose/$1" ;; *) echo "$A/compose/biz/$1" ;; esac
 }
 compose_project() { # <project> <compose args...>
   local p="$1" d; shift; d=$(compose_dir "$p")
@@ -57,7 +57,10 @@ biz_render() {
   domain=$(env_get "$d/.env" DOMAIN)
   env_set "$d/.env" SLUG "$s"
   env_set "$d/.env" COMPOSE_PROFILES "${profiles#,}"
-  [ -n "$domain" ] || { domain="$s.invalid"; env_set "$d/.env" DOMAIN "$domain"; }
+  # the registry's domain unless `almash up <slug> --domain` set another; .invalid only when neither exists
+  [ -n "$domain" ] || domain=$(reg_get "$s" domain 2>/dev/null || true)
+  [ -n "$domain" ] || domain="$s.invalid"
+  env_set "$d/.env" DOMAIN "$domain"
   [ -n "$(env_get "$d/.env" SITE_URL)" ] || env_set "$d/.env" SITE_URL "https://$domain"
   [ -n "$(env_get "$d/.env" API_EXTERNAL_URL)" ] || env_set "$d/.env" API_EXTERNAL_URL "https://api.$domain"
   chmod 644 "$d/.env"
@@ -76,8 +79,18 @@ pg_first_start() { [ ! -f "$A/data/pg/PG_VERSION" ]; }
 
 cmd_up() {
   local p="${1:-}" color svc=() s
-  [ -n "$p" ] || die "usage: almash up <pg|edge|hub|slug> [--domain example.com]"
+  [ -n "$p" ] || die "usage: almash up <pg|edge|ai|hub|slug> [--domain example.com]"
   case "$p" in
+    ai)
+      # the local models (compose/ai): started, then the pinned models pulled and checked in the background at the
+      # lowest priority, so nothing waits for the download (state in /opt/almash/state/ai)
+      cmd_net
+      compose_project ai up -d --wait --wait-timeout 120
+      install -d -m 700 "$STATE"; touch "$STATE/ai.on"
+      if command -v systemd-run > /dev/null && ! systemctl is-active --quiet almash-ai-warm 2>/dev/null; then
+        systemd-run --unit almash-ai-warm --collect --nice 19 -p IOSchedulingClass=idle bash "$(compose_dir ai)/warm.sh" > /dev/null 2>&1 ||
+          say "ai: the model warm-up could not be started (run: bash $(compose_dir ai)/warm.sh)"
+      fi ;;
     pg)
       cmd_net
       install -d -m 700 "$A/data/pg" "$B/wal-spool"
@@ -191,13 +204,15 @@ cmd_report() {
 
 # ---------------------------------------------------------------- health (spec 11; almash-health.timer, every 2 min)
 cmd_health() {
-  local quiet="" faults=() oks=0 s c st want=() db f age pct
-  [ "${1:-}" = --quiet ] && quiet=1
+  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct a
+  # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
+  for a in "$@"; do case "$a" in --quiet) quiet=1 ;; --no-alert) noalert=1 ;; *) die "health: unknown $a" ;; esac; done
   fault() { faults+=("$1|$2"); echo "FAULT $2"; }
   okay() { oks=$((oks + 1)); [ -n "$quiet" ] || echo "ok    $1"; }
 
   # containers: what should run, from the registry and the deploy state
   want=("$PG_CONTAINER" caddy)
+  [ -f "$(compose_dir ai)/docker-compose.yml" ] && [ -f "$STATE/ai.on" ] && want+=(almash-llm)
   for s in $(reg_slugs); do
     [ -n "$(web_color "$s")" ] && want+=("$s-web-$(web_color "$s")")
     [ -f "$(compose_dir "$s")/docker-compose.yml" ] || continue
@@ -251,6 +266,7 @@ cmd_health() {
 
   # alerts: once per fault, again when it clears (common.sh alert)
   local fk k now_keys=" "
+  if [ -n "$noalert" ]; then echo "health: $oks ok, ${#faults[@]} faults"; [ "${#faults[@]}" = 0 ]; return; fi
   for fk in "${faults[@]}"; do k="health-${fk%%|*}"; now_keys="$now_keys$k "; alert "$k" fault "${fk#*|}"; done
   for f in "$STATE"/alerts/health-*; do
     [ -e "$f" ] || continue
