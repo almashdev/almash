@@ -33,8 +33,6 @@ export const env = {
   notifySecret: () => opt('NOTIFY_SECRET'),
   resendKey: () => opt('RESEND_API_KEY'),
   snsTopic: () => opt('SES_SNS_TOPIC_ARN'),
-  /** PiggyBank's own roles feed; "off" turns the copy off */
-  piggybankCareersFeed: (): string | null => { const v = opt('PIGGYBANK_CAREERS_FEED_URL') ?? 'https://piggybank.cards/careers/feed.json'; return v === 'off' || !/^(https:\/\/|http:\/\/127\.0\.0\.1[:/])/.test(v) ? null : v; },
   closed: () => opt('SITE_INDEXING') === 'closed',
   get: (k: string) => opt(k)
 };

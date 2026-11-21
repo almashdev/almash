@@ -8,7 +8,8 @@ export const metadata = { title: 'Business cards' };
 export const dynamic = 'force-dynamic';
 
 // Business cards (owner only): one small card per brand, read now. A business on the hub contract answers the signed
-// summary call; PiggyBank and CarmaCars answer a read-only key that is typed once, kept sealed and never shown again.
+// summary call. PiggyBank and CarmaCars are separate companies, not part of Almash's shared infrastructure: the hub reaches
+// each only through a scoped, read-only key that is typed once, kept sealed and never shown again.
 export default async function Cards() {
   const s = await requireOwner('/cards');
   const rows = await call<CardRow[]>('card_list', s.staff_id);

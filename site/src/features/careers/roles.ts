@@ -8,8 +8,6 @@ export interface Role {
   hours: string | null; schedule: string | null; pay: string | null; applicant_countries: string[]; brands: string[]; process: string[];
   posted_at: string; updated_at: string; sort?: number; first_seen_at?: string; content_at?: string;
 }
-/** A role a separate company publishes on its own (PiggyBank): listed here, applied for at its apply_url. */
-export interface OutsideRole { id: string; title: string; business: string; type: string | null; location: string | null; summary: string; apply_url: string }
 export const WORK_MODE: Record<Role['work_mode'], string> = { remote: 'Remote', in_person: 'In person', hybrid: 'Hybrid', remote_or_in_person: 'Remote or in person' };
 export const isRemote = (r: Role) => r.work_mode === 'remote' || r.work_mode === 'remote_or_in_person';
 export const roleCountries = (r: Role): Country[] => r.applicant_countries.map(countryByCode).filter((c): c is Country => !!c);

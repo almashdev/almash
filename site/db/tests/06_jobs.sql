@@ -19,22 +19,11 @@ select app.careers_apply_feed('[{"slug":"role-a","business":"almash","title":"A"
 select test.eq('a reopened role comes back', jsonb_array_length(app.careers_roles()->'gone'), 0);
 select test.throws('a feed that is not a list is refused', $$select app.careers_apply_feed('{"roles":[]}')$$, 'must be a list');
 
--- careers: PiggyBank's own feed (same shape as /api/careers/roles) is copied beside the hub's roles
-select test.eq('outside roles with a safe apply address arrive, the rest are skipped', app.careers_outside_apply('piggybank', $j$[
-  {"id":"support-agent","title":"Support Agent","business":"other","type":"Full time","location":"Remote","summary":"Help card holders.","apply_url":"https://piggybank.cards/careers/support-agent"},
-  {"id":"ops","title":"Operations","summary":"x","apply_url":"https://almash.ca/careers/ops/apply"},
-  {"id":"evil","title":"Evil link","summary":"x","apply_url":"https://piggybank.cards.example.test/apply"},
-  {"id":"plain","title":"Plain http","summary":"x","apply_url":"http://piggybank.cards/apply"},
-  {"id":"userinfo","title":"Userinfo","summary":"x","apply_url":"https://piggybank.cards@example.test/apply"},
-  {"id":"Bad Id","title":"Bad id","apply_url":"https://piggybank.cards/x"},
-  {"id":"support-agent","title":"Duplicate","apply_url":"https://piggybank.cards/x"}]$j$), 2);
-select test.eq('an outside role always belongs to its source', app.careers_roles()->'outside'->0->>'business', 'piggybank');
-select test.eq('the hub roles are unchanged beside them', jsonb_array_length(app.careers_roles()->'roles'), 2);
-select app.careers_outside_apply('piggybank', '[{"id":"ops","title":"Operations","summary":"x","apply_url":"https://almash.ca/careers/ops/apply"}]');
-select test.eq('a role PiggyBank removed leaves the list', jsonb_array_length(app.careers_roles()->'outside'), 1);
-select test.throws('an unknown source is refused', $$select app.careers_outside_apply('cleanguys', '[]')$$, 'not known');
-select test.throws('an outside feed that is not a list is refused', $$select app.careers_outside_apply('piggybank', '{}')$$, 'must be a list');
-select test.eq('and the copy stays as it was', jsonb_array_length(app.careers_roles()->'outside'), 1);
+-- careers: the outside feed is gone (0017): no outside list, no apply/failed functions, no piggybank business row
+select test.eq('careers_roles has no outside list', app.careers_roles() ? 'outside', false);
+select test.eq('the outside feed tables and functions are gone', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname like 'careers_outside%') + (select count(*) from pg_class where relnamespace = 'app'::regnamespace and relname like 'careers_outside%'), 0::bigint);
+select test.eq('the public brands list has no PiggyBank', (select count(*) from jsonb_array_elements(app.brands_public()) b where b->>'id' = 'piggybank' or b->>'name' ilike '%piggy%'), 0::bigint);
+select test.eq('no business row for it either', (select count(*) from app.brand where id = 'piggybank'), 0::bigint);
 
 -- the relay keeps field names only
 select test.eq('a relay event is recorded', app.relay_record('zillions', 'order_shipped', array['email', 'order_id'], 'k1'), true);
@@ -58,4 +47,4 @@ select app.watchdog();
 select test.ok('an email stuck for 30 minutes raises an urgent alert', exists (select 1 from app.site_alert where code = 'outbox_stuck' and severity = 'urgent' and cleared_at is null));
 select test.ok('open alerts reach the hub through changes', (app.internal_changes(null)->'alerts') @> '[{"id":"outbox_stuck"}]');
 select test.lives('housekeeping runs', $$select app.housekeeping()$$);
-select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 16);
+select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 17);
