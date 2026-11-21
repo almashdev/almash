@@ -3,7 +3,7 @@ import { requireStaff } from '@/lib/server/session';
 import { liveList } from '@/lib/server/live';
 import { LiveStatus } from '@/components/LiveParts';
 import { Badge, Filters, PageHead, Table, cents, when, type Col } from '@/components/ui';
-import type { Me } from '../layout';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Orders and bookings' };
 type Order = { id: string; kind: string; number: string; status: string; status_group: string; placed_at: string; starts_at: string | null; customer_name: string | null;

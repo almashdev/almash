@@ -4,7 +4,7 @@ import { requireStaff } from '@/lib/server/session';
 import { liveOne } from '@/lib/server/live';
 import { Act } from '@/components/Act';
 import { Card, Kv, PageHead, Search, cents, when } from '@/components/ui';
-import type { Me } from '../layout';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'People' };
 type Key = { kind: string; value: string; verified: boolean };
