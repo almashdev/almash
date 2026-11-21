@@ -75,6 +75,11 @@ expect_fail "a failing migration" "$AL" migrate zillions "$M"
 ok "the failed migration left nothing behind"; rm "$M/migrations/0003_x.sql"
 mv "$M/migrations/0002_status.sql" "$W/"; expect_fail "a removed applied migration" "$AL" migrate zillions "$M"; mv "$W/0002_status.sql" "$M/migrations/"
 echo hstore >> "$M/extensions.txt"; expect_fail "an extension off the allow-list" "$AL" migrate zillions "$M"; echo citext > "$M/extensions.txt"
+printf 'end;\n' > "$M/migrations/0003_x.sql"; expect_fail "a top-level end;" "$AL" migrate zillions "$M"; rm "$M/migrations/0003_x.sql"
+# plpgsql ends its blocks with `end;` inside $$ ... $$, and `create extension if not exists` of a listed extension is a no-op
+# shellcheck disable=SC2016 # $f$ is SQL dollar quoting
+printf 'create function public.zil_one() returns int language plpgsql as $f$\nbegin\n  return 1;\nend;\n$f$;\ncreate extension if not exists citext;\n' > "$M/migrations/0003_plpgsql.sql"
+"$AL" migrate zillions "$M" 2> /dev/null && ok "a function body ending in end; and a listed extension's if-not-exists are accepted"
 
 step "privileges"
 pw() { grep -m1 "^$1=" "$W/opt/env/pg.env" | cut -d"'" -f2; }
@@ -98,7 +103,7 @@ su_psql -d zillions -c 'drop table public.by_hand'
 step "backups"
 "$AL" backup run zillions 2> "$W/out" || { cat "$W/out"; fail "backup run"; }
 d=$(ls -d "$W/opt/backup/local/zillions"/*/)
-jq -e '.migration == 2 and (.tables | map(select(.table == "zil_orders"))[0].rows) == 1' "$d/manifest.json" > /dev/null && ok "dump and manifest (same snapshot)"
+jq -e '.migration == 3 and (.tables | map(select(.table == "zil_orders"))[0].rows) == 1' "$d/manifest.json" > /dev/null && ok "dump and manifest (same snapshot)"
 grep '"backup-restore-test"' "$W/opt/log/jobs.jsonl" | tail -n 1 | jq -e '.status == "ok"' > /dev/null && ok "nightly restore test passed"
 cp -r "$d" "$W/bad"; printf '\xff' | dd of="$W/bad/dump.pgc" bs=1 seek=1500 conv=notrunc 2> /dev/null
 expect_fail "a corrupted dump" "$AL" backup restore-test zillions --file "$W/bad/dump.pgc"

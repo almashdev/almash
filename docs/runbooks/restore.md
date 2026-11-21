@@ -1,8 +1,9 @@
 # Runbook: restore
 
-Backups (spec 5.1): a nightly `pg_dump` per database (07:10 UTC, 4 minutes apart, age-encrypted, in the bucket under
-`dumps/<slug>/<stamp>/`), wal-g for the whole cluster (weekly base backup, WAL every 5 minutes, `walg/`), uploaded
-files nightly (`files/<slug>/`), and the server's config (`config/`). Each nightly dump is restored into a scratch
+Backups (spec 5.1; bucket layout in docs/server/RUNBOOK.md): a nightly `pg_dump` per database (07:10 UTC, 4 minutes
+apart, age-encrypted, under `almash/<slug>/dumps/<stamp>/`; also one before every deploy), wal-g for the whole cluster
+(weekly base backup, WAL every 5 minutes, `almash/_cluster/walg/`), uploaded files nightly (`almash/<slug>/files/`),
+and the server's config (`almash/_server/config/`). Each nightly dump is restored into a scratch
 Postgres before it is encrypted (spec 5.2); a failure alerts the owner.
 
 The age private key is needed for anything restored from the bucket. It is in the owner's password manager (and the
@@ -42,7 +43,7 @@ sudo almash db psql zillions -c 'select 1'    # reachable
 echo 'drop database zillions_before_202611121530;' | docker exec -i -u postgres postgres psql -U supabase_admin -d postgres
 ```
 
-Stamps in the bucket: `docker run --rm ... rclone lsf r2:almash-backups/dumps/zillions/`, or `almash backup report`.
+Stamps in the bucket: `docker run --rm ... rclone lsf r2:<bucket>/almash/zillions/dumps/`, or `almash backup report`.
 
 ## Point in time (the whole cluster)
 
@@ -59,17 +60,19 @@ restore to 11:55 to see it back.
 
 ## The whole server (target under 2 hours)
 
-1. New VPS; `bootstrap.sh` (runbook bootstrap, step 1) without `--up`.
-2. The config: download the newest `config/<stamp>.tar.gz.age`, `age -d -i /root/age.key ... | tar -xz -C /opt/almash`
+1. New server; the `server-provision` workflow with `steps: bootstrap` (docs/server/GO-LIVE.md), or `bootstrap.sh`
+   (runbook bootstrap, step 1) without `--up`.
+2. The config: download the newest `almash/_server/config/<stamp>.tar.gz.age`, `age -d -i /root/age.key ... | tar -xz -C /opt/almash`
    (restores `env/`, `caddy/`, `compose/`).
 3. Backups with the saved keys, so wal-g can read the old backups and new dumps use the same age key:
-   `echo '{"endpoint":"...","region":"auto","bucket":"almash-backups","access_key_id":"...","secret_access_key":"...",
+   `echo '{"endpoint":"...","region":"auto","bucket":"<bucket>","prefix":"almash","access_key_id":"...","secret_access_key":"...",
    "walg_key":"<BACKUP_WALG_KEY>","age_recipient":"'"$(age-keygen -y /root/age.key)"'"}' | almash backup configure`
 4. Data directory: `almash backup pitr-test --keep` restores the newest base backup plus all WAL into
    `backup/pitr/data`; stop that container, move `backup/pitr/data` to `data/pg` (owner: the container's postgres
    uid), `almash up pg`.
-5. Files: `rclone copy r2:almash-backups/files/<slug>/current /opt/almash/data/storage/<slug>` per business.
-6. `almash up edge`, `almash up <slug>` for each business, `almash up hub`; DNS A records to the new address.
+5. Files: `rclone copy r2:<bucket>/almash/<slug>/files/current /opt/almash/data/storage/<slug>` per business.
+6. `almash up edge`, `almash up ai`, `almash up <slug>` for each business, `almash up hub`; the `server-provision`
+   workflow with `steps: certs` (new Origin CA pairs if the config did not bring them); `server-dns` apply for each app.
 7. `almash health` all ok; `/api/health` of each site.
 
 Rehearse this once before the first business goes live (phase 1 exit test) and record the time here.

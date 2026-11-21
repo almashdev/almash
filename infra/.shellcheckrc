@@ -3,3 +3,4 @@
 # SC2015 the guards here are `test && test || die`: the die is meant to run when either test fails (older shellcheck flags them)
 disable=SC2012,SC2001,SC2013,SC2153,SC2015
 external-sources=true
+source-path=SCRIPTDIR

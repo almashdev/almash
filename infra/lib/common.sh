@@ -31,10 +31,10 @@ reg_lines() { grep -vE '^[[:space:]]*(#|$)' "$REGISTRY"; }
 reg_slugs() {
   if [ "${1:-}" = biz ]; then reg_lines | awk '$7 == "biz" {print $1}'; else reg_lines | awk '{print $1}'; fi
 }
-# reg_get <slug> <field>: code db net conn services kind
+# reg_get <slug> <field>: code db net conn services kind domain
 reg_get() {
   local col
-  case "$2" in code) col=2 ;; db) col=3 ;; net) col=4 ;; conn) col=5 ;; services) col=6 ;; kind) col=7 ;;
+  case "$2" in code) col=2 ;; db) col=3 ;; net) col=4 ;; conn) col=5 ;; services) col=6 ;; kind) col=7 ;; domain) col=8 ;;
     *) die "reg_get: unknown field $2" ;; esac
   reg_lines | awk -v s="$1" -v c="$col" '$1 == s {print $c; found=1} END {exit !found}'
 }
@@ -42,6 +42,8 @@ reg_check() {
   if [[ "${1:-}" =~ ^[a-z][a-z0-9]{1,20}$ ]] && reg_get "$1" code > /dev/null 2>&1; then return 0; fi
   die "unknown slug '${1:-}' (see businesses.conf)"
 }
+# reg_domains: every apex domain on this server, once each (one Cloudflare Origin CA certificate per domain)
+reg_domains() { reg_lines | awk 'NF >= 8 {print $8}' | sort -u; }
 reg_has_service() { [[ ",$(reg_get "$1" services)," == *",$2,"* ]]; }
 reg_subnet() { echo "172.30.$(reg_get "$1" net).0/24"; }
 

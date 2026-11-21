@@ -1,0 +1,132 @@
+# Almash server runbook
+
+One dedicated server runs every Almash app except PiggyBank and CarmaCars, which have their own infrastructure. That is
+the hub, almash.ca and seven brands. This page explains how it fits together and what to do when something goes wrong.
+Delivery-day order and secrets: [GO-LIVE.md](GO-LIVE.md). Older by-hand runbooks: `docs/runbooks/`
+(bootstrap, deploy, restore, rollback).
+
+## How it fits together
+
+```
+visitor ──> Cloudflare (proxy, SSL Full strict) ──> Caddy :443 (Origin CA cert per domain) ─┬─> <slug>-web (blue|green)
+                                                                                          └─> api.<domain>: <slug>-auth / -rest / -storage
+<slug>-web, <slug>-auth/rest/storage ── net-<slug> (172.30.N.0/24, one per app) ──> postgres (database <db>, roles <code>_*)
+                                                                                └─> almash-llm (Ollama, every network)
+GitHub Actions ── SSH ──> deploy-<slug> (forced command: the gate, own slug only)   server-provision / -health: the admin user
+WAL ──> spool ──> wal-g ──> R2 almash/_cluster/walg     nightly + pre-deploy dumps ──> R2 almash/<slug>/dumps
+```
+
+- **Isolation.** Each app has its own database, its own login roles (`<code>_app`, `_migrator`, `_backup`, `_auth`,
+  `_authenticator`, `_storage`, `_internal_ro`) and its own Docker network. `pg_hba.conf` lets each role in from its
+  own subnet and its own database only. The cluster's superuser has no network login. `infra/pg/test-isolation.sh`
+  proves no cross-brand access (run in the infra CI smoke test).
+- **Supabase, slim.** Each brand that uses it (`services` in `infra/businesses.conf`) runs GoTrue, PostgREST and
+  Storage on its own database at `api.<domain>`, routed by Caddy. There is no Kong and no Studio. JWT secret, anon and
+  service keys are per brand, made on the server and never printed.
+- **Nothing is built on the server.** Images are built on GitHub's runner and sent over SSH.
+- **Where things are:** `/opt/almash/` holds `bin/almash` (the helper, `almash --help`), `share/` (this repository's
+  `infra/`), `compose/{pg,edge,ai,hub,biz/<slug>}`, `env/*.env` (secrets, root only), `caddy/sites/<slug>.caddy`,
+  `caddy/certs/<domain>/`, `data/`, `backup/`, `state/` and `log/`.
+
+## Memory (32 GB)
+
+| Container | Cap | Note |
+|---|---|---|
+| postgres | 11 GiB, 8 CPUs | `shared_buffers` 8 GB, `effective_cache_size` 16 GB, 300 connections (`infra/compose/pg/.env`) |
+| 9 web apps (hub, almash, 7 brands) | 512 MiB each, 4.5 GiB total | Node heap 384 MB. During a deploy one app briefly runs two |
+| 7 Supabase sets | Auth 64, REST 192, Storage 192 MiB: 3.1 GiB total | |
+| almash-llm | 6 GiB, no swap, 6 CPUs at a quarter of the CPU weight | `oom_score_adj` 1000: the first thing the kernel stops, never the database |
+| caddy | 256 MiB | |
+| **Total caps** | **24.8 GiB** | about 6.5 GiB left for the kernel, page cache, wal-g and backups. 4 GB swap |
+
+`sudo almash report` shows real use per container and per database, and a "split" signal when memory stays above 75%.
+
+## Deploy and rollback
+
+Each repository's `ci.yml` runs its check. Then the deploy job calls `almashdev/almash/.github/workflows/deploy-brand.yml`
+(the almash repository's own ci.yml uses `infra/ci/deploy-app.sh`, the same steps):
+
+1. The image `almash/<slug>-web:<commit>` is built on the runner from the check's standalone build.
+2. It is sent with the bundle (migrations, `extensions.txt`, `infra/site.caddy`, `pages.txt`, `APP_SECRETS`) as `deploy-<slug>`.
+3. On the server (`almash deploy`):
+   1. A dump of that database.
+   2. A drift check: the live schema against its migrations.
+   3. Its migrations, one transaction each.
+   4. The new colour starts beside the old one and must be healthy within 60 seconds.
+   5. The switch.
+   6. Caddy's site file, with `__DOMAIN__` filled in and the Origin CA `tls` line added. Caddy validates it, and a refused file is put back.
+   7. `/api/health` must give the right version and `schema = db_schema`. If not, it rolls back by itself.
+4. From the runner: the same check by name at the server. A failure rolls back.
+
+**Rollback:** run that repository's ci workflow with action `rollback`. It returns to the previous image in under a
+minute. Migrations stay; by rule they are backward compatible. By hand: `sudo almash rollback <slug>`.
+
+## DNS
+
+Use the `server-dns` workflow, which runs `infra/server/dns.sh` with the Cloudflare token on the runner.
+
+- `check` asks the server directly for every name in `dns.conf`.
+- `apply` saves the current A, AAAA and CNAME records and the SSL mode to the run's artifact `dns-records`, kept 90 days. It then sets one proxied A record per name and SSL Full (strict), and checks `/api/health` through Cloudflare. A failure restores the saved records.
+- `rollback`, with `apply_run` = the apply's run id, puts the old records back.
+
+Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. MX and TXT records are never touched.
+
+## Certificates
+
+Each domain gets a Cloudflare Origin CA certificate for the domain and `*.domain`, valid 15 years. It is made on
+the runner (`server-provision`, step `certs`) and installed by `almash cert install`, which checks that the pair
+matches and covers the names. Every site file then gets its `tls` line.
+
+- `sudo almash cert status` lists them.
+- Re-running the `certs` step replaces any certificate within 30 days of its end.
+- A host no certificate covers keeps Let's Encrypt. Zillions' on-demand storefront domains work this way: Caddy asks `zillions-web/internal/tls-allowed` first.
+
+## Backups and restore
+
+The bucket is the `BACKUP_S3_BUCKET` secret, prefix `almash` (`BACKUP_S3_PREFIX`):
+
+| Path | What | When | Kept |
+|---|---|---|---|
+| `almash/<slug>/dumps/<stamp>/dump.age` + `manifest.json` | `pg_dump -Fc` of that database only, age-encrypted. Each dump is restored into a scratch Postgres and every table count is checked before upload | 07:10 UTC nightly, and before every deploy | 7 nights, 4 Sundays, 3 month-firsts |
+| `almash/<slug>/files/current`, `files/old/<day>` | Storage uploads (rclone) | nightly | old versions 30 days |
+| `almash/_cluster/walg/` | wal-g base backups and WAL of the cluster, libsodium-encrypted | WAL within 5 minutes; base weekly | 2 base backups and the WAL between |
+| `almash/_server/config/` | `env/`, `caddy/`, `compose/`, age-encrypted | nightly and every deploy | 14 |
+
+wal-g is physical, so it covers the whole cluster; it cannot split it by database. Per-brand restore points are the
+per-brand dumps. A point-in-time restore of one brand replays the cluster into a scratch container, then that
+one database is dumped from it.
+
+- **One brand, from a dump:** `sudo almash backup restore <slug> <stamp> --identity /root/age.key --yes`. The dump is verified in a scratch server first. The swap is one transaction. The old database is kept as `<db>_before_<time>`.
+- **One brand, to a minute:**
+  1. `sudo almash backup pitr-test --target "2026-12-01 11:55:00+00" --keep`
+  2. `docker exec -u postgres almash-pitr-test pg_dump -h /var/run/postgresql -U supabase_admin -Fc -d <db> > /root/<db>.pgc`
+  3. Restore that file as in `docs/runbooks/restore.md`, "One database".
+- **The whole server:** `docs/runbooks/restore.md`, "The whole server".
+- **Checks:** `restore-test` restores every brand's newest dump on a runner every Sunday. Run `sudo almash backup pitr-test` once a month.
+
+The age private key and the wal-g key are only in the password manager and in the `BACKUP_*` secrets. Without them
+nothing in the bucket can be read.
+
+## Health and alerts
+
+- On the server, `almash-health.timer` runs every 2 minutes and alerts through the hub (fallback `ALERT_WEBHOOK_URL`). It checks containers, each `/healthz`, each database, disk, WAL archiving, dump age and certificates.
+- From GitHub, `server-health` runs every 5 minutes once `SERVER_HEALTH=on`. It runs `almash health` over SSH, plus `/api/health` through Cloudflare for each app in `infra/server/live`. It emails the `ALERT_TO` address (the company info inbox by default) once when trouble starts, hourly while it lasts, and once when it is over.
+- Cost: on private repositories this is about 8,600 Actions minutes a month. To use fewer, change its cron to `*/15`; the server's own timer still checks every 2 minutes.
+
+## Local AI
+
+`almash-llm` runs Ollama `0.12.6` with `qwen2.5:3b` (text) and `qwen2.5vl:3b` (photos), pinned by digest in
+`infra/compose/ai/.env` (the same as CarmaCars). Apps reach it at `http://almash-llm:11434` on their own network.
+`almash up ai` starts it and pulls the models in the background at the lowest priority. The state of each model is
+in `/opt/almash/state/ai`. A model whose digest differs from its pin is removed.
+
+## Upkeep
+
+- **Reboots:** security updates install by themselves, with no automatic reboot. `almash health` notes a pending reboot. Do it in a quiet hour with `sudo reboot`; every container comes back by itself.
+- **Server tooling changes:** use the `infra` workflow with `deploy: true`. It runs `bootstrap.sh`, which is idempotent; add `up: true` when compose files changed. Or re-run `server-provision` with steps `bootstrap` then `stack`.
+- **A new app:** add a line to `businesses.conf`, `dns.conf` and `repos.conf`, then run `server-provision` (steps `github`, then `stack`, then `certs`).
+- **By hand:** SSH in as the admin user, then:
+  - `sudo almash health`
+  - `sudo almash report`
+  - `sudo docker logs --tail 100 <slug>-web-blue`
+  - `sudo almash db psql <slug>` (read only)

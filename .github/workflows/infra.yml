@@ -6,13 +6,14 @@ name: infra
 #           throwaway runner VM (Ubuntu 24.04): the second run must make 0 changes
 #   deploy  sends infra/ to the server as deploy-infra (forced command: the gate) and runs bootstrap.sh there,
 #           then `almash up pg` and `almash up edge` when asked
-# Secrets (environment production): DEPLOY_HOST, DEPLOY_INFRA_SSH_KEY, DEPLOY_KNOWN_HOSTS.
+# Environment production (set by server-provision): variables DEPLOY_HOST, DEPLOY_KNOWN_HOSTS; secret DEPLOY_INFRA_SSH_KEY.
+# The first build of the server is server-provision's (it runs before the deploy users exist).
 on:
   pull_request:
-    paths: ['infra/**', '.github/workflows/infra.yml']
+    paths: ['infra/**', '.github/workflows/infra.yml', '.github/workflows/server-*.yml', '.github/workflows/deploy-brand.yml']
   push:
     branches: [main]
-    paths: ['infra/**', '.github/workflows/infra.yml']
+    paths: ['infra/**', '.github/workflows/infra.yml', '.github/workflows/server-*.yml', '.github/workflows/deploy-brand.yml']
   workflow_dispatch:
     inputs:
       deploy:
@@ -36,9 +37,14 @@ jobs:
       - name: Syntax and shellcheck
         run: |
           cd infra
-          files=(bootstrap.sh bin/almash bin/almash-ssh-gate lib/*.sh pg/*.sh ci/*.sh tests/*.sh backup/*.sh compose/pg/wal-archive.sh)
+          files=(bootstrap.sh bin/almash bin/almash-ssh-gate lib/*.sh pg/*.sh ci/*.sh tests/*.sh backup/*.sh compose/pg/wal-archive.sh
+            compose/ai/warm.sh server/*.sh)
           for f in "${files[@]}"; do bash -n "$f"; done
           shellcheck -x "${files[@]}"
+      - name: Workflows (actionlint, with shellcheck on every run block)
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7 "$RUNNER_TEMP" > /dev/null
+          "$RUNNER_TEMP/actionlint" -color
       - name: Database smoke test (roles, pg_hba, migrations, drift, isolation, backups)
         run: sudo PG_BIN=/usr/lib/postgresql/16/bin bash infra/tests/smoke-pg.sh
       - name: bootstrap.sh twice on this throwaway VM (the second run changes nothing)
@@ -50,6 +56,11 @@ jobs:
           sudo /opt/almash/bin/almash net
           want=$(grep -cvE '^[[:space:]]*(#|$)' infra/businesses.conf)   # one network per business in businesses.conf
           docker network ls --format '{{.Name}}' | grep -c '^net-' | grep -qx "$want"
+      - name: Compose files (docker compose config, with empty env files where the server keeps its secrets)
+        run: |
+          sudo touch /opt/almash/env/pg.env /opt/almash/env/hub.env /opt/almash/env/zillions.env /opt/almash/env/zillions-supabase.env /opt/almash/env/zillions-auth.env
+          for p in pg edge hub ai; do sudo docker compose --project-directory "infra/compose/$p" -f "infra/compose/$p/docker-compose.yml" config -q; done
+          sudo SLUG=zillions API_EXTERNAL_URL=https://api.example.com SITE_URL=https://example.com docker compose -f infra/compose/biz/docker-compose.yml config -q
 
   deploy:
     needs: check
@@ -64,9 +75,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Send infra/ and bootstrap the server
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_INFRA_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
           UP: ${{ inputs.up && '--up' || '' }}
         run: |
           sha=$(git rev-parse --short=12 HEAD)
