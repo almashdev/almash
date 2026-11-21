@@ -2,7 +2,7 @@ import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
 import { Badge, Filters, PageHead, Table, when, type Col } from '@/components/ui';
-import type { Me } from '../layout';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'To-dos' };
 type Todo = { business: string; business_name: string; id: string; kind: string; title: string; detail: string | null; priority: number; due_at: string | null;

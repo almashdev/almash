@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Filters, PageHead, Table, when, type Col } from '@/components/ui';
-import type { Me } from '../layout';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Activity' };
 type Row = { id: number; business: string; business_name: string; at: string; actor_label: string; verb: string; summary: string; url: string | null };

@@ -20,7 +20,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
         <div className="wrap">
           <h1 className="h-1">Careers at Almash</h1>
           <p className="lead">Every open role across the Almash companies is listed here. One application, a short video interview you record when it suits you, a short conversation, then an offer. No tests of any kind.</p>
-          {shown.length || away.length ? (
+          {shown.length ? (
             <div className="grid">
               {shown.map((r) => (
                 <Link key={r.slug} className="card-a" href={`/careers/${r.slug}`}>

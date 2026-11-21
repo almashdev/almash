@@ -4,7 +4,7 @@ import { liveList } from '@/lib/server/live';
 import { Act } from '@/components/Act';
 import { LiveStatus } from '@/components/LiveParts';
 import { Badge, Filters, PageHead, Table, cents, when, type Col } from '@/components/ui';
-import type { Me } from '../layout';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Leads' };
 type Lead = { id: string; created_at: string; status: string; source: string; name: string; has_email: boolean; has_phone: boolean; assignee_staff_id: string | null;
