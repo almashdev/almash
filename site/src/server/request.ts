@@ -5,7 +5,7 @@ import { env } from './env';
 
 /** The visitor's address as the proxy in front reports it (Cloudflare, then Caddy), never a header a browser can set alone. */
 export function addressOf(h: Headers): string | null {
-  return h.get('cf-connecting-ip') ?? h.get('x-real-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
+  return h.get('cf-connecting-ip')?.trim() || null;
 }
 /** A salted, day-scoped hash of the address for rate limits and visitor counts: the address itself is never stored. */
 export async function visitorKey(h?: Headers): Promise<string> {

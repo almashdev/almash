@@ -39,10 +39,10 @@ export async function clearSessionCookie() {
   (await cookies()).set(env.cookieName(), '', { ...cookieOptions, secure: env.secureCookie(), maxAge: 0 });
 }
 
-/** A salted hash of the caller's address (10.4: keys never hold the address itself). Caddy sets x-forwarded-for. */
+/** A salted hash of the caller's address (10.4: keys never hold the address itself). Only Cloudflare's CF-Connecting-IP is trusted; X-Forwarded-For can be forged. */
 export async function ipHash(): Promise<string> {
   const h = await headers();
-  const ip = (h.get('x-forwarded-for') ?? '').split(',')[0]!.trim() || h.get('x-real-ip') || 'unknown';
+  const ip = h.get('cf-connecting-ip')?.trim() || 'unknown';
   return sha256hex(`${env.ipSalt()}:${ip}`).slice(0, 32);
 }
 export async function userAgent(): Promise<string> {
