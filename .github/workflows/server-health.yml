@@ -9,7 +9,7 @@ name: server-health
 # a skipped job uses no Actions minutes), so nothing runs before the server exists.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:

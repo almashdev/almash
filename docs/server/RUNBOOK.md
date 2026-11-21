@@ -110,7 +110,7 @@ nothing in the bucket can be read.
 ## Health and alerts
 
 - On the server, `almash-health.timer` runs every 2 minutes and alerts through the hub (fallback `ALERT_WEBHOOK_URL`). It checks containers, each `/healthz`, each database, disk, WAL archiving, dump age and certificates.
-- From GitHub, `server-health` runs every 5 minutes once `SERVER_HEALTH=on`. It runs `almash health` over SSH, plus `/api/health` through Cloudflare for each app in `infra/server/live`. It emails the `ALERT_TO` address (the company info inbox by default) once when trouble starts, hourly while it lasts, and once when it is over.
+- From GitHub, `server-health` runs every 15 minutes once `SERVER_HEALTH=on`. It runs `almash health` over SSH, plus `/api/health` through Cloudflare for each app in `infra/server/live`. It emails the `ALERT_TO` address (the company info inbox by default) once when trouble starts, hourly while it lasts, and once when it is over.
 - Cost: on private repositories this is about 8,600 Actions minutes a month. To use fewer, change its cron to `*/15`; the server's own timer still checks every 2 minutes.
 
 ## Local AI
