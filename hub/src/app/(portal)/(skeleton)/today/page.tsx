@@ -17,10 +17,15 @@ const METRIC: Record<string, string> = { open_leads: 'Open leads', open_orders: 
 // stopped business shows an amber "not updating" chip and its last numbers, never an error page.
 export default async function Today() {
   const s = await requireStaff('/today');
-  const cols = await call<Col[]>('portal_today', s.staff_id);
+  const [cols, b] = await Promise.all([call<Col[]>('portal_today', s.staff_id), call<{ approvals: number; work: number; unseen_alerts: number }>('portal_badges', s.staff_id)]);
   return (
     <>
       <PageHead title={`Today, ${s.name.split(' ')[0]}`} purpose="Every business you work in, side by side. Numbers refresh every 30 seconds." />
+      <Tiles items={[
+        { k: 'To approve', v: b.approvals, href: '/inbox', warn: b.approvals > 0, sub: 'every business, one queue' },
+        { k: 'Open to dos', v: b.work, href: '/inbox?tab=work' },
+        { k: 'Unseen alerts', v: b.unseen_alerts, href: '/inbox?tab=work', warn: b.unseen_alerts > 0 }
+      ]} />
       {!cols.length && <p className="h-empty">You have no role in any business yet. Ask the owner.</p>}
       <div className="h-grid">
         {cols.map((c) => (
