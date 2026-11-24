@@ -3,10 +3,12 @@ import { syncOnce, type PlanItem, type SyncDeps } from '../sync/worker.ts';
 import { callBusiness } from './bizclient.ts';
 import { rotateSigningKeys } from './keys.ts';
 import { env } from './env.ts';
+import { digests, sendOutbox, sendPush } from './notify.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
-//   every minute      housekeeping, the missing-backup watch, the signing-key rotation check
+//   every minute      housekeeping, the missing-backup watch, the signing-key rotation check, the one digest per person,
+//                     the staff email outbox and the phone alerts
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
   get: async (b, p) => {
@@ -14,7 +16,12 @@ const deps: SyncDeps = {
     return r.ok ? { ok: true, data: r.data, next_cursor: r.next_cursor } : { ok: false, code: r.code, message: r.message };
   },
   apply: {
-    changes: (b, d, c) => call('sync_changes', b, json(d), c),
+    changes: async (b, d, c) => {
+      await call('sync_changes', b, json(d), c);
+      // the bridge's approvals ride on the same call (0015); a business without the bridge sends none and keeps none
+      const ap = (d as { approvals?: unknown } | null)?.approvals;
+      if (Array.isArray(ap)) await call('sync_approvals', b, json(ap));
+    },
     money: (b, rows) => call('sync_money', b, json(rows)),
     meta: (b, m) => call('sync_meta', b, json(m)),
     customers: (b, rows, c) => call('sync_customers', b, json(rows), c)
@@ -41,6 +48,9 @@ async function minuteTick(s: State) {
     await call('jobs_watch');
     await call('onboarding_nudges');
     await rotateSigningKeys();
+    await digests();
+    await sendOutbox();
+    await sendPush();
   } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); } finally { s.minute = false; }
 }
 

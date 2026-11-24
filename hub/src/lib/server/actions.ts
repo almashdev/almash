@@ -50,6 +50,50 @@ function bizAction(action: (typeof BIZ_ACTIONS)[number]): Handler {
   };
 }
 
+// Approvals (0015): the business decides through its own door; the hub's own hiring decisions run here. A money item
+// is never sent (app.approval_check refuses it, and the business refuses it again).
+type Decided = { business: string; id: string; ok: boolean; message?: string };
+async function decideOne(s: Session, business: string, id: string, approve: boolean, reason: string | null): Promise<Decided> {
+  try {
+    if (id.startsWith('application:')) {
+      await call('application_decide', s.staff_id, id.slice('application:'.length), approve, reason);
+      return { business, id, ok: true };
+    }
+    await call('approval_check', s.staff_id, business, id);
+    const actor = await actorFor(s.sid, business);
+    if (!actor) return { business, id, ok: false, message: 'You have no access to that business.' };
+    const requestId = randomUUID();
+    const r = await callBusiness<{ ok?: boolean; audit_id?: string }>(business, 'POST', '/actions', {
+      actor, idempotencyKey: randomUUID(), requestId,
+      body: { action: approve ? 'approval.approve' : 'approval.decline', target: { kind: 'approval', id }, params: {}, reason: reason ?? undefined }
+    });
+    if (!r.ok) return { business, id, ok: false, message: r.message };
+    await call('approval_after_action', s.staff_id, business, id, approve, reason, String(r.data?.audit_id ?? ''), requestId);
+    return { business, id, ok: true };
+  } catch (e) {
+    return { business, id, ok: false, message: dbMessage(e) };
+  }
+}
+const approvalItem = z.object({ business: slug, id: z.string().regex(/^[a-z_]{2,20}:[A-Za-z0-9_-]{1,64}$/) });
+const reasonOf = (approve: boolean, r?: string | null) => {
+  const t = (r ?? '').trim().slice(0, 1000) || null;
+  if (!approve && (!t || t.length < 3)) throw new z.ZodError([{ code: 'custom', path: ['reason'], message: 'Say why it is declined.', input: r }]);
+  return t;
+};
+/** Several at once: in parallel, at most 4 calls at a time per business, each answered on its own. */
+async function decideMany(s: Session, items: Array<{ business: string; id: string }>, approve: boolean, reason: string | null): Promise<Decided[]> {
+  const byBiz = new Map<string, string[]>();
+  for (const i of items) byBiz.set(i.business, [...(byBiz.get(i.business) ?? []), i.id]);
+  const out: Decided[] = [];
+  await Promise.all([...byBiz.entries()].map(async ([b, ids]) => {
+    const queue = [...ids];
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) out.push(await decideOne(s, b, id, approve, reason));
+    }));
+  }));
+  return out;
+}
+
 async function pushAll(list: unknown) {
   const items = (Array.isArray(list) ? list : list ? [list] : []) as StaffPayload[];
   const res = await pushStaff(items);
@@ -60,6 +104,22 @@ const pushNote = (failed: string[]) => (failed.length ? ` Not yet told: ${failed
 const H: Record<string, Handler> = {
   ...Object.fromEntries(BIZ_ACTIONS.map((a) => [a, bizAction(a)])),
 
+  'approval.decide': async (s, raw) => {
+    const p = approvalItem.extend({ approve: z.boolean(), reason: z.string().max(1000).optional().nullable() }).parse(raw);
+    const r = await decideOne(s, p.business, p.id, p.approve, reasonOf(p.approve, p.reason));
+    return r.ok ? ok(r, p.approve ? 'Approved.' : 'Declined.') : { ok: false, message: r.message ?? 'That did not go through.' };
+  },
+  'approval.bulk': async (s, raw) => {
+    const p = z.object({ items: z.array(approvalItem).min(1).max(100), approve: z.boolean(), reason: z.string().max(1000).optional().nullable() }).parse(raw);
+    const res = await decideMany(s, p.items, p.approve, reasonOf(p.approve, p.reason));
+    const done = res.filter((r) => r.ok).length;
+    return ok({ results: res, done, failed: res.length - done });
+  },
+  'push.device': async (s, raw) => {
+    const p = z.object({ token: z.string().min(20).max(4096), platform: z.enum(['ios', 'android', 'web']) }).parse(raw);
+    await call('push_device_save', s.staff_id, p.token, p.platform);
+    return ok();
+  },
   'alerts.seen': async (s, raw) => {
     const p = z.object({ business: slug.optional(), id: id.optional() }).parse(raw ?? {});
     return ok(await call('alert_mark_seen', s.staff_id, p.business ?? null, p.id ?? null));

@@ -1,6 +1,7 @@
 import 'server-only';
 import { ApiFailure, createInternalHandler, healthPayload, type Route, type RouteContext } from '@kit/internal/handler.ts';
 import { decodeCursor, page } from '@kit/internal/envelope.ts';
+import { bridgeFailure, parseApprovalAction, parseDoorCall } from '@kit/internal/bridge.ts';
 import { SCHEMA_MARKER } from '@/lib/schema-marker';
 import { call, dbCode, dbMessage } from './db';
 import { env } from './env';
@@ -33,7 +34,8 @@ const routes: Record<string, Route> = {
   'GET /changes': { async handle(ctx) {
     const since = ctx.cursor && !Number.isNaN(Date.parse(ctx.cursor)) ? ctx.cursor : null;
     const asOf = new Date().toISOString();
-    return { data: await call('internal_changes', since), next_cursor: asOf };
+    const [changes, approvals] = await Promise.all([call<Row>('internal_changes', since), call<unknown[]>('internal_approvals')]);
+    return { data: { ...changes, approvals }, next_cursor: asOf };
   } },
   'GET /todos': list('todos', 'opened_at', ['status', 'assignee']),
   'GET /alerts': list('alerts', 'raised_at', ['open']),
@@ -83,7 +85,21 @@ const routes: Record<string, Route> = {
     else throw new ApiFailure(400, 'bad_request', 'A session id or a staff id is required.');
     return { data: { ok: true } };
   } },
+  // the hub's admin bridge (kit internal/bridge.ts): approvals, and this site's own door for the names it lists
+  'GET /approvals': { actor: true, async handle() { return { data: await call('internal_approvals') }; } },
+  'GET /door/catalog': { actor: true, async handle() { return { data: await call('hub_catalog') }; } },
+  'POST /door': { actor: true, async handle(ctx) {
+    const d = parseDoorCall(ctx.body);
+    if (d.call.endsWith('_do') && !ctx.idempotencyKey) throw new ApiFailure(400, 'idempotency_key_required', 'Idempotency-Key header is required.');
+    try { return { data: await call('hub_door', ctx.actor!.staff_id, d.call, d.name, d.params, ctx.requestId) }; }
+    catch (e) { const c = dbCode(e); if (c) throw bridgeFailure(c, dbMessage(e)); throw e; }
+  } },
   'POST /actions': { actor: true, roles: ['admin', 'staff'], async handle(ctx) {
+    const ap = parseApprovalAction(ctx.body);
+    if (ap) {
+      try { return { data: await call('internal_approval_decide', ctx.actor!.staff_id, ap.id, ap.approve, ap.reason, ctx.requestId) }; }
+      catch (e) { const c = dbCode(e); if (c) throw bridgeFailure(c, dbMessage(e)); throw e; }
+    }
     if (!ctx.idempotencyKey || ctx.idempotencyKey.length > 100) throw new ApiFailure(400, 'idempotency_key_required', 'Idempotency-Key header is required.');
     const b = ctx.body as Row | null;
     if (!b || typeof b.action !== 'string' || !b.target || typeof b.target !== 'object') throw new ApiFailure(400, 'bad_request', 'An action and a target are required.');
