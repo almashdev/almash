@@ -3,8 +3,8 @@ select test.suite('02 security');
 select test.eq('the functions the server role may execute, exactly',
   (select string_agg(distinct p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prokind = 'f' and has_function_privilege('alm_app', p.oid, 'execute')),
-  'blog_posts,brands_public,careers_apply_feed,careers_roles,careers_sync_failed,db_schema,door,email_may_send,email_suppress,enquiry_submit,gsc_token,gsc_token_set,housekeeping,'
-  'internal_action,internal_changes,internal_customer_lookup,internal_customers_changes,internal_lead,internal_list,internal_meta,internal_money_days,internal_order,internal_staff,internal_staff_sync,'
+  'blog_posts,brands_public,careers_apply_feed,careers_roles,careers_sync_failed,db_schema,door,email_may_send,email_suppress,enquiry_submit,gsc_token,gsc_token_set,housekeeping,hub_catalog,hub_door,'
+  'internal_action,internal_approval_decide,internal_approvals,internal_changes,internal_customer_lookup,internal_customers_changes,internal_lead,internal_list,internal_meta,internal_money_days,internal_order,internal_staff,internal_staff_sync,'
   'job_ran,learn_admin,learn_admin_save,learn_attempt,learn_check_scenes,learn_gate,learn_guide_public,learn_guides,learn_home,learn_is_admin,learn_lesson_seen,learn_role,learn_section,learn_section_status,learn_seed,learn_status,live_bump,may_market,outbox_due,outbox_queue,outbox_result,public_settings,rate_check,rate_limit_purge,relay_origins,relay_record,session_revoke,session_revoked,setting_on,setting_text,'
   'site_alert_set,sso_jti_remember,staff_set_active,staff_sign_in,track,unsubscribe,watchdog');
 select test.eq('no function in app or internal_api is executable by PUBLIC, anon or authenticated',

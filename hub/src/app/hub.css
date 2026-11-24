@@ -131,3 +131,35 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 .btn:active:not(:disabled) { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) { .h-skel, .logo-line path, .logo-line circle { animation: none; } .btn:active:not(:disabled) { transform: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- The Admin inbox (0015): one queue across businesses. Rows are cards at every width; nothing is squished at 375 px. ---- */
+.h-filters button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: .85rem; cursor: pointer; min-height: 34px; }
+.h-filters button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.h-aq__bar { position: sticky; top: 56px; z-index: 5; background: var(--bg); padding-bottom: var(--s2); }
+.h-aq__bulk { margin-bottom: var(--s2); }
+.h-aq__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.h-aq__item { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3); background: var(--bg); min-width: 0; touch-action: pan-y;
+  transition: transform var(--t-2) var(--ease-in-out), background-color var(--t-2) var(--ease-in-out), border-color var(--t-1) var(--ease-in-out); }
+.h-aq__item.is-focus { border-color: var(--accent); }
+.h-aq__item.is-sel { background: var(--surface); }
+.h-aq__main { display: flex; gap: var(--s2); align-items: flex-start; min-width: 0; }
+.h-aq__check { width: 20px; height: 20px; margin-top: 4px; flex: none; }
+.h-aq__open { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.h-aq__open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.h-aq__tags { display: flex; gap: var(--s1); flex-wrap: wrap; }
+.h-aq__title { font-weight: 600; }
+.h-aq__detail { margin: var(--s2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+.h-aq__acts { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s2); }
+.h-spark { display: block; width: 100%; max-width: 160px; height: 32px; }
+.h-spark path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.h-trend { font-size: .75rem; font-weight: 600; } .h-trend.up { color: var(--green); } .h-trend.down { color: var(--red); }
+.h-nav a .h-count { background: var(--red); color: #fff; border-radius: 999px; padding: 0 6px; font-size: .7rem; margin-left: 4px; }
+.h-range { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: end; margin-bottom: var(--s3); }
+.h-range .field { margin: 0; min-width: 0; flex: 1 1 140px; max-width: 200px; }
+@media (max-width: 640px) {
+  .h-aq__bar { top: 96px; }
+  .h-aq__keys { display: none; }
+  .h-aq__acts .btn { flex: 1 1 auto; }
+}
+@media (hover: none) { .h-aq__keys { display: none; } }
+@media (prefers-reduced-motion: reduce) { .h-aq__item { transition: none; } }

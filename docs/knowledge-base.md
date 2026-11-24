@@ -45,6 +45,9 @@ hub:   npm run typecheck && npm run test:unit && HUB_TEST_PGURL=<superuser url> 
 - A careers page is in the sitemap only when it passes the quality gate (`site/src/features/careers/roles.ts`, `gate`). Staff see the verdict and the reason at `/staff/careers`.
 - Emails: one theme (`site/src/emails/theme.ts`), templates in `templates.ts`. Nothing is sent from Almash in another brand's name.
 
+- The hub's admin bridge (R3): each business serves `GET /approvals`, `GET /door/catalog`, `POST /door` and `approvals` in `/changes` (kit `internal/bridge.ts`, SQL from `sql/hub-bridge.sql.tmpl`). The hub may call only names on that business's `app.hub_door_allow`; never a money, price, message or consent write (the bridge DB test fails on one). A new approval kind is a union part in `app.internal_approvals` and a case in `app.internal_approval_decide`. Coverage per page: `docs/hub-coverage.md` (regenerate it when a business adds pages).
+- Hub digests: `app.digest_queue` (minute tick) writes one email and one phone alert per person; the tick now sends the staff outbox through SES and phone alerts through Firebase when their keys are in the env.
+
 ## Next
 
 R1 leftovers are listed in `docs/releases/r1.md` under "Not done in R1". Then R2 (hub combined portal).
