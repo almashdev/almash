@@ -4,6 +4,20 @@ Each time CarmaCars ships, the fixes that belong to the shared platform are port
 
 **Ported through CarmaCars `carmacars/carmacars` origin/r50-int `f363f2ab` and origin/r51-booking `a3aa34c9` (2026-11-24): release 50 (hotfix 3650, 3700 to 3820) and release 51 booking (3900). Not yet: origin/r51-guide (`eb44daf1`, Guide me, 3950).** Before this: `ac859ff3` (hotfix 3420, 3430, release 49), then release 48 (`docs/changes/*r48*`, `docs/almash-port/progress.md`).
 
+## 2026-11-25 port, round 3 (investor portal, academy, sweeps)
+
+**Round 3 ported CarmaCars origin/r50-investor-docs `609d10db` (4300, 4301), origin/main `424b8e28` (300 ms), `243ac107` (disabled hints) and `a810549a` (4200: academy jokes), 2026-11-25.**
+
+| Item | Here |
+|---|---|
+| Investor portal (4300, 4301) | done in the kit (the master copy): `investor/` (sign-in by a one-time emailed link, the Documents library with versions and 5-minute signed links, What's new from the release notes with the deny list, branded emails, the Admin screens) and `sql/investor-portal.sql.tmpl` with `sql/tests/13_investor_portal.sql`; every business wired it (see each repo's log). n/a for the hub and the site: Almash has no investor documents set. |
+| Academy: one joke option per question (4200) | done: `learn/content.ts` refuses a question without one; the site's academy has them (`0020_learn_content.sql`). |
+| Academy: a visual in every section (4201) | pending: needs screenshots of the live screens. |
+| Monthly check-in visits (4000) | n/a: no rentals here. |
+| Admin connector read tools (3870, 3871) | n/a: no connector here. |
+| Every disabled button has a hint | done: the hub and the site; the kit `Act` button takes `disabledHint`. |
+| Every animation at or under 300 ms | done: the hub, the site and the kit `ui-kit.css`. |
+
 ## 2026-11-24 port, round 2 (the rest of release 50)
 
 **Round 2 ported through CarmaCars origin/main `376600b3` (`424b8e28`: the production card provider is Helcim) and origin/r50-investor-docs `609d10db` (read, not ported yet), 2026-11-24.**
