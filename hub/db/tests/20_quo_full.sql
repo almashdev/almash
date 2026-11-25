@@ -90,12 +90,23 @@ select test.eq('Quo''s delivery report moves it to delivered and keeps one row',
 select test.eq('the pop-up shows the recent calls and texts with their words',
   (select x ->> 'body' from jsonb_array_elements(app.call_popup(test.id('staff:quo_cs_cal'), (select id from hub.comms_event where ext_id = 'AC-q1')) -> 'recent') x), E'Yes, Tuesday at 10 works.\n- Quo, Qcln');
 
+-- a replayed old STOP never undoes a newer START
+select app.comms_record('+15550170000', '{"ext_id":"AC-stop-1","channel":"text","direction":"in","number":"+15550170003","status":"received","body":"STOP","keyword":"stop"}');
+select app.comms_record('+15550170000', '{"ext_id":"AC-start-1","channel":"text","direction":"in","number":"+15550170003","status":"received","body":"START","keyword":"start"}');
+select app.comms_record('+15550170000', '{"ext_id":"AC-stop-1","channel":"text","direction":"in","number":"+15550170003","status":"received","body":"STOP","keyword":"stop"}');
+select test.eq('a replayed STOP is ignored', (select marketing_opt_out_at from hub.phone_thread where e164 = '+15550170003'), null);
+select app.comms_record('+15550170000', '{"ext_id":"AC-q3","channel":"call","direction":"in","number":"+15550170003","status":"answered"}');
+select app.comms_record('+15550170000', '{"ext_id":"AC-q3","channel":"call","direction":"in","number":"+15550170003","status":"ringing"}');
+select test.eq('a late ringing never turns an answered call back', (select status from hub.comms_event where ext_id = 'AC-q3'), 'answered');
+
 select test.eq('a business''s texts are signed with its own name', app.comms_brand('qcln'), 'Qcln');
 select test.eq('TokenRocket has none on the line', app.comms_brand('tokenrocket'), null);
 
 -- a business reads its own customer's calls and texts, nothing of another business
-select test.eq('qcln reads its customer''s thread', jsonb_array_length(app.comms_history('qcln', 'c-1', null) -> 'events'), 2);
-select test.eq('by phone number too', jsonb_array_length(app.comms_history('qzil', null, '+15550170001') -> 'events'), 2);
+select app.comms_record('+15550170000', '{"ext_id":"AC-q-old","channel":"text","direction":"in","number":"+15550170001","status":"received","at":"2020-01-01T00:00:00Z","body":"From before"}');
+select test.eq('a shared number: qcln sees the text in and the reply it sent, not what came before it was filed',
+  (select string_agg(x ->> 'direction', ',' order by x ->> 'direction') from jsonb_array_elements(app.comms_history('qcln', 'c-1', null) -> 'events') x), 'in,out');
+select test.eq('qzil (by phone) sees the text in but not qcln''s reply', (select string_agg(x ->> 'body', ',') from jsonb_array_elements(app.comms_history('qzil', null, '+15550170001') -> 'events') x), 'Can you come Tuesday?');
 select test.eq('not a number filed under another business', jsonb_array_length(app.comms_history('qzil', null, '+15550170003') -> 'events'), 0);
 select test.eq('TokenRocket reads nothing', jsonb_array_length(app.comms_history('tokenrocket', 't-3', '+15550170002') -> 'events'), 0);
 
@@ -116,6 +127,7 @@ begin
   perform test.eq('a leased number is not handed out twice', (select count(*) from jsonb_array_elements(app.comms_contacts_due(100) -> 'rows') r where r ->> 'number' = '+15550170001'), 0::bigint);
   perform app.comms_contact_done(jsonb_build_object('number', '+15550170001', 'ok', true, 'quo_id', 'CT-new', 'hash', (select r ->> 'hash' from jsonb_array_elements(d -> 'rows') r where r ->> 'number' = '+15550170001')));
   update hub.comms_quo_contact set lease_until = null where thread_id in (select id from hub.phone_thread where e164 like '+1555017%');
+  perform test.eq('a synced number is no longer dirty', (select dirty from hub.comms_quo_contact q join hub.phone_thread t on t.id = q.thread_id where t.e164 = '+15550170001'), false);
   perform test.eq('a synced number is not due again', (select count(*) from jsonb_array_elements(app.comms_contacts_due(100) -> 'rows') r where r ->> 'number' = '+15550170001'), 0::bigint);
   perform app.comms_contact_name(test.id('staff:quo_cs_cal'), (select id from hub.phone_thread where e164 = '+15550170001'), 'Robin S');
   update hub.comms_quo_contact set lease_until = null where thread_id in (select id from hub.phone_thread where e164 like '+1555017%');

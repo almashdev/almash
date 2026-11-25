@@ -128,3 +128,17 @@ test('status kept by the hub for each event; a media event leaves it as it is', 
   const http = parseQuoEvent(JSON.parse(JSON.stringify(SAMPLES.callRecording).replace('https://recordings', 'http://recordings')), null, OUR)!;
   assert.deepEqual(http.recordings, []);
 });
+
+test('legacy scheme: a stale part is skipped and the next part checked (a rotation)', () => {
+  const raw = JSON.stringify(SAMPLES.legacyMessage); const secret = Buffer.from('legacy signing secret').toString('base64'); const ms = 1_800_000_000_000;
+  const good = signQuoLegacy(raw, secret, ms)['openphone-signature']!;
+  const old = signQuoLegacy(raw, secret, ms - 3_600_000)['openphone-signature']!;
+  assert.equal(verifyQuo({ rawBody: raw, get: hdr({ 'openphone-signature': `${old},${good}` }), secrets: [secret], nowSeconds: ms / 1000 }).ok, true);
+  assert.equal(verifyQuo({ rawBody: raw, get: hdr({ 'openphone-signature': old }), secrets: [secret], nowSeconds: ms / 1000 }).reason, 'timestamp');
+});
+
+test('payloads: bad times, huge durations and long ids never reach the database', () => {
+  const bad = parseQuoEvent(JSON.parse(JSON.stringify(SAMPLES.callCompleted).replace('"answeredAt":"2026-04-13T12:00:00.000Z"', '"answeredAt":"not a date"').replace('"duration":55', '"duration":99999999999')), null, OUR)!;
+  assert.deepEqual([bad.answered_at, bad.duration], [null, null]);
+  assert.equal(parseQuoEvent(JSON.parse(JSON.stringify(SAMPLES.messageReceived).replace('"AC-message"', JSON.stringify('A'.repeat(200)))), null, OUR), null);
+});
