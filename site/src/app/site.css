@@ -168,3 +168,7 @@ a.card-a:hover { border-color: var(--alm-red-text); }
   .portal .scroll { max-width: 100%; }
 }
 dialog { max-width: calc(100% - 6px - 2em - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); overflow-wrap: anywhere; }
+/* 0019: Guide me and Report a bug in the staff header */
+.portal-help { display: inline-flex; align-items: center; gap: var(--s-2); margin-left: auto; }
+.portal-head .portal-help .btn-s { min-height: 40px; }
+.portal { --gm-accent: #000; --akbr-primary: #000; }

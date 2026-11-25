@@ -1,0 +1,8 @@
+{ "id": "site-answer-enquiry", "title": "Answer an enquiry", "summary": "Open a new company enquiry, note what you did, set its status and owner.", "who": ["admin", "staff"], "start": "/staff/enquiries?status=new",
+  "steps": [
+    { "id": "open-list", "text": "Open Enquiries: the new ones are at the top.", "on": "/staff/enquiries", "href": "/staff/enquiries?status=new", "done": { "route": "/staff/enquiries/*" }, "skipIfDone": true },
+    { "id": "open", "target": "enquiry-open", "text": "Press the name of an enquiry to open it.", "on": "/staff/enquiries", "done": { "route": "/staff/enquiries/*" } },
+    { "id": "reply", "target": "enquiry-note", "text": "Reply by email or phone, then write what you said in a note.", "on": "/staff/enquiries/*", "done": { "filled": "enquiry-note" } },
+    { "id": "note", "target": "enquiry-note-add", "text": "Press Add note so the next person sees it.", "on": "/staff/enquiries/*", "done": { "clicked": "enquiry-note-add" } },
+    { "id": "status", "target": "enquiry-status", "text": "Choose the status that fits now, then press Save status.", "on": "/staff/enquiries/*", "done": { "clicked": "enquiry-status-save" } }
+  ] }

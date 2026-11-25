@@ -23,7 +23,7 @@ export default async function Todos({ searchParams }: { searchParams: Promise<Re
     { key: 'assignee_name', label: 'Assigned' },
     { key: 'actions', label: '', render: (t) => t.status === 'done' ? null : (
       <span className="row">
-        <Act action="todo.close" payload={{ business: t.business, id: t.id }} label="Close" fields={[{ name: 'note', label: 'Note (optional)', type: 'textarea' }]} done="Closed." />
+        <Act action="todo.close" payload={{ business: t.business, id: t.id }} label="Close" guide="todo-close" fields={[{ name: 'note', label: 'Note (optional)', type: 'textarea' }]} done="Closed." />
         <Act action="todo.assign" payload={{ business: t.business, id: t.id, staff_id: s.staff_id }} label="Take it" done="Assigned to you." />
         <Act action="todo.snooze" payload={{ business: t.business, id: t.id }} label="Snooze" fields={[{ name: 'until', label: 'Until (at most 7 days)', type: 'datetime', required: true }]} done="Snoozed." />
       </span>) }
