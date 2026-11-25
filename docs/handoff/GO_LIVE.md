@@ -25,3 +25,19 @@ What it takes to put hub.almash.ca and almash.ca live. Checked 2026-11-20 agains
 | Native app | Not applicable: hub staff use the responsive web portal |
 | Branded mail | SPF, DKIM, DMARC with the server; BIMI logo and certificate pending (row 23) |
 | Security audit | Pending (Opus) |
+
+## Round 4 port (2026-11-25): staff meeting, calendar invites, in-site calls
+
+| Item | State |
+|---|---|
+| Weekly staff meeting for all Almash staff | Done: `/meeting` (next meeting, Join, Add to calendar, this week's slides, own birthday), Admin schedule, skip a week, top incident, tech updates, attendance; migration 0017 |
+| Deck slides (CarmaCars 4600, 4620) | Done: visitors trend (from the businesses' `visitors*` counts), top incident (or an Admin's pick), disputes and chargebacks (counts only), birthdays, a line per team member, bugs fixed with reporter shout-outs and the open count, tech updates |
+| Calendar invites by email (5000) | Done: the weekly series to every team member (REQUEST, updates on any change, EXDATE for a skipped week, CANCEL when someone leaves); interview invites with the candidate's own call link, moves and cancels; `.ics` built by kit `calendar` |
+| In-site calls (5010, 5011) | Built behind the kit provider seam, **off** until the shared LiveKit is configured; the outside link is the fallback. Build checked locally (`next build` passed) |
+
+### Owner steps (round 4)
+
+1. Server: start the shared LiveKit (`infra/livekit/README.md`): copy `livekit.yaml.tmpl` to `/opt/almash/env/livekit.yaml`, fill one secret per build, `docker compose -f infra/livekit/docker-compose.yml up -d`, open UDP 50000-60000 and TCP 7881.
+2. Cloudflare: add `calls.almash.ca` A record to the server, **DNS only** (grey cloud).
+3. Hub env (`/opt/almash/env/hub.env`): `CALLS_PROVIDER=livekit`, `LIVEKIT_URL=wss://calls.almash.ca`, `LIVEKIT_API_KEY=hub`, `LIVEKIT_API_SECRET=` the hub secret from step 1. Restart the hub.
+4. In the hub, `/meeting`: check the day and time (default Monday 10:00 Toronto, 30 minutes). Invites go to every team member on the next minute tick.

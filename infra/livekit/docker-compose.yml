@@ -1,0 +1,10 @@
+# The shared LiveKit for in-site calls (infra/livekit/README.md). Host networking: WebRTC media uses UDP 50000-60000.
+services:
+  livekit:
+    image: livekit/livekit-server:v1.8.4
+    command: --config /etc/livekit.yaml
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - /opt/almash/env/livekit.yaml:/etc/livekit.yaml:ro
+    mem_limit: 512m

@@ -10,3 +10,8 @@ hub.__DOMAIN__ {
 		format console
 	}
 }
+
+# The shared LiveKit's signalling (infra/livekit): DNS only in Cloudflare (WebRTC cannot pass its proxy).
+calls.almash.ca {
+	reverse_proxy 127.0.0.1:7880
+}

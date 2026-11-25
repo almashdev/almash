@@ -2,12 +2,14 @@ import 'server-only';
 import { call } from '../db/repo.ts';
 import { sesConfig, sesSend } from '../../../../packages/kit/src/email/ses.ts';
 import { parseFcmAccount, sendFcm } from '../../../../packages/kit/src/push/fcm.ts';
+import { icsAttachment, type IcsEvent } from '../../../../packages/kit/src/calendar/ics.ts';
 
 // The hub's own staff mail and phone alerts, from the minute tick: the one digest per person across every business
 // (0015 app.digest_queue, at the set morning and end-of-day times), the email outbox (Amazon SES only; staff mail is
 // never marketing) and the phone alerts beside it (Firebase, once the store app has the person's device). Nothing is
 // sent until the server env has the keys; the rows wait, and phone alerts older than a day are not sent.
-type OutboxDue = { rows: Array<{ id: string; to: string; subject: string; html: string; text: string; attempts: number }>; suppressed: string[]; ses_today: number; ses_cap: number; from: string };
+type Invite = Omit<IcsEvent, 'start' | 'end' | 'exdates' | 'organizer'> & { start: string; end: string; exdates?: string[] };
+type OutboxDue = { rows: Array<{ id: string; to: string; subject: string; html: string; text: string; attempts: number; invite: Invite | null }>; suppressed: string[]; ses_today: number; ses_cap: number; from: string };
 type PushDue = Array<{ id: number; title: string; body: string; url: string; tokens: string[] }>;
 
 export async function digests(): Promise<void> {
@@ -23,12 +25,24 @@ export async function sendOutbox(env: (k: string) => string | undefined = (k) =>
   for (const m of due.rows) {
     if (due.suppressed.includes(m.to)) { await call('outbox_result', m.id, { status: 'suppressed' }); continue; }
     if (due.ses_today + sent >= due.ses_cap) break;
-    const r = await sesSend(cfg, { from: due.from, to: m.to, subject: m.subject, html: m.html, text: m.text });
+    let attachments: ReturnType<typeof icsAttachment>[] | undefined;
+    if (m.invite) {
+      // 0017: a calendar invite rides on the email as its .ics (kit calendar/ics.ts); a bad one fails this row only
+      try { attachments = [icsAttachment(inviteEvent(m.invite, due.from), m.invite.method === 'CANCEL' ? 'cancel.ics' : 'invite.ics')]; }
+      catch (e) { await call('outbox_result', m.id, { status: 'failed', error: (e as Error).message }); continue; }
+    }
+    const r = await sesSend(cfg, { from: due.from, to: m.to, subject: m.subject, html: m.html, text: m.text, attachments });
     if ('id' in r) { sent++; await call('outbox_result', m.id, { status: 'sent', message_id: r.id }); }
     else if (r.kind === 'throttle' || r.kind === 'account') await call('outbox_result', m.id, { status: 'retry', error: r.error, retry_at: new Date(Date.now() + (r.kind === 'account' ? 15 : 1) * 60_000).toISOString() });
     else await call('outbox_result', m.id, { status: m.attempts >= 5 ? 'failed' : 'retry', error: r.error });
   }
   return sent;
+}
+
+/** The stored invite as the kit's event, organized by the outbox's sender address. */
+export function inviteEvent(i: Invite, from: string): IcsEvent {
+  const email = /<([^>]+)>/.exec(from)?.[1] ?? from;
+  return { ...i, start: new Date(i.start), end: new Date(i.end), exdates: (i.exdates ?? []).map((x) => new Date(x)), organizer: { name: 'Almash', email } };
 }
 
 export async function sendPush(env: (k: string) => string | undefined = (k) => process.env[k]): Promise<number> {
