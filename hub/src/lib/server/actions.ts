@@ -9,6 +9,9 @@ import { newServiceKey } from './keys.ts';
 import { seal } from '../crypto/enc.ts';
 import { env } from './env.ts';
 import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
+import { quoSendText } from './quo-send.ts';
+import { connectQuo } from './quo.ts';
+import { composeText } from '../../../../packages/kit/src/comms/messages.ts';
 import type { Session } from './session.ts';
 
 // Every button in the portal runs one named action here (the Act control, ui/Act.tsx). Each validates its payload, the
@@ -294,6 +297,39 @@ const H: Record<string, Handler> = {
     const faq = lines(p.faq).slice(0, 200).flatMap((l, i) => { const [q, a] = l.split('|'); return q && a ? [{ code: code(q, i), q: q.trim().slice(0, 200), a: a.trim().slice(0, 1000), keywords: '' }] : []; });
     await call('business_script_save', s.staff_id, p.business, json({ situations, faq }));
     return ok();
+  },
+  // 0018: file an unknown caller under a business, name the contact, reply from the thread, connect Quo
+  'phone.file': async (s, raw) => {
+    const p = z.object({ thread: uuid, business: slug, on: z.boolean().default(true) }).parse(raw);
+    await call('comms_assign', s.staff_id, p.thread, p.business, p.on);
+    return ok(null, p.on ? 'Filed.' : 'Removed.');
+  },
+  'phone.name': async (s, raw) => {
+    const p = z.object({ thread: uuid, name: z.string().trim().max(120).optional().nullable() }).parse(raw);
+    await call('comms_contact_name', s.staff_id, p.thread, p.name || null);
+    return ok(null, 'Saved. Quo gets the new name within a minute.');
+  },
+  'phone.reply': async (s, raw) => {
+    // signed with the staff member's first name and, when a business is picked, that business's name (its own branding)
+    const p = z.object({ thread: uuid, key: z.string().min(8).max(128), text: text(1200), business: slug.optional().nullable().or(z.literal('')) }).parse(raw);
+    const signer = (s.name.trim().split(/\s+/)[0] ?? s.name).slice(0, 40);
+    let brand: string | null = null;
+    if (p.business) {
+      const me = await call<{ businesses: Array<{ slug: string; name: string }> }>('portal_me', s.staff_id);
+      brand = me.businesses.find((b) => b.slug === p.business)?.name ?? null;
+    }
+    const content = composeText(p.text, signer, 'transactional', brand);
+    const d = await call<{ send: boolean; id: string; from?: string; to?: string; status: string }>('comms_reply_request', s.staff_id, p.thread, p.key,
+      json({ body: content, signed_by: signer, business: p.business || null }));
+    if (!d.send) return d.status === 'failed' ? { ok: false, message: 'That text was not sent. Write it again to send it.' } : ok(null, 'Already sent.');
+    const sent = await quoSendText(d.from!, d.to!, content);
+    await call('comms_text_done', d.id, sent.ok ? sent.id : null, sent.ok ? null : sent.error);
+    return sent.ok ? ok(null, 'Sent.') : { ok: false, message: sent.error };
+  },
+  'quo.connect': async (s) => {
+    if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
+    const r = await connectQuo(s.staff_id);
+    return r.ok ? ok(null, r.action === 'kept' ? 'Quo is connected.' : `Quo is connected (webhook ${r.action}).`) : { ok: false, message: r.message };
   },
   'line.save': async (s, raw) => {
     const p = z.object({ id: z.string().regex(/^[a-z0-9-]{3,40}$/), e164: z.string().regex(/^\+[1-9]\d{6,14}$/), label: text(80) }).parse(raw);
