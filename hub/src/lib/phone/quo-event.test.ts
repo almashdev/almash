@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseQuo, signQuo, signQuoLegacy, verifyQuo } from '../../../../packages/kit/src/comms/quo.ts';
 import { SAMPLES, OUR, THEM } from '../../../../packages/kit/src/comms/quo-samples.ts';
-import { lineFor, recordPayload } from './quo-event.ts';
+import { lineFor, permanentDbError, recordPayload } from './quo-event.ts';
 
 // The hub's webhook (0018): a delivery is checked on the raw body first (fail closed), then read into one comms_record.
 const SECRET = 'whsec_' + Buffer.from('hub test signing secret, 32 bytes').toString('base64');
@@ -45,6 +45,11 @@ test('calls: status from the event; recordings, transcripts, summaries and voice
 
 test('the line: the number the delivery names when it is ours, else the first line', () => {
   assert.equal(lineFor(read('messageReceived'), [OUR]), OUR);
-  assert.equal(lineFor({ line_number: '+15550009999' }, [OUR]), OUR);
+  assert.equal(lineFor({ line_number: '+15550009999' }, [OUR]), null, 'another number in the workspace is ignored');
+  assert.equal(lineFor({ line_number: null }, [OUR]), OUR, 'no number named: the line');
   assert.equal(lineFor({ line_number: null }, []), null);
+});
+
+test('bad data from Quo is acknowledged (no retries); anything else is retried', () => {
+  assert.deepEqual(['22007', '22P02', '23514', '23505', '40001', undefined].map(permanentDbError), [true, true, true, false, false, false]);
 });

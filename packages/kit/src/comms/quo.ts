@@ -45,15 +45,17 @@ export function verifyQuo(o: { rawBody: string; get: HeaderGet; secrets: Readonl
   }
   const legacy = o.get('openphone-signature');
   if (legacy) {
+    // several parts (a rotation): a stale part is skipped, never the end of the check
+    let stale = false;
     for (const part of legacy.split(',')) {
       const [scheme, version, stamp, s] = part.trim().split(';');
       if (scheme !== 'hmac' || version !== '1' || !stamp || !s || !/^\d+$/.test(stamp)) continue;
       const n = Number(stamp);
       const secs = n > 1e11 ? Math.floor(n / 1000) : n;
-      if (Math.abs(now - secs) > QUO_TOLERANCE_SECONDS) return { ok: false, reason: 'timestamp' };
+      if (Math.abs(now - secs) > QUO_TOLERANCE_SECONDS) { stale = true; continue; }
       for (const k of keys) if (same(s, hmac(k, `${stamp}.${o.rawBody}`))) return { ok: true, scheme: 'legacy' };
     }
-    return { ok: false, reason: 'signature' };
+    return { ok: false, reason: stale ? 'timestamp' : 'signature' };
   }
   return { ok: false, reason: 'no_header' };
 }
@@ -114,9 +116,11 @@ const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
 // Quo sends some durations with decimals (12.345678): the hub keeps whole seconds
-const secs = (v: unknown): number | null => { const n = num(v); return n === null ? null : Math.max(0, Math.round(n)); };
+const secs = (v: unknown): number | null => { const n = num(v); return n === null || n > 1e7 ? null : Math.max(0, Math.round(n)); };
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const strs = (v: unknown): string[] => arr(v).map(str).filter((x): x is string => !!x);
+/** An ISO time Quo sent, or null when it is not one (so a bad value never reaches the database). */
+const iso = (v: unknown): string | null => { const t = str(v); if (!t || t.length > 40) return null; const ms = Date.parse(t); return Number.isFinite(ms) && ms > 946684800000 && ms < 4102444800000 ? new Date(ms).toISOString() : null; };
 const https = (v: unknown): string | null => { const s = str(v); return s && /^https:\/\/[^\s]+$/.test(s) && s.length <= 2000 ? s : null; };
 /** "+16475550100" from what Quo wrote; null when it is not a phone number. */
 export function quoE164(v: unknown): string | null {
@@ -165,9 +169,9 @@ export function parseQuo(raw: string, deliveryId?: string | null, lineNumbers: r
       if (!their) their = strs(r.participants).map(quoE164).find((x) => x && !isOurs(x)) ?? null;
     }
   }
-  if (!quoId || !their) return null;
+  if (!quoId || quoId.length > 128 || !their) return null;
   const status = str(r.status) ?? (type === 'call.missed' ? 'missed' : null);
-  const answeredAt = str(r.answeredAt);
+  const answeredAt = iso(r.answeredAt);
   const missed = isCall && dir === 'in' && (type === 'call.missed' || (type === 'call.completed' && ((status !== null && MISSED.has(status)) || (!answeredAt && status !== 'answered' && status !== 'completed'))));
   const recordings = [...arr(r.recordings), ...(legacy ? arr(r.media) : [])].map(obj)
     .map((x) => ({ id: str(x.id), url: https(x.url) ?? '', duration: secs(x.duration), type: str(x.type) })).filter((x) => x.url).slice(0, 10);
@@ -180,9 +184,9 @@ export function parseQuo(raw: string, deliveryId?: string | null, lineNumbers: r
     phone_number_id: str(c.phoneNumberId) ?? str(r.phoneNumberId),
     user_id: str(c.userId) ?? str(r.userId),
     text: isCall ? null : (str(r.text) ?? str(r.body))?.slice(0, 1600) ?? null,
-    status, error_code: str(r.errorCode)?.slice(0, 40) ?? null,
+    status: status?.slice(0, 40) ?? null, error_code: str(r.errorCode)?.slice(0, 40) ?? null,
     media: isCall ? [] : arr(r.media).map(obj).map((m) => ({ url: https(m.url) ?? '', type: str(m.type) })).filter((m) => m.url).slice(0, 10),
-    at: str(r.createdAt), answered_at: answeredAt, completed_at: str(r.completedAt), duration: secs(r.duration), missed, recordings,
+    at: iso(r.createdAt), answered_at: answeredAt, completed_at: iso(r.completedAt), duration: secs(r.duration), missed, recordings,
     summary: strs(r.summary).slice(0, 20), next_steps: strs(r.nextSteps).slice(0, 20),
     transcript: type === 'call.transcript.completed' ? dialogue : [],
     voicemail_text: (type === 'call.voicemail.completed' ? str(r.transcript) : str(vm.transcript))?.slice(0, 4000) ?? null,

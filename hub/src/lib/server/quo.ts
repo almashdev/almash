@@ -4,7 +4,7 @@ import { open, seal } from '../crypto/enc.ts';
 import { env } from './env.ts';
 import { quoFake, quoOptions } from './quo-send.ts';
 import { parseQuo, quoE164, verifyQuo, QUO_EVENTS, type HeaderGet } from '../../../../packages/kit/src/comms/quo.ts';
-import { lineFor, recordPayload } from '../phone/quo-event.ts';
+import { lineFor, permanentDbError, recordPayload } from '../phone/quo-event.ts';
 import { ensureWebhook, listContactsPage, listNumbers, throttle, upsertContact, QuoError } from '../../../../packages/kit/src/comms/quo-api.ts';
 import { syncContacts, type ContactsBook, type Due, type SyncDb } from '../../../../packages/kit/src/comms/quo-contacts.ts';
 
@@ -20,15 +20,19 @@ async function quoState(fresh = false): Promise<QuoState> {
 }
 const KEY_AAD = 'quo-webhook-key';
 
+/** The key the hub registered, or null when there is none or it cannot be opened (HUB_KEY_ENC changed): then the hub
+ *  registers again and seals the new key. */
+function storedKey(s: QuoState): string | null {
+  if (!s.webhook_key_enc) return null;
+  try { return open(env.keyEnc(), Buffer.from(s.webhook_key_enc, 'base64'), KEY_AAD).toString(); } catch { return null; }
+}
+const envSecrets = (): string[] => (process.env.QUO_WEBHOOK_SECRET ?? '').split(/\s+/).filter(Boolean);
+
 /** The secrets a delivery may be signed with: QUO_WEBHOOK_SECRET (space separated, for a rotation) and the key the hub
  *  received when it registered the webhook. None: every delivery is refused. */
 export async function webhookSecrets(): Promise<string[]> {
-  const out = (process.env.QUO_WEBHOOK_SECRET ?? '').split(/\s+/).filter(Boolean);
-  const s = await quoState();
-  if (s.webhook_key_enc) {
-    try { out.push(open(env.keyEnc(), Buffer.from(s.webhook_key_enc, 'base64'), KEY_AAD).toString()); } catch { /* a key sealed with another HUB_KEY_ENC: ignored */ }
-  }
-  return out;
+  const k = storedKey(await quoState());
+  return k ? [...envSecrets(), k] : envSecrets();
 }
 
 export interface WebhookResult { status: number; body: Record<string, unknown> }
@@ -40,8 +44,16 @@ export async function handleQuoWebhook(raw: string, get: HeaderGet): Promise<Web
   const e = parseQuo(raw, v.id ?? get('webhook-id'), lines);
   if (!e) return { status: 200, body: { ok: true, ignored: true } };
   const line = lineFor(e, lines);
-  if (!line) return { status: 404, body: { error: { code: 'unknown_line', message: 'Unknown line.' } } };
-  const r = await call<{ id: string; new: boolean }>('comms_record', line, json(recordPayload(e)));
+  if (!line) return { status: 200, body: { ok: true, ignored: 'not_our_line' } };
+  let r: { id: string; new: boolean };
+  try {
+    r = await call<{ id: string; new: boolean }>('comms_record', line, json(recordPayload(e)));
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (!permanentDbError(code)) throw err;
+    console.error('[hub] Quo event refused by the database, not retried', code, e.type);
+    return { status: 200, body: { ok: true, ignored: 'bad_data' } };
+  }
   return { status: 200, body: { ok: true, id: r.id, new: r.new } };
 }
 
@@ -56,7 +68,7 @@ export async function connectQuo(actor: string | null): Promise<{ ok: true; acti
     const nums = await listNumbers(o);
     const ids = nums.filter((n) => s.lines.includes(quoE164(n.number) ?? '')).map((n) => n.id);
     if (!ids.length) return { ok: false, message: 'The line\'s number is not in this Quo workspace. Check the number on Phone, or the key.' };
-    const haveKey = !!s.webhook_key_enc || !!process.env.QUO_WEBHOOK_SECRET?.trim();
+    const haveKey = !!storedKey(s) || envSecrets().length > 0;
     const w = await ensureWebhook(o, { url: `${env.publicUrl()}/api/webhooks/quo`, events: [...QUO_EVENTS], resourceIds: ids, label: 'Almash hub', haveKey });
     await call('quo_webhook_save', actor, w.id, w.key ? seal(env.keyEnc(), w.key, KEY_AAD) : null);
     stateCache = null;
@@ -87,12 +99,14 @@ const contactsDb: SyncDb = {
 };
 
 let lastConnect = 0;
-/** The minute tick's Quo work: the first webhook registration once a key is set (retried every 10 minutes until it works),
+/** The minute tick's Quo work: the webhook registration once a key is set (and again if its key is lost) (retried every 10 minutes until it works),
  *  then every caller saved as a Quo contact. A failure is recorded and never stops the tick. */
 export async function quoMinute(): Promise<void> {
   if (quoFake() || !quoOptions()) return;
   const s = await quoState();
-  if (!s.webhook_id && s.lines.length && Date.now() - lastConnect > 10 * 60_000) {
+  // not registered yet, or the key it holds can no longer be opened (HUB_KEY_ENC changed): register again (Quo rotates the key)
+  const missing = !s.webhook_id || (!storedKey(s) && !envSecrets().length);
+  if (missing && s.lines.length && Date.now() - lastConnect > 10 * 60_000) {
     lastConnect = Date.now();
     const r = await connectQuo(null);
     if (!r.ok) console.error('[hub] Quo webhook not registered:', r.message);

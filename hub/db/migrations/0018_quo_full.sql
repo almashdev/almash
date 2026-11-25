@@ -68,9 +68,11 @@ alter table hub.phone_thread add column contact_name text check (length(btrim(co
 alter table hub.phone_thread_match
   add column source text not null default 'lookup' check (source in ('directory','lookup','staff')),
   add column assigned_by uuid references hub.staff,
+  add column filed_at timestamptz not null default now(),        -- since when this business holds the thread (its history starts here)
   alter column customer_id drop not null,
   add constraint phone_thread_match_customer check (source = 'staff' or customer_id is not null);
 create index on hub.phone_thread_match (assigned_by);
+update hub.phone_thread_match m set filed_at = t.created_at from hub.phone_thread t where t.id = m.thread_id;
 
 -- staff replies (business optional: an unassigned lead's reply is signed with the name only) and what a text said
 alter table hub.comms_text_out
@@ -87,8 +89,10 @@ create table hub.comms_quo_contact (
   hash        text check (length(hash) <= 64),
   synced_at   timestamptz,
   lease_until timestamptz,
-  error       text check (length(error) <= 300)
+  error       text check (length(error) <= 300),
+  dirty       boolean not null default true          -- set by triggers when what Quo should hold may have changed
 );
+create index comms_quo_contact_dirty on hub.comms_quo_contact (thread_id) where dirty;
 -- the sync's cursor and last run, and the Quo webhook this hub registered (its signing key sealed with HUB_KEY_ENC)
 create table hub.comms_quo_state (
   id              boolean primary key default true check (id),
@@ -132,7 +136,8 @@ end $$;
 
 -- From the phone webhook (verified in Node) and the browser phone: a call or text started or changed. One thread per
 -- number; idempotent by ext_id (a call's recording, transcript, summary and voicemail name the call, so they land on its
--- row). A late delivery never moves an ended call back to ringing or a delivered text back to sent. Every event files the
+-- row). A late delivery never moves an answered or ended call back to ringing or a delivered text back to sent. STOP and
+-- START count only from a text recorded for the first time. Every event files the
 -- number under the businesses whose records hold it.
 create or replace function app.comms_record(p_line_e164 text, p jsonb) returns jsonb language plpgsql security definer
 set search_path = pg_catalog, public, pg_temp set jit = off as $$
@@ -147,15 +152,13 @@ begin
   insert into hub.phone_thread as t (line_id, e164, person_id, last_at) values (v_line, v_e164, v_person, v_at)
   on conflict (line_id, e164) do update set last_at = greatest(t.last_at, excluded.last_at), person_id = coalesce(excluded.person_id, t.person_id)
   returning id, (xmax = 0) into v_thread, v_new_thread;
-  if p ->> 'keyword' = 'stop' then update hub.phone_thread set marketing_opt_out_at = now() where id = v_thread;
-  elsif p ->> 'keyword' = 'start' then update hub.phone_thread set marketing_opt_out_at = null where id = v_thread;
-  end if;
   perform app._route_directory(v_thread);
   select * into e from hub.comms_event where ext_id = p ->> 'ext_id' for update;
   if found then
     update hub.comms_event set
       status = case when v_status is null then status
                     when status in ('ended','missed') and v_status in ('ringing','answered') then status
+                    when status = 'answered' and v_status = 'ringing' then status
                     when status in ('delivered','failed') and v_status = 'sent' then status
                     else v_status end,
       answered_at = coalesce((p ->> 'answered_at')::timestamptz, answered_at),
@@ -174,6 +177,10 @@ begin
       voicemail_url = coalesce(v_vm, voicemail_url)
      where id = e.id;
     return jsonb_build_object('id', e.id, 'thread_id', v_thread, 'new', false, 'new_thread', v_new_thread);
+  end if;
+  -- STOP and START only from a new text: a replayed old STOP never undoes a newer START
+  if p ->> 'keyword' = 'stop' then update hub.phone_thread set marketing_opt_out_at = now() where id = v_thread;
+  elsif p ->> 'keyword' = 'start' then update hub.phone_thread set marketing_opt_out_at = null where id = v_thread;
   end if;
   insert into hub.comms_event (thread_id, ext_id, channel, direction, at, answered_at, ended_at, status, text_length, answered_by,
                                body, media, error_code, duration, recordings, transcript, summary, next_steps, voicemail_text, voicemail_url)
@@ -352,18 +359,24 @@ set search_path = pg_catalog, public, pg_temp set jit = off as $$
     from hub.phone_thread t where t.id = p_thread and app._on_line(p_staff);
 $$;
 
--- A business's own customer: the calls and texts of the numbers filed under it with that customer (or that number), and
--- the notes tagged with it. Called with the business's key (GET /internal/v1/comms/history); nothing of another business.
+-- A business's own customer (GET /internal/v1/comms/history, the business's key). A number may be filed under several
+-- businesses; each sees only its own part of the thread: calls and texts that came in while the thread was filed under it,
+-- calls placed while it was, the texts it sent (or staff sent for it), and the notes tagged with it.
 create function app.comms_history(p_business text, p_customer_id text, p_phone text) returns jsonb language sql stable security definer
 set search_path = pg_catalog, public, pg_temp as $$
-  with th as (select distinct m.thread_id from hub.phone_thread_match m join hub.phone_thread t on t.id = m.thread_id
+  with th as (select m.thread_id, min(m.filed_at) as since from hub.phone_thread_match m join hub.phone_thread t on t.id = m.thread_id
                where app._line_biz(p_business) and m.business = p_business
-                 and ((p_customer_id is not null and m.customer_id = p_customer_id) or (p_phone is not null and t.e164 = p_phone)))
+                 and ((p_customer_id is not null and m.customer_id = p_customer_id) or (p_phone is not null and t.e164 = p_phone))
+               group by m.thread_id),
+  ev as (select e.* , th.since from hub.comms_event e join th on th.thread_id = e.thread_id
+          where (e.channel = 'text' and e.direction = 'out'
+                 and exists (select 1 from hub.comms_text_out o where o.business = p_business and o.thread_id = e.thread_id and (o.ext_id = e.ext_id or 'out:' || o.id = e.ext_id)))
+             or ((e.channel = 'call' or e.direction = 'in') and e.at >= th.since))
   select jsonb_build_object(
     'events', (select coalesce(jsonb_agg(x order by x.at desc), '[]') from (
                  select e.id, t.e164 as number, e.channel, e.direction, e.status, e.at, e.duration, e.body, e.media, e.summary, e.next_steps,
                         e.voicemail_text, e.voicemail_url, e.recordings, e.transcript
-                   from hub.comms_event e join th on th.thread_id = e.thread_id join hub.phone_thread t on t.id = e.thread_id order by e.at desc limit 200) x),
+                   from ev e join hub.phone_thread t on t.id = e.thread_id order by e.at desc limit 200) x),
     'notes', (select coalesce(jsonb_agg(x order by x.at desc), '[]') from (
                  select n.id, n.at, n.text, s.name as author from hub.comms_note n join th on th.thread_id = n.thread_id join hub.staff s on s.id = n.staff_id
                   where n.business = p_business order by n.at desc limit 100) x));
@@ -385,8 +398,32 @@ create function app._quo_person(p_thread uuid) returns jsonb language sql stable
     from t, b;
 $$;
 
+-- What Quo should hold may have changed: a new number, a new name, a new filing. Only these rows are looked at by the sync.
+create function app._quo_dirty(p_thread uuid) returns void language sql security definer set search_path = pg_catalog, public, pg_temp as $$
+  insert into hub.comms_quo_contact as q (thread_id, dirty) values (p_thread, true) on conflict (thread_id) do update set dirty = true where not q.dirty;
+$$;
+create function app._quo_dirty_thread() returns trigger language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin perform app._quo_dirty(new.id); return null; end $$;
+create function app._quo_dirty_match() returns trigger language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin perform app._quo_dirty(coalesce(new.thread_id, old.thread_id)); return null; end $$;
+create function app._quo_dirty_person() returns trigger language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  insert into hub.comms_quo_contact as q (thread_id, dirty) select t.id, true from hub.phone_thread t where t.person_id = new.id
+  on conflict (thread_id) do update set dirty = true where not q.dirty;
+  return null;
+end $$;
+create trigger quo_dirty_new after insert on hub.phone_thread for each row execute function app._quo_dirty_thread();
+create trigger quo_dirty_name after update of contact_name, person_id on hub.phone_thread for each row
+  when (old.contact_name is distinct from new.contact_name or old.person_id is distinct from new.person_id) execute function app._quo_dirty_thread();
+create trigger quo_dirty_filed after insert or delete on hub.phone_thread_match for each row execute function app._quo_dirty_match();
+create trigger quo_dirty_source after update of source on hub.phone_thread_match for each row when (old.source is distinct from new.source) execute function app._quo_dirty_match();
+create trigger quo_dirty_person after update of display_name on hub.person for each row when (old.display_name is distinct from new.display_name)
+  execute function app._quo_dirty_person();
+insert into hub.comms_quo_contact (thread_id) select id from hub.phone_thread on conflict do nothing;
+
 -- The sync's work (from CarmaCars server_quo_contacts_due): first one read of Quo's list (to take over contacts it already
--- has), then the numbers whose contact changed, newest first, each leased for 10 minutes.
+-- has), then the changed numbers (dirty), newest first, each leased for 10 minutes. A change that leaves what Quo holds
+-- the same is cleared without a call to Quo.
 create function app.comms_contacts_due(p_limit int) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare st hub.comms_quo_state; v_rows jsonb;
 begin
@@ -396,13 +433,14 @@ begin
   select * into st from hub.comms_quo_state;
   if not st.scan_done then return jsonb_build_object('enabled', true, 'rows', '[]'::jsonb, 'scan', jsonb_build_object('needed', true, 'cursor', st.scan_cursor)); end if;
   with d as (
-    select t.id, t.e164, q.quo_id, app._quo_person(t.id) as person from hub.phone_thread t left join hub.comms_quo_contact q on q.thread_id = t.id
-     where q.lease_until is null or q.lease_until < now()),
-  due as (select d.*, md5(d.person::text) as hash from d
-           where md5(d.person::text) is distinct from (select q.hash from hub.comms_quo_contact q where q.thread_id = d.id)
-           order by (select last_at from hub.phone_thread where id = d.id) desc limit greatest(0, least(coalesce(p_limit, 40), 100))),
-  leased as (insert into hub.comms_quo_contact as q (thread_id, lease_until) select id, now() + interval '10 minutes' from due
-             on conflict (thread_id) do update set lease_until = excluded.lease_until returning q.thread_id)
+    select q.thread_id as id, t.e164, q.quo_id, q.hash as old_hash, t.last_at, app._quo_person(q.thread_id) as person
+      from hub.comms_quo_contact q join hub.phone_thread t on t.id = q.thread_id
+     where q.dirty and (q.lease_until is null or q.lease_until < now())
+     order by t.last_at desc limit greatest(0, least(coalesce(p_limit, 40), 100) * 4)),
+  h as (select d.*, md5(d.person::text) as hash from d),
+  same as (update hub.comms_quo_contact q set dirty = false from h where q.thread_id = h.id and h.quo_id is not null and h.hash is not distinct from h.old_hash returning q.thread_id),
+  due as (select h.* from h where not (h.quo_id is not null and h.hash is not distinct from h.old_hash) order by h.last_at desc limit greatest(0, least(coalesce(p_limit, 40), 100))),
+  leased as (update hub.comms_quo_contact q set lease_until = now() + interval '10 minutes' from due where q.thread_id = due.id returning q.thread_id)
   select coalesce(jsonb_agg(jsonb_build_object('number', due.e164, 'quo_id', due.quo_id, 'hash', due.hash, 'dirty_at', null,
                                                'external_id', 'alm-' || due.id, 'person', due.person)), '[]')
     into v_rows from due join leased on leased.thread_id = due.id;
@@ -427,7 +465,9 @@ declare v_thread uuid := (select t.id from hub.phone_thread t where t.e164 = p -
 begin
   if v_thread is null then return; end if;
   if coalesce((p ->> 'ok')::boolean, false) then
-    update hub.comms_quo_contact set quo_id = left(p ->> 'quo_id', 64), hash = left(p ->> 'hash', 64), synced_at = now(), lease_until = null, error = null where thread_id = v_thread;
+    -- still dirty when the contact changed again while it was being sent
+    update hub.comms_quo_contact set quo_id = left(p ->> 'quo_id', 64), hash = left(p ->> 'hash', 64), synced_at = now(), lease_until = null, error = null,
+           dirty = md5(app._quo_person(v_thread)::text) is distinct from p ->> 'hash' where thread_id = v_thread;
   else
     update hub.comms_quo_contact set error = left(p ->> 'error', 300),
            lease_until = now() + case when coalesce((p ->> 'permanent')::boolean, false) then interval '1 day' else interval '10 minutes' end where thread_id = v_thread;
@@ -467,7 +507,7 @@ do $$
 declare f record;
 begin
   for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'app' and p.prosecdef and (p.proname like 'comms\_%' or p.proname like 'quo\_%' or p.proname in ('_line_biz', '_line_name', '_dir_matches', '_route_directory', '_quo_person')) loop
+            where n.nspname = 'app' and p.prosecdef and (p.proname like 'comms\_%' or p.proname like 'quo\_%' or p.proname in ('_line_biz', '_line_name', '_dir_matches', '_route_directory', '_quo_person', '_quo_dirty')) loop
     execute format('alter function %s set jit = off', f.sig);
   end loop;
 end $$;
