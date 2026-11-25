@@ -17,7 +17,7 @@ function db(): Sql {
 
 const NAME = /^[a-z][a-z0-9_]{1,62}$/;
 export type JsonArg = { readonly [k: string]: unknown } | readonly unknown[];
-export type Arg = string | number | boolean | null | undefined | Date | JsonArg;
+export type Arg = string | number | boolean | null | undefined | Date | Buffer | JsonArg;
 
 /** select app.<fn>($1, ...). Parameters go untyped, so Postgres types them from the function's signature. */
 export async function call<T = unknown>(fn: string, ...args: Arg[]): Promise<T> {

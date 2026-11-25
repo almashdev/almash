@@ -15,7 +15,7 @@ export interface Approval {
 }
 const KIND: Record<string, string> = { social_post: 'Social post', content: 'Content', review: 'Review', review_reply: 'Review reply', quote: 'Quote', application: 'Application',
   hire: 'Hire', listing: 'Listing', change: 'Change request', claim: 'Claim', id_check: 'ID check', refund: 'Refund', payout: 'Payout', commission: 'Commission',
-  charge: 'Charge', expense: 'Expense', reimbursement: 'Pay back staff', booking_request: 'Booking request', other: 'Other' };
+  charge: 'Charge', expense: 'Expense', reimbursement: 'Pay back staff', booking_request: 'Booking request', bug_report: 'Bug report', other: 'Other' };
 export const kindLabel = (k: string) => KIND[k] ?? k.replace(/_/g, ' ');
 const SWIPE = 80;
 // Kinds whose "approve" needs words of its own: a review is answered with a public reply, or hidden with a reason.
@@ -116,7 +116,7 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
           </nav>
         )}
         <div className="row h-aq__bulk">
-          <button className="btn btn--primary btn--sm" type="button" disabled={pending || !decidable.length} onClick={approveAll} data-testid="approve-all">
+          <button className="btn btn--primary btn--sm" type="button" disabled={pending || !decidable.length} title={pending ? 'Saving the last decision' : !decidable.length ? 'Nothing here can be approved from the hub' : undefined} onClick={approveAll} data-testid="approve-all">
             {sel.size ? `Approve ${sel.size} selected` : `Approve all ${decidable.length}`}
           </button>
           {sel.size > 0 && <button className="btn btn--ghost btn--sm" type="button" onClick={() => decline(decidable.filter((r) => sel.has(key(r))))}>Decline selected</button>}
@@ -125,7 +125,7 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
       </div>
       {msg && <p className={msg.ok ? 'ok-note' : 'alert'} role="status">{msg.text}</p>}
       {!shown.length ? <p className="h-empty" data-testid="approvals-empty">Nothing waits for you. New items arrive within 30 seconds.</p> : (
-        <ul className="h-aq__list" ref={list} data-testid="approvals">
+        <ul className="h-aq__list" ref={list} data-testid="approvals" data-guide="approval-list">
           {shown.map((r, i) => <Row key={key(r)} r={r} focused={i === focus} selected={sel.has(key(r))} expanded={open === key(r)}
             onFocus={() => setFocus(i)} onToggle={() => setSel((s) => { const n = new Set(s); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; })}
             onExpand={() => setOpen((o) => (o === key(r) ? null : key(r)))} onApprove={() => approveOne(r)} onDecline={() => decline([r])} busy={pending} />)}
@@ -137,7 +137,7 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
           <div className="field"><label className="label" htmlFor="aq-r">{answering ? words?.prompt : 'Reason (the business keeps it, and the person asking sees it where the business shows reasons)'}</label>
             <textarea id="aq-r" className="input" rows={3} maxLength={answering ? 1000 : 500} value={reason} onChange={(e) => setReason(e.target.value)} required autoFocus /></div>
           {reason.trim().length > 0 && reason.trim().length < min && <p className="error">Write at least {min > 3 ? 'a sentence' : 'a few words'}.</p>}
-          <div className="row"><button className={`btn btn--sm ${answering ? 'btn--primary' : 'btn--danger'}`} type="submit" disabled={reason.trim().length < min}>{answering ? words?.approve ?? 'Approve' : words?.decline ?? 'Decline'}</button>
+          <div className="row"><button className={`btn btn--sm ${answering ? 'btn--primary' : 'btn--danger'}`} type="submit" disabled={reason.trim().length < min} title={reason.trim().length < min ? `Write at least ${min} characters` : undefined}>{answering ? words?.approve ?? 'Approve' : words?.decline ?? 'Decline'}</button>
             <button className="btn btn--ghost btn--sm" type="button" onClick={() => dlg.current?.close()}>Cancel</button></div>
         </form>
       </dialog>
@@ -160,18 +160,18 @@ function Row({ r, focused, selected, expanded, onFocus, onToggle, onExpand, onAp
       onTouchEnd={() => { const x = dx; setDx(0); start.current = null; if (x > SWIPE) onApprove(); else if (x < -SWIPE) onDecline(); }}>
       <div className="h-aq__main">
         {r.can_decide && <input type="checkbox" className="h-aq__check" checked={selected} onChange={onToggle} aria-label={`Select ${r.title}`} />}
-        <button type="button" className="h-aq__open" onClick={onExpand} aria-expanded={expanded}>
+        <button type="button" className="h-aq__open" onClick={onExpand} aria-expanded={expanded} data-guide="approval-open">
           <span className="h-aq__tags"><span className="h-b b-dark">{r.business_name}</span><span className="h-b">{kindLabel(r.kind)}</span>{r.money && <span className="h-b b-amber">Money</span>}</span>
           <span className="h-aq__title">{r.title}</span>
           <span className="small muted">{[r.requested_by, when(r.raised_at), r.due_at ? `due ${when(r.due_at)}` : null, r.amount_cents !== null ? cents(r.amount_cents, r.currency ?? 'CAD') : null].filter(Boolean).join(' · ')}</span>
         </button>
       </div>
-      {expanded && r.detail && <p className="h-aq__detail small">{r.detail}</p>}
+      {expanded && r.detail && <p className="h-aq__detail small" data-guide="approval-detail">{r.detail}</p>}
       <div className="h-aq__acts">
         {r.can_decide ? (
           <>
-            <button className="btn btn--primary btn--sm" type="button" disabled={busy} onClick={onApprove}>{WORDS[r.kind]?.approve ?? 'Approve'}</button>
-            <button className="btn btn--ghost btn--sm" type="button" disabled={busy} onClick={onDecline}>{WORDS[r.kind]?.decline ?? 'Decline'}</button>
+            <button className="btn btn--primary btn--sm" type="button" disabled={busy} title={busy ? 'Saving the last decision' : undefined} onClick={onApprove} data-guide="approval-approve">{WORDS[r.kind]?.approve ?? 'Approve'}</button>
+            <button className="btn btn--ghost btn--sm" type="button" disabled={busy} title={busy ? 'Saving the last decision' : undefined} onClick={onDecline} data-guide="approval-decline">{WORDS[r.kind]?.decline ?? 'Decline'}</button>
           </>
         ) : <span className="small muted">Decided in {r.business_name}: {r.money ? 'it moves money.' : 'it needs the document, picture or choices there.'}</span>}
         <a className="btn btn--ghost btn--sm" href={r.url} target="_blank" rel="noreferrer">Open in {r.business_name}</a>

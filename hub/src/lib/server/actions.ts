@@ -104,6 +104,13 @@ const pushNote = (failed: string[]) => (failed.length ? ` Not yet told: ${failed
 const H: Record<string, Handler> = {
   ...Object.fromEntries(BIZ_ACTIONS.map((a) => [a, bizAction(a)])),
 
+  // Report a bug (0016): an Admin triages a hub bug report (status, notes, the release that fixed it)
+  'bug.update': async (s, raw) => {
+    const p = z.object({ id: uuid, status: z.enum(['new', 'triaged', 'fixed', 'wont_fix']).optional(), note: z.string().max(8000).optional(), fixed_in: z.string().max(40).optional() }).parse(raw);
+    await call('bug_report_update', s.staff_id, json(p));
+    return { ok: true, message: 'Saved.' };
+  },
+
   'approval.decide': async (s, raw) => {
     const p = approvalItem.extend({ approve: z.boolean(), reason: z.string().max(1000).optional().nullable() }).parse(raw);
     const r = await decideOne(s, p.business, p.id, p.approve, reasonOf(p.approve, p.reason));
