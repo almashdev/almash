@@ -40,60 +40,72 @@
       "options": [
         "Yes, if they seem interested",
         "No, never",
-        "Yes, after a week"
+        "Yes, after a week",
+        "Turn the screen upside down"
       ],
       "answer": 1,
-      "explain": "Marketing needs the person's own consent for that business."
+      "explain": "Marketing needs the person's own consent for that business.",
+      "joke": 3
     },
     {
       "prompt": "A person agreed to emails from one Almash business. Does that cover another business?",
       "options": [
         "Yes, it covers all of them",
         "Only for texts",
+        "Close your eyes and click anywhere",
         "No, consent is per business"
       ],
-      "answer": 2,
-      "explain": "One business's consent never covers another."
+      "answer": 3,
+      "explain": "One business's consent never covers another.",
+      "joke": 2
     },
     {
       "prompt": "The hub links a person across two businesses. Is that consent to message them?",
       "options": [
+        "Write a sad poem about it",
         "No",
         "Yes",
         "Only by phone"
       ],
-      "answer": 0,
-      "explain": "A link is about records, not consent."
+      "answer": 1,
+      "explain": "A link is about records, not consent.",
+      "joke": 0
     },
     {
       "prompt": "What does Visitors show about a visitor?",
       "options": [
         "Their name and email",
         "Pages, device and country, never a name",
-        "Their home address"
+        "Their home address",
+        "Ask a fortune cookie"
       ],
       "answer": 1,
-      "explain": "The first-party beacon records visits, not people."
+      "explain": "The first-party beacon records visits, not people.",
+      "joke": 3
     },
     {
       "prompt": "A colleague asks for a customer's phone in a chat. What do you send?",
       "options": [
+        "Bake a cake and see what happens",
         "The phone number",
         "A screenshot of the record",
         "The portal link to the record"
       ],
-      "answer": 2,
-      "explain": "Personal details stay in the portal, where access is checked and recorded."
+      "answer": 3,
+      "explain": "Personal details stay in the portal, where access is checked and recorded.",
+      "joke": 0
     },
     {
       "prompt": "Where does a person stop marketing emails?",
       "options": [
         "The unsubscribe link in any marketing email",
         "Only by calling us",
-        "They cannot"
+        "They cannot",
+        "Do a little dance and hope it fixes itself"
       ],
       "answer": 0,
-      "explain": "Every marketing email has a one-click unsubscribe."
+      "explain": "Every marketing email has a one-click unsubscribe.",
+      "joke": 3
     }
   ]
 }

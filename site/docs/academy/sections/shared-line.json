@@ -40,60 +40,72 @@
       "options": [
         "With the business name",
         "With the owner's name",
+        "Hum loudly until someone else does it",
         "With your own name"
       ],
-      "answer": 2,
-      "explain": "One line serves every business, so staff greet with their own name only."
+      "answer": 3,
+      "explain": "One line serves every business, so staff greet with their own name only.",
+      "joke": 2
     },
     {
       "prompt": "Whose number does the caller see when you call from the hub?",
       "options": [
         "The shared number",
         "Your own mobile",
-        "A number for each business"
+        "A number for each business",
+        "Ask a pigeon in the park"
       ],
       "answer": 0,
-      "explain": "Your own number is never used or shown."
+      "explain": "Your own number is never used or shown.",
+      "joke": 3
     },
     {
       "prompt": "A caller is known to two businesses. Which scripts open first?",
       "options": [
         "Always the first business in the menu",
         "The business with the most recent open item",
-        "None"
+        "None",
+        "Blame the printer"
       ],
       "answer": 1,
-      "explain": "The pop-up defaults to the most recent open item; you can switch."
+      "explain": "The pop-up defaults to the most recent open item; you can switch.",
+      "joke": 3
     },
     {
       "prompt": "A number has sent STOP. What still goes to it?",
       "options": [
         "Marketing texts from another business",
         "Nothing at all, ever",
-        "Texts about an open order or booking"
+        "Texts about an open order or booking",
+        "Do a little dance and hope it fixes itself"
       ],
       "answer": 2,
-      "explain": "STOP covers marketing from every business; transactional texts for open work still go."
+      "explain": "STOP covers marketing from every business; transactional texts for open work still go.",
+      "joke": 3
     },
     {
       "prompt": "Where do you write what a call was about?",
       "options": [
         "A note on the caller in Phone, tagged with the business",
         "A sticky note",
+        "Mail a postcard to the moon",
         "Nowhere"
       ],
       "answer": 0,
-      "explain": "Notes keep one thread per number that everyone can read."
+      "explain": "Notes keep one thread per number that everyone can read.",
+      "joke": 2
     },
     {
       "prompt": "Do you tell callers the call may be recorded?",
       "options": [
         "Yes, every time",
         "No, there is no recording notice",
+        "Wait for a sign from the stars",
         "Only to new callers"
       ],
       "answer": 1,
-      "explain": "The owner rule is no recording notice on the shared line."
+      "explain": "The owner rule is no recording notice on the shared line.",
+      "joke": 2
     }
   ]
 }

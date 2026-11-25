@@ -45,60 +45,72 @@
       "options": [
         "On the contact page",
         "At the Almash hub",
+        "Write it on a sticky note, then lose the sticky note",
         "With a separate password for each page"
       ],
       "answer": 1,
-      "explain": "Every Almash portal signs you in through the hub, with one account."
+      "explain": "Every Almash portal signs you in through the hub, with one account.",
+      "joke": 2
     },
     {
       "prompt": "What do you need besides your password?",
       "options": [
         "A code sent by email",
         "Nothing else",
+        "Restart the whole internet",
         "The 6-digit code from your authenticator app"
       ],
-      "answer": 2,
-      "explain": "Two-step sign-in is required for all staff."
+      "answer": 3,
+      "explain": "Two-step sign-in is required for all staff.",
+      "joke": 2
     },
     {
       "prompt": "Where do enquiries from the almash.ca contact form land?",
       "options": [
         "Enquiries in the almash.ca staff portal",
+        "Ask a fortune cookie",
         "Hiring in the hub",
         "Emails"
       ],
       "answer": 0,
-      "explain": "The site portal keeps enquiries; the hub reads them through the business API."
+      "explain": "The site portal keeps enquiries; the hub reads them through the business API.",
+      "joke": 1
     },
     {
       "prompt": "A business card on the hub Today page has an amber chip. What does it mean?",
       "options": [
         "The business is closed for good",
         "The business is not updating; its last numbers stay",
+        "Shake the magic 8 ball",
         "You lost your role there"
       ],
       "answer": 1,
-      "explain": "The hub shows its last copy, so nothing is lost while a business does not answer."
+      "explain": "The hub shows its last copy, so nothing is lost while a business does not answer.",
+      "joke": 2
     },
     {
       "prompt": "The page says the sign-in service is not answering. What do you do?",
       "options": [
         "Close every tab at once",
         "Make a new account",
+        "Hum loudly until someone else does it",
         "Keep working; you have up to 30 minutes"
       ],
-      "answer": 2,
-      "explain": "A grace period lets you finish; sign in again later."
+      "answer": 3,
+      "explain": "A grace period lets you finish; sign in again later.",
+      "joke": 2
     },
     {
       "prompt": "Where do you open hub Hiring from on the site?",
       "options": [
         "The link at the top of Careers",
         "The Settings page",
-        "The Emails page"
+        "The Emails page",
+        "Read the manual for a toaster"
       ],
       "answer": 0,
-      "explain": "Roles live in the hub; the site Careers page links to it."
+      "explain": "Roles live in the hub; the site Careers page links to it.",
+      "joke": 3
     }
   ]
 }

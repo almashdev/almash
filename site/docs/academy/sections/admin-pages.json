@@ -37,61 +37,73 @@
       "prompt": "Where do you change the contact phone shown on the site?",
       "options": [
         "Health",
+        "Leave it to the office ghost",
         "Emails",
         "Settings"
       ],
-      "answer": 2,
-      "explain": "Values the site reads without a deploy live in Settings."
+      "answer": 3,
+      "explain": "Values the site reads without a deploy live in Settings.",
+      "joke": 1
     },
     {
       "prompt": "What is the default pass mark?",
       "options": [
         "80%",
         "50%",
-        "100%"
+        "100%",
+        "Read the manual for a toaster"
       ],
       "answer": 0,
-      "explain": "The pass mark is 80% unless an Admin changes it (50% to 100%)."
+      "explain": "The pass mark is 80% unless an Admin changes it (50% to 100%).",
+      "joke": 3
     },
     {
       "prompt": "The gate is on. Which pages can a new staff member open before passing?",
       "options": [
+        "Let the office cat decide",
         "Every page",
         "The academy and the guide",
         "Only Today"
       ],
-      "answer": 1,
-      "explain": "The gate keeps the rest of the portal closed until the path is passed."
+      "answer": 2,
+      "explain": "The gate keeps the rest of the portal closed until the path is passed.",
+      "joke": 0
     },
     {
       "prompt": "You edit a quiz question in Academy setup. What happens on the next content update?",
       "options": [
+        "Write a sad poem about it",
         "Your edit is lost",
         "The section is deleted",
         "Your edit is kept and the section shows Edited here"
       ],
-      "answer": 2,
-      "explain": "Edited sections are kept; copy the change into the repository to make it permanent."
+      "answer": 3,
+      "explain": "Edited sections are kept; copy the change into the repository to make it permanent.",
+      "joke": 0
     },
     {
       "prompt": "A slide needs a number with no known source. What goes on the slide?",
       "options": [
+        "Wait for a sign from the stars",
         "No number, or the value marked to confirm",
         "A good estimate",
         "The number from memory"
       ],
-      "answer": 0,
-      "explain": "Every figure must name its source; never invent traction or financials."
+      "answer": 1,
+      "explain": "Every figure must name its source; never invent traction or financials.",
+      "joke": 0
     },
     {
       "prompt": "Where do investor updates come from?",
       "options": [
         "Staff notes",
         "The release notes",
-        "The enquiry list"
+        "The enquiry list",
+        "Send it by carrier pigeon"
       ],
       "answer": 1,
-      "explain": "Each release note adds one update, newest first."
+      "explain": "Each release note adds one update, newest first.",
+      "joke": 3
     }
   ]
 }

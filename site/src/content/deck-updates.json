@@ -1,5 +1,19 @@
 [
   {
+    "id": "r3",
+    "title": "Release 3: one Admin inbox across every business",
+    "date": "2026-11-24",
+    "summary": "Built 2026-11-24. Hub schema 0015, site 0018. Business bridges: Zillions 0057, CleanGuys 0056, AdRunners 0039, TokenRocket 0038, EJAR 0078, Boook 0047, BuyBack Program 0061.",
+    "points": [
+      "Inbox: every business's approvals in one queue with a business badge: filters by business and kind, approve, decline with a reason, approve all (or the selected), keys on desktop (j k a d x o,...",
+      "Earnings (was Money): revenue, net, refunds, payouts, outstanding and orders per business and combined; today, this week, this month, 30 days, a year or any range; the trend against the same...",
+      "Visitors: each business's live visitor view side by side, refreshed every 30 seconds.",
+      "Leads: status change and follow-ups beside Take it and Note; filters Unassigned, Mine, With a follow-up.",
+      "Business admin: every admin view each business lets the hub read, by area, opened as the signed-in person; one click to the business page for anything the hub does not do. Coverage:...",
+      "Not annoying: one sign-in (actor tokens per call, no second sign-in); parallel calls with 30-second caches and skeletons; nav counts in one read, refreshed every 30 seconds and right after each..."
+    ]
+  },
+  {
     "id": "r2",
     "title": "R2: hub combined portal (in progress)",
     "date": "2026-11-13",
@@ -11,6 +25,18 @@
       "Every request from the phone service is checked against its signature, fail closed.",
       "Four guides: the site staff guide (enquiries, visitors, careers pages, emails, health), the Admin guide (settings, the academy, the deck), the hub guide (to-dos, leads, the shared line, people,...",
       "The academy: an Almash staff path (4 sections) and an Almash Admin path (5 sections), 6 sections and 36 quiz questions in all, each with its explanation."
+    ]
+  },
+  {
+    "id": "r2-1",
+    "title": "Release 2.1: FAQ and visitor help pages, kit 0.1.7",
+    "date": "2026-11-15",
+    "summary": "Built 2026-11-15. Site and hub schema markers unchanged.",
+    "points": [
+      "FAQ (with FAQPage structured data) and Help for visitors (the written public guide, at /help), in the footer, the sitemap and the SEO audit.",
+      "No crawler is refused at the door any more (the SEO-tool refusal is gone); the Search Console and Bing verification slot; pages survive browser translation.",
+      "robots.txt names, refuses or paces no crawler, and auditRobots fails any rule that does; the bot shield refuses SEO tools only when a business opts in.",
+      "seo/verification.ts: the Search Console and Bing verification slot. client-error: browser error kinds (only a crash alerts) and the translation guard. Vendored to every business."
     ]
   },
   {
