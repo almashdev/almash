@@ -9,7 +9,8 @@ const row: PopupRow = {
   event: { id: 'e1', thread_id: 't1', channel: 'call', at: '2026-11-12T15:00:00Z', answered_at: null, ended_at: null, status: 'ringing' },
   thread: { id: 't1', number: '+14165559999', name: 'Robin Caller', marketing_opt_out: false },
   past: { calls: 2, texts: 1, last_at: '2026-11-10T15:00:00Z' },
-  matches: [{ business: 'ajarx', customer_id: 'old-7' }],
+  matches: [{ business: 'ajarx', customer_id: 'old-7', source: 'lookup' }],
+  line_businesses: ['ajarx', 'cleanx', 'zillx'], recent: [],
   notes: [{ id: 3, business: null, at: '2026-11-11T15:00:00Z', text: 'Untagged note', author: 'Cara', from_call: true }]
 };
 
@@ -46,4 +47,21 @@ test("the greeting is the staff member's own name, never a business; script tabs
   assert.deepEqual(tabs.map((t) => `${t.id}:${t.active}`), ['cleanx:false', 'zillx:true']);
   assert.equal(c.live, true);
   assert.equal(c.notes[0]!.brand, null);
+});
+
+test('0018: an unknown caller staff filed under a business opens that business and its scripts', () => {
+  const c = buildLiveCall({ ...row, matches: [{ business: 'cleanx', customer_id: null, source: 'staff' }] }, brands, routeCaller([], brands));
+  assert.equal(c.match.mode, 'one');
+  assert.equal(c.match.tagged, 'cleanx');
+  assert.equal(scriptTabs(brands, { cleanx: { situations: [], faq: [] }, zillx: { situations: [], faq: [] } }, c.match.tagged).find((t) => t.active)?.id, 'cleanx');
+  // a business's own record found live wins over the filing
+  const z = toRecord('zillx', { id: 'z9', name: 'Robin', items: [] })!;
+  assert.deepEqual(buildLiveCall({ ...row, matches: [{ business: 'zillx', customer_id: null, source: 'staff' }] }, brands, routeCaller([z], brands)).match.records.map((r) => r.customerId), ['z9']);
+});
+
+test('0018: a business off the line (not in the brands list) is never a match, even when it knows the number', () => {
+  const t = toRecord('tokenrocket', { id: 't1', name: 'Tara', items: [] })!;
+  const c = buildLiveCall({ ...row, matches: [{ business: 'tokenrocket', customer_id: 't1', source: 'directory' }] }, brands, routeCaller([t], brands, ['tokenrocket']));
+  assert.equal(c.match.mode, 'none');
+  assert.equal(greetingFor(c, 'Sam'), 'Hello, this is Sam. How can I help?', 'the greeting is the staff member\'s name and no business');
 });

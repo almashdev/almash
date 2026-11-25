@@ -16,7 +16,7 @@ select test.throws('a transactional text names what it is about', $$select app.c
 select test.throws('a bad number is refused', $$select app.comms_text_request('txa', 'key-00000005', '{"from":"+15550100000","to":"5550100111","kind":"marketing","signed_by":"Maya"}')$$, 'not valid');
 reset role;
 select test.eq('one thread per number, whichever business texts it', (select count(*) from hub.phone_thread where e164 = '+15550100111'), 1::bigint);
-select test.eq('the text itself is never stored: only its length', (select count(*) from information_schema.columns where table_schema = 'hub' and table_name = 'comms_text_out' and column_name in ('body', 'content', 'text')), 0::bigint);
+select test.eq('the text a business sends is kept so it shows on the thread (0018)', (select count(*) from information_schema.columns where table_schema = 'hub' and table_name = 'comms_text_out' and column_name in ('body', 'content', 'text')), 1::bigint);
 
 -- STOP from the number: no marketing from ANY business; a transactional text about an open job still goes
 select app.comms_record('+15550100000', '{"ext_id":"in-stop-1","channel":"text","direction":"in","number":"+15550100111","status":"received","text_length":4,"keyword":"stop"}');

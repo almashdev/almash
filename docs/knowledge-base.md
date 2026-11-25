@@ -23,7 +23,7 @@ Hosting (owner rule 2026-11-13): each app is a Next.js standalone container on t
 | Hub staff, memberships, candidate pipeline (0002) | exists, extend | 0008 adds roles, the feed and public applications |
 | Hub sessions, TOTP, SSO codes (0003) | exists, extend | the site signs staff in through it |
 | Hub directory (0004), portal copies and sync (0005), jobs and settings (0006) | exists, extend | the site answers every stream the sync reads |
-| Hub shared line (0007) | exists, extend | already follows inventory 10b: no menu-digit brand guessing, one thread per number, STOP across every business. 0009 adds outbound texts for the businesses |
+| Hub shared line (0007) | exists, extend | already follows inventory 10b: no menu-digit brand guessing, one thread per number, STOP across every business. 0009 adds outbound texts for the businesses. 0018 (branch quo-full) is Quo in full: both webhook signature schemes, texts and call media kept and shown, routing by the directory (several: filed under each; none: unassigned lead staff file), staff replies, Quo contacts sync, self-registering webhook, business history API, TokenRocket off the line (setting `comms.off_line`) |
 | Site | new in R1 | built from the kit templates and the existing almash.ca content |
 
 ## How to check (all local, no GitHub needed)
