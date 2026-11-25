@@ -2,4 +2,7 @@ import type { Brand } from '../../../../packages/kit/src/comms/brand.ts';
 import type { BrandScripts, LiveCall } from '../../../../packages/kit/src/comms/calls.ts';
 
 /** What GET /api/calls/[id] returns to the pop-up (types only, safe for the browser). */
-export interface PopupData { call: LiveCall; brands: Brand[]; scripts: Record<string, BrandScripts>; staff: string; links: Record<string, string> }
+export interface RecentEvent { id: string; channel: string; direction: string; status: string; at: string; duration: number | null; body: string | null; summary: string[]; voicemail_text: string | null }
+export interface PopupData { call: LiveCall; brands: Brand[]; scripts: Record<string, BrandScripts>; staff: string; links: Record<string, string>;
+  /** 0018: the caller's last calls and texts with what was said, and the businesses staff filed this unknown caller under */
+  recent: RecentEvent[]; filed: string[] }

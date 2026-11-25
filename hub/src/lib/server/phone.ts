@@ -14,7 +14,9 @@ export type { PopupData };
 export async function popupFor(s: Session, eventId: string): Promise<PopupData | null> {
   const row = await call<PopupRow | null>('call_popup', s.staff_id, eventId);
   if (!row) return null;
-  const me = await call<{ businesses: Array<{ slug: string; name: string; public_url: string }> }>('portal_me', s.staff_id);
+  const all = await call<{ businesses: Array<{ slug: string; name: string; public_url: string }> }>('portal_me', s.staff_id);
+  // only the businesses on the shared line (0018: TokenRocket is not) are looked up, shown and offered as tags
+  const me = { businesses: all.businesses.filter((b) => row.line_businesses.includes(b.slug)) };
   const brands: Brand[] = me.businesses.map((b) => ({ id: b.slug, name: b.name }));
   const lookups: Record<string, Lookup> = Object.fromEntries(me.businesses.map((b) => [b.slug, async (phone: string) => {
     const r = await liveOne<LookupAnswer | null>(s.sid, b.slug, `/customers/lookup?phone=${encodeURIComponent(phone)}`);
@@ -25,5 +27,5 @@ export async function popupFor(s: Session, eventId: string): Promise<PopupData |
   const checked = brands.map((b) => b.id).filter((id) => !match.unreachable.includes(id));
   await call('comms_match_save', s.staff_id, row.thread.id, checked, json(match.records.map((r) => ({ business: r.brand, customer_id: r.customerId }))));
   const scripts = await call<Record<string, BrandScripts>>('comms_scripts', s.staff_id);
-  return { call: buildLiveCall(row, brands, match), brands, scripts, staff: s.name.split(' ')[0] ?? s.name, links: Object.fromEntries(me.businesses.map((b) => [b.slug, b.public_url])) };
+  return { call: buildLiveCall(row, brands, match), brands, scripts, recent: row.recent, filed: row.matches.filter((m) => m.source === 'staff').map((m) => m.business), staff: s.name.split(' ')[0] ?? s.name, links: Object.fromEntries(me.businesses.map((b) => [b.slug, b.public_url])) };
 }

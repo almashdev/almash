@@ -29,10 +29,14 @@ test('CASL rule 3: directory reads only through the capped functions, and no rou
   assert.ok(!all.some((f) => /export.*csv|text\/csv/i.test(f.s)), 'no export');
 });
 
-test('no message body reaches the database from the phone webhook (length and STOP/START only)', () => {
+test('the phone webhook checks the signature on the raw body before it reads anything (0018)', () => {
   const r = all.find((f) => f.p === 'app/api/webhooks/quo/route.ts')!;
-  assert.match(r.s, /text_length: e\.body\.length/);
-  assert.doesNotMatch(r.s, /body: e\.body/);
+  assert.match(r.s, /const raw = await req\.text\(\);[\s\S]*handleQuoWebhook\(raw,/);
+  assert.doesNotMatch(r.s, /JSON\.parse|parseQuo/);
+  const q = all.find((f) => f.p === 'lib/server/quo.ts')!.s;
+  const at = (x: string) => q.indexOf(x);
+  assert.ok(at('verifyQuo({ rawBody: raw') > 0 && at('verifyQuo({ rawBody: raw') < at('parseQuo(raw'), 'verify comes first');
+  assert.match(q, /if \(!v\.ok\) return \{ status: 401/);
 });
 
 test('the shared line never guesses a business: no brand on calls in the hub code', () => {
