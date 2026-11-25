@@ -4,6 +4,22 @@ Each time CarmaCars ships, the fixes that belong to the shared platform are port
 
 **Ported through CarmaCars `carmacars/carmacars` origin/r50-int `f363f2ab` and origin/r51-booking `a3aa34c9` (2026-11-24): release 50 (hotfix 3650, 3700 to 3820) and release 51 booking (3900). Not yet: origin/r51-guide (`eb44daf1`, Guide me, 3950).** Before this: `ac859ff3` (hotfix 3420, 3430, release 49), then release 48 (`docs/changes/*r48*`, `docs/almash-port/progress.md`).
 
+## 2026-11-25 port, round 4 (calendar invites, in-site calls, townhall slides, step pipeline, check-ins, academy visuals)
+
+**Round 4 ported CarmaCars origin/r50-int `adb3c5c2` (4000 to 4002, 4200 and 4201 visuals, 4510 to 4513, 4600, 4620, 5000, 5010, 5011), 2026-11-25.** Kit 0.1.8 (the master copy): `calendar/`, `calls/`, `learn` visuals and the joke rule, `sql/checkins.sql.tmpl`, `sql/steps.sql.tmpl`, with unit and SQL tests.
+
+| Item | Here |
+|---|---|
+| Academy: a See it visual in every section (4201) | kit done: `learn/visuals.tsx`, `learn/icons.ts`, the check (two pictures at least, alt text, known icons, webp under /academy of 150 KB or less). The hub has no academy; the site's academy is not on this round's list. |
+| Academy jokes: one per question where it fits (owner rule 2026-11-24) | kit done: `joke` is optional, never the answer, never shared between questions, under 90 characters. |
+| Calendar invites by email (5000) | done in the hub (0017): the weekly staff meeting series to every team member (invite, updates, a skipped week struck out, CANCEL when someone leaves) and interview invites with the candidate's own link (moves, cancels); `.ics` from kit `calendar`, attached by the outbox sender; Add to calendar on `/meeting`. |
+| In-site calls (5010, 5011) | done in the hub behind the kit provider seam, off until the shared LiveKit is configured: `/meeting/live`, `/hiring/interview/<id>`, the candidate's `/meet/i/<link>`, attendance by itself, Admin live list, outside link fallback. `infra/livekit/` holds the shared server template (one key pair per build). |
+| Townhall deck slides (4600, 4620) | done: no business had a townhall, so the hub runs one weekly staff meeting for all Almash staff (Abbas's wish), with visitors trend, top incident (or an Admin's pick), disputes, birthdays, a line per team member, bugs fixed with reporter shout-outs, tech updates. |
+| Owner/supplier step pipeline (4510 to 4513) | kit done (`sql/steps.sql.tmpl`); n/a for the hub (no owners). |
+| Monthly check-in visits (4000 to 4002) | kit done (`sql/checkins.sql.tmpl`); n/a for the hub. |
+| Connector read tools | n/a. |
+| Checks | hub DB suite on a fresh database: all passed (19 files); hub unit tests 80 passed; hub `tsc` clean; hub `next build` passed locally once (then removed); kit unit tests 277 passed; kit SQL: the new suites pass. Left as found: kit SQL `10_bug_report` (one assertion) and `12_photo_render` (three) read RLS tables as the server role, which the plain test database does not let bypass RLS. |
+
 ## 2026-11-25 port, round 3 (investor portal, academy, sweeps)
 
 **Round 3 ported CarmaCars origin/r50-investor-docs `609d10db` (4300, 4301), origin/main `424b8e28` (300 ms), `243ac107` (disabled hints) and `a810549a` (4200: academy jokes), 2026-11-25.**

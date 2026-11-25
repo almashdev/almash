@@ -41,6 +41,9 @@
       ],
       "next/*": [
         "./node_modules/next/*"
+      ],
+      "livekit-client": [
+        "./node_modules/livekit-client"
       ]
     }
   },

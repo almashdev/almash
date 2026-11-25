@@ -163,3 +163,12 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 }
 @media (hover: none) { .h-aq__keys { display: none; } }
 @media (prefers-reduced-motion: reduce) { .h-aq__item { transition: none; } }
+
+/* 0017: the staff meeting's slides */
+.h-deck { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+.h-deck__slide { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
+.h-deck__slide h3 { margin: 0 0 var(--s2); font-size: 1rem; }
+.h-deck__slide ul { margin: var(--s2) 0 0; padding-left: 1.1rem; }
+.h-deck__points { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--s2) var(--s3); margin: 0; }
+.h-deck__points dd { margin: 0; font-weight: 600; }
+.call-guest { max-width: 64rem; margin: 0 auto; padding: var(--s4); }

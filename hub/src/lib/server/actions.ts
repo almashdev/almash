@@ -301,6 +301,33 @@ const H: Record<string, Handler> = {
     return ok();
   },
 
+  // the weekly staff meeting (0017): an Admin's schedule, skips and deck; anyone's own birthday
+  'meeting.save': async (s, raw) => {
+    const p = z.object({ on: z.boolean().optional(), dow: z.coerce.number().int().min(1).max(7).optional(), at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+      minutes: z.coerce.number().int().min(15).max(120).optional(), title: z.string().trim().min(3).max(80).optional(), calls: z.enum(['in_site', 'link']).optional(),
+      fallback_url: z.string().url().max(300).optional().or(z.literal('')) }).parse(raw);
+    await call('meeting_save', s.staff_id, json(p));
+    return ok(null, 'Saved. Everyone\'s calendar invite is updated.');
+  },
+  'meeting.skip': async (s, raw) => {
+    const p = z.object({ at: z.string().datetime({ offset: true }), reason: z.string().trim().min(3).max(200).optional().nullable() }).parse(raw);
+    await call('meeting_cancel', s.staff_id, p.at, p.reason ?? null);
+    return ok(null, p.reason ? 'Skipped. The invites now leave that day out.' : 'Back on the calendar.');
+  },
+  'meeting.deck': async (s, raw) => {
+    const p = z.discriminatedUnion('op', [
+      z.object({ op: z.literal('update'), title: text(120), summary: text(400), business: slug.optional().or(z.literal('')) }),
+      z.object({ op: z.literal('incident'), pick: z.string().max(120).optional().nullable(), note: z.string().max(300).optional().nullable() }),
+      z.object({ op: z.literal('rebuild') })]).parse(raw);
+    await call('meeting_deck_edit', s.staff_id, json(p));
+    return ok(null, 'The deck is rebuilt.');
+  },
+  'birthday.save': async (s, raw) => {
+    const p = z.object({ month: z.coerce.number().int().min(1).max(12).optional().nullable(), day: z.coerce.number().int().min(1).max(31).optional().nullable() }).parse(raw);
+    await call('staff_birthday_set', s.staff_id, p.month ?? null, p.day ?? null);
+    return ok(null, p.month ? 'Saved. The team sees the day on the meeting slide, never the year.' : 'Removed.');
+  },
+
   'audit.check': async (s) => {
     const good = await call<boolean>('portal_audit_check', s.staff_id);
     return good ? ok(true, 'The chain is intact.') : { ok: false, message: 'The chain is broken: a row was changed or removed. Treat this as urgent.' };
