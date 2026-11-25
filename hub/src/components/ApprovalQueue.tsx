@@ -15,7 +15,7 @@ export interface Approval {
 }
 const KIND: Record<string, string> = { social_post: 'Social post', content: 'Content', review: 'Review', review_reply: 'Review reply', quote: 'Quote', application: 'Application',
   hire: 'Hire', listing: 'Listing', change: 'Change request', claim: 'Claim', id_check: 'ID check', refund: 'Refund', payout: 'Payout', commission: 'Commission',
-  charge: 'Charge', expense: 'Expense', other: 'Other' };
+  charge: 'Charge', expense: 'Expense', reimbursement: 'Pay back staff', booking_request: 'Booking request', other: 'Other' };
 export const kindLabel = (k: string) => KIND[k] ?? k.replace(/_/g, ' ');
 const SWIPE = 80;
 // Kinds whose "approve" needs words of its own: a review is answered with a public reply, or hidden with a reason.
