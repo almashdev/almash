@@ -3,20 +3,23 @@ import { useState } from 'react';
 import { useAct } from './useAct';
 import { dayClockTo } from '../../../packages/kit/src/time/clock.ts';
 import { tagLabel } from '../../../packages/kit/src/comms/brand.ts';
-import { callState, callTimer, callerTitle, greetingFor, itemsView, notesView, recordTabs, scriptTabs, tagChoice } from '../../../packages/kit/src/comms/calls.ts';
+import { callState, callTimer, callerTitle, faqSearch, greetingFor, itemsView, notesView, recordTabs, scriptTabs, tagChoice } from '../../../packages/kit/src/comms/calls.ts';
 import type { PopupData } from '@/lib/phone/types';
 
 // the kit clock: the same words on the server and in every browser (no hydration mismatch, CarmaCars Release 46)
 const time = (iso: string | number) => dayClockTo(iso);
 
-/** The call pop-up's body (inventory 10b, kit comms): the caller as one person across the businesses, the greeting with the
- *  staff member's own name, each business's record (default: the match), script tabs, and notes tagged by business. */
+/** The call pop-up's body, the call helper (inventory 10b, kit comms; CarmaCars features/caller CallHelper): the caller as
+ *  one person across the businesses on the line, the greeting with the staff member's own name (no business name, no
+ *  recording notice), each business's record (default: the match), the last calls and texts with what was said (0018),
+ *  script tabs with a quick-answer search, and the notes box (saved to the caller's record, tagged by business). */
 export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onChanged: () => void; onClose?: () => void }) {
   const { call: c, brands, scripts } = data;
   const { pending, msg, run } = useAct();
   const [chosen, setChosen] = useState<string | null>(null);
   const [tab, setTab] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [q, setQ] = useState('');
   const tag = tagChoice(c, brands);
   const [noteTag, setNoteTag] = useState<string | null>(tag.suggested);
   const records = recordTabs(c, brands, chosen);
@@ -34,6 +37,7 @@ export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onCha
         {onClose && <button className="btn btn--ghost btn--sm" type="button" onClick={onClose}>Close</button>}
       </div>
       <p className="h-call__script"><b>Say:</b> {greetingFor(c, data.staff)}</p>
+      {data.filed.length > 0 && <p className="small muted">Filed by staff under {data.filed.map((b) => tagLabel(brands, b)).join(', ')}.</p>}
       {c.match.mode === 'none' ? <p className="small muted">New caller: no business knows this number yet. Tag the note, lead or job with one tap.</p> : (
         <div>
           {records.length > 1 && (
@@ -54,7 +58,27 @@ export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onCha
         <div className="h-call__script">
           <div className="h-call__brands" role="tablist" aria-label="Scripts">{tabs.map((t) => <button key={t.id} type="button" role="tab" className="btn btn--sm" aria-pressed={t.active} aria-selected={t.active} onClick={() => setTab(t.id)}>{t.label}</button>)}</div>
           {shownTab?.scripts.situations.map((s) => <details key={s.code}><summary>{s.title}</summary><ul>{s.steps.map((x, i) => <li key={i}>{x}</li>)}</ul></details>)}
+          {shownTab && shownTab.scripts.faq.length > 0 && (() => {
+            const found = faqSearch(shownTab.scripts.faq, q);
+            return (
+              <div>
+                <label className="label" htmlFor="call-faq">Search the quick answers</label>
+                <input id="call-faq" type="search" className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="For example: price, hours, cancel" autoComplete="off" />
+                <p className="vh" role="status">{q.trim().length > 1 ? `${found.length} quick answers` : ''}</p>
+                {q.trim().length > 1 && (found.length
+                  ? <ul className="h-list small">{found.map((f) => <li key={f.code}><span><b>{f.q}</b><br />{f.a}</span></li>)}</ul>
+                  : <p className="small muted">No quick answer for that. Try another word, or ask an Admin.</p>)}
+              </div>);
+          })()}
         </div>
+      )}
+      {data.recent.length > 0 && (
+        <details open={c.live}>
+          <summary className="small"><b>Last calls and texts</b></summary>
+          <ul className="h-list small">{data.recent.map((r) => (
+            <li key={r.id}><span>{r.channel === 'text' ? (r.direction === 'in' ? 'Them: ' : 'Us: ') : `Call ${r.direction === 'in' ? 'in' : 'out'}, ${r.status}. `}
+              {r.body ?? r.summary.join(' ') ?? ''}{r.voicemail_text ? ` Voicemail: ${r.voicemail_text}` : ''}</span><span className="muted">{time(r.at)}</span></li>))}</ul>
+        </details>
       )}
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!note.trim()) return; run('call.note', { thread: c.thread_id, event: c.id, business: noteTag, text: note.trim() }, () => { setNote(''); onChanged(); }); }}>
         <label className="label" htmlFor="call-note">Note</label>

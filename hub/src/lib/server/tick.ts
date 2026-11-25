@@ -4,11 +4,13 @@ import { callBusiness } from './bizclient.ts';
 import { rotateSigningKeys } from './keys.ts';
 import { env } from './env.ts';
 import { digests, sendOutbox, sendPush } from './notify.ts';
+import { quoMinute } from './quo.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
 //   every minute      housekeeping, the missing-backup watch, the signing-key rotation check, the one digest per person,
-//                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts
+//                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
+//                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
   get: async (b, p) => {
@@ -52,7 +54,8 @@ async function minuteTick(s: State) {
     await digests();
     await sendOutbox();
     await sendPush();
-  } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); } finally { s.minute = false; }
+  } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); }
+  try { await quoMinute(); } catch (e) { console.error('[hub] Quo minute failed', (e as Error).message); } finally { s.minute = false; }
 }
 
 export function startTicks(): void {

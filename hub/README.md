@@ -7,7 +7,7 @@ section 6 (with 0, 4, 7 and 10).
 
 | Path | What |
 |---|---|
-| `db/migrations/0001` to `0009` | Schema `hub` (tables) and `app` (functions). RLS on, no policies; `hub_app` has no table privileges and calls an asserted allow-list of `app.*` functions. 0001 foundation, audit chain, rate limits, keys · 0002 staff, memberships, hiring · 0003 sessions, TOTP, SSO codes · 0004 customer directory · 0005 portal copies and sync · 0006 jobs, settings, owner pages · 0007 the shared phone line: one thread per number, matches from each business's records, business as a tag on notes · 0008 careers roles, the open-roles feed and public applications · 0009 texts from the businesses through the shared line |
+| `db/migrations/0001` to `0009` | Schema `hub` (tables) and `app` (functions). RLS on, no policies; `hub_app` has no table privileges and calls an asserted allow-list of `app.*` functions. 0001 foundation, audit chain, rate limits, keys · 0002 staff, memberships, hiring · 0003 sessions, TOTP, SSO codes · 0004 customer directory · 0005 portal copies and sync · 0006 jobs, settings, owner pages · 0007 the shared phone line: one thread per number, matches from each business's records, business as a tag on notes · 0008 careers roles, the open-roles feed and public applications · 0009 texts from the businesses through the shared line · 0018 Quo in full: every call and text with what was said, recordings, transcripts, summaries and voicemails; routing by the directory; staff filing and replies; Quo contacts; TokenRocket off the line |
 | `db/tests/*.sql` | SQL tests (`test.suite/eq/ok/throws`), run by `scripts/test-db.sh` against a throwaway Postgres |
 | `src/lib/sso` | EdDSA assertions (6.4), `verifyAssertion()` for business apps (6.5), business-side session rules (grace, step-up) |
 | `src/lib/internal/sign.ts` | HMAC request signing for `/internal/v1` in both directions (7.1) |
@@ -43,7 +43,9 @@ npm run test:db                   # scripts/test-db.sh: migrations as hub_owner 
 | `HUB_COOKIE_SECRET`, `HUB_IP_SALT` | 32 random bytes each |
 | `HUB_ISSUER` | `https://hub.almash.ca` (default) |
 | `HUB_JOBS_SECRET` | signing secret of the server's backup jobs (key id `hub-jobs`) |
-| `QUO_WEBHOOK_SECRET` | the Quo webhook secret (base64); without it the webhook refuses everything |
+| `QUO_API_KEY` | the Quo workspace API key (texts, the webhook registration, contacts). Set it and the hub registers its webhook within 10 minutes (or the owner presses Connect Quo on Phone) and keeps the signing key sealed in the database |
+| `QUO_WEBHOOK_SECRET` | optional: a webhook signing secret made in the Quo app (space separated for a rotation). Not needed when the hub registered the webhook itself |
+| `HUB_QUO_FAKE=1` | local and test runs only (refused in production): texts are not sent to Quo, and the Quo minute job is off |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `TWILIO_AUTH_TOKEN` | calls in the browser on the shared line (0011); every Twilio webhook is checked with the Auth Token, so without it calls stay off |
 | `TWILIO_CALLER_ID`, `TWILIO_TWIML_APP_SID` | optional: the caller ID when it is not the line set on Phone; the TwiML App (the hub makes "Almash shared line browser calls" itself when unset) |
 | `HUB_PUSH_OFF=1` | test flag: no pushes to businesses (6.6 Done when) |
