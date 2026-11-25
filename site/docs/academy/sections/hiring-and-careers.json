@@ -28,80 +28,147 @@
           "caption": "Only the owner presses Hire. That makes the staff account with the role and sends it to the business."
         }
       ]
+    },
+    {
+      "title": "See it",
+      "scenes": [
+        {
+          "caption": "A role, from open to filled.",
+          "visual": {
+            "kind": "flow",
+            "heading": "A role",
+            "alt": "Four steps: Add a role in hub Hiring, it shows on careers in five minutes, candidates move through the stages, press Filled",
+            "steps": [
+              {
+                "icon": "pen",
+                "label": "Add a role"
+              },
+              {
+                "icon": "globe",
+                "label": "On careers in five minutes"
+              },
+              {
+                "icon": "users",
+                "label": "Candidates move through"
+              },
+              {
+                "icon": "check",
+                "label": "Filled"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "Candidates.",
+          "visual": {
+            "kind": "dodont",
+            "heading": "Hiring",
+            "alt": "Do write a note at each step; do not press Hire unless you are the owner",
+            "pairs": [
+              {
+                "do": "Write a note at each step",
+                "dont": "Move a candidate with no note"
+              },
+              {
+                "do": "Leave Hire to the owner",
+                "dont": "Press Hire yourself"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "Candidate stages.",
+          "visual": {
+            "kind": "icons",
+            "heading": "Stages",
+            "alt": "Applied, screen, interview, offer",
+            "items": [
+              {
+                "icon": "doc",
+                "text": "Applied"
+              },
+              {
+                "icon": "search",
+                "text": "Screen"
+              },
+              {
+                "icon": "chat",
+                "text": "Interview"
+              },
+              {
+                "icon": "star",
+                "text": "Offer"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "questions": [
     {
       "prompt": "Where do you open a new role?",
       "options": [
-        "Bake a cake and see what happens",
         "Hub Hiring, Add a role",
         "Site Settings",
         "Enquiries"
       ],
-      "answer": 1,
-      "explain": "Roles live in the hub; the site follows within five minutes.",
-      "joke": 0
+      "answer": 0,
+      "explain": "Roles live in the hub; the site follows within five minutes."
     },
     {
       "prompt": "How long until a new role shows on almash.ca/careers?",
       "options": [
         "The next day",
         "Within five minutes",
-        "Hum loudly until someone else does it",
-        "After a deploy"
+        "After a deploy",
+        "As soon as the office cat approves it"
       ],
       "answer": 1,
       "explain": "The site reads the hub feed every few minutes.",
-      "joke": 2
+      "joke": 3
     },
     {
       "prompt": "A role is filled. What do you press?",
       "options": [
-        "Check under the couch cushions",
         "Decline",
         "Reopen",
         "Filled"
       ],
-      "answer": 3,
-      "explain": "Filled takes it off both careers pages.",
-      "joke": 0
+      "answer": 2,
+      "explain": "Filled takes it off both careers pages."
     },
     {
       "prompt": "Who presses Hire?",
       "options": [
         "The owner",
         "Any staff member",
-        "Ask the vending machine",
         "The candidate"
       ],
       "answer": 0,
-      "explain": "Hire makes a staff account, so only the owner does it.",
-      "joke": 2
+      "explain": "Hire makes a staff account, so only the owner does it."
     },
     {
       "prompt": "A careers page says For people only. Where do you look for the reason?",
       "options": [
         "Emails",
+        "In the secret drawer under \"Why\"",
         "Why not, on the site Careers page",
-        "Wish on a birthday candle",
         "Visitors"
       ],
-      "answer": 1,
+      "answer": 2,
       "explain": "The gate names what the role lacks.",
-      "joke": 2
+      "joke": 1
     },
     {
       "prompt": "Where is pay shown on a role page?",
       "options": [
         "Always, from the repository",
         "Never",
-        "Only when it is typed into the role in hub Hiring",
-        "Send it by carrier pigeon"
+        "Only when it is typed into the role in hub Hiring"
       ],
       "answer": 2,
-      "explain": "Pay comes from the hub role, never from the repository.",
-      "joke": 3
+      "explain": "Pay comes from the hub role, never from the repository."
     }
   ]
 }

@@ -30,6 +30,77 @@
           "caption": "The investor deck comes from the repository. Every figure names its source; investor updates come from the release notes."
         }
       ]
+    },
+    {
+      "title": "See it",
+      "scenes": [
+        {
+          "caption": "A setting change on the site.",
+          "visual": {
+            "kind": "flow",
+            "heading": "Changing a setting",
+            "alt": "Three steps: find the line, change the value, press Save on its line",
+            "steps": [
+              {
+                "icon": "cog",
+                "label": "Find the line"
+              },
+              {
+                "icon": "pen",
+                "label": "Change the value"
+              },
+              {
+                "icon": "check",
+                "label": "Save on its line"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "The investor deck.",
+          "visual": {
+            "kind": "dodont",
+            "heading": "Figures",
+            "alt": "Do mark a number to confirm when its source is unknown; do not put an unsourced number on a slide",
+            "pairs": [
+              {
+                "do": "Mark the value to confirm",
+                "dont": "Put a guess on a slide"
+              },
+              {
+                "do": "Let updates come from the release notes",
+                "dont": "Write updates by hand"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "Academy setup.",
+          "visual": {
+            "kind": "icons",
+            "heading": "The academy",
+            "alt": "Pass mark 80% by default, the gate, Admins never gated, your edits kept",
+            "items": [
+              {
+                "icon": "star",
+                "text": "Pass mark: 80%"
+              },
+              {
+                "icon": "lock",
+                "text": "The gate: academy and guide"
+              },
+              {
+                "icon": "user",
+                "text": "Admins never gated"
+              },
+              {
+                "icon": "pen",
+                "text": "Edits kept"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "questions": [
@@ -37,7 +108,7 @@
       "prompt": "Where do you change the contact phone shown on the site?",
       "options": [
         "Health",
-        "Leave it to the office ghost",
+        "On a sticky note on the office plant",
         "Emails",
         "Settings"
       ],
@@ -50,60 +121,50 @@
       "options": [
         "80%",
         "50%",
-        "100%",
-        "Read the manual for a toaster"
+        "100%"
       ],
       "answer": 0,
-      "explain": "The pass mark is 80% unless an Admin changes it (50% to 100%).",
-      "joke": 3
+      "explain": "The pass mark is 80% unless an Admin changes it (50% to 100%)."
     },
     {
       "prompt": "The gate is on. Which pages can a new staff member open before passing?",
       "options": [
-        "Let the office cat decide",
         "Every page",
         "The academy and the guide",
         "Only Today"
       ],
-      "answer": 2,
-      "explain": "The gate keeps the rest of the portal closed until the path is passed.",
-      "joke": 0
+      "answer": 1,
+      "explain": "The gate keeps the rest of the portal closed until the path is passed."
     },
     {
       "prompt": "You edit a quiz question in Academy setup. What happens on the next content update?",
       "options": [
-        "Write a sad poem about it",
         "Your edit is lost",
         "The section is deleted",
         "Your edit is kept and the section shows Edited here"
       ],
-      "answer": 3,
-      "explain": "Edited sections are kept; copy the change into the repository to make it permanent.",
-      "joke": 0
+      "answer": 2,
+      "explain": "Edited sections are kept; copy the change into the repository to make it permanent."
     },
     {
       "prompt": "A slide needs a number with no known source. What goes on the slide?",
       "options": [
-        "Wait for a sign from the stars",
         "No number, or the value marked to confirm",
         "A good estimate",
         "The number from memory"
       ],
-      "answer": 1,
-      "explain": "Every figure must name its source; never invent traction or financials.",
-      "joke": 0
+      "answer": 0,
+      "explain": "Every figure must name its source; never invent traction or financials."
     },
     {
       "prompt": "Where do investor updates come from?",
       "options": [
         "Staff notes",
         "The release notes",
-        "The enquiry list",
-        "Send it by carrier pigeon"
+        "The enquiry list"
       ],
       "answer": 1,
-      "explain": "Each release note adds one update, newest first.",
-      "joke": 3
+      "explain": "Each release note adds one update, newest first."
     }
   ]
 }
