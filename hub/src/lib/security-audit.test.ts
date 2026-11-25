@@ -45,6 +45,6 @@ test('a brand read-only key is opened for its own card only and used for one GET
 test('every hub internal route checks the signature before it reads the body', () => {
   for (const f of SRC.filter((x) => x.startsWith('src/app/internal/v1/'))) {
     const s = read(f);
-    assert.match(s, /const r = await signedJson\(req\);\n\s+if \(!r\.ok\) return r\.res;/, f);
+    assert.match(s, /const r = await signed(Json|Get)\(req\);\n\s+if \(!r\.ok\) return r\.res;/, f);
   }
 });

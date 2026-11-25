@@ -3,38 +3,42 @@ import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
 import { CallView } from '@/components/CallView';
+import { PhoneThread, type ThreadDetail } from '@/components/PhoneThread';
 import { CallButton } from '@/components/PortalPhone';
 import { Badge, Card, Filters, PageHead, Table, when, type Col } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Phone' };
 type Thread = { id: string; number: string; name: string | null; last_at: string; businesses: string[]; marketing_opt_out: boolean; waiting: number; notes: number;
-  last: { id: string; channel: string; direction: string; status: string; at: string; text_length: number | null } | null };
-type Detail = { id: string; number: string; name: string | null; marketing_opt_out: boolean;
-  events: Array<{ id: string; channel: string; direction: string; status: string; at: string; text_length: number | null; handled_at: string | null }>;
-  notes: Array<{ id: number; business: string | null; at: string; text: string; author: string }> };
+  last: { id: string; channel: string; direction: string; status: string; at: string; text_length: number | null; body: string | null } | null };
 type Line = { id: string; e164: string; label: string };
+type QuoStatus = { webhook: boolean; webhook_at: string | null; scan_done: boolean; last_run_at: string | null; last_run: { ok?: boolean; error?: string | null; skipped?: string } | null;
+  contacts: number; waiting: number; failing: number } | null;
 
-// Phone (inventory 10b): one shared number, one thread per number, one list. The chips filter by the businesses that know
-// the caller (or a note tagged with them); "Not tagged" is a caller no business knows yet. Calls are never tagged.
+// Phone (inventory 10b, 0018): one shared number, one thread per number, one list. The chips filter by the businesses the
+// caller is filed under (their records hold the number, or staff filed them) or a note is tagged with; "Unassigned" is a
+// caller no business knows yet. A thread shows every call and text with what was said, and staff reply from it.
 export default async function Phone({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireStaff('/phone');
   const me = await call<Me>('portal_me', s.staff_id);
   const channel = ['call', 'text'].includes(sp.channel ?? '') ? sp.channel! : null;
-  const [rows, counts, lines] = await Promise.all([
+  const [rows, counts, lines, onLine, quo] = await Promise.all([
     call<Thread[]>('comms_inbox', s.staff_id, sp.business || null, channel, null),
     call<Record<string, number>>('comms_counts', s.staff_id),
-    call<Line[]>('comms_lines', s.staff_id)
+    call<Line[]>('comms_lines', s.staff_id),
+    call<string[]>('comms_line_businesses', s.staff_id),
+    me.is_owner ? call<QuoStatus>('quo_status', s.staff_id) : Promise.resolve(null)
   ]);
-  const name = new Map(me.businesses.map((b) => [b.slug, b.name]));
-  const thread = /^[0-9a-f-]{36}$/.test(sp.thread ?? '') ? await call<Detail | null>('comms_thread', s.staff_id, sp.thread!) : null;
+  const lineBiz = me.businesses.filter((b) => onLine.includes(b.slug));
+  const name = new Map(lineBiz.map((b) => [b.slug, b.name]));
+  const thread = /^[0-9a-f-]{36}$/.test(sp.thread ?? '') ? await call<ThreadDetail | null>('comms_thread', s.staff_id, sp.thread!) : null;
   const href = (o: Record<string, string>) => `/phone?${new URLSearchParams(Object.entries({ ...sp, ...o }).filter(([, v]) => v) as Array<[string, string]>)}`;
   const cols: Array<Col<Thread>> = [
     { key: 'last_at', label: 'Last', render: (t) => <Link href={href({ thread: t.id })}>{when(t.last_at)}</Link> },
     { key: 'name', label: 'Who', render: (t) => <>{t.name ?? <span className="mono">{t.number}</span>}{t.marketing_opt_out && <span className="h-chip">STOP</span>}</> },
-    { key: 'businesses', label: 'Known to', render: (t) => (t.businesses.length ? t.businesses.map((b) => name.get(b) ?? b).join(', ') : <span className="muted">Not tagged</span>) },
-    { key: 'last', label: 'What', render: (t) => (t.last ? `${t.last.channel} ${t.last.direction === 'in' ? 'in' : 'out'}, ${t.last.status}` : '') },
+    { key: 'businesses', label: 'Filed under', render: (t) => (t.businesses.length ? t.businesses.map((b) => name.get(b) ?? b).join(', ') : <span className="h-chip h-chip--amber">Unassigned</span>) },
+    { key: 'last', label: 'What', render: (t) => (t.last ? <>{t.last.channel} {t.last.direction === 'in' ? 'in' : 'out'}, {t.last.status}{t.last.body ? <span className="muted">: {t.last.body}</span> : ''}</> : '') },
     { key: 'waiting', label: 'Waiting', num: true, render: (t) => (t.waiting ? <Badge s="warn">{String(t.waiting)}</Badge> : '') },
     { key: 'notes', label: 'Notes', num: true }
   ];
@@ -43,20 +47,26 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
     <>
       <PageHead title="Phone" purpose={lines.length ? `${lines.map((l) => `${l.label} ${l.e164}`).join(', ')}: one number for every business. Calls ring everyone; greet with your own name.` : 'No phone line is set up yet.'} />
       <Filters base="/phone" name="business" value={sp.business ?? ''} sp={sp} options={[['', `All${counts.all ? ` (${counts.all} waiting)` : ''}`],
-        ...me.businesses.map((b) => [b.slug, `${b.name}${counts[b.slug] ? ` (${counts[b.slug]})` : ''}`] as [string, string]), ['none', 'Not tagged']]} />
+        ...lineBiz.map((b) => [b.slug, `${b.name}${counts[b.slug] ? ` (${counts[b.slug]})` : ''}`] as [string, string]), ['none', 'Unassigned']]} />
       <Filters base="/phone" name="channel" value={sp.channel ?? ''} sp={sp} options={[['', 'Calls and texts'], ['call', 'Calls'], ['text', 'Texts']]} />
       {thread && (
         <Card title={thread.name ?? thread.number} aside={<><CallButton number={thread.number} name={thread.name} /> <Link className="btn btn--ghost btn--sm" href={href({ thread: '' })}>Close</Link></>}>
           {lastCall ? <CallView id={lastCall.id} /> : (
             <Act action="call.note" payload={{ thread: thread.id }} label="Add a note" fields={[{ name: 'text', label: 'Note', type: 'textarea', required: true },
-              { name: 'business', label: 'Tag (optional)', type: 'select', options: me.businesses.map((b) => [b.slug, b.name]) }]} done="Saved." />
+              { name: 'business', label: 'Tag (optional)', type: 'select', options: lineBiz.map((b) => [b.slug, b.name]) }]} done="Saved." />
           )}
-          <ul className="h-list small">{thread.events.map((e) => <li key={e.id}><span>{e.channel} {e.direction === 'in' ? 'in' : 'out'}, {e.status}{e.text_length ? `, ${e.text_length} characters` : ''}</span><span className="muted">{when(e.at)}</span></li>)}</ul>
+          <PhoneThread t={thread} businesses={lineBiz.map((b) => [b.slug, b.name])} signer={s.name.trim().split(/\s+/)[0] ?? s.name} />
         </Card>
       )}
       <Table cols={cols} rows={rows} sort={false} empty="No calls or texts." testId="phone" />
       {me.is_owner && (
         <Card title="The line">
+          <div className="row" style={{ marginBottom: 'var(--s3)' }}>
+            <span className="small">{quo?.webhook ? `Quo connected${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}.` : 'Quo is not connected yet: it connects by itself within 10 minutes of QUO_API_KEY being set, or press Connect.'}
+              {quo && ` Quo contacts: ${quo.contacts} saved, ${quo.waiting} waiting${quo.failing ? `, ${quo.failing} failing` : ''}.`}
+              {quo?.last_run?.error ? ` Last run: ${quo.last_run.error}` : ''}</span>
+            <Act action="quo.connect" label={quo?.webhook ? 'Connect Quo again' : 'Connect Quo'} done="Done." />
+          </div>
           <Act action="line.save" label={lines.length ? 'Change the line' : 'Set up the line'} fields={[
             { name: 'id', label: 'Line id', value: lines[0]?.id ?? 'main', required: true },
             { name: 'e164', label: 'Number (+1...)', type: 'tel', value: lines[0]?.e164 ?? '', required: true },
@@ -64,10 +74,10 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
           ]} done="Saved." />
         </Card>
       )}
-      {me.businesses.some((b) => b.is_admin) && (
+      {lineBiz.some((b) => b.is_admin) && (
         <Card title="Scripts per business">
           <p className="small muted">Shown as tabs in the call pop-up, opening on the business that knows the caller.</p>
-          <div className="row">{me.businesses.filter((b) => b.is_admin).map((b) => (
+          <div className="row">{lineBiz.filter((b) => b.is_admin).map((b) => (
             <Act key={b.slug} action="script.save" payload={{ business: b.slug }} label={`${b.name} scripts`} fields={[
               { name: 'situations', label: 'One situation per line: "Title: step; step"', type: 'textarea' },
               { name: 'faq', label: 'One question per line: "Question | Answer"', type: 'textarea' }

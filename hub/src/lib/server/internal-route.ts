@@ -23,3 +23,11 @@ export async function signedJson(req: Request): Promise<{ ok: true; business: st
     return { ok: true, business: v.business, keyId: v.keyId, body };
   } catch { return { ok: false, res: problem(400, 'bad_json', 'The body is not a JSON object.') }; }
 }
+
+/** Verifies a signed GET (no body); returns the business of the key and the query, or a 401 response. */
+export async function signedGet(req: Request): Promise<{ ok: true; business: string; keyId: string; query: URLSearchParams } | { ok: false; res: NextResponse }> {
+  const url = new URL(req.url);
+  const v = await verifyRequest({ get: (n) => req.headers.get(n), method: 'GET', pathAndQuery: url.pathname + url.search, body: '', direction: 'biz_to_hub', lookup: serviceKey });
+  if (!v.ok) return { ok: false, res: problem(401, v.code, 'The request is not signed by a known key.') };
+  return { ok: true, business: v.business, keyId: v.keyId, query: url.searchParams };
+}
