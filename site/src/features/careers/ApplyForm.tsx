@@ -34,7 +34,7 @@ export function ApplyForm({ role, roleTitle, countries, from, siteKey, nonce }: 
           <ul>{state.problems.map((p) => <li key={p}>{p}</li>)}</ul>
         </div>
       ) : null}
-      <div><button className="btn-a btn-a--solid" type="submit" disabled={pending}>{pending ? 'Sending' : 'Send application'}</button></div>
+      <div><button className="btn-a btn-a--solid" type="submit" disabled={pending} title={pending ? 'One moment: this is still working.' : undefined}>{pending ? 'Sending' : 'Send application'}</button></div>
     </form>
   );
 }

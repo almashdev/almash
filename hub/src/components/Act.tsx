@@ -104,7 +104,7 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
   if (inline) return <div className="h-inline">{form}{res?.ok && !shown ? <p className="small" role="status">{done}</p> : null}{show}</div>;
   return (
     <>
-      <button className={cls} type="button" disabled={pending} data-testid={testId} data-guide={guide} aria-haspopup={needsDialog ? 'dialog' : undefined}
+      <button className={cls} type="button" disabled={pending} title={pending ? 'One moment: this is still working.' : undefined} data-testid={testId} data-guide={guide} aria-haspopup={needsDialog ? 'dialog' : undefined}
         onClick={() => { setRes(null); if (needsDialog) dlg.current?.showModal(); else run(); }}>{pending ? 'Working' : label}</button>
       {!needsDialog && res && !res.ok && <span className="h-err" role="alert">{res.message}</span>}
       {!needsDialog && res?.ok && !shown && <span className="vh" role="status">{done}</span>}

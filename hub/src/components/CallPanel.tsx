@@ -62,7 +62,7 @@ export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onCha
         <div className="h-call__brands" role="group" aria-label="Tag the note">
           {tag.options.map((o) => <button key={o.id ?? 'none'} type="button" className="btn btn--sm" aria-pressed={noteTag === o.id} onClick={() => setNoteTag(o.id)}>{o.label}</button>)}
         </div>
-        <button className="btn btn--primary btn--sm" type="submit" disabled={pending || !note.trim()}>Save note</button>
+        <button className="btn btn--primary btn--sm" type="submit" disabled={pending || !note.trim()} title={pending ? 'One moment: this is still working.' : !note.trim() ? 'Write a note first.' : undefined}>Save note</button>
       </form>
       {msg && <p className="alert" role="alert">{msg}</p>}
       {c.notes.length > 0 && (
