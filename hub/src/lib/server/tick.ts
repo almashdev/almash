@@ -8,7 +8,7 @@ import { digests, sendOutbox, sendPush } from './notify.ts';
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
 //   every minute      housekeeping, the missing-backup watch, the signing-key rotation check, the one digest per person,
-//                     the staff email outbox and the phone alerts
+//                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
   get: async (b, p) => {
@@ -47,6 +47,7 @@ async function minuteTick(s: State) {
     await call('voice_clean');
     await call('jobs_watch');
     await call('onboarding_nudges');
+    await call('meeting_sweep');
     await rotateSigningKeys();
     await digests();
     await sendOutbox();

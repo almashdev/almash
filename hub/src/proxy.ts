@@ -19,9 +19,13 @@ export function proxy(req: NextRequest) {
   // API keep the closed policy.
   const p = req.nextUrl.pathname;
   const voice = !(p.startsWith('/sign-in') || p.startsWith('/sso') || p.startsWith('/api/') || p.startsWith('/internal/') || p.startsWith('/no-access'));
+  // 0017: the in-site call pages (the staff meeting, interviews, a candidate's link) reach the shared Almash LiveKit (its
+  // wss address only when configured) and may open the camera and share the screen; every other page keeps them closed.
+  const callPage = p.startsWith('/meeting/live') || p.startsWith('/hiring/interview/') || p.startsWith('/meet/i/');
+  const lk = callPage && /^wss:\/\/[a-z0-9.-]+(:\d+)?$/i.test(process.env.LIVEKIT_URL ?? '') ? ` ${process.env.LIVEKIT_URL} ${process.env.LIVEKIT_URL!.replace(/^wss:/, 'https:')}` : '';
   const csp = [
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`, `style-src 'self' 'unsafe-inline'`,
-    "img-src 'self' data:", "font-src 'self'", `connect-src 'self'${voice ? ' wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com' : ''}`,
+    "img-src 'self' data:", "font-src 'self'", `connect-src 'self'${voice ? ' wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com' : ''}${lk}`,
     `media-src 'self'${voice ? ' https://sdk.twilio.com' : ''}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
   ].join('; ');
   const h = new Headers(req.headers);
@@ -32,7 +36,7 @@ export function proxy(req: NextRequest) {
   res.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
   res.headers.set('x-content-type-options', 'nosniff');
   res.headers.set('referrer-policy', 'same-origin');
-  res.headers.set('permissions-policy', `camera=(), microphone=${voice ? '(self)' : '()'}, geolocation=()`);
+  res.headers.set('permissions-policy', `camera=${callPage ? '(self)' : '()'}, microphone=${voice ? '(self)' : '()'}, display-capture=${callPage ? '(self)' : '()'}, geolocation=()`);
   return res;
 }
 
