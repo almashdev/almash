@@ -44,61 +44,73 @@
       "prompt": "How soon should an enquiry get a reply?",
       "options": [
         "Within one business day",
+        "Ask a fortune cookie",
         "Within a week",
         "Only when it is urgent"
       ],
       "answer": 0,
-      "explain": "The contact page promises a reply within one business day."
+      "explain": "The contact page promises a reply within one business day.",
+      "joke": 1
     },
     {
       "prompt": "What is the first thing to do when you open a new enquiry you will answer?",
       "options": [
         "Mark it Won",
         "Assign it to yourself",
+        "Write it on a sticky note, then lose the sticky note",
         "Delete it"
       ],
       "answer": 1,
-      "explain": "Assigning stops two people answering the same person."
+      "explain": "Assigning stops two people answering the same person.",
+      "joke": 2
     },
     {
       "prompt": "Which status closes the reply to-do?",
       "options": [
         "Only Won",
         "Only Spam",
-        "Any status other than new"
+        "Any status other than new",
+        "Whisper it to a houseplant"
       ],
       "answer": 2,
-      "explain": "Moving off new means someone has acted on it."
+      "explain": "Moving off new means someone has acted on it.",
+      "joke": 3
     },
     {
       "prompt": "You replied by email and wait for an answer. Which status fits?",
       "options": [
+        "Write a sad poem about it",
         "Contacted",
         "Qualified",
         "Lost"
       ],
-      "answer": 0,
-      "explain": "Contacted means you replied and wait for them."
+      "answer": 1,
+      "explain": "Contacted means you replied and wait for them.",
+      "joke": 0
     },
     {
       "prompt": "A message is clearly not a real request. What do you do?",
       "options": [
+        "Ask the vending machine",
         "Reply to it",
         "Mark it Spam",
         "Leave it as new"
       ],
-      "answer": 1,
-      "explain": "Spam keeps the lists clean and closes the to-do."
+      "answer": 2,
+      "explain": "Spam keeps the lists clean and closes the to-do.",
+      "joke": 0
     },
     {
       "prompt": "The enquiry is about one of the companies. What do you do?",
       "options": [
         "Ignore it",
         "Forward it to your personal email",
-        "Assign it to the person who looks after that company, with a note"
+        "Assign it to the person who looks after that company, with a note",
+        "Check under the couch cushions"
       ],
       "answer": 2,
-      "explain": "The right person answers, and the note says what you already did."
+      "explain": "The right person answers, and the note says what you already did.",
+      "joke": 3
     }
   ]
 }
