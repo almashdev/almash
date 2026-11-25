@@ -53,9 +53,9 @@ function Input({ f, value, set, err, idp }: { f: Field; value: string | boolean;
   );
 }
 
-export function Act({ action, payload = {}, fields = [], label, confirm, variant = 'ghost', title, done = 'Done.', testId, inline, submitLabel }: {
+export function Act({ action, payload = {}, fields = [], label, confirm, variant = 'ghost', title, done = 'Done.', testId, inline, submitLabel, guide }: {
   action: string; payload?: Record<string, unknown>; fields?: Field[]; label: string; confirm?: string; variant?: 'primary' | 'ghost' | 'danger';
-  title?: string; done?: string; testId?: string; inline?: boolean; submitLabel?: string;
+  title?: string; done?: string; testId?: string; inline?: boolean; submitLabel?: string; guide?: string;
 }) {
   const router = useRouter();
   const idp = useId().replace(/:/g, '');
@@ -90,7 +90,7 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
       {fields.map((f) => <Input key={f.name} f={f} idp={idp} value={vals[f.name] ?? ''} set={(v) => setVals((s) => ({ ...s, [f.name]: v }))} err={errs[f.name]} />)}
       {res && !res.ok && <p className="alert" role="alert">{res.message}</p>}
       <div className="row">
-        <button className={`btn btn--sm ${variant === 'danger' ? 'btn--danger' : 'btn--primary'}`} type="submit" disabled={pending} data-testid={testId ? `${testId}-submit` : undefined}>{pending ? 'Working' : submitLabel ?? label}</button>
+        <button className={`btn btn--sm ${variant === 'danger' ? 'btn--danger' : 'btn--primary'}`} type="submit" disabled={pending} title={pending ? 'Working on it' : undefined} data-testid={testId ? `${testId}-submit` : undefined} data-guide="act-submit">{pending ? 'Working' : submitLabel ?? label}</button>
         {needsDialog && <button className="btn btn--ghost btn--sm" type="button" onClick={() => dlg.current?.close()}>Cancel</button>}
       </div>
     </form>
@@ -104,7 +104,7 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
   if (inline) return <div className="h-inline">{form}{res?.ok && !shown ? <p className="small" role="status">{done}</p> : null}{show}</div>;
   return (
     <>
-      <button className={cls} type="button" disabled={pending} data-testid={testId} aria-haspopup={needsDialog ? 'dialog' : undefined}
+      <button className={cls} type="button" disabled={pending} data-testid={testId} data-guide={guide} aria-haspopup={needsDialog ? 'dialog' : undefined}
         onClick={() => { setRes(null); if (needsDialog) dlg.current?.showModal(); else run(); }}>{pending ? 'Working' : label}</button>
       {!needsDialog && res && !res.ok && <span className="h-err" role="alert">{res.message}</span>}
       {!needsDialog && res?.ok && !shown && <span className="vh" role="status">{done}</span>}

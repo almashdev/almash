@@ -5,12 +5,13 @@ import { redirect } from 'next/navigation';
 import { gateAllows } from '@kit/learn/index.ts';
 import { learn, LEARN } from '@/features/learn/server';
 import { requireStaff, tryDoor } from '@/server/session';
+import { StaffHelp } from '@/features/guide-me/StaffHelp';
 
 export const metadata = { title: 'Almash staff', robots: { index: false, follow: false } };
 
 // The staff portal of almash.ca. Sign-in is the hub's; this layout refuses anyone without a live session. Admin-only
 // pages are marked in the menu and refused by the database for everyone else.
-const NAV: Array<[string, string, boolean?]> = [['/staff', 'Today'], ['/staff/enquiries', 'Enquiries'], ['/staff/visitors', 'Visitors'], ['/staff/careers', 'Careers'], ['/staff/outbox', 'Emails'], ['/staff/health', 'Health'], ['/staff/guide', 'Guide'], ['/staff/academy', 'Academy'], ['/staff/settings', 'Settings', true], ['/staff/academy-setup', 'Academy setup', true], ['/staff/deck', 'Investor deck', true]];
+const NAV: Array<[string, string, boolean?]> = [['/staff', 'Today'], ['/staff/enquiries', 'Enquiries'], ['/staff/visitors', 'Visitors'], ['/staff/careers', 'Careers'], ['/staff/outbox', 'Emails'], ['/staff/health', 'Health'], ['/staff/guide', 'Guide'], ['/staff/academy', 'Academy'], ['/staff/bug-reports', 'Bug reports'], ['/staff/settings', 'Settings', true], ['/staff/academy-setup', 'Academy setup', true], ['/staff/deck', 'Investor deck', true]];
 export default async function StaffLayout({ children }: { children: ReactNode }) {
   const s = await requireStaff();
   const who = await tryDoor<{ name: string; role: string; owner: boolean }>(s, 'staff_read', 'whoami');
@@ -28,6 +29,7 @@ export default async function StaffLayout({ children }: { children: ReactNode })
           <nav className="portal-nav" aria-label="Staff">
             {NAV.filter(([, , adminOnly]) => !adminOnly || admin).map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
           </nav>
+          <StaffHelp admin={admin} />
           <span className="note" style={{ color: '#fff' }}>{me.name}</span>
           <form action="/sso/logout" method="post"><button className="btn-s btn-s--quiet" type="submit">Sign out</button></form>
         </div>

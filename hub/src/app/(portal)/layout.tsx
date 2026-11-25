@@ -6,11 +6,12 @@ import { signOutAction } from '@/app/sign-in/actions';
 import { Nav } from '@/components/Nav';
 import { CallPopup } from '@/components/CallPopup';
 import { PortalPhone } from '@/components/PortalPhone';
+import { HubHelp } from '@/components/HubHelp';
 
 export interface Me { is_owner: boolean; unseen_alerts: number; businesses: Array<{ slug: string; name: string; role: string; is_admin: boolean; money: boolean; public_url: string; status: string }> }
 
 // Every portal page: signed in with the second factor; the nav shows what this person may open; the incoming-call
-// pop-up and the browser phone (0011) sit on every page (the shared line, 0007).
+// pop-up and the browser phone (0011) sit on every page (the shared line, 0007); Guide me and Report a bug (0016) in the header.
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const s = await requireStaff();
   const [me, counts] = await Promise.all([call<Me>('portal_me', s.staff_id), call<Record<string, number>>('portal_badges', s.staff_id)]);
@@ -20,7 +21,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
     ['/today', 'Today'], ['/inbox', 'Inbox', 'approvals'], ['/todos', 'To-dos', 'mine'], ['/leads', 'Leads'], ['/visitors', 'Visitors'], ['/phone', 'Phone'], ['/orders', 'Orders'],
     ...(money ? [['/money', 'Earnings'] as [string, string]] : []), ['/people', 'Customers'], ['/activity', 'Activity'],
     ...(admin ? [['/admin', 'Business admin'], ['/hiring', 'Hiring']] as Array<[string, string]> : []),
-    ['/preferences', 'Notifications'], ['/welcome', 'Welcome'],
+    ['/preferences', 'Notifications'], ['/welcome', 'Welcome'], ['/bug-reports', 'Bug reports'],
     ...(me.is_owner ? [['/staff', 'Staff'], ['/businesses', 'Businesses'], ['/cards', 'Cards'], ['/audit', 'Audit']] as Array<[string, string]> : [])
   ];
   return (
@@ -29,6 +30,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
         <div className="h-top__in">
           <Link className="h-brand" href="/today">Almash</Link>
           <Nav items={items} counts={counts} />
+          <HubHelp admin={admin} />
           <Link className="h-bell" href="/alerts" aria-label={`Alerts, ${me.unseen_alerts} unseen`}>Alerts{me.unseen_alerts > 0 && <b>{me.unseen_alerts}</b>}</Link>
           <form action={signOutAction}><button className="btn btn--ghost btn--sm" type="submit" title={s.email}>Sign out</button></form>
         </div>

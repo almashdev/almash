@@ -1,0 +1,6 @@
+{ "id": "hub-close-todo", "title": "Close a To-do", "summary": "Finish a To-do from any business and close it with a note.", "who": ["admin", "staff"], "start": "/todos",
+  "steps": [
+    { "id": "open-todos", "text": "Open To-dos: every business's, the most urgent first.", "on": "/todos", "href": "/todos", "done": { "route": "/todos" }, "skipIfDone": true },
+    { "id": "close", "target": "todo-close", "text": "Do the work, then press Close on its row.", "on": "/todos", "done": { "clicked": "todo-close" } },
+    { "id": "confirm", "target": "act-submit", "text": "Add a short note if it helps the next person, then press Close.", "on": "/todos", "done": { "clicked": "act-submit" } }
+  ] }

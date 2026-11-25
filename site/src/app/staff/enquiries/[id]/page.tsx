@@ -37,13 +37,13 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         <h2>Move it along</h2>
         <form action={setStatus} className="inline-form">
           <input type="hidden" name="id" value={e.id} />
-          <label>Status <select name="status" defaultValue={e.status}>{STATUSES.map((st) => <option key={st} value={st}>{label(st)}</option>)}</select></label>
-          <button className="btn-s" type="submit">Save status</button>
+          <label data-guide="enquiry-status">Status <select name="status" defaultValue={e.status}>{STATUSES.map((st) => <option key={st} value={st}>{label(st)}</option>)}</select></label>
+          <button className="btn-s" type="submit" data-guide="enquiry-status-save">Save status</button>
         </form>
         <p className="note">Any status other than new closes the reply to-do.</p>
         <form action={assign} className="inline-form" style={{ marginTop: 'var(--s-4)' }}>
           <input type="hidden" name="id" value={e.id} />
-          <label>Owner <select name="to" defaultValue={e.owner_id ?? ''}><option value="">No one yet</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label data-guide="enquiry-owner">Owner <select name="to" defaultValue={e.owner_id ?? ''}><option value="">No one yet</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
           <button className="btn-s btn-s--quiet" type="submit">Assign</button>
         </form>
       </section>
@@ -51,8 +51,8 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
         <h2>Notes</h2>
         <form action={addNote}>
           <input type="hidden" name="id" value={e.id} />
-          <label>Add a note <textarea name="body" maxLength={2000} required /></label>
-          <p style={{ marginTop: 'var(--s-3)' }}><button className="btn-s" type="submit">Add note</button></p>
+          <label data-guide="enquiry-note">Add a note <textarea name="body" maxLength={2000} required /></label>
+          <p style={{ marginTop: 'var(--s-3)' }}><button className="btn-s" type="submit" data-guide="enquiry-note-add">Add note</button></p>
         </form>
         {e.notes.length ? <ul>{e.notes.map((n) => <li key={n.id}><span style={{ whiteSpace: 'pre-wrap' }}>{n.body}</span> <span className="note">{n.by}, {when(n.at)}</span></li>)}</ul> : <p className="note">No notes yet.</p>}
       </section>

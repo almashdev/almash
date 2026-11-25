@@ -1,0 +1,7 @@
+{ "id": "hub-approve", "title": "Decide an item in the Inbox", "summary": "Open an item that waits for you, read it, then approve or decline it.", "who": ["admin", "staff"], "start": "/inbox",
+  "steps": [
+    { "id": "open-inbox", "text": "Open the Inbox: everything that waits for your decision, from every business.", "on": "/inbox", "href": "/inbox", "done": { "route": "/inbox" }, "skipIfDone": true },
+    { "id": "open-item", "target": "approval-open", "text": "Press an item to read what it is and who asked.", "on": "/inbox", "done": { "clicked": "approval-open" } },
+    { "id": "read", "target": "approval-detail", "text": "Read the details. Money items are decided in the business's own portal.", "on": "/inbox", "read": true },
+    { "id": "decide", "target": "approval-approve", "text": "Press Approve, or Decline and say why. The business gets your answer at once.", "on": "/inbox", "done": { "any": [{ "clicked": "approval-approve" }, { "clicked": "approval-decline" }] } }
+  ] }

@@ -38,6 +38,12 @@
       ],
       "react/*": [
         "./node_modules/@types/react/*"
+      ],
+      "react-dom": [
+        "./node_modules/@types/react-dom"
+      ],
+      "next/*": [
+        "./node_modules/next/*"
       ]
     }
   },

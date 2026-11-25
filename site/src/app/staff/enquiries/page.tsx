@@ -27,7 +27,7 @@ export default async function Enquiries({ searchParams }: { searchParams: Promis
             {data.rows.map((r) => (
               <tr key={r.id}>
                 <td>{when(r.created_at)}</td>
-                <td><Link href={`/staff/enquiries/${r.id}`}>{r.name ?? 'No name given'}</Link></td>
+                <td><Link href={`/staff/enquiries/${r.id}`} data-guide="enquiry-open">{r.name ?? 'No name given'}</Link></td>
                 <td>{label(r.topic)}</td><td>{r.brand}</td>
                 <td><span className={`chip${r.status === 'new' ? ' chip--new' : ''}`}>{label(r.status)}</span></td>
                 <td>{r.owner_name ?? ''}</td>
