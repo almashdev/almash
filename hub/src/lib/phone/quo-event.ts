@@ -14,7 +14,12 @@ export function recordPayload(e: QuoEvent): Record<string, unknown> {
   };
 }
 
-/** The shared line's number a delivery belongs to: the one it names when that is a line, else the first line. */
+/** The shared line's number a delivery belongs to: the one it names; a number that is not ours is not ours to record
+ *  (null: acknowledged and ignored). Only a delivery that names no number falls back to the first line. */
 export function lineFor(e: Pick<QuoEvent, 'line_number'>, lines: readonly string[]): string | null {
-  return e.line_number && lines.includes(e.line_number) ? e.line_number : lines[0] ?? null;
+  if (e.line_number) return lines.includes(e.line_number) ? e.line_number : null;
+  return lines[0] ?? null;
 }
+
+/** A database refusal that a retry cannot fix (SQLSTATE class 22: bad data; 23514: a check): logged and acknowledged. */
+export const permanentDbError = (code: string | undefined): boolean => !!code && (code.startsWith('22') || code === '23514');
