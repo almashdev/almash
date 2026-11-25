@@ -27,8 +27,9 @@ select test.eq('one thread per number: a call and a text from the same number sh
   (select count(distinct thread_id) from hub.comms_event where ext_id in ('c1','t1')), 1::bigint);
 select test.eq('no business, menu or brand column on calls or threads',
   (select count(*) from information_schema.columns where table_schema = 'hub' and table_name in ('comms_event','phone_thread') and column_name ~ 'brand|business|menu'), 0::bigint);
-select test.eq('no message body is stored, only its length',
-  (select count(*) from information_schema.columns where table_schema = 'hub' and table_name = 'comms_event' and column_name ~ 'body|message|transcript'), 0::bigint);
+-- 0018 (owner brief 2026-11-25): the hub keeps what a text says and a call's transcript, so they show in the hub (20_quo_full.sql)
+select test.eq('a text''s body and a call''s transcript are kept (0018)',
+  (select count(*) from information_schema.columns where table_schema = 'hub' and table_name = 'comms_event' and column_name in ('body','transcript')), 2::bigint);
 select test.eq('the directory names the caller', (select p.display_name from hub.phone_thread t join hub.person p on p.id = t.person_id where t.e164 = '+14165559999'), 'Robin Caller');
 select app.comms_record('+16475550000', '{"ext_id":"t2","channel":"text","direction":"in","number":"+14165551111","status":"received","text_length":4,"keyword":"stop"}');
 select test.ok('STOP opts the number out of marketing (every business)', (select marketing_opt_out_at is not null from hub.phone_thread where e164 = '+14165551111'));

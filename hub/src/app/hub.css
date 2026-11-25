@@ -172,3 +172,7 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 .h-deck__points { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--s2) var(--s3); margin: 0; }
 .h-deck__points dd { margin: 0; font-weight: 600; }
 .call-guest { max-width: 64rem; margin: 0 auto; padding: var(--s4); }
+/* 0018: texts on a Phone thread */
+.h-msg__body { margin: var(--s1) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.h-msg--in > div { border-left: 3px solid var(--line); padding-left: var(--s2); }
+.h-msg--out > div { border-left: 3px solid var(--accent); padding-left: var(--s2); }
