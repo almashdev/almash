@@ -62,7 +62,8 @@
     "./calls/server": "./src/calls/token.ts",
     "./calls/room": "./src/calls/CallRoom.tsx",
     "./calls/calls.css": "./src/calls/calls.css",
-    "./learn/visuals": "./src/learn/visuals.tsx"
+    "./learn/visuals": "./src/learn/visuals.tsx",
+    "./steps": "./src/steps/index.ts"
   },
   "bin": {
     "almash-contract-test": "./bin/contract-test.mjs",
