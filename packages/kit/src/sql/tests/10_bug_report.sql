@@ -18,8 +18,10 @@ select test.eq('the reporter reads their own', jsonb_array_length(app.bug_report
 select test.eq('the hub inbox lists it', (select count(*)::int from app.bug_report_approvals()), 1);
 select test.throws('staff cannot triage', format($$select app.bug_report_update('00000000-0000-4000-8000-0000000000b2', jsonb_build_object('id', %L, 'status', 'fixed'))$$, :'br_id'), 'Only an Admin');
 select app.bug_report_decide('00000000-0000-4000-8000-0000000000b1', :'br_id', false, 'Works as designed');
+reset role;
 select test.eq('declined in the hub: won''t fix, with the reason', (select status || ' ' || admin_notes from app.bug_report limit 1), 'wont_fix Works as designed');
 select test.eq('and its To do is closed', (select count(*)::int from app.todo where source like 'bug:%' and done_at is null), 0);
+set role service_role;
 select test.eq('no longer in the hub inbox', (select count(*)::int from app.bug_report_approvals()), 0);
 reset role;
 set role anon;

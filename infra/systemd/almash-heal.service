@@ -1,0 +1,9 @@
+[Unit]
+Description=Almash: the heal agent (self-healing server fixes for every business)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/almash/bin/almash heal
+Nice=5

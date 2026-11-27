@@ -8,6 +8,7 @@ select test.eq('the first visit is due 30 days in', (select due_on - (now() at t
 set role service_role;
 select test.eq('the reminder goes once', (select count(*)::int from jsonb_array_elements(app.checkin_sweep()) x where x ->> 'kind' = 'reminder'), 1);
 select test.eq('and not twice', (select count(*)::int from jsonb_array_elements(app.checkin_sweep()) x where x ->> 'kind' = 'reminder'), 0);
+reset role;
 select id as v1 from app.checkin_visit where booking_id = '00000000-0000-4000-8000-00000000c001' and seq = 1 \gset
 set role service_role;
 select test.ok('free times are offered', cardinality(app.checkin_slots(:'v1'::uuid)) > 0);
