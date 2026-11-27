@@ -16,11 +16,14 @@ insert into app.notification_outbox (to_address, subject, html, body_text, categ
 select 'quietadmin@example.test', 'Dispute ' || g, 'x', 'x', 'staff', 'dispute_opened' from generate_series(1, 5) g;
 select test.eq('urgent ones go at once, 3 an hour', (select count(*)::int from app.notification_outbox where template = 'dispute_opened' and status = 'queued'), 3);
 select test.eq('past the cap they wait in the daily email', (select count(*)::int from app.admin_digest_line where template = 'dispute_opened'), 2);
+insert into app.notification_outbox (to_address, subject, html, body_text, category, template) values ('quietadmin@example.test', 'New review', 'x', 'x', 'staff', 'review_new');
+select test.eq('the same line again counts up', (select times from app.admin_digest_line where subject = 'New review'), 2);
 select array_agg(id)::text as line_ids from app.admin_digest_line \gset
 set role service_role;
 select test.eq('nothing is due before 07:00', (select count(*)::int from app.admin_digest_due((current_date + time '05:00') at time zone 'America/Toronto')), 0);
-select test.eq('the daily email has every line', (select jsonb_array_length(lines) from app.admin_digest_due((current_date + time '07:05') at time zone 'America/Toronto')), 3);
+select test.eq('the daily email has every line', (select jsonb_array_length(lines) from app.admin_digest_due((current_date + 1 + time '07:05') at time zone 'America/Toronto')), 3);
 select test.eq('marked sent', app.admin_digest_sent(:'q_admin', (:'line_ids')::bigint[]), 3);
+select test.eq('one email a day: nothing more is due', (select count(*)::int from app.admin_digest_due((current_date + 1 + time '09:00') at time zone 'America/Toronto')), 0);
 select test.eq('an Admin turns a kind off for themself', app.admin_email_rule_set(:'q_admin', '{"template": "review_new", "mode": "off"}') ->> 'mode', 'off');
 select test.throws('a locked kind cannot change', format($$select app.admin_email_rule_set(%L, '{"template": "signin_code", "mode": "off"}')$$, :'q_admin'), 'always goes');
 select test.throws('staff cannot set Admin rules', format($$select app.admin_email_rule_set(%L, '{"template": "review_new", "mode": "off"}')$$, :'q_sales'), 'Only an Admin');
