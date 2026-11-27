@@ -1,0 +1,168 @@
+# Owner requirements (Almash and all businesses): standing rules
+
+Every item below is a standing rule from the owner for the Almash businesses. It stays in force until the owner removes or changes it. Each item has an ID (REQ-###), a status (done, in progress, not started), the owner's own words, the date first asked, the rule, a Proof line and a "Done when" line. CarmaCars-only requirements live in the CarmaCars repo (docs/owner/requirements.md there); never copy Almash plans into CarmaCars material.
+
+How to use this file:
+- Read it before any work in this repo (CLAUDE.md).
+- Add any new owner instruction here BEFORE work on it starts. Update status and proof in the same commit as the work.
+- Every helper brief quotes the relevant items verbatim. Commit messages name the REQ ids.
+- Status "done" needs a Proof and a Test (a test file or node check; `Test: GAP` records a missing test).
+- Every CarmaCars upgrade and fix is ported to every Almash build (REQ-001).
+- Every feature ships with its emails and notifications for every portal type it touches, smooth buttons, no squished text, and the existing design kit look.
+
+`scripts/check-requirements.mjs` (run in CI) fails if this file is missing, an item lacks ID, Status or Done when, or a done item lacks Proof or Test. `node scripts/check-requirements.mjs --export` rewrites docs/owner/requirements.json (the weekly Admin call deck reads it).
+
+## 1. All businesses
+
+### REQ-001 Every CarmaCars upgrade is ported to every Almash build
+- Status: in progress
+- Proof: branch/PR: R48 port PRs: zillions #26, ajar #1, cleanguys #18, buyback #4, boook #20, tokenrocket #17, hub #20, piggybank #1 (not merged to main); R49 and R50 ports not started
+- Test: to be added with the work
+- Asked: Nov 20 10:52, Nov 26 05:30
+- Owner: "all of this gets done across ALL businesses": everything, not one item
+- Rule: Every CarmaCars upgrade and fix (R48, R49, R50, hotfixes, R51) is ported to every Almash business build (CleanGuys, Zillions, Ajar, BuyBack, Boook, AdRunners, PiggyBank, TokenRocket, hub), one combined port release per brand, each brand in its own project. Widgets, reels, countdown, games and trackers apply to all businesses. Each CarmaCars release closes with the port list for the brands.
+- Done when: Each brand has a merged port of the latest CarmaCars release and a docs/almash-port ledger line per feature.
+
+### REQ-002 Brand port map (what each brand gets)
+- Status: in progress
+- Proof: branch/PR: Same PRs as REQ-001
+- Test: to be added with the work
+- Asked: Nov 20 10:52 to 10:59
+- Owner: "BuyBack (buybackprogram) = PHONES buyback, not vehicles"; "Ajar = P2P rental marketplace for EVERY product (not just cars)"; "Boook = RENTAL: short-term stays + rental management"
+- Rule: Every brand: perf and loading skeletons, motion kit, tips, local accounting, comms fallbacks, hiring and onboarding, guides accuracy gate, evidence per fee and dispute kit where fees exist, SEO and lead source, social automation, native app. Rental/vehicle brands add renders, drive-off, normalisation, agreement charges, trackers, extensions, debit deposits, 30-day deposit hold. Service brands (CleanGuys, Zillions) add evidence per fee and contractor recruiting. BuyBack gets device grading evidence and payout dispute kit, not car features. Boook gets deposits, extensions, property charges, owner payouts, listing photo standardisation. Ajar gets the generic rental set with category-specific charges, taxonomy normalisation and photo standardisation for every category. CarmaCars-only (not ported): owner splits and shareholder 90%, Max and Karan terms, CC-10478, Blind Spot specifics.
+- Done when: Each brand has the set listed for it, nothing from the CarmaCars-only list.
+
+### REQ-003 Separate developer account and native app per brand
+- Status: not started
+- Proof: branch/PR: owner steps: Apple Developer, Google Play (docs/handoff)
+- Test: to be added with the work
+- Asked: Nov 20 10:59
+- Owner: "every other brand gets its own native app, published under a SEPARATE developer account (not CarmaCars' 18122211 Canada Inc. account)"
+- Rule: Expo / React Native apps, not web wrappers, one Apple org enrolment (own D-U-N-S), one Google Play org account and Firebase for the new Almash Corp (the owner renames the current Almash Corp to its number, then forms or repurposes the new Almash Corp, which owns servers, domains and Stripe).
+- Done when: Each brand app builds in CI under the Almash developer accounts.
+
+### REQ-004 Almash server, Cloudflare and keys
+- Status: not started
+- Proof: branch/PR: docs/handoff/almash-golive.md ("nothing bought")
+- Test: to be added with the work
+- Asked: Nov 21 to Nov 24
+- Owner: "Find servers for PiggyBank and Almash"
+- Rule: Almash runs on its own server (OVH; Black Friday price ends Dec 1), Cloudflare in front, keys and GitHub token stored as secrets; deploys go by SSH with each app's own key.
+- Done when: almash.ca and hub.almash.ca serve from the Almash server through infra/ci/deploy-app.sh.
+
+### REQ-005 Hub reads CarmaCars through its API only
+- Status: in progress
+- Proof: branch/PR: hub PR #20 (hub card built; read key is an owner step)
+- Test: to be added with the work
+- Asked: Nov 20 14:41
+- Owner: "the Almash hub connects to CarmaCars through the API"
+- Rule: A hub CarmaCars card using an Abbas-only, read-scoped API key (bookings, revenue, cash in, alerts, To-dos, fleet status); admin actions by deep link into carmacars.ca/admin; one-way, nothing from Almash sent into CarmaCars; key in the hub secrets.
+- Done when: The hub card shows live CarmaCars numbers with the read key and sends nothing back.
+
+### REQ-006 PiggyBank is separate from Almash
+- Status: not started
+- Proof: branch/PR: spec only
+- Test: to be added with the work
+- Asked: Nov 20 21:32
+- Owner: "Do NOT mention PiggyBank on the Almash public site (almash.ca)"
+- Rule: PiggyBank has its own server and probably its own GitHub org and Cloudflare account; the hub reaches it only by API key. Remove the business row (0007_site.sql), the careers feed (0013, PIGGYBANK_CAREERS_FEED_URL) and any page, sitemap, llms.txt or footer mention from the Almash site.
+- Done when: No PiggyBank mention remains on almash.ca (grep of site/ is empty).
+
+### REQ-007 PiggyBank card platform
+- Status: not started
+- Proof: branch/PR: hotfix-notes/piggybank-card-spec.md (spec only)
+- Test: to be added with the work
+- Asked: Nov 20 21:37 to 22:07
+- Owner: "Wants rewards on every dollar spent (redeemable) and card tiers"
+- Rule: Issuer adapter with a fake; tiers; points ledger from the issuer feed with refunds reversing points; minimum redemption 2,000 points = $10; no KYC; say "No FX fees"; no cash-out; no provisional credit in disputes; referral payout into the card within 2 weeks of funded spend; Telegram bot that controls everything; content calendar with staff approval; concierge 25% off; 4% funding fee only; US BIN, USD spend.
+- Done when: The platform runs against the fake issuer with tiers, points, redemption and the bot.
+
+### REQ-008 Social content calendar for every brand
+- Status: in progress
+- Proof: branch/PR: R48 kit module in the brand port PRs
+- Test: to be added with the work
+- Asked: Nov 20 11:35
+- Owner: "an auto-generated CONTENT CALENDAR per business, approved by staff before anything goes live"
+- Rule: Monthly calendar per brand: pillars, format mix, captions, hashtags, best times, audio suggestion; staff approval queue (approve, edit, reject, regenerate); nothing publishes unapproved; per-post performance feeds the next month. Claude creates the social accounts for ALL businesses where missing (owner sets passwords and codes).
+- Done when: Each brand has a calendar and approval queue; accounts exist.
+
+### REQ-009 Branded email on every device
+- Status: in progress
+- Proof: branch/PR: CarmaCars r48-mail 6eeb0924; per-brand SVGs in the port releases
+- Test: to be added with the work
+- Asked: Nov 20 11:39
+- Owner: "emails must show cleanly with the logo on every device, for all businesses"
+- Rule: Per sending domain: SPF, DKIM and DMARC audit then none to quarantine to reject; BIMI SVG from each brand's own logo (CMC where no trademark); Apple Branded Mail; every email written in that business's own branding.
+- Done when: Each domain passes DMARC at quarantine or reject and shows its logo in Gmail and Apple Mail.
+
+### REQ-010 Security audit of every build
+- Status: in progress
+- Proof: branch/PR: BuyBack done (13 findings fixed); others pending
+- Test: to be added with the work
+- Asked: Nov 20 13:10
+- Owner: "A Fable security audit of EVERY build" against the 20-item pen-test checklist
+- Rule: Every build is audited against security-checklist-reel.md by a top-model helper before go-live (never Fable). The Zillions Shopify Admin token in branch history is rotated before go-live.
+- Done when: Each brand has docs/security/audit-2026-11.md with every item answered.
+
+### REQ-011 Almash Corp one number and one phone line
+- Status: in progress
+- Proof: branch/PR: hub
+- Test: to be added with the work
+- Asked: Nov 20
+- Owner: Work contact is the Quo line for all Almash businesses except TokenRocket
+- Rule: Every Almash business uses the shared Quo line and the cross-business lead inbox in the hub, except TokenRocket.
+- Done when: Each brand's contact and lead flow goes through the shared line and hub inbox.
+
+### REQ-012 Full keyword research for every Almash build
+- Status: not started
+- Proof: branch/PR: after the CarmaCars run
+- Test: to be added with the work
+- Asked: Nov 27 04:01
+- Owner: "same for every Almash build"
+- Rule: Full keyword research with Search Console for every Almash site, after it for CarmaCars; SEO pages carry every offer of that business in list bars and on every page; area and product details only real cited data.
+- Done when: Each Almash site has a keyword report and its offers on every SEO page.
+
+### REQ-013 Hiring and onboarding in every brand
+- Status: in progress
+- Proof: branch/PR: port PRs (hub hiring items still left)
+- Test: to be added with the work
+- Asked: Nov 20 10:32 to 12:47
+- Owner: "A referral becomes a one-click Yes, put me in Sales"
+- Rule: Pre-filled referral, academy nudges on days 1, 2 and 4, WhatsApp group links locked with member tag step, suspension emails, agreement before academy, terms pop-up with one click accept, NDA and non-solicit clauses (non-compete for contractors only).
+- Done when: Each brand with staff has the hiring flow ported.
+
+### REQ-014 Evidence per fee and dispute kit in every brand with fees
+- Status: in progress
+- Proof: branch/PR: port PRs
+- Test: to be added with the work
+- Asked: Nov 20 10:47
+- Owner: "EVERY fee instance needs evidence attached"
+- Rule: Each brand that charges fees gathers evidence automatically, asks staff when it cannot, blocks the fee without it, and feeds a dispute kit (CleanGuys and Zillions: before and after photos, damage claims, no-show; BuyBack: device grading, IMEI and lock checks; Boook: check in and out photos and cleaner checklist).
+- Done when: Fees cannot be charged without evidence in each brand.
+
+### REQ-015 Almash usage and process rules
+- Status: in progress
+- Proof: branch/PR: CLAUDE.md
+- Test: to be added with the work
+- Asked: Nov 20 to Nov 27
+- Owner: Opus for new features, money, security, privacy and tricky debugging; Sonnet for merges, test fixes, guides, small bugs; Haiku for trivial lookups; never Fable
+- Rule: One combined CI run per release; helpers do not run CI; 4 or 5 helpers at once; queue new requests into the unreleased release; each business runs in its own project; GitHub is the source of truth for code and database; push finished work without asking; close unused browser tabs; use the web version of apps in the browser; ping the owner when work needs his laptop.
+- Done when: Each release follows the list.
+
+### REQ-016 Instagram reels applied
+- Status: not started
+- Proof: branch/PR: owner laptop session
+- Test: to be added with the work
+- Asked: Nov 20 to Nov 26
+- Owner: "Open every Instagram reel the owner sent"
+- Rule: Each reel is watched in the owner's browser (Instagram blocks the cloud), its rules written down and applied to CarmaCars and the Almash builds.
+- Done when: Each reel has written rules and shipped changes.
+
+### REQ-017 Plan AI agents for the VA jobs
+- Status: not started
+- Proof: branch/PR: low priority
+- Test: to be added with the work
+- Asked: Nov 26 07:06
+- Owner: brainstorm only
+- Rule: A private plan (not in any CarmaCars doc) for AI agents doing the VA jobs.
+- Done when: The plan exists as a private doc.

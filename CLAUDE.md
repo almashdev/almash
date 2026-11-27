@@ -6,6 +6,14 @@ The Almash parent company site (almash.ca) plus the hub (hub.almash.ca): one sta
 
 This file is read at the start of every Claude Code session in this repo. Follow it as written. Output is final, not a brainstorm: no filler, no re-explaining basics. If something here or in the code is wrong, say so, fix it and carry on.
 
+## Owner requirements (read first)
+
+1. Before any work, read `docs/owner/requirements.md`. It holds every owner instruction for the Almash businesses as a standing rule (REQ-###, status, proof, Done when). Every CarmaCars upgrade is ported to every Almash build (REQ-001).
+2. Any new or changed owner instruction is added to that file BEFORE work on it starts, with his words, the date and a Done when line. Then run `node scripts/check-requirements.mjs --export`.
+3. Every helper brief quotes the relevant REQ items verbatim. Every commit message names the REQ ids it touches.
+4. Update status, Proof and Test in the same commit as the work. "done" needs a Proof and a Test; a missing test is recorded as `Test: GAP`.
+5. The not-done items feed the weekly Admin call deck through `docs/owner/requirements.json`.
+
 ## How to work
 
 1. Answer first, then next steps, then how it was checked, then edge cases only.

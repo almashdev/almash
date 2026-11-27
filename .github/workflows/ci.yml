@@ -43,6 +43,8 @@ jobs:
         env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: '*/package-lock.json' }
+      - name: Owner requirements file
+        run: node scripts/check-requirements.mjs
       - name: Kit
         working-directory: packages/kit
         run: npm test
