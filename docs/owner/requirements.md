@@ -166,3 +166,12 @@ How to use this file:
 - Owner: brainstorm only
 - Rule: A private plan (not in any CarmaCars doc) for AI agents doing the VA jobs.
 - Done when: The plan exists as a private doc.
+
+### REQ-018 Separate accounts per business
+- Status: in progress
+- Proof: not yet verified; CarmaCars Quo connected Oct 21, Almash accounts kept apart
+- Test: to be added with the work
+- Asked: Oct 21
+- Owner: "i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash"
+- Rule: Almash and CarmaCars keep separate Quo, Cloudflare and GitHub accounts; the Almash work phone line (+1 647-575-3377) is not the CarmaCars line. Almash edits resume once CarmaCars is live and optimized ("then we'll go back to editting almash").
+- Done when: no Almash code or secret points at a CarmaCars account, and the reverse.
