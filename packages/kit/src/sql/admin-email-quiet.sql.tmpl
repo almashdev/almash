@@ -33,6 +33,7 @@ create table app.admin_digest_line (
   staff_id   uuid not null references {{STAFF_TABLE}} (id) on delete cascade,
   template   text not null,
   subject    text not null,
+  times      integer not null default 1 check (times >= 1),
   day        date not null default (now() at time zone 'America/Toronto')::date,
   created_at timestamptz not null default now(),
   sent_at    timestamptz,
@@ -83,7 +84,9 @@ begin
     v_mode := 'digest';
   end if;
   if v_mode = 'digest' then
-    insert into app.admin_digest_line (staff_id, template, subject) values (v_staff, p_template, left(p_subject, 200)) on conflict do nothing;
+    insert into app.admin_digest_line (staff_id, template, subject)
+    values (v_staff, p_template, left(coalesce(nullif(btrim(p_subject), ''), initcap(replace(regexp_replace(p_template, '^staff_', ''), '_', ' '))), 200))
+    on conflict (staff_id, day, subject) do update set times = app.admin_digest_line.times + 1;
   end if;
   return v_mode;
 end $$;
@@ -93,7 +96,8 @@ language plpgsql set search_path = app, pg_temp as $$
 declare v_mode text;
 begin
   if new.category <> 'staff' or new.template is null or new.status <> 'queued' then return new; end if;
-  v_mode := app.admin_email_route(new.to_address, new.template, new.subject);
+  -- a business that renders the subject at send time keeps a title in its vars
+  v_mode := app.admin_email_route(new.to_address, new.template, coalesce(nullif(new.subject, ''), to_jsonb(new) -> 'vars' ->> 'title'));
   if v_mode = 'now' then return new; end if;
   new.status := 'suppressed';
   new.last_error := 'admin ' || v_mode;
@@ -102,14 +106,16 @@ end $$;
 revoke all on function app.admin_email_gate() from public, anon, authenticated;
 create trigger notification_outbox_admin_gate before insert on app.notification_outbox for each row execute function app.admin_email_gate();
 
--- the daily emails due now (07:00 Toronto and later the same day), one row per Admin with their lines; the minute tick
--- renders each in the business's own email layout, queues it as template admin_digest and calls admin_digest_sent
+-- the daily emails due now: from 07:00 Toronto, the lines held before today's 07:00 (later ones wait for tomorrow), one
+-- row per Admin; the minute tick renders each in the business's own email layout, queues it as template admin_digest
+-- and calls admin_digest_sent, so each Admin gets one a day
 create function app.admin_digest_due(p_now timestamptz default now()) returns table (staff_id uuid, email text, name text, lines jsonb)
 language sql stable security definer set search_path = app, pg_temp as $$
   select s.id, s.email::text, s.name::text,
-         jsonb_agg(jsonb_build_object('id', l.id, 'template', l.template, 'subject', l.subject, 'day', l.day) order by l.created_at)
+         jsonb_agg(jsonb_build_object('id', l.id, 'template', l.template, 'subject', l.subject, 'times', l.times, 'day', l.day) order by l.created_at)
     from app.admin_digest_line l join {{STAFF_TABLE}} s on s.id = l.staff_id
    where l.sent_at is null and {{STAFF_ACTIVE}} and (p_now at time zone 'America/Toronto')::time >= time '07:00'
+     and l.created_at < ((p_now at time zone 'America/Toronto')::date + time '07:00') at time zone 'America/Toronto'
    group by s.id, s.email, s.name
 $$;
 
