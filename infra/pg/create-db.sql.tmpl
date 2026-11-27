@@ -20,6 +20,9 @@ alter role authenticated nologin;
 alter role service_role nologin;
 alter role supabase_auth_admin nologin;
 alter role supabase_storage_admin nologin;
+-- The heal agent's role (kit sql/self-heal.sql.tmpl): it may call app.heal_agent_tick and app.heal_agent_done in each
+-- business database that grants them, nothing else; `almash heal` switches to it as the superuser.
+select 'create role heal_agent nologin' where not exists (select 1 from pg_roles where rolname = 'heal_agent') \gexec
 -- [/biz]
 
 -- ---------------------------------------------------------------- roles

@@ -251,7 +251,7 @@ put "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile" 644 || true
 units_changed=""
 for u in "$SRC"/systemd/*; do put "$u" "/etc/systemd/system/$(basename "$u")" 644 && units_changed=1; done
 [ -n "$units_changed" ] && systemctl daemon-reload
-for t in almash-health almash-backup almash-files-backup almash-wal-push almash-walg-base almash-report; do
+for t in almash-health almash-heal almash-backup almash-files-backup almash-wal-push almash-walg-base almash-report; do
   if ! systemctl is-enabled "$t.timer" > /dev/null 2>&1; then
     if systemctl enable --now "$t.timer" > /dev/null 2>&1; then changed "$t.timer"; else say "WARNING: $t.timer could not be enabled"; fi
   fi

@@ -111,7 +111,7 @@ test('API client: the webhook is set up once (created, then kept; a missing key 
     if (m === 'PATCH') { Object.assign(hooks[0]!, JSON.parse(String(init!.body))); return new Response(JSON.stringify({ data: hooks[0] })); }
     return new Response('{}', { status: 404 });
   };
-  const p = { url: 'https://hub.example.test/api/webhooks/quo', events: EVENTS, resourceIds: ['PNlohw5LLP'], label: 'Almash hub' };
+  const p = { url: 'https://hub.example.test/api/webhooks/quo', events: [...EVENTS], resourceIds: ['PNlohw5LLP'], label: 'Almash hub' };
   assert.deepEqual(await ensureWebhook({ key: 'k', fetch: f }, { ...p, haveKey: false }), { id: '1', action: 'created', key: 'whsec_new' });
   assert.deepEqual(await ensureWebhook({ key: 'k', fetch: f }, { ...p, haveKey: true }), { id: '1', action: 'kept', key: null });
   assert.deepEqual(await ensureWebhook({ key: 'k', fetch: f }, { ...p, events: ['call.missed'], haveKey: true }), { id: '1', action: 'updated', key: null });
