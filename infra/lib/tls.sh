@@ -23,6 +23,10 @@ cert_ok() {
 
 # site_tls <file>: after every site address line whose hosts one installed certificate covers (the domain itself,
 # *.domain or one label below it), a `tls` line with that pair. Idempotent: an existing tls line is kept as it is.
+# A site block right after a comment that says "DNS only" (for instance calls.almash.ca, the LiveKit signalling that
+# Cloudflare cannot proxy) never gets one: browsers reach it directly and refuse the Origin CA certificate, so it keeps
+# Caddy's publicly trusted Let's Encrypt certificate (reference platform r50 f4df37d3 and hotfix 2 97e9b615: a
+# wildcard Origin CA certificate on api. and meet. broke sign-in, file links and calls).
 site_tls() {
   local f="$1" have="" d
   for d in $(reg_domains); do cert_ok "$d" && have="$have $d"; done
@@ -38,13 +42,15 @@ site_tls() {
       return ""
     }
     pending != "" { if ($0 !~ /^[[:space:]]*tls[[:space:]]/) print "\ttls /etc/caddy/certs/" pending "/cert.pem /etc/caddy/certs/" pending "/key.pem"; pending = "" }
+    /^[[:space:]]*#/ { dnsonly = (tolower($0) ~ /dns only|dns-only/); print; next }
+    /^[a-z0-9*][^({#@]*\{[[:space:]]*$/ && $0 !~ /^https?:\/\// && dnsonly { dnsonly = 0; print; next }
     /^[a-z0-9*][^({#@]*\{[[:space:]]*$/ && $0 !~ /^https?:\/\// {
       line = $0; sub(/\{[[:space:]]*$/, "", line); gsub(/,/, " ", line)
       n = split(line, H, " "); dom = ""; ok = (n > 0)
       for (i = 1; i <= n; i++) { c = cover(H[i]); if (c == "" || (dom != "" && c != dom)) { ok = 0; break }; dom = c }
       print; if (ok) pending = dom; next
     }
-    { print }
+    { if (NF) dnsonly = 0; print }
   ' "$f" > "$f.tls" && cat "$f.tls" > "$f" && rm -f "$f.tls"
 }
 
