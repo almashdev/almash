@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useState, Suspense } from "react";
+import { ADMIN_TOP, topCurrent, withBrand } from "@/lib/admin-top";
 
 const BRANDS = [
   { key: "cleanguys", label: "Clean Guys" },
@@ -132,6 +133,50 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
   );
 }
 
+function TopBar({ onMenu }: { onMenu: () => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const brand = searchParams.get("brand") ?? "";
+  const here = topCurrent(ADMIN_TOP, pathname);
+  const cell =
+    "flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[11px] leading-tight font-semibold whitespace-nowrap";
+
+  async function handleLogout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="md:hidden flex items-stretch gap-0.5 px-2 py-1.5 bg-zinc-900 border-b border-zinc-800 sticky top-0 z-10">
+      <button onClick={onMenu} className={`${cell} text-zinc-400 hover:text-white`} aria-label="Open menu">
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <span>Menu</span>
+      </button>
+      {ADMIN_TOP.map((l) => (
+        <Link
+          key={l.href}
+          href={withBrand(l.href, brand)}
+          aria-current={here === l ? "page" : undefined}
+          className={`${cell} ${here === l ? "bg-zinc-100 text-zinc-900" : "text-zinc-400 hover:text-white"}`}
+        >
+          <span className="text-base leading-none" aria-hidden="true">{l.icon}</span>
+          <span>{l.label}</span>
+        </Link>
+      ))}
+      <button onClick={handleLogout} className={`${cell} text-zinc-400 hover:text-white`}>
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H9M15 8l4 4-4 4M19 12H9" />
+        </svg>
+        <span>Sign out</span>
+      </button>
+    </div>
+  );
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -170,18 +215,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Main content */}
       <div className="flex-1 md:ml-56 min-h-screen flex flex-col">
         {/* Mobile top bar */}
-        <div className="md:hidden flex items-center gap-3 px-4 py-3 bg-zinc-900 border-b border-zinc-800 sticky top-0 z-10">
-          <button
-            onClick={() => setSidebarOpen(true)}
-            className="text-zinc-400 hover:text-white p-1"
-            aria-label="Open menu"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-          <p className="text-white font-medium text-sm">Almash CRM</p>
-        </div>
+        <Suspense fallback={null}>
+          <TopBar onMenu={() => setSidebarOpen(true)} />
+        </Suspense>
 
         <main className="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto">
           {children}
