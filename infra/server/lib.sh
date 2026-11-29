@@ -44,7 +44,8 @@ srv() { # srv <command...>: runs on the server
     local u
     for u in almash ubuntu root; do
       # shellcheck disable=SC2046 # word splitting of the options is wanted
-      if ssh $(ssh_opts) "$u@$(server_ip)" true 2>/dev/null; then SSH_USER=$u; break; fi
+      # -n: the probe must not read stdin (it swallowed the start of the infra.tgz upload, Nov 29)
+      if ssh -n $(ssh_opts) "$u@$(server_ip)" true 2>/dev/null; then SSH_USER=$u; break; fi
     done
     [ -n "$SSH_USER" ] || die "none of the users almash, ubuntu, root on $(server_ip) accepts ALMASH_SSH_KEY (was its public half pasted at OVH install?)"
   fi
