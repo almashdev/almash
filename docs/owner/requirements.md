@@ -256,3 +256,30 @@ How to use this file:
 - Owner: "You have access to 2 different Chrome profiles. One of the Chrome profiles is for Almatch and has everything signed out already."
 - Rule: Almash browser work uses the Almash Chrome profile and the Almash accounts only; CarmaCars work uses the CarmaCars profile.
 - Done when: no Almash step runs in the CarmaCars profile and no CarmaCars step in the Almash profile.
+
+### REQ-028 BuyBack tests the phones it buys
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 20 (chat turns 5576 and 5578)
+- Owner: "Buyback should have a way to test out phones that r being purchased." | "How about buttons? You missed that. I feel like there's still a lot of things there that you've missed. And like a manual checklist for scratches and dents and damages. Be more thorough."
+- Rule: BuyBack has a seller QR self-test page, a guided staff checklist (every button, biometrics, zone-by-zone damage, ports, liquid, parts history, photo set with scale), identity and lock checks, A/B/C/D grading that sets the offer with evidence per deduction, and seller e-sign acceptance before payout.
+- Done when: a test phone goes through the QR self-test and the staff checklist, gets a grade and an offer with evidence per deduction, and cannot be paid out before the seller e-signs.
+
+### REQ-029 Smart data-check pop-ups (Almash half of CarmaCars REQ-278)
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 20 (chat turn 5573)
+- Owner: "U should tell him the address is wrong as a pop up or something. Make this shit smarter"
+- Rule: a registry of data checks (wrong-region address, licence missing or expiring, payroll, phone, name mismatch, agreement missing fields, WhatsApp tag) shows a blocking or warning pop-up with the fix inline; Admin sees open issues per person with a reminder button; each check has a test. Ported from CarmaCars by copying its code (REQ-001).
+- Done when: each listed check shows its pop-up for a test person in each Almash business that has staff, Admin lists open issues with a reminder button, and every check has a test.
+
+### REQ-030 One registry of every notification and data type (Almash half of CarmaCars REQ-279)
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 20 (chat turn 5628)
+- Owner: "And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?"
+- Rule: one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.
+- Done when: the registry exists in each Almash repo and a check fails a build that adds an event with no entry.
