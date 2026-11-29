@@ -386,3 +386,21 @@ How to use this file:
 - Rule: the App Store seller name shows the publisher company, not the numbered company. The assistant recommended Almash Corp as publisher, pending the other owner's OK. Store listings, privacy policy and terms name the publisher and the operating company. A publishing agreement between Almash Corp and the numbered company is flagged for the lawyer. Related: REQ-003 and CarmaCars REQ-291.
 - Needs owner answer: publisher is Almash Corp, a separate corp, or the numbered corp?
 - Done when: the choice is recorded; each store listing shows the chosen publisher; the lawyer flag exists.
+
+### REQ-041 Platform plan: apply the CarmaCars build to every business, three new sites, shared login, supplier logins, white-label
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 5 (CarmaCars chat turns 2929 to 2944; date inferred)
+- Owner: "Once this is all done, we're going to apply everything you've built here for my other businesses' websites and also start up 3 new websites, boat rental, property rental, and p2p everything rental (ajar.rent). I'm just telling u this to prepare u for it" (turn 2929, exact). The later asks come from the audit file, not re-pulled word for word: rebuild zillions.ink and cleanguys.ca; update the Almash site to connect every backend for shared staff, admin and customers; supplier logins and white-labelling for Zillions and CleanGuys; white-label for CarmaCars sales staff and self-managed owners (a free tier with a paid upgrade, like brand.zillions); each build separate with its own database but sharing the Cloudflare and database-server accounts; Piggybank.cards separate and lowest priority; reuse the GitHub code of the other sites.
+- Rule: one line per site (boat rental, property rental on boook.ca, p2p on ajar.rent, zillions.ink, cleanguys.ca) with its status. One shared staff, admin and customer login across builds, each build with its own database. Supplier logins for Zillions and CleanGuys. White-label free and paid tiers for sales staff and owners, which first needs insurance, company and payment, partner agreement and brand rules settled. Piggybank stays lowest priority. Related: REQ-001, REQ-032, REQ-038.
+- Done when: the one-line-per-site status exists; one shared login works across builds; supplier logins are live for Zillions and CleanGuys; a white-label free tier and a paid tier exist; each build has its own database.
+
+### REQ-042 Documents shared with the CarmaCars partner never name the owner's other businesses
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 5 (CarmaCars chat turns 2948, 2950; date inferred)
+- Owner: "Don't update that knowledge base doc for [the partner] and tell him about my other businesses, that's weird" (from the audit file, turn 2950; not re-pulled word for word)
+- Rule: no document shared with the CarmaCars partner (handoff doc, knowledge base, townhall deck, CarmaCars repo docs) names the owner's other businesses. REQ-026 hides the owner's name on public pages only.
+- Done when: a check scans those documents for the Almash brand names and fails on any hit.
