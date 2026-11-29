@@ -214,5 +214,29 @@
     "done_when": "no Almash code or secret points at a CarmaCars account, and the reverse.",
     "proof": "not yet verified; CarmaCars Quo connected Oct 21, Almash accounts kept apart",
     "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-019",
+    "title": "One infrastructure for every business, same as CarmaCars",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 28 19:33",
+    "owner_quote": "\"I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel\"",
+    "rule": "every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES with Resend as fallback, Quo for phone and texts), like CarmaCars. No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.",
+    "done_when": "each business site answers from the OVH server through Cloudflare; no vercel.json, Vercel env vars or Supabase cloud URL remain in any repo; email goes through SES; the Vercel and Supabase cloud projects are listed for the owner to delete.",
+    "proof": "to be added with the work",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-020",
+    "title": "Remove OpenClaw",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 28 19:33",
+    "owner_quote": "\"Openclaw is no longer being used. You can remove whatever was set up for that\"",
+    "rule": "no code, key, route, env var, doc or workflow for OpenClaw stays in any Almash repo or on the server.",
+    "done_when": "a search for openclaw in every Almash repo finds only this entry; the OPENCLAW_API_KEY secret is listed for removal wherever it is set.",
+    "proof": "to be added with the work",
+    "test": "GAP"
   }
 ]
