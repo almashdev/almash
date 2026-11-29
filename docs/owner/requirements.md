@@ -295,3 +295,21 @@ How to use this file:
 - Owner: "Is our SEO AEO and GEO all perfect and tip top and ranking extremely well? Check it for carmacars and all the Almash builds"
 - Rule: once a site is live on the Almash server, it gets the same audit as CarmaCars REQ-168: technical SEO (titles, canonical, structured data, sitemap, robots, speed), answer-engine readiness (FAQ and direct-answer blocks, llms.txt), and local search (business schema, name, address and phone consistency, Google Business and ChatGPT profiles), using Search Console data from the site's own property. Safe fixes ship; any decision that drops traffic goes to the owner.
 - Done when: each Almash site has a written audit, its fixes shipped, its sitemap submitted to Search Console, and its ChatGPT profile (REQ-025) claimed.
+
+### REQ-032 The simple sites also get an admin portal, a database and email
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 28 16:15 (chat turn 6827)
+- Owner: "Wdym by simple sites with no admin database or email. Those sites should definitely have all of that."
+- Rule: tokenrocket.ca, boook.ca, buybackprogram.ca and adrunners are not brochure sites: each gets an admin portal, its own database and branded email (SES), built by copying the CarmaCars parts and changing names, branding and words.
+- Done when: each of the four sites has a working admin portal, a database, and branded transactional email sent through SES.
+
+### REQ-033 The Nov 28 port leaves nothing hanging
+- Status: in progress
+- Proof: branch port-carmacars-nov28 merged to main in the 9 Almash repos (checklists only, no code ported yet)
+- Test: GAP
+- Asked: Nov 28 14:01 (chat turn 6799); copy rule Nov 28 18:52 (turn 6841, in REQ-001)
+- Owner: "Apply every single one of these changes to the Almash builds as well, and make sure you haven't left any changes hanging."
+- Rule: every applicable change of the CarmaCars Nov 28 hotfixes is built into each Almash repo by copying the CarmaCars code; no port branch stays open and no checklist item stays unbuilt.
+- Done when: each repo's port-carmacars-nov28 checklist has every item built and a ledger line, and no open port branch remains.
