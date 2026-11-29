@@ -50,6 +50,8 @@ How to use this file:
 - Asked: Nov 21 to Nov 24
 - Owner: "Find servers for PiggyBank and Almash"
 - Rule: Almash runs on its own server (OVH; Black Friday price ends Dec 1), Cloudflare in front, keys and GitHub token stored as secrets; deploys go by SSH with each app's own key.
+- Owner (Nov 21 about 06:00 to 11:00, chat turns 5784, 5801, 5803, 5816, added Nov 29 audit; date inferred): "You also have to find me a server to buy for piggy bank as well as Almash" / "Vps1 definitely won't work, we're going to have traffic and there's numerous apps and websites and all with backends" / "the Almash server obviously needs to be bigger than the carmacars one. Figure out how big it needs to be though and pick one" / "Ideally I don't want to be spending that much per month, but you tell me." / "If u can't check availability then u haven't done ur job."
+- Added Rule: size the server from the measured CarmaCars load, larger than the CarmaCars server; check live stock before any quote; keep the monthly cost low; PiggyBank gets its own server on its own account. The pick reported was OVH Rise-LE-3 (32 GB, 8c/16t, CA$79.99 a month plus CA$79.99 setup), later reported ordered (REQ-019).
 - Done when: almash.ca and hub.almash.ca serve from the Almash server through infra/ci/deploy-app.sh.
 
 ### REQ-005 Hub reads CarmaCars through its API only
@@ -77,6 +79,8 @@ How to use this file:
 - Asked: Nov 20 21:37 to 22:07
 - Owner: "Wants rewards on every dollar spent (redeemable) and card tiers"
 - Rule: Issuer adapter with a fake; tiers; points ledger from the issuer feed with refunds reversing points; minimum redemption 2,000 points = $10; no KYC; say "No FX fees"; no cash-out; no provisional credit in disputes; referral payout into the card within 2 weeks of funded spend; Telegram bot that controls everything; content calendar with staff approval; concierge 25% off; 4% funding fee only; US BIN, USD spend.
+- Owner (Nov 20 about 21:45 to 22:20, chat turns 5741, 5747, 5757, added Nov 29 audit; date inferred): "Piggybank needs to be posting on x as well as other socials" / "Organic and paid and u make the accounts for all businesses" / "Blowfish is my supplier and they're not actually kyc required they just say that and they're also pufferfish btw." / "I'm pre sure blowfish has that already implemented lol"
+- Added Rule: post on X, Telegram, Meta and TikTok, organic and paid, every post approved by staff. The issuer adapter is Blowfish (Pufferfish) with its own crypto deposit addresses as the default funding path. Copy never says KYC is required.
 - Done when: The platform runs against the fake issuer with tiers, points, redemption and the bot.
 
 ### REQ-008 Social content calendar for every brand
@@ -104,6 +108,8 @@ How to use this file:
 - Asked: Nov 20 13:10
 - Owner: "A Fable security audit of EVERY build" against the 20-item pen-test checklist
 - Rule: Every build is audited against security-checklist-reel.md by a top-model helper before go-live (never Fable). The Zillions Shopify Admin token in branch history is rotated before go-live.
+- Owner (Nov 20 about 21:30, chat turn 5730, added Nov 29 audit; date inferred): "Option 1" (a .gitleaksignore for the exact fake-key findings). Turn 5747 about 22:07: "Ignore that Shopify key for now and just keep building"
+- Added Rule: the secret scanner ignores exact fingerprints only; real secrets are never ignored. The owner deferred the Zillions Shopify token rotation; the real token sits in the Zillions .gitleaksignore with a comment. Done when also needs: the token is rotated and its ignore line removed before Zillions goes live.
 - Done when: Each brand has docs/security/audit-2026-11.md with every item answered.
 
 ### REQ-011 Almash Corp one number and one phone line
@@ -348,6 +354,8 @@ How to use this file:
 - Asked: Nov 24 (chat turns 5920, 6016)
 - Owner: "U need to get me back on made in China asap" / "made in China, alibaba responded to"
 - Rule: the appeal to the Made-in-China support address is sent from the owner's Gmail and the account works again. Alibaba and Made-in-China messages are answered, with drafts shown to the owner first. The CarmaCars REQ on answering supplier RFQs covers RFQs only; this adds the account appeal. The CarmaCars Quote Desk refresh (CarmaCars REQ-302) waits on it.
+- Owner (Nov 21, chat turn 5805, added Nov 29 audit; date inferred): "That made in China tab is extremely important because that's where the tracker supplier was. U need to make sure I get back in there"
+- Added Rule: recover and record the tracker supplier's company and contact whatever the appeal outcome (CarmaCars REQ-334). The Quote Desk refresh is CarmaCars REQ-302 (Rental Desk: REQ-284).
 - Done when: the appeal is sent, the account works again, and every open Alibaba and Made-in-China message has an answered draft.
 
 ### REQ-038 The Almash hub does admin work for every business from one place
