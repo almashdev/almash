@@ -222,7 +222,7 @@
     "status": "in progress",
     "asked": "Nov 28 19:33",
     "owner_quote": "\"I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel\"",
-    "rule": "every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES with Resend as fallback, Quo for phone and texts), like CarmaCars. No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.",
+    "rule": "every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES, Quo for phone and texts), like CarmaCars. Email: every email, including server alerts, goes through Amazon SES; Resend is kept for marketing only (Nov 29 13:41, same structure as CarmaCars REQ-147). No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.",
     "done_when": "each business site answers from the OVH server through Cloudflare; no vercel.json, Vercel env vars or Supabase cloud URL remain in any repo; email goes through SES; the Vercel and Supabase cloud projects are listed for the owner to delete.",
     "proof": "to be added with the work",
     "test": "GAP"
@@ -462,20 +462,20 @@
     "status": "not started",
     "asked": "Nov 24 (chat turn 6016)",
     "owner_quote": "\"Work as fast as possible. Need new payment provider, email provider, twilio working, quo working, ses working, server working, all ASAP with stripe shit filled out and App Store applied and all online jobs, made in China, alibaba responded to and all Almash builds live and functional\"",
-    "rule": "the new payment provider, SES, Twilio and Quo work; the Almash server serves every business; Apple and Google accounts are applied for; OnlineJobs, Made-in-China and Alibaba messages are answered; each Almash build is live and healthy. REQ-003 and REQ-004 cover the apps and the server in principle; this is the dated all-at-once instruction. The card processor question is open in CarmaCars REQ-300 (Helcim only) against REQ-292 (processor still to be chosen): it is marked Needs owner answer there.",
+    "rule": "the new payment provider, SES, Twilio and Quo work; the Almash server serves every business; Apple and Google accounts are applied for; OnlineJobs, Made-in-China and Alibaba messages are answered; each Almash build is live and healthy. REQ-003 and REQ-004 cover the apps and the server in principle; this is the dated all-at-once instruction. The card processor is still to be chosen (CarmaCars REQ-292): on Nov 29 13:41 the owner rejected Helcim only and Stripe is closed (REQ-300).",
     "done_when": "each service and each build above works, checked by a live health check per build.",
     "proof": "none yet",
     "test": "GAP"
   },
   {
     "id": "REQ-040",
-    "title": "App Store seller line must not show the numbered company",
+    "title": "App Store seller: the numbered company for CarmaCars, Almash Corp for Almash builds",
     "area": "1. All businesses",
     "status": "not started",
     "asked": "Nov 1 (CarmaCars chat turns 2844, 2846; date inferred)",
     "owner_quote": "\"Also the App Store cannot publically display our corp number. That's insane. We need a workaround for that\" | \"Cannot rename corp. either have to launch it from Almash Corp or from a separate corp or just do the numbered corp\"",
-    "rule": "the App Store seller name shows the publisher company, not the numbered company. The assistant recommended Almash Corp as publisher, pending the other owner's OK. Store listings, privacy policy and terms name the publisher and the operating company. A publishing agreement between Almash Corp and the numbered company is flagged for the lawyer. Related: REQ-003 and CarmaCars REQ-291.",
-    "done_when": "the choice is recorded; each store listing shows the chosen publisher; the lawyer flag exists.",
+    "rule": "the CarmaCars app's App Store seller is the numbered company; every Almash build publishes under Almash Corp. Store listings, privacy policy and terms name the publisher and the operating company. A publishing agreement between Almash Corp and the numbered company is no longer needed for the Almash builds; flag for the lawyer only if the CarmaCars listing needs one. Related: REQ-003 and CarmaCars REQ-291.",
+    "done_when": "each store listing shows its seller (the numbered company for CarmaCars, Almash Corp for Almash builds); the privacy policy and terms name it.",
     "proof": "none yet",
     "test": "GAP"
   },
