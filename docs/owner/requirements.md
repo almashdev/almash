@@ -193,3 +193,12 @@ How to use this file:
 - Owner: "Openclaw is no longer being used. You can remove whatever was set up for that"
 - Rule: no code, key, route, env var, doc or workflow for OpenClaw stays in any Almash repo or on the server.
 - Done when: a search for openclaw in every Almash repo finds only this entry; the OPENCLAW_API_KEY secret is listed for removal wherever it is set.
+
+### REQ-021 Apps for every business
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 28 21:33
+- Owner: "Don't forget that we want to launch apps for everything."
+- Rule: every Almash business that has a portal (and CarmaCars, its REQ-084) ships an iOS and Android app in the stores, built from its website the way CarmaCars' native shell is, under that business's own store listing and branding.
+- Done when: each business's app is live on the App Store and Google Play and opens its portal.

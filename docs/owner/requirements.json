@@ -238,5 +238,17 @@
     "done_when": "a search for openclaw in every Almash repo finds only this entry; the OPENCLAW_API_KEY secret is listed for removal wherever it is set.",
     "proof": "to be added with the work",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-021",
+    "title": "Apps for every business",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 28 21:33",
+    "owner_quote": "\"Don't forget that we want to launch apps for everything.\"",
+    "rule": "every Almash business that has a portal (and CarmaCars, its REQ-084) ships an iOS and Android app in the stores, built from its website the way CarmaCars' native shell is, under that business's own store listing and branding.",
+    "done_when": "each business's app is live on the App Store and Google Play and opens its portal.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
