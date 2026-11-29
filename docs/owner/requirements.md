@@ -20,6 +20,8 @@ How to use this file:
 - Test: to be added with the work
 - Asked: Nov 20 10:52, Nov 26 05:30
 - Owner: "all of this gets done across ALL businesses": everything, not one item
+- Owner (Nov 28 18:52, chat turn 6841): "For the Almash builds, just copy the relevant code. Don't build from scratch."
+- Added Rule: a port copies the CarmaCars code and its tests and changes only names, branding, the business's words and data. No CarmaCars name or car wording stays where a user sees it.
 - Rule: Every CarmaCars upgrade and fix (R48, R49, R50, hotfixes, R51) is ported to every Almash business build (CleanGuys, Zillions, Ajar, BuyBack, Boook, AdRunners, PiggyBank, TokenRocket, hub), one combined port release per brand, each brand in its own project. Widgets, reels, countdown, games and trackers apply to all businesses. Each CarmaCars release closes with the port list for the brands.
 - Done when: Each brand has a merged port of the latest CarmaCars release and a docs/almash-port ledger line per feature.
 
@@ -182,6 +184,7 @@ How to use this file:
 - Test: GAP
 - Asked: Nov 28 19:33
 - Owner: "I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel"
+- Owner (Nov 28 19:39, chat turn 6858): "The ovh server for Almash exists and so does the ses account and Cloudflare accout. Get everything live and get me to the final clicks for everything"
 - Rule: every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES with Resend as fallback, Quo for phone and texts), like CarmaCars. No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.
 - Done when: each business site answers from the OVH server through Cloudflare; no vercel.json, Vercel env vars or Supabase cloud URL remain in any repo; email goes through SES; the Vercel and Supabase cloud projects are listed for the owner to delete.
 
@@ -283,3 +286,12 @@ How to use this file:
 - Owner: "And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?"
 - Rule: one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.
 - Done when: the registry exists in each Almash repo and a check fails a build that adds an event with no entry.
+
+### REQ-031 SEO, AEO and GEO check on every Almash site
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 28 19:53 (chat turn 6867)
+- Owner: "Is our SEO AEO and GEO all perfect and tip top and ranking extremely well? Check it for carmacars and all the Almash builds"
+- Rule: once a site is live on the Almash server, it gets the same audit as CarmaCars REQ-168: technical SEO (titles, canonical, structured data, sitemap, robots, speed), answer-engine readiness (FAQ and direct-answer blocks, llms.txt), and local search (business schema, name, address and phone consistency, Google Business and ChatGPT profiles), using Search Console data from the site's own property. Safe fixes ship; any decision that drops traffic goes to the owner.
+- Done when: each Almash site has a written audit, its fixes shipped, its sitemap submitted to Search Console, and its ChatGPT profile (REQ-025) claimed.
