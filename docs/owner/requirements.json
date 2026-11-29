@@ -370,5 +370,29 @@
     "done_when": "each Almash site has a written audit, its fixes shipped, its sitemap submitted to Search Console, and its ChatGPT profile (REQ-025) claimed.",
     "proof": "none yet",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-032",
+    "title": "The simple sites also get an admin portal, a database and email",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 28 16:15 (chat turn 6827)",
+    "owner_quote": "\"Wdym by simple sites with no admin database or email. Those sites should definitely have all of that.\"",
+    "rule": "tokenrocket.ca, boook.ca, buybackprogram.ca and adrunners are not brochure sites: each gets an admin portal, its own database and branded email (SES), built by copying the CarmaCars parts and changing names, branding and words.",
+    "done_when": "each of the four sites has a working admin portal, a database, and branded transactional email sent through SES.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-033",
+    "title": "The Nov 28 port leaves nothing hanging",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 28 14:01 (chat turn 6799); copy rule Nov 28 18:52 (turn 6841, in REQ-001)",
+    "owner_quote": "\"Apply every single one of these changes to the Almash builds as well, and make sure you haven't left any changes hanging.\"",
+    "rule": "every applicable change of the CarmaCars Nov 28 hotfixes is built into each Almash repo by copying the CarmaCars code; no port branch stays open and no checklist item stays unbuilt.",
+    "done_when": "each repo's port-carmacars-nov28 checklist has every item built and a ledger line, and no open port branch remains.",
+    "proof": "branch port-carmacars-nov28 merged to main in the 9 Almash repos (checklists only, no code ported yet)",
+    "test": "GAP"
   }
 ]
