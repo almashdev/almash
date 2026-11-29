@@ -156,6 +156,7 @@ How to use this file:
 - Owner: Opus for new features, money, security, privacy and tricky debugging; Sonnet for merges, test fixes, guides, small bugs; Haiku for trivial lookups; never Fable
 - Rule: One combined CI run per release; helpers do not run CI; 4 or 5 helpers at once; queue new requests into the unreleased release; each business runs in its own project; GitHub is the source of truth for code and database; push finished work without asking; close unused browser tabs; use the web version of apps in the browser; ping the owner when work needs his laptop.
 - Done when: Each release follows the list.
+- Amended Nov 29 (seventh pass), Nov 1 (CarmaCars chat turns 2860, 2862; date inferred): "Your usage is through the roof. Is there any way to be more efficient with it so that we can do more work every week and faster?" | "Ok just make sure to remember these efficiency things ur saying cuz we've discussed this before but u don't stick to it But I don't want functionality to get fucked up or builds to be broken or bad". Rules accepted: at most 3 helpers, one short report each, helpers never dispatch CI, one combined CI per release, a cheaper model for routine work, screenshots only when a look changed, owner requests queued into the next release, a fresh session per release, and no check weakened to save usage. Needs owner answer: at most 3 helpers, or 4 or 5 helpers at once (rule above)?
 
 ### REQ-016 Instagram reels applied
 - Status: not started
@@ -375,3 +376,13 @@ How to use this file:
 - Owner: "Work as fast as possible. Need new payment provider, email provider, twilio working, quo working, ses working, server working, all ASAP with stripe shit filled out and App Store applied and all online jobs, made in China, alibaba responded to and all Almash builds live and functional"
 - Rule: the new payment provider, SES, Twilio and Quo work; the Almash server serves every business; Apple and Google accounts are applied for; OnlineJobs, Made-in-China and Alibaba messages are answered; each Almash build is live and healthy. REQ-003 and REQ-004 cover the apps and the server in principle; this is the dated all-at-once instruction. The card processor question is open in CarmaCars REQ-300 (Helcim only) against REQ-292 (processor still to be chosen): it is marked Needs owner answer there.
 - Done when: each service and each build above works, checked by a live health check per build.
+
+### REQ-040 App Store seller line must not show the numbered company
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 1 (CarmaCars chat turns 2844, 2846; date inferred)
+- Owner: "Also the App Store cannot publically display our corp number. That's insane. We need a workaround for that" | "Cannot rename corp. either have to launch it from Almash Corp or from a separate corp or just do the numbered corp"
+- Rule: the App Store seller name shows the publisher company, not the numbered company. The assistant recommended Almash Corp as publisher, pending the other owner's OK. Store listings, privacy policy and terms name the publisher and the operating company. A publishing agreement between Almash Corp and the numbered company is flagged for the lawyer. Related: REQ-003 and CarmaCars REQ-291.
+- Needs owner answer: publisher is Almash Corp, a separate corp, or the numbered corp?
+- Done when: the choice is recorded; each store listing shows the chosen publisher; the lawyer flag exists.
