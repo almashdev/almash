@@ -340,3 +340,30 @@ How to use this file:
 - Owner: "or just do the tests only at night from like 2am to 7am no? also laptop is on" / "keep the repo public until u switch to the server, i dont wait to get stuck not having github minutes cuz u cant figure out how to switch to the server"
 - Rule: CI and test jobs run on the Almash server, or only in a test window of 2am to 7am Toronto, so GitHub minutes never reach zero. The repositories stay public until the server runner is proven. Same rule as CarmaCars REQ-088.
 - Done when: CI and test jobs run on the Almash server or only in the 2am to 7am window, the runner is proven on a full run, and GitHub minutes stay above zero.
+
+### REQ-037 Get the Made-in-China account back; answer Alibaba and Made-in-China messages
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 24 (chat turns 5920, 6016)
+- Owner: "U need to get me back on made in China asap" / "made in China, alibaba responded to"
+- Rule: the appeal to the Made-in-China support address is sent from the owner's Gmail and the account works again. Alibaba and Made-in-China messages are answered, with drafts shown to the owner first. The CarmaCars REQ on answering supplier RFQs covers RFQs only; this adds the account appeal. The CarmaCars Quote Desk refresh (CarmaCars REQ-302) waits on it.
+- Done when: the appeal is sent, the account works again, and every open Alibaba and Made-in-China message has an answered draft.
+
+### REQ-038 The Almash hub does admin work for every business from one place
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 24 (chat turns 5965, 5968)
+- Owner: "Make sure Almash portal can do admin work merged across every single business and it's not annoying. Like for example but not limited to, approving all socials, viewing earnings etc" / "EVERYTHUNG even leads and visitors and everything else. Don't skip shit"
+- Rule: the hub shows one approval queue (socials, refunds, payouts, quotes, applications, reviews), earnings per business and combined, leads, live visitors, customer search, alerts and To dos from every business in one list, with one sign-in and one digest. This covers every business except PiggyBank and CarmaCars per the hub spec. A coverage matrix lists every admin function as full, read or deep-link, with a reason for each. REQ-005 covers only the CarmaCars read card.
+- Done when: each function above works in the hub and the coverage matrix has no unexplained gap.
+
+### REQ-039 All Almash builds live and working, with their services
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 24 (chat turn 6016)
+- Owner: "Work as fast as possible. Need new payment provider, email provider, twilio working, quo working, ses working, server working, all ASAP with stripe shit filled out and App Store applied and all online jobs, made in China, alibaba responded to and all Almash builds live and functional"
+- Rule: the new payment provider, SES, Twilio and Quo work; the Almash server serves every business; Apple and Google accounts are applied for; OnlineJobs, Made-in-China and Alibaba messages are answered; each Almash build is live and healthy. REQ-003 and REQ-004 cover the apps and the server in principle; this is the dated all-at-once instruction. The card processor question is open in CarmaCars REQ-300 (Helcim only) against REQ-292 (processor still to be chosen): it is marked Needs owner answer there.
+- Done when: each service and each build above works, checked by a live health check per build.
