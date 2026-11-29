@@ -1,4 +1,4 @@
-import { getSupabaseAdmin } from "@/lib/supabase";
+import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import OverviewCharts from "./components/OverviewCharts";
 
@@ -95,7 +95,8 @@ export default async function AdminOverviewPage({
   searchParams: Promise<{ brand?: string; period?: string }>;
 }) {
   const { brand, period = "week" } = await searchParams;
-  const db = getSupabaseAdmin();
+  // The signed-in Admin's own client: RLS checks the Admin role again.
+  const db = await createClient();
 
   const { from: periodFrom } = getDateRange(period);
   const periodFromISO = periodFrom.toISOString();

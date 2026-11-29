@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
   const { searchParams } = req.nextUrl;
   const source = searchParams.get("source");
   const emailType = searchParams.get("emailType");
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const limit = 50;
   const offset = (page - 1) * limit;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   let query = db
     .from("email_log")
     .select(

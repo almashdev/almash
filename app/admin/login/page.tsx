@@ -1,37 +1,21 @@
-"use client";
+// Sign-in copied from the tokenrocket.ca build (app/admin/login/page.tsx),
+// which took this page's markup. Sign-in is Supabase Auth plus admin_users.
+import type { Metadata } from "next";
+import { signIn } from "@/app/admin/actions";
+import { SubmitButton } from "@/app/admin/submit-button";
 
-import { useState, FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+export const metadata: Metadata = { title: "Admin sign in | Almash", robots: { index: false, follow: false } };
 
-function LoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const from = searchParams.get("from") ?? "/admin";
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+const ERRORS: Record<string, string> = {
+  missing: "Enter your email and password.",
+  invalid: "Wrong email or password.",
+  not_admin: "This account does not have Admin access.",
+};
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-
-    const res = await fetch("/api/admin/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
-
-    if (res.ok) {
-      router.push(from);
-      router.refresh();
-    } else {
-      const { error: msg } = await res.json();
-      setError(msg ?? "Invalid password");
-      setLoading(false);
-    }
-  }
+export default async function AdminLoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  const message = error ? ERRORS[error] : undefined;
+  const inputCls = "w-full bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-2.5 text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors";
 
   return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center px-4">
@@ -40,45 +24,23 @@ function LoginForm() {
           <p className="text-zinc-400 text-sm uppercase tracking-widest mb-2">Almash</p>
           <h1 className="text-white text-2xl font-semibold">Admin Access</h1>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form action={signIn} className="space-y-4">
           <div>
-            <label className="block text-zinc-400 text-sm mb-1.5" htmlFor="password">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-2.5 text-white placeholder-zinc-600 focus:outline-none focus:border-zinc-500 transition-colors"
-              placeholder="Enter admin password"
-              required
-            />
+            <label className="block text-zinc-400 text-sm mb-1.5" htmlFor="email">Email</label>
+            <input id="email" name="email" type="email" autoComplete="username" required className={inputCls} />
           </div>
-
-          {error && (
-            <p className="text-red-400 text-sm">{error}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
+          <div>
+            <label className="block text-zinc-400 text-sm mb-1.5" htmlFor="password">Password</label>
+            <input id="password" name="password" type="password" autoComplete="current-password" required className={inputCls} />
+          </div>
+          {message && <p role="alert" className="text-red-400 text-sm">{message}</p>}
+          <SubmitButton
+            label="Sign in"
+            pendingLabel="Signing in..."
             className="w-full bg-white text-zinc-900 rounded-lg px-4 py-2.5 font-medium hover:bg-zinc-100 transition-colors disabled:opacity-50"
-          >
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
+          />
         </form>
       </div>
     </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense>
-      <LoginForm />
-    </Suspense>
   );
 }

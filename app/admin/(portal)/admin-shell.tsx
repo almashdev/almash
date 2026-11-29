@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useState, Suspense } from "react";
+import { signOut } from "@/app/admin/actions";
 import { ADMIN_TOP, topCurrent, withBrand } from "@/lib/admin-top";
 
 const BRANDS = [
@@ -50,9 +51,7 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
   }
 
   async function handleLogout() {
-    await fetch("/api/admin/logout", { method: "POST" });
-    router.push("/admin/login");
-    router.refresh();
+    await signOut();
   }
 
   return (
@@ -136,16 +135,13 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
 function TopBar({ onMenu }: { onMenu: () => void }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const brand = searchParams.get("brand") ?? "";
   const here = topCurrent(ADMIN_TOP, pathname);
   const cell =
     "flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 text-[11px] leading-tight font-semibold whitespace-nowrap";
 
   async function handleLogout() {
-    await fetch("/api/admin/logout", { method: "POST" });
-    router.push("/admin/login");
-    router.refresh();
+    await signOut();
   }
 
   return (
@@ -177,7 +173,8 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   );
 }
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+// Client shell (sidebar and top bar). The Admin check is in ./layout.tsx.
+export default function AdminShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const sidebar = (

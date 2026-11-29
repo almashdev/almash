@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ADMIN_TOP, TOP_MAX, topCurrent, withBrand } from "./admin-top.ts";
 
-const layout = readFileSync(new URL("../app/admin/layout.tsx", import.meta.url), "utf8");
+const layout = readFileSync(new URL("../app/admin/(portal)/admin-shell.tsx", import.meta.url), "utf8");
 
 test("the top bar has 2 to 4 direct buttons, each with a label and an admin address", () => {
   assert.ok(ADMIN_TOP.length >= 2 && ADMIN_TOP.length <= TOP_MAX);

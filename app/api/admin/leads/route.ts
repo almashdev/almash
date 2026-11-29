@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const { searchParams } = req.nextUrl;
   const source = searchParams.get("source");
   const status = searchParams.get("status");
@@ -35,9 +35,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const body = await req.json();
 
   // Support bulk import: array of leads
@@ -73,9 +74,10 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const body = await req.json();
   const { id, ...rest } = body;
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
@@ -92,9 +94,10 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const { id } = await req.json();
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
 

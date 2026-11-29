@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  const db = getSupabaseAdmin();
+  const db = auth.db;
 
   const { data, error } = await db
     .from("blog_posts")
@@ -19,10 +19,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const body = await req.json();
 
   const allowed = [
@@ -51,10 +52,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
   const { id } = await params;
-  const db = getSupabaseAdmin();
+  const db = auth.db;
 
   const { error } = await db.from("blog_posts").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

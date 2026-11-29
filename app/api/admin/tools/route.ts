@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const { data, error } = await db
     .from("tools")
     .select("*")
@@ -17,9 +17,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const body = await req.json();
   const { name, url, category, description, is_paid, monthly_cost, notes } = body;
 
@@ -36,9 +37,10 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const body = await req.json();
   const { id, ...rest } = body;
 
@@ -62,9 +64,10 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const { id } = await req.json();
 
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });

@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
   const { id } = await params;
-  const db = getSupabaseAdmin();
+  const db = auth.db;
 
   const [contactRes, emailsRes] = await Promise.all([
     db.from("contacts").select("*").eq("id", id).single(),
@@ -33,7 +33,8 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
   const { id } = await params;
   const body = await req.json();
 
@@ -52,7 +53,7 @@ export async function PATCH(
     return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
   }
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const { data, error } = await db
     .from("contacts")
     .update(patch)

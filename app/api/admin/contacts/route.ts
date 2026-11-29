@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
   const { searchParams } = req.nextUrl;
   const source = searchParams.get("source");
   const status = searchParams.get("status");
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const limit = 50;
   const offset = (page - 1) * limit;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   let query = db
     .from("contacts")
     .select("*", { count: "exact" })
@@ -43,7 +43,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
   const body = await req.json();
   const { name, email, phone, inquiry, source, status, form_data, notes } = body;
 
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "email and source are required" }, { status: 400 });
   }
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const { data, error } = await db
     .from("contacts")
     .insert({ name, email, phone, inquiry, source, status: status ?? "new", form_data, notes })

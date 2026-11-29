@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import { requireAdmin } from "@/lib/admin-guard";
 
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
-  const db = getSupabaseAdmin();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+  const db = auth.db;
   const source = req.nextUrl.searchParams.get("source") ?? "";
 
   let query = db
@@ -23,8 +23,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
-  const db = getSupabaseAdmin();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+  const db = auth.db;
   const body = await req.json();
   const { id, fulfillment_stage, payment_amount, service_description, notes } = body;
 

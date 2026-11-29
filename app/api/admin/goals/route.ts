@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase";
-import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { requireAdmin } from "@/lib/admin-guard";
 
 // Compute the date range for a goal based on its period / start_date / end_date
 function getDateRange(goal: {
@@ -49,7 +49,7 @@ function getDateRange(goal: {
 }
 
 async function calcCurrentValue(
-  db: ReturnType<typeof getSupabaseAdmin>,
+  db: SupabaseClient,
   goal: {
     goal_type: string;
     source: string | null;
@@ -125,9 +125,10 @@ async function calcCurrentValue(
 }
 
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const source = req.nextUrl.searchParams.get("source");
 
   let query = db.from("goals").select("*").order("created_at", { ascending: false });
@@ -148,9 +149,10 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const body = await req.json();
   const { source, goal_type, title, target_value, manual_current, period, start_date, end_date, notes } = body;
 
@@ -181,9 +183,10 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const body = await req.json();
   const { id, ...rest } = body;
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
@@ -202,9 +205,10 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!isAdminAuthorized(req)) return unauthorizedResponse();
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
 
-  const db = getSupabaseAdmin();
+  const db = auth.db;
   const { id } = await req.json();
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
 
