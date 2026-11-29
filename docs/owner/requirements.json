@@ -322,5 +322,41 @@
     "done_when": "no Almash step runs in the CarmaCars profile and no CarmaCars step in the Almash profile.",
     "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-028",
+    "title": "BuyBack tests the phones it buys",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 20 (chat turns 5576 and 5578)",
+    "owner_quote": "\"Buyback should have a way to test out phones that r being purchased.\" | \"How about buttons? You missed that. I feel like there's still a lot of things there that you've missed. And like a manual checklist for scratches and dents and damages. Be more thorough.\"",
+    "rule": "BuyBack has a seller QR self-test page, a guided staff checklist (every button, biometrics, zone-by-zone damage, ports, liquid, parts history, photo set with scale), identity and lock checks, A/B/C/D grading that sets the offer with evidence per deduction, and seller e-sign acceptance before payout.",
+    "done_when": "a test phone goes through the QR self-test and the staff checklist, gets a grade and an offer with evidence per deduction, and cannot be paid out before the seller e-signs.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-029",
+    "title": "Smart data-check pop-ups (Almash half of CarmaCars REQ-278)",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 20 (chat turn 5573)",
+    "owner_quote": "\"U should tell him the address is wrong as a pop up or something. Make this shit smarter\"",
+    "rule": "a registry of data checks (wrong-region address, licence missing or expiring, payroll, phone, name mismatch, agreement missing fields, WhatsApp tag) shows a blocking or warning pop-up with the fix inline; Admin sees open issues per person with a reminder button; each check has a test. Ported from CarmaCars by copying its code (REQ-001).",
+    "done_when": "each listed check shows its pop-up for a test person in each Almash business that has staff, Admin lists open issues with a reminder button, and every check has a test.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-030",
+    "title": "One registry of every notification and data type (Almash half of CarmaCars REQ-279)",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 20 (chat turn 5628)",
+    "owner_quote": "\"And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?\"",
+    "rule": "one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.",
+    "done_when": "the registry exists in each Almash repo and a check fails a build that adds an event with no entry.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
