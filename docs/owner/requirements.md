@@ -175,3 +175,21 @@ How to use this file:
 - Owner: "i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash"
 - Rule: Almash and CarmaCars keep separate Quo, Cloudflare and GitHub accounts; the Almash work phone line (+1 647-575-3377) is not the CarmaCars line. Almash edits resume once CarmaCars is live and optimized ("then we'll go back to editting almash").
 - Done when: no Almash code or secret points at a CarmaCars account, and the reverse.
+
+### REQ-019 One infrastructure for every business, same as CarmaCars
+- Status: in progress
+- Proof: to be added with the work
+- Test: GAP
+- Asked: Nov 28 19:33
+- Owner: "I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel"
+- Rule: every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES with Resend as fallback, Quo for phone and texts), like CarmaCars. No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.
+- Done when: each business site answers from the OVH server through Cloudflare; no vercel.json, Vercel env vars or Supabase cloud URL remain in any repo; email goes through SES; the Vercel and Supabase cloud projects are listed for the owner to delete.
+
+### REQ-020 Remove OpenClaw
+- Status: in progress
+- Proof: to be added with the work
+- Test: GAP
+- Asked: Nov 28 19:33
+- Owner: "Openclaw is no longer being used. You can remove whatever was set up for that"
+- Rule: no code, key, route, env var, doc or workflow for OpenClaw stays in any Almash repo or on the server.
+- Done when: a search for openclaw in every Almash repo finds only this entry; the OPENCLAW_API_KEY secret is listed for removal wherever it is set.
