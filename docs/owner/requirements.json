@@ -358,5 +358,17 @@
     "done_when": "the registry exists in each Almash repo and a check fails a build that adds an event with no entry.",
     "proof": "none yet",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-031",
+    "title": "SEO, AEO and GEO check on every Almash site",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 28 19:53 (chat turn 6867)",
+    "owner_quote": "\"Is our SEO AEO and GEO all perfect and tip top and ranking extremely well? Check it for carmacars and all the Almash builds\"",
+    "rule": "once a site is live on the Almash server, it gets the same audit as CarmaCars REQ-168: technical SEO (titles, canonical, structured data, sitemap, robots, speed), answer-engine readiness (FAQ and direct-answer blocks, llms.txt), and local search (business schema, name, address and phone consistency, Google Business and ChatGPT profiles), using Search Console data from the site's own property. Safe fixes ship; any decision that drops traffic goes to the owner.",
+    "done_when": "each Almash site has a written audit, its fixes shipped, its sitemap submitted to Search Console, and its ChatGPT profile (REQ-025) claimed.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
