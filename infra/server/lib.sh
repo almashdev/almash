@@ -37,14 +37,15 @@ ssh_setup() {
 }
 # the admin user once bootstrap has made it, else the install-time user
 SSH_USER=""
-ssh_opts() { echo "-i $SSH_DIR/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$SSH_DIR/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30"; }
+# one shared connection per user (ControlMaster): ufw limits port 22 to 6 new connections in 30 s (Nov 29: provision timed out)
+ssh_opts() { echo "-o ControlMaster=auto -o ControlPath=$SSH_DIR/cm-%r -o ControlPersist=600 -i $SSH_DIR/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$SSH_DIR/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30"; }
 srv() { # srv <command...>: runs on the server
   ssh_setup
   if [ -z "$SSH_USER" ]; then
     local u
     for u in almash ubuntu root; do
-      # shellcheck disable=SC2046 # word splitting of the options is wanted
       # -n: the probe must not read stdin (it swallowed the start of the infra.tgz upload, Nov 29)
+      # shellcheck disable=SC2046 # word splitting of the options is wanted
       if ssh -n $(ssh_opts) "$u@$(server_ip)" true 2>/dev/null; then SSH_USER=$u; break; fi
     done
     [ -n "$SSH_USER" ] || die "none of the users almash, ubuntu, root on $(server_ip) accepts ALMASH_SSH_KEY (was its public half pasted at OVH install?)"
