@@ -430,5 +430,41 @@
     "done_when": "CI and test jobs run on the Almash server or only in the 2am to 7am window, the runner is proven on a full run, and GitHub minutes stay above zero.",
     "proof": "none yet",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-037",
+    "title": "Get the Made-in-China account back; answer Alibaba and Made-in-China messages",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 24 (chat turns 5920, 6016)",
+    "owner_quote": "\"U need to get me back on made in China asap\" / \"made in China, alibaba responded to\"",
+    "rule": "the appeal to the Made-in-China support address is sent from the owner's Gmail and the account works again. Alibaba and Made-in-China messages are answered, with drafts shown to the owner first. The CarmaCars REQ on answering supplier RFQs covers RFQs only; this adds the account appeal. The CarmaCars Quote Desk refresh (CarmaCars REQ-302) waits on it.",
+    "done_when": "the appeal is sent, the account works again, and every open Alibaba and Made-in-China message has an answered draft.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-038",
+    "title": "The Almash hub does admin work for every business from one place",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 24 (chat turns 5965, 5968)",
+    "owner_quote": "\"Make sure Almash portal can do admin work merged across every single business and it's not annoying. Like for example but not limited to, approving all socials, viewing earnings etc\" / \"EVERYTHUNG even leads and visitors and everything else. Don't skip shit\"",
+    "rule": "the hub shows one approval queue (socials, refunds, payouts, quotes, applications, reviews), earnings per business and combined, leads, live visitors, customer search, alerts and To dos from every business in one list, with one sign-in and one digest. This covers every business except PiggyBank and CarmaCars per the hub spec. A coverage matrix lists every admin function as full, read or deep-link, with a reason for each. REQ-005 covers only the CarmaCars read card.",
+    "done_when": "each function above works in the hub and the coverage matrix has no unexplained gap.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-039",
+    "title": "All Almash builds live and working, with their services",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 24 (chat turn 6016)",
+    "owner_quote": "\"Work as fast as possible. Need new payment provider, email provider, twilio working, quo working, ses working, server working, all ASAP with stripe shit filled out and App Store applied and all online jobs, made in China, alibaba responded to and all Almash builds live and functional\"",
+    "rule": "the new payment provider, SES, Twilio and Quo work; the Almash server serves every business; Apple and Google accounts are applied for; OnlineJobs, Made-in-China and Alibaba messages are answered; each Almash build is live and healthy. REQ-003 and REQ-004 cover the apps and the server in principle; this is the dated all-at-once instruction. The card processor question is open in CarmaCars REQ-300 (Helcim only) against REQ-292 (processor still to be chosen): it is marked Needs owner answer there.",
+    "done_when": "each service and each build above works, checked by a live health check per build.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
