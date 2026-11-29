@@ -250,5 +250,77 @@
     "done_when": "each business's app is live on the App Store and Google Play and opens its portal.",
     "proof": "none yet",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-022",
+    "title": "Every setup step is taken to the last click, with the exact place to click",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 29 03:57 to 04:11",
+    "owner_quote": "\"ur instructions r unclear as to what to press and what to do for me\" \"tell me all the clicks u need me to do\" \"almash tokens: take me to the exact places to click for copy and pasting, make this easy for me\"",
+    "rule": "for every Almash setup that needs the owner (tokens, secrets, OVH reinstall, DNS, store accounts) the pages are opened in the Almash Chrome profile with fields filled, and the owner gets one list naming each exact click in order. He pastes and clicks only.",
+    "done_when": "each setup has a prepared page and a numbered click list, and the laptop list shows only the final clicks.",
+    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-023",
+    "title": "Get the Almash server work done without being asked again",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 29 04:11",
+    "owner_quote": "\"do the fucking server shit im fed up of bringing it up\" \"also idk whats currently on the almash ovh server, u set it up urself\"",
+    "rule": "the Almash OVH server work (REQ-004, REQ-019) is driven by Claude to the owner's final clicks without reminders, and a current note says what runs on the server.",
+    "done_when": "the server is provisioned, each brand is deployed on it, and a note lists what is installed.",
+    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-024",
+    "title": "One central Almash careers page; Almash hires customer service and operations and sales",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 12 (chat turn 4804)",
+    "owner_quote": "\"I want all Almash hiring pages to sync to a central Almash careers page and Almash should be hiring for customer service slash operations and for sales\"",
+    "rule": "every Almash business hiring page feeds one central Almash careers page; Almash recruits for customer service and operations, and for sales.",
+    "done_when": "the central page lists every open role from every business and the two role types are open.",
+    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-025",
+    "title": "A business profile in ChatGPT for each Almash business",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 29 03:18",
+    "owner_quote": "\"Apparently, we can submit our business to ChatGPT so that they have a business profile for us\"",
+    "rule": "each Almash business with a public website is claimed and verified in the ChatGPT Business Hub (same as CarmaCars REQ-182).",
+    "done_when": "each business shows its verified profile with correct address, hours, phone, website and services.",
+    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-026",
+    "title": "The owner's name appears on no public page of any business",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 29 04:11",
+    "owner_quote": "\"remove my name from everywhere asap\" \"It shouldn't be anywhere public at all. That's unacceptable.\"",
+    "rule": "no Almash business site, public repository, structured data, sitemap or public PDF shows the owner's name (the same rule as CarmaCars REQ-181).",
+    "done_when": "a check fails the build when an owner name reaches a public page, and every Almash site and repository is clean.",
+    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-027",
+    "title": "Setup, usage and account changes stay with the owner's own accounts and Chrome profile",
+    "area": "1. All businesses",
+    "status": "in progress",
+    "asked": "Nov 28 19:46",
+    "owner_quote": "\"You have access to 2 different Chrome profiles. One of the Chrome profiles is for Almatch and has everything signed out already.\"",
+    "rule": "Almash browser work uses the Almash Chrome profile and the Almash accounts only; CarmaCars work uses the CarmaCars profile.",
+    "done_when": "no Almash step runs in the CarmaCars profile and no CarmaCars step in the Almash profile.",
+    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
+    "test": "GAP"
   }
 ]
