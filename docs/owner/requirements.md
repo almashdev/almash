@@ -202,3 +202,57 @@ How to use this file:
 - Owner: "Don't forget that we want to launch apps for everything."
 - Rule: every Almash business that has a portal (and CarmaCars, its REQ-084) ships an iOS and Android app in the stores, built from its website the way CarmaCars' native shell is, under that business's own store listing and branding.
 - Done when: each business's app is live on the App Store and Google Play and opens its portal.
+
+### REQ-022 Every setup step is taken to the last click, with the exact place to click
+- Status: in progress
+- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Test: GAP
+- Asked: Nov 29 03:57 to 04:11
+- Owner: "ur instructions r unclear as to what to press and what to do for me" "tell me all the clicks u need me to do" "almash tokens: take me to the exact places to click for copy and pasting, make this easy for me"
+- Rule: for every Almash setup that needs the owner (tokens, secrets, OVH reinstall, DNS, store accounts) the pages are opened in the Almash Chrome profile with fields filled, and the owner gets one list naming each exact click in order. He pastes and clicks only.
+- Done when: each setup has a prepared page and a numbered click list, and the laptop list shows only the final clicks.
+
+### REQ-023 Get the Almash server work done without being asked again
+- Status: in progress
+- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Test: GAP
+- Asked: Nov 29 04:11
+- Owner: "do the fucking server shit im fed up of bringing it up" "also idk whats currently on the almash ovh server, u set it up urself"
+- Rule: the Almash OVH server work (REQ-004, REQ-019) is driven by Claude to the owner's final clicks without reminders, and a current note says what runs on the server.
+- Done when: the server is provisioned, each brand is deployed on it, and a note lists what is installed.
+
+### REQ-024 One central Almash careers page; Almash hires customer service and operations and sales
+- Status: in progress
+- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Test: GAP
+- Asked: Nov 12 (chat turn 4804)
+- Owner: "I want all Almash hiring pages to sync to a central Almash careers page and Almash should be hiring for customer service slash operations and for sales"
+- Rule: every Almash business hiring page feeds one central Almash careers page; Almash recruits for customer service and operations, and for sales.
+- Done when: the central page lists every open role from every business and the two role types are open.
+
+### REQ-025 A business profile in ChatGPT for each Almash business
+- Status: in progress
+- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Test: GAP
+- Asked: Nov 29 03:18
+- Owner: "Apparently, we can submit our business to ChatGPT so that they have a business profile for us"
+- Rule: each Almash business with a public website is claimed and verified in the ChatGPT Business Hub (same as CarmaCars REQ-182).
+- Done when: each business shows its verified profile with correct address, hours, phone, website and services.
+
+### REQ-026 The owner's name appears on no public page of any business
+- Status: in progress
+- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Test: GAP
+- Asked: Nov 29 04:11
+- Owner: "remove my name from everywhere asap" "It shouldn't be anywhere public at all. That's unacceptable."
+- Rule: no Almash business site, public repository, structured data, sitemap or public PDF shows the owner's name (the same rule as CarmaCars REQ-181).
+- Done when: a check fails the build when an owner name reaches a public page, and every Almash site and repository is clean.
+
+### REQ-027 Setup, usage and account changes stay with the owner's own accounts and Chrome profile
+- Status: in progress
+- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Test: GAP
+- Asked: Nov 28 19:46
+- Owner: "You have access to 2 different Chrome profiles. One of the Chrome profiles is for Almatch and has everything signed out already."
+- Rule: Almash browser work uses the Almash Chrome profile and the Almash accounts only; CarmaCars work uses the CarmaCars profile.
+- Done when: no Almash step runs in the CarmaCars profile and no CarmaCars step in the Almash profile.
