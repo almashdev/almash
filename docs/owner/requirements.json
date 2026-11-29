@@ -466,5 +466,17 @@
     "done_when": "each service and each build above works, checked by a live health check per build.",
     "proof": "none yet",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-040",
+    "title": "App Store seller line must not show the numbered company",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 1 (CarmaCars chat turns 2844, 2846; date inferred)",
+    "owner_quote": "\"Also the App Store cannot publically display our corp number. That's insane. We need a workaround for that\" | \"Cannot rename corp. either have to launch it from Almash Corp or from a separate corp or just do the numbered corp\"",
+    "rule": "the App Store seller name shows the publisher company, not the numbered company. The assistant recommended Almash Corp as publisher, pending the other owner's OK. Store listings, privacy policy and terms name the publisher and the operating company. A publishing agreement between Almash Corp and the numbered company is flagged for the lawyer. Related: REQ-003 and CarmaCars REQ-291.",
+    "done_when": "the choice is recorded; each store listing shows the chosen publisher; the lawyer flag exists.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
