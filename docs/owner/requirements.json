@@ -394,5 +394,41 @@
     "done_when": "each repo's port-carmacars-nov28 checklist has every item built and a ledger line, and no open port branch remains.",
     "proof": "branch port-carmacars-nov28 merged to main in the 9 Almash repos (checklists only, no code ported yet)",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-034",
+    "title": "tokenrocket.ca is back on Cloudflare with its nameservers changed",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 27 (chat turn 6417)",
+    "owner_quote": "\"do the Roshan and Token Rocket and Academy video shit for me once you have access to my laptop.\"",
+    "rule": "tokenrocket.ca was removed from Cloudflare because its nameservers were never changed at the registrar. It is added again to the Almash Cloudflare account and the registrar nameservers are changed, in the owner's Almash Chrome profile.",
+    "done_when": "tokenrocket.ca is active on the Almash Cloudflare account and a DNS lookup shows the Cloudflare nameservers.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-035",
+    "title": "Review every notification and add the missing ones (Almash half of CarmaCars REQ-279)",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 27 (chat turn 6450)",
+    "owner_quote": "\"I think you need a thorough review of every single notification sent out as many are missing\"",
+    "rule": "each Almash build gets the same audit as CarmaCars: a matrix of every event by recipient and channel (bell, push, email, text, calendar invite) as present, added or fixed, with each missing notification added in the brand's voice.",
+    "done_when": "each Almash repo has its notification matrix, each missing notification is added, and a DB test fails when a catalogued event has no recipient or channel.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-036",
+    "title": "Tests run on the Almash server or from 2am to 7am, not on GitHub minutes",
+    "area": "1. All businesses",
+    "status": "not started",
+    "asked": "Nov 27 (chat turns 6481, 6484, 6486, 6488)",
+    "owner_quote": "\"or just do the tests only at night from like 2am to 7am no? also laptop is on\" / \"keep the repo public until u switch to the server, i dont wait to get stuck not having github minutes cuz u cant figure out how to switch to the server\"",
+    "rule": "CI and test jobs run on the Almash server, or only in a test window of 2am to 7am Toronto, so GitHub minutes never reach zero. The repositories stay public until the server runner is proven. Same rule as CarmaCars REQ-088.",
+    "done_when": "CI and test jobs run on the Almash server or only in the 2am to 7am window, the runner is proven on a full run, and GitHub minutes stay above zero.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
