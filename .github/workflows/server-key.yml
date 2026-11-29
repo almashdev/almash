@@ -27,7 +27,7 @@ jobs:
           REPLACE: ${{ inputs.replace }}
         run: |
           [ -n "$GH_TOKEN" ] || { echo "::error::the ALMASH_ADMIN_TOKEN secret is missing (docs/server/GO-LIVE.md, step 2)"; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/environments/production" > /dev/null 2>&1 || gh api -X PUT "repos/$GITHUB_REPOSITORY/environments/production" > /dev/null
+          # the job's `environment: production` makes the environment; the token needs no Administration permission
           if gh secret list --env production -R "$GITHUB_REPOSITORY" | grep -q '^ALMASH_SSH_KEY\b' && [ "$REPLACE" != true ]; then
             echo "::error::ALMASH_SSH_KEY already exists; tick replace to make a new one"; exit 1
           fi
