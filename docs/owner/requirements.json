@@ -308,8 +308,8 @@
     "owner_quote": "\"remove my name from everywhere asap\" \"It shouldn't be anywhere public at all. That's unacceptable.\"",
     "rule": "no Almash business site, public repository, structured data, sitemap or public PDF shows the owner's name (the same rule as CarmaCars REQ-181).",
     "done_when": "a check fails the build when an owner name reaches a public page, and every Almash site and repository is clean.",
-    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
-    "test": "GAP"
+    "proof": "kit 0.2.1: packages/kit/src/seo/private-names.ts (the names as hashes), packages/kit/src/seo/audit.ts (the SEO audit fails a page or sitemap that names an owner). Each brand gets it when it re-vendors the kit; brands' customer emails still to check",
+    "test": "packages/kit/src/seo/seo.test.ts 'private names'"
   },
   {
     "id": "REQ-027",
