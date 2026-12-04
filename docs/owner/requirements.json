@@ -622,5 +622,89 @@
     "done_when": "each live business produces its own statements from its own ledger.",
     "proof": "ledger package ported in the R48 brand ports (see REQ-001)",
     "test": "GAP"
+  },
+  {
+    "id": "REQ-053",
+    "title": "Read each brand's earlier build before rebuilding",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Nov 15 (recorded Dec 4 from the chat audit)",
+    "owner_quote": "\"for zillions and clean guys and buyback program and ad runners and book you looked at the previous things that were built before building and Token Rocket. Like you looked at the GitHub stuff, right?\"",
+    "rule": "Before rebuilding a brand, read its earlier GitHub build and keep its features.",
+    "done_when": "each repo has an inventory of old features, each marked kept or dropped.",
+    "proof": "not started",
+    "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-054",
+    "title": "Guide, academy and investor deck per business",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Nov 14 (recorded Dec 4 from the chat audit)",
+    "owner_quote": "\"Make an academy and guide and investor deck for each of those businesses\"",
+    "rule": "Every business has its own guide, academy and investor deck, kept accurate per release.",
+    "done_when": "each repo has all three and a check that every guide button exists.",
+    "proof": "not started",
+    "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-055",
+    "title": "Mobile text fits; What's new and Report a bug on every build",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Nov 14 (recorded Dec 4 from the chat audit)",
+    "owner_quote": "\"on mobile, there’s a bunch of things that don’t show up properly, like the what’s new and report a bug thing. The text is just going off on the sides. Make sure to implement all of these for all the Elmash builds.\"",
+    "rule": "Each build has the What's new and Report a bug features, with no text off the screen on phones.",
+    "done_when": "an e2e test at 360 px shows both with no overflow on each build.",
+    "proof": "not started",
+    "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-056",
+    "title": "Rewards, photo editor and other CarmaCars changes go to every site",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Nov 15 (recorded Dec 4 from the chat audit)",
+    "owner_quote": "\"make sure these changes go across all of the websites too and all of those sites are ready to deploy\" / \"And did you build this photo editing stuff for all of the websites as well?\"",
+    "rule": "Rewards (tiers, birthday and holiday discounts) and the photo editor are ported to every site that sells to the public or shows products; every site stays deploy-ready.",
+    "done_when": "each repo has them and passes its checks.",
+    "proof": "not started",
+    "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-057",
+    "title": "Almash uses its own Airwallex account",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Dec 4 10:10 (recorded Dec 4 from the chat audit)",
+    "owner_quote": "\"Almash will use its own airwallex account\"",
+    "rule": "The Almash businesses take card payments through their own Airwallex account, separate from the CarmaCars account (TokenRocket stays on crypto wallets).",
+    "done_when": "each Almash build that takes cards is set up with the Almash Airwallex account and no CarmaCars keys.",
+    "proof": "not started",
+    "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-058",
+    "title": "almash.ca serves the site; domain redirects",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Nov 13 and Nov 14 (recorded Dec 4 from the chat audit)",
+    "owner_quote": "\"Almashauto needs to just be a page that says Almash auto became carmacars and a button that leads to carmacars ... Ontarioboard and [the owner's personal domain] should go to Almash.ca\" / \"Why is almash.ca showing a random menu of shit, isn’t it my domain??\" / \"Automash Auto doesn’t exist anymore. It became Karma Cars.\"",
+    "rule": "almash.ca and www serve the Almash site (no parking page). The Almash Auto domain shows \"Almash Auto became CarmaCars\" with a button to carmacars.ca. The other named domains redirect to almash.ca. Almash Auto is not an active brand. The owner's name never appears publicly.",
+    "done_when": "each domain resolves as stated.",
+    "proof": "not started",
+    "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-059",
+    "title": "Register and add the remaining domains to Cloudflare",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Nov 29 13:41 (recorded Dec 4 from the chat audit)",
+    "owner_quote": "\"30 Cloudflare or not registered yet\"",
+    "rule": "adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are either on Cloudflare or not registered; register the missing ones and add them to Cloudflare.",
+    "done_when": "each is active on Cloudflare, or listed for the owner to register.",
+    "proof": "not started",
+    "test": "to be added with the work"
   }
 ]

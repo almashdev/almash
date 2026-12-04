@@ -23,7 +23,11 @@ How to use this file:
 - Owner (Nov 28 18:52, chat turn 6841): "For the Almash builds, just copy the relevant code. Don't build from scratch."
 - Added Rule: a port copies the CarmaCars code and its tests and changes only names, branding, the business's words and data. No CarmaCars name or car wording stays where a user sees it.
 - Rule: Every CarmaCars upgrade and fix (R48, R49, R50, hotfixes, R51) is ported to every Almash business build (CleanGuys, Zillions, Ajar, BuyBack, Boook, AdRunners, PiggyBank, TokenRocket, hub), one combined port release per brand, each brand in its own project. Widgets, reels, countdown, games and trackers apply to all businesses. Each CarmaCars release closes with the port list for the brands.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 12 and Nov 13
+- Owner (Dec 4 audit): "I want you to use what you built with Karma Cars to make everything better and to implement all the cool features that we've done with Karma Cars that are relevant to each business, and not just copy Karma Cars" / "Signals, leads. Just the building and layout of different pages. Usability. Speed. Security. The structure with the server and stuff. And way more." / "Yes, using the code from carmacars is 100% okay." / "It should include all of the processes from start to finish that we have implemented with karmacars.ca, such as the emails, SEO, Search Console, server, sign-ins, notifications, reviews, portals ... the self-healing stuff, the lead stuff, the games. The phone number stuff for salespeople. The integration with the phone software."
+- Added Rule (Dec 4 audit): Port CarmaCars features into every build, adapted, by copying code. Each build gets every relevant CarmaCars feature, copied from the CarmaCars code and adapted to the business (not a car rental clone). "Games" means public prize games for leads, not staff games. Keep a feature catalog per business.
 - Done when: Each brand has a merged port of the latest CarmaCars release and a docs/almash-port ledger line per feature.
+- Added Done when (Dec 4 audit): each repo has a catalog with each CarmaCars feature marked ported or not relevant, and the ported ones pass tests.
 
 ### REQ-002 Brand port map (what each brand gets)
 - Status: in progress
@@ -90,7 +94,11 @@ How to use this file:
 - Asked: Nov 20 11:35
 - Owner: "an auto-generated CONTENT CALENDAR per business, approved by staff before anything goes live"
 - Rule: Monthly calendar per brand: pillars, format mix, captions, hashtags, best times, audio suggestion; staff approval queue (approve, edit, reject, regenerate); nothing publishes unapproved; per-post performance feeds the next month. Claude creates the social accounts for ALL businesses where missing (owner sets passwords and codes).
+- Asked (added, recorded Dec 4 from the chat audit): Nov 16, Nov 17 and Nov 19
+- Owner (Dec 4 audit): "Are all of the businesses, including Karma Cars, generating social media content automatically?" / "Connect all brands to Instagram and TikTok and WhatsApp and Facebook directly" / "Every page is auto generating social content in video, photo, and carousel formats with captions and auto replies and music and everything right?"
+- Added Rule (Dec 4 audit): Social content and direct social connections for every brand. Each brand connects to its Instagram, TikTok, WhatsApp and Facebook and auto-generates video, photo and carousel posts with captions, music and auto replies (follow the CarmaCars REQ-615 strategy rules).
 - Done when: Each brand has a calendar and approval queue; accounts exist.
+- Added Done when (Dec 4 audit): each brand has the four connections live and a scheduled job proving posts in three formats.
 
 ### REQ-009 Branded email on every device
 - Status: in progress
@@ -119,7 +127,11 @@ How to use this file:
 - Asked: Nov 20
 - Owner: Work contact is the Quo line for all Almash businesses except TokenRocket
 - Rule: Every Almash business uses the shared Quo line and the cross-business lead inbox in the hub, except TokenRocket.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 13 and Nov 15
+- Owner (Dec 4 audit): "all of my other businesses share one phone number though." / "It's a smart idea to route customers by which database they exist in." / "I don't want a separate personal number for each rep. I never wanted that." / "Don't put this call may be recorded on those calls, because those calls will be through quo" / "[the Quo number] is the correct phone number for quo and for all Almash businesses (except TokenRocket)"
+- Added Rule (Dec 4 audit): One shared phone number; no per-rep number; no recording notice. All Almash businesses except TokenRocket share the one Quo line; calls and texts are routed by which business's records hold the caller; no personal number per rep; no "call may be recorded" notice.
 - Done when: Each brand's contact and lead flow goes through the shared line and hub inbox.
+- Added Done when (Dec 4 audit): the shared number is set in each repo except TokenRocket; a known customer's call routes to the right business.
 
 ### REQ-012 Full keyword research for every Almash build
 - Status: not started
@@ -155,8 +167,12 @@ How to use this file:
 - Asked: Nov 20 to Nov 27
 - Owner: Opus for new features, money, security, privacy and tricky debugging; Sonnet for merges, test fixes, guides, small bugs; Haiku for trivial lookups; never Fable
 - Rule: One combined CI run per release; helpers do not run CI; 4 or 5 helpers at once; queue new requests into the unreleased release; each business runs in its own project; GitHub is the source of truth for code and database; push finished work without asking; close unused browser tabs; use the web version of apps in the browser; ping the owner when work needs his laptop.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 13
+- Owner (Dec 4 audit): "Introduce all of these new updates to each of the business GitHubs and make sure that the business GitHub stuff that you've done is extremely thorough. Once you have done that, then I will authorize you to push them."
+- Added Rule (Dec 4 audit): Push business repos only after the owner authorizes (Nov 13). OPEN QUESTION (Dec 4 audit): this conflicts with the standing rule in this file to push finished work without asking. Ask the owner whether the Nov 13 rule still holds for the Almash repos; until he answers, the newer rule stands.
 - Done when: Each release follows the list.
 - Amended Nov 29 (seventh pass), Nov 1 (CarmaCars chat turns 2860, 2862; date inferred): "Your usage is through the roof. Is there any way to be more efficient with it so that we can do more work every week and faster?" | "Ok just make sure to remember these efficiency things ur saying cuz we've discussed this before but u don't stick to it But I don't want functionality to get fucked up or builds to be broken or bad". Rules accepted: at most 3 helpers, one short report each, helpers never dispatch CI, one combined CI per release, a cheaper model for routine work, screenshots only when a look changed, owner requests queued into the next release, a fresh session per release, and no check weakened to save usage. Needs owner answer: at most 3 helpers, or 4 or 5 helpers at once (rule above)?
+- Added Done when (Dec 4 audit): the owner has answered and this item is marked kept or dropped.
 
 ### REQ-016 Instagram reels applied
 - Status: not started
@@ -194,7 +210,11 @@ How to use this file:
 - Owner (Nov 28 19:39, chat turn 6858): "The ovh server for Almash exists and so does the ses account and Cloudflare accout. Get everything live and get me to the final clicks for everything"
 - Owner (Nov 29 13:41, answer to "keep or cancel Resend?", CarmaCars REQ-147): "b and Almash server alerts should go through the same structure as carmaCars, where it's there for marketing, and then we mostly use Amazon SES."
 - Rule: every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES, Quo for phone and texts), like CarmaCars. Email: every email, including server alerts, goes through Amazon SES; Resend is kept for marketing only (Nov 29 13:41, same structure as CarmaCars REQ-147). No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 12 to Nov 14
+- Owner (Dec 4 audit): "Don’t use vercel anymore. Switch to the same set up as carmacars." / "Idk vercel, we’re using the same infrastructure as carmacars remember" / "Ur gonna need to do that as well as do all the switches from vercel to cloudflare" / "I was sharing one backend for all of my websites previously ... I own all those businesses with no other business partners, so they can kind of have some commingling."
+- Added Rule (Dec 4 audit): Infrastructure: OVH server, Cloudflare DNS, SES, Quo; no Vercel. All brands deploy to the Almash OVH server (one server, a database per business), with DNS on Cloudflare, email on Amazon SES and phones on Quo. No Vercel projects or deploys; every domain's DNS moves from Vercel to Cloudflare, done by Claude in the Almash Chrome.
 - Done when: each business site answers from the OVH server through Cloudflare; no vercel.json, Vercel env vars or Supabase cloud URL remain in any repo; email goes through SES; the Vercel and Supabase cloud projects are listed for the owner to delete.
+- Added Done when (Dec 4 audit): no repo has a Vercel deploy hook; every domain's records point at the OVH server in Cloudflare.
 
 ### REQ-020 Remove OpenClaw
 - Status: in progress
@@ -212,7 +232,11 @@ How to use this file:
 - Asked: Nov 28 21:33
 - Owner: "Don't forget that we want to launch apps for everything."
 - Rule: every Almash business that has a portal (and CarmaCars, its REQ-084) ships an iOS and Android app in the stores, built from its website the way CarmaCars' native shell is, under that business's own store listing and branding.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 13
+- Owner (Dec 4 audit): "Also all are going to be apps"
+- Added Rule (Dec 4 audit): Every build is also an app. Each business ships an app as well as a website.
 - Done when: each business's app is live on the App Store and Google Play and opens its portal.
+- Added Done when (Dec 4 audit): each repo has an app build.
 
 ### REQ-022 Every setup step is taken to the last click, with the exact place to click
 - Status: in progress
@@ -239,7 +263,11 @@ How to use this file:
 - Asked: Nov 12 (chat turn 4804)
 - Owner: "I want all Almash hiring pages to sync to a central Almash careers page and Almash should be hiring for customer service slash operations and for sales"
 - Rule: every Almash business hiring page feeds one central Almash careers page; Almash recruits for customer service and operations, and for sales.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 13
+- Owner (Dec 4 audit): "I want all Almash hiring pages to sync to a central Almash careers page and Almash should be hiring for customer service slash operations and for sales" / "Do executive assistant / customer service / operations. $500 for Almash hiring as well sales"
+- Added Rule (Dec 4 audit): Central careers page. Every brand's hiring page syncs to almash.ca/careers; Almash hires Executive Assistant / Customer Service / Operations at $500 a month, and Sales.
 - Done when: the central page lists every open role from every business and the two role types are open.
+- Added Done when (Dec 4 audit): a job posted on a brand shows on the central page.
 
 ### REQ-025 A business profile in ChatGPT for each Almash business
 - Status: in progress
@@ -248,7 +276,11 @@ How to use this file:
 - Asked: Nov 29 03:18
 - Owner: "Apparently, we can submit our business to ChatGPT so that they have a business profile for us"
 - Rule: each Almash business with a public website is claimed and verified in the ChatGPT Business Hub (same as CarmaCars REQ-182).
+- Asked (added, recorded Dec 4 from the chat audit): Dec 2
+- Owner (Dec 4 audit): "Make sure that ChatGPT business profile is checked on a regular basis for each business and set up for each business."
+- Added Rule (Dec 4 audit): ChatGPT business profile per business, checked regularly. Each business has a ChatGPT business profile that is set up and checked on a regular basis.
 - Done when: each business shows its verified profile with correct address, hours, phone, website and services.
+- Added Done when (Dec 4 audit): each business has a profile and a weekly check log.
 
 ### REQ-026 The owner's name appears on no public page of any business
 - Status: in progress
@@ -367,7 +399,11 @@ How to use this file:
 - Asked: Nov 24 (chat turns 5965, 5968)
 - Owner: "Make sure Almash portal can do admin work merged across every single business and it's not annoying. Like for example but not limited to, approving all socials, viewing earnings etc" / "EVERYTHUNG even leads and visitors and everything else. Don't skip shit"
 - Rule: the hub shows one approval queue (socials, refunds, payouts, quotes, applications, reviews), earnings per business and combined, leads, live visitors, customer search, alerts and To dos from every business in one list, with one sign-in and one digest. This covers every business except PiggyBank and CarmaCars per the hub spec. A coverage matrix lists every admin function as full, read or deep-link, with a reason for each. REQ-005 covers only the CarmaCars read card.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 12
+- Owner (Dec 4 audit): "there was a shared admin portal and staff portal for Almash to use across all of my businesses. And it actually worked. So each of the businesses will have its own admin and staff access, but Almash will have one for all of them combined all together."
+- Added Rule (Dec 4 audit): Shared Almash admin and staff portal. Each business has its own Admin and staff access; Almash has one combined portal over all of them. PiggyBank stays separate; Zillions, CleanGuys, AdRunners, TokenRocket, Ajar and Boook sit together under Almash.
 - Done when: each function above works in the hub and the coverage matrix has no unexplained gap.
+- Added Done when (Dec 4 audit): an Almash admin sees every grouped business from one portal; PiggyBank is separate.
 
 ### REQ-039 All Almash builds live and working, with their services
 - Status: not started
@@ -415,7 +451,11 @@ How to use this file:
 - Asked: Nov 30 (after the usage reset); earlier: a massive number of programmatic pages ("billions") for every Almash site
 - Owner: (recorded wording, Nov 30) give every Almash business its own SEO page multipliers and per-page information, as thorough as the CarmaCars spec, using it as the base template; figure out the relevant multipliers and info for each business
 - Rule: each business gets programmatic SEO pages with its own multipliers and per-page data sections as deep as the CarmaCars vehicle page spec: every service and synonym, every place in the enabled regions, real cited data only, charts and icons, a human-written paragraph per section, every offering on every page, the brand's design kit. No bloat pages outside the market. The exact page count is reported before submission. SEO, AEO and GEO on every page.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 13, Nov 15 and Nov 30
+- Owner (Dec 4 audit): "Make sure the SEO is really good across all of the Almash websites, even the almash one itself." / "Make a fuck ton of seo pages for each Almash page, like billions" / "make sure every single seo page and every notification is setup for all of the other pages" / "make sure every single Almash build has a relevant multiplier for the SEO pages for all sorts of different features and information built in for each build. ... Use what I gave you as a base template and add in as many multipliers just the same way that I did but for each other business."
+- Added Rule (Dec 4 audit): SEO: very thorough pages and multipliers per business. Each business gets the CarmaCars SEO system (multipliers, page sections as thorough as the CarmaCars vehicle page spec, sitemaps, Search Console) and the full notification set.
 - Done when: each brand's SEO_PAGES.md maps its multipliers and sections to the CarmaCars template, the pages are live, sitemaps are submitted and the counts were reported.
+- Added Done when (Dec 4 audit): each repo lists its multipliers and page sections, pages exist, and a notification registry exists.
 
 ### REQ-044 Every business launches its app on the App Store and Google Play, ranking high
 - Status: not started
@@ -433,7 +473,15 @@ How to use this file:
 - Asked: Nov 30, Dec 1
 - Owner: (recorded wording, Nov 30) Almash builds must include setup of: Google Search Console, Quo, Amazon SES, Cloudflare, the server, Google Workspace emails and aliases, Supabase if needed, Gemini if needed, our own AI on the server, subdomains, the payment processor
 - Rule: for every Almash business: domain on Cloudflare (WAF, caching, crawler settings); the Almash server with CI, deploy and backups; subdomains; own database from migrations in GitHub; the server's own AI for chat and auto-replies (Gemini only for images); Workspace mailbox and aliases; SES with DKIM, SPF and DMARC; Quo (shared line, except TokenRocket); the payment provider; Search Console and Bing; analytics with bot filtering and the visitor map; SEO pages from the template; owner's name nowhere public. Domains the owner still has to register or point (adrunners.ca, boook.ca, buybackprogram.ca, the tokenrocket.ca nameservers) are the only dependency; everything else is done up to his last click.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 30
+- Owner (Dec 4 audit): "There's a lot you have to do for the Almash builds once they go live ... like Google Search Console setup and doing the QUO setup and the Amazon SES. And Cloudflare and the server. And the Google Workspace emails. And the aliases. And if Supabase is needed, then that too. And Gemini, if that's necessary. And putting an AI into the server for Almash. And the subdomain stuff. And the payment processor."
+- Added Rule (Dec 4 audit): Setup checklist when each build goes live. Each build has a go-live checklist covering every item named, done by Claude up to the owner's final clicks.
+- Asked (added, recorded Dec 4 from the chat audit): Dec 1
+- Owner (Dec 4 audit): "bring every single Almash build live. and every component of them too. All integrations, all connections, and full tests."
+- Added Rule (Dec 4 audit): Bring every Almash build live, fully tested. After the CarmaCars work (owner, Nov 29: "do carmacars for now and then we'll do almash builds later once theyre live"), every build goes live with all integrations and full tests.
 - Done when: each business passes a live health check with every checklist item ticked.
+- Added Done when (Dec 4 audit): each repo's checklist is complete with proof per item.
+- Added Done when (Dec 4 audit): each site is live and its full test suite passes.
 
 ### REQ-046 Shared CarmaCars staff tools in every Almash build
 - Status: not started
@@ -451,7 +499,11 @@ How to use this file:
 - Asked: Nov 30
 - Owner: "This will have to get done across all businesses." (backlinks) / Growth operator: "Roll it out to every Almash business."
 - Rule: every business gets the Growth operator portal, a repeatable backlink and listings tracker, and promos scheduled ahead of every holiday and event. ChatGPT profiles are REQ-025; the content calendar is REQ-008.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 30
+- Owner (Dec 4 audit): "a good strategy to build a presence across many different websites, which increases our reputation. This will have to get done across all businesses."
+- Added Rule (Dec 4 audit): Backlinks and web presence for every business. The CarmaCars backlink and presence system runs for every business.
 - Done when: each business has the role, the tracker and a promo calendar in use.
+- Added Done when (Dec 4 audit): each business has a backlink log.
 
 ### REQ-048 Investor portal per business
 - Status: not started
@@ -478,7 +530,11 @@ How to use this file:
 - Asked: Nov 30
 - Owner: "all of the staff types for VAs, such as customer service, fleet, finance, growth, and maybe even sales, can be created into agents. And admin can monitor these agents, or we can hire one full-time VA to monitor these agents. Either across all businesses or just for CarmaCars."
 - Rule: role agents (customer service, operations, finance, growth, maybe remote sales) take escalations for every business, shared across brands or under an Almash master agent (owner to decide); field and in-person staff stay human; money stays a To do for a person. Final priority.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 30
+- Owner (Dec 4 audit): "they should exist for every business. But for the Almash businesses, they can probably be shared, or they could be supervised by a Almash master agent maybe, or something."
+- Added Rule (Dec 4 audit): AI agents per VA role, supervised. After the builds, VA-role agents exist for the Almash businesses, shared or under an Almash master agent, supervised by an Admin or a full-time VA.
 - Done when: the owner has chosen the setup and the agents run with a monitor view.
+- Added Done when (Dec 4 audit): the setup is chosen with the owner and a test escalation is handled.
 
 ### REQ-051 One Claude Code project for all businesses; master spec and requirements in every repo
 - Status: in progress
@@ -487,7 +543,11 @@ How to use this file:
 - Asked: Dec 2
 - Owner: "A master spec for each business: what it is, offerings, pricing and fees, roles and portals, workflows, integrations and accounts, the rules Abbas has given (with his words and dates), what's done, what's open, and known bugs." / "Every instruction from this chat written into each repo's docs/owner/requirements.md ... committed and pushed." / "Nothing lives only in chat."
 - Rule: one Claude Code project holds every business, each with its own repo. Each repo has docs/owner/master-spec.md and docs/owner/requirements.md, kept current; every new instruction is written there in the same turn.
+- Asked (added, recorded Dec 4 from the chat audit): Dec 2
+- Owner (Dec 4 audit): "I need an extremely, like, super thorough document, like a master spec doc about each business to be sent to it for reference as to memory."
+- Added Rule (Dec 4 audit): A master spec per business. Each business has an extremely thorough master spec document, kept as its reference memory.
 - Done when: every repo's docs-master-spec branch is merged to its default branch and both files are current.
+- Added Done when (Dec 4 audit): each business has a master spec in the shared Claude Code project.
 
 ### REQ-052 Local accounting in each business; no outside accounting software
 - Status: in progress
@@ -496,4 +556,71 @@ How to use this file:
 - Asked: Nov 15
 - Owner: (recorded wording) No Xero (or other outside accounting software): accounting is done locally inside each business's own site
 - Rule: each business keeps its books in its own site (ledger, expenses, statements); no outside accounting service.
+- Asked (added, recorded Dec 4 from the chat audit): Nov 16
+- Owner (Dec 4 audit): "Fuck xero, do the accounting locally on the sites."
+- Added Rule (Dec 4 audit): Accounting on the sites, no Xero. No Xero or QuickBooks link; each site keeps its own books.
 - Done when: each live business produces its own statements from its own ledger.
+- Added Done when (Dec 4 audit): no Xero code in any repo; each site has a books page.
+
+### REQ-053 Read each brand's earlier build before rebuilding
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Nov 15 (recorded Dec 4 from the chat audit)
+- Owner: "for zillions and clean guys and buyback program and ad runners and book you looked at the previous things that were built before building and Token Rocket. Like you looked at the GitHub stuff, right?"
+- Rule: Before rebuilding a brand, read its earlier GitHub build and keep its features.
+- Done when: each repo has an inventory of old features, each marked kept or dropped.
+
+### REQ-054 Guide, academy and investor deck per business
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Nov 14 (recorded Dec 4 from the chat audit)
+- Owner: "Make an academy and guide and investor deck for each of those businesses"
+- Rule: Every business has its own guide, academy and investor deck, kept accurate per release.
+- Done when: each repo has all three and a check that every guide button exists.
+
+### REQ-055 Mobile text fits; What's new and Report a bug on every build
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Nov 14 (recorded Dec 4 from the chat audit)
+- Owner: "on mobile, there’s a bunch of things that don’t show up properly, like the what’s new and report a bug thing. The text is just going off on the sides. Make sure to implement all of these for all the Elmash builds."
+- Rule: Each build has the What's new and Report a bug features, with no text off the screen on phones.
+- Done when: an e2e test at 360 px shows both with no overflow on each build.
+
+### REQ-056 Rewards, photo editor and other CarmaCars changes go to every site
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Nov 15 (recorded Dec 4 from the chat audit)
+- Owner: "make sure these changes go across all of the websites too and all of those sites are ready to deploy" / "And did you build this photo editing stuff for all of the websites as well?"
+- Rule: Rewards (tiers, birthday and holiday discounts) and the photo editor are ported to every site that sells to the public or shows products; every site stays deploy-ready.
+- Done when: each repo has them and passes its checks.
+
+### REQ-057 Almash uses its own Airwallex account
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Dec 4 10:10 (recorded Dec 4 from the chat audit)
+- Owner: "Almash will use its own airwallex account"
+- Rule: The Almash businesses take card payments through their own Airwallex account, separate from the CarmaCars account (TokenRocket stays on crypto wallets).
+- Done when: each Almash build that takes cards is set up with the Almash Airwallex account and no CarmaCars keys.
+
+### REQ-058 almash.ca serves the site; domain redirects
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Nov 13 and Nov 14 (recorded Dec 4 from the chat audit)
+- Owner: "Almashauto needs to just be a page that says Almash auto became carmacars and a button that leads to carmacars ... Ontarioboard and [the owner's personal domain] should go to Almash.ca" / "Why is almash.ca showing a random menu of shit, isn’t it my domain??" / "Automash Auto doesn’t exist anymore. It became Karma Cars."
+- Rule: almash.ca and www serve the Almash site (no parking page). The Almash Auto domain shows "Almash Auto became CarmaCars" with a button to carmacars.ca. The other named domains redirect to almash.ca. Almash Auto is not an active brand. The owner's name never appears publicly.
+- Done when: each domain resolves as stated.
+
+### REQ-059 Register and add the remaining domains to Cloudflare
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Nov 29 13:41 (recorded Dec 4 from the chat audit)
+- Owner: "30 Cloudflare or not registered yet"
+- Rule: adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are either on Cloudflare or not registered; register the missing ones and add them to Cloudflare.
+- Done when: each is active on Cloudflare, or listed for the owner to register.
