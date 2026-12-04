@@ -590,13 +590,17 @@ How to use this file:
 - Done when: an e2e test at 360 px shows both with no overflow on each build.
 
 ### REQ-056 Rewards, photo editor and other CarmaCars changes go to every site
-- Status: not started
+- Status: in progress
 - Proof: not started
 - Test: to be added with the work
 - Asked: Nov 15 (recorded Dec 4 from the chat audit)
 - Owner: "make sure these changes go across all of the websites too and all of those sites are ready to deploy" / "And did you build this photo editing stuff for all of the websites as well?"
 - Rule: Rewards (tiers, birthday and holiday discounts) and the photo editor are ported to every site that sells to the public or shows products; every site stays deploy-ready.
 - Done when: each repo has them and passes its checks.
+- Asked (added): Dec 4 16:14
+- Owner (Dec 4): "there's a lot of stuff to port over to all of the Almash builds, but it doesn't seem like you're working on that either."
+- Added Rule (Dec 4): every CarmaCars platform change since the Nov 28 port is ported to every build, worked continuously; status and order in docs/almash-port/status-2026-12-04.md.
+- Added Done when (Dec 4): each brand's port log names the CarmaCars commit it is ported through, no older than one week.
 
 ### REQ-057 Almash uses its own Airwallex account
 - Status: not started
