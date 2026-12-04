@@ -225,8 +225,8 @@ How to use this file:
 
 ### REQ-023 Get the Almash server work done without being asked again
 - Status: in progress
-- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
-- Test: GAP
+- Proof: kit 0.2.1: packages/kit/src/seo/private-names.ts (the names as hashes), packages/kit/src/seo/audit.ts (the SEO audit fails a page or sitemap that names an owner). Each brand gets it when it re-vendors the kit; brands' customer emails still to check
+- Test: packages/kit/src/seo/seo.test.ts 'private names'
 - Asked: Nov 29 04:11
 - Owner: "do the fucking server shit im fed up of bringing it up" "also idk whats currently on the almash ovh server, u set it up urself"
 - Rule: the Almash OVH server work (REQ-004, REQ-019) is driven by Claude to the owner's final clicks without reminders, and a current note says what runs on the server.
@@ -252,8 +252,8 @@ How to use this file:
 
 ### REQ-026 The owner's name appears on no public page of any business
 - Status: in progress
-- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
-- Test: GAP
+- Proof: kit 0.2.1: packages/kit/src/seo/private-names.ts (the names as hashes), packages/kit/src/seo/audit.ts (the SEO audit fails a page or sitemap that names an owner). Each brand gets it when it re-vendors the kit; brands' customer emails still to check
+- Test: packages/kit/src/seo/seo.test.ts 'private names'
 - Asked: Nov 29 04:11
 - Owner: "remove my name from everywhere asap" "It shouldn't be anywhere public at all. That's unacceptable."
 - Rule: no Almash business site, public repository, structured data, sitemap or public PDF shows the owner's name (the same rule as CarmaCars REQ-181).
