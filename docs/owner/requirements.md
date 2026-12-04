@@ -405,3 +405,95 @@ How to use this file:
 - Owner: "Don't update that knowledge base doc for [the partner] and tell him about my other businesses, that's weird" (from the audit file, turn 2950; not re-pulled word for word)
 - Rule: no document shared with the CarmaCars partner (handoff doc, knowledge base, townhall deck, CarmaCars repo docs) names the owner's other businesses. REQ-026 hides the owner's name on public pages only.
 - Done when: a check scans those documents for the Almash brand names and fails on any hit.
+
+## 2. Added Dec 4, 2026 (handoff to the Claude Code project)
+
+### REQ-043 SEO pages for every business, with the CarmaCars spec as the template
+- Status: not started
+- Proof: none yet; each brand repo has docs/handoff/SEO_PAGES.md from before Nov 30 and its own REQ for the rebuild
+- Test: GAP
+- Asked: Nov 30 (after the usage reset); earlier: a massive number of programmatic pages ("billions") for every Almash site
+- Owner: (recorded wording, Nov 30) give every Almash business its own SEO page multipliers and per-page information, as thorough as the CarmaCars spec, using it as the base template; figure out the relevant multipliers and info for each business
+- Rule: each business gets programmatic SEO pages with its own multipliers and per-page data sections as deep as the CarmaCars vehicle page spec: every service and synonym, every place in the enabled regions, real cited data only, charts and icons, a human-written paragraph per section, every offering on every page, the brand's design kit. No bloat pages outside the market. The exact page count is reported before submission. SEO, AEO and GEO on every page.
+- Done when: each brand's SEO_PAGES.md maps its multipliers and sections to the CarmaCars template, the pages are live, sitemaps are submitted and the counts were reported.
+
+### REQ-044 Every business launches its app on the App Store and Google Play, ranking high
+- Status: not started
+- Proof: none yet (REQ-003, REQ-021, REQ-040 set the accounts and seller)
+- Test: GAP
+- Asked: Dec 4
+- Owner: "make sure we rank high on the app store when we launch." / "Yeah, you're supposed to launch that ... And you're supposed to be launching it for each Almash business."
+- Rule: each Almash business's app is actually submitted and launched (not only built), under Almash Corp as seller (PiggyBank under its own accounts), with a full store listing (keywords, screenshots, review plan) built to rank high at launch.
+- Done when: each business's app is live on both stores with a full listing.
+
+### REQ-045 Every Almash build live with the full setup checklist
+- Status: not started
+- Proof: queue doc section 8; each brand's docs/handoff/GO_LIVE.md
+- Test: GAP
+- Asked: Nov 30, Dec 1
+- Owner: (recorded wording, Nov 30) Almash builds must include setup of: Google Search Console, Quo, Amazon SES, Cloudflare, the server, Google Workspace emails and aliases, Supabase if needed, Gemini if needed, our own AI on the server, subdomains, the payment processor
+- Rule: for every Almash business: domain on Cloudflare (WAF, caching, crawler settings); the Almash server with CI, deploy and backups; subdomains; own database from migrations in GitHub; the server's own AI for chat and auto-replies (Gemini only for images); Workspace mailbox and aliases; SES with DKIM, SPF and DMARC; Quo (shared line, except TokenRocket); the payment provider; Search Console and Bing; analytics with bot filtering and the visitor map; SEO pages from the template; owner's name nowhere public. Domains the owner still has to register or point (adrunners.ca, boook.ca, buybackprogram.ca, the tokenrocket.ca nameservers) are the only dependency; everything else is done up to his last click.
+- Done when: each business passes a live health check with every checklist item ticked.
+
+### REQ-046 Shared CarmaCars staff tools in every Almash build
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 15, Nov 24, Nov 30, Dec 1
+- Owner: "Same inbox in every Almash build." (Dec 1) / leads hottest first "Same for every Almash build." (Nov 30) / PDF filler and signing "Same tool in every Almash build." (Nov 30) / tips "on CarmaCars and across all Almash builds" (Nov 15) / townhall and interviews in the site, "the same setup should serve Almash staff" (Nov 24)
+- Rule: copied from CarmaCars into every build and the hub: central inbox for every channel, leads sorted by a heat score, the PDF filler and e-sign tool, tips, the call helper pop-up with scripts and signals, prize games, townhall and interviews inside the site.
+- Done when: each tool works in each build for a test person in every role it applies to.
+
+### REQ-047 Growth for every business: Growth operator, backlinks, holiday promos
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 30
+- Owner: "This will have to get done across all businesses." (backlinks) / Growth operator: "Roll it out to every Almash business."
+- Rule: every business gets the Growth operator portal, a repeatable backlink and listings tracker, and promos scheduled ahead of every holiday and event. ChatGPT profiles are REQ-025; the content calendar is REQ-008.
+- Done when: each business has the role, the tracker and a promo calendar in use.
+
+### REQ-048 Investor portal per business
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 24
+- Owner: (recorded wording) every business's investor portal must hold that business's business plan, financial forecast, investor pitch deck, feature decks and a what's new / updates feed
+- Rule: each business has an investor portal with those documents and an updates feed.
+- Done when: each portal shows every document and the feed.
+
+### REQ-049 Self-healing sites
+- Status: not started
+- Proof: none yet
+- Test: GAP
+- Asked: Nov 25
+- Owner: (recorded wording) wants his sites to self-heal on their own (a built-in database of fixes the site matches and applies automatically), not Claude fixing problems on a schedule
+- Rule: the CarmaCars self-heal (REQ-196 there) is ported to every build and the hub.
+- Done when: each build applies a known fix to a matching test error by itself.
+
+### REQ-050 AI agents for remote staff roles, supervised (after all build work)
+- Status: not started
+- Proof: queue doc sections 11, 14, 15; REQ-017 is the private plan
+- Test: GAP
+- Asked: Nov 30
+- Owner: "all of the staff types for VAs, such as customer service, fleet, finance, growth, and maybe even sales, can be created into agents. And admin can monitor these agents, or we can hire one full-time VA to monitor these agents. Either across all businesses or just for CarmaCars."
+- Rule: role agents (customer service, operations, finance, growth, maybe remote sales) take escalations for every business, shared across brands or under an Almash master agent (owner to decide); field and in-person staff stay human; money stays a To do for a person. Final priority.
+- Done when: the owner has chosen the setup and the agents run with a monitor view.
+
+### REQ-051 One Claude Code project for all businesses; master spec and requirements in every repo
+- Status: in progress
+- Proof: docs/owner/master-spec.md in this repo and every brand repo (branch docs-master-spec, Dec 4)
+- Test: GAP
+- Asked: Dec 2
+- Owner: "A master spec for each business: what it is, offerings, pricing and fees, roles and portals, workflows, integrations and accounts, the rules the owner has given (with his words and dates), what's done, what's open, and known bugs." / "Every instruction from this chat written into each repo's docs/owner/requirements.md ... committed and pushed." / "Nothing lives only in chat."
+- Rule: one Claude Code project holds every business, each with its own repo. Each repo has docs/owner/master-spec.md and docs/owner/requirements.md, kept current; every new instruction is written there in the same turn.
+- Done when: every repo's docs-master-spec branch is merged to its default branch and both files are current.
+
+### REQ-052 Local accounting in each business; no outside accounting software
+- Status: in progress
+- Proof: ledger package ported in the R48 brand ports (see REQ-001)
+- Test: GAP
+- Asked: Nov 15
+- Owner: (recorded wording) No Xero (or other outside accounting software): accounting is done locally inside each business's own site
+- Rule: each business keeps its books in its own site (ledger, expenses, statements); no outside accounting service.
+- Done when: each live business produces its own statements from its own ledger.
