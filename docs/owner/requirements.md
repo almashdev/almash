@@ -209,6 +209,8 @@ How to use this file:
 - Owner: "I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel"
 - Owner (Nov 28 19:39, chat turn 6858): "The ovh server for Almash exists and so does the ses account and Cloudflare accout. Get everything live and get me to the final clicks for everything"
 - Owner (Nov 29 13:41, answer to "keep or cancel Resend?", CarmaCars REQ-147): "b and Almash server alerts should go through the same structure as carmaCars, where it's there for marketing, and then we mostly use Amazon SES."
+- Owner (Dec 4 16:27): "I keep getting emails from Vercel, but I've made it very clear that all of the Almash builds will not be using Vercel, and instead they'll be using the same infrastructure as Karma Cars does. So please make sure that is dealt with ASAP, because I want to deploy with Cloudflare and use my own server and whatever else that Karma Cars does."
+- Dec 4 finding: no repo has vercel.json or a @vercel package on main. The emails come from 9 Vercel projects in the almashdev team (almash, buybackprogram, boook, adrunners, tokenrocket, cleanguys, zillions, almashauto, saudade) still linked to the GitHub repos; each push makes a failed Vercel build. The connector has no write access, so the owner disconnects the Vercel GitHub app (laptop step).
 - Rule: every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES, Quo for phone and texts), like CarmaCars. Email: every email, including server alerts, goes through Amazon SES; Resend is kept for marketing only (Nov 29 13:41, same structure as CarmaCars REQ-147). No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.
 - Asked (added, recorded Dec 4 from the chat audit): Nov 12 to Nov 14
 - Owner (Dec 4 audit): "Don’t use vercel anymore. Switch to the same set up as carmacars." / "Idk vercel, we’re using the same infrastructure as carmacars remember" / "Ur gonna need to do that as well as do all the switches from vercel to cloudflare" / "I was sharing one backend for all of my websites previously ... I own all those businesses with no other business partners, so they can kind of have some commingling."
@@ -628,3 +630,12 @@ How to use this file:
 - Owner: "30 Cloudflare or not registered yet"
 - Rule: adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are either on Cloudflare or not registered; register the missing ones and add them to Cloudflare.
 - Done when: each is active on Cloudflare, or listed for the owner to register.
+
+### REQ-060 Every deployment is tested
+- Status: in progress
+- Proof: every brand ci.yml has `deploy: needs: check` (TokenRocket and AdRunners `needs: [check, native]`); deploy-brand.yml verifies /api/health from the server and from outside and rolls back on failure.
+- Test: GAP (no check yet fails a workflow whose deploy job skips `needs: check`)
+- Asked: Dec 4 16:28
+- Owner: "Make sure that every deployment is being tested."
+- Rule: nothing deploys to an Almash business without the full check job passing (text, lint, types, unit, database suite, build, smoke, contract, SEO, e2e, audit), then a live smoke test after the deploy that rolls back on failure. [skip ci] on work commits is fine; the release run is never skipped.
+- Done when: a CI test fails any ci.yml whose deploy job does not need the check job, and each brand's first deploy shows the check and the live check passing.

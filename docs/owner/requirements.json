@@ -706,5 +706,17 @@
     "done_when": "each is active on Cloudflare, or listed for the owner to register.",
     "proof": "not started",
     "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-060",
+    "title": "Every deployment is tested",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 4 16:28",
+    "owner_quote": "\"Make sure that every deployment is being tested.\"",
+    "rule": "nothing deploys to an Almash business without the full check job passing (text, lint, types, unit, database suite, build, smoke, contract, SEO, e2e, audit), then a live smoke test after the deploy that rolls back on failure. [skip ci] on work commits is fine; the release run is never skipped.",
+    "done_when": "a CI test fails any ci.yml whose deploy job does not need the check job, and each brand's first deploy shows the check and the live check passing.",
+    "proof": "every brand ci.yml has `deploy: needs: check` (TokenRocket and AdRunners `needs: [check, native]`); deploy-brand.yml verifies /api/health from the server and from outside and rolls back on failure.",
+    "test": "GAP (no check yet fails a workflow whose deploy job skips `needs: check`)"
   }
 ]
