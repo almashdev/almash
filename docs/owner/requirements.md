@@ -225,8 +225,8 @@ How to use this file:
 
 ### REQ-023 Get the Almash server work done without being asked again
 - Status: in progress
-- Proof: kit 0.2.1: packages/kit/src/seo/private-names.ts (the names as hashes), packages/kit/src/seo/audit.ts (the SEO audit fails a page or sitemap that names an owner). Each brand gets it when it re-vendors the kit; brands' customer emails still to check
-- Test: packages/kit/src/seo/seo.test.ts 'private names'
+- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Test: GAP
 - Asked: Nov 29 04:11
 - Owner: "do the fucking server shit im fed up of bringing it up" "also idk whats currently on the almash ovh server, u set it up urself"
 - Rule: the Almash OVH server work (REQ-004, REQ-019) is driven by Claude to the owner's final clicks without reminders, and a current note says what runs on the server.
