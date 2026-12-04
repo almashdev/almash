@@ -663,7 +663,7 @@
     "id": "REQ-056",
     "title": "Rewards, photo editor and other CarmaCars changes go to every site",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 15 (recorded Dec 4 from the chat audit)",
     "owner_quote": "\"make sure these changes go across all of the websites too and all of those sites are ready to deploy\" / \"And did you build this photo editing stuff for all of the websites as well?\"",
     "rule": "Rewards (tiers, birthday and holiday discounts) and the photo editor are ported to every site that sells to the public or shows products; every site stays deploy-ready.",
