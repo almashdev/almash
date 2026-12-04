@@ -272,8 +272,8 @@
     "owner_quote": "\"do the fucking server shit im fed up of bringing it up\" \"also idk whats currently on the almash ovh server, u set it up urself\"",
     "rule": "the Almash OVH server work (REQ-004, REQ-019) is driven by Claude to the owner's final clicks without reminders, and a current note says what runs on the server.",
     "done_when": "the server is provisioned, each brand is deployed on it, and a note lists what is installed.",
-    "proof": "kit 0.2.1: packages/kit/src/seo/private-names.ts (the names as hashes), packages/kit/src/seo/audit.ts (the SEO audit fails a page or sitemap that names an owner). Each brand gets it when it re-vendors the kit; brands' customer emails still to check",
-    "test": "packages/kit/src/seo/seo.test.ts 'private names'"
+    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
+    "test": "GAP"
   },
   {
     "id": "REQ-024",
