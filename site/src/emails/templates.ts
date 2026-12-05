@@ -63,7 +63,7 @@ export const TEMPLATES = {
 export type TemplateName = keyof typeof TEMPLATES;
 
 // Every template names its category, and the category picks the provider (kit 0.1.2): these all go through Amazon SES.
-// The site sends no marketing email in R1; a marketing template added later must say so here and goes through Resend.
+// The site sends no marketing email in R1; a marketing template added later must say so here and goes through SES.
 export const CATALOGUE = defineTemplates<TemplateName>({
   enquirer_request_received: { category: 'transactional', subject: 'We got your message', description: 'To the person who sent the contact form, at once.' },
   staff_enquiry_new: { category: 'staff', subject: 'New enquiry', description: 'To Admins and the extra addresses in Settings, at once.' },

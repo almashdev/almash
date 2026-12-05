@@ -43,6 +43,8 @@ run "$DB_URL" -1 -c "set role kit_owner" -c "set client_min_messages = warning" 
 
 echo "== upgrade-email-routing.sql.tmpl on top, twice (it must change nothing here and be safe to repeat)"
 for n in 1 2; do run "$DB_URL" -1 -c "set role kit_owner" -c "set client_min_messages = warning" -f "$SQL/upgrade-email-routing.sql.tmpl" >/dev/null; done
+echo "== upgrade-email-ses-only.sql.tmpl on top, twice (kit 0.3.0: marketing may go through SES)"
+for n in 1 2; do run "$DB_URL" -1 -c "set role kit_owner" -c "set client_min_messages = warning" -f "$SQL/upgrade-email-ses-only.sql.tmpl" >/dev/null; done
 
 echo "== upgrade-email-routing.sql.tmpl on an outbox as kit 0.1.1 made it (database ${DB}_old)"
 OLD_URL="${ADMIN_URL%/*}/${DB}_old"

@@ -648,3 +648,12 @@ How to use this file:
 - Owner: "After testing, make sure every single thing gets applied to all of the Almash builds, and all of the Almash builds go live."
 - Rule: once CarmaCars train 2 (release/train2) is tested and live, every train 2 change is ported to every Almash build (REQ-001), each build passes its full check job, and each build is deployed to the Almash server (REQ-060 gate), with the Vercel project of each brand deleted on its go-live day. Timing is agreed with the CarmaCars deploy thread. Ports are prepared against release/train2 before it ships.
 - Done when: a port record per brand lists every train 2 change as ported or not applicable, and every brand answers /api/health from the server with its schema marker.
+
+### REQ-062 All email goes through Amazon SES, no Resend
+- Status: in progress
+- Proof: kit 0.3.0 (almash PR 27) removes the Resend sender and fallback; the server-health alert uses SES (PR 25, 26).
+- Test: kit outbox.test.ts and ses.test.ts, SQL suite 03_email_routing
+- Asked: Dec 5 03:11
+- Owner: "Why are we using resend? Shouldn't everything be through Amazon SES?"
+- Rule: every Almash email, marketing included, is sent through Amazon SES. No Resend account, key or code path in any build. Never Cloudflare Email.
+- Done when: every brand runs kit 0.3.0 with its upgrade migration applied, no RESEND_API_KEY is read anywhere, and each brand's CLAUDE.md and GO_LIVE notes say SES only.
