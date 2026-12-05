@@ -47,4 +47,4 @@ select app.watchdog();
 select test.ok('an email stuck for 30 minutes raises an urgent alert', exists (select 1 from app.site_alert where code = 'outbox_stuck' and severity = 'urgent' and cleared_at is null));
 select test.ok('open alerts reach the hub through changes', (app.internal_changes(null)->'alerts') @> '[{"id":"outbox_stuck"}]');
 select test.lives('housekeeping runs', $$select app.housekeeping()$$);
-select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 24);
+select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 25);
