@@ -31,6 +31,12 @@ cmd_job() {
         npm i --no-save --no-audit --no-fund postgres@3 >/dev/null
         for f in works authors ratings; do curl -fsSL -o ol_\$f.txt.gz $ol/ol_dump_\${f}_latest.txt.gz; done
         $imp openlibrary --works ol_works.txt.gz --authors ol_authors.txt.gz --ratings ol_ratings.txt.gz --min-ratings 5 --limit 200000" ;;
+    ajar:wikidata)
+      # fixed Wikidata classes (CC0 models): cameras, musical instruments, bicycles. Add a class by a PR to this list.
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null
+        $imp wikidata --class Q15328 --category cameras-electronics --limit 2000
+        $imp wikidata --class Q34379 --category music-gear --limit 2000
+        $imp wikidata --class Q11442 --category sports --limit 2000" ;;
     *) die "no job '$name' for $s (allowlist: infra/lib/jobs.sh)" ;;
   esac
 }
