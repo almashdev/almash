@@ -1,0 +1,72 @@
+name: world-places
+
+# REQ-071: the shared world place set (countries, regions, cities, neighbourhoods) for every Almash brand, from GeoNames
+# (CC BY 4.0). The cloud build machines cannot reach GeoNames, so this job downloads it, runs
+# packages/kit/scripts/build-world-places.mjs and commits packages/kit/data/world-places/*.tsv.gz to the branch it ran on.
+# Run workflow only; nothing runs on a push. Neighbourhoods come from the country dumps named in `neighbourhood_countries`.
+on:
+  workflow_dispatch:
+    inputs:
+      neighbourhood_countries:
+        description: 'Comma separated ISO codes whose neighbourhoods (GeoNames PPLX) are included'
+        default: 'CA,US,GB,AU'
+      osm_canada:
+        description: 'Add OpenStreetMap neighbourhoods for every Canadian province (ODbL, credit OpenStreetMap contributors)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Download GeoNames
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/gn && cd /tmp/gn
+          B=https://download.geonames.org/export/dump
+          curl -fsSL -O $B/countryInfo.txt -O $B/admin1CodesASCII.txt
+          curl -fsSL -o c.zip $B/cities500.zip && unzip -o -q c.zip cities500.txt
+          for cc in $(echo "${{ inputs.neighbourhood_countries }}" | tr ',' ' '); do
+            curl -fsSL -o $cc.zip $B/$cc.zip && unzip -o -q $cc.zip $cc.txt
+          done
+      - name: OpenStreetMap neighbourhoods (Canada, ODbL)
+        if: ${{ inputs.osm_canada }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          mkdir -p /tmp/gn/osm && cd /tmp/gn/osm
+          for pair in alberta:01 british-columbia:02 manitoba:03 new-brunswick:04 newfoundland-and-labrador:05 nova-scotia:07 ontario:08 prince-edward-island:09 quebec:10 saskatchewan:11 yukon:12 northwest-territories:13 nunavut:14; do
+            r=${pair%%:*}; a=${pair##*:}
+            curl -fsSL --retry 4 --retry-all-errors --retry-delay 15 -o $r.pbf https://download.geofabrik.de/north-america/canada/$r-latest.osm.pbf \
+              || curl -fsSL --retry 4 --retry-all-errors --retry-delay 15 -o $r.pbf https://download.openstreetmap.fr/extracts/north-america/canada/$(echo $r | tr - _).osm.pbf
+            osmium tags-filter $r.pbf nwr/place=neighbourhood,suburb,quarter -o f.osm.pbf --overwrite
+            osmium export f.osm.pbf -f geojsonseq --add-unique-id=type_id --geometry-types=point,polygon --overwrite -o f.seq
+            node $GITHUB_WORKSPACE/packages/kit/scripts/osm-neighbourhoods.mjs < f.seq > CA-$a.ndjson
+            rm -f $r.pbf f.osm.pbf f.seq
+            echo "$r $(wc -l < CA-$a.ndjson)"
+          done
+      - name: Census population for neighbourhoods (Statistics Canada 2021, optional)
+        if: ${{ inputs.osm_canada }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          cd /tmp/gn
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 15 -o gaf.zip https://www12.statcan.gc.ca/census-recensement/2021/geo/aip-pia/attribute-attribs/files-fichiers/2021_92-151_X.zip
+          unzip -o -q gaf.zip '*.csv' -d gaf
+          node --experimental-strip-types --no-warnings $GITHUB_WORKSPACE/packages/kit/scripts/neighbourhood-facts.mjs "$(ls gaf/*.csv | head -1)" /tmp/gn/osm
+      - name: Build
+        run: node --experimental-strip-types --no-warnings packages/kit/scripts/build-world-places.mjs /tmp/gn packages/kit/data/world-places "${{ inputs.neighbourhood_countries }}"
+      - name: Commit
+        run: |
+          git config user.name "world-places"
+          git config user.email "world-places@users.noreply.github.com"
+          git add packages/kit/data/world-places
+          git commit -m "kit world-places: data from GeoNames (REQ-071) [skip ci]" || exit 0
+          git push
