@@ -34,6 +34,14 @@ cmd_job() {
     ajar:wikidata)
       # every class in data/seo/wikidata-classes.tsv (Ajar repo), no row cap; add a class by a PR to that file
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp wikidata --all data/seo/wikidata-classes.tsv" ;;
+    ajar:wikidata-resolve)
+      # labels in data/seo/wikidata-labels.tsv are resolved on Wikidata; the log lists CONFIRMED and NOT FOUND per label
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp wikidata-resolve --labels data/seo/wikidata-labels.tsv" ;;
+    ajar:taxonomy)
+      job_run_node "$s" "$dir" "apt-get update -qq >/dev/null && apt-get install -y -qq curl ca-certificates >/dev/null
+        npm i --no-save --no-audit --no-fund postgres@3 >/dev/null
+        curl -fsSL -o taxonomy.txt https://www.google.com/basepages/producttype/taxonomy-with-ids.en-US.txt
+        $imp taxonomy --file taxonomy.txt --map data/seo/taxonomy-map.tsv" ;;
     *) die "no job '$name' for $s (allowlist: infra/lib/jobs.sh)" ;;
   esac
 }
