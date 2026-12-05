@@ -48,8 +48,8 @@ jobs:
         if: steps.gate.outputs.on == 'true' && always()
         env:
           GH_TOKEN: ${{ github.token }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.SES_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.SES_AWS_SECRET_ACCESS_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_SES_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SES_SECRET_ACCESS_KEY }}
           SES_REGION: ${{ vars.SES_REGION || 'us-east-1' }}
           ALERT_TO: ${{ vars.ALERT_TO || 'info@almash.ca' }}
           ALERT_FROM: ${{ vars.ALERT_FROM || 'Almash Server <alerts@almash.ca>' }}
@@ -64,7 +64,7 @@ jobs:
             if [ "$last" = success ]; then send=problem; elif [ $(( (streak + 1) % 12 )) = 0 ]; then send=still; fi
           elif [ "$last" = failure ]; then send=recovered; fi
           [ -n "$send" ] || { echo "no email (failed: $FAILED, previous: $last, streak: $streak)"; exit 0; }
-          { [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; } || { echo "::error::no SES_AWS_ACCESS_KEY_ID and SES_AWS_SECRET_ACCESS_KEY secrets: the alert could not be emailed"; exit 1; }
+          { [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; } || { echo "::error::no AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY secrets: the alert could not be emailed"; exit 1; }
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           case "$send" in
             problem) subject="Almash server: problem found"; intro="The check of the Almash server found:" ;;
