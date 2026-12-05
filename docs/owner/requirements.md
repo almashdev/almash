@@ -639,3 +639,12 @@ How to use this file:
 - Owner: "Make sure that every deployment is being tested."
 - Rule: nothing deploys to an Almash business without the full check job passing (text, lint, types, unit, database suite, build, smoke, contract, SEO, e2e, audit), then a live smoke test after the deploy that rolls back on failure. [skip ci] on work commits is fine; the release run is never skipped.
 - Done when: a CI test fails any ci.yml whose deploy job does not need the check job, and each brand's first deploy shows the check and the live check passing.
+
+### REQ-061 Every CarmaCars train 2 change goes to every Almash build, and every build goes live
+- Status: not started
+- Proof: not started
+- Test: to be added with the work
+- Asked: Dec 5 03:08
+- Owner: "After testing, make sure every single thing gets applied to all of the Almash builds, and all of the Almash builds go live."
+- Rule: once CarmaCars train 2 (release/train2) is tested and live, every train 2 change is ported to every Almash build (REQ-001), each build passes its full check job, and each build is deployed to the Almash server (REQ-060 gate), with the Vercel project of each brand deleted on its go-live day. Timing is agreed with the CarmaCars deploy thread. Ports are prepared against release/train2 before it ships.
+- Done when: a port record per brand lists every train 2 change as ported or not applicable, and every brand answers /api/health from the server with its schema marker.
