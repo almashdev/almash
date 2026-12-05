@@ -10,6 +10,10 @@ on:
       neighbourhood_countries:
         description: 'Comma separated ISO codes whose neighbourhoods (GeoNames PPLX) are included'
         default: 'CA,US,GB,AU'
+      osm_canada:
+        description: 'Add OpenStreetMap neighbourhoods for every Canadian province (ODbL, credit OpenStreetMap contributors)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -31,6 +35,21 @@ jobs:
           curl -fsSL -o c.zip $B/cities500.zip && unzip -o -q c.zip cities500.txt
           for cc in $(echo "${{ inputs.neighbourhood_countries }}" | tr ',' ' '); do
             curl -fsSL -o $cc.zip $B/$cc.zip && unzip -o -q $cc.zip $cc.txt
+          done
+      - name: OpenStreetMap neighbourhoods (Canada, ODbL)
+        if: ${{ inputs.osm_canada }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq osmium-tool
+          mkdir -p /tmp/gn/osm && cd /tmp/gn/osm
+          for pair in alberta:01 british-columbia:02 manitoba:03 new-brunswick:04 newfoundland-and-labrador:05 nova-scotia:07 ontario:08 prince-edward-island:09 quebec:10 saskatchewan:11 yukon:12 northwest-territories:13 nunavut:14; do
+            r=${pair%%:*}; a=${pair##*:}
+            curl -fsSL -o $r.pbf https://download.geofabrik.de/north-america/canada/$r-latest.osm.pbf
+            osmium tags-filter -q $r.pbf nwr/place=neighbourhood,suburb,quarter -o f.osm.pbf --overwrite
+            osmium export -q f.osm.pbf -f geojsonseq --geometry-types=point,polygon --overwrite -o f.seq
+            node $GITHUB_WORKSPACE/packages/kit/scripts/osm-neighbourhoods.mjs < f.seq > CA-$a.ndjson
+            rm -f $r.pbf f.osm.pbf f.seq
+            echo "$r $(wc -l < CA-$a.ndjson)"
           done
       - name: Build
         run: node --experimental-strip-types --no-warnings packages/kit/scripts/build-world-places.mjs /tmp/gn packages/kit/data/world-places "${{ inputs.neighbourhood_countries }}"
