@@ -1,0 +1,45 @@
+name: place-facts
+
+# REQ-068: population and coordinates for the kit's Ontario places, from GeoNames (CC BY 4.0) Statistics Canada (2021 census) and Wikidata (CC0). The cloud build machines cannot
+# reach GeoNames, so this job downloads it, runs packages/kit/scripts/build-place-facts.mjs and commits the generated
+# packages/kit/src/places/facts.ts and a report back to the branch it ran on. Run workflow only; nothing runs on a push.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  facts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Download GeoNames Canada and build the facts
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/gn && cd /tmp/gn
+          curl -fsSL -o CA.zip https://download.geonames.org/export/dump/CA.zip
+          unzip -o -q CA.zip CA.txt
+          cat > q.rq <<'Q'
+          SELECT ?item ?itemLabel ?pop ?coord ?typeLabel WHERE {
+            ?item wdt:P131* wd:Q1904 . ?item p:P1082 ?s . ?s ps:P1082 ?pop . ?s pq:P585 ?t . FILTER(YEAR(?t)=2021)
+            ?item wdt:P625 ?coord . ?item wdt:P31 ?type .
+            SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+          }
+          Q
+          curl -fsS -m 120 -G -H 'Accept: text/tab-separated-values' -A 'almash-place-facts/1.0' --data-urlencode query@q.rq https://query.wikidata.org/sparql -o wd.tsv
+          U=$(curl -fsS -m 40 -A 'almash-place-facts/1.0' 'https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/98100002/en' | sed -n 's/.*"object":"\([^"]*\)".*/\1/p')
+          curl -fsS -m 120 -A 'almash-place-facts/1.0' -o sc.zip "$U"
+          unzip -o -q sc.zip 98100002.csv
+          cd "$GITHUB_WORKSPACE/packages/kit"
+          node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --wikidata /tmp/gn/wd.tsv --statcan /tmp/gn/98100002.csv --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
+      - name: Commit
+        run: |
+          git config user.name "place-facts"
+          git config user.email "place-facts@users.noreply.github.com"
+          git add packages/kit/src/places/facts.ts docs/almash-port/place-facts-report.md
+          git commit -m "kit places: facts from GeoNames (REQ-068) [skip ci]" || exit 0
+          git push
