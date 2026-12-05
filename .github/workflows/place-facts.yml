@@ -28,6 +28,17 @@ jobs:
           unzip -o -q CA.zip CA.txt
           cd "$GITHUB_WORKSPACE/packages/kit"
           node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
+      - name: Probe sources (diagnostic)
+        run: |
+          cd /tmp/gn
+          echo "--- ADM rows in Ontario (class A), sample"
+          awk -F'\t' '$7=="A" && $11=="08" {print $1"|"$2"|"$8"|"$15}' CA.txt | head -60
+          echo "--- count by code"; awk -F'\t' '$7=="A" && $11=="08" {c[$8]++} END{for(k in c)print k,c[k]}' CA.txt
+          for u in \
+            https://www12.statcan.gc.ca/census-recensement/2021/geo/aip-pia/attribute-attribs/files-fichiers/2021_92-151_X.zip \
+            https://www150.statcan.gc.ca/n1/en/tbl/csv/9810000201-eng.zip \
+            https://www12.statcan.gc.ca/census-recensement/2021/dp-pd/prof/details/download-telecharger/comp/GetFile.cfm?Lang=E&FILETYPE=CSV&GEONO=006_Ontario ; do
+            echo "--- $u"; curl -sSIL -m 30 "$u" | grep -iE "^HTTP|content-length|content-type" | head -6 || true; done
       - name: Commit
         run: |
           git config user.name "place-facts"
