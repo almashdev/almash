@@ -29,9 +29,12 @@
     "./places": "./src/places/index.ts",
     "./live": "./src/live/index.ts",
     "./chat": "./src/chat/index.ts",
+<<<<<<< HEAD
     "./chat/widget": "./src/chat/Widget.tsx",
     "./chat/inbox": "./src/chat/Inbox.tsx",
     "./chat/chat.css": "./src/chat/chat.css",
+=======
+>>>>>>> origin/main
     "./alerts": "./src/alerts/index.ts",
     "./sort": "./src/sort/index.ts",
     "./seo": "./src/seo/index.ts",
