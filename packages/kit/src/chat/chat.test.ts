@@ -24,7 +24,7 @@ test('a reply with an unknown amount is refused', () => {
   const ctx = { allowedCents: new Set([12000]), allowedPercents: new Set<number>(), neverSay: [] };
   assert.equal(checkReply('It costs $99.00.', ctx).ok, false);
   assert.equal(checkReply('From $120.00.', ctx).ok, true);
-  assert.equal(tidy('a — b', 'ExampleCo'), 'a, b');
+  assert.equal(tidy('a \u2014 b', 'ExampleCo'), 'a, b');
 });
 test('faq needs no model call', async () => {
   const r = await runAgent(brand, steps(), { history: [], text: 'what are your hours' });
