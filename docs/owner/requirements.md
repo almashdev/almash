@@ -684,3 +684,12 @@ How to use this file:
 - Owner: "well almash shares a line across all businesses other than carmacars so extensions should be for shared staff or specific staff"
 - Rule: one shared Almash Quo line serves every brand except CarmaCars. Twilio extensions (ported from CarmaCars) sit behind it for staff shared across brands or staff specific to one brand. One joint Almash Twilio account. Greetings never name a brand.
 - Done when: the Almash Quo key and webhook are connected in the hub, the Twilio account exists with extension numbers, and a call to the line reaches a shared or brand extension.
+
+### REQ-066 Every Almash domain on our Cloudflare and our server, registered, Netfirms issues fixed
+- Status: in progress
+- Proof: adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are not zones in the Almash Cloudflare account (certs step error 1010); almash.ca, zillions.ink, cleanguys.ca and ajar.rent are.
+- Test: server-dns check lists every domain as proxied and healthy
+- Asked: Dec 5 06:45
+- Owner: "Switch them to our server and our Cloudflare and if they're not registered then register them. I remember u telling me there's issues with TokenRocket and zillionsofficial from netfirms. Fix that too"
+- Rule: every Almash domain is a zone in the Almash Cloudflare account, its registrar nameservers point to Cloudflare, and DNS points at the Almash server. A domain that is not registered is registered; the purchase click is Abbas's. The Netfirms DNS and certificate problems for tokenrocket.ca and the old zillionsofficial domain are fixed by moving their DNS to Cloudflare.
+- Done when: server-dns apply is live for every brand, the Origin CA certs exist for all domains and wildcards, and each registrar shows Cloudflare nameservers.
