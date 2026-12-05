@@ -730,5 +730,17 @@
     "done_when": "a port record per brand lists every train 2 change as ported or not applicable, and every brand answers /api/health from the server with its schema marker.",
     "proof": "not started",
     "test": "to be added with the work"
+  },
+  {
+    "id": "REQ-062",
+    "title": "All email goes through Amazon SES, no Resend",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 5 03:11",
+    "owner_quote": "\"Why are we using resend? Shouldn't everything be through Amazon SES?\"",
+    "rule": "every Almash email, marketing included, is sent through Amazon SES. No Resend account, key or code path in any build. Never Cloudflare Email.",
+    "done_when": "every brand runs kit 0.3.0 with its upgrade migration applied, no RESEND_API_KEY is read anywhere, and each brand's CLAUDE.md and GO_LIVE notes say SES only.",
+    "proof": "kit 0.3.0 (almash PR 27) removes the Resend sender and fallback; the server-health alert uses SES (PR 25, 26).",
+    "test": "kit outbox.test.ts and ses.test.ts, SQL suite 03_email_routing"
   }
 ]

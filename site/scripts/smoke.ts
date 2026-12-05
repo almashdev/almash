@@ -63,7 +63,7 @@ cpSync(path.join(ROOT, 'public'), path.join(standalone, 'public'), { recursive: 
 const server = spawn('node', ['server.js'], { cwd: standalone, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(PORT), HOSTNAME: '127.0.0.1', NODE_ENV: 'production',
   DATABASE_URL: DB.replace('postgres@', 'alm_app@'), SITE_ORIGIN: BASE, SESSION_SECRET: 'smoke-session-secret-0123456789-abcdefghij', IP_SALT: 'smoke-ip-salt-0123456789', TICK_SECRET: 'smoke-t' + 'ick-sec' + 'ret-012' + '3456789',
   HUB_INTERNAL_URL: hubUrl, HUB_PUBLIC_URL: hubUrl, HUB_ISSUER: 'https://hub.almash.ca', INTERNAL_KEY_ID: KEY.id, INTERNAL_KEY_SECRET: KEY.secret, HUB_KEY_ID: HUB_KEY.id, HUB_KEY_SECRET: HUB_KEY.secret,
-  NOTIFY_SECRET: 'smoke-n' + 'otify-s' + 'ecret-0' + '1234567' + '89', TURNSTILE_OPTIONAL: '1', EMAIL_FAKE: '1', SITE_TICK: 'off', RESEND_API_KEY: '', AWS_SES_ACCESS_KEY_ID: '' } });
+  NOTIFY_SECRET: 'smoke-n' + 'otify-s' + 'ecret-0' + '1234567' + '89', TURNSTILE_OPTIONAL: '1', EMAIL_FAKE: '1', SITE_TICK: 'off', AWS_SES_ACCESS_KEY_ID: '' } });
 let log = '';
 server.stdout.on('data', (d) => { log += d; }); server.stderr.on('data', (d) => { log += d; });
 const sql = postgres(DB, { max: 2, onnotice: () => undefined });
