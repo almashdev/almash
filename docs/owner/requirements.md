@@ -703,3 +703,12 @@ How to use this file:
 - Rule: the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff "Ask an agent"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.
 - Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
 
+
+### REQ-068 SEO pages for every business to the extent of CarmaCars
+- Status: in progress
+- Proof: gap matrix in the project files (seo/almash-brand-gap-matrix.md); work on branch claude/seo-pages-dec5, one PR per brand
+- Test: the brand's SEO audit (almash-seo-audit in CI) and a coverage test over its page list
+- Asked: Dec 5 14:24
+- Owner: "U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that"
+- Rule: each brand gets every SEO page type CarmaCars has that fits its business (place pages, service by place pages, entity pages, guides, comparisons, reviews, price pages, languages where the market needs them, sitemaps by family, structured data, internal links, Search Console sync, IndexNow, the quality gate and the copy lint), built from the brand's own real data, with its own branding. No invented facts: a missing fact leaves its sentence out. Page text comes only from the server's own model. No Vercel, no Workers AI, no paid AI API. Nothing from CarmaCars or other brands appears in a brand's pages.
+- Done when: the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.
