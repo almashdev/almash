@@ -22,9 +22,8 @@ export function checkNotes(notes: ReleaseNote[]): string[] {
 
 /** The newest note (by date, then id) and whether it should open by itself: only when this person has not seen it. */
 export function pickRelease(notes: ReleaseNote[], seen: readonly string[]): { latest: ReleaseNote; autoOpen: boolean } | null {
-  if (notes.length === 0) return null;
   const latest = [...notes].sort((a, b) => (a.date === b.date ? (a.release < b.release ? 1 : -1) : a.date < b.date ? 1 : -1))[0];
-  return { latest, autoOpen: !seen.includes(latest.release) };
+  return latest ? { latest, autoOpen: !seen.includes(latest.release) } : null;
 }
 
 export function prettyDate(iso: string): string {
