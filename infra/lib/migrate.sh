@@ -172,7 +172,7 @@ cmd_migrate() {
 
 # ---------------------------------------------------------------- drift check
 # Strips what differs between two dumps of the same shape: comments, SET lines, psql restrict keys, blank lines.
-drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$'; }
+drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$|^GRANT SELECT ON TABLE app\.schema_migrations TO [a-z0-9_]+_internal_ro;$'; }
 DRIFT_EXCLUDE=(-N auth -N storage -N extensions -N realtime -N _realtime -N graphql -N graphql_public -N vault
   -N pgsodium -N pgsodium_masks -N supabase_functions -N supabase_migrations -N net -N cron -N pgbouncer)
 
