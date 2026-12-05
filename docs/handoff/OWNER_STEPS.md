@@ -7,7 +7,7 @@ Only the steps a person must do. Everything else is done by Claude once these ar
 | 1 | GitHub | Connect the `almashdev/almash` repository (accept the organisation invite and install the Claude GitHub app on it) | yes |
 | 2 | Domain registrar | If almash.ca is not on Cloudflare yet: change the two nameservers to the ones Claude gives you | yes, 2 minutes |
 | 3 | AWS | Paste the Almash AWS admin key once (or create the account), then submit the SES production access form | yes, one form |
-| 4 | Resend | Paste the API key of the existing Almash Resend account | no |
+| 4 | Amazon SES | Paste the SES IAM access key as SES_AWS_ACCESS_KEY_ID and SES_AWS_SECRET_ACCESS_KEY (server-health alerts) | no |
 | 5 | Quo | Paste the Quo API key of the Almash workspace (never the CarmaCars one) and tick (647) 575-3377 as the shared line (no new numbers; every brand uses it). Then in Quo (Almash workspace) > Settings > Webhooks add one webhook to https://hub.almash.ca/api/webhooks/quo for call and message events and put its signing secret in the hub env as `QUO_WEBHOOK_SECRET` | no |
 | 6 | Hub | Open hub.almash.ca, set the break-glass password and its second factor, approve your own Admin membership | yes |
 | 7 | Hub > Businesses | Press "New key" for Almash in each direction (Claude stores both; they are shown once) and set Almash to live | yes |
