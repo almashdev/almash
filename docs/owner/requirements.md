@@ -710,8 +710,8 @@ How to use this file:
 
 ### REQ-068 Every Almash build is as good as CarmaCars or better
 - Status: in progress
-- Proof: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports)
-- Test: hub db/tests/22_parity_desks.sql (hub part only; brands open)
+- Proof: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)
+- Test: hub db/tests/22_parity_desks.sql; site db/tests/09_chat.sql, src/features/search/items.test.ts, smoke chat checks (hub and site part only; brands open)
 - Asked: Dec 5 09:32
 - Owner: "Make sure every Almash build is just as nice if not nicer than the CarmaCars build in terms of features and processes and flows and interactive aspects and layout and pages and search-ability"
 - Rule: for each brand, every CarmaCars capability that fits that business exists and works, adapted to the business (nouns, words, branding, no CarmaCars names). Nicer is allowed, worse is not. Covers features, processes, flows, interactive parts, layout, pages and search. Copy CarmaCars code and adapt; never build from scratch. Heroes, games, SEO pages, email map and the port rounds belong to their own threads.

@@ -120,10 +120,18 @@ try {
   check('/api/tick without the secret is 401', (await fetch(`${BASE}/api/tick`, { method: 'POST' })).status === 401);
   check('an unsubscribe link we did not sign is refused', (await fetch(`${BASE}/api/unsubscribe?t=abc.def`, { method: 'POST' })).status === 400);
 
+  // ---- live chat: a visitor opens a chat, asks for a person, the chat waits; a signed-out request to the staff inbox is refused
+  const chatCall = async (b: Record<string, unknown>) => (await (await fetch(`${BASE}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json()) as { ok: boolean; token?: string; status?: string };
+  const chat = await chatCall({ action: 'open', vid: '00000000-0000-4000-8000-0000000000aa', page: '/about', greet: true });
+  check('a visitor opens a chat and gets a secret token', chat.ok === true && /^[0-9a-f]{64}$/.test(chat.token ?? ''), JSON.stringify(chat));
+  const asked = await chatCall({ action: 'person', token: chat.token });
+  check('asking for a person puts the chat in the waiting list', asked.ok === true && asked.status === 'waiting', JSON.stringify(asked));
+  check('the staff chat route refuses a signed-out request', (await fetch(`${BASE}/api/staff/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"action":"inbox"}' })).status === 401);
+
   // ---- the tick: careers from the hub feed
   const tick = await fetch(`${BASE}/api/tick?all=1`, { method: 'POST', headers: { authorization: 'Bearer smoke-t' + 'ick-sec' + 'ret-012' + '3456789' } });
   const tickBody = await tick.json() as { ok: boolean; jobs: Array<{ name: string; ok: boolean }> };
-  check('the tick runs every job', tick.status === 200 && tickBody.ok && tickBody.jobs.length === 4, JSON.stringify(tickBody));
+  check('the tick runs every job', tick.status === 200 && tickBody.ok && tickBody.jobs.length === 5, JSON.stringify(tickBody));
   const careersHtml = await (await get('/careers')).text();
   check('a role from the hub feed appears on /careers', careersHtml.includes('Field Crew') && careersHtml.includes('Operations Assistant'));
   check('a role tagged with its business filters by business', !(await (await get('/careers?business=cleanguys')).text()).includes('Operations Assistant</h2>'));
