@@ -321,13 +321,15 @@ How to use this file:
 - Done when: each listed check shows its pop-up for a test person in each Almash business that has staff, Admin lists open issues with a reminder button, and every check has a test.
 
 ### REQ-030 One registry of every notification and data type (Almash half of CarmaCars REQ-279)
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
 - Test: GAP
 - Asked: Nov 20 (chat turn 5628)
 - Owner: "And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?"
 - Rule: one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.
 - Done when: the registry exists in each Almash repo and a check fails a build that adds an event with no entry.
+- Owner (Dec 5 09:30 Toronto, again): "Make sure all notifications and emails are mapped out for Almash businesses"
+- Rule (Dec 5): each Almash repo carries docs/notifications/registry.md; the hub lists its own applicant and staff emails; gaps are marked Verified or Candidate and built in order.
 
 ### REQ-031 SEO, AEO and GEO check on every Almash site
 - Status: not started
@@ -366,13 +368,15 @@ How to use this file:
 - Done when: tokenrocket.ca is active on the Almash Cloudflare account and a DNS lookup shows the Cloudflare nameservers.
 
 ### REQ-035 Review every notification and add the missing ones (Almash half of CarmaCars REQ-279)
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
 - Test: GAP
 - Asked: Nov 27 (chat turn 6450)
 - Owner: "I think you need a thorough review of every single notification sent out as many are missing"
 - Rule: each Almash build gets the same audit as CarmaCars: a matrix of every event by recipient and channel (bell, push, email, text, calendar invite) as present, added or fixed, with each missing notification added in the brand's voice.
 - Done when: each Almash repo has its notification matrix, each missing notification is added, and a DB test fails when a catalogued event has no recipient or channel.
+- Owner (Dec 5 09:30 Toronto, again): "Make sure all notifications and emails are mapped out for Almash businesses"
+- Rule (Dec 5): each Almash repo carries docs/notifications/registry.md; the hub lists its own applicant and staff emails; gaps are marked Verified or Candidate and built in order.
 
 ### REQ-036 Tests run on the Almash server or from 2am to 7am, not on GitHub minutes
 - Status: not started
@@ -703,3 +707,16 @@ How to use this file:
 - Rule: the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff "Ask an agent"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.
 - Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
 
+
+### REQ-068 Every Almash build is as good as CarmaCars or better
+- Status: in progress
+- Proof: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports)
+- Test: hub db/tests/22_parity_desks.sql (hub part only; brands open)
+- Asked: Dec 5 09:32
+- Owner: "Make sure every Almash build is just as nice if not nicer than the CarmaCars build in terms of features and processes and flows and interactive aspects and layout and pages and search-ability"
+- Rule: for each brand, every CarmaCars capability that fits that business exists and works, adapted to the business (nouns, words, branding, no CarmaCars names). Nicer is allowed, worse is not. Covers features, processes, flows, interactive parts, layout, pages and search. Copy CarmaCars code and adapt; never build from scratch. Heroes, games, SEO pages, email map and the port rounds belong to their own threads.
+- Done when: the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.
+
+#### Addendum to the parity rule (Dec 5 09:39)
+- Owner: "There's a lot of gaps, not just that. Fill them"
+- Rule: the gap list is every difference, not only the top ones. Walk every CarmaCars portal, page, flow, process, admin tool and interaction against each brand's real behaviour, record each gap in docs/almash-port/parity-matrix.md, and build them all. Parts that do not fit the business are marked "not applicable" with a reason, never silently skipped.
