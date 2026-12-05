@@ -351,12 +351,12 @@
     "id": "REQ-030",
     "title": "One registry of every notification and data type (Almash half of CarmaCars REQ-279)",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 20 (chat turn 5628)",
     "owner_quote": "\"And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?\"",
     "rule": "one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.",
     "done_when": "the registry exists in each Almash repo and a check fails a build that adds an event with no entry.",
-    "proof": "none yet",
+    "proof": "docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md",
     "test": "GAP"
   },
   {
@@ -411,12 +411,12 @@
     "id": "REQ-035",
     "title": "Review every notification and add the missing ones (Almash half of CarmaCars REQ-279)",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 27 (chat turn 6450)",
     "owner_quote": "\"I think you need a thorough review of every single notification sent out as many are missing\"",
     "rule": "each Almash build gets the same audit as CarmaCars: a matrix of every event by recipient and channel (bell, push, email, text, calendar invite) as present, added or fixed, with each missing notification added in the brand's voice.",
     "done_when": "each Almash repo has its notification matrix, each missing notification is added, and a DB test fails when a catalogued event has no recipient or channel.",
-    "proof": "none yet",
+    "proof": "docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md",
     "test": "GAP"
   },
   {

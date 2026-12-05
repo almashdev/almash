@@ -321,13 +321,15 @@ How to use this file:
 - Done when: each listed check shows its pop-up for a test person in each Almash business that has staff, Admin lists open issues with a reminder button, and every check has a test.
 
 ### REQ-030 One registry of every notification and data type (Almash half of CarmaCars REQ-279)
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
 - Test: GAP
 - Asked: Nov 20 (chat turn 5628)
 - Owner: "And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?"
 - Rule: one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.
 - Done when: the registry exists in each Almash repo and a check fails a build that adds an event with no entry.
+- Owner (Dec 5 09:30 Toronto, again): "Make sure all notifications and emails are mapped out for Almash businesses"
+- Rule (Dec 5): each Almash repo carries docs/notifications/registry.md; the hub lists its own applicant and staff emails; gaps are marked Verified or Candidate and built in order.
 
 ### REQ-031 SEO, AEO and GEO check on every Almash site
 - Status: not started
@@ -366,13 +368,15 @@ How to use this file:
 - Done when: tokenrocket.ca is active on the Almash Cloudflare account and a DNS lookup shows the Cloudflare nameservers.
 
 ### REQ-035 Review every notification and add the missing ones (Almash half of CarmaCars REQ-279)
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
 - Test: GAP
 - Asked: Nov 27 (chat turn 6450)
 - Owner: "I think you need a thorough review of every single notification sent out as many are missing"
 - Rule: each Almash build gets the same audit as CarmaCars: a matrix of every event by recipient and channel (bell, push, email, text, calendar invite) as present, added or fixed, with each missing notification added in the brand's voice.
 - Done when: each Almash repo has its notification matrix, each missing notification is added, and a DB test fails when a catalogued event has no recipient or channel.
+- Owner (Dec 5 09:30 Toronto, again): "Make sure all notifications and emails are mapped out for Almash businesses"
+- Rule (Dec 5): each Almash repo carries docs/notifications/registry.md; the hub lists its own applicant and staff emails; gaps are marked Verified or Candidate and built in order.
 
 ### REQ-036 Tests run on the Almash server or from 2am to 7am, not on GitHub minutes
 - Status: not started
