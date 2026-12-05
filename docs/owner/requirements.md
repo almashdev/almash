@@ -668,7 +668,7 @@ How to use this file:
 - Done when: all 8 domains and the hub answer from the Almash server through Cloudflare, infra/server/live lists them, and no Almash Vercel project remains.
 
 ### REQ-064 Every Almash brand takes cards through Airwallex on one joint Almash account
-- Status: open
+- Status: not started
 - Proof: CarmaCars REQ-741 (migration 5730) is the model to port.
 - Test: GAP
 - Asked: Dec 5 05:07
@@ -677,7 +677,7 @@ How to use this file:
 - Done when: every brand that takes money uses Airwallex in live mode with its webhook verified, and the brand docs name Airwallex instead of Stripe.
 
 ### REQ-065 Shared Quo line with Twilio extensions behind it
-- Status: open
+- Status: not started
 - Proof: CarmaCars staff extensions design (REQ-543 to 548) is the model to port.
 - Test: GAP
 - Asked: Dec 5 05:19
