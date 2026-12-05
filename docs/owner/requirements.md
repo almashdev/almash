@@ -672,11 +672,12 @@ How to use this file:
 - Done when: all 8 domains and the hub answer from the Almash server through Cloudflare, infra/server/live lists them, and no Almash Vercel project remains.
 
 ### REQ-064 Every Almash brand takes cards through Airwallex on one joint Almash account
-- Status: not started
+- Status: in progress
 - Proof: CarmaCars REQ-741 (migration 5730) is the model to port.
 - Test: GAP
 - Asked: Dec 5 05:07
 - Owner: "make sure theyre all using airwallex and theres a joint almash account for airwallex"
+- Progress: kit 0.4.9 adapter, routes and browser box built (docs/almash-port/airwallex.md); per-brand wiring open.
 - Rule: one joint Almash Airwallex account serves every brand except where a brand needs its own legal entity. Stripe is not used (closed). Port the CarmaCars Airwallex adapter, webhook, refund and ledger code to each brand's payments module; brands without card payments (BuyBack pays out by e-Transfer) take it only for what they charge.
 - Done when: every brand that takes money uses Airwallex in live mode with its webhook verified, and the brand docs name Airwallex instead of Stripe.
 
