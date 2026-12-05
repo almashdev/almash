@@ -32,7 +32,7 @@ Owner clicks are marked **(the owner)**. Everything else runs from GitHub Action
 | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | R2 token limited to that bucket | step 5 |
 | `BACKUP_WALG_KEY` | `openssl rand -hex 32`, also in the password manager | step 5 |
 | `BACKUP_AGE_IDENTITY` | `age-keygen` private key, also in the password manager | step 5 |
-| `RESEND_API_KEY` | sends server-health's alerts from `alerts@almash.ca` (almash.ca verified in Resend) | the owner (Resend) |
+| `SES_AWS_ACCESS_KEY_ID`, `SES_AWS_SECRET_ACCESS_KEY` | send server-health's alerts from `alerts@almash.ca` through Amazon SES (variable `SES_REGION`, default us-east-1) | the owner (AWS IAM user allowed ses:SendEmail) |
 
 Optional variables: `ALERT_TO` (default `info@almash.ca`), `ALERT_FROM` (default `Almash Server <alerts@almash.ca>`),
 `BACKUP_S3_PREFIX` (default `almash`).
