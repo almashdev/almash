@@ -18,14 +18,16 @@ Walked Dec 5 against CarmaCars `main`. The matrix file counts overstated some ga
 | Role agents | agents | Hub `/agents` (PR 40, REQ-067) | owned by REQ-067 | exists |
 | Beacon, visitors map (site) | visitor beacon | Site `Beacon.tsx`, `/api/t`, `/staff/visitors` | none | exists |
 | llms.txt, sitemap, JSON-LD (site) | yes | Site routes exist | none | exists |
-| On-site search (site) | site search | none | kit module from the parity-kit thread, not tagged yet | waiting on kit |
+| On-site search (site) | site search | none | kit search 0.4.1: `/api/search/index`, dialog ("/" and Ctrl+K) in the public and staff headers, unit test (site PR) | done |
 | Portal sounds (hub) | sounds | none | kit module, not tagged yet | waiting on kit |
-| Live chat (site) | AI chat with hand-back | none | kit module, not tagged yet | waiting on kit |
+| Live chat (site) | AI chat with hand-back | none | kit chat 0.4.0: site migration 0023, `/api/chat`, `/api/staff/chat`, widget on public pages, `/staff/chat` inbox, auto-close job in the tick, 26 DB tests, smoke checks (site PR) | done |
 | Axe in e2e (hub, site) | 30 files | no e2e at all in hub or site | kit axe and Lighthouse CI template, not tagged yet | waiting on kit |
 | Lighthouse in CI | yes | none | same kit template | waiting on kit |
 | Gift cards, wallet card, referral, rewards (hub) | customer features | Hub has no customers | not applicable: the hub is staff-only | n/a |
 | Store app shell (hub) | Capacitor app | none | owned by the apps release (R2b) | other thread |
 | Customer account area (site) | bookings, profile, rewards | Site has no customer accounts (CLAUDE.md) | not applicable | n/a |
 | Phone notice, dedicated number | CarmaCars dedicated line | shared line by rule | not applicable by owner rule | n/a |
+
+Live chat needs `LLM_URL` (and optionally `LLM_MODEL`) in the site env file: without it the assistant hands every chat to a person. Hub staff are not alerted about site chats yet (the site alert reaches site staff and the hub inbox is unchanged): open row.
 
 Not yet walked at 375px and 1440px in a browser (no browser run in this session): the four new hub pages. They reuse the hub table, card and tile components, which have phone layouts.

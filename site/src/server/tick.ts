@@ -26,6 +26,7 @@ const JOBS: readonly Job[] = [
   { name: 'careers', every: 5, run: () => syncCareers() },
   { name: 'watchdog', every: 5, run: () => watchdog() },
   { name: 'outbox', every: 1, run: () => sendDue() },
+  { name: 'chat_close', every: 1, run: () => call('job_chat_auto_close') },
   { name: 'housekeeping', every: 60, run: () => call('housekeeping') }
 ];
 
