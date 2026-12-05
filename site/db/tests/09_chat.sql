@@ -42,3 +42,13 @@ reset role;
 select test.eq('follow_up reason', (select closed_reason from app.chat_conversation limit 1), 'follow_up');
 select test.eq('a browser role cannot open a chat', has_function_privilege('anon', 'app.chat_open(jsonb)', 'execute') or has_function_privilege('authenticated', 'app.chat_open(jsonb)', 'execute'), false);
 reset role;
+
+-- 0024: a waiting chat is also an alert the hub reads
+select test.eq('no chat waits: no hub alert', (select count(*) from app.site_alert where code = 'chat_waiting' and cleared_at is null), 0::bigint);
+update app.chat_conversation set status = 'closed', closed_at = now() where status <> 'closed';
+select app.chat_open('{"vid": "00000000-0000-4000-8000-0000000000e9"}') ->> 'token' as tok2 \gset
+select app.chat_handoff(:'tok2', 'asked for a person');
+select test.eq('a waiting chat raises one urgent hub alert', (select severity from app.site_alert where code = 'chat_waiting' and cleared_at is null), 'urgent');
+select test.eq('the alert says how many wait', (select detail from app.site_alert where code = 'chat_waiting'), '1 chat is waiting for a person');
+update app.chat_conversation set status = 'human' where token = :'tok2';
+select test.eq('a person taking the chat clears it', (select count(*) from app.site_alert where code = 'chat_waiting' and cleared_at is null), 0::bigint);
