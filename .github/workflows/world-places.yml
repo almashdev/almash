@@ -1,0 +1,43 @@
+name: world-places
+
+# REQ-071: the shared world place set (countries, regions, cities, neighbourhoods) for every Almash brand, from GeoNames
+# (CC BY 4.0). The cloud build machines cannot reach GeoNames, so this job downloads it, runs
+# packages/kit/scripts/build-world-places.mjs and commits packages/kit/data/world-places/*.tsv.gz to the branch it ran on.
+# Run workflow only; nothing runs on a push. Neighbourhoods come from the country dumps named in `neighbourhood_countries`.
+on:
+  workflow_dispatch:
+    inputs:
+      neighbourhood_countries:
+        description: 'Comma separated ISO codes whose neighbourhoods (GeoNames PPLX) are included'
+        default: 'CA,US,GB,AU'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Download GeoNames
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/gn && cd /tmp/gn
+          B=https://download.geonames.org/export/dump
+          curl -fsSL -O $B/countryInfo.txt -O $B/admin1CodesASCII.txt
+          curl -fsSL -o c.zip $B/cities500.zip && unzip -o -q c.zip cities500.txt
+          for cc in $(echo "${{ inputs.neighbourhood_countries }}" | tr ',' ' '); do
+            curl -fsSL -o $cc.zip $B/$cc.zip && unzip -o -q $cc.zip $cc.txt
+          done
+      - name: Build
+        run: node --experimental-strip-types --no-warnings packages/kit/scripts/build-world-places.mjs /tmp/gn packages/kit/data/world-places "${{ inputs.neighbourhood_countries }}"
+      - name: Commit
+        run: |
+          git config user.name "world-places"
+          git config user.email "world-places@users.noreply.github.com"
+          git add packages/kit/data/world-places
+          git commit -m "kit world-places: data from GeoNames (REQ-071) [skip ci]" || exit 0
+          git push
