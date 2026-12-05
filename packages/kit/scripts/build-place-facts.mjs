@@ -36,7 +36,7 @@ export function parseStatcan(csv) {
   const m = new Map();
   for (const line of csv.split('\n')) {
     const c = line.match(/"([^"]*)"/g)?.map((x) => x.slice(1, -1));
-    if (!c || c.length < 5 || !/^2021A00053\d{7}$/.test(c[2])) continue;
+    if (!c || c.length < 5 || !/^2021A0005(35\d{5})$/.test(c[2])) continue;
     const pop = Number(c[4]);
     if (!Number.isFinite(pop) || pop < 0) continue;
     const key = norm(c[1]); const prev = m.get(key);
