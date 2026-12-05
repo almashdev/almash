@@ -58,7 +58,7 @@ jobs:
     environment: production
     timeout-minutes: 30
     concurrency:
-      group: deploy-${{ inputs.slug }}
+      group: server-deploy-${{ inputs.slug }}
       cancel-in-progress: false
     env:
       SLUG: ${{ inputs.slug }}
