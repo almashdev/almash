@@ -11,7 +11,7 @@ export const metadata = { title: 'Almash staff', robots: { index: false, follow:
 
 // The staff portal of almash.ca. Sign-in is the hub's; this layout refuses anyone without a live session. Admin-only
 // pages are marked in the menu and refused by the database for everyone else.
-const NAV: Array<[string, string, boolean?]> = [['/staff', 'Today'], ['/staff/enquiries', 'Enquiries'], ['/staff/visitors', 'Visitors'], ['/staff/careers', 'Careers'], ['/staff/outbox', 'Emails'], ['/staff/health', 'Health'], ['/staff/guide', 'Guide'], ['/staff/academy', 'Academy'], ['/staff/bug-reports', 'Bug reports'], ['/staff/settings', 'Settings', true], ['/staff/academy-setup', 'Academy setup', true], ['/staff/deck', 'Investor deck', true]];
+const NAV: Array<[string, string, boolean?]> = [['/staff', 'Today'], ['/staff/enquiries', 'Enquiries'], ['/staff/visitors', 'Visitors'], ['/staff/careers', 'Careers'], ['/staff/outbox', 'Emails'], ['/staff/seo', 'SEO'], ['/staff/health', 'Health'], ['/staff/guide', 'Guide'], ['/staff/academy', 'Academy'], ['/staff/bug-reports', 'Bug reports'], ['/staff/settings', 'Settings', true], ['/staff/academy-setup', 'Academy setup', true], ['/staff/deck', 'Investor deck', true]];
 export default async function StaffLayout({ children }: { children: ReactNode }) {
   const s = await requireStaff();
   const who = await tryDoor<{ name: string; role: string; owner: boolean }>(s, 'staff_read', 'whoami');

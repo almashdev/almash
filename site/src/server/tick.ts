@@ -1,7 +1,9 @@
 import 'server-only';
 import { tick, type Job, type TickResult } from '@kit/platform/tick.ts';
 import { TEMPLATES } from '@/emails/templates';
+import { gscSync } from '@/integrations/search';
 import { syncCareers } from './careers';
+import { indexablePages } from './pages';
 import { call } from './db';
 import { asQueued, render, sendDue } from './email';
 import { env } from './env';
@@ -22,10 +24,16 @@ async function watchdog(): Promise<void> {
   }
 }
 
+/** Search Console, once a day (the database holds the gate): the pages inspected are this site's own sitemap paths. */
+async function syncSearchConsole(): Promise<void> {
+  await gscSync({ begin: async () => call<{ due: boolean }>('gsc_sync_begin', JSON.stringify((await indexablePages()).map((p) => ({ path: p.path })))), finish: (p) => call('gsc_sync_finish', JSON.stringify(p)) });
+}
+
 const JOBS: readonly Job[] = [
   { name: 'careers', every: 5, run: () => syncCareers() },
   { name: 'watchdog', every: 5, run: () => watchdog() },
   { name: 'outbox', every: 1, run: () => sendDue() },
+  { name: 'gsc', every: 30, run: syncSearchConsole },
   { name: 'housekeeping', every: 60, run: () => call('housekeeping') }
 ];
 
