@@ -17,13 +17,13 @@ cmd_net() {
 }
 
 # ---------------------------------------------------------------- secrets (spec 10.2)
-# almash secret new <file>/<NAME> [--bytes N] [--rotate]: 32 random bytes (hex) into env/<file>.env, mode 0600.
+# almash secret new <file>/<NAME> [--bytes N] [--base64] [--rotate]: 32 random bytes (hex, or base64 with --base64) into env/<file>.env, mode 0600.
 # Kept when it exists; --rotate keeps the old value as <NAME>_PREVIOUS (receivers accept both during a rotation).
 cmd_secret() {
-  local sub="${1:-}" target="${2:-}" bytes=32 rotate="" file name f old
+  local sub="${1:-}" target="${2:-}" bytes=32 rotate="" b64="" file name f old
   [ "$sub" = new ] || die "usage: almash secret new <file>/<NAME> [--bytes N] [--rotate]"
   shift 2 || true
-  while [ $# -gt 0 ]; do case "$1" in --bytes) bytes="$2"; shift 2 ;; --rotate) rotate=1; shift ;; *) die "secret: unknown $1" ;; esac; done
+  while [ $# -gt 0 ]; do case "$1" in --bytes) bytes="$2"; shift 2 ;; --rotate) rotate=1; shift ;; --base64) b64=1; shift ;; *) die "secret: unknown $1" ;; esac; done
   file="${target%%/*}"; name="${target#*/}"
   [[ "$file" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]] && [[ "$name" =~ ^[A-Z][A-Z0-9_]{1,60}$ ]] && [ "$file/$name" = "$target" ] ||
     die "secret: give <file>/<NAME>, e.g. zillions/HUB_TO_BIZ_SECRET"
@@ -31,7 +31,7 @@ cmd_secret() {
   f=$(env_file "$file"); old=$(env_get "$f" "$name")
   if [ -n "$old" ] && [ -z "$rotate" ]; then say "$file/$name exists; kept (use --rotate to replace it)"; return 0; fi
   [ -n "$old" ] && env_set "$f" "${name}_PREVIOUS" "$old"
-  env_set "$f" "$name" "$(rand_hex "$bytes")"
+  if [ -n "$b64" ]; then env_set "$f" "$name" "$(openssl rand -base64 "$bytes" | tr -d '\n')"; else env_set "$f" "$name" "$(rand_hex "$bytes")"; fi
   say "$file/$name $([ -n "$old" ] && echo rotated || echo made) (not shown); restart what reads env/$file.env"
 }
 
