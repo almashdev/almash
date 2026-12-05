@@ -45,8 +45,8 @@ jobs:
           for pair in alberta:01 british-columbia:02 manitoba:03 new-brunswick:04 newfoundland-and-labrador:05 nova-scotia:07 ontario:08 prince-edward-island:09 quebec:10 saskatchewan:11 yukon:12 northwest-territories:13 nunavut:14; do
             r=${pair%%:*}; a=${pair##*:}
             curl -fsSL -o $r.pbf https://download.geofabrik.de/north-america/canada/$r-latest.osm.pbf
-            osmium tags-filter -q $r.pbf nwr/place=neighbourhood,suburb,quarter -o f.osm.pbf --overwrite
-            osmium export -q f.osm.pbf -f geojsonseq --geometry-types=point,polygon --overwrite -o f.seq
+            osmium tags-filter $r.pbf nwr/place=neighbourhood,suburb,quarter -o f.osm.pbf --overwrite
+            osmium export f.osm.pbf -f geojsonseq --add-unique-id=type_id --geometry-types=point,polygon --overwrite -o f.seq
             node $GITHUB_WORKSPACE/packages/kit/scripts/osm-neighbourhoods.mjs < f.seq > CA-$a.ndjson
             rm -f $r.pbf f.osm.pbf f.seq
             echo "$r $(wc -l < CA-$a.ndjson)"
