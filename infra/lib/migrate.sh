@@ -78,6 +78,24 @@ mig_extensions() {
   return 0
 }
 
+# mig_prep_sql <file> <highest-applied>: superuser statements to run before a migration. The server's create-db step
+# prepares the migration table and the internal_api schema (so the first connection can read them) and keeps pgcrypto in
+# schema extensions; a migration that creates them itself, or calls public.digest (the hub's audit trigger), needs the
+# empty prepared copy dropped (restrict: anything non-empty stays and the migration fails loudly) or a thin wrapper.
+mig_prep_sql() {
+  local f="$1" maxa="$2"
+  if [ "$maxa" = 0 ] && grep -qiE '^create[[:space:]]+table[[:space:]]+app\.schema_migrations[[:space:]]*\(' "$f"; then
+    echo 'drop table if exists app.schema_migrations restrict;'
+  fi
+  if grep -qiE '^create[[:space:]]+schema[[:space:]]+internal_api[[:space:]]*;' "$f"; then
+    echo 'drop schema if exists internal_api restrict;'
+  fi
+  if grep -qs 'public\.digest(' "$MIG_DIR"/*.sql; then
+    echo "create or replace function public.digest(text, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;"
+    echo "create or replace function public.digest(bytea, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;"
+  fi
+}
+
 cmd_migrate() {
   local s="${1:-}" dir="${2:-}" code n f base num name sha maxa=0 pending=() actor t0
   reg_check "$s"; [ -n "$dir" ] || die "usage: almash migrate <slug> <dir>"
@@ -111,21 +129,7 @@ cmd_migrate() {
   for f in "${pending[@]}"; do
     base=$(basename "$f"); n=$((10#${base:0:4})); name="${base:5}"; name="${name%.sql}"
     t0=$(date +%s)
-    # the server's create-db step prepares the migration table and the internal_api schema so the first connection can
-    # read them; a migration that creates them itself (the hub's 0001, a brand's internal API) first drops the empty
-    # prepared copy. Restrict only: a schema or table that holds anything stays and the migration fails loudly.
-    if grep -qiE '^create[[:space:]]+table[[:space:]]+app\.schema_migrations[[:space:]]*\(' "$f" && [ "$maxa" = 0 ]; then
-      printf 'drop table if exists app.schema_migrations restrict;\n' | pg_super "$(reg_get "$s" db)" > /dev/null
-    fi
-    if grep -qiE '^create[[:space:]]+schema[[:space:]]+internal_api[[:space:]]*;' "$f"; then
-      printf 'drop schema if exists internal_api restrict;\n' | pg_super "$(reg_get "$s" db)" > /dev/null
-    fi
-    # the hub's audit trigger (0001) calls public.digest; pgcrypto lives in schema extensions on this server
-    if grep -qs 'public\.digest(' "$MIG_DIR"/*.sql; then
-      printf '%s\n' "create or replace function public.digest(text, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;" \
-        "create or replace function public.digest(bytea, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;" |
-        pg_super "$(reg_get "$s" db)" > /dev/null
-    fi
+    mig_prep_sql "$f" "$maxa" | pg_super "$(reg_get "$s" db)" > /dev/null
     if ! {
       printf 'set client_min_messages = warning;\nbegin;\nset role %s_owner;\n' "$code"
       cat "$f"
@@ -152,7 +156,7 @@ DRIFT_EXCLUDE=(-N auth -N storage -N extensions -N realtime -N _realtime -N grap
 
 # cmd_db_drift <slug> <dir>: the live schema against a scratch database built from the applied migrations
 cmd_db_drift() {
-  local s="${1:-}" dir="${2:-}" db code w r vars=() num name sha f
+  local s="${1:-}" dir="${2:-}" db code w r vars=() num name sha f prev=0
   reg_check "$s"; [ -n "$dir" ] || die "usage: almash db drift <slug> <dir>"
   db=$(reg_get "$s" db); code=$(reg_get "$s" code)
   mig_dirs "$dir"; mig_scan
@@ -170,6 +174,8 @@ cmd_db_drift() {
   while IFS='|' read -r num name sha; do
     [ -n "$num" ] || continue
     f="$MIG_DIR/${MIG_BASE[$num]}"
+    mig_prep_sql "$f" "$prev" | scratch_psql "$db" > /dev/null
+    prev=$num
     { printf 'begin;\nset role %s_owner;\n' "$code"; cat "$f"; printf '\n;\ncommit;\n'; } | scratch_psql "$db" > /dev/null ||
       die "drift: ${MIG_BASE[$num]} does not apply to an empty database"
   done < <(mig_applied "$s")
