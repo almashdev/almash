@@ -36,6 +36,13 @@ jobs:
           curl -fsS -m 120 -G -H 'Accept: text/tab-separated-values' -A 'almash-place-facts/1.0' --data-urlencode query@q.rq https://query.wikidata.org/sparql -o wd.tsv
           cd "$GITHUB_WORKSPACE/packages/kit"
           node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --wikidata /tmp/gn/wd.tsv --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
+      - name: Probe StatCan WDS (diagnostic)
+        continue-on-error: true
+        run: |
+          cd /tmp/gn
+          curl -sS -m 40 -A 'almash-place-facts/1.0' 'https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/98100002/en' | head -c 400; echo
+          U=$(curl -sS -m 40 -A 'almash-place-facts/1.0' 'https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/98100002/en' | sed -n 's/.*"object":"\([^"]*\)".*/\1/p')
+          echo "url=$U"; curl -sS -m 120 -A 'almash-place-facts/1.0' -o sc.zip -w '%{http_code} %{size_download}\n' "$U"; unzip -l sc.zip | head; unzip -p sc.zip 98100002.csv | head -5; unzip -p sc.zip 98100002.csv | grep -m5 'Ajax\|Tay,'
       - name: Commit
         run: |
           git config user.name "place-facts"
