@@ -29,9 +29,10 @@ if (nativeDir) {
   need(app.ios?.googleServicesFile && app.android?.googleServicesFile, `${base}/app.json: Firebase files (googleServicesFile) not set for both platforms`);
   need((app.plugins ?? []).some((p) => (Array.isArray(p) ? p[0] : p) === 'expo-notifications'), `${base}/app.json: expo-notifications plugin missing`);
   const pkg = JSON.parse(rd(`${base}/package.json`) || '{}');
+  need(['@react-native-firebase/app', '@react-native-firebase/messaging'].every((n) => pkg.dependencies?.[n] && (app.plugins ?? []).some((x) => (Array.isArray(x) ? x[0] : x) === n)), `${base}: @react-native-firebase/app and messaging must be dependencies and plugins`);
   need(!!pkg.scripts?.test && !!pkg.scripts?.typecheck, `${base}/package.json: needs typecheck and test scripts`);
   const push = rd(`${base}/src/push.ts`);
-  need(/getDevicePushTokenAsync/.test(push), `${base}/src/push.ts: must register the device token (Firebase), found ${/getExpoPushTokenAsync/.test(push) ? 'an Expo token' : 'no push file'}`);
+  need(/@react-native-firebase\/messaging/.test(push) && !/getDevicePushTokenAsync|getExpoPushTokenAsync/.test(push), `${base}/src/push.ts: must register the Firebase (FCM) token with @react-native-firebase/messaging (the raw APNs token cannot be sent to)`);
   need(existsSync(join(root, base, 'package-lock.json')), `${base}: package-lock.json missing`);
   const ci = rd('.github/workflows/ci.yml');
   need(new RegExp(`working-directory: apps/${nativeDir}`).test(ci), 'ci.yml: no native job for the app (type check and API tests)');
@@ -48,6 +49,6 @@ need(src.some((f) => /assetlinks|app-links.android/i.test(f)) && src.some((f) =>
 need(src.some((f) => /push\/fcm\.ts$/.test(f)), 'src/lib/push/fcm.ts (Firebase sender) missing');
 need(has(/sendFcm/) && has(/push_due/), 'src: no job sends due alerts (sendFcm with push_due)');
 const mig = walk('db/migrations').map(rd).join('\n');
-need(/create table [\w.]*push_device/i.test(mig) && /create table [\w.]*push_outbox/i.test(mig), 'db/migrations: push_device and push_outbox tables missing');
+need(/create table [\w.]*(push_device|native_push)\b/i.test(mig) && (/create table [\w.]*push_outbox/i.test(mig) || /create function [\w.]*push_due/i.test(mig)), 'db/migrations: phone device table and the alert queue (push_outbox or push_due) missing');
 if (fails.length) { console.error(`native app check: ${fails.length} gap(s)\n- ${fails.join('\n- ')}`); process.exit(1); }
 console.log('native app check: ok');
