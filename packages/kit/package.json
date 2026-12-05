@@ -28,6 +28,7 @@
     "./track/emit": "./src/track/emit.ts",
     "./places": "./src/places/index.ts",
     "./live": "./src/live/index.ts",
+    "./chat": "./src/chat/index.ts",
     "./alerts": "./src/alerts/index.ts",
     "./sort": "./src/sort/index.ts",
     "./seo": "./src/seo/index.ts",
