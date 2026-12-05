@@ -14,4 +14,3 @@ Database: apply `sql/chat.sql.tmpl` after platform and alerts (`app.chat_*`, sta
 Routes: the visitor route calls `visitorAction(deps, body)` and the staff route `staffAction(db, staffId, body)` (server.ts).
 UI: `<ChatWidget brand=... />` from `@almash/kit/chat/widget` on public pages, `<ChatInbox />` from `@almash/kit/chat/inbox` on the staff chat page, `@almash/kit/chat/chat.css` once.
 Brand work left to each business: its `BrandChat` (facts, tools, FAQs, lead hook), the two routes, the page, the `chat` role alert routing, e2e at 375 and 1440.
-Stage 2 (next kit tag): `sql/chat.sql.tmpl` (threads, messages, staff note, hand-back), the visitor widget and the staff inbox.
