@@ -6,7 +6,8 @@ export const FACTS_SOURCE = {
   url: 'https://download.geonames.org/export/dump/CA.zip',
   licence: 'Creative Commons Attribution 4.0',
   dumped: '2026-12-05',
-  population: 'Wikidata (CC0), 2021 census value, where it has one; else GeoNames for a City or Town only. Other places have coordinates only.',
+  population: 'Statistics Canada 2021 census (table 98-10-0002-01, Open Government Licence - Canada) where the name is unique in Ontario; else Wikidata (CC0, 2021 census) or GeoNames for a City or Town. Positions: Wikidata or GeoNames.',
+  statcan: 'https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=9810000201',
   wikidata: 'https://query.wikidata.org/',
 } as const;
 
