@@ -223,14 +223,22 @@ backup_files() {
 # directory at Postgres' own path, read only.
 walg() {
   [ -s "$WALG_ENV" ] || die "wal-g is not configured (almash backup configure)"
-  local uid envs=() v
+  local uid gid pw envs=() v
   uid=$(docker exec "$PG_CONTAINER" id -u postgres)
+  gid=$(docker exec "$PG_CONTAINER" id -g postgres)
+  # the throwaway image does not know the postgres uid (wal-g stops with "unknown userid"): give it a passwd line
+  pw=$(mktemp "$B/passwd.XXXXXX")
+  printf 'root:x:0:0:root:/root:/usr/sbin/nologin\npostgres:x:%s:%s:postgres:/var/lib/postgresql:/usr/sbin/nologin\n' "$uid" "$gid" > "$pw"
+  chmod 644 "$pw"
   for v in $(grep -oE '^[A-Z_][A-Z0-9_]*=' "$WALG_ENV" | tr -d '='); do envs+=(-e "$v=$(env_get "$WALG_ENV" "$v")"); done
+  local rc=0
   docker run --rm -i --network "container:$PG_CONTAINER" --user "$uid" "${envs[@]}" \
     -e PGHOST=/var/run/postgresql -e PGUSER="$PG_SUPERUSER" -e PGDATABASE=postgres -e PGDATA=/var/lib/postgresql/data \
     -v "$A/data/pg:/var/lib/postgresql/data:ro" -v "$A/run/pg-socket:/var/run/postgresql" -v "$A/backup/wal-spool:/wal-spool" \
     -v "$A/bin/wal-g:/usr/local/bin/wal-g:ro" -v /etc/ssl/certs:/etc/ssl/certs:ro -v "$B/pitr:$B/pitr" \
-    "$WALG_RUN_IMAGE" /usr/local/bin/wal-g "$@"
+    -v "$pw:/etc/passwd:ro" "$WALG_RUN_IMAGE" /usr/local/bin/wal-g "$@" || rc=$?
+  rm -f "$pw"
+  return "$rc"
 }
 
 # push the spooled WAL files, oldest first (almash-wal-push.timer, every minute)
