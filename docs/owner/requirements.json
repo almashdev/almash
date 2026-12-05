@@ -812,7 +812,7 @@
     "owner_quote": "\"There's a lot of gaps, not just that. Fill them\"",
     "rule": "the gap list is every difference, not only the top ones. Walk every CarmaCars portal, page, flow, process, admin tool and interaction against each brand's real behaviour, record each gap in docs/almash-port/parity-matrix.md, and build them all. Parts that do not fit the business are marked \"not applicable\" with a reason, never silently skipped.",
     "done_when": "the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.",
-    "proof": "parity matrix docs/almash-port/parity-matrix.md (this branch); per-brand gap PRs follow",
-    "test": "GAP"
+    "proof": "parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports)",
+    "test": "hub db/tests/22_parity_desks.sql (hub part only; brands open)"
   }
 ]
