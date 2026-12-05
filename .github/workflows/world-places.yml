@@ -52,6 +52,15 @@ jobs:
             rm -f $r.pbf f.osm.pbf f.seq
             echo "$r $(wc -l < CA-$a.ndjson)"
           done
+      - name: Census population for neighbourhoods (Statistics Canada 2021, optional)
+        if: ${{ inputs.osm_canada }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          cd /tmp/gn
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 15 -o gaf.zip https://www12.statcan.gc.ca/census-recensement/2021/geo/aip-pia/attribute-attribs/files-fichiers/2021_92-151_X.zip
+          unzip -o -q gaf.zip '*.csv' -d gaf
+          node --experimental-strip-types --no-warnings $GITHUB_WORKSPACE/packages/kit/scripts/neighbourhood-facts.mjs "$(ls gaf/*.csv | head -1)" /tmp/gn/osm
       - name: Build
         run: node --experimental-strip-types --no-warnings packages/kit/scripts/build-world-places.mjs /tmp/gn packages/kit/data/world-places "${{ inputs.neighbourhood_countries }}"
       - name: Commit
