@@ -790,5 +790,17 @@
     "done_when": "server-dns apply is live for every brand, the Origin CA certs exist for all domains and wildcards, and each registrar shows Cloudflare nameservers.",
     "proof": "adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are not zones in the Almash Cloudflare account (certs step error 1010); almash.ca, zillions.ink, cleanguys.ca and ajar.rent are.",
     "test": "server-dns check lists every domain as proxied and healthy"
+  },
+  {
+    "id": "REQ-067",
+    "title": "Role agents know every Almash business and handle the shared line and the hub",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 5 07:06",
+    "owner_quote": "\"Make sure they're well trained on all Almash businesses too\"",
+    "rule": "the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff \"Ask an agent\"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.",
+    "done_when": "an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.",
+    "proof": "hub migration 0019, hub/src/app/api/agent, agents/ (runner, build-knowledge, roles); CarmaCars REQ-781 is the model.",
+    "test": "hub/db/tests/21_role_agents.sql, agents/agent.test.mjs"
   }
 ]
