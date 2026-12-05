@@ -31,7 +31,6 @@ export const env = {
   hubKey: () => { const id = opt('HUB_KEY_ID'), secret = opt('HUB_KEY_SECRET'); return id && secret ? { id, secret } : null; },
   turnstileSecret: () => opt('TURNSTILE_SECRET_KEY'),
   notifySecret: () => opt('NOTIFY_SECRET'),
-  resendKey: () => opt('RESEND_API_KEY'),
   snsTopic: () => opt('SES_SNS_TOPIC_ARN'),
   closed: () => opt('SITE_INDEXING') === 'closed',
   get: (k: string) => opt(k)

@@ -1,7 +1,7 @@
 import 'server-only';
 import { CATALOGUE, type TemplateName } from '@/emails/templates';
 import { renderEmail, type EmailDef, type Rendered } from '@/emails/theme';
-import { FakeSender, resendSender, runOutbox, sesSender, type OutboxRow, type Senders } from '@kit/email/outbox.ts';
+import { FakeSender, runOutbox, sesSender, type OutboxRow, type Senders } from '@kit/email/outbox.ts';
 import { sesConfig } from '@kit/email/ses.ts';
 import { call } from './db';
 import { env } from './env';
@@ -26,18 +26,17 @@ const fake = new FakeSender();
 function senders(): Senders {
   if (process.env.EMAIL_FAKE === '1' && !env.origin().startsWith('https://')) return { ses: fake };
   const ses = sesConfig(env.get);
-  const resend = env.resendKey();
-  return { ...(ses ? { ses: sesSender(ses) } : {}), ...(resend ? { resend: resendSender(resend) } : {}) };
+  return ses ? { ses: sesSender(ses) } : {};
 }
 
-/** The minute tick's email step: due rows out through SES, then the fallback, each outcome written back. */
+/** The minute tick's email step: due rows out through SES, each outcome written back. */
 export async function sendDue(): Promise<{ sent: number; held: number; failed: number }> {
   const due = await call<Due>('outbox_due', 50);
   if (!due.rows.length) return { sent: 0, held: 0, failed: 0 };
   const rows: OutboxRow[] = due.rows.map((r) => ({ id: r.id, to: r.to, subject: r.subject, html: r.html, text: r.text, category: r.category, attempts: r.attempts, unsubscribeUrl: r.unsubscribe_url ?? undefined, replyTo: r.reply_to ?? due.reply_to ?? undefined }));
   const outcomes = await runOutbox(rows, due.from, senders(), {
-    now: Date.now(), suppressed: new Set(due.suppressed), unsubscribed: new Set(due.unsubscribed), transactionalFallback: due.fallback, sesUsedToday: due.ses_today, sesDailyCap: due.ses_cap, sesEnabled: due.ses_enabled,
-    resendUsedToday: due.resend_today, resendDailyCap: due.resend_cap, quiet: { from: 21, until: 8, offsetMinutes: -300 }
+    now: Date.now(), suppressed: new Set(due.suppressed), unsubscribed: new Set(due.unsubscribed), sesUsedToday: due.ses_today, sesDailyCap: due.ses_cap, sesEnabled: due.ses_enabled,
+    quiet: { from: 21, until: 8, offsetMinutes: -300 }
   });
   let sent = 0, held = 0, failed = 0;
   for (const o of outcomes) {
