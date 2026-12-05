@@ -8,7 +8,7 @@ slug="${1:?slug}"; name="${2:?job}"
 [[ "$slug" =~ ^[a-z0-9]+$ && "$name" =~ ^[a-z0-9_-]+$ ]] || die "bad slug or job name"
 line=$(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/jobs.conf" | awk -v s="$slug" -v j="$name" '$1 == s && $2 == j' | head -n 1)
 [ -n "$line" ] || die "job '$name' for '$slug' is not in infra/server/jobs.conf"
-files=$(echo "$line" | cut -d' ' -f3- | xargs)
+files=$(echo "$line" | awk '{$1=$2=""; print}' | xargs)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 # the job's own files (infra/jobs/<slug>, copies kept in step with the brand repository) plus the kit's shared data
 mkdir -p "$t/st/packages/kit"
