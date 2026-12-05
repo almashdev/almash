@@ -1,0 +1,177 @@
+#!/usr/bin/env node
+// REQ-067 (from CarmaCars office-agent, REQ-781): the Almash role agents' runner for the office PC. Zero dependencies (Node 20+).
+// It runs Claude Code on the owner's Claude subscription (`claude -p`): no API key, no pay per use. For each role that has a key:
+//   1. builds the role's knowledge from the brand repos next to this one (knowledge.mjs) and registers it with the hub (op pack);
+//   2. `--academy`: takes the quiz of every business's sections for the role, grades it here (the answers stay in the brand repo),
+//      and reports each score (op pass). The hub switches an agent on only when every quiz of every business is passed;
+//   3. otherwise: takes the next item (op next), reads the thread through the hub (op thread), starts Claude Code with the
+//      brief, the handbook of every business and the thread, and reports done, hand_back or failed with a note for the thread (op finish).
+// The agent has no tool that sends a text, moves money or changes a setting: it can read the knowledge folder and write words.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildKnowledge } from './knowledge.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const HUB = (process.env.ALMASH_HUB ?? 'https://hub.almash.ca').replace(/\/$/, '');
+const CLAUDE = process.env.ALMASH_CLAUDE_BIN ?? 'claude';
+const MODEL = process.env.ALMASH_AGENT_MODEL ?? '';
+const POLL_MS = Number(process.env.ALMASH_POLL_SECONDS ?? 60) * 1000;
+const RUN_LIMIT_MS = Number(process.env.ALMASH_RUN_MINUTES ?? 20) * 60_000;
+const BRANDS_ROOT = resolve(process.env.ALMASH_BRANDS_DIR ?? join(HERE, '..', '..'));
+const KNOWLEDGE = join(HERE, 'knowledge');
+const ROLES = JSON.parse(readFileSync(join(HERE, 'roles.json'), 'utf8'));
+const BRANDS = JSON.parse(readFileSync(join(HERE, 'brands.json'), 'utf8')).brands;
+const KEYS = Object.fromEntries(Object.keys(ROLES).map((r) => [r, process.env[`ALMASH_KEY_${r.toUpperCase()}`]]).filter(([, k]) => k));
+const ONCE = process.argv.includes('--once');
+const ACADEMY = process.argv.includes('--academy');
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+async function hub(role, op, args = {}) {
+  const r = await fetch(`${HUB}/api/agent`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${KEYS[role]}`, 'user-agent': `almash-agent/${role}` }, body: JSON.stringify({ op, args })
+  });
+  const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
+  if (!j.ok) throw new Error(`${op}: ${j.error ?? r.status}`);
+  return j;
+}
+
+const brief = (role) => ['common.md', `${role}.md`].map((f) => join(HERE, 'briefs', f)).filter(existsSync).map((f) => readFileSync(f, 'utf8')).join('\n\n');
+
+const knowledge = (role) => buildKnowledge({ root: BRANDS_ROOT, brands: BRANDS, role, rolePaths: ROLES[role].paths, outDir: join(KNOWLEDGE, role) });
+
+function system(role, label, note, handbook) {
+  return [brief(role), note ? `Extra instructions from the Admin for the ${label} agent:\n${note}` : '',
+    handbook ? `YOUR TRAINING. These are the lessons of each Almash business's academy for your role, the same ones a person in this role studies. The full master spec and owner rules of each business are files under ./<business>/ in your working folder: read them when a question needs more than the lessons. Where they disagree with the rules above, the rules above win.\n\n${handbook}` : ''
+  ].filter(Boolean).join('\n\n');
+}
+function prompt(item, thread) {
+  return [`ITEM ${item.number} (${item.source}, attempt ${item.attempt})\nTitle: ${item.title}\n${item.detail ?? ''}`,
+    thread ? `THREAD (what the hub holds for this caller, as JSON):\n${JSON.stringify(thread).slice(0, 40_000)}` : '',
+    'When you are finished, end your answer with exactly one last line: RESULT {"result":"done|hand_back|failed","summary":"what you found and did, or what a person must do, in plain words","note":"the note and the draft reply to write on the thread","business":"the business slug to file a new caller under (leads agent only, else leave out)"}'].filter(Boolean).join('\n\n');
+}
+
+/** One Claude Code call on the subscription login. The text goes in on stdin (a long text does not fit a Windows command line). */
+function claude(args, input, dir, limitMs = RUN_LIMIT_MS) {
+  return new Promise((done) => {
+    const p = spawn(CLAUDE, [...args, ...(MODEL ? ['--model', MODEL] : [])], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ANTHROPIC_API_KEY: '' } }); // no API key: the subscription login only
+    let out = '', err = '';
+    const timer = setTimeout(() => p.kill('SIGKILL'), limitMs);
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+    p.on('close', (code) => { clearTimeout(timer); done({ code, out, err }); });
+    p.on('error', (e) => { clearTimeout(timer); done({ code: -1, out: '', err: String(e) }); });
+    p.stdin.on('error', () => {});
+    p.stdin.end(input);
+  });
+}
+
+/** The last line: RESULT {...}. Anything else is a failure, never a silent success. */
+export function parseResult(out) {
+  let text = out;
+  try { const j = JSON.parse(out); text = typeof j.result === 'string' ? j.result : out; } catch { /* plain text */ }
+  const m = [...String(text).matchAll(/RESULT\s*(\{.*\})\s*$/gm)].pop();
+  if (!m) return { result: 'failed', summary: `The agent did not end with a RESULT line. Its last words: ${String(text).slice(-600)}` };
+  try {
+    const r = JSON.parse(m[1]);
+    if (!['done', 'hand_back', 'failed'].includes(r.result)) throw new Error('bad result');
+    return { result: r.result, summary: String(r.summary ?? '').slice(0, 3900) || 'No summary given.', note: r.note ? String(r.note).slice(0, 3800) : undefined, business: r.business ? String(r.business).slice(0, 12) : undefined };
+  } catch { return { result: 'failed', summary: `The agent's RESULT line could not be read: ${m[1].slice(0, 400)}` }; }
+}
+
+export function parseAnswers(out) {
+  let text = out;
+  try { const j = JSON.parse(out); text = typeof j.result === 'string' ? j.result : out; } catch { /* plain text */ }
+  const m = [...String(text).matchAll(/ANSWERS\s*(\{.*\})\s*$/gm)].pop();
+  if (!m) return null;
+  try { const o = JSON.parse(m[1]); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch { return null; }
+}
+
+/** The score of one section's quiz: the share of questions answered with the right option, in basis points. */
+export function grade(questions, answers) {
+  const right = questions.filter((q, i) => Number(answers[String(i + 1)]) === q.answer).length;
+  return { right, total: questions.length, bps: questions.length ? Math.round((right / questions.length) * 10000) : 10000 };
+}
+
+/** Registers the role's knowledge with the hub (what it must pass) and returns the sections with their quizzes. */
+async function register(role) {
+  const k = knowledge(role);
+  if (k.missing.length) log(role, `no academy or docs found for: ${k.missing.join(', ')} (clone those repos next to this one: ${BRANDS_ROOT})`);
+  const r = await hub(role, 'pack', { sections: k.sections.map(({ business, section, hash, quiz, title }) => ({ business, section, hash, quiz, title })) });
+  log(role, `registered ${r.registered} sections; ${r.ready.passed} of ${r.ready.required} quizzes passed; hub still missing: ${r.ready.missing.join(', ') || 'none'}`);
+  return k;
+}
+
+async function work(role, k) {
+  const n = await hub(role, 'next');
+  if (!n.item) return false;
+  log(role, 'takes', n.item.number, n.item.title);
+  const dir = mkdtempSync(join(tmpdir(), `almash-${role}-`));
+  try {
+    const thread = n.item.thread_id ? (await hub(role, 'thread', { id: n.item.id }).catch((e) => ({ thread: { error: e.message } }))).thread : null;
+    writeFileSync(join(dir, 'system.md'), system(role, n.label, n.note, k.handbook));
+    // the agent's folder is a copy of its knowledge, so it can read the full spec and nothing else
+    const run = await claude(['-p', '--tools', 'Read,Grep,Glob', '--allowedTools', 'Read,Grep,Glob', '--add-dir', join(KNOWLEDGE, role), '--restricted', '--permission-prompts', 'none', '--no-session-persistence', '--strict-mcp-config', '--output-format', 'json',
+      '--append-system-prompt-file', join(dir, 'system.md')], prompt(n.item, thread), join(KNOWLEDGE, role));
+    const res = run.code === 0 ? parseResult(run.out) : { result: 'failed', summary: `Claude Code stopped (code ${run.code}). ${String(run.err || run.out).slice(-500)}` };
+    await hub(role, 'finish', { id: n.item.id, ...res });
+    log(role, 'finished', n.item.number, res.result);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  return true;
+}
+
+/** The academy: for each registered quiz section, Claude Code answers from the lessons (up to three tries, as a person has). */
+async function academy(role, k) {
+  const pass = (await hub(role, 'alive')).ready;
+  for (const s of k.sections.filter((x) => x.quiz)) {
+    const brand = BRANDS.find((b) => b.slug === s.business);
+    const lessons = academyLessons(k, s);
+    const qs = s.questions.map((q, i) => `${i + 1}. ${q.prompt}\n${q.options.map((o, j) => `   ${j}: ${o}`).join('\n')}`).join('\n');
+    let feedback = '';
+    for (let tryNo = 1; tryNo <= 3; tryNo++) {
+      const dir = mkdtempSync(join(tmpdir(), `almash-academy-${role}-`));
+      try {
+        const text = `You are taking the ${brand?.name ?? s.business} academy quiz for the ${ROLES[role].title} role. Study the lessons, then answer every question from them. In every question one option is a joke: never choose it.\n\nSECTION: ${s.title}\n\n${lessons}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}`;
+        const run = await claude(['-p', '--tools', '', '--restricted', '--permission-prompts', 'none', '--no-session-persistence', '--strict-mcp-config', '--output-format', 'json'], text, dir, 10 * 60_000);
+        if (run.code !== 0) { log(role, 'academy: Claude Code stopped:', String(run.err || run.out).slice(-300)); return false; }
+        const answers = parseAnswers(run.out);
+        if (!answers) { feedback = '\nYour last answer had no ANSWERS line. Give it.\n'; continue; }
+        const g = grade(s.questions, answers);
+        const r = await hub(role, 'pass', { business: s.business, section: s.section, hash: s.hash, score_bps: g.bps });
+        log(role, `${s.business} / ${s.title} try ${tryNo}: ${g.right}/${g.total}${r.passed ? ' passed' : ''}`);
+        if (r.passed) break;
+        feedback = `\nYour last try scored ${g.right} of ${g.total}. Read each lesson again. These were wrong:\n${s.questions.map((q, i) => (Number(answers[String(i + 1)]) === q.answer ? null : `- ${q.prompt} ${q.explain ?? ''}`)).filter(Boolean).join('\n')}\n`;
+        if (tryNo === 3) { log(role, `academy: ${s.business} / ${s.title} not passed after three tries, stopping here`); return false; }
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
+  }
+  const a = (await hub(role, 'alive')).ready;
+  log(role, `academy: ${a.passed} of ${a.required} quizzes passed; hub still missing: ${a.missing.join(', ') || 'none'}`);
+  return a.passed === a.required && !a.missing.length;
+}
+
+/** The lessons of one section, found again in the handbook of its business. */
+function academyLessons(k, s) {
+  const block = k.handbook.split(/\n(?=## )/).find((b) => b.includes(`(${s.business})`)) ?? '';
+  const m = block.split('#### Section: ').find((x) => x.startsWith(s.title));
+  return m ? m.slice(s.title.length) : '';
+}
+
+async function main() {
+  const roles = Object.keys(KEYS);
+  if (!roles.length) { console.error('No key set: set ALMASH_KEY_LINE, ALMASH_KEY_LEADS, ALMASH_KEY_ADMIN (agents/agent.env.example).'); process.exit(2); }
+  const built = {};
+  for (const r of roles) {
+    try { const a = await hub(r, 'alive'); log(r, 'signed in as the', a.label, 'agent;', a.enabled ? 'switched on' : 'switched off'); built[r] = await register(r); }
+    catch (e) { log(r, 'cannot start:', e.message); }
+  }
+  if (ACADEMY) { for (const r of Object.keys(built)) { try { await academy(r, built[r]); } catch (e) { log(r, 'academy error:', e.message); } } return; }
+  for (;;) {
+    let busy = false;
+    for (const r of Object.keys(built)) { try { busy = (await work(r, built[r])) || busy; } catch (e) { log(r, 'error:', e.message); } }
+    if (ONCE) return;
+    if (!busy) await new Promise((ok) => setTimeout(ok, POLL_MS));
+  }
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

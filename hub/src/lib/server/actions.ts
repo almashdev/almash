@@ -238,6 +238,26 @@ const H: Record<string, Handler> = {
       schedule: z.string().max(120).optional(), pay: z.string().max(160).optional(), applicant_countries: codes, brands: codes, sort: z.coerce.number().int().min(0).max(999).optional() }).parse(raw);
     return ok(await call('hire_role_save', s.staff_id, json(p)));
   },
+  // 0019 (REQ-067): the role agents
+  'agent.ask': async (s, raw) => {
+    const p = z.object({ role: z.enum(['line', 'leads', 'admin']), title: text(200), detail: z.string().max(4000).optional() }).parse(raw);
+    return ok(await call('agent_ask', s.staff_id, p.role, p.title, p.detail ?? null), 'Sent to the agent.');
+  },
+  'agent.set': async (s, raw) => {
+    const p = z.object({ role: z.enum(['line', 'leads', 'admin']), agent: uuid.optional().or(z.literal('')), enabled: z.boolean().optional(), note: z.string().max(2000).optional(), max: z.coerce.number().int().min(1).max(120).optional() }).parse(raw);
+    await call('agent_set_role', s.staff_id, p.role, p.agent || null, p.enabled ?? false, p.note ?? null, p.max ?? 12);
+    return ok();
+  },
+  'agent.key': async (s, raw) => {
+    const p = z.object({ role: z.enum(['line', 'leads', 'admin']) }).parse(raw);
+    const key = await call<string>('agent_key_make', s.staff_id, p.role);
+    return ok(undefined, `New key (shown once, paste it into agent.env on the office PC): ${key}`);
+  },
+  'agent.cancel': async (s, raw) => {
+    const p = z.object({ id: uuid, retry: z.boolean().optional() }).parse(raw);
+    await call('agent_cancel', s.staff_id, p.id, p.retry ?? false);
+    return ok();
+  },
   'hire.role.status': async (s, raw) => {
     const p = z.object({ id: uuid, status: z.enum(['open', 'paused', 'filled']) }).parse(raw);
     await call('hire_role_status', s.staff_id, p.id, p.status);
