@@ -57,8 +57,11 @@ export function buildFacts(caText, rows = ROWS, wd = new Map()) {
     const top = cands[0];
     const rival = cands.find((x) => x !== top && x.pop === top.pop && (Math.abs(x.lat - top.lat) > 0.2 || Math.abs(x.lng - top.lng) > 0.2));
     if (rival && top.pop > 0) { report.conflict.push(`${slug} (${top.name} and ${rival.name} both ${top.pop})`); continue; }
-    const withPop = (csd === 'City' || csd === 'Town') && top.pop > 0;
-    facts[slug] = { lat: Math.round(top.lat * 1e6) / 1e6, lng: Math.round(top.lng * 1e6) / 1e6, ...(withPop ? { population: top.pop } : {}) };
+    // a City or Town whose own record has no population takes the largest populated place of that name within 30 km of it
+    const near = all.filter((x) => !x.adm && Math.abs(x.lat - top.lat) < 0.3 && Math.abs(x.lng - top.lng) < 0.4).sort((a, b) => b.pop - a.pop)[0];
+    const pop = top.pop > 0 ? top.pop : (near?.pop ?? 0);
+    const withPop = (csd === 'City' || csd === 'Town') && pop > 0;
+    facts[slug] = { lat: Math.round(top.lat * 1e6) / 1e6, lng: Math.round(top.lng * 1e6) / 1e6, ...(withPop ? { population: pop } : {}) };
     (withPop ? report.full : report.coords).push(slug);
   }
   return { facts, report };
