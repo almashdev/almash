@@ -753,3 +753,12 @@ How to use this file:
 - Owner: "How is it that few when I've told you that I want it for every single neighborhood? It doesn't make sense that it's that little. It should be like in the billions, if not trillions of pages."
 - Rule: every brand's page families get the full place dimension (every Canadian neighbourhood and city, plus world states marked coming soon where the brand does not serve them), crossed with every entity, modifier and comparison that fits the business, rendered on demand from data like CarmaCars: sitemap indexes by family, 50,000 URL files, IndexNow, and the long-tail gate. Place facts come from real sources only (GeoNames, OSM, census). Where the brand does not serve a place, the page says coming soon and states no invented facts.
 - Done when: each brand's page count query shows its grid size, sitemap indexes list every family, and the audit and coverage tests pass.
+
+### REQ-073 Every Almash brand has a phone app, built the same way
+- Status: in progress
+- Proof: packages/kit/bin/native-app-check.mjs and native-app-scaffold.mjs (one contract, run in every brand's CI); each brand's apps/<brand>-native, docs/apps/native-publish.md and .github/workflows/apps-native.yml; the combined owner list in docs/almash-port/native-apps-owner-steps.md.
+- Test: node scripts/check-native-app.mjs passes in all brands; each brand's native job (type check and API client tests) and push tests.
+- Asked: Dec 5 17:59
+- Owner: "If all Almash website builds are done, then do the app builds too"
+- Rule: each brand gets the CarmaCars-style app (Expo, real native screens on the site's mobile API, phone alerts through Firebase, app links, biometric unlock), built from one shared contract, not eight bespoke builds. Everything up to the store and account steps is built; Apple, Google Play, Expo and Firebase accounts are the owner's, under Almash Corp, and are given as one combined short list.
+- Done when: every brand passes the contract check on its default branch, and the owner list is delivered.
