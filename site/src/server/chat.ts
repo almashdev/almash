@@ -76,8 +76,10 @@ export async function visitorDeps(): Promise<VisitorDeps> {
     db: chatDb,
     greeting: () => 'Hi, this is the Almash assistant. Ask about our companies, jobs or enquiries, or ask for a person.',
     answer: async (st, text) => {
-      if (!base) throw new Error('LLM_URL is not set');
-      return runAgent(brand, localModel({ base, model, schema: STEP_SCHEMA }), { history: st.history, text, page: st.page, item: st.item, name: st.name, email: st.email, phone: st.phone });
+      // without LLM_URL the common questions (jobs, contact) still answer from the facts; anything else goes to a person
+      const ask = base ? localModel({ base, model, schema: STEP_SCHEMA })
+        : async () => ({ ok: false as const, reason: 'unavailable' as const, message: 'The local model is not set up (LLM_URL)' });
+      return runAgent(brand, ask, { history: st.history, text, page: st.page, item: st.item, name: st.name, email: st.email, phone: st.phone });
     }
   };
 }
