@@ -16,5 +16,5 @@ cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/"
 [ -d "$REPO_ROOT/packages/kit/data" ] && cp -r "$REPO_ROOT/packages/kit/data" "$t/st/packages/kit/data"
 # shellcheck disable=SC2086 # the file list splits on purpose
 tar -C "$t/st" -czf "$t/job.tgz" $files
-srv 'rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"
-srv "tar -C /tmp/almash-job -xzf /tmp/almash-job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' /tmp/almash-job; rc=\$?; rm -rf /tmp/almash-job /tmp/almash-job.tgz; exit \$rc"
+srv 'sudo rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"
+srv "tar -C /tmp/almash-job -xzf /tmp/almash-job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' /tmp/almash-job; rc=\$?; sudo rm -rf /tmp/almash-job /tmp/almash-job.tgz; exit \$rc"
