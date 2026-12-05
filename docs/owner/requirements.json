@@ -826,5 +826,17 @@
     "done_when": "every brand's hero, games and animations are upgraded on its default branch, checked on phone and desktop, with the brand's suite green.",
     "proof": "packages/kit/src/fx (game sound with one mute, confetti, motion.css); each brand's hero and games, with before and after screenshots in the project thread.",
     "test": "packages/kit/src/fx/fx.test.ts; each brand's own suite; Lighthouse and the phone checks in each brand's CI."
+  },
+  {
+    "id": "REQ-070",
+    "title": "Every Almash brand has a phone app, built the same way",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 5 17:59",
+    "owner_quote": "\"If all Almash website builds are done, then do the app builds too\"",
+    "rule": "each brand gets the CarmaCars-style app (Expo, real native screens on the site's mobile API, phone alerts through Firebase, app links, biometric unlock), built from one shared contract, not eight bespoke builds. Everything up to the store and account steps is built; Apple, Google Play, Expo and Firebase accounts are the owner's, under Almash Corp, and are given as one combined short list.",
+    "done_when": "every brand passes the contract check on its default branch, and the owner list is delivered.",
+    "proof": "packages/kit/bin/native-app-check.mjs and native-app-scaffold.mjs (one contract, run in every brand's CI); each brand's apps/<brand>-native, docs/apps/native-publish.md and .github/workflows/apps-native.yml; the combined owner list in docs/almash-port/native-apps-owner-steps.md.",
+    "test": "node scripts/check-native-app.mjs passes in all brands; each brand's native job (type check and API client tests) and push tests."
   }
 ]
