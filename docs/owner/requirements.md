@@ -729,3 +729,12 @@ How to use this file:
 - Owner: "The hero's on each Almash brand can be more interesting and better laid out and the games can be better built and so can the animations"
 - Rule: each brand's home hero has its own look and a layout that works on phone and desktop, built from the design kit and style guide (text never squished, buttons smooth). Games are original, smooth, with scoring where the game has one, sound with a mute switch, a responsive layout and no jank; the prize is still drawn by the database. Animations use transform and opacity, never shift the layout, and stop with prefers-reduced-motion and the Pause animations control. No Vercel, no paid AI API.
 - Done when: every brand's hero, games and animations are upgraded on its default branch, checked on phone and desktop, with the brand's suite green.
+
+### REQ-070 Every Almash brand has a phone app, built the same way
+- Status: in progress
+- Proof: packages/kit/bin/native-app-check.mjs and native-app-scaffold.mjs (one contract, run in every brand's CI); each brand's apps/<brand>-native, docs/apps/native-publish.md and .github/workflows/apps-native.yml; the combined owner list in docs/almash-port/native-apps-owner-steps.md.
+- Test: node scripts/check-native-app.mjs passes in all brands; each brand's native job (type check and API client tests) and push tests.
+- Asked: Dec 5 17:59
+- Owner: "If all Almash website builds are done, then do the app builds too"
+- Rule: each brand gets the CarmaCars-style app (Expo, real native screens on the site's mobile API, phone alerts through Firebase, app links, biometric unlock), built from one shared contract, not eight bespoke builds. Everything up to the store and account steps is built; Apple, Google Play, Expo and Firebase accounts are the owner's, under Almash Corp, and are given as one combined short list.
+- Done when: every brand passes the contract check on its default branch, and the owner list is delivered.
