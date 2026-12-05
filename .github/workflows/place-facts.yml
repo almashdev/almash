@@ -28,13 +28,19 @@ jobs:
           unzip -o -q CA.zip CA.txt
           cd "$GITHUB_WORKSPACE/packages/kit"
           node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
-      - name: Probe sources (diagnostic)
+      - name: Probe Wikidata (diagnostic)
         continue-on-error: true
         run: |
           cd /tmp/gn
-          for u in 'https://www12.statcan.gc.ca/census-recensement/2021/geo/aip-pia/attribute-attribs/files-fichiers/2021_92-151_X.zip' 'https://www150.statcan.gc.ca/n1/en/tbl/csv/9810000201-eng.zip' 'https://www12.statcan.gc.ca/census-recensement/2021/dp-pd/prof/details/download-telecharger/comp/GetFile.cfm?Lang=E&FILETYPE=CSV&GEONO=006_Ontario' 'https://www150.statcan.gc.ca/n1/pub/92-151-g/2021001/files-fichiers/2021_92-151_X.zip'; do
-            echo "--- $u"; curl -sSIL -m 30 "$u" | grep -iE '^HTTP|content-length|content-type' | head -6 || true
-          done
+          cat > q.rq <<'Q'
+          SELECT ?item ?itemLabel ?pop ?coord ?typeLabel WHERE {
+            ?item wdt:P131* wd:Q1904 . ?item p:P1082 ?s . ?s ps:P1082 ?pop . ?s pq:P585 ?t . FILTER(YEAR(?t)=2021)
+            ?item wdt:P625 ?coord . ?item wdt:P31 ?type .
+            SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+          }
+          Q
+          curl -sS -m 120 -G -H 'Accept: text/tab-separated-values' -A 'almash-place-facts/1.0' --data-urlencode query@q.rq https://query.wikidata.org/sparql -o wd.tsv -w '%{http_code}\n'
+          wc -l wd.tsv; head -12 wd.tsv; cut -f5 wd.tsv | sort | uniq -c | sort -rn | head -20
       - name: Commit
         run: |
           git config user.name "place-facts"
