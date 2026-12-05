@@ -321,13 +321,15 @@ How to use this file:
 - Done when: each listed check shows its pop-up for a test person in each Almash business that has staff, Admin lists open issues with a reminder button, and every check has a test.
 
 ### REQ-030 One registry of every notification and data type (Almash half of CarmaCars REQ-279)
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
 - Test: GAP
 - Asked: Nov 20 (chat turn 5628)
 - Owner: "And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?"
 - Rule: one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.
 - Done when: the registry exists in each Almash repo and a check fails a build that adds an event with no entry.
+- Owner (Dec 5 09:30 Toronto, again): "Make sure all notifications and emails are mapped out for Almash businesses"
+- Rule (Dec 5): each Almash repo carries docs/notifications/registry.md; the hub lists its own applicant and staff emails; gaps are marked Verified or Candidate and built in order.
 
 ### REQ-031 SEO, AEO and GEO check on every Almash site
 - Status: not started
@@ -366,13 +368,15 @@ How to use this file:
 - Done when: tokenrocket.ca is active on the Almash Cloudflare account and a DNS lookup shows the Cloudflare nameservers.
 
 ### REQ-035 Review every notification and add the missing ones (Almash half of CarmaCars REQ-279)
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
 - Test: GAP
 - Asked: Nov 27 (chat turn 6450)
 - Owner: "I think you need a thorough review of every single notification sent out as many are missing"
 - Rule: each Almash build gets the same audit as CarmaCars: a matrix of every event by recipient and channel (bell, push, email, text, calendar invite) as present, added or fixed, with each missing notification added in the brand's voice.
 - Done when: each Almash repo has its notification matrix, each missing notification is added, and a DB test fails when a catalogued event has no recipient or channel.
+- Owner (Dec 5 09:30 Toronto, again): "Make sure all notifications and emails are mapped out for Almash businesses"
+- Rule (Dec 5): each Almash repo carries docs/notifications/registry.md; the hub lists its own applicant and staff emails; gaps are marked Verified or Candidate and built in order.
 
 ### REQ-036 Tests run on the Almash server or from 2am to 7am, not on GitHub minutes
 - Status: not started
@@ -704,6 +708,7 @@ How to use this file:
 - Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
 
 
+<<<<<<< HEAD
 ### REQ-068 SEO pages for every business to the extent of CarmaCars
 - Status: in progress
 - Proof: gap matrix in the project files (seo/almash-brand-gap-matrix.md); work on branch claude/seo-pages-dec5, one PR per brand
@@ -712,3 +717,41 @@ How to use this file:
 - Owner: "U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that"
 - Rule: each brand gets every SEO page type CarmaCars has that fits its business (place pages, service by place pages, entity pages, guides, comparisons, reviews, price pages, languages where the market needs them, sitemaps by family, structured data, internal links, Search Console sync, IndexNow, the quality gate and the copy lint), built from the brand's own real data, with its own branding. No invented facts: a missing fact leaves its sentence out. Page text comes only from the server's own model. No Vercel, no Workers AI, no paid AI API. Nothing from CarmaCars or other brands appears in a brand's pages.
 - Done when: the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.
+=======
+### REQ-068 Every Almash build is as good as CarmaCars or better
+- Status: in progress
+- Proof: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)
+- Test: hub db/tests/22_parity_desks.sql; site db/tests/09_chat.sql, src/features/search/items.test.ts, smoke chat checks (hub and site part only; brands open)
+- Asked: Dec 5 09:32
+- Owner: "Make sure every Almash build is just as nice if not nicer than the CarmaCars build in terms of features and processes and flows and interactive aspects and layout and pages and search-ability"
+- Rule: for each brand, every CarmaCars capability that fits that business exists and works, adapted to the business (nouns, words, branding, no CarmaCars names). Nicer is allowed, worse is not. Covers features, processes, flows, interactive parts, layout, pages and search. Copy CarmaCars code and adapt; never build from scratch. Heroes, games, SEO pages, email map and the port rounds belong to their own threads.
+- Done when: the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.
+
+#### Addendum to the parity rule (Dec 5 09:39)
+- Owner: "There's a lot of gaps, not just that. Fill them"
+- Rule: the gap list is every difference, not only the top ones. Walk every CarmaCars portal, page, flow, process, admin tool and interaction against each brand's real behaviour, record each gap in docs/almash-port/parity-matrix.md, and build them all. Parts that do not fit the business are marked "not applicable" with a reason, never silently skipped.
+
+### REQ-069 Every Almash brand: better home heroes, better games, better animations
+- Status: in progress
+- Proof: packages/kit/src/fx (game sound with one mute, confetti, motion.css); each brand's hero and games, with before and after screenshots in the project thread.
+- Test: packages/kit/src/fx/fx.test.ts; each brand's own suite; Lighthouse and the phone checks in each brand's CI.
+- Asked: Dec 5 14:27
+- Owner: "The hero's on each Almash brand can be more interesting and better laid out and the games can be better built and so can the animations"
+- Rule: each brand's home hero has its own look and a layout that works on phone and desktop, built from the design kit and style guide (text never squished, buttons smooth). Games are original, smooth, with scoring where the game has one, sound with a mute switch, a responsive layout and no jank; the prize is still drawn by the database. Animations use transform and opacity, never shift the layout, and stop with prefers-reduced-motion and the Pause animations control. No Vercel, no paid AI API.
+- Done when: every brand's hero, games and animations are upgraded on its default branch, checked on phone and desktop, with the brand's suite green.
+
+#### Addendum to REQ-068: TokenRocket client referral reward (Dec 5 13:07)
+- Owner: "Let's say 5 or 10. Just think like a founder"
+- Decision: 5 percent of what the referred client pays, because token margins are thin. It is an Admin setting (`referral.client_reward_bp`, 500) and can be raised to 10 percent (1000) later.
+- Done when: TokenRocket records client referral rewards at 5 percent and an Admin can change the rate in Settings.
+- Proof: TokenRocket migration 0054 (merged Dec 5). Test: `db/tests/24_company_documents.sql` last assertion.
+>>>>>>> origin/main
+
+### REQ-070 SEO page counts reach billions, every neighbourhood, for every business
+- Status: in progress
+- Proof: per-brand seo-plan.md (page grids); branch claude/seo-pages-dec5
+- Test: per-family coverage test, sitemap index and long-tail gate tests, kit SEO audit
+- Asked: Dec 5 20:49
+- Owner: "How is it that few when I've told you that I want it for every single neighborhood? It doesn't make sense that it's that little. It should be like in the billions, if not trillions of pages."
+- Rule: every brand's page families get the full place dimension (every Canadian neighbourhood and city, plus world states marked coming soon where the brand does not serve them), crossed with every entity, modifier and comparison that fits the business, rendered on demand from data like CarmaCars: sitemap indexes by family, 50,000 URL files, IndexNow, and the long-tail gate. Place facts come from real sources only (GeoNames, OSM, census). Where the brand does not serve a place, the page says coming soon and states no invented facts.
+- Done when: each brand's page count query shows its grid size, sitemap indexes list every family, and the audit and coverage tests pass.
