@@ -90,10 +90,16 @@ mig_prep_sql() {
   if grep -qiE '^create[[:space:]]+schema[[:space:]]+internal_api[[:space:]]*;' "$f"; then
     echo 'drop schema if exists internal_api restrict;'
   fi
-  if grep -qs 'public\.digest(' "$MIG_DIR"/*.sql; then
-    echo "create or replace function public.digest(text, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;"
-    echo "create or replace function public.digest(bytea, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;"
-  fi
+  # these migrations were written for pgcrypto and citext in schema public (public.digest, functions that fix their search
+  # path to pg_catalog, public); the server made them in schema extensions, so move them when a migration needs it
+  local ext
+  for ext in pgcrypto citext; do
+    if { [ "$ext" = pgcrypto ] && grep -qs 'public\.digest(' "$MIG_DIR"/*.sql; } ||
+       { [ "$ext" = citext ] && [ -f "$EXT_FILE" ] && grep -qx citext "$EXT_FILE" && grep -qs 'search_path = pg_catalog, public' "$MIG_DIR"/*.sql; }; then
+      [ "$ext" = pgcrypto ] && printf '%s\n' "do \$m\$ begin if exists (select 1 from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgcrypto' and n.nspname = 'extensions') then drop function if exists public.digest(text, text); drop function if exists public.digest(bytea, text); end if; end \$m\$;"
+      printf '%s\n' "do \$m\$ begin if exists (select 1 from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = '$ext' and n.nspname = 'extensions') then alter extension $ext set schema public; end if; end \$m\$;"
+    fi
+  done
 }
 
 cmd_migrate() {
@@ -173,6 +179,7 @@ cmd_db_drift() {
       [ -n "$name" ] && echo "create extension if not exists \"$name\" schema extensions;"
     done | scratch_psql "$db" > /dev/null
   fi
+  mig_prep_sql /dev/null 1 | scratch_psql "$db" > /dev/null
   while IFS='|' read -r num name sha; do
     [ -n "$num" ] || continue
     f="$MIG_DIR/${MIG_BASE[$num]}"
