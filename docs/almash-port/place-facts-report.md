@@ -1,7 +1,7 @@
 # Place facts from GeoNames (2026-12-05)
 
-- Population and coordinates: 144
-- Coordinates only: 261
+- Population and coordinates: 401
+- Coordinates only: 4
 - No facts: 39
 - Conflicts left empty: 0
 
