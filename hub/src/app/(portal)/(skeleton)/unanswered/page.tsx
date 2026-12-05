@@ -10,6 +10,7 @@ type Line = { id: string; number: string; name: string | null; channel: string; 
 type R = { limits: { line: number; approval: number; alert: number; todo: number }; line: Line[]; approvals: Row[]; alerts: Row[]; todos: Row[] };
 
 const wait = (m: number) => (m >= 2880 ? `${Math.floor(m / 1440)} days` : m >= 120 ? `${Math.floor(m / 60)} hours` : `${m} minutes`);
+const count = (n: number) => (n >= 100 ? '100+' : n);   // each list shows at most 100, oldest first
 const limit = (m: number) => (m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`);
 
 // Unanswered and not opened (the CarmaCars desk): a text or missed call nobody handled, an approval nobody decided,
@@ -34,10 +35,10 @@ export default async function Unanswered() {
       <LiveRefresh />
       <PageHead title="Unanswered" purpose="What has waited too long: texts and missed calls, approvals, alerts nobody opened, and To-dos nobody took. Oldest first." />
       <Tiles items={[
-        { k: 'Texts and calls', v: r.line.length, sub: `over ${limit(r.limits.line)}`, href: '#line', warn: r.line.length > 0 },
-        { k: 'Approvals', v: r.approvals.length, sub: `over ${limit(r.limits.approval)}`, href: '#approvals', warn: r.approvals.length > 0 },
-        { k: 'Alerts not seen', v: r.alerts.length, sub: `over ${limit(r.limits.alert)}`, href: '#alerts', warn: r.alerts.length > 0 },
-        { k: 'To-dos nobody took', v: r.todos.length, sub: `over ${limit(r.limits.todo)}`, href: '#todos', warn: r.todos.length > 0 }
+        { k: 'Texts and calls', v: count(r.line.length), sub: `over ${limit(r.limits.line)}`, href: '#line', warn: r.line.length > 0 },
+        { k: 'Approvals', v: count(r.approvals.length), sub: `over ${limit(r.limits.approval)}`, href: '#approvals', warn: r.approvals.length > 0 },
+        { k: 'Alerts not seen', v: count(r.alerts.length), sub: `over ${limit(r.limits.alert)}`, href: '#alerts', warn: r.alerts.length > 0 },
+        { k: 'To-dos nobody took', v: count(r.todos.length), sub: `over ${limit(r.limits.todo)}`, href: '#todos', warn: r.todos.length > 0 }
       ]} />
       {total === 0 && <p className="h-empty">Nothing is waiting too long. Well done.</p>}
       <Card title="Texts and missed calls" id="line"><Table cols={lineCols} rows={r.line} sort={false} empty="No one is waiting for a reply." testId="un-line" /></Card>
