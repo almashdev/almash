@@ -179,7 +179,7 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
         return view(await api.confirm(i0.id, { request_id: await requestId(`confirm:${r.idempotencyKey}`), payment_consent_id: r.paymentMethodId,
           payment_method_options: { card: { auto_capture: mode === 'auto', ...(mode === 'preauth' ? { authorization_type: 'pre_auth' } : {}) } } }));
       } catch (e) {
-        if (!(e instanceof AirwallexError) || e.status >= 500) throw e;
+        if (!(e instanceof AirwallexError) || e.status >= 500 || e.status === 401 || e.status === 429) throw e;
         return { ...i0, clientSecret: null, lastError: e.message || 'Your card was declined.', lastErrorCode: e.code };
       }
     },
@@ -188,7 +188,10 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
       if (!id) throw new Error(r.chargeId ? `${r.chargeId} is not an Airwallex payment: refund it where it was taken` : 'No payment to refund');
       const i = await must(id);
       if (statusOf(i.status) !== 'succeeded') throw new Error(`This payment cannot be refunded because it has a status of ${statusOf(i.status)}.`);
-      const left = cents(i.captured_amount ?? i.amount) - cents(i.latest_payment_attempt?.refunded_amount);
+      if (!Number.isInteger(r.amountCents) || r.amountCents <= 0) throw new Error('A refund is a whole number of cents above zero.');
+      // every refund of this payment counts (pending ones too), so two quick refunds can never pass together
+      const made = (await api.refunds({ payment_intent_id: id, page_size: 100 })).items.filter((x) => String(x.status).toUpperCase() !== 'FAILED').reduce((t, x) => t + cents(x.amount), 0);
+      const left = cents(i.captured_amount ?? i.amount) - Math.max(made, cents(i.latest_payment_attempt?.refunded_amount));
       if (r.amountCents > left) throw new Error('Refund amount is greater than the charge.');
       return refundOf(await api.refund({ request_id: await requestId(`refund:${r.idempotencyKey}`), payment_intent_id: id, amount: dollars(r.amountCents),
         reason: (r.metadata.reason ?? `${o.brand} refund`).slice(0, 128), metadata: str(r.metadata) }));

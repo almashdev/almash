@@ -10,6 +10,7 @@ function fakeApi() {
   const intents = new Map<string, AwxIntent>();
   const seen = new Map<string, AwxIntent>();
   const calls: string[] = [];
+  const refunded: number[] = [];
   let n = 0;
   const api = {
     async createIntent(r: Record<string, unknown>) {
@@ -23,7 +24,8 @@ function fakeApi() {
     async capture(id: string, r: { amount?: number }) { calls.push('capture'); const i = intents.get(id)!; i.status = 'SUCCEEDED'; i.captured_amount = r.amount ?? i.amount; return i; },
     async cancel(id: string) { calls.push('cancel'); const i = intents.get(id)!; i.status = 'CANCELLED'; return i; },
     async confirm(id: string, r: Record<string, unknown>) { calls.push('confirm'); const i = intents.get(id)!; const o = (r.payment_method_options as { card: { auto_capture: boolean } }).card; i.status = o.auto_capture ? 'SUCCEEDED' : 'REQUIRES_CAPTURE'; i.captured_amount = o.auto_capture ? i.amount : 0; return i; },
-    async refund(r: { amount: number; payment_intent_id: string }) { calls.push('refund'); return { id: 'rf_1', status: 'ACCEPTED', amount: r.amount }; },
+    async refund(r: { amount: number; payment_intent_id: string }) { calls.push('refund'); refunded.push(r.amount); return { id: 'rf_1', status: 'ACCEPTED', amount: r.amount }; },
+    async refunds() { return { items: refunded.map((amount, k) => ({ id: `rf_${k}`, status: 'ACCEPTED', amount })), has_more: false }; },
     async findCustomer() { return null; },
     async createCustomer() { return { id: 'cus_1' }; }
   } as unknown as AirwallexApi;
@@ -63,6 +65,8 @@ test('a refund is checked against what was taken; saved-card charge without a co
   f.intents.get(i.id)!.status = 'SUCCEEDED'; f.intents.get(i.id)!.captured_amount = 10;
   await assert.rejects(a.refund({ paymentIntentId: i.id, chargeId: null, amountCents: 1001, idempotencyKey: 'f', metadata: {} }), /greater than the charge/);
   assert.equal((await a.refund({ paymentIntentId: i.id, chargeId: null, amountCents: 400, idempotencyKey: 'f2', metadata: { reason: 'Cancelled' } })).status, 'succeeded');
+  await assert.rejects(a.refund({ paymentIntentId: i.id, chargeId: null, amountCents: 700, idempotencyKey: 'f3', metadata: {} }), /greater than the charge/, 'earlier refunds count');
+  await assert.rejects(a.refund({ paymentIntentId: i.id, chargeId: null, amountCents: -5, idempotencyKey: 'f4', metadata: {} }), /above zero/);
   const off = await a.chargeOffSession({ ...base, amountCents: 500, paymentMethodId: '', idempotencyKey: 'o1' });
   assert.equal(off.lastErrorCode, 'no_saved_card'); assert.equal(off.clientSecret, null);
   const saved = await a.chargeOffSession({ ...base, amountCents: 500, paymentMethodId: 'cst_1', idempotencyKey: 'o2' });
