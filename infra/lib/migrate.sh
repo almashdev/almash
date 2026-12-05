@@ -63,6 +63,20 @@ mig_applied() {
 }
 
 # mig_extensions <slug>: creates what db/extensions.txt asks for, when the allow-list has it
+# mig_grant_backup <slug>: the dump role reads a business schema only with USAGE (tables come from default privileges)
+mig_grant_backup() {
+  local s="$1" code
+  code=$(reg_get "$s" code)
+  cat <<SQL | pg_super "$(reg_get "$s" db)" > /dev/null
+do \$g\$ declare n text; begin
+  for n in select nspname from pg_namespace
+    where nspname not in ('pg_catalog','information_schema','extensions','pg_toast','auth','storage','realtime','_realtime','graphql','graphql_public','vault','pgsodium','pgsodium_masks','supabase_functions','supabase_migrations','net','cron','pgbouncer')
+      and nspname not like 'pg\\_%'
+  loop execute format('grant usage on schema %I to ${code}_backup', n); end loop;
+end \$g\$;
+SQL
+}
+
 mig_extensions() {
   local s="$1" name sql=""
   [ -f "$EXT_FILE" ] || return 0
@@ -123,6 +137,7 @@ cmd_migrate() {
   done < <(mig_applied "$s")
 
   mig_extensions "$s"
+  mig_grant_backup "$s"
   for f in "${MIG_FILES[@]}"; do
     base=$(basename "$f"); n=$((10#${base:0:4}))
     [ -n "${applied[$n]:-}" ] && continue
@@ -150,13 +165,14 @@ cmd_migrate() {
     say "$s: applied $base ($(( $(date +%s) - t0 ))s)"
     maxa=$n
   done
+  mig_grant_backup "$s"
   job_run migrate "$s" ok "{\"number\":$maxa,\"applied\":${#pending[@]}}"
   echo "$maxa"
 }
 
 # ---------------------------------------------------------------- drift check
 # Strips what differs between two dumps of the same shape: comments, SET lines, psql restrict keys, blank lines.
-drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)'; }
+drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$'; }
 DRIFT_EXCLUDE=(-N auth -N storage -N extensions -N realtime -N _realtime -N graphql -N graphql_public -N vault
   -N pgsodium -N pgsodium_masks -N supabase_functions -N supabase_migrations -N net -N cron -N pgbouncer)
 
