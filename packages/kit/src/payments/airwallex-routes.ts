@@ -38,11 +38,19 @@ export async function airwallexWebhook(a: AirwallexAdapter, raw: string, headers
   try { ev = await verifyAirwallexWebhook(raw, headers, secret); } catch { return { ok: false, status: 400, error: 'invalid signature' }; }
   const eventId = `airwallex:${ev.id}`;
   const obj = ev.data.object;
-  if (/^(payment_attempt|refund|payment_dispute)\./.test(ev.name)) return { ok: true, eventId, event: null, other: { name: ev.name, object: obj } };
+  // refund and dispute events carry only the event name and the object id: the business reads the object again from Airwallex (api.refunds, api.disputes) before it records anything
+  if (/^(payment_attempt|refund|payment_dispute)\./.test(ev.name)) return { ok: true, eventId, event: null, other: { name: ev.name, object: { id: typeof obj.id === 'string' ? obj.id : null, payment_intent_id: typeof obj.payment_intent_id === 'string' ? obj.payment_intent_id : null } } };
   if (!INTENT_EVENTS.test(ev.name)) return { ok: true, eventId, event: null, ignored: ev.name };
   const id = typeof obj.id === 'string' ? obj.id : '';
   if (!id) return { ok: true, eventId, event: null, ignored: 'no payment id' };
-  const i: Intent = (await a.lookup(id)).intent;
+  let i: Intent;
+  try { i = (await a.lookup(id)).intent; } catch (e) {
+    // a Stripe or Helcim id is not ours to settle; any other failure answers 500 on purpose so Airwallex retries
+    if (/^(pi|seti|ch|hc)_/.test(id)) return { ok: true, eventId, event: null, ignored: 'not an Airwallex payment' };
+    throw e;
+  }
   if (!Object.keys(i.metadata).length) return { ok: true, eventId, event: null, ignored: 'not a payment of this site' };
+  // a payment still waiting on the person or the bank is not a failure: nothing to settle yet
+  if (i.status === 'requires_action' || i.status === 'processing' || i.status === 'requires_confirmation') return { ok: true, eventId, event: null, ignored: `still ${i.status}` };
   return { ok: true, eventId, event: intentAsEvent(i) };
 }

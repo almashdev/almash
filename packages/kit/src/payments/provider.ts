@@ -87,7 +87,7 @@ export function cardSetupFromEnv(env: CardEnv, helcim?: (token: string, terminal
     const reason = asked === 'off' ? 'Card payments are switched off (PAYMENTS_PROVIDER=off).'
       : asked === 'airwallex' ? 'Airwallex needs AIRWALLEX_CLIENT_ID and AIRWALLEX_API_KEY: cards are off until both are set.'
       : asked === 'helcim' ? 'Helcim needs HELCIM_API_TOKEN and HELCIM_VERIFIER_TOKEN: cards are off until both are set.'
-      : asked === 'stripe' ? 'Stripe is no longer a payment option (cards run on Helcim only): cards are off until PAYMENTS_PROVIDER=helcim has its keys.'
+      : asked === 'stripe' ? 'Stripe is no longer a payment option (cards run on Airwallex): cards are off until PAYMENTS_PROVIDER=airwallex has its keys.'
       : asked === 'fake' ? 'The fake card processor is never used in production: cards are off.' : `PAYMENTS_PROVIDER "${asked}" is not airwallex, helcim, off or fake: cards are off.`;
     return { adapter: offPayments(), mode: 'off', webhookSecret: null, provider: 'off', reason };
   }
