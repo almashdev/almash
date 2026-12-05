@@ -672,7 +672,7 @@ How to use this file:
 - Done when: all 8 domains and the hub answer from the Almash server through Cloudflare, infra/server/live lists them, and no Almash Vercel project remains.
 
 ### REQ-064 Every Almash brand takes cards through Airwallex on one joint Almash account
-- Status: not started
+- Status: in progress (kit 0.4.9 adapter, routes and browser box merged; per-brand wiring open)
 - Proof: CarmaCars REQ-741 (migration 5730) is the model to port.
 - Test: GAP
 - Asked: Dec 5 05:07
