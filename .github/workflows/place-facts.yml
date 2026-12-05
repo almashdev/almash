@@ -2,12 +2,9 @@ name: place-facts
 
 # REQ-068: population and coordinates for the kit's Ontario places, from GeoNames (CC BY 4.0) Statistics Canada (2021 census) and Wikidata (CC0). The cloud build machines cannot
 # reach GeoNames, so this job downloads it, runs packages/kit/scripts/build-place-facts.mjs and commits the generated
-# packages/kit/src/places/facts.ts and a report back to the branch it ran on. Run workflow only; nothing runs on main.
+# packages/kit/src/places/facts.ts and a report back to the branch it ran on. Run workflow only; nothing runs on a push.
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/seo-pages-dec5]
-    paths: [.github/workflows/place-facts.yml]
 
 permissions:
   contents: write
