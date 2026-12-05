@@ -703,3 +703,12 @@ How to use this file:
 - Rule: the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff "Ask an agent"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.
 - Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
 
+
+### REQ-068 Every Almash build is as good as CarmaCars or better
+- Status: in progress
+- Proof: parity matrix docs/almash-port/parity-matrix.md (this branch); per-brand gap PRs follow
+- Test: GAP
+- Asked: Dec 5 09:32
+- Owner: "Make sure every Almash build is just as nice if not nicer than the CarmaCars build in terms of features and processes and flows and interactive aspects and layout and pages and search-ability"
+- Rule: for each brand, every CarmaCars capability that fits that business exists and works, adapted to the business (nouns, words, branding, no CarmaCars names). Nicer is allowed, worse is not. Covers features, processes, flows, interactive parts, layout, pages and search. Copy CarmaCars code and adapt; never build from scratch. Heroes, games, SEO pages, email map and the port rounds belong to their own threads.
+- Done when: the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.
