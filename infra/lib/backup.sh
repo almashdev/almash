@@ -72,6 +72,7 @@ dump_one() {
   local s="$1" w="$2" db code snap counts mig t0 ver
   db=$(reg_get "$s" db); code=$(reg_get "$s" code); t0=$(date +%s)
   install -d -m 700 "$w"
+  mig_grant_backup "$s"  # the dump role needs USAGE on the business schemas (lib/migrate.sh)
   # One repeatable-read transaction exports its snapshot; pg_dump uses the same snapshot, and the row counts are
   # read in it, so they are exact for the dump (spec 5.1).
   coproc SNAP { pg_as "$s" backup psql -At 2>&1; }
