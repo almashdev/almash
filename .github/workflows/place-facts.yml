@@ -1,6 +1,6 @@
 name: place-facts
 
-# REQ-068: population and coordinates for the kit's Ontario places, from GeoNames (CC BY 4.0) and Wikidata (CC0, 2021 census). The cloud build machines cannot
+# REQ-068: population and coordinates for the kit's Ontario places, from GeoNames (CC BY 4.0) Statistics Canada (2021 census) and Wikidata (CC0). The cloud build machines cannot
 # reach GeoNames, so this job downloads it, runs packages/kit/scripts/build-place-facts.mjs and commits the generated
 # packages/kit/src/places/facts.ts and a report back to the branch it ran on. Run workflow only; nothing runs on main.
 on:
@@ -34,15 +34,11 @@ jobs:
           }
           Q
           curl -fsS -m 120 -G -H 'Accept: text/tab-separated-values' -A 'almash-place-facts/1.0' --data-urlencode query@q.rq https://query.wikidata.org/sparql -o wd.tsv
+          U=$(curl -fsS -m 40 -A 'almash-place-facts/1.0' 'https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/98100002/en' | sed -n 's/.*"object":"\([^"]*\)".*/\1/p')
+          curl -fsS -m 120 -A 'almash-place-facts/1.0' -o sc.zip "$U"
+          unzip -o -q sc.zip 98100002.csv
           cd "$GITHUB_WORKSPACE/packages/kit"
-          node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --wikidata /tmp/gn/wd.tsv --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
-      - name: Probe StatCan WDS (diagnostic)
-        continue-on-error: true
-        run: |
-          cd /tmp/gn
-          curl -sS -m 40 -A 'almash-place-facts/1.0' 'https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/98100002/en' | head -c 400; echo
-          U=$(curl -sS -m 40 -A 'almash-place-facts/1.0' 'https://www150.statcan.gc.ca/t1/wds/rest/getFullTableDownloadCSV/98100002/en' | sed -n 's/.*"object":"\([^"]*\)".*/\1/p')
-          echo "url=$U"; curl -sS -m 120 -A 'almash-place-facts/1.0' -o sc.zip -w '%{http_code} %{size_download}\n' "$U"; unzip -l sc.zip | head; unzip -p sc.zip 98100002.csv | head -5; unzip -p sc.zip 98100002.csv | grep -m5 'Ajax\|Tay,'
+          node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --wikidata /tmp/gn/wd.tsv --statcan /tmp/gn/98100002.csv --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
       - name: Commit
         run: |
           git config user.name "place-facts"
