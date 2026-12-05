@@ -20,3 +20,7 @@ Built by the `world-places` workflow (workflow_dispatch; the cloud build machine
 ## Licence
 
 GeoNames data CC BY 4.0: credit "GeoNames" with a link on pages that show these places.
+
+## OpenStreetMap neighbourhoods
+
+Canadian neighbourhoods also come from OpenStreetMap (place=neighbourhood, suburb, quarter) through the Geofabrik province extracts, ODbL: credit "OpenStreetMap contributors" with a link on pages that show them. Their `geoname_id` is 9000000000 plus the OSM id. A GeoNames place of the same name in the same region wins.
