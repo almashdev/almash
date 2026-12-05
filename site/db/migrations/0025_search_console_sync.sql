@@ -140,4 +140,4 @@ select pg_temp.patch_fn('app.door_route(text, uuid, text, boolean, jsonb)'::regp
 revoke all on function app.gsc_sync_begin(jsonb), app.gsc_sync_finish(jsonb), app.gsc_connect(text, text, uuid), app.staff_seo() from public, anon, authenticated;
 grant execute on function app.gsc_sync_begin(jsonb), app.gsc_sync_finish(jsonb), app.gsc_connect(text, text, uuid) to service_role;
 
-update app.schema_marker set version = 23, applied_at = now();
+update app.schema_marker set version = 25, applied_at = now();

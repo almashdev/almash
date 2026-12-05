@@ -708,16 +708,6 @@ How to use this file:
 - Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
 
 
-<<<<<<< HEAD
-### REQ-068 SEO pages for every business to the extent of CarmaCars
-- Status: in progress
-- Proof: gap matrix in the project files (seo/almash-brand-gap-matrix.md); work on branch claude/seo-pages-dec5, one PR per brand
-- Test: the brand's SEO audit (almash-seo-audit in CI) and a coverage test over its page list
-- Asked: Dec 5 14:24
-- Owner: "U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that"
-- Rule: each brand gets every SEO page type CarmaCars has that fits its business (place pages, service by place pages, entity pages, guides, comparisons, reviews, price pages, languages where the market needs them, sitemaps by family, structured data, internal links, Search Console sync, IndexNow, the quality gate and the copy lint), built from the brand's own real data, with its own branding. No invented facts: a missing fact leaves its sentence out. Page text comes only from the server's own model. No Vercel, no Workers AI, no paid AI API. Nothing from CarmaCars or other brands appears in a brand's pages.
-- Done when: the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.
-=======
 ### REQ-068 Every Almash build is as good as CarmaCars or better
 - Status: in progress
 - Proof: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)
@@ -745,9 +735,17 @@ How to use this file:
 - Decision: 5 percent of what the referred client pays, because token margins are thin. It is an Admin setting (`referral.client_reward_bp`, 500) and can be raised to 10 percent (1000) later.
 - Done when: TokenRocket records client referral rewards at 5 percent and an Admin can change the rate in Settings.
 - Proof: TokenRocket migration 0054 (merged Dec 5). Test: `db/tests/24_company_documents.sql` last assertion.
->>>>>>> origin/main
 
-### REQ-070 SEO page counts reach billions, every neighbourhood, for every business
+### REQ-070 SEO pages for every business to the extent of CarmaCars
+- Status: in progress
+- Proof: gap matrix in the project files (seo/almash-brand-gap-matrix.md); work on branch claude/seo-pages-dec5, one PR per brand
+- Test: the brand's SEO audit (almash-seo-audit in CI) and a coverage test over its page list
+- Asked: Dec 5 14:24
+- Owner: "U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that"
+- Rule: each brand gets every SEO page type CarmaCars has that fits its business (place pages, service by place pages, entity pages, guides, comparisons, reviews, price pages, languages where the market needs them, sitemaps by family, structured data, internal links, Search Console sync, IndexNow, the quality gate and the copy lint), built from the brand's own real data, with its own branding. No invented facts: a missing fact leaves its sentence out. Page text comes only from the server's own model. No Vercel, no Workers AI, no paid AI API. Nothing from CarmaCars or other brands appears in a brand's pages.
+- Done when: the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.
+
+### REQ-071 SEO page counts reach billions, every neighbourhood, for every business
 - Status: in progress
 - Proof: per-brand seo-plan.md (page grids); branch claude/seo-pages-dec5
 - Test: per-family coverage test, sitemap index and long-tail gate tests, kit SEO audit

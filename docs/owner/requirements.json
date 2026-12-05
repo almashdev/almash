@@ -805,17 +805,6 @@
   },
   {
     "id": "REQ-068",
-<<<<<<< HEAD
-    "title": "SEO pages for every business to the extent of CarmaCars",
-    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "in progress",
-    "asked": "Dec 5 14:24",
-    "owner_quote": "\"U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that\"",
-    "rule": "each brand gets every SEO page type CarmaCars has that fits its business (place pages, service by place pages, entity pages, guides, comparisons, reviews, price pages, languages where the market needs them, sitemaps by family, structured data, internal links, Search Console sync, IndexNow, the quality gate and the copy lint), built from the brand's own real data, with its own branding. No invented facts: a missing fact leaves its sentence out. Page text comes only from the server's own model. No Vercel, no Workers AI, no paid AI API. Nothing from CarmaCars or other brands appears in a brand's pages.",
-    "done_when": "the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.",
-    "proof": "gap matrix in the project files (seo/almash-brand-gap-matrix.md); work on branch claude/seo-pages-dec5, one PR per brand",
-    "test": "the brand's SEO audit (almash-seo-audit in CI) and a coverage test over its page list"
-=======
     "title": "Every Almash build is as good as CarmaCars or better",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
     "status": "in progress",
@@ -837,6 +826,29 @@
     "done_when": "TokenRocket records client referral rewards at 5 percent and an Admin can change the rate in Settings.",
     "proof": "TokenRocket migration 0054 (merged Dec 5). Test: `db/tests/24_company_documents.sql` last assertion.",
     "test": "packages/kit/src/fx/fx.test.ts; each brand's own suite; Lighthouse and the phone checks in each brand's CI."
->>>>>>> origin/main
+  },
+  {
+    "id": "REQ-070",
+    "title": "SEO pages for every business to the extent of CarmaCars",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 5 14:24",
+    "owner_quote": "\"U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that\"",
+    "rule": "each brand gets every SEO page type CarmaCars has that fits its business (place pages, service by place pages, entity pages, guides, comparisons, reviews, price pages, languages where the market needs them, sitemaps by family, structured data, internal links, Search Console sync, IndexNow, the quality gate and the copy lint), built from the brand's own real data, with its own branding. No invented facts: a missing fact leaves its sentence out. Page text comes only from the server's own model. No Vercel, no Workers AI, no paid AI API. Nothing from CarmaCars or other brands appears in a brand's pages.",
+    "done_when": "the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.",
+    "proof": "gap matrix in the project files (seo/almash-brand-gap-matrix.md); work on branch claude/seo-pages-dec5, one PR per brand",
+    "test": "the brand's SEO audit (almash-seo-audit in CI) and a coverage test over its page list"
+  },
+  {
+    "id": "REQ-071",
+    "title": "SEO page counts reach billions, every neighbourhood, for every business",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 5 20:49",
+    "owner_quote": "\"How is it that few when I've told you that I want it for every single neighborhood? It doesn't make sense that it's that little. It should be like in the billions, if not trillions of pages.\"",
+    "rule": "every brand's page families get the full place dimension (every Canadian neighbourhood and city, plus world states marked coming soon where the brand does not serve them), crossed with every entity, modifier and comparison that fits the business, rendered on demand from data like CarmaCars: sitemap indexes by family, 50,000 URL files, IndexNow, and the long-tail gate. Place facts come from real sources only (GeoNames, OSM, census). Where the brand does not serve a place, the page says coming soon and states no invented facts.",
+    "done_when": "each brand's page count query shows its grid size, sitemap indexes list every family, and the audit and coverage tests pass.",
+    "proof": "per-brand seo-plan.md (page grids); branch claude/seo-pages-dec5",
+    "test": "per-family coverage test, sitemap index and long-tail gate tests, kit SEO audit"
   }
 ]
