@@ -1,0 +1,35 @@
+name: server-job
+
+# One allowlisted data job on the Almash server (infra/server/jobs.conf, commands in infra/lib/jobs.sh), for example the
+# SEO place and book loads for Ajar. Nothing else runs. Needs
+# ALMASH_SSH_KEY. The job scripts are copies in infra/jobs/<slug>.
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: The business
+        type: choice
+        options: [ajar]
+      job:
+        description: The job (must be listed in infra/server/jobs.conf)
+        type: choice
+        options: [world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-ops
+  cancel-in-progress: false
+
+jobs:
+  job:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    environment: production
+    env:
+      ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the job on the server
+        run: infra/server/job.sh '${{ inputs.slug }}' '${{ inputs.job }}'

@@ -35,3 +35,9 @@ export async function saveSetting(form: FormData) {
   revalidatePath('/', 'layout');
   back('/staff/settings', r);
 }
+export async function disconnectGsc() {
+  const s = await requireStaff();
+  const r = await tryDoor(s, 'admin_do', 'gsc_disconnect', {});
+  revalidatePath('/staff/seo');
+  back('/staff/seo', r);
+}

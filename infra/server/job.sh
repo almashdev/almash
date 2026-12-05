@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# The runner's side of the server-job workflow: ships the files a job lists in jobs.conf (from the brand repository
+# kept in infra/jobs/<slug>) to the server and runs `almash job <slug> <name>` there. Only jobs listed in jobs.conf run.
+#   job.sh <slug> <job>
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+slug="${1:?slug}"; name="${2:?job}"
+[[ "$slug" =~ ^[a-z0-9]+$ && "$name" =~ ^[a-z0-9_-]+$ ]] || die "bad slug or job name"
+line=$(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/jobs.conf" | awk -v s="$slug" -v j="$name" '$1 == s && $2 == j' | head -n 1)
+[ -n "$line" ] || die "job '$name' for '$slug' is not in infra/server/jobs.conf"
+files=$(echo "$line" | awk '{$1=$2=""; print}' | xargs)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+# the job's own files (infra/jobs/<slug>, copies kept in step with the brand repository) plus the kit's shared data
+mkdir -p "$t/st/packages/kit"
+cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/"
+[ -d "$REPO_ROOT/packages/kit/data" ] && cp -r "$REPO_ROOT/packages/kit/data" "$t/st/packages/kit/data"
+# shellcheck disable=SC2086 # the file list splits on purpose
+tar -C "$t/st" -czf "$t/job.tgz" $files
+srv 'sudo rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"
+srv "tar -C /tmp/almash-job -xzf /tmp/almash-job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' /tmp/almash-job; rc=\$?; sudo rm -rf /tmp/almash-job /tmp/almash-job.tgz; exit \$rc"
