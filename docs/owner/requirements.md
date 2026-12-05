@@ -716,3 +716,7 @@ How to use this file:
 - Owner: "Make sure every Almash build is just as nice if not nicer than the CarmaCars build in terms of features and processes and flows and interactive aspects and layout and pages and search-ability"
 - Rule: for each brand, every CarmaCars capability that fits that business exists and works, adapted to the business (nouns, words, branding, no CarmaCars names). Nicer is allowed, worse is not. Covers features, processes, flows, interactive parts, layout, pages and search. Copy CarmaCars code and adapt; never build from scratch. Heroes, games, SEO pages, email map and the port rounds belong to their own threads.
 - Done when: the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.
+
+#### Addendum to the parity rule (Dec 5 09:39)
+- Owner: "There's a lot of gaps, not just that. Fill them"
+- Rule: the gap list is every difference, not only the top ones. Walk every CarmaCars portal, page, flow, process, admin tool and interaction against each brand's real behaviour, record each gap in docs/almash-port/parity-matrix.md, and build them all. Parts that do not fit the business are marked "not applicable" with a reason, never silently skipped.
