@@ -33,5 +33,5 @@ select test.ok('a bounced address is on the suppression list in lower case', (ap
 select test.ok('an unsubscribed address is listed apart: it still gets replies', (app.outbox_due(50)->'unsubscribed') ? 'm@example.test' and not (app.outbox_due(50)->'suppressed') ? 'm@example.test');
 select app.outbox_queue('{"to":"bounce@example.test","subject":"Re","html":"h","text":"t"}');
 select test.eq('mail to a bounced address is suppressed as it is queued', (select status from app.notification_outbox where to_address = 'bounce@example.test'), 'suppressed');
-select test.throws('a marketing row can never be marked as sent through SES', $$update app.notification_outbox set provider = 'ses' where category = 'marketing'$$, 'marketing_not_ses');
+select test.lives('a marketing row may be marked as sent through SES (REQ-062: no Resend)', $$update app.notification_outbox set provider = 'ses' where category = 'marketing'$$);
 select test.throws('an unknown category is refused', $$select app.outbox_queue('{"to":"x@example.test","subject":"s","html":"h","text":"t","category":"newsletter"}')$$, 'category');
