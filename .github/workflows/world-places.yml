@@ -40,7 +40,7 @@ jobs:
         if: ${{ inputs.osm_canada }}
         run: |
           set -euo pipefail
-          sudo apt-get install -y -qq osmium-tool
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           mkdir -p /tmp/gn/osm && cd /tmp/gn/osm
           for pair in alberta:01 british-columbia:02 manitoba:03 new-brunswick:04 newfoundland-and-labrador:05 nova-scotia:07 ontario:08 prince-edward-island:09 quebec:10 saskatchewan:11 yukon:12 northwest-territories:13 nunavut:14; do
             r=${pair%%:*}; a=${pair##*:}
