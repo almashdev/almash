@@ -729,3 +729,9 @@ How to use this file:
 - Owner: "The hero's on each Almash brand can be more interesting and better laid out and the games can be better built and so can the animations"
 - Rule: each brand's home hero has its own look and a layout that works on phone and desktop, built from the design kit and style guide (text never squished, buttons smooth). Games are original, smooth, with scoring where the game has one, sound with a mute switch, a responsive layout and no jank; the prize is still drawn by the database. Animations use transform and opacity, never shift the layout, and stop with prefers-reduced-motion and the Pause animations control. No Vercel, no paid AI API.
 - Done when: every brand's hero, games and animations are upgraded on its default branch, checked on phone and desktop, with the brand's suite green.
+
+#### Addendum to REQ-068: TokenRocket client referral reward (Dec 5 13:07)
+- Owner: "Let's say 5 or 10. Just think like a founder"
+- Decision: 5 percent of what the referred client pays, because token margins are thin. It is an Admin setting (`referral.client_reward_bp`, 500) and can be raised to 10 percent (1000) later.
+- Done when: TokenRocket records client referral rewards at 5 percent and an Admin can change the rate in Settings.
+- Proof: TokenRocket migration 0054 (merged Dec 5). Test: `db/tests/24_company_documents.sql` last assertion.
