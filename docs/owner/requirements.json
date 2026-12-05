@@ -718,5 +718,17 @@
     "done_when": "a CI test fails any ci.yml whose deploy job does not need the check job, and each brand's first deploy shows the check and the live check passing.",
     "proof": "every brand ci.yml has `deploy: needs: check` (TokenRocket and AdRunners `needs: [check, native]`); deploy-brand.yml verifies /api/health from the server and from outside and rolls back on failure.",
     "test": "GAP (no check yet fails a workflow whose deploy job skips `needs: check`)"
+  },
+  {
+    "id": "REQ-061",
+    "title": "Every CarmaCars train 2 change goes to every Almash build, and every build goes live",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Dec 5 03:08",
+    "owner_quote": "\"After testing, make sure every single thing gets applied to all of the Almash builds, and all of the Almash builds go live.\"",
+    "rule": "once CarmaCars train 2 (release/train2) is tested and live, every train 2 change is ported to every Almash build (REQ-001), each build passes its full check job, and each build is deployed to the Almash server (REQ-060 gate), with the Vercel project of each brand deleted on its go-live day. Timing is agreed with the CarmaCars deploy thread. Ports are prepared against release/train2 before it ships.",
+    "done_when": "a port record per brand lists every train 2 change as ported or not applicable, and every brand answers /api/health from the server with its schema marker.",
+    "proof": "not started",
+    "test": "to be added with the work"
   }
 ]
