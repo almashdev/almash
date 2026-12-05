@@ -74,7 +74,7 @@ const LEGAL = /\b(legal advice|you (should|could|can) sue|you are (not )?liable|
 
 /** Tidies a reply to the house style: no long dashes, the brand spelled as the brand writes it. */
 export function tidy(text: string, brand?: string): string {
-  let t = text.replace(/\s*[—–]\s*/g, ', ').replace(/\n{3,}/g, '\n\n').trim();
+  let t = text.replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/\n{3,}/g, '\n\n').trim();
   if (brand) t = t.replace(new RegExp(`\\b${brand.split('').map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s?')}\\b`, 'gi'), brand);
   return t;
 }
