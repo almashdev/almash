@@ -28,6 +28,6 @@ Walked Dec 5 against CarmaCars `main`. The matrix file counts overstated some ga
 | Customer account area (site) | bookings, profile, rewards | Site has no customer accounts (CLAUDE.md) | not applicable | n/a |
 | Phone notice, dedicated number | CarmaCars dedicated line | shared line by rule | not applicable by owner rule | n/a |
 
-Live chat needs `LLM_URL` (and optionally `LLM_MODEL`) in the site env file: without it the assistant hands every chat to a person. Hub staff are not alerted about site chats yet (the site alert reaches site staff and the hub inbox is unchanged): open row.
+Live chat needs `LLM_URL` (and optionally `LLM_MODEL`) in the site env file: without it the assistant hands every chat to a person. A waiting chat is also a site alert the hub reads (site 0024, `chat_waiting`, urgent), so hub staff see it on the hub Alerts and Unanswered pages.
 
-Not yet walked at 375px and 1440px in a browser (no browser run in this session): the four new hub pages. They reuse the hub table, card and tile components, which have phone layouts.
+Browser check Dec 5 at 375px and 1440px (Playwright, built apps on a test database): hub Unanswered, Search, What's new and Reports and site home, search dialog and chat widget render with no horizontal overflow; the site header was fixed for phones (search button beside the wordmark, links on their own row). Not browser-checked: the staff chat inbox and staff header (they need hub SSO). Kit notes for the parity-kit thread: the search footer says "Signed in, your own records too" even without `mineUrl`; the first Esc in the search box only clears the text; the chat panel is empty until the first message (no greeting shown).
