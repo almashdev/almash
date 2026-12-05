@@ -19,12 +19,13 @@
 #   almash report                                memory, CPU, disk, connections, top queries (spec 1.5)
 #   almash health [--quiet] [--no-alert]         every check of spec 11; exits non-zero on a fault
 #   almash cert install <domain> | cert status   Cloudflare Origin CA certificates (PEM cert + key on stdin)
+#   almash job <slug> <name> <dir>              one allowlisted data job (infra/lib/jobs.sh), run by the server-job workflow
 #   almash heal                                  the heal agent: reports each business to its self-healing, runs its server fixes
 set -euo pipefail
 umask 077
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 LIB="${ALMASH_LIB:-$(cd "$(dirname "$SELF")/.." && pwd)/lib}"
-for f in common db migrate backup deploy ops tls heal; do
+for f in common db migrate backup deploy ops tls heal jobs; do
   # shellcheck source=/dev/null
   . "$LIB/$f.sh"
 done
@@ -44,6 +45,7 @@ case "$cmd" in
   rollback) cmd_rollback "$@" ;;
   report) cmd_report "$@" ;;
   health) cmd_health "$@" ;;
+  job) cmd_job "$@" ;;
   cert) cmd_cert "$@" ;;
   heal) cmd_heal ;;
   ""|-h|--help|help) usage ;;
