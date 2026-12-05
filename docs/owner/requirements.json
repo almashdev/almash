@@ -814,5 +814,17 @@
     "done_when": "the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.",
     "proof": "parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)",
     "test": "hub db/tests/22_parity_desks.sql; site db/tests/09_chat.sql, src/features/search/items.test.ts, smoke chat checks (hub and site part only; brands open)"
+  },
+  {
+    "id": "REQ-069",
+    "title": "Every Almash brand: better home heroes, better games, better animations",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 5 14:27",
+    "owner_quote": "\"The hero's on each Almash brand can be more interesting and better laid out and the games can be better built and so can the animations\"",
+    "rule": "each brand's home hero has its own look and a layout that works on phone and desktop, built from the design kit and style guide (text never squished, buttons smooth). Games are original, smooth, with scoring where the game has one, sound with a mute switch, a responsive layout and no jank; the prize is still drawn by the database. Animations use transform and opacity, never shift the layout, and stop with prefers-reduced-motion and the Pause animations control. No Vercel, no paid AI API.",
+    "done_when": "every brand's hero, games and animations are upgraded on its default branch, checked on phone and desktop, with the brand's suite green.",
+    "proof": "packages/kit/src/fx (game sound with one mute, confetti, motion.css); each brand's hero and games, with before and after screenshots in the project thread.",
+    "test": "packages/kit/src/fx/fx.test.ts; each brand's own suite; Lighthouse and the phone checks in each brand's CI."
   }
 ]
