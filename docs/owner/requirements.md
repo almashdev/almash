@@ -657,3 +657,30 @@ How to use this file:
 - Owner: "Why are we using resend? Shouldn't everything be through Amazon SES?"
 - Rule: every Almash email, marketing included, is sent through Amazon SES. No Resend account, key or code path in any build. Never Cloudflare Email.
 - Done when: every brand runs kit 0.3.0 with its upgrade migration applied, no RESEND_API_KEY is read anywhere, and each brand's CLAUDE.md and GO_LIVE notes say SES only.
+
+### REQ-063 Switch every Almash domain to the server as soon as its deploy is healthy
+- Status: in progress
+- Proof: server-dns workflow (check, apply, rollback) and deploy-brand.yml health check.
+- Test: server-dns check for the app before apply
+- Asked: Dec 5 05:06
+- Owner: "why havent they been switched, do it."
+- Rule: for each brand whose server deploy passes its live check, run server-dns check, then apply (auto rollback on a failed health check through Cloudflare). Never switch a brand whose deploy failed. Delete that brand's Vercel project the day it is switched.
+- Done when: all 8 domains and the hub answer from the Almash server through Cloudflare, infra/server/live lists them, and no Almash Vercel project remains.
+
+### REQ-064 Every Almash brand takes cards through Airwallex on one joint Almash account
+- Status: open
+- Proof: CarmaCars REQ-741 (migration 5730) is the model to port.
+- Test: GAP
+- Asked: Dec 5 05:07
+- Owner: "make sure theyre all using airwallex and theres a joint almash account for airwallex"
+- Rule: one joint Almash Airwallex account serves every brand except where a brand needs its own legal entity. Stripe is not used (closed). Port the CarmaCars Airwallex adapter, webhook, refund and ledger code to each brand's payments module; brands without card payments (BuyBack pays out by e-Transfer) take it only for what they charge.
+- Done when: every brand that takes money uses Airwallex in live mode with its webhook verified, and the brand docs name Airwallex instead of Stripe.
+
+### REQ-065 Shared Quo line with Twilio extensions behind it
+- Status: open
+- Proof: CarmaCars staff extensions design (REQ-543 to 548) is the model to port.
+- Test: GAP
+- Asked: Dec 5 05:19
+- Owner: "well almash shares a line across all businesses other than carmacars so extensions should be for shared staff or specific staff"
+- Rule: one shared Almash Quo line serves every brand except CarmaCars. Twilio extensions (ported from CarmaCars) sit behind it for staff shared across brands or staff specific to one brand. One joint Almash Twilio account. Greetings never name a brand.
+- Done when: the Almash Quo key and webhook are connected in the hub, the Twilio account exists with extension numbers, and a call to the line reaches a shared or brand extension.
