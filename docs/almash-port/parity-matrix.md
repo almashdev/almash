@@ -45,9 +45,9 @@ Counts are the number of files on each repo's `main` (shallow clone Dec 5 14:40Z
 | **Role agents** | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **Lighthouse in CI** | 4 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | i18n and hreflang | 20 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 0 |
-| Airwallex | 0 (own code is `airwallex*` names, not matched here) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Airwallex | 0 on `main` (lives on the unmerged CarmaCars train branch) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-Bold rows are the clear gaps. Airwallex shows 0 everywhere because the probe was spelled for a lowercase file match in the CarmaCars web folder only; re-check against `web/src/integrations` before building (REQ-064 belongs to the port thread).
+Bold rows are the clear gaps. The CarmaCars column is its `main` (Dec 5 04:46Z); capabilities on its unmerged train branches (Airwallex, role agents, newest sounds) are not counted. Airwallex for Almash is REQ-064, owned by the port thread.
 
 ## What fits which business
 - CleanGuys (cleaning, subscriptions): live chat, search, visitor map, push and app shell, gift cards, wallet stamp card, whats-new, social, Lighthouse.
