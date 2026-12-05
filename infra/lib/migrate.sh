@@ -77,6 +77,23 @@ end \$g\$;
 SQL
 }
 
+# mig_grant_auth <slug>: a business whose policies call auth.jwt() / auth.uid() / auth.role() (Supabase's helpers, made by Auth)
+# needs its owner role to use the auth schema when a migration creates such a policy
+mig_grant_auth() {
+  local s="$1" code
+  code=$(reg_get "$s" code)
+  cat <<SQL | pg_super "$(reg_get "$s" db)" > /dev/null
+do \$g\$ declare f regprocedure; begin
+  if exists (select 1 from pg_namespace where nspname = 'auth') and exists (select 1 from pg_roles where rolname = '${code}_owner') then
+    execute 'grant usage on schema auth to ${code}_owner';
+    for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'auth' and p.proname in ('jwt', 'uid', 'role', 'email')
+    loop execute format('grant execute on function %s to ${code}_owner', f); end loop;
+  end if;
+end \$g\$;
+SQL
+}
+
 mig_extensions() {
   local s="$1" name sql=""
   [ -f "$EXT_FILE" ] || return 0
@@ -138,6 +155,7 @@ cmd_migrate() {
 
   mig_extensions "$s"
   mig_grant_backup "$s"
+  mig_grant_auth "$s"
   for f in "${MIG_FILES[@]}"; do
     base=$(basename "$f"); n=$((10#${base:0:4}))
     [ -n "${applied[$n]:-}" ] && continue
@@ -166,13 +184,14 @@ cmd_migrate() {
     maxa=$n
   done
   mig_grant_backup "$s"
+  mig_grant_auth "$s"
   job_run migrate "$s" ok "{\"number\":$maxa,\"applied\":${#pending[@]}}"
   echo "$maxa"
 }
 
 # ---------------------------------------------------------------- drift check
 # Strips what differs between two dumps of the same shape: comments, SET lines, psql restrict keys, blank lines.
-drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$|^GRANT SELECT ON TABLE app\.schema_migrations TO (service_role|[a-z0-9_]+_internal_ro);$|^(GRANT .*|ALTER DEFAULT PRIVILEGES .* GRANT .*) TO [a-z0-9_]+_internal_ro;$'; }
+drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$|^GRANT SELECT ON TABLE app\.schema_migrations TO (service_role|[a-z0-9_]+_internal_ro);$|^(GRANT .*|ALTER DEFAULT PRIVILEGES .* GRANT .*) TO [a-z0-9_]+_internal_ro;$|^GRANT (USAGE ON SCHEMA auth|EXECUTE ON FUNCTION auth\..*) TO [a-z0-9_]+_owner;$'; }
 DRIFT_EXCLUDE=(-N auth -N storage -N extensions -N realtime -N _realtime -N graphql -N graphql_public -N vault
   -N pgsodium -N pgsodium_masks -N supabase_functions -N supabase_migrations -N net -N cron -N pgbouncer)
 
