@@ -162,6 +162,8 @@ cmd_db_drift() {
   mig_dirs "$dir"; mig_scan
   w=$(mktemp -d "${TMPDIR:-/tmp}/almash-drift.XXXXXX"); CLEANUP_DIRS+=("$w")
   # as the superuser: a table made by hand may not be readable by any business role
+  # the server's own public.digest wrapper is part of the live database before its first migration needs it
+  mig_prep_sql /dev/null 1 | pg_super "$db" > /dev/null
   pg_super_tool pg_dump "$db" --schema-only "${DRIFT_EXCLUDE[@]}" | drift_normalise > "$w/live.sql"
   scratch_start "drift-$s"
   for r in $(db_role_suffixes "$s"); do vars+=(-v "pw_$r=$(rand_hex 8)"); done
