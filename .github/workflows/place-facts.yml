@@ -1,6 +1,6 @@
 name: place-facts
 
-# REQ-068: population and coordinates for the kit's Ontario places, from GeoNames (CC BY 4.0). The cloud build machines cannot
+# REQ-068: population and coordinates for the kit's Ontario places, from GeoNames (CC BY 4.0) and Wikidata (CC0, 2021 census). The cloud build machines cannot
 # reach GeoNames, so this job downloads it, runs packages/kit/scripts/build-place-facts.mjs and commits the generated
 # packages/kit/src/places/facts.ts and a report back to the branch it ran on. Run workflow only; nothing runs on main.
 on:
@@ -26,12 +26,6 @@ jobs:
           mkdir -p /tmp/gn && cd /tmp/gn
           curl -fsSL -o CA.zip https://download.geonames.org/export/dump/CA.zip
           unzip -o -q CA.zip CA.txt
-          cd "$GITHUB_WORKSPACE/packages/kit"
-          node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
-      - name: Probe Wikidata (diagnostic)
-        continue-on-error: true
-        run: |
-          cd /tmp/gn
           cat > q.rq <<'Q'
           SELECT ?item ?itemLabel ?pop ?coord ?typeLabel WHERE {
             ?item wdt:P131* wd:Q1904 . ?item p:P1082 ?s . ?s ps:P1082 ?pop . ?s pq:P585 ?t . FILTER(YEAR(?t)=2021)
@@ -39,8 +33,9 @@ jobs:
             SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
           }
           Q
-          curl -sS -m 120 -G -H 'Accept: text/tab-separated-values' -A 'almash-place-facts/1.0' --data-urlencode query@q.rq https://query.wikidata.org/sparql -o wd.tsv -w '%{http_code}\n'
-          wc -l wd.tsv; head -12 wd.tsv; cut -f5 wd.tsv | sort | uniq -c | sort -rn | head -20
+          curl -fsS -m 120 -G -H 'Accept: text/tab-separated-values' -A 'almash-place-facts/1.0' --data-urlencode query@q.rq https://query.wikidata.org/sparql -o wd.tsv
+          cd "$GITHUB_WORKSPACE/packages/kit"
+          node scripts/build-place-facts.mjs /tmp/gn/CA.txt "$(date -u +%F)" --wikidata /tmp/gn/wd.tsv --report "$GITHUB_WORKSPACE/docs/almash-port/place-facts-report.md"
       - name: Commit
         run: |
           git config user.name "place-facts"

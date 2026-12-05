@@ -1,28 +1,58 @@
 // Builds src/places/facts.ts from the GeoNames Canada dump (CA.txt, CC BY 4.0): lat, lng and, for cities and towns, population.
-// node scripts/build-place-facts.mjs <CA.txt> <dump-date YYYY-MM-DD> [--report report.md]
+// node scripts/build-place-facts.mjs <CA.txt> <dump-date YYYY-MM-DD> [--wikidata wd.tsv] [--report report.md]
 // Rules (no invented numbers): a place gets facts only from an exact name match among Ontario populated places (admin1 08).
 // Population is taken only for a City or a Town, where the largest populated place of that name is the municipality's built-up
 // area. A township, village or municipality is a wide area: it gets coordinates only (its main settlement) and no population.
-// Upper-tier places (counties and regions) get nothing. Two equal-sized matches in different spots are a conflict and get nothing.
+// With --wikidata (SPARQL TSV: item, label, population, coordinate, type; CC0) a place with a 2021 census population there takes
+// that population and that coordinate first, for every municipality type. Upper-tier places (counties and regions) get nothing. Two equal-sized matches in different spots are a conflict and get nothing.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ROWS } from '../src/places/data.ts';
 
 const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\bsaint\b/g, 'st').replace(/\bsainte\b/g, 'ste').replace(/[^a-z0-9]+/g, ' ').trim();
 const PPL = /^PPL/;
 
-export function buildFacts(caText, rows = ROWS) {
+const BAD_TYPE = /electoral district|census division|district of ontario|island|human settlement|statistical|designated place|community/i;
+export function parseWikidata(tsv) {
+  const m = new Map();
+  for (const line of tsv.split('\n').slice(1)) {
+    const c = line.split('\t');
+    if (c.length < 5) continue;
+    const label = /^"(.*)"@en$/.exec(c[1] ?? '')?.[1]; const pop = Number(c[2]); const pt = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(c[3] ?? ''); const type = c[4] ?? '';
+    if (!label || !Number.isFinite(pop) || pop <= 0 || !pt || BAD_TYPE.test(type)) continue;
+    const key0 = norm(label.replace(/^(city|town|township|municipality|village) of /i, ''));
+    const key = key0;
+    const prev = m.get(key);
+    if (!prev) m.set(key, { label, pop, lng: Number(pt[1]), lat: Number(pt[2]), item: c[0], types: [type.toLowerCase()] });
+    else if (prev.item !== c[0]) prev.conflict = true;
+    else prev.types.push(type.toLowerCase());
+  }
+  return m;
+}
+
+export function buildFacts(caText, rows = ROWS, wd = new Map()) {
   const byName = new Map();
   for (const line of caText.split('\n')) {
     const c = line.split('\t');
-    if (c.length < 15 || c[10] !== '08' || c[6] !== 'P' || !PPL.test(c[7])) continue;
-    const rec = { name: c[1], lat: Number(c[4]), lng: Number(c[5]), pop: Number(c[14]) || 0, code: c[7], id: c[0] };
+    if (c.length < 15 || c[10] !== '08' || !((c[6] === 'P' && PPL.test(c[7])) || (c[6] === 'A' && /^ADM[23D]$/.test(c[7])))) continue;
+    const rec = { adm: c[6] === 'A', name: c[1], lat: Number(c[4]), lng: Number(c[5]), pop: Number(c[14]) || 0, code: c[7], id: c[0] };
     if (!Number.isFinite(rec.lat) || !Number.isFinite(rec.lng)) continue;
     for (const n of new Set([norm(c[1]), norm(c[2])])) (byName.get(n) ?? byName.set(n, []).get(n)).push(rec);
   }
+  const nameCount = new Map(); for (const r of rows) nameCount.set(norm(r[1]), (nameCount.get(norm(r[1])) ?? 0) + 1);
   const facts = {}; const report = { full: [], coords: [], none: [], conflict: [] };
   for (const [slug, name, tier, , , csd] of rows) {
     if (tier === 'upper') { report.none.push(`${slug} (upper tier)`); continue; }
-    const cands = (byName.get(norm(name)) ?? []).slice().sort((a, b) => b.pop - a.pop || (a.id < b.id ? -1 : 1));
+    const dup = nameCount.get(norm(name)) > 1;
+    const w = wd.get(norm(name));
+    // two municipalities with one name (Hamilton city and township): only a source record whose type names ours counts
+    if (w && !w.conflict && (!dup || w.types.some((x) => x.includes(csd.toLowerCase())))) {
+      facts[slug] = { lat: Math.round(w.lat * 1e6) / 1e6, lng: Math.round(w.lng * 1e6) / 1e6, population: Math.round(w.pop) };
+      report.full.push(slug); continue;
+    }
+    if (dup) { report.none.push(`${slug} (name shared with another municipality)`); continue; }
+    const all = byName.get(norm(name)) ?? [];
+    // a municipality's own administrative record (ADM2, ADM3) beats a hamlet of the same name for the position
+    const cands = (all.some((x) => x.adm) ? all.filter((x) => x.adm) : all).slice().sort((a, b) => b.pop - a.pop || (a.id < b.id ? -1 : 1));
     if (!cands.length) { report.none.push(`${slug} (no GeoNames match)`); continue; }
     const top = cands[0];
     const rival = cands.find((x) => x !== top && x.pop === top.pop && (Math.abs(x.lat - top.lat) > 0.2 || Math.abs(x.lng - top.lng) > 0.2));
@@ -37,7 +67,8 @@ export function buildFacts(caText, rows = ROWS) {
 if (process.argv[1] && process.argv[1].endsWith('build-place-facts.mjs') && process.argv[2]) {
   const [, , file, date] = process.argv;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new Error('give the dump date as YYYY-MM-DD');
-  const { facts, report } = buildFacts(readFileSync(file, 'utf8'));
+  const wi = process.argv.indexOf('--wikidata');
+  const { facts, report } = buildFacts(readFileSync(file, 'utf8'), ROWS, wi > 0 ? parseWikidata(readFileSync(process.argv[wi + 1], 'utf8')) : new Map());
   const body = Object.entries(facts).sort(([a], [b]) => (a < b ? -1 : 1)).map(([s, f]) => `  ${JSON.stringify(s)}: ${JSON.stringify(f)},`).join('\n');
   writeFileSync(new URL('../src/places/facts.ts', import.meta.url), `// Generated by scripts/build-place-facts.mjs from the GeoNames Canada dump of ${date}. Do not edit by hand.
 import type { GeoFacts } from './types.ts';
@@ -47,7 +78,8 @@ export const FACTS_SOURCE = {
   url: 'https://download.geonames.org/export/dump/CA.zip',
   licence: 'Creative Commons Attribution 4.0',
   dumped: '${date}',
-  population: 'City and Town only: the largest populated place of that name. Townships, villages and municipalities have coordinates only.',
+  population: 'Wikidata (CC0), 2021 census value, where it has one; else GeoNames for a City or Town only. Other places have coordinates only.',
+  wikidata: 'https://query.wikidata.org/',
 } as const;
 
 export const GEO_FACTS: Readonly<Record<string, GeoFacts>> = {
