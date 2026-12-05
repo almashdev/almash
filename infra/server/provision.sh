@@ -66,6 +66,11 @@ cmd_stack() {
     srv "sudo almash db create $s" || { fails+=("db create $s"); continue; }
     # the app's own server-made secrets (kept when they exist; never printed)
     for v in SESSION_SECRET TICK_SECRET RATE_SALT; do srv "sudo almash secret new $s/$v" 2> /dev/null || fails+=("secret $s/$v"); done
+    # the hub's own server-made secrets (kept when they exist; HUB_KEY_ENC encrypts stored keys, so never rotate it)
+    if [ "$(reg_field "$s" 7)" = hub ]; then
+      for v in HUB_COOKIE_SECRET HUB_IP_SALT; do srv "sudo almash secret new $s/$v" 2> /dev/null || fails+=("secret $s/$v"); done
+      for v in HUB_KEY_ENC HUB_JOBS_SECRET; do srv "sudo almash secret new $s/$v --base64" 2> /dev/null || fails+=("secret $s/$v"); done
+    fi
     # a business: its Supabase set (the registry's services) at api.<domain>; the site itself starts at its first deploy
     [ "$(reg_field "$s" 7)" = biz ] && { srv "sudo almash up $s" || fails+=("up $s"); }
   done
