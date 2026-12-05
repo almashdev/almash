@@ -163,6 +163,11 @@ cmd_deploy() {
     done < "$bundle/env.add"
     rm -f "$bundle/env.add"
   fi
+  # 2b. the server's own model: every business reaches it as http://almash-llm:11434 (compose/ai); set once, never overwritten
+  if [ -f "$STATE/ai.on" ]; then
+    [ -n "$(env_get "$(env_file "$s")" LLM_URL)" ] || env_set "$(env_file "$s")" LLM_URL "http://almash-llm:11434"
+    [ -n "$(env_get "$(env_file "$s")" LLM_MODEL)" ] || env_set "$(env_file "$s")" LLM_MODEL "$(env_get "$(compose_dir ai)/.env" LOCAL_LLM_MODEL)"
+  fi
   # 3. restore point: config backup and a fresh dump of this database
   backup_config || say "config backup failed (deploy continues; the nightly one retries)"
   ( trap cleanup_all EXIT; backup_one "$s" ) || die "the pre-deploy dump of $s failed: nothing was changed"

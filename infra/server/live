@@ -1,3 +1,5 @@
 # Slugs whose public DNS points at this server (written by the server-dns workflow; server-health probes these).
 zillions
 ajar
+hub
+almash

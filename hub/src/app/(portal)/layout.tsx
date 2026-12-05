@@ -18,8 +18,8 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   const money = me.businesses.some((b) => b.money);
   const admin = me.is_owner || me.businesses.some((b) => b.is_admin);
   const items: Array<[string, string, string?]> = [
-    ['/today', 'Today'], ['/inbox', 'Inbox', 'approvals'], ['/todos', 'To-dos', 'mine'], ['/leads', 'Leads'], ['/visitors', 'Visitors'], ['/phone', 'Phone'], ['/orders', 'Orders'],
-    ...(money ? [['/money', 'Earnings'] as [string, string]] : []), ['/people', 'Customers'], ['/activity', 'Activity'],
+    ['/today', 'Today'], ['/inbox', 'Inbox', 'approvals'], ['/unanswered', 'Unanswered'], ['/search', 'Search'], ['/todos', 'To-dos', 'mine'], ['/leads', 'Leads'], ['/visitors', 'Visitors'], ['/phone', 'Phone'], ['/orders', 'Orders'],
+    ...(money ? [['/money', 'Earnings'] as [string, string]] : []), ['/people', 'Customers'], ['/reports', 'Reports'], ['/activity', 'Activity'], ['/whats-new', "What's new"],
     ...(admin ? [['/admin', 'Business admin'], ['/hiring', 'Hiring']] as Array<[string, string]> : []), ['/agents', 'Agents'],
     ['/meeting', 'Staff meeting'], ['/preferences', 'Notifications'], ['/welcome', 'Welcome'], ['/bug-reports', 'Bug reports'],
     ...(me.is_owner ? [['/staff', 'Staff'], ['/businesses', 'Businesses'], ['/cards', 'Cards'], ['/audit', 'Audit']] as Array<[string, string]> : [])
