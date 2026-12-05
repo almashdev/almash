@@ -720,3 +720,12 @@ How to use this file:
 #### Addendum to the parity rule (Dec 5 09:39)
 - Owner: "There's a lot of gaps, not just that. Fill them"
 - Rule: the gap list is every difference, not only the top ones. Walk every CarmaCars portal, page, flow, process, admin tool and interaction against each brand's real behaviour, record each gap in docs/almash-port/parity-matrix.md, and build them all. Parts that do not fit the business are marked "not applicable" with a reason, never silently skipped.
+
+### REQ-069 Every Almash brand: better home heroes, better games, better animations
+- Status: in progress
+- Proof: packages/kit/src/fx (game sound with one mute, confetti, motion.css); each brand's hero and games, with before and after screenshots in the project thread.
+- Test: packages/kit/src/fx/fx.test.ts; each brand's own suite; Lighthouse and the phone checks in each brand's CI.
+- Asked: Dec 5 14:27
+- Owner: "The hero's on each Almash brand can be more interesting and better laid out and the games can be better built and so can the animations"
+- Rule: each brand's home hero has its own look and a layout that works on phone and desktop, built from the design kit and style guide (text never squished, buttons smooth). Games are original, smooth, with scoring where the game has one, sound with a mute switch, a responsive layout and no jank; the prize is still drawn by the database. Animations use transform and opacity, never shift the layout, and stop with prefers-reduced-motion and the Pause animations control. No Vercel, no paid AI API.
+- Done when: every brand's hero, games and animations are upgraded on its default branch, checked on phone and desktop, with the brand's suite green.
