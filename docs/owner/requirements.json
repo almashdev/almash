@@ -802,5 +802,17 @@
     "done_when": "an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.",
     "proof": "hub migration 0019, hub/src/app/api/agent, agents/ (runner, build-knowledge, roles); CarmaCars REQ-781 is the model.",
     "test": "hub/db/tests/21_role_agents.sql, agents/agent.test.mjs"
+  },
+  {
+    "id": "REQ-068",
+    "title": "Every Almash build is as good as CarmaCars or better",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 5 09:32",
+    "owner_quote": "\"Make sure every Almash build is just as nice if not nicer than the CarmaCars build in terms of features and processes and flows and interactive aspects and layout and pages and search-ability\"",
+    "rule": "for each brand, every CarmaCars capability that fits that business exists and works, adapted to the business (nouns, words, branding, no CarmaCars names). Nicer is allowed, worse is not. Covers features, processes, flows, interactive parts, layout, pages and search. Copy CarmaCars code and adapt; never build from scratch. Heroes, games, SEO pages, email map and the port rounds belong to their own threads.",
+    "done_when": "the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.",
+    "proof": "parity matrix docs/almash-port/parity-matrix.md (this branch); per-brand gap PRs follow",
+    "test": "GAP"
   }
 ]
