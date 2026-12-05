@@ -29,14 +29,18 @@ Source: this repo's email catalogue plus the kit investor emails. Reference: the
 | `staff_academy_reminder` | staff | staff | A staff member has academy lessons left | yes (hub/db/migrations/0014_staff_onboarding.sql) |
 | `staff_digest_morning_admin` | staff | staff | Morning digest, one per person across every business | yes (hub/db/migrations/0015_admin_inbox.sql) |
 | `staff_digest_eod_admin` | staff | staff | End-of-day digest | yes (hub/db/migrations/0015_admin_inbox.sql) |
+| `applicant_offer` | applicant | account | Staff move a candidate to offer (hub app.hire_move, 0021) | yes (hub/db/migrations/0021_hiring_decision_emails.sql) |
+| `applicant_declined` | applicant | account | Staff move a candidate to declined, or decline at screening (0021) | yes (0021) |
+| `applicant_withdrawn` | applicant | account | Staff move a candidate to withdrawn (0021) | yes (0021) |
+| `staff_hired_welcome` | new hire | account | The owner hires a candidate (app.hire_make_staff, 0021) | yes (0021) |
 | `investor_sign_in` | investor | account | An investor asks to sign in | yes (kit investor/email.ts) |
 | `investor_invite` | investor | account | Staff invite an investor | yes (kit investor/email.ts) |
 | `investor_document_updated` | investor | transactional | An investor document is updated | yes (kit investor/email.ts) |
 
 ## Gaps against the CarmaCars standard
 
-- Verified: Candidate stage moves to screen, interview, offer, declined or withdrawn send the applicant nothing (hub/db/migrations/0002_staff.sql:234-257, app.hire_move has no outbox insert). CarmaCars sends applicant_declined, applicant_hired, applicant_no_show and more.
-- Verified: Hiring a candidate (app.hire_make_staff, 0002_staff.sql:259-271) sends the new hire no welcome or sign-in email and tells the owner nothing.
+- Fixed Dec 5 (hub 0021): candidate moves to offer, declined or withdrawn now email the applicant.
+- Fixed Dec 5 (hub 0021): hiring sends the new hire a welcome email (staff_hired_welcome).
 - Candidate: Staff alert when an applicant applies (site/src/features/careers/actions.ts:47-48 emails only the applicant).
 - Verified: Every brand vendors kit 0.2.1 (cleanguys 0.1.7). Kit 0.3.0 (almash packages/kit, SES for every category, no Resend) is not in any brand. PiggyBank still sends marketing through Resend only (piggybank/src/integrations/mail/index.ts:17). Fix: re-vendor 0.3.0 and apply sql/upgrade-email-ses-only.sql.tmpl per brand.
 - Verified: Texts leave through the hub gateway on the shared line in six brands (AdRunners, BuyBack, CleanGuys, Boook, Ajar, Zillions). TokenRocket and PiggyBank have no text queue. The shared Quo/Twilio line itself is REQ-065, not started: it needs the Quo key and a Twilio account from Abbas, so texts cannot reach phones yet.
