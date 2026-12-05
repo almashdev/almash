@@ -79,10 +79,9 @@ SQL
 
 # mig_grant_auth <slug>: a business whose policies call auth.jwt() / auth.uid() / auth.role() (Supabase's helpers, made by Auth)
 # needs its owner role to use the auth schema when a migration creates such a policy
-mig_grant_auth() {
-  local s="$1" code
-  code=$(reg_get "$s" code)
-  cat <<SQL | pg_super "$(reg_get "$s" db)" > /dev/null
+mig_grant_auth_sql() {
+  local code="$1"
+  cat <<SQL
 do \$g\$ declare f regprocedure; begin
   if exists (select 1 from pg_namespace where nspname = 'auth') and exists (select 1 from pg_roles where rolname = '${code}_owner') then
     execute 'grant usage on schema auth to ${code}_owner';
@@ -92,6 +91,10 @@ do \$g\$ declare f regprocedure; begin
   end if;
 end \$g\$;
 SQL
+}
+mig_grant_auth() {
+  local s="$1"
+  mig_grant_auth_sql "$(reg_get "$s" code)" | pg_super "$(reg_get "$s" db)" > /dev/null
 }
 
 mig_extensions() {
@@ -215,6 +218,7 @@ cmd_db_drift() {
     done | scratch_psql "$db" > /dev/null
   fi
   mig_prep_sql /dev/null 1 | scratch_psql "$db" > /dev/null
+  mig_grant_auth_sql "$code" | scratch_psql "$db" > /dev/null
   while IFS='|' read -r num name sha; do
     [ -n "$num" ] || continue
     f="$MIG_DIR/${MIG_BASE[$num]}"
