@@ -37,6 +37,14 @@ cmd_job() {
     ajar:wikidata-resolve)
       # labels in data/seo/wikidata-labels.tsv are resolved on Wikidata; the log lists CONFIRMED and NOT FOUND per label
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp wikidata-resolve --labels data/seo/wikidata-labels.tsv" ;;
+    ajar:taxonomy-licence)
+      # read only: prints the first lines of Google's taxonomy file and every licence line on its help page, so a person decides
+      job_run_node "$s" "$dir" "apt-get update -qq >/dev/null && apt-get install -y -qq curl ca-certificates >/dev/null
+        curl -fsSL -o taxonomy.txt https://www.google.com/basepages/producttype/taxonomy-with-ids.en-US.txt
+        echo '--- file header'; head -n 5 taxonomy.txt; echo '--- lines:' \$(wc -l < taxonomy.txt)
+        for u in https://support.google.com/merchants/answer/6324436 https://www.google.com/basepages/producttype/taxonomy.en-US.txt; do
+          echo \"--- \$u\"; curl -fsSL \$u | sed 's/<[^>]*>/ /g' | grep -iE 'licen[cs]e|creative commons|CC BY|terms of use|permission|copyright' | head -n 12 || true
+        done" ;;
     ajar:taxonomy)
       job_run_node "$s" "$dir" "apt-get update -qq >/dev/null && apt-get install -y -qq curl ca-certificates >/dev/null
         npm i --no-save --no-audit --no-fund postgres@3 >/dev/null
