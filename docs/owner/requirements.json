@@ -759,7 +759,7 @@
     "id": "REQ-064",
     "title": "Every Almash brand takes cards through Airwallex on one joint Almash account",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Dec 5 05:07",
     "owner_quote": "\"make sure theyre all using airwallex and theres a joint almash account for airwallex\"",
     "rule": "one joint Almash Airwallex account serves every brand except where a brand needs its own legal entity. Stripe is not used (closed). Port the CarmaCars Airwallex adapter, webhook, refund and ledger code to each brand's payments module; brands without card payments (BuyBack pays out by e-Transfer) take it only for what they charge.",
