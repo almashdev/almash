@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. Used by every business app as a git dependency.",
   "type": "module",
   "private": true,
@@ -29,6 +29,9 @@
     "./places": "./src/places/index.ts",
     "./live": "./src/live/index.ts",
     "./chat": "./src/chat/index.ts",
+    "./chat/widget": "./src/chat/Widget.tsx",
+    "./chat/inbox": "./src/chat/Inbox.tsx",
+    "./chat/chat.css": "./src/chat/chat.css",
     "./alerts": "./src/alerts/index.ts",
     "./sort": "./src/sort/index.ts",
     "./seo": "./src/seo/index.ts",
