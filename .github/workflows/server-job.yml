@@ -1,0 +1,45 @@
+name: server-job
+
+# One allowlisted data job on the Almash server (infra/server/jobs.conf, commands in infra/lib/jobs.sh), for example the
+# SEO place and book loads for Ajar. The brand's files are shipped from its repository; nothing else runs. Needs
+# ALMASH_SSH_KEY and ALMASH_ADMIN_TOKEN (read access to the brand repository).
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: The business
+        type: choice
+        options: [ajar]
+      job:
+        description: The job (must be listed in infra/server/jobs.conf)
+        type: choice
+        options: [world, openlibrary]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-ops
+  cancel-in-progress: false
+
+jobs:
+  job:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    environment: production
+    env:
+      ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repository of the business
+        id: repo
+        run: echo "name=$(awk -v s='${{ inputs.slug }}' '$1 == s {print $2}' infra/server/repos.conf)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.repo.outputs.name }}
+          token: ${{ secrets.ALMASH_ADMIN_TOKEN }}
+          path: brand
+      - name: Run the job on the server
+        env:
+          BRAND_DIR: ${{ github.workspace }}/brand
+        run: infra/server/job.sh '${{ inputs.slug }}' '${{ inputs.job }}'
