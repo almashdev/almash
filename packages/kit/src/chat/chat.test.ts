@@ -53,3 +53,40 @@ test('local model parses a step and reports bad JSON', async () => {
   const bad = await localModel({ base: 'http://x', model: 'm', schema: {}, fetch: f('nope') })('s', 'p');
   assert.equal(bad.ok, false);
 });
+
+import { visitorAction, staffAction, type ChatDb } from './server.ts';
+const tok = 'a'.repeat(64);
+const mkdb = (st: Record<string, unknown>) => {
+  const calls: string[] = [];
+  const db: ChatDb = {
+    open: async () => ({ ok: true, token: tok }), poll: async () => ({ ok: true, status: 'ai', messages: [] }), typing: async () => true,
+    visitorMessage: async () => st, aiReply: async (_t, p) => { calls.push('aiReply:' + (p.body ?? 'null')); return { ok: true }; },
+    handoff: async (_t, r) => { calls.push('handoff:' + r); return { ok: true }; }, contact: async () => ({ ok: true }), staffNote: async (_t, n) => { calls.push('note'); return { ok: true, n }; }
+  };
+  return { db, calls };
+};
+test('visitor send: the assistant replies and the reply is stored', async () => {
+  const { db, calls } = mkdb({ ok: true, ai: true, history: [] });
+  await visitorAction({ db, answer: async () => ({ ok: true, usage: { inputTokens: 0, outputTokens: 0 }, reply: 'Hello', meta: { tools: [] } }) }, { action: 'send', token: tok, text: 'hi' });
+  assert.deepEqual(calls, ['aiReply:Hello']);
+});
+test('visitor send: no reply hands over with a note', async () => {
+  const { db, calls } = mkdb({ ok: true, ai: true, history: [] });
+  await visitorAction({ db, answer: async () => ({ ok: false, error: 'timeout: slow', usage: { inputTokens: 0, outputTokens: 0 }, meta: { tools: [] } }) }, { action: 'send', token: tok, text: 'hi' });
+  assert.deepEqual(calls, ['aiReply:null', 'note', 'handoff:the assistant is not available']);
+});
+test('visitor send: a chat a person has taken is not answered by the assistant', async () => {
+  const { db, calls } = mkdb({ ok: true, ai: false });
+  await visitorAction({ db, answer: async () => { throw new Error('must not run'); } }, { action: 'send', token: tok, text: 'hi' });
+  assert.deepEqual(calls, []);
+});
+test('visitor: a bad token and an unknown action', async () => {
+  const { db } = mkdb({});
+  assert.equal((await visitorAction({ db, answer: async () => { throw new Error('x'); } }, { action: 'poll', token: 'bad' })).error, 'not_found');
+  assert.equal((await visitorAction({ db, answer: async () => { throw new Error('x'); } }, { action: 'zzz', token: tok })).error, 'action');
+});
+test('staff: unknown actions are refused; errors become answers', async () => {
+  const db = { inbox: async () => ({ chats: [] }), counts: async () => ({}), thread: async () => { throw new Error('No such chat'); }, act: async () => ({ ok: true }) };
+  assert.equal((await staffAction(db, 'u', { action: 'drop' })).error, 'action');
+  assert.equal((await staffAction(db, 'u', { action: 'thread', id: 'x' })).error, 'No such chat');
+});
