@@ -111,6 +111,15 @@ cmd_migrate() {
   for f in "${pending[@]}"; do
     base=$(basename "$f"); n=$((10#${base:0:4})); name="${base:5}"; name="${name%.sql}"
     t0=$(date +%s)
+    # the server's create-db step prepares the migration table and the internal_api schema so the first connection can
+    # read them; a migration that creates them itself (the hub's 0001, a brand's internal API) first drops the empty
+    # prepared copy. Restrict only: a schema or table that holds anything stays and the migration fails loudly.
+    if grep -qiE '^create[[:space:]]+table[[:space:]]+app\.schema_migrations[[:space:]]*\(' "$f" && [ "$maxa" = 0 ]; then
+      printf 'drop table if exists app.schema_migrations restrict;\n' | pg_super "$(reg_get "$s" db)" > /dev/null
+    fi
+    if grep -qiE '^create[[:space:]]+schema[[:space:]]+internal_api[[:space:]]*;' "$f"; then
+      printf 'drop schema if exists internal_api restrict;\n' | pg_super "$(reg_get "$s" db)" > /dev/null
+    fi
     if ! {
       printf 'set client_min_messages = warning;\nbegin;\nset role %s_owner;\n' "$code"
       cat "$f"
