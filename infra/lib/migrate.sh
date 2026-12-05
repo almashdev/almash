@@ -120,6 +120,12 @@ cmd_migrate() {
     if grep -qiE '^create[[:space:]]+schema[[:space:]]+internal_api[[:space:]]*;' "$f"; then
       printf 'drop schema if exists internal_api restrict;\n' | pg_super "$(reg_get "$s" db)" > /dev/null
     fi
+    # the hub's audit trigger (0001) calls public.digest; pgcrypto lives in schema extensions on this server
+    if grep -qs 'public\.digest(' "$MIG_DIR"/*.sql; then
+      printf '%s\n' "create or replace function public.digest(text, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;" \
+        "create or replace function public.digest(bytea, text) returns bytea language sql immutable parallel safe set search_path = '' as \$f\$ select extensions.digest(\$1, \$2) \$f\$;" |
+        pg_super "$(reg_get "$s" db)" > /dev/null
+    fi
     if ! {
       printf 'set client_min_messages = warning;\nbegin;\nset role %s_owner;\n' "$code"
       cat "$f"
