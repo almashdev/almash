@@ -1,0 +1,17 @@
+{
+  "line": {
+    "title": "Shared line: known callers",
+    "paths": ["support", "dispatch", "intake", "sales", "service", "guest_support", "delivery", "ops"],
+    "browser": false
+  },
+  "leads": {
+    "title": "Shared line: new callers and leads",
+    "paths": ["sales", "intake"],
+    "browser": false
+  },
+  "admin": {
+    "title": "General hub tasks",
+    "paths": ["admin"],
+    "browser": false
+  }
+}

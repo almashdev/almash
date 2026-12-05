@@ -693,3 +693,13 @@ How to use this file:
 - Owner: "Switch them to our server and our Cloudflare and if they're not registered then register them. I remember u telling me there's issues with TokenRocket and zillionsofficial from netfirms. Fix that too"
 - Rule: every Almash domain is a zone in the Almash Cloudflare account, its registrar nameservers point to Cloudflare, and DNS points at the Almash server. A domain that is not registered is registered; the purchase click is the owner's. The Netfirms DNS and certificate problems for tokenrocket.ca and the old zillionsofficial domain are fixed by moving their DNS to Cloudflare.
 - Done when: server-dns apply is live for every brand, the Origin CA certs exist for all domains and wildcards, and each registrar shows Cloudflare nameservers.
+
+### REQ-067 Role agents know every Almash business and handle the shared line and the hub
+- Status: in progress
+- Proof: hub migration 0019, hub/src/app/api/agent, agents/ (runner, build-knowledge, roles); CarmaCars REQ-781 is the model.
+- Test: hub/db/tests/21_role_agents.sql, agents/agent.test.mjs
+- Asked: Dec 5 07:06
+- Owner: "Make sure they're well trained on all Almash businesses too"
+- Rule: the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff "Ask an agent"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.
+- Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
+

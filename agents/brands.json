@@ -1,0 +1,13 @@
+{
+  "_": "Each Almash business the agents learn: its hub slug, and where its repo is cloned next to this one (first folder that exists). CarmaCars and PiggyBank are never listed: they are separate companies.",
+  "brands": [
+    { "slug": "almash", "dirs": ["almash"], "name": "Almash (parent site and hub)" },
+    { "slug": "zillions", "dirs": ["zillions"], "name": "Zillions" },
+    { "slug": "cleanguys", "dirs": ["cleanguys"], "name": "CleanGuys" },
+    { "slug": "adrunners", "dirs": ["adrunners"], "name": "AdRunners" },
+    { "slug": "tokenrocket", "dirs": ["tokenrocket.ca", "tokenrocket"], "name": "TokenRocket" },
+    { "slug": "ajar", "dirs": ["ajar"], "name": "Ajar" },
+    { "slug": "boook", "dirs": ["boook.ca", "boook"], "name": "Boook" },
+    { "slug": "buyback", "dirs": ["buybackprogram.ca", "buyback"], "name": "BuyBack" }
+  ]
+}

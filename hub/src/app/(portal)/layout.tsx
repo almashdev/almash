@@ -20,7 +20,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   const items: Array<[string, string, string?]> = [
     ['/today', 'Today'], ['/inbox', 'Inbox', 'approvals'], ['/todos', 'To-dos', 'mine'], ['/leads', 'Leads'], ['/visitors', 'Visitors'], ['/phone', 'Phone'], ['/orders', 'Orders'],
     ...(money ? [['/money', 'Earnings'] as [string, string]] : []), ['/people', 'Customers'], ['/activity', 'Activity'],
-    ...(admin ? [['/admin', 'Business admin'], ['/hiring', 'Hiring']] as Array<[string, string]> : []),
+    ...(admin ? [['/admin', 'Business admin'], ['/hiring', 'Hiring']] as Array<[string, string]> : []), ['/agents', 'Agents'],
     ['/meeting', 'Staff meeting'], ['/preferences', 'Notifications'], ['/welcome', 'Welcome'], ['/bug-reports', 'Bug reports'],
     ...(me.is_owner ? [['/staff', 'Staff'], ['/businesses', 'Businesses'], ['/cards', 'Cards'], ['/audit', 'Audit']] as Array<[string, string]> : [])
   ];
