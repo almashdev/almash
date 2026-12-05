@@ -69,3 +69,53 @@ Bold rows are the clear gaps. The CarmaCars column is its `main` (Dec 5 04:46Z);
 2. Per-brand wiring, one branch and PR per brand, `[skip ci]` commits, one full suite per brand before merge: CleanGuys first (reference), then Zillions, Ajar, Boook, BuyBack, AdRunners, TokenRocket, PiggyBank.
 3. Brand-fit extras: gift cards, wallet stamp card, social auto-post, referral where 0.
 4. Page-by-page check on phone and desktop for every brand (layout, forms, flows), fixes from that pass.
+
+## Part 2: page and portal route walk (Dec 5, second pass)
+Method: every `page.tsx` under `src/app` (route groups stripped) in CarmaCars `main` (438 routes: 68 admin, 70 staff, 8 account, 59 public segments) against each brand's `main`. Y = a route of that name exists; a missing name may exist under a business noun (for example "offers" as "quotes"), so each brand thread confirms before building. Hub and Site excluded (not shops).
+
+### Admin and staff desks (CarmaCars segment; fits when marked)
+| Desk | Clean | Zill | Ajar | Boook | BuyB | AdRun | TokenR | Piggy | Note |
+|---|---|---|---|---|---|---|---|---|---|
+| alerts | Y | . | Y | Y | Y | Y | Y | Y | Zillions missing |
+| audit log | Y | Y | Y | . | . | . | Y | Y | |
+| bug reports | Y | Y | Y | . | . | . | . | . | |
+| unanswered / not opened | . | . | . | Y | . | . | . | . | all but Boook |
+| live (now) | . | . | . | . | . | . | . | . | all |
+| live map | . | . | . | . | Y | . | . | . | all but BuyBack |
+| messages inbox | . | . | . | . | . | . | . | Y(chat) | all |
+| sales-leads desk | . | . | . | . | . | . | . | . | all |
+| tasks / To do desk | . | . | . | . | . | . | . | . | all (to-do data exists, no desk page) |
+| timesheet, schedules, payroll | . | . | . | . | . | . | . | . | staff pay: where the brand has paid staff |
+| reports / KPIs | . | . | Y | Y | Y | . | . | . | |
+| money, payouts, reconciliation | partial | partial | partial | partial | partial | . | . | partial | reconciliation absent everywhere |
+| invoices | Y | . | . | . | . | . | . | . | |
+| reviews desk and review requests | . | . | . | Y | Y | . | . | Y | |
+| referral partners | . | . | . | . | . | . | . | . | all |
+| check-ins, incidents | . | . | . | . | . | . | . | . | fits Ajar, Boook, CleanGuys (job photos), AdRunners (proof) |
+| deposit reviews | . | . | . | . | . | . | . | . | fits Ajar, Boook |
+| company documents, government forms | . | . | . | . | . | . | . | . | company documents fit all; forms not applicable |
+| search (desk-wide) | . | . | . | . | . | . | . | Y | all but PiggyBank |
+| townhall (call deck) | . | . | . | . | . | . | . | . | Almash weekly deck lives in the hub |
+| hiring desk | . | . | . | . | . | . | . | . | by rule centralised in the hub: not applicable per brand |
+
+### Public pages
+| Page | Clean | Zill | Ajar | Boook | BuyB | AdRun | TokenR | Piggy |
+|---|---|---|---|---|---|---|---|---|
+| how it works | . | . | Y | . | . | Y | . | Y |
+| guides index | . | . | . | . | Y | . | . | . |
+| gift cards | . | . | . | . | . | . | . | . |
+| cancellation policy | . | . | . | . | . | . | . | . |
+| review a job/stay page (/review) | . | . | . | . | . | . | . | . |
+| link expired page | . | . | . | . | . | . | . | . |
+| two-step page | . | . | . | . | . | . | . | . |
+| create account, reset password | . | . | Y | . | . | Y(reset) | . | . |
+| privacy, terms | Y | Y | Y | Y | Y | Y | Y | . (missing) |
+| unsubscribe page | Y | Y | Y | Y | . | Y | Y | Y |
+| on-site search page | . | . | Y | . | Y | . | . | Y |
+| partners page | . | Y | . | Y | . | . | . | Y |
+
+### Customer account area (CarmaCars: bookings, documents, gift cards, guide, incidents, notifications, profile, rewards)
+Notifications page: Zillions, Ajar, Boook, AdRunners, TokenRocket have it; CleanGuys, BuyBack, PiggyBank do not. Profile page: Ajar, BuyBack, TokenRocket only. Rewards: Zillions, Boook, BuyBack, PiggyBank only. Account guide, documents and gift cards: none.
+
+### What a route walk cannot see (each brand thread checks by using the page)
+Behaviour inside shared pages: forms keep what was typed, live updates without reload, sort newest first, alerts routing, role menus (one place per job), empty states, 375px layout, sounds, push, keyboard use, and every email a flow sends. Brand threads walk each CarmaCars flow end to end (request, offer or quote, sign, pay, deliver, review, refund, support) and log each divergence as a gap row in their brand's `docs/almash-port/parity-gaps.md`.
