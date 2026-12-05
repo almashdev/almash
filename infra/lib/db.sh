@@ -40,6 +40,11 @@ db_hba_render() {
     done
     subnet="${ALMASH_HBA_TEST_CIDR:-$(reg_subnet "$s")}"
     printf '%-7s %-13s %-80s %-18s %s\n' host "$db" "${roles#,}" "$subnet" scram-sha-256
+    # the hub joins every network and reaches Postgres on whichever of them Docker routes first, so its roles
+    # are accepted from every business subnet as well (other roles stay on their own)
+    if [ "$(reg_get "$s" kind)" = hub ] && [ -z "${ALMASH_HBA_TEST_CIDR:-}" ]; then
+      local o; for o in $(reg_slugs); do [ "$o" = "$s" ] || printf '%-7s %-13s %-80s %-18s %s\n' host "$db" "${code}_app" "$(reg_subnet "$o")" scram-sha-256; done
+    fi
     printf '%-7s %-13s %-80s %-18s %s\n' host "$db" "${code}_migrator,${code}_backup" 127.0.0.1/32 scram-sha-256
   done
   printf '%-7s %-13s %-80s %-18s %s\n' host all all 0.0.0.0/0 reject
