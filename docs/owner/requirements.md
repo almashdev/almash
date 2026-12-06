@@ -856,6 +856,6 @@ How to use this file:
 - Test: GAP (copy only; checked by screenshots at 375 and 1440)
 - Asked: Dec 6 07:06
 - Owner: "make sure the main Outmatch website with a storyline has something in it at some point that states that a jar has started, it's live, and also that Outmatch Auto has become Karma Cars."
-- Rule: the timeline on the home page and /about lists Ajar as live and in beta testing (owner Dec 6 07:07: "it should be in beta testing right now") and Almash Auto becoming CarmaCars. Only dates the repos prove are used: Ajar keeps its 2025 entry (existing story), the CarmaCars entry sits in 2026 (CarmaCars repo created Oct 2026). No personal name.
+- Rule: the timeline on the home page and /about lists Ajar as live and in beta testing (owner Dec 6 07:07: "it should be in beta testing right now") and Almash Auto becoming CarmaCars. Only dates the repos prove are used: Ajar sits in 2026 (live in beta, Dec 2026, per the coordinator), the CarmaCars entry sits in 2026 (CarmaCars repo created Oct 2026). No personal name.
 - Done when: both milestones show on / and /about at 375 and 1440 on almash.ca.
 
