@@ -74,7 +74,7 @@ export function lintPost(p: PostText, c: LintContext): string[] {
   if (words < 450 || words > 1500) out.push(`body has ${words} words: write between 450 and 1500`);
   if (p.title.length < 20 || p.title.length > 60) out.push('title must be 20 to 60 characters');
   if (p.description.length < 90 || p.description.length > 160) out.push('description must be 90 to 160 characters');
-  if (/[–—]|&mdash;|&ndash;/.test(all)) out.push('no long dashes: use a comma, a colon or a full stop');
+  if (/[\u2013\u2014]|&mdash;|&ndash;/.test(all)) out.push('no long dashes: use a comma, a colon or a full stop');
   for (const w of AI_WORDS) if (lower.includes(w)) out.push(`machine-sounding phrase: "${w}"`);
   for (const w of c.cfg.bannedTerms ?? []) if (lower.includes(w.toLowerCase())) out.push(`this brand never writes: "${w}"`);
   if (/piggy\s?bank/i.test(all)) out.push('never mention PiggyBank');

@@ -43,7 +43,7 @@ const ctx = (extra = {}) => ({ cfg, topic, others: [], linkBudget: 2, allowedTar
 test('a good post passes', () => { assert.deepEqual(lintPost(text, ctx()), []); });
 
 test('machine words, dashes, invented numbers, testimonials and PiggyBank fail', () => {
-  const bad = { ...text, bodyMd: BODY + '\n\nWe delve into a seamless journey — for 99 clients. I hired them and highly recommend PiggyBank.' };
+  const bad = { ...text, bodyMd: BODY + '\n\nWe delve into a seamless journey \u2014 for 99 clients. I hired them and highly recommend PiggyBank.' };
   const p = lintPost(bad, ctx()).join('|');
   for (const k of ['delve', 'seamless', 'long dashes', 'numbers not in the facts', 'testimonials', 'PiggyBank']) assert.match(p, new RegExp(k));
 });
