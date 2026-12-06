@@ -54,7 +54,7 @@ export async function sendPush(env: (k: string) => string | undefined = (k) => p
     if (!p.tokens.length) { await call('push_result', p.id, 'no_device'); continue; }
     let any = false;
     for (const token of p.tokens) {
-      const o = await sendFcm({ token, payload: { title: p.title, body: p.body, url: p.url, tag: 'almash-digest' } }, acc);
+      const o = await sendFcm({ token, payload: { title: p.title, body: p.body, url: p.url, tag: 'almash-digest' } }, acc, { name: 'Almash', color: '#0f5bd8' });
       if (o.outcome === 'sent') any = true;
       if (o.outcome === 'gone') await call('push_device_drop', token);
     }
