@@ -773,3 +773,12 @@ How to use this file:
 - Rule: the server counts every answer to a verified Googlebot or Bingbot per minute, keeps 35 days, raises an incident the same minute a crawler meets a 5xx or a slow answer, runs the safe fix (restart the website, end idle database connections) and escalates what no fix clears. Admin > Self-healing shows it. Search Console's BigQuery export holds only clicks and impressions (no crawl data), so it is set up only to see the result.
 - Done when: every brand's Admin > Self-healing shows the crawler card from live data, the deploy applies each brand's migration, and `almash heal` reports crawler minutes.
 
+### REQ-075 Button motion from the owner's reel on every brand (CarmaCars REQ-788)
+- Status: in progress
+- Proof: kit src/ui/button-motion.css and button-motion.tsx (kit 0.4.10); per brand: its wiring PR
+- Test: kit src/ui/button-motion.test.ts; each brand's design check and a 375 and 1440 screenshot pass
+- Asked: Dec 6 03:12 (CarmaCars REQ-788, CarmaCars head bd923765; exact words are in CarmaCars docs/owner/requirements.md)
+- Owner: button interactions taken from a reel he sent (the coordinator relayed it without his exact words)
+- Rule: a spotlight glow follows the pointer on buttons, the primary button has a small magnetic pull, large primaries have a 3D press ledge, a working button (`aria-busy`) shows a progress bar, and a quiet button draws its underline in. Mouse and full motion only: phones, coarse pointers, reduced motion and the pause control keep plain buttons. Each brand sets its own ledge and glow colours.
+- Done when: every brand shows it on its own buttons in its own colours, checked at 375 and 1440 wide, and the live brands are deployed.
+
