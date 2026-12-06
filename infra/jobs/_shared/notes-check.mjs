@@ -13,6 +13,10 @@ const variants = [
 ];
 let shown = false;
 for (const [label, q] of variants) { try { console.log('job_log', label, JSON.stringify(await q())); shown = true; break; } catch { /* next variant */ } }
-if (!shown) console.log('job_log none of the known tables exists');
+if (!shown) {
+  console.log('job_log none of the known tables exists');
+  await one('job_tables', () => sql`select table_schema||'.'||table_name as t from information_schema.tables where table_schema in ('app','public','bb','tr','boo') and table_name ~ '(job|tick|cron|run)' order by 1`);
+}
+await one('zil_failures', () => sql`select name, left(error, 160) as error, at from zil.job_runs where not ok order by at desc limit 5`);
 await one('now', () => sql`select now() as now`);
 await sql.end();
