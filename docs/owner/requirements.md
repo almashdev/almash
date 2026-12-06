@@ -863,7 +863,7 @@ How to use this file:
 ### REQ-085 A quiet blog on every brand except PiggyBank, human in voice, linking the other businesses (CarmaCars REQ number from the deploy thread)
 - Status: done
 - Proof: packages/kit/src/blog (lint, link plan, prompt, pipeline, store, pages, sitemap, SQL template blog.sql.tmpl); per brand: config, routes, migration, starting posts
-- Brands (all merged Dec 6): CarmaCars REQ-824 (migration 6180), CleanGuys 47, Boook 53, AdRunners 51, BuyBack 38, TokenRocket 51, Zillions 71, Ajar 52 (migration 0101), all on kit-v0.13.4. Almash parent site not done (no brand pages to speak of, so no link targets). Needs LLM_URL and LLM_MODEL in each server env for model-written posts.
+- Brands (all merged Dec 6): CarmaCars REQ-824 (migration 6180), CleanGuys 47, Boook 53, AdRunners 51, BuyBack 38, TokenRocket 51, Zillions 71, Ajar 52 (migration 0101), all on kit-v0.13.4. Almash parent site: PR with migration 0026, 7 starting posts, links to the 6 brands that fit (never CarmaCars or PiggyBank). Needs LLM_URL and LLM_MODEL in each server env for model-written posts.
 - Test: packages/kit/src/blog/blog.test.ts, test-sql.sh (blog template), each brand's blog test
 - Asked: Dec 6 07:05
 - Owner: "I also need you to build a blog section for each of the businesses, including Caramel Bars, except for Piggy Bank, that references a bunch of stuff about how the businesses work, but it's not like easily accessible to the public person that looks at the website. These are just for SEO purposes, and it's also for backlink purposes, because I want these blogs to reference the other businesses as well several times, so that there are blog posts that seem like they're written by humans, not by AI, and it generates backlinks for the other businesses."

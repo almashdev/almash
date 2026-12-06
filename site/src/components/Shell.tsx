@@ -46,6 +46,7 @@ export async function Shell({ children }: { children: ReactNode }) {
                 <li><Link href="/contact">Contact Almash</Link></li>
                 <li><Link href="/faq">Questions and answers</Link></li>
                 <li><Link href="/help">Help for visitors</Link></li>
+                <li><Link href="/notes">Notes</Link></li>
                 <li><Link href="/privacy">Privacy</Link></li>
                 <li><Link href="/terms">Terms</Link></li>
               </ul>

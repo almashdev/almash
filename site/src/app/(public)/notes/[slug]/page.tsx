@@ -1,0 +1,24 @@
+import '@kit/blog/blog.css';
+import { notFound } from 'next/navigation';
+import { BlogPostView, postMeta } from '@kit/blog/Pages.tsx';
+import { JsonLd } from '@/components/JsonLd';
+import { NOTES } from '@/features/notes/config';
+import { SITE } from '@/lib/site';
+import { publishedNote } from '@/server/notes';
+
+export const dynamic = 'force-dynamic';
+interface Props { params: Promise<{ slug: string }> }
+export async function generateMetadata({ params }: Props) {
+  const p = await publishedNote((await params).slug);
+  return p ? postMeta(SITE, NOTES, p) : { title: 'Not found', robots: { index: false } };
+}
+export default async function Note({ params }: Props) {
+  const p = await publishedNote((await params).slug);
+  if (!p) notFound();
+  return (
+    <>
+      <JsonLd path={`${NOTES.basePath}/${p.slug}`} trail={[['Home', '/'], ['Notes', NOTES.basePath], [p.title]]} />
+      <BlogPostView seo={SITE} cfg={NOTES} post={p} />
+    </>
+  );
+}
