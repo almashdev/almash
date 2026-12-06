@@ -812,3 +812,12 @@ How to use this file:
 - Owner (Dec 6 03:54): "please make sure that you have trimmed all of our tests and make sure our CI/DC is very smooth and quick."
 - Rule: the same as CarmaCars REQ-789: only tests that guard money, security and privacy, migrations and data, sign-in and roles, owner rules and the critical flows gate a deploy; one CI run per change (the pull request), not two; Lighthouse, page-width and crawl checks are reports, not gates.
 - Done when: every brand's CI runs once per pull request with only mandatory tests, and the AI review and fix jobs (reused from one workflow in this repo) run on every brand.
+
+### REQ-081 SEO pages are organized visual data layouts, on every brand (CarmaCars REQ-815)
+- Status: in progress
+- Proof: packages/kit/src/seo-viz (VizBoard, VizCard, VizFaq, stat tiles, score dial, columns and bars, swatches, dated rows, spec tiles, chips; viz.css with the brand's accent), kit 0.9.0; per brand: its SEO page renderer switched to the board
+- Test: GAP (layout only; REQ-079 keeps layout out of the tests: checked by screenshots at 375 and 1440 per brand)
+- Asked: Dec 6 05:58
+- Owner: "Currently, the SEO pages for Karma Cars look like just a bunch of FAQs. When I asked you to make it into a very organized and aesthetic icons and info and graphs and infographics with all of the data and the data points. But right now it just looks like AI slop. You can clean it up and make it more aesthetic. And do that across all the businesses, not just Karma Cars."
+- Rule: every brand's programmatic SEO pages lead with their data as pictures: key figures in an "At a glance" band, then one card per topic with its icon, stat tiles, charts, swatches or dated rows, then its text; the questions compact at the foot. All text, structured data, internal links and headings stay. One implementation in the kit (`@almash/kit/seo-viz`); a brand only maps its page data to sections and sets `--vz-accent`.
+- Done when: every brand's SEO page families render the kit board at 375 and 1440 with no sideways scroll, and no brand keeps its own copy of the blocks.
