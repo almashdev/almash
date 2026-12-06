@@ -49,13 +49,32 @@ heal_run() { # <slug> <action> -> ok|fail and a line
   esac
 }
 
+# heal_crawl <slug> <db> <events-file>: this site's crawler minutes go to the database; what it answers (the problems of the
+# last 10 minutes, as JSON array elements) is added to the report. Empty when the database has no crawl watch yet.
+heal_crawl() {
+  local s="$1" db="$2" ev="$3" minutes res
+  [ "$(pg_super "$db" -At -c "select to_regprocedure('app.heal_agent_crawl(jsonb,timestamptz)') is not null" 2>/dev/null)" = t ] || { echo "[]"; return 0; }
+  minutes=$(crawl_minutes "$ev") || { echo "[]"; return 0; }
+  # the minutes go in as a psql variable (:p), never spliced into the SQL text
+  res=$(heal_sql "$db" "select coalesce(app.heal_agent_crawl(:'p'::jsonb) -> 'problems', '[]'::jsonb);" <<<"$minutes") || { say "heal: $s crawler minutes refused" >&2; echo "[]"; return 0; }
+  echo "${res:-[]}"
+}
+
 cmd_heal() {
-  local s db out id action res ok
+  local s db out id action res ok dom ev cp state raw
+  raw=$(crawl_collect)
   for s in $(reg_slugs); do
     [ "$(reg_get "$s" kind)" = biz ] || continue
     db=$(reg_get "$s" db)
     [ "$(pg_super "$db" -At -c "select to_regprocedure('app.heal_agent_tick(jsonb)') is not null" 2>/dev/null)" = t ] || continue
-    out=$(heal_state "$s" | heal_sql "$db" "select app.heal_agent_tick(:'p'::jsonb);") || { say "heal: $s did not answer"; continue; }
+    state=$(heal_state "$s")
+    dom=$(reg_get "$s" domain 2>/dev/null || true)
+    if [ -n "$dom" ]; then
+      ev=$(mktemp); crawl_events "$dom" <<<"$raw" > "$ev" || true
+      cp=$(heal_crawl "$s" "$db" "$ev"); rm -f "$ev"
+      state=$(jq -c --argjson c "${cp:-[]}" '.problems += $c' <<<"$state" 2>/dev/null || echo "$state")
+    fi
+    out=$(heal_sql "$db" "select app.heal_agent_tick(:'p'::jsonb);" <<<"$state") || { say "heal: $s did not answer"; continue; }
     while IFS=$'\t' read -r id action; do
       [ -n "$id" ] || continue
       if res=$(heal_run "$s" "$action" 2>&1); then ok=true; else ok=false; fi
