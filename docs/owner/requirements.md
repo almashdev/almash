@@ -782,3 +782,12 @@ How to use this file:
 - Rule: a spotlight glow follows the pointer on buttons, the primary button has a small magnetic pull, large primaries have a 3D press ledge, a working button (`aria-busy`) shows a progress bar, and a quiet button draws its underline in. Mouse and full motion only: phones, coarse pointers, reduced motion and the pause control keep plain buttons. Each brand sets its own ledge and glow colours.
 - Done when: every brand shows it on its own buttons in its own colours, checked at 375 and 1440 wide, and the live brands are deployed.
 
+
+### REQ-077 No paid GitHub Actions minutes; every Almash repo safe to be public
+- Status: in progress
+- Proof: this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS variables
+- Test: GAP (gitleaks and a name grep over every branch, run by hand Dec 6)
+- Asked: Dec 6 03:20 to 03:28
+- Owner: the account had used 1,807 of 2,000 included Actions minutes ("This is a problem"); then "Let's make everything public for now, I might need to switch to blacksmith at some point though"; then "Do this for all builds obviously"
+- Rule: no Almash repo spends paid Actions minutes. Repos go public only after a full-history scan: no secrets, no owner name, no origin address, no account numbers. Waste is cut (superseded runs cancelled, no double CI on push and PR, no full CI per branch push). `runs-on` stays one value per workflow so a move to Blacksmith or a self-hosted runner is a one-line change.
+- Done when: all 9 repos are public (owner clicks Change visibility), a month of runs stays under the free allowance, and `runs-on` is a single value in each workflow.
