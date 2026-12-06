@@ -14,6 +14,7 @@ t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/st/packages/kit"
 cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/"
 [ -d "$REPO_ROOT/packages/kit/data" ] && cp -r "$REPO_ROOT/packages/kit/data" "$t/st/packages/kit/data"
+[ -d "$REPO_ROOT/packages/kit/src/seo" ] && { mkdir -p "$t/st/packages/kit/src"; cp -r "$REPO_ROOT/packages/kit/src/seo" "$t/st/packages/kit/src/seo"; }
 # shellcheck disable=SC2086 # the file list splits on purpose
 tar -C "$t/st" -czf "$t/job.tgz" $files
 srv 'sudo rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"

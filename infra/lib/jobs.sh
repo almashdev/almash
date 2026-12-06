@@ -42,6 +42,14 @@ cmd_job() {
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp shopify --file data/seo/shopify-rentable.tsv.gz" ;;
     boook:partner-urls)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/set-partner-urls.mjs" ;;
+    ajar:wikidata-types)
+      # the root classes in data/seo/wikidata-roots.tsv are resolved on Wikidata; the log lists CONFIRMED and NOT FOUND per class and the type count per class
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp wikidata-types --roots data/seo/wikidata-roots.tsv" ;;
+    ajar:rank)
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp rank" ;;
+    ajar:page-counts)
+      # read only: how many pages the grammar can answer, by family (the kit's counts module is copied beside the job as @almash/kit)
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; mkdir -p node_modules/@almash/kit && cp -r packages/kit/src node_modules/@almash/kit/ && echo '{\"name\":\"@almash/kit\",\"type\":\"module\"}' > node_modules/@almash/kit/package.json; node --experimental-strip-types --no-warnings scripts/seo/page-counts.mjs" ;;
     ajar:taxonomy-licence)
       # read only: prints the first lines of Google's taxonomy file and every licence line on its help page, so a person decides
       job_run_node "$s" "$dir" "apt-get update -qq >/dev/null && apt-get install -y -qq curl ca-certificates >/dev/null
