@@ -37,6 +37,9 @@ cmd_job() {
     ajar:wikidata-resolve)
       # labels in data/seo/wikidata-labels.tsv are resolved on Wikidata; the log lists CONFIRMED and NOT FOUND per label
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp wikidata-resolve --labels data/seo/wikidata-labels.tsv" ;;
+    ajar:shopify)
+      # the rentable item types from the Shopify taxonomy file shipped with the job; safe to run again
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp shopify --file data/seo/shopify-rentable.tsv.gz" ;;
     ajar:taxonomy-licence)
       # read only: prints the first lines of Google's taxonomy file and every licence line on its help page, so a person decides
       job_run_node "$s" "$dir" "apt-get update -qq >/dev/null && apt-get install -y -qq curl ca-certificates >/dev/null
