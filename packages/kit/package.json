@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -176,6 +176,10 @@
     "./blog/pages": {
       "types": "./src/blog/Pages.tsx",
       "default": "./dist/blog/Pages.js"
+    },
+    "./blog/ask": {
+      "types": "./src/blog/ask.ts",
+      "default": "./dist/blog/ask.js"
     },
     "./blog/seed-fs": {
       "types": "./src/blog/seed-fs.ts",
