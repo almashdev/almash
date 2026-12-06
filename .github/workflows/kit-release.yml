@@ -1,0 +1,38 @@
+name: kit-release
+
+# Publishes the kit to the brands (REQ-078). On a push to main that changes packages/kit, if the tag
+# kit-v<packages/kit/package.json version> does not exist yet, scripts/kit-release.sh tests and builds the kit and pushes
+# that tag (a parentless commit with only the kit and its built dist/). Brands then pin
+#   "@almash/kit": "git+https://github.com/almashdev/almash.git#kit-vX.Y.Z"
+# A version that is already published is skipped, so a kit change that should reach the brands raises the version.
+on:
+  push:
+    branches: [main]
+    paths: ['packages/kit/**', 'scripts/kit-release.sh', '.github/workflows/kit-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kit-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: packages/kit/package-lock.json }
+      - name: Publish the kit tag when this version is new
+        run: |
+          version=$(node -p "require('./packages/kit/package.json').version")
+          if git ls-remote --exit-code --tags origin "refs/tags/kit-v$version" >/dev/null; then
+            echo "kit-v$version is already published"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          scripts/kit-release.sh
