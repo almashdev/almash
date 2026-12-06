@@ -10,7 +10,7 @@ export const TIMELINE: ReadonlyArray<{ year: number; title: string; text: string
   { year: 2020, title: 'BuyBack Program', text: 'Small businesses upgrading their phone lines were sitting on bulk used devices with nowhere to sell. We bought them below market and moved them locally.' },
   { year: 2021, title: 'TokenRocket', text: 'Web3 and crypto marketing demand was growing fast. TokenRocket launched to serve token projects, crypto launches and community growth.' },
   { year: 2022, title: 'Almash Auto', text: 'Built from real interest in premium vehicles, starting a private Mercedes rental fleet.' },
-  { year: 2025, title: 'Ajar', text: 'Rentals had no real home, only buy-and-sell marketplaces. Ajar is a peer-to-peer platform built for listing and renting almost anything. It is live today.' },
+  { year: 2025, title: 'Ajar', text: 'Rentals had no real home, only buy-and-sell marketplaces. Ajar is a peer-to-peer platform built for listing and renting almost anything. It is live today and in beta testing.' },
   { year: 2026, title: 'Almash Auto becomes CarmaCars', text: 'The private Mercedes rental fleet grew into a full car rental company with its own brand. Almash Auto is now CarmaCars.' },
 ];
 export const STORY: readonly string[] = [
