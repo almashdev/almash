@@ -25,7 +25,7 @@ set -euo pipefail
 umask 077
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 LIB="${ALMASH_LIB:-$(cd "$(dirname "$SELF")/.." && pwd)/lib}"
-for f in common db migrate backup deploy ops tls heal jobs; do
+for f in common db migrate backup deploy ops tls crawl heal jobs; do
   # shellcheck source=/dev/null
   . "$LIB/$f.sh"
 done
