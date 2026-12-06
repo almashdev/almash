@@ -22,6 +22,10 @@ concurrency:
   group: server-ops
   cancel-in-progress: false
 
+env:
+  SERVER_HOST: ${{ vars.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+
 jobs:
   job:
     runs-on: ubuntu-24.04

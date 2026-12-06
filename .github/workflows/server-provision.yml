@@ -35,6 +35,10 @@ concurrency:
   group: server-ops
   cancel-in-progress: false
 
+env:
+  SERVER_HOST: ${{ vars.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+
 jobs:
   provision:
     runs-on: ubuntu-24.04
@@ -92,18 +96,18 @@ jobs:
       - name: Health
         if: always()
         run: infra/server/provision.sh health
-      - name: Commit the host, its pinned key and the deploy keys' public halves
+      - name: Commit the deploy keys' public halves
         if: always()
         env:
           BRANCH: ${{ github.ref_name }}
         run: |
           rm -rf "$RUNNER_TEMP/deploy-keys"
-          git add infra/server/host infra/server/known_hosts infra/keys/*.pub 2>/dev/null || true
+          git add infra/keys/*.pub 2>/dev/null || true
           git diff --cached --quiet && { echo "nothing new to commit"; exit 0; }
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -q -m "server: $SERVER_IP provisioned (host key and deploy keys) [skip ci]"
+            commit -q -m "server: $SERVER_IP provisioned (deploy keys) [skip ci]"
           if git push -q origin "HEAD:$BRANCH"; then echo "::notice::committed to $BRANCH"
           else
             echo "::warning::could not push to $BRANCH (branch protection?): commit these files by hand"
-            { echo "### Commit by hand"; echo; for f in infra/server/host infra/server/known_hosts infra/keys/*.pub; do [ -f "$f" ] && { echo "\`$f\`:"; echo '```'; cat "$f"; echo '```'; }; done; } >> "$GITHUB_STEP_SUMMARY"
+            { echo "### Commit by hand"; echo; for f in infra/keys/*.pub; do [ -f "$f" ] && { echo "\`$f\`:"; echo '```'; cat "$f"; echo '```'; }; done; } >> "$GITHUB_STEP_SUMMARY"
           fi

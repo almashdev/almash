@@ -20,6 +20,10 @@ concurrency:
   group: server-health
   cancel-in-progress: true
 
+env:
+  SERVER_HOST: ${{ vars.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+
 jobs:
   health:
     if: github.event_name == 'workflow_dispatch' || vars.SERVER_HEALTH == 'on'
@@ -35,7 +39,7 @@ jobs:
       - name: Is there a server yet?
         id: gate
         run: |
-          if grep -qE '^[0-9]' infra/server/host; then echo "on=true" >> "$GITHUB_OUTPUT"; else echo "on=false" >> "$GITHUB_OUTPUT"; echo "no server yet (infra/server/host is empty)"; fi
+          if [[ "$SERVER_HOST" =~ ^[0-9] ]]; then echo "on=true" >> "$GITHUB_OUTPUT"; else echo "on=false" >> "$GITHUB_OUTPUT"; echo "no server yet (the SERVER_HOST variable is empty)"; fi
       - name: Check
         id: check
         if: steps.gate.outputs.on == 'true'

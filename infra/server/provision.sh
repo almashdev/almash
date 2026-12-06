@@ -39,8 +39,8 @@ cmd_pin() {
     say "host key replaced (reset_host_key)"
   fi
   printf '%s\n' "$line" > "$SERVER_DIR/known_hosts"
-  { echo "# The Almash server's IPv4 address on its own line (written and committed by the server-provision workflow)."; echo "$ip"; } > "$SERVER_DIR/host"
-  { echo "### Server"; echo; echo "- Address: \`$ip\`"; echo "- Host key (pinned in \`infra/server/known_hosts\`; also the \`DEPLOY_KNOWN_HOSTS\` variable): \`$line\`"; echo; } | summary
+  { echo "# The Almash server's IPv4 address on its own line (written from the SERVER_HOST variable at the start of each job; never committed)."; echo "$ip"; } > "$SERVER_DIR/host"
+  { echo "### Server"; echo; echo "- Address: \`$ip\`"; echo "- Host key: \`$line\`"; echo "- Set the repository variables \`SERVER_HOST\` = \`$ip\` and \`SERVER_KNOWN_HOSTS\` = the host key line (Settings > Secrets and variables > Actions > Variables); they are not committed."; echo; } | summary
   # shellcheck disable=SC2016 # expanded on the server
   srv 'echo "$(hostname): $(. /etc/os-release; echo "$PRETTY_NAME"), $(nproc) threads, $(free -g | awk "/Mem:/ {print \$2}") GB RAM, $(lsblk -dno SIZE,MODEL | tr "\n" ";")"' |
     sed 's/^/::notice title=server::/'
