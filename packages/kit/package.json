@@ -146,6 +146,11 @@
       "types": "./src/seo/index.ts",
       "default": "./dist/seo/index.js"
     },
+    "./site-menu": {
+      "types": "./src/site-menu/index.ts",
+      "default": "./dist/site-menu/index.js"
+    },
+    "./site-menu/site-menu.css": "./src/site-menu/site-menu.css",
     "./seo-viz": {
       "types": "./src/seo-viz/index.ts",
       "default": "./dist/seo-viz/index.js"
