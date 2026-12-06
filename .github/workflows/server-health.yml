@@ -27,7 +27,7 @@ env:
 jobs:
   health:
     if: github.event_name == 'workflow_dispatch' || vars.SERVER_HEALTH == 'on'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 6
     environment: production
     env:
