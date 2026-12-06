@@ -85,6 +85,7 @@
    table of three or more columns stacks as one card per row, every cell labelled with its column (data-label). */
 @media (max-width: 47.99rem) {
   .vz-table table { min-width: 0; }
+  .vz-table td { overflow-wrap: anywhere; } /* a value cell may hold a web address or a code */
   .vz-table:has(th:nth-child(3)) { overflow: visible; box-shadow: none; }
   .vz-table:has(th:nth-child(3)) :is(table, tbody, tr) { display: block; width: 100%; }
   .vz-table:has(th:nth-child(3)) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -111,6 +112,16 @@
 .vz-cols__bar { width: 70%; height: var(--h); align-self: end; border-radius: 0.4rem 0.4rem 0.15rem 0.15rem; background: var(--grey-300); }
 .vz-cols li[data-best] .vz-cols__bar { background: var(--vz-accent); }
 .vz-cols__x { font-size: var(--fs-2xs); color: var(--text-2); }
+/* phones: more than about ten years of columns would scroll sideways (live data, Dec 6), so each year is a row: the year,
+   its bar across, its value */
+@media (max-width: 47.99rem) {
+  .vz-cols__scroll { overflow: visible; }
+  .vz-cols ol { grid-template-columns: minmax(0, 1fr); height: auto; min-width: 0; gap: 0.3rem; }
+  .vz-cols li { grid-template-columns: 2.75rem minmax(0, 1fr) auto; grid-template-rows: auto; grid-template-areas: "x bar v"; height: auto; align-items: center; justify-items: start; gap: var(--s-2); }
+  .vz-cols__x { grid-area: x; }
+  .vz-cols__bar { grid-area: bar; width: var(--h); height: 0.6rem; border-radius: 0.3rem; align-self: center; }
+  .vz-cols__v { grid-area: v; }
+}
 
 /* paint swatches */
 .vz-swatches { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
