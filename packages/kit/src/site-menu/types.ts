@@ -4,6 +4,8 @@ export type MenuItem = {
   href: string;
   /** One short line shown under the label in the phone panel. */
   hint?: string;
+  /** Group only: the first line of the phone list, the link to the group's own page. Default: "All <label>". */
+  allLabel?: string;
   /** A group: the top-level link stays clickable and these show under it. */
   children?: MenuItem[];
 };
