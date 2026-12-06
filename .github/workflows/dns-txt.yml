@@ -1,0 +1,45 @@
+name: dns-txt
+
+# Adds one Google site verification TXT record at the apex of each listed domain (Search Console domain
+# properties for the company account). Only values that start with google-site-verification= are accepted.
+on:
+  workflow_dispatch:
+    inputs:
+      domains:
+        description: Space separated domains
+        type: string
+        required: true
+      value:
+        description: The TXT value, google-site-verification=...
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  txt:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN_2: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
+      DOMAINS: ${{ inputs.domains }}
+      VALUE: ${{ inputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add the TXT record
+        run: |
+          set -euo pipefail
+          . infra/server/lib.sh
+          case "$VALUE" in google-site-verification=*) ;; *) echo "::error::only google-site-verification values"; exit 1 ;; esac
+          CF=https://api.cloudflare.com/client/v4
+          for d in $DOMAINS; do
+            tok=$(cf_token_for "$d") || { echo "::error::no token sees the zone $d"; exit 1; }
+            zone=$(curl -sS "$CF/zones?name=$d" -H "Authorization: Bearer $tok" | jq -r '.result[0].id')
+            have=$(curl -sS -G "$CF/zones/$zone/dns_records" --data-urlencode "type=TXT" --data-urlencode "name=$d" -H "Authorization: Bearer $tok" | jq -r --arg v "$VALUE" '[.result[] | select(.content == $v or .content == ("\"" + $v + "\""))] | length')
+            if [ "$have" != 0 ]; then echo "$d: already there"; continue; fi
+            body=$(jq -nc --arg n "$d" --arg v "$VALUE" '{type: "TXT", name: $n, content: $v, ttl: 300, comment: "Search Console verification"}')
+            curl -sS -X POST "$CF/zones/$zone/dns_records" -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data "$body" | jq -e '.success' > /dev/null && echo "$d: added"
+          done
