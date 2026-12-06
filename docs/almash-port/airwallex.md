@@ -13,3 +13,6 @@ One joint Almash Airwallex account serves every brand. Kit 0.4.9 adds the adapte
 2. Mount `POST /api/payments/airwallex/confirm` and `POST /api/webhooks/airwallex` next to the Helcim routes, with the brand's same-origin guard, rate limit and event claim table.
 3. Swap the pay page's card box to `payWithAirwallex`; docs name Airwallex, not Stripe or Helcim.
 4. Owner steps (Abbas): scoped API key with the server IP allowed, the webhook URL and secret in each brand's GitHub secrets, Apple Pay domain file after deploy. See CarmaCars docs/ops/airwallex-setup.md.
+
+## Kit versions Dec 6
+0.4.9 Airwallex adapter, 0.4.10 CSP option for Airwallex (PR 95) and button motion (PR 101), 0.4.11 crawler watch (PR 98, 99) and the elastic switch (PR 102). Two changes shared a number by mistake, so 0.4.12 is the first version that holds all of them: vendor 0.4.12 (or the commit that bumped it).
