@@ -6,5 +6,5 @@ import { brands } from '@/server/settings';
 export const dynamic = 'force-dynamic';
 export async function GET() {
   const [pages, list] = await Promise.all([indexablePages(), brands()]);
-  return Response.json({ items: searchItems({ pages, brands: list }) }, { headers: { 'cache-control': 'public, max-age=300' } });
+  return Response.json({ items: searchItems({ pages: pages.filter((p): p is typeof p & { group: 'main' | 'brands' | 'careers' } => p.group !== 'notes'), brands: list }) }, { headers: { 'cache-control': 'public, max-age=300' } });
 }

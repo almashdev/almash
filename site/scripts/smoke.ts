@@ -131,7 +131,7 @@ try {
   // ---- the tick: careers from the hub feed
   const tick = await fetch(`${BASE}/api/tick?all=1`, { method: 'POST', headers: { authorization: 'Bearer smoke-t' + 'ick-sec' + 'ret-012' + '3456789' } });
   const tickBody = await tick.json() as { ok: boolean; jobs: Array<{ name: string; ok: boolean }> };
-  check('the tick runs every job', tick.status === 200 && tickBody.ok && tickBody.jobs.length === 6, JSON.stringify(tickBody));
+  check('the tick runs every job', tick.status === 200 && tickBody.ok && tickBody.jobs.length === 7, JSON.stringify(tickBody));
   const careersHtml = await (await get('/careers')).text();
   check('a role from the hub feed appears on /careers', careersHtml.includes('Field Crew') && careersHtml.includes('Operations Assistant'));
   check('a role tagged with its business filters by business', !(await (await get('/careers?business=cleanguys')).text()).includes('Operations Assistant</h2>'));

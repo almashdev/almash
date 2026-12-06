@@ -3,6 +3,7 @@ import { tick, type Job, type TickResult } from '@kit/platform/tick.ts';
 import { TEMPLATES } from '@/emails/templates';
 import { gscSync } from '@/integrations/search';
 import { syncCareers } from './careers';
+import { runNotes } from './notes';
 import { indexablePages } from './pages';
 import { call } from './db';
 import { asQueued, render, sendDue } from './email';
@@ -35,6 +36,7 @@ const JOBS: readonly Job[] = [
   { name: 'outbox', every: 1, run: () => sendDue() },
   { name: 'chat_close', every: 1, run: () => call('job_chat_auto_close') },
   { name: 'gsc', every: 30, run: syncSearchConsole },
+  { name: 'notes', every: 60, run: () => runNotes() },
   { name: 'housekeeping', every: 60, run: () => call('housekeeping') }
 ];
 
