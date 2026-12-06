@@ -12,7 +12,8 @@ files=$(echo "$line" | awk '{$1=$2=""; print}' | xargs)
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 # the job's own files (infra/jobs/<slug>, copies kept in step with the brand repository) plus the kit's shared data
 mkdir -p "$t/st/packages/kit"
-cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/"
+cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/" 2>/dev/null || true
+[ -d "$REPO_ROOT/infra/jobs/_shared" ] && cp -r "$REPO_ROOT/infra/jobs/_shared/." "$t/st/"
 [ -d "$REPO_ROOT/packages/kit/data" ] && cp -r "$REPO_ROOT/packages/kit/data" "$t/st/packages/kit/data"
 [ -d "$REPO_ROOT/packages/kit/src/seo" ] && { mkdir -p "$t/st/packages/kit/src"; cp -r "$REPO_ROOT/packages/kit/src/seo" "$t/st/packages/kit/src/seo"; }
 # shellcheck disable=SC2086 # the file list splits on purpose
