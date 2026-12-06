@@ -131,7 +131,7 @@ async function measure(page) {
 
 const urls = [...EXTRA.map((u) => (u.startsWith('http') ? u : BASE + u)), ...sample(await sitemapUrls())];
 if (!urls.length) { console.error('seo-overflow: no pages found in the sitemaps'); process.exit(1); }
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}); // CHROME_PATH: the runner's own Chrome, as the brands' e2e uses
 const fails = [];
 for (const width of WIDTHS) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
