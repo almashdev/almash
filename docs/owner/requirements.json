@@ -874,5 +874,17 @@
     "done_when": "every brand's Admin > Self-healing shows the crawler card from live data, the deploy applies each brand's migration, and `almash heal` reports crawler minutes.",
     "proof": "kit sql/crawl-watch.sql.tmpl, infra/lib/crawl.sh (read by `almash heal`), kit heal \"Search engine crawlers\" card; docs/changes/2026-12-06-req785-crawler-watch.md; per brand: its crawl-watch migration",
     "test": "kit sql/tests/20_crawl_watch.sql, infra/tests/crawl.test.sh, kit src/heal/heal.test.ts; each brand's DB suite"
+  },
+  {
+    "id": "REQ-075",
+    "title": "Button motion from the owner's reel on every brand (CarmaCars REQ-788)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 6 03:12 (CarmaCars REQ-788, CarmaCars head bd923765; exact words are in CarmaCars docs/owner/requirements.md)",
+    "owner_quote": "button interactions taken from a reel he sent (the coordinator relayed it without his exact words)",
+    "rule": "a spotlight glow follows the pointer on buttons, the primary button has a small magnetic pull, large primaries have a 3D press ledge, a working button (`aria-busy`) shows a progress bar, and a quiet button draws its underline in. Mouse and full motion only: phones, coarse pointers, reduced motion and the pause control keep plain buttons. Each brand sets its own ledge and glow colours.",
+    "done_when": "every brand shows it on its own buttons in its own colours, checked at 375 and 1440 wide, and the live brands are deployed.",
+    "proof": "kit src/ui/button-motion.css and button-motion.tsx (kit 0.4.10); per brand: its wiring PR",
+    "test": "kit src/ui/button-motion.test.ts; each brand's design check and a 375 and 1440 screenshot pass"
   }
 ]
