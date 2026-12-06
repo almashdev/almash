@@ -47,4 +47,20 @@ Also removed in the sweep: CleanGuys 37 unreferenced UI component files and 24 u
 
 ## Why not half
 
-The owner asked for about half. The vendored kit was 20% of every brand and is gone. What remains is each brand's own app (pages, its database migrations, its SEO data and content), and within it the duplication left is small: the per-brand app code is not a copy of another brand. The next cuts are the brand features still built per brand that the kit could own (games, motion, OAuth callbacks, job table, deck builder); each needs its own kit release and a careful port.
+The owner asked for about half. The vendored kit was 20% of every brand and is gone. What remains is each brand's own app (pages, its database migrations, its SEO data and content), and within it the duplication left is small: the per-brand app code is not a copy of another brand. The next cuts are the brand features still built per brand that the kit could own (OAuth callbacks, job table, deck builder, mobile contract, the Zillions and AdRunners prize games); each needs its own kit release and a careful port.
+
+## Kit 0.10.0 (Dec 6): games, motion, page loader, phone alerts card
+
+One copy in the kit (PR 129, tag kit-v0.10.0, +1,692 lines): the 12 prize games with a brand theme (`games/*`), the motion runtime (`motion`), the page loader and skeletons (`loader`) and the store app alerts card (`push/AppAlertsCard`). Brands keep only their theme, words, route map and colour tokens.
+
+| Brand | PR | Lines added | Lines removed |
+|---|---|---|---|
+| buybackprogram.ca | 32 | 56 | 1234 |
+| ajar | 44 | 24 | 870 |
+| cleanguys | 45 | 59 | 1269 |
+| boook.ca | 50 | 21 | 705 |
+| zillions | 66 | 37 | 678 |
+| All 5 | | 197 | 4756 |
+
+Net: brands -4,559 lines, kit +1,692, about 2,870 fewer lines overall. The BuyBack games had shown Ajar's coin mark and "off the service fee"; the theme now carries each brand's own words. Each brand ran its full local suite right before merge. Zillions and AdRunners prize games are a different design (5 games, string prizes) and stay per brand for now. Boook and Zillions mains had a stale Caddy matcher test (`@not_cloudflare`); the Boook PR fixed it.
+
