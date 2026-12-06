@@ -9,12 +9,15 @@ import { getJson, writeDataset } from './lib.mjs';
 const BASE = 'https://api.weather.gc.ca/collections/climate-normals/items';
 const OK = new Set(['A', 'B', 'C', 'D']);
 async function element(name) {
-  const out = []; const lim = 10000;
+  const out = [];
+  const names = {}; const lim = 10000;
   for (let offset = 0; ; offset += lim) {
-    const j = await getJson(`${BASE}?E_NORMAL_ELEMENT_NAME=${encodeURIComponent(name)}&limit=${lim}&offset=${offset}&f=json&properties=STN_ID,STATION_NAME,MONTH,VALUE,NORMAL_CODE,PERIOD,PERIOD_BEGIN,PERIOD_END`);
-    out.push(...j.features); console.log(`${name}: ${out.length} of ${j.numberMatched}`);
+    const j = await getJson(`${BASE}?E_NORMAL_ELEMENT_NAME=${encodeURIComponent(name)}&limit=${lim}&offset=${offset}&f=json&properties=STN_ID,STATION_NAME,MONTH,VALUE,NORMAL_CODE,E_NORMAL_ELEMENT_NAME,PERIOD,PERIOD_BEGIN,PERIOD_END`);
+    for (const f of j.features) names[f.properties.E_NORMAL_ELEMENT_NAME] = (names[f.properties.E_NORMAL_ELEMENT_NAME] ?? 0) + 1;
+    out.push(...j.features.filter((f) => f.properties.E_NORMAL_ELEMENT_NAME === name)); console.log(`${name}: ${out.length} of ${j.numberMatched}`);
     if (j.features.length < lim) break;
   }
+  console.log(name, 'names seen', JSON.stringify(names));
   return out;
 }
 const seen = {};
