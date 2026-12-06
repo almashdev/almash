@@ -194,7 +194,8 @@ cmd_migrate() {
 
 # ---------------------------------------------------------------- drift check
 # Strips what differs between two dumps of the same shape: comments, SET lines, psql restrict keys, blank lines.
-drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$|^GRANT SELECT ON TABLE app\.schema_migrations TO (service_role|[a-z0-9_]+_internal_ro);$|^(GRANT .*|ALTER DEFAULT PRIVILEGES .* GRANT .*) TO [a-z0-9_]+_internal_ro;$|^GRANT (USAGE ON SCHEMA auth|EXECUTE ON FUNCTION auth\..*) TO [a-z0-9_]+_owner;$'; }
+drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$|^GRANT SELECT ON TABLE app\.schema_migrations TO (service_role|[a-z0-9_]+_internal_ro);$|^(GRANT .*|ALTER DEFAULT PRIVILEGES .* GRANT .*) TO [a-z0-9_]+_internal_ro;$|^GRANT (USAGE ON SCHEMA auth|EXECUTE ON FUNCTION auth\..*) TO [a-z0-9_]+_owner;$' |
+  perl -pe 'if (/^CREATE POLICY /) { s/ TO ((?:[a-z_][a-z0-9_]*)(?:, [a-z_][a-z0-9_]*)+)(?= (?:USING|WITH CHECK)|;)/" TO " . join(", ", sort split(m{, }, $1))/e }'; }
 DRIFT_EXCLUDE=(-N auth -N storage -N extensions -N realtime -N _realtime -N graphql -N graphql_public -N vault
   -N pgsodium -N pgsodium_masks -N supabase_functions -N supabase_migrations -N net -N cron -N pgbouncer)
 
