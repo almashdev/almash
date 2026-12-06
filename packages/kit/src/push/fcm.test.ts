@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { fcmAccessToken, fcmAssertion, fcmMessage, fcmOutcomeOf, parseFcmAccount, resetFcmToken, sendFcm, type FcmAccount } from './fcm.ts';
+import { fcmAccessToken, fcmAssertion, fcmMessage, fcmOutcomeOf, parseFcmAccount, resetFcmToken, sendFcm, pushSender, type FcmAccount } from './fcm.ts';
+
+const BRAND = { name: 'BOOOK', color: '#C9A84C' };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Msg = { message: Record<string, any> };
@@ -65,13 +67,13 @@ test('one access token per hour; a refused sign-in is an error', async () => {
 });
 
 test('the message: a visible alert, its page in data.url, high priority, grouped by its notice', () => {
-  const m = fcmMessage({ token: 'tok', urgent: true, payload: { title: 'Your offer is ready', body: 'AJ-10001', url: '/account/requests/AJ-10001', tag: 'n-1', code: 'offers' } }) as Msg;
+  const m = fcmMessage({ token: 'tok', urgent: true, payload: { title: 'Your offer is ready', body: 'AJ-10001', url: '/account/requests/AJ-10001', tag: 'n-1', code: 'offers' } }, BRAND) as Msg;
   assert.equal(m.message.token, 'tok');
   assert.deepEqual(m.message.notification, { title: 'Your offer is ready', body: 'AJ-10001' });
   assert.deepEqual(m.message.data, { url: '/account/requests/AJ-10001', tag: 'n-1', code: 'offers' });
   assert.equal(m.message.android.priority, 'HIGH'); assert.equal(m.message.android.notification.channel_id, 'alerts'); assert.equal(m.message.android.notification.tag, 'n-1');
   assert.equal(m.message.apns.headers['apns-collapse-id'], 'n-1'); assert.equal(m.message.apns.payload.aps['interruption-level'], 'time-sensitive');
-  const plain = fcmMessage({ token: 't', payload: { title: '', body: null } }) as Msg;
+  const plain = fcmMessage({ token: 't', payload: { title: '', body: null } }, BRAND) as Msg;
   assert.deepEqual(plain.message.notification, { title: 'BOOOK' }); assert.equal(plain.message.data.url, '/');
   assert.equal(plain.message.apns.payload.aps['interruption-level'], undefined);
 });
@@ -95,9 +97,18 @@ test('send: signs in once, posts to the project, and a network failure is a retr
     assert.equal((init?.headers as Record<string, string>).authorization, 'Bearer token-placeholder');
     return Response.json({ name: 'projects/boook-test/messages/1' });
   }) as unknown as typeof fetch;
-  assert.deepEqual(await sendFcm({ token: 'tok', payload: { title: 'Hi' } }, acc, f), { outcome: 'sent' });
+  assert.deepEqual(await sendFcm({ token: 'tok', payload: { title: 'Hi' } }, acc, BRAND, f), { outcome: 'sent' });
   assert.deepEqual(seen, [acc.token_uri, 'https://fcm.googleapis.com/v1/projects/boook-test/messages:send']);
   const down = (async () => { throw new Error('connect failed'); }) as unknown as typeof fetch;
   resetFcmToken();
-  assert.deepEqual(await sendFcm({ token: 'tok', payload: {} }, acc, down), { outcome: 'retry', error: 'connect failed' });
+  assert.deepEqual(await sendFcm({ token: 'tok', payload: {} }, acc, BRAND, down), { outcome: 'retry', error: 'connect failed' });
+});
+
+test('pushSender: Firebase with an account; else the fake only where allowed, else null (the queue waits)', async () => {
+  assert.equal(pushSender(undefined, BRAND, { fake: false }), null);
+  const fake = pushSender('', BRAND, { fake: true })!;
+  assert.equal(fake.name, 'fake');
+  assert.deepEqual(await fake.send({ token: 'gone-1', payload: {} }), { outcome: 'gone' });
+  assert.deepEqual(await fake.send({ token: 'refuse-1', payload: {} }), { outcome: 'refused', error: '400 INVALID_ARGUMENT' });
+  assert.deepEqual(await fake.send({ token: 'ok', payload: {} }), { outcome: 'sent' });
 });

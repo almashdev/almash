@@ -6,7 +6,8 @@
 //   SEO_BASE=http://localhost:3000 almash-seo-audit
 //   almash-seo-audit https://shop.example.test --site-types=Organization,WebSite --noindex=/sign-in,/staff --limit=200
 //   options: --extra=/,/about  --require=BreadcrumbList (on every page but the home page)  --must-disallow=/staff,/api/
-import { runAudit } from '../src/seo/audit.ts';
+// An installed kit (node_modules, kit-vX.Y.Z tag) runs its built dist/ (Node strips no types there); the kit's own repo runs the source.
+const { runAudit } = await import(import.meta.url.includes('/node_modules/') ? '../dist/seo/audit.js' : '../src/seo/audit.ts');
 
 const args = process.argv.slice(2);
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
