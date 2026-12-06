@@ -4,7 +4,7 @@
 // checked too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
@@ -21,10 +21,18 @@ test('every export names a source file, and compiled exports map src/x.ts(x) to 
   }
 });
 
-test('every bin exists and no bin imports TypeScript from an installed kit', () => {
-  for (const [name, file] of Object.entries(pkg.bin)) {
-    assert.ok(existsSync(join(root, file)), `${name}: ${file} is missing`);
-    const s = readFileSync(join(root, file), 'utf8');
-    assert.ok(!/^import .* from '\.\.\/src\/.*\.ts';$/m.test(s), `${name}: a static import of ../src/*.ts fails under node_modules; load dist when installed`);
+test('every bin exists and no file in bin/ imports TypeScript statically (brands run them from node_modules)', () => {
+  for (const [name, file] of Object.entries(pkg.bin)) assert.ok(existsSync(join(root, file)), `${name}: ${file} is missing`);
+  for (const f of readdirSync(join(root, 'bin'))) {
+    const s = readFileSync(join(root, 'bin', f), 'utf8');
+    assert.ok(!/^import [^;]*from '\.\.\/src\/[^']*\.tsx?';/m.test(s), `bin/${f}: a static import of ../src/*.ts fails under node_modules; load dist when installed`);
+  }
+});
+
+test('with dist built, every non-test source file has its compiled file (the ./src/*.ts pattern points there)', { skip: !built }, () => {
+  const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+  for (const f of walk(join(root, 'src')).filter((x) => /\.tsx?$/.test(x) && !/\.test\.tsx?$|\.d\.ts$/.test(x))) {
+    const out = f.replace(join(root, 'src'), join(root, 'dist')).replace(/\.tsx?$/, '.js');
+    assert.ok(existsSync(out), `${f} has no ${out}`);
   }
 });

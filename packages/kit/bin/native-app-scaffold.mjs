@@ -2,7 +2,7 @@
 // Writes the two files every brand's phone app needs besides its code (REQ-068): the manual EAS build workflow and the
 // owner's publish steps. Run in a brand repo: node scripts/native-app-scaffold.mjs [--force]
 // Everything comes from apps/<brand>-native/app.json (name, id, domain) and the repo's env names, so the 8 brands cannot drift.
-// Master copy: almashdev/almash packages/kit/bin/native-app-scaffold.mjs; brands keep a copy in scripts/.
+// The one copy (REQ-078): brands run node_modules/@almash/kit/bin/native-app-scaffold.mjs from their repo root.
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { execSync } from 'node:child_process';
@@ -46,7 +46,7 @@ import * as Device from 'expo-device';
 import messaging from '@react-native-firebase/messaging';
 import { api, platform } from './session';
 
-// Phone alerts: the site sends through Firebase Cloud Messaging on both platforms (src/lib/push/fcm.ts; iPhone through
+// Phone alerts: the site sends through Firebase Cloud Messaging on both platforms (@almash/kit/push; iPhone through
 // APNs with the key in Firebase), so the app registers its FCM token, never the raw APNs one. The topics and quiet hours
 // are the person's notification choices on the server. Standard file from the kit (packages/kit/bin/native-app-scaffold.mjs).
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: true }) });

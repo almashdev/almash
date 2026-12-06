@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Phone app contract check (REQ-068, the same list for every Almash brand). Run in a brand repo: node scripts/check-native-app.mjs
-// Reads files only, no install. Exit 1 lists every gap. Master copy: almashdev/almash packages/kit/bin/native-app-check.mjs;
-// brands keep a copy in scripts/check-native-app.mjs (re-copy when this file changes).
+// Reads files only, no install. Exit 1 lists every gap. The one copy (REQ-078): brands run
+// node_modules/@almash/kit/bin/native-app-check.mjs from their repo root; they keep no copy.
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -46,8 +46,8 @@ if (nativeDir) {
 const src = walk('src').filter((f) => /\.(ts|tsx)$/.test(f));
 const has = (re) => src.some((f) => re.test(rd(f)));
 need(src.some((f) => /assetlinks|app-links.android/i.test(f)) && src.some((f) => /apple-app-site-association|app-links.apple/.test(f)), 'src: app link files (Apple association and Android assetlinks) not served');
-need(src.some((f) => /push\/fcm\.ts$/.test(f)), 'src/lib/push/fcm.ts (Firebase sender) missing');
-need(has(/sendFcm/) && has(/push_due/), 'src: no job sends due alerts (sendFcm with push_due)');
+need(has(/['"]@almash\/kit\/push['"]/), 'src: the Firebase sender (@almash/kit/push) is not used');
+need(has(/(sendFcm|[pP]ushSender)\(/) && has(/push_due/), 'src: no job sends due alerts (sendFcm or pushSender with push_due)');
 const mig = walk('db/migrations').map(rd).join('\n');
 need(/create table [\w.]*(push_device|native_push)\b/i.test(mig) && (/create table [\w.]*push_outbox/i.test(mig) || /create function [\w.]*push_due/i.test(mig)), 'db/migrations: phone device table and the alert queue (push_outbox or push_due) missing');
 if (fails.length) { console.error(`native app check: ${fails.length} gap(s)\n- ${fails.join('\n- ')}`); process.exit(1); }

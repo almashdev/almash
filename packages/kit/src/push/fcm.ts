@@ -3,10 +3,12 @@
 // The server signs in as the project's service account (a JWT signed RS256 with WebCrypto, exchanged for a one-hour
 // access token, kept for the run) and posts one message per device. The service account JSON lives only in the
 // server env file (FCM_SERVICE_ACCOUNT); never in the repository. No imports: the server and the unit tests share it.
-// ported from carmacars web/src/lib/push/fcm.ts.
+// Ported from carmacars web/src/lib/push/fcm.ts. The one copy for every brand (REQ-078): a brand passes its name and colour.
 
 export type FcmOutcome = { outcome: 'sent' | 'gone' | 'refused' | 'retry'; error?: string };
 export interface FcmAccount { project_id: string; client_email: string; private_key: string; private_key_id?: string; token_uri: string }
+/** The brand on the alert: its name when the alert has no title, its colour on Android. */
+export interface FcmBrand { name: string; color: string }
 export interface FcmDue { token: string; urgent?: boolean; platform?: string | null; payload: { title?: unknown; body?: unknown; url?: unknown; tag?: unknown; code?: unknown } }
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -119,18 +121,18 @@ export function resetFcmToken(): void { cached = null; }
 const text = (v: unknown, n: number) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
 
 /** The FCM v1 message for one device: a visible alert, its page in data.url (the app opens it on a tap). */
-export function fcmMessage(d: FcmDue): Record<string, unknown> {
+export function fcmMessage(d: FcmDue, brand: FcmBrand): Record<string, unknown> {
   const p = d.payload ?? {};
   const tag = text(p.tag, 64);
   const data: Record<string, string> = { url: text(p.url, 500) || '/', tag, code: text(p.code, 80) };
   return {
     message: {
       token: d.token,
-      notification: { title: text(p.title, 120) || 'BOOOK', ...(text(p.body, 240) ? { body: text(p.body, 240) } : {}) },
+      notification: { title: text(p.title, 120) || brand.name, ...(text(p.body, 240) ? { body: text(p.body, 240) } : {}) },
       data,
       // user-visible alerts go at high priority on both platforms (Firebase's guidance); an urgent one also cuts through
       android: { priority: 'HIGH', ttl: d.urgent ? '3600s' : '86400s',
-        notification: { channel_id: 'alerts', color: '#C9A84C', ...(tag ? { tag } : {}), default_sound: true } },
+        notification: { channel_id: 'alerts', color: brand.color, ...(tag ? { tag } : {}), default_sound: true } },
       apns: { headers: { 'apns-priority': '10', 'apns-push-type': 'alert', ...(tag ? { 'apns-collapse-id': tag } : {}) },
         payload: { aps: { sound: 'default', ...(d.urgent ? { 'interruption-level': 'time-sensitive' } : {}) } } }
     }
@@ -151,15 +153,27 @@ export function fcmOutcomeOf(status: number, body?: unknown): FcmOutcome {
   return { outcome: 'retry', error };
 }
 
-export async function sendFcm(d: FcmDue, acc: FcmAccount, f: typeof fetch = fetch): Promise<FcmOutcome> {
+export async function sendFcm(d: FcmDue, acc: FcmAccount, brand: FcmBrand, f: typeof fetch = fetch): Promise<FcmOutcome> {
   try {
     const token = await fcmAccessToken(acc, f);
     const r = await f(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(acc.project_id)}/messages:send`, {
       method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(fcmMessage(d)), signal: AbortSignal.timeout(10_000)
+      body: JSON.stringify(fcmMessage(d, brand)), signal: AbortSignal.timeout(10_000)
     });
     return fcmOutcomeOf(r.status, await r.json().catch(() => null));
   } catch (e) {
     return { outcome: 'retry', error: (e instanceof Error ? e.message : 'network').slice(0, 300) };
   }
+}
+
+export interface PushSender { name: 'fcm' | 'fake'; send(d: FcmDue): Promise<FcmOutcome> }
+
+/** Phone alerts: Firebase when the service account (FCM_SERVICE_ACCOUNT) is set. Without it, where `fake` is allowed (not
+ *  production) a fake accepts every alert, a token starting "gone-" answers gone and "refuse-" refused, so the outcomes can
+ *  be tested; otherwise null and the queue waits (docs/apps/native-publish.md says what to add). */
+export function pushSender(serviceAccount: string | null | undefined, brand: FcmBrand, opts: { fake: boolean }): PushSender | null {
+  const acc = parseFcmAccount(serviceAccount);
+  if (acc) return { name: 'fcm', send: (d) => sendFcm(d, acc, brand) };
+  if (!opts.fake) return null;
+  return { name: 'fake', send: async (d) => (d.token.startsWith('gone-') ? { outcome: 'gone' } : d.token.startsWith('refuse-') ? { outcome: 'refused', error: '400 INVALID_ARGUMENT' } : { outcome: 'sent' }) };
 }
