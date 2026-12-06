@@ -49,7 +49,7 @@ cmd_job() {
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp rank" ;;
     ajar:page-counts)
       # read only: how many pages the grammar can answer, by family (the kit's counts module is copied beside the job as @almash/kit)
-      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; mkdir -p node_modules/@almash/kit && cp -r packages/kit/src node_modules/@almash/kit/ && echo '{\"name\":\"@almash/kit\",\"type\":\"module\"}' > node_modules/@almash/kit/package.json; node --experimental-strip-types --no-warnings scripts/seo/page-counts.mjs" ;;
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; mkdir -p kitcopy && cp -r packages/kit/src kitcopy/ && echo '{\"type\":\"module\"}' > kitcopy/package.json; sed 's#@almash/kit/src/seo/counts.ts#../../kitcopy/src/seo/counts.ts#' scripts/seo/page-counts.mjs > scripts/seo/page-counts.run.mjs; node --experimental-strip-types --no-warnings scripts/seo/page-counts.run.mjs" ;;
     ajar:taxonomy-licence)
       # read only: prints the first lines of Google's taxonomy file and every licence line on its help page, so a person decides
       job_run_node "$s" "$dir" "apt-get update -qq >/dev/null && apt-get install -y -qq curl ca-certificates >/dev/null
