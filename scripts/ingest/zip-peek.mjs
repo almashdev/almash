@@ -11,6 +11,6 @@ for (const id of process.argv.slice(2)) {
     const size = await download(`https://www150.statcan.gc.ca/n1/tbl/csv/${id}-eng.zip`, f);
     console.log(`=== ${id}: ${size} bytes`);
     console.log(execSync(`unzip -l ${f}`).toString());
-    console.log(execSync(`unzip -p ${f} ${id}.csv | head -n 6 | cut -c1-600`).toString());
+    console.log(execSync(`unzip -p ${f} ${id}.csv | head -n 14 | cut -c1-1500`).toString());
   } catch (e) { console.log(`=== ${id} ERR ${e.message}`); }
 }
