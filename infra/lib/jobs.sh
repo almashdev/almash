@@ -66,6 +66,9 @@ cmd_job() {
     cleanguys:notes-check|zillions:notes-check|ajar:notes-check|boook:notes-check)
       # read only: the notes table, its post count, and the last run of every tick job (is the tick called every minute?)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node notes-check.mjs" ;;
+    cleanguys:outbox-check|zillions:outbox-check|ajar:outbox-check|boook:outbox-check)
+      # read only: outbox rows by status and age, before the tick is switched on
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node outbox-check.mjs" ;;
     *) die "no job '$name' for $s (allowlist: infra/lib/jobs.sh)" ;;
   esac
 }
