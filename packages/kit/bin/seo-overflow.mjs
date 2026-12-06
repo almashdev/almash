@@ -90,7 +90,7 @@ async function measure(page) {
         if (bad.length > 8) break;
         if (!own(e)) continue;
         const cs = getComputedStyle(e);
-        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.textOverflow === 'ellipsis' || e.getBoundingClientRect().width <= 2) continue;
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.textOverflow === 'ellipsis' || e.getBoundingClientRect().width <= 2 || e.closest('[aria-hidden="true"]')) continue; // a decorative ticker (aria-hidden) is meant to run past its box
         if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && e.scrollWidth > e.clientWidth + 1) { bad.push(`text cut off: ${name(e)} ${e.scrollWidth}px in ${e.clientWidth}px "${text(e)}"`); continue; }
         const c = clipper(e); if (!c || seen.has(c)) continue;
         if (getComputedStyle(c).textOverflow === 'ellipsis') continue;
