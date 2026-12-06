@@ -3,7 +3,9 @@
 # packages/kit/package.json) whose commit holds only the kit: its tracked files plus dist/. Brands install it with
 #   "@almash/kit": "git+https://github.com/almashdev/almash.git#kit-vX.Y.Z"
 # The tag is a commit of its own (no parent), so main never carries dist/ and a brand downloads only the kit.
-# A published tag is never moved: a fix is a new version. Run from a clean main (or the PR branch about to merge):
+# A published tag is never moved: a fix is a new version. The kit-release workflow runs this on every push to main that
+# changes the kit (session git proxies refuse tag pushes). By hand: from main after the kit PR merged (HEAD must be on
+# origin/main):
 #   scripts/kit-release.sh            build, check and push the tag
 #   scripts/kit-release.sh --dry-run  build and check only (the main check is skipped)
 set -euo pipefail
