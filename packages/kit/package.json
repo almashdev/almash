@@ -169,6 +169,19 @@
       "types": "./src/client-error/index.ts",
       "default": "./dist/client-error/index.js"
     },
+    "./blog": {
+      "types": "./src/blog/index.ts",
+      "default": "./dist/blog/index.js"
+    },
+    "./blog/pages": {
+      "types": "./src/blog/Pages.tsx",
+      "default": "./dist/blog/Pages.js"
+    },
+    "./blog/seed-fs": {
+      "types": "./src/blog/seed-fs.ts",
+      "default": "./dist/blog/seed-fs.js"
+    },
+    "./blog/blog.css": "./src/blog/blog.css",
     "./guides": {
       "types": "./src/guides/index.ts",
       "default": "./dist/guides/index.js"
