@@ -101,6 +101,10 @@ test('provider seam: on only with client id and key; production default is Airwa
   assert.equal(cardProvider({ ALMASH_ENV: 'production' }), 'off');
   const off = cardSetupFromEnv({ ALMASH_ENV: 'production' });
   assert.match(off.reason!, /AIRWALLEX_CLIENT_ID/);
-  const on = cardSetupFromEnv({ ALMASH_ENV: 'production', AIRWALLEX_CLIENT_ID: 'a', AIRWALLEX_API_KEY: 'b', AIRWALLEX_WEBHOOK_SECRET: 's' }, undefined, undefined, (c) => airwallexAdapter(airwallexApi(c), opts));
-  assert.equal(on.provider, 'airwallex'); assert.equal(on.mode, 'live'); assert.equal(on.webhookSecret, 's');
+  const on = cardSetupFromEnv({ ALMASH_ENV: 'production', AIRWALLEX_CLIENT_ID: 'a', AIRWALLEX_API_KEY: 'b', AIRWALLEX_WEBHOOK_SECRET: 's' }, (c) => airwallexAdapter(airwallexApi(c), opts));
+  assert.equal(on.provider, 'airwallex'); assert.equal(on.mode, 'live'); assert.equal(on.webhookSecret, 's');  // Helcim and Stripe are no longer payment options: asking for them turns cards off with a reason
+  for (const asked of ['helcim', 'stripe']) {
+    assert.equal(cardProvider({ PAYMENTS_PROVIDER: asked, AIRWALLEX_CLIENT_ID: 'a', AIRWALLEX_API_KEY: 'b' }), 'off');
+    assert.match(cardSetupFromEnv({ PAYMENTS_PROVIDER: asked }).reason!, /no longer a payment option/);
+  }
 });

@@ -4,7 +4,7 @@ import { holdWindowDays } from './provider.ts';
 import { dropInToken, type CaptureMode } from './airwallex-token.ts';
 export { dropInToken, readDropInToken, type CaptureMode, type DropInToken } from './airwallex-token.ts';
 
-// REQ-064: the Airwallex adapter for every Almash business, behind the same PaymentsAdapter as Helcim and Stripe, so
+// REQ-064: the Airwallex adapter for every Almash business, behind the same PaymentsAdapter as Stripe, so
 // every money flow (pay pages, pay links, deposits, saved-card charges, refunds) runs on Airwallex with no change to the
 // callers. Ported from the CarmaCars adapter (REQ-741). One joint Almash Airwallex account serves every brand; each
 // brand passes its own `descriptor` (the name on the card statement) and `brand` (the name in refund reasons).
