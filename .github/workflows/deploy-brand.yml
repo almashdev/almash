@@ -15,7 +15,7 @@ name: deploy-brand
 # whose key may only run the server's gate for its own slug. The server then: loads the image, takes a dump of this
 # business's database, checks for drift, applies its migrations, starts the new container beside the old one, switches
 # when it is healthy, installs the Caddy site file, verifies /api/health (version and schema) and rolls back by itself
-# when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside; a failure rolls back.
+# when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside; a failure rolls back. Then the `overflow` job checks the live pages for text off the screen; it never rolls back, it opens an issue.
 #
 # From the caller repository's environment `production` (set by server-provision): secrets DEPLOY_HOST,
 # DEPLOY_KNOWN_HOSTS (the pinned host key: no trust on first use) and PUBLIC_HOST; secret DEPLOY_SSH_KEY; optional
@@ -51,6 +51,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   deploy:
@@ -150,3 +151,39 @@ jobs:
       - name: Clean up
         if: always()
         run: rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/image.tar.zst" "$RUNNER_TEMP/bundle"
+  # No SEO page runs off the side of the screen (REQ-081, the owner, Dec 6). Runs on the live site after a deploy. It never
+  # rolls the release back: a failure opens an issue in the app's repository (labelled seo-overflow) and fails this job.
+  overflow:
+    needs: deploy
+    if: inputs.action == 'deploy'
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    environment: production
+    timeout-minutes: 20
+    env:
+      PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Wait until the public name serves this release
+        id: live
+        run: |
+          for _ in $(seq 1 12); do
+            if curl -sS --max-time 15 -D - -o /dev/null "https://$PUBLIC_HOST/api/health" 2>/dev/null | grep -qi '^x-almash-schema'; then echo "on=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 10
+          done
+          echo "::notice::https://$PUBLIC_HOST is not on this server yet (DNS switch), overflow check skipped"
+      - name: Install the kit and a browser
+        if: steps.live.outputs.on == '1'
+        run: npm ci --no-audit --no-fund --ignore-scripts && npx playwright install --with-deps chromium
+      - name: SEO overflow check on the live site
+        id: ov
+        if: steps.live.outputs.on == '1'
+        run: BASE_URL="https://$PUBLIC_HOST" node node_modules/@almash/kit/bin/seo-overflow.mjs --scope ".vz-faq" --max-files 6 --max-pages 60 2>&1 | tee "$RUNNER_TEMP/overflow.txt"; exit "${PIPESTATUS[0]}"
+      - name: Open an issue when pages overflow
+        if: failure() && steps.ov.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo; echo '```'; head -c 5000 "$RUNNER_TEMP/overflow.txt"; echo; echo '```'; } > "$RUNNER_TEMP/issue.md"
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="SEO pages overflow the screen on the live site ($PUBLIC_HOST)" -F body=@"$RUNNER_TEMP/issue.md" > /dev/null
