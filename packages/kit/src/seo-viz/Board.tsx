@@ -21,10 +21,10 @@ export function VizBoard({ sections, glanceTitle = 'At a glance', idPrefix = 'vz
   return (
     <div className="vz" data-testid="viz-board">
       {showGlance && (
-        <section className="vz-glance" aria-labelledby={`${idPrefix}-glance`}>
+        <aside className="vz-glance" aria-labelledby={`${idPrefix}-glance`}>
           <h2 id={`${idPrefix}-glance`}>{glanceTitle}</h2>
           <div className="vz-glance__grid">{score && <VizGauge {...score} />}<VizStats items={glance} glance /></div>
-        </section>
+        </aside>
       )}
       <div className="vz-board">{sections.map((s) => <VizCard key={s.id} s={s} id={`${idPrefix}-${s.id}`} shown={shown} />)}</div>
     </div>
