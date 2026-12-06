@@ -19,5 +19,14 @@ test('css: every rule sits behind full motion and the pause control; hover and p
   const fine = css.slice(css.indexOf('(hover: hover)'), css.indexOf('@media (prefers-reduced-motion: no-preference) {'));
   assert.match(fine, /::before/); assert.match(fine, /--mag-x/); assert.match(fine, /background-size/);
   assert.ok(!/ \.btn--primary[^{]*:active/.test(fine), 'the press is not a fine-pointer rule');
-  assert.ok(!/[–—]/.test(css), 'no long dashes');
+  assert.ok(!/[\u2013\u2014]/.test(css), 'no long dashes');
+});
+
+test('css: the switch is plain under reduced motion and uses tokens, not hex', () => {
+  const css = readFileSync(new URL('./button-motion.css', import.meta.url), 'utf8');
+  const sw = css.slice(css.indexOf('the toggle reel'));
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(sw));
+  const motion = sw.slice(sw.indexOf('@media (prefers-reduced-motion: no-preference)'));
+  assert.ok(!/transition/.test(sw.slice(0, sw.indexOf('@media (prefers-reduced-motion: no-preference)'))), 'transitions only inside full motion');
+  for (const l of motion.split('\n').filter((x) => /^\s*html:/.test(x))) assert.match(l, /html:not\(\[data-motion="reduced"\]\)/);
 });
