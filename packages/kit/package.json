@@ -147,6 +147,7 @@
       "default": "./dist/seo-viz/index.js"
     },
     "./seo-viz/viz.css": "./src/seo-viz/viz.css",
+    "./seo-viz/viz-standalone.css": "./src/seo-viz/viz-standalone.css",
     "./client-error": {
       "types": "./src/client-error/index.ts",
       "default": "./dist/client-error/index.js"
