@@ -36,8 +36,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SERVER_HOST: ${{ vars.SERVER_HOST }}
-  SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+  SERVER_HOST: ${{ secrets.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
 
 jobs:
   provision:

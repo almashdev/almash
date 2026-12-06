@@ -39,7 +39,7 @@ cmd_push() {
   [ -n "$kh" ] || die "push: no pinned host key for $ip (run the pin step first)"
   if [ -z "${ALMASH_ADMIN_TOKEN:-}" ]; then
     { echo "### GitHub settings to add by hand (no ALMASH_ADMIN_TOKEN)"; echo
-      echo "In each repository: Settings > Environments > \`production\` > variables \`DEPLOY_HOST\` = \`$ip\`, \`DEPLOY_KNOWN_HOSTS\` = \`$kh\`"
+      echo "In each repository: Settings > Environments > \`production\` > variables \`DEPLOY_HOST\` = the SERVER_HOST secret's value, \`DEPLOY_KNOWN_HOSTS\` = the SERVER_KNOWN_HOSTS secret's value"
       echo "(businesses also \`PUBLIC_HOST\` = their domain). Deploy key secrets cannot be made without the token."; echo; } | summary
     return 0
   fi

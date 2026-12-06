@@ -785,7 +785,7 @@ How to use this file:
 
 ### REQ-077 No paid GitHub Actions minutes; every Almash repo safe to be public
 - Status: in progress
-- Proof: this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS variables
+- Proof: this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS secrets
 - Test: GAP (gitleaks and a name grep over every branch, run by hand Dec 6)
 - Asked: Dec 6 03:20 to 03:28
 - Owner: the account had used 1,807 of 2,000 included Actions minutes ("This is a problem"); then "Let's make everything public for now, I might need to switch to blacksmith at some point though"; then "Do this for all builds obviously"

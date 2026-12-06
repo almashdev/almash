@@ -39,8 +39,10 @@ cmd_pin() {
     say "host key replaced (reset_host_key)"
   fi
   printf '%s\n' "$line" > "$SERVER_DIR/known_hosts"
-  { echo "# The Almash server's IPv4 address on its own line (written from the SERVER_HOST variable at the start of each job; never committed)."; echo "$ip"; } > "$SERVER_DIR/host"
-  { echo "### Server"; echo; echo "- Address: \`$ip\`"; echo "- Host key: \`$line\`"; echo "- Set the repository variables \`SERVER_HOST\` = \`$ip\` and \`SERVER_KNOWN_HOSTS\` = the host key line (Settings > Secrets and variables > Actions > Variables); they are not committed."; echo; } | summary
+  { echo "# The Almash server's IPv4 address on its own line (written from the SERVER_HOST secret at the start of each job; never committed)."; echo "$ip"; } > "$SERVER_DIR/host"
+  if [ -z "${SERVER_HOST:-}" ]; then # first run only: the secrets are not set yet. Once set, nothing prints the address (public logs).
+    { echo "### Server"; echo; echo "- Address: \`$ip\`"; echo "- Host key: \`$line\`"; echo "- Set the repository secrets \`SERVER_HOST\` = the address and \`SERVER_KNOWN_HOSTS\` = the host key line (Settings > Secrets and variables > Actions > Secrets)."; echo; } | summary
+  fi
   # shellcheck disable=SC2016 # expanded on the server
   srv 'echo "$(hostname): $(. /etc/os-release; echo "$PRETTY_NAME"), $(nproc) threads, $(free -g | awk "/Mem:/ {print \$2}") GB RAM, $(lsblk -dno SIZE,MODEL | tr "\n" ";")"' |
     sed 's/^/::notice title=server::/'
