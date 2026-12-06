@@ -218,6 +218,14 @@ cmd_db_drift() {
     done | scratch_psql "$db" > /dev/null
   fi
   mig_prep_sql /dev/null 1 | scratch_psql "$db" > /dev/null
+  # the scratch database has no Auth service: stand-ins for the helpers its policies call (the auth schema is not compared)
+  cat <<'SQL' | scratch_psql "$db" > /dev/null
+create schema if not exists auth;
+create or replace function auth.jwt() returns jsonb language sql stable as $f$ select '{}'::jsonb $f$;
+create or replace function auth.uid() returns uuid language sql stable as $f$ select null::uuid $f$;
+create or replace function auth.role() returns text language sql stable as $f$ select 'anon'::text $f$;
+create or replace function auth.email() returns text language sql stable as $f$ select null::text $f$;
+SQL
   mig_grant_auth_sql "$code" | scratch_psql "$db" > /dev/null
   while IFS='|' read -r num name sha; do
     [ -n "$num" ] || continue
