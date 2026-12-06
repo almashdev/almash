@@ -72,7 +72,7 @@ function Table({ t, label }: { t: VizTable; label: string }) {
   return (
     <div className="vz-table" tabIndex={0} role="region" aria-label={label}>
       <table><thead><tr>{t.head.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
-        <tbody>{t.rows.map((r, n) => <tr key={n}>{r.map((x, k) => (k === 0 ? <th key={k} scope="row">{x}</th> : <td key={k}>{x}</td>))}</tr>)}</tbody></table>
+        <tbody>{t.rows.map((r, n) => <tr key={n}>{r.map((x, k) => (k === 0 ? <th key={k} scope="row">{x}</th> : <td key={k} data-label={t.head[k] ?? ''}>{x}</td>))}</tr>)}</tbody></table>
     </div>
   );
 }

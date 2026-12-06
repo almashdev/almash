@@ -825,12 +825,12 @@ How to use this file:
 
 ### REQ-081 SEO pages are organized visual data layouts, on every brand (CarmaCars REQ-815)
 - Status: in progress
-- Proof: packages/kit/src/seo-viz (VizBoard, VizCard, VizFaq, stat tiles, score dial, columns and bars, swatches, dated rows, spec tiles, chips; viz.css with the brand's accent), kit 0.9.0; per brand: its SEO page renderer switched to the board
-- Test: GAP (layout only; REQ-079 keeps layout out of the tests: checked by screenshots at 375 and 1440 per brand)
-- Asked: Dec 6 05:58
-- Owner: "Currently, the SEO pages for Karma Cars look like just a bunch of FAQs. When I asked you to make it into a very organized and aesthetic icons and info and graphs and infographics with all of the data and the data points. But right now it just looks like AI slop. You can clean it up and make it more aesthetic. And do that across all the businesses, not just Karma Cars."
+- Proof: packages/kit/src/seo-viz (VizBoard, VizCard, VizFaq, stat tiles, score dial, columns and bars, swatches, dated rows, spec tiles, chips; viz.css with the brand's accent), kit 0.9.0; per brand: its SEO page renderer switched to the board; no text off the screen (0.14.0): viz.css wraps long words and stacks phone tables, bin/seo-overflow.mjs
+- Test: packages/kit/bin/seo-overflow.mjs (almash-seo-overflow: every SEO page shape at 375 and 1440, with a long word added, no sideways table on a phone), run by each brand in CI and after deploy. The board look: screenshots (REQ-079).
+- Asked: Dec 6 05:58; overflow rule Dec 6 08:02
+- Owner: "Currently, the SEO pages for Karma Cars look like just a bunch of FAQs. When I asked you to make it into a very organized and aesthetic icons and info and graphs and infographics with all of the data and the data points. But right now it just looks like AI slop. You can clean it up and make it more aesthetic. And do that across all the businesses, not just Karma Cars." Dec 6 08:02: "Make sure you're using reusable components, because in sections like the SEO page for Chevrolet rental near me, the text floods off the side of the screen, which should never happen. That's a layout issue. That is awful, and I don't want to ever see that again, and I want to ever repeat that to you again."
 - Rule: every brand's programmatic SEO pages lead with their data as pictures: key figures in an "At a glance" band, then one card per topic with its icon, stat tiles, charts, swatches or dated rows, then its text; the questions compact at the foot. All text, structured data, internal links and headings stay. One implementation in the kit (`@almash/kit/seo-viz`); a brand only maps its page data to sections and sets `--vz-accent`.
-- Done when: every brand's SEO page families render the kit board at 375 and 1440 with no sideways scroll, and no brand keeps its own copy of the blocks.
+- Done when: every brand's SEO page families render the kit board at 375 and 1440 with no sideways scroll, and no brand keeps its own copy of the blocks. Every brand runs almash-seo-overflow in CI and after each deploy with 0 problems.
 
 ### REQ-082 Every marketplace brand's SEO attracts both sides; supply pages stay discreet (except Boook and Ajar)
 - Status: in progress
