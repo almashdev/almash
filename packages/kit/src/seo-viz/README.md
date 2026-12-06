@@ -21,3 +21,7 @@ and infographics with all of the data and the data points"; the pages had read a
 - Never invent a figure for a tile: every value comes from the same data the paragraphs use.
 - Headings stay h2 under the page's h1. Do not wrap the board in another heading level.
 - Checked by screenshots at 375 and 1440 (no sideways scroll); layout has no unit test (REQ-079).
+
+## No text off the screen (0.14.0)
+
+Run `npx almash-seo-overflow --scope ".your-seo-body"` in CI after the e2e job starts the built site (BASE_URL), and after each deploy with BASE_URL set to the live site. It must print 0 problems. Tables passed to the board get their column labels automatically; a brand table outside the board that has 3 or more columns adds `data-label` to each cell and uses the same phone stacking.
