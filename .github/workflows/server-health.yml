@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SERVER_HOST: ${{ vars.SERVER_HOST }}
-  SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+  SERVER_HOST: ${{ secrets.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
 
 jobs:
   health:
@@ -39,7 +39,7 @@ jobs:
       - name: Is there a server yet?
         id: gate
         run: |
-          if [[ "$SERVER_HOST" =~ ^[0-9] ]]; then echo "on=true" >> "$GITHUB_OUTPUT"; else echo "on=false" >> "$GITHUB_OUTPUT"; echo "no server yet (the SERVER_HOST variable is empty)"; fi
+          if [[ "$SERVER_HOST" =~ ^[0-9] ]]; then echo "on=true" >> "$GITHUB_OUTPUT"; else echo "on=false" >> "$GITHUB_OUTPUT"; echo "no server yet (the SERVER_HOST secret is empty)"; fi
       - name: Check
         id: check
         if: steps.gate.outputs.on == 'true'

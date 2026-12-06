@@ -10,7 +10,7 @@ set -euo pipefail
 SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SERVER_DIR/../.." && pwd)"
 REGISTRY="$REPO_ROOT/infra/businesses.conf"
-# The address and pinned host key live in the repository variables SERVER_HOST and SERVER_KNOWN_HOSTS, never in git
+# The address and pinned host key live in the repository secrets SERVER_HOST and SERVER_KNOWN_HOSTS (secrets, so public logs mask them), never in git
 # (a public repository must not show the origin address). Written to the two files at the start of each job.
 if [ -n "${SERVER_HOST:-}" ]; then printf '%s\n' "$SERVER_HOST" > "$SERVER_DIR/host"; fi
 if [ -n "${SERVER_KNOWN_HOSTS:-}" ]; then printf '%s\n' "$SERVER_KNOWN_HOSTS" > "$SERVER_DIR/known_hosts"; fi
