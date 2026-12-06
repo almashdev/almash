@@ -9,11 +9,11 @@ on:
       slug:
         description: The business
         type: choice
-        options: [ajar]
+        options: [ajar, boook]
       job:
         description: The job (must be listed in infra/server/jobs.conf)
         type: choice
-        options: [world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify]
+        options: [world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls]
 
 permissions:
   contents: read
