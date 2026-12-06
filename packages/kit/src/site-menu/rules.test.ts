@@ -5,6 +5,9 @@ import { validateMenu } from './rules.ts';
 test('a short menu with a group passes', () => {
   assert.deepEqual(validateMenu([{ label: 'Rent', href: '/rent', children: [{ label: 'Cars', href: '/cars' }, { label: 'Boats', href: '/boats' }] }, { label: 'FAQ', href: '/faq' }]), []);
 });
+test('a group page may repeat as its first child', () => {
+  assert.deepEqual(validateMenu([{ label: 'Learn', href: '/guide', allLabel: 'Overview', children: [{ label: 'Guide', href: '/guide' }, { label: 'Blog', href: '/blog' }] }]), []);
+});
 test('too many items, duplicates, one-child groups, outside links and forbidden pages fail', () => {
   const many = Array.from({ length: 8 }, (_, i) => ({ label: `L${i}`, href: `/p${i}` }));
   assert.match(validateMenu(many).join(), /8 top-level/);
