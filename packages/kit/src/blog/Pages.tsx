@@ -17,7 +17,7 @@ export function postMeta(seo: SiteSeo, cfg: BlogConfig, p: Post) {
 
 export function BlogIndex({ cfg, posts }: { cfg: BlogConfig; posts: readonly Post[] }): ReactNode {
   return (
-    <main className="bl bl--index"><div className="bl__wrap">
+    <div className="bl bl--index"><div className="bl__wrap">
       <h1 className="bl__h1">Notes from {cfg.brandName}</h1>
       <ul className="bl__list">
         {posts.map((p) => (
@@ -28,7 +28,7 @@ export function BlogIndex({ cfg, posts }: { cfg: BlogConfig; posts: readonly Pos
           </li>
         ))}
       </ul>
-    </div></main>
+    </div></div>
   );
 }
 
@@ -40,11 +40,11 @@ export function BlogPostView({ seo, cfg, post }: { seo: SiteSeo; cfg: BlogConfig
     { ...article(seo, { headline: post.title, path, description: post.description, published: post.publishedAt ?? post.updatedAt, modified: post.updatedAt, author: bylineOf(cfg, post) }), author: { '@type': 'Organization', name: bylineOf(cfg, post) } }
   ]);
   return (
-    <main className="bl bl--post"><div className="bl__wrap">
+    <div className="bl bl--post"><div className="bl__wrap">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />
       <h1 className="bl__h1">{post.title}</h1>
       <p className="bl__meta">{bylineOf(cfg, post)} · <time dateTime={post.publishedAt ?? ''}>{post.publishedAt ? day(post.publishedAt) : ''}</time></p>
       <article className="bl__body" dangerouslySetInnerHTML={{ __html: html }} />
-    </div></main>
+    </div></div>
   );
 }
