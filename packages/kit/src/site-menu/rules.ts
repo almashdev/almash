@@ -1,4 +1,4 @@
-import type { MenuItem } from './types';
+import type { MenuItem } from './types.ts';
 
 export type MenuRules = {
   /** Most top-level items (default 7: past that people stop reading the bar). */

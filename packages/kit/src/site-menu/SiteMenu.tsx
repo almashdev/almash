@@ -1,7 +1,7 @@
 'use client';
 import { usePathname } from 'next/navigation';
-import Link from '../ui/Link';
-import type { MenuItem } from './types';
+import Link from '../ui/Link.tsx';
+import type { MenuItem } from './types.ts';
 
 // A link with a filter or anchor in it (?type=hat, /#quote) is never the page you are on: only the path-only links mark current.
 const here = (href: string, path: string | null) => !/[?#]/.test(href) && !!path && href === path;
