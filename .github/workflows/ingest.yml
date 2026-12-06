@@ -1,0 +1,51 @@
+name: ingest
+
+# Place-data ingestion (REQ-081/082): runs one scripts/ingest/<dataset>.mjs on a GitHub runner (which can reach StatCan, ECCC, OSM;
+# the dev sandbox cannot), then pushes the dataset file on the branch ingest/<dataset> for a pull request. No secrets are used.
+on:
+  workflow_dispatch:
+    inputs:
+      dataset:
+        description: The script in scripts/ingest (without .mjs)
+        type: string
+        required: true
+      args:
+        description: Arguments for the script (space separated)
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ingest-${{ inputs.dataset }}
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the script
+        env:
+          DATASET: ${{ inputs.dataset }}
+          ARGS: ${{ inputs.args }}
+        run: |
+          [[ "$DATASET" =~ ^[a-z0-9-]+$ ]] || { echo "::error::bad dataset name"; exit 1; }
+          [ -f "scripts/ingest/$DATASET.mjs" ] || { echo "::error::no scripts/ingest/$DATASET.mjs"; exit 1; }
+          # shellcheck disable=SC2086
+          node --experimental-strip-types --no-warnings "scripts/ingest/$DATASET.mjs" $ARGS
+      - name: Push the dataset file on a branch
+        env:
+          DATASET: ${{ inputs.dataset }}
+        run: |
+          if [ -z "$(git status --porcelain packages/kit/data/place-data 2>/dev/null)" ]; then echo "no dataset file changed"; exit 0; fi
+          git config user.name "almash-ingest"; git config user.email "ingest@users.noreply.github.com"
+          git checkout -b "ingest/$DATASET"
+          git add packages/kit/data/place-data
+          git commit -q -m "Data: $DATASET place data [skip ci]"
+          git push -f origin "ingest/$DATASET"
