@@ -44,7 +44,7 @@ cmd_job() {
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/set-partner-urls.mjs" ;;
     ajar:wikidata-types)
       # the root classes in data/seo/wikidata-roots.tsv are resolved on Wikidata; the log lists CONFIRMED and NOT FOUND per class and the type count per class
-      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp wikidata-types --roots data/seo/wikidata-roots.tsv" ;;
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp wikidata-types --roots data/seo/wikidata-roots.tsv --min-sitelinks 1" ;;
     ajar:rank)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp rank" ;;
     ajar:page-counts)
