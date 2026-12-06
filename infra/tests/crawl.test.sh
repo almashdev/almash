@@ -32,6 +32,7 @@ G='Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
   line 10 203.0.113.7 "$G" 200 0.05 /a
   line 10 203.0.113.7 "$G" 200 0.15 /b
   line 10 203.0.113.7 "$G" 502 0.01 '/rentals/x?y=1'
+  # shellcheck disable=SC2016 # the literal $q is the point of this line
   line 10 203.0.113.7 "$G" 500 6.2 '/p$q;\"z'
   line 11 203.0.113.7 "$G" 503 0.01 /rentals/x
   line 10 203.0.113.9 "$G" 500 0.01 /fake
