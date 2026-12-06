@@ -11,16 +11,17 @@ const OK = new Set(['A', 'B', 'C', 'D']);
 async function element(name) {
   const out = []; const lim = 10000;
   for (let offset = 0; ; offset += lim) {
-    const j = await getJson(`${BASE}?E_NORMAL_ELEMENT_NAME=${encodeURIComponent(name)}&limit=${lim}&offset=${offset}&f=json&properties=STN_ID,STATION_NAME,MONTH,VALUE,NORMAL_CODE`);
+    const j = await getJson(`${BASE}?E_NORMAL_ELEMENT_NAME=${encodeURIComponent(name)}&limit=${lim}&offset=${offset}&f=json&properties=STN_ID,STATION_NAME,MONTH,VALUE,NORMAL_CODE,PERIOD,PERIOD_BEGIN,PERIOD_END`);
     out.push(...j.features); console.log(`${name}: ${out.length} of ${j.numberMatched}`);
     if (j.features.length < lim) break;
   }
   return out;
 }
+const seen = {};
 function byStation(features, month) {
   const m = new Map();
   for (const f of features) {
-    const p = f.properties; if (!OK.has(p.NORMAL_CODE) || typeof p.VALUE !== 'number') continue;
+    const p = f.properties; seen[`${p.PERIOD} ${p.PERIOD_BEGIN}-${p.PERIOD_END}`] = (seen[`${p.PERIOD} ${p.PERIOD_BEGIN}-${p.PERIOD_END}`] ?? 0) + 1; if (p.PERIOD !== 'NORM' || !OK.has(p.NORMAL_CODE) || typeof p.VALUE !== 'number') continue;
     if (month !== undefined && p.MONTH !== month) continue;
     let s = m.get(p.STN_ID); if (!s) { s = { id: p.STN_ID, name: p.STATION_NAME, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], v: {} }; m.set(p.STN_ID, s); }
     s.v[p.MONTH] = p.VALUE;
@@ -30,6 +31,7 @@ function byStation(features, month) {
 const temp = byStation(await element('Mean daily temperature deg C')).filter((s) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].every((k) => typeof s.v[k] === 'number'));
 const rain = byStation(await element('Precipitation mm'), 13).filter((s) => typeof s.v[13] === 'number');
 const snow = byStation(await element('Snowfall cm'), 13).filter((s) => typeof s.v[13] === 'number');
+console.log('periods seen', JSON.stringify(seen));
 console.log(`stations with 12 months of temperature ${temp.length}, annual precipitation ${rain.length}, annual snowfall ${snow.length}`);
 
 const rad = Math.PI / 180;
@@ -41,7 +43,7 @@ const rows = {};
 for (const l of gunzipSync(readFileSync(WORLD)).toString('utf8').split('\n')) {
   const f = l.split('\t'); if (f[1] !== 'CA') continue;
   const c = { lat: Number(f[5]), lng: Number(f[6]) }; if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) continue;
-  const t = nearest(temp, c); if (!t) continue;
+  const t = nearest(temp, c); if (!t || !(t.v[7] > t.v[1])) continue;
   const row = { tempC: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((k) => Math.round(t.v[k] * 10) / 10), station: t.name };
   const r = nearest(rain, c); if (r) row.precipMm = Math.round(r.v[13]);
   const s = nearest(snow, c); if (s) row.snowCm = Math.round(s.v[13]);
