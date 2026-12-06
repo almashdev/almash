@@ -924,6 +924,18 @@
     "test": "each brand's ci.yml parses; the next pull request run of each brand is the first live run. AI review and fix: GAP (waits for the CarmaCars jobs to prove out, the CLAUDE_CODE_OAUTH_TOKEN secret, and Actions minutes)"
   },
   {
+    "id": "REQ-080",
+    "title": "TokenRocket and PiggyBank have the most SEO pages after Ajar (coins, reasons, features, places)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 6 05:51",
+    "owner_quote": null,
+    "rule": "every cryptocurrency of one shared open list, times every reason to want the service, times every feature or fact about the brand, times every place worldwide. Each page has real, distinct text and follows the writing rules; the quality gate decides what is in a sitemap and what is noindex. Both brands stay crypto-only (no Airwallex cards).",
+    "done_when": "both brands serve the grid, report measured page counts, and each total is above Zillions and BuyBack.",
+    "proof": "kit module packages/kit/src/crypto-coins (the shared coin list); the grids in each brand repo (REQ-071 family)",
+    "test": "kit crypto-coins unit test; each brand's grid unit test and measured page counts"
+  },
+  {
     "id": "REQ-081",
     "title": "SEO pages are organized visual data layouts, on every brand (CarmaCars REQ-815)",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",

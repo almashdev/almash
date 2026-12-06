@@ -91,6 +91,10 @@
       "types": "./src/world-places/index.ts",
       "default": "./dist/world-places/index.js"
     },
+    "./crypto-coins": {
+      "types": "./src/crypto-coins/index.ts",
+      "default": "./dist/crypto-coins/index.js"
+    },
     "./live": {
       "types": "./src/live/index.ts",
       "default": "./dist/live/index.js"

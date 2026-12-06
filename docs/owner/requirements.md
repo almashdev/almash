@@ -813,6 +813,16 @@ How to use this file:
 - Rule: the same as CarmaCars REQ-789: only tests that guard money, security and privacy, migrations and data, sign-in and roles, owner rules and the critical flows gate a deploy; one CI run per change (the pull request), not two; Lighthouse, page-width and crawl checks are reports, not gates.
 - Done when: every brand's CI runs once per pull request with only mandatory tests, and the AI review and fix jobs (reused from one workflow in this repo) run on every brand.
 
+### REQ-080 TokenRocket and PiggyBank have the most SEO pages after Ajar (coins, reasons, features, places)
+- Status: in progress
+- Proof: kit module packages/kit/src/crypto-coins (the shared coin list); the grids in each brand repo (REQ-071 family)
+- Test: kit crypto-coins unit test; each brand's grid unit test and measured page counts
+- Asked: Dec 6 05:51
+- Owner (Dec 6 05:51, TokenRocket thread): "Token Rocket and Piggy Bank should have a lot of pages because they work literally anywhere. And there's a lot of different types of cryptocurrency, so it can get indexed. Like another multiplier could be all of the different types of cryptocurrency. And then another multiplier could be all the reasons why you might want, our service. So for Token Rocket, it's crypto marketing. And for Piggy Bank, it's non-KYC'd charge cards or debit cards or credit cards, whatever you want to call it. And then another multiplier is one of our features maybe, or information about us or something like that. I'm sure you can figure it out, but that has to have the most indexed pages out of all of them because those ones rely the most on just organic traffic."
+- Update (Dec 6 05:53, coordinator, after the owner asked for Ajar to be first): Ajar has the most pages; TokenRocket and PiggyBank are next, each above Zillions and BuyBack.
+- Rule: every cryptocurrency of one shared open list, times every reason to want the service, times every feature or fact about the brand, times every place worldwide. Each page has real, distinct text and follows the writing rules; the quality gate decides what is in a sitemap and what is noindex. Both brands stay crypto-only (no Airwallex cards).
+- Done when: both brands serve the grid, report measured page counts, and each total is above Zillions and BuyBack.
+
 ### REQ-081 SEO pages are organized visual data layouts, on every brand (CarmaCars REQ-815)
 - Status: in progress
 - Proof: packages/kit/src/seo-viz (VizBoard, VizCard, VizFaq, stat tiles, score dial, columns and bars, swatches, dated rows, spec tiles, chips; viz.css with the brand's accent), kit 0.9.0; per brand: its SEO page renderer switched to the board
