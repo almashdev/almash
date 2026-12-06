@@ -95,14 +95,14 @@ jobs:
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id; chmod 600 ~/.ssh/id
-          ssh-keyscan -H "${{ vars.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
       # the deploy user's key can only run `almash deploy|migrate|rollback {{SLUG}}` (forced command), nothing else
       - name: Deploy, rollback or switch
         run: |
           ACTION="${{ inputs.action || 'deploy' }}"
-          if [ "$ACTION" = rollback ]; then ssh -i ~/.ssh/id "deploy-{{SLUG}}@${{ vars.DEPLOY_HOST }}" almash rollback {{SLUG}}; exit 0; fi
+          if [ "$ACTION" = rollback ]; then ssh -i ~/.ssh/id "deploy-{{SLUG}}@${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}" almash rollback {{SLUG}}; exit 0; fi
           docker build -f infra/Dockerfile --target final -t almash-{{SLUG}}:${{ github.sha }} .
-          docker save almash-{{SLUG}}:${{ github.sha }} | zstd -T0 | ssh -i ~/.ssh/id "deploy-{{SLUG}}@${{ vars.DEPLOY_HOST }}" "almash deploy {{SLUG}} ${{ github.sha }}"
+          docker save almash-{{SLUG}}:${{ github.sha }} | zstd -T0 | ssh -i ~/.ssh/id "deploy-{{SLUG}}@${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}" "almash deploy {{SLUG}} ${{ github.sha }}"
       - name: Verify live
         run: |
           curl -fsS "https://${{ vars.PUBLIC_HOST }}/api/health" | tee health.json

@@ -39,7 +39,7 @@ cmd_push() {
   [ -n "$kh" ] || die "push: no pinned host key for $ip (run the pin step first)"
   if [ -z "${ALMASH_ADMIN_TOKEN:-}" ]; then
     { echo "### GitHub settings to add by hand (no ALMASH_ADMIN_TOKEN)"; echo
-      echo "In each repository: Settings > Environments > \`production\` > variables \`DEPLOY_HOST\` = the SERVER_HOST secret's value, \`DEPLOY_KNOWN_HOSTS\` = the SERVER_KNOWN_HOSTS secret's value"
+      echo "In each repository: Settings > Environments > \`production\` > secrets \`DEPLOY_HOST\` = the SERVER_HOST secret's value, \`DEPLOY_KNOWN_HOSTS\` = the SERVER_KNOWN_HOSTS secret's value"
       echo "(businesses also \`PUBLIC_HOST\` = their domain). Deploy key secrets cannot be made without the token."; echo; } | summary
     return 0
   fi
@@ -48,8 +48,8 @@ cmd_push() {
     if ! gh api "repos/$repo/environments/production" > /dev/null 2>&1; then
       gh api -X PUT "repos/$repo/environments/production" > /dev/null || { missing+=("$repo: environment"); continue; }
     fi
-    gh variable set DEPLOY_HOST --env production -R "$repo" --body "$ip" > /dev/null || missing+=("$repo: DEPLOY_HOST")
-    gh variable set DEPLOY_KNOWN_HOSTS --env production -R "$repo" --body "$kh" > /dev/null || missing+=("$repo: DEPLOY_KNOWN_HOSTS")
+    gh secret set DEPLOY_HOST --env production -R "$repo" --body "$ip" > /dev/null || missing+=("$repo: DEPLOY_HOST")
+    gh secret set DEPLOY_KNOWN_HOSTS --env production -R "$repo" --body "$kh" > /dev/null || missing+=("$repo: DEPLOY_KNOWN_HOSTS")
     domain=$(reg_field "$slug" 8)
     if [ "$(reg_field "$slug" 7)" = biz ] && [ "$slug" != almash ] && [ -n "$domain" ]; then
       gh variable set PUBLIC_HOST --env production -R "$repo" --body "$domain" > /dev/null || missing+=("$repo: PUBLIC_HOST")
