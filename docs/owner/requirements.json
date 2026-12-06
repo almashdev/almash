@@ -886,5 +886,17 @@
     "done_when": "every brand shows it on its own buttons in its own colours, checked at 375 and 1440 wide, and the live brands are deployed.",
     "proof": "kit src/ui/button-motion.css and button-motion.tsx (kit 0.4.10); per brand: its wiring PR",
     "test": "kit src/ui/button-motion.test.ts; each brand's design check and a 375 and 1440 screenshot pass"
+  },
+  {
+    "id": "REQ-077",
+    "title": "No paid GitHub Actions minutes; every Almash repo safe to be public",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 6 03:20 to 03:28",
+    "owner_quote": "the account had used 1,807 of 2,000 included Actions minutes (\"This is a problem\"); then \"Let's make everything public for now, I might need to switch to blacksmith at some point though\"; then \"Do this for all builds obviously\"",
+    "rule": "no Almash repo spends paid Actions minutes. Repos go public only after a full-history scan: no secrets, no owner name, no origin address, no account numbers. Waste is cut (superseded runs cancelled, no double CI on push and PR, no full CI per branch push). `runs-on` stays one value per workflow so a move to Blacksmith or a self-hosted runner is a one-line change.",
+    "done_when": "all 9 repos are public (owner clicks Change visibility), a month of runs stays under the free allowance, and `runs-on` is a single value in each workflow.",
+    "proof": "this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS variables",
+    "test": "GAP (gitleaks and a name grep over every branch, run by hand Dec 6)"
   }
 ]
