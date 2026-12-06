@@ -41,8 +41,8 @@ Optional variables: `ALERT_TO` (default `info@almash.ca`), `ALERT_FROM` (default
 
 | Repository | Environment `production` | Set by provision |
 |---|---|---|
-| almashdev/almash | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` (variables); `DEPLOY_INFRA_SSH_KEY`, `DEPLOY_SSH_KEY_HUB`, `DEPLOY_SSH_KEY_ALMASH` (secrets); repository variable `SERVER_HEALTH=on` | yes |
-| zillions, cleanguys, adrunners, tokenrocket.ca, ajar, boook.ca, buybackprogram.ca | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, `PUBLIC_HOST` (variables); `DEPLOY_SSH_KEY` (secret) | yes |
+| almashdev/almash | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` (secrets, or variables until the secrets exist); `DEPLOY_INFRA_SSH_KEY`, `DEPLOY_SSH_KEY_HUB`, `DEPLOY_SSH_KEY_ALMASH` (secrets); repository variable `SERVER_HEALTH=on` | yes |
+| zillions, cleanguys, adrunners, tokenrocket.ca, ajar, boook.ca, buybackprogram.ca | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, `PUBLIC_HOST` (secrets, or variables until the secrets exist); `DEPLOY_SSH_KEY` (secret) | yes |
 | each brand | `APP_SECRETS`: one `KEY='value'` line per third-party setting in that repository's `docs/almash-port/GO_LIVE.example.md`, such as Stripe, SES, Resend, Turnstile and the hub keys. The deploy merges them into the server's env file. Server-made keys are never replaced | no: per brand, as its accounts exist. A deploy works without it; those features stay on their fakes |
 
 Without `ALMASH_ADMIN_TOKEN`, the provision summary lists the variables to set by hand. The deploy keys then cannot be delivered.

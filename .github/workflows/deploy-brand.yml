@@ -17,7 +17,7 @@ name: deploy-brand
 # when it is healthy, installs the Caddy site file, verifies /api/health (version and schema) and rolls back by itself
 # when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside; a failure rolls back.
 #
-# From the caller repository's environment `production` (set by server-provision): variables DEPLOY_HOST,
+# From the caller repository's environment `production` (set by server-provision): secrets DEPLOY_HOST,
 # DEPLOY_KNOWN_HOSTS (the pinned host key: no trust on first use) and PUBLIC_HOST; secret DEPLOY_SSH_KEY; optional
 # secret APP_SECRETS (KEY='value' lines of third-party settings merged into the server's env/<slug>.env; the server's
 # own keys are never replaced).
@@ -64,8 +64,8 @@ jobs:
       SLUG: ${{ inputs.slug }}
       ACTION: ${{ inputs.action }}
       TARGET: ${{ inputs.target }}
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-      DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS || vars.DEPLOY_KNOWN_HOSTS }}
       PUBLIC_HOST: ${{ vars.PUBLIC_HOST }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
     steps:
