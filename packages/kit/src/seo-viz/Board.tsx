@@ -15,24 +15,29 @@ export function VizBoard({ sections, glanceTitle = 'At a glance', idPrefix = 'vz
     if (x.key && !seen.has(k) && glance.length < 8) { seen.add(k); glance.push({ ...x, icon: x.icon ?? s.icon }); }
   }
   const score = sections.find((s) => s.gauge)?.gauge;
+  const showGlance = glance.length >= 3 || (!!score && glance.length > 0);
+  // a tile the band already shows is not drawn again in its card
+  const shown = showGlance ? seen : new Set<string>();
   return (
     <div className="vz" data-testid="viz-board">
-      {(glance.length >= 3 || (score && glance.length > 0)) && (
+      {showGlance && (
         <section className="vz-glance" aria-labelledby={`${idPrefix}-glance`}>
           <h2 id={`${idPrefix}-glance`}>{glanceTitle}</h2>
           <div className="vz-glance__grid">{score && <VizGauge {...score} />}<VizStats items={glance} glance /></div>
         </section>
       )}
-      <div className="vz-board">{sections.map((s) => <VizCard key={s.id} s={s} id={`${idPrefix}-${s.id}`} />)}</div>
+      <div className="vz-board">{sections.map((s) => <VizCard key={s.id} s={s} id={`${idPrefix}-${s.id}`} shown={shown} />)}</div>
     </div>
   );
 }
 
 const isPairs = (t: VizTable | undefined) => !!t && t.head.length === 2 && t.rows.length <= 10 && t.rows.every((r) => (r[1] ?? '').length <= 70);
 
-export function VizCard({ s, id }: { s: VizSection; id: string }) {
+export function VizCard({ s: section, id, shown }: { s: VizSection; id: string; shown?: ReadonlySet<string> }) {
+  const rest0 = section.stats?.filter((x) => !(x.key && shown?.has(`${x.label}|${x.value}`)));
+  const s: VizSection = { ...section, stats: rest0?.length ? rest0 : undefined };
   const pairs = isPairs(s.table);
-  const covered = new Set((s.stats ?? []).map((x) => x.label.toLowerCase()));
+  const covered = new Set((section.stats ?? []).map((x) => x.label.toLowerCase()));
   const specRows = pairs ? s.table!.rows.filter((r) => !covered.has((r[0] ?? '').toLowerCase())) : [];
   const picture = !!(s.stats?.length || s.gauge || s.chart || s.swatches?.length || s.timeline?.length || specRows.length);
   const table = s.table && !pairs ? s.table : null;
