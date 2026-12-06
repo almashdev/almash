@@ -946,5 +946,17 @@
     "done_when": "every brand's SEO page families render the kit board at 375 and 1440 with no sideways scroll, and no brand keeps its own copy of the blocks.",
     "proof": "packages/kit/src/seo-viz (VizBoard, VizCard, VizFaq, stat tiles, score dial, columns and bars, swatches, dated rows, spec tiles, chips; viz.css with the brand's accent), kit 0.9.0; per brand: its SEO page renderer switched to the board",
     "test": "GAP (layout only; REQ-079 keeps layout out of the tests: checked by screenshots at 375 and 1440 per brand)"
+  },
+  {
+    "id": "REQ-082",
+    "title": "Every marketplace brand's SEO attracts both sides; supply pages stay discreet (except Boook and Ajar)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 6 06:53",
+    "owner_quote": "\"Just a reminder that Clean Guys also has to attract people that want free leads, right? And Book has to attract people that have boats and have properties and have vehicles that they want to rent out through us. Or they have entertainment, tourist-facing businesses. And Ajar has to attract people to post their stuff as well as to rent their stuff. Buyback has to attract people that want to buy phones as well as sell phones. And Zillions has to attract print shops as well as people that want merch. But you have to do all of these discreetly so that nobody's aware of one or the other. Except for Book and Ajar. Those are okay for people to know about one or the other existing.\"",
+    "rule": "CleanGuys also attracts cleaners who want leads; Boook also attracts owners of boats, properties and vehicles and entertainment and tourist businesses; Ajar also attracts people who post items; BuyBack also attracts phone buyers; Zillions also attracts print shops. For CleanGuys, BuyBack and Zillions the supply-side pages are separate page families and URLs with their own sitemap files and no link, mention or shared navigation between the two sides, and no mention in the other side's copy, structured data or footers. Boook and Ajar may show both sides openly. Each supply-side family is approved by the owner (multipliers and data blocks) before it is built, and stays within the approved page counts. Related: REQ-071, REQ-081.",
+    "done_when": "each supply-side family exists on its own URL tree, a test fails if a customer-side page links to or names the supply side (CleanGuys, BuyBack, Zillions), and Boook and Ajar show both sides.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
