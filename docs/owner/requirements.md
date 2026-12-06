@@ -834,8 +834,8 @@ How to use this file:
 
 ### REQ-082 Every marketplace brand's SEO attracts both sides; supply pages stay discreet (except Boook and Ajar)
 - Status: in progress
-- Proof: none yet
-- Test: GAP
+- Proof: BuyBack PR 33 (/buy tree, data cards on sell pages), Zillions PR 65 (/shops tree, data board on customer pages); each has a test that fails when a customer page links the supply tree (CleanGuys, Boook, Ajar still to build)
+- Test: buybackprogram.ca src/lib/seo/buy.test.ts, zillions tests/unit/seo-shops.test.ts
 - Asked: Dec 6 06:53
 - Owner: "Just a reminder that Clean Guys also has to attract people that want free leads, right? And Book has to attract people that have boats and have properties and have vehicles that they want to rent out through us. Or they have entertainment, tourist-facing businesses. And Ajar has to attract people to post their stuff as well as to rent their stuff. Buyback has to attract people that want to buy phones as well as sell phones. And Zillions has to attract print shops as well as people that want merch. But you have to do all of these discreetly so that nobody's aware of one or the other. Except for Book and Ajar. Those are okay for people to know about one or the other existing."
 - Rule: CleanGuys also attracts cleaners who want leads; Boook also attracts owners of boats, properties and vehicles and entertainment and tourist businesses; Ajar also attracts people who post items; BuyBack also attracts phone buyers; Zillions also attracts print shops. For CleanGuys, BuyBack and Zillions the supply-side pages are separate page families and URLs with their own sitemap files and no link, mention or shared navigation between the two sides, and no mention in the other side's copy, structured data or footers. Boook and Ajar may show both sides openly. Each supply-side family is approved by the owner (multipliers and data blocks) before it is built, and stays within the approved page counts. Related: REQ-071, REQ-081.
