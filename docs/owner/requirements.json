@@ -910,5 +910,17 @@
     "done_when": "no brand repo holds packages/kit, the moved features exist once in the kit, Helcim appears in no repo's code, every brand's full suite passes after its switch, and the before and after line counts are recorded.",
     "proof": "docs/almash-port/single-owner.md (line counts before and after per repo); kit 0.5.0 package build (packages/kit/tsconfig.build.json, scripts/kit-release.sh run by .github/workflows/kit-release.yml, tag kit-v0.5.1; a stray branch kit-v0.5.0 from a refused tag push waits for deletion); push sender (@almash/kit/push pushSender, the brand passes its name and colour) and the native-app check and scaffold (kit bin/) are the one copy; per brand: its \"kit from one source\" PR",
     "test": "packages/kit/src/package.test.ts (every export, bin and compiled file), src/push/fcm.test.ts; each brand's full local suite before its merge"
+  },
+  {
+    "id": "REQ-079",
+    "title": "Only mandatory tests, quick CI, and an AI review that fixes reds (CarmaCars REQ-789)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 6 03:34",
+    "owner_quote": null,
+    "rule": "the same as CarmaCars REQ-789: only tests that guard money, security and privacy, migrations and data, sign-in and roles, owner rules and the critical flows gate a deploy; one CI run per change (the pull request), not two; Lighthouse, page-width and crawl checks are reports, not gates.",
+    "done_when": "every brand's CI runs once per pull request with only mandatory tests, and the AI review and fix jobs (reused from one workflow in this repo) run on every brand.",
+    "proof": "kit template packages/kit/src/ci/ci.yml (no run on push to main); per brand ci.yml: no run on push to main (the pull request ran the check), Lighthouse off the gate, phone-width and crawl-every-role specs removed (zillions, cleanguys, adrunners, tokenrocket.ca)",
+    "test": "each brand's ci.yml parses; the next pull request run of each brand is the first live run. AI review and fix: GAP (waits for the CarmaCars jobs to prove out, the CLAUDE_CODE_OAUTH_TOKEN secret, and Actions minutes)"
   }
 ]
