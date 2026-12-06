@@ -9,7 +9,7 @@
 #                                  then /api/health through Cloudflare; a failure there restores out.json by itself
 #   dns.sh rollback <slug> <file>  the records of <file> back (and the SSL mode), this server's records removed
 #
-# Environment: CLOUDFLARE_API_TOKEN (Zone DNS Edit, Zone Settings Edit on the domains), SERVER_IP or infra/server/host.
+# Environment: CLOUDFLARE_API_TOKEN, optional CLOUDFLARE_API_TOKEN_2 for zones in a second account (Zone DNS Edit, Zone Settings Edit on the domains), SERVER_IP or infra/server/host.
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 CF=https://api.cloudflare.com/client/v4
@@ -17,7 +17,7 @@ CF=https://api.cloudflare.com/client/v4
 set -f
 cf() { # cf <method> <path> [json]
   local out
-  out=$(curl -sS -X "$1" "$CF$2" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN:?}" -H 'content-type: application/json' ${3:+--data "$3"})
+  out=$(curl -sS -X "$1" "$CF$2" -H "Authorization: Bearer ${CF_TOKEN:-${CLOUDFLARE_API_TOKEN:?}}" -H 'content-type: application/json' ${3:+--data "$3"})
   jq -e '.success' <<<"$out" > /dev/null || { say "Cloudflare $1 $2: $(jq -c '.errors' <<<"$out" 2>/dev/null | cut -c1-300)"; return 1; }
   echo "$out"
 }
@@ -61,6 +61,7 @@ cmd_apply() {
   local slug="$1" out="$2" ip domain zone h recs prev_ssl body i ok=""
   [ "${FORCE:-false}" = true ] || cmd_check "$slug" || die "$slug: the server is not ready for these names; nothing was changed"
   ip=$(server_ip); domain=$(reg_field "$slug" 8)
+  CF_TOKEN=$(cf_token_for "$domain") || CF_TOKEN=""
   zone=$(zone_id "$domain"); [ -n "$zone" ] || die "the token cannot see the zone $domain"
   prev_ssl=$(cf GET "/zones/$zone/settings/ssl" | jq -r '.result.value')
   # 1. what is there now, saved before anything changes
@@ -97,6 +98,7 @@ cmd_apply() {
 cmd_rollback() {
   local slug="$1" file="$2" zone ip h i r
   [ -s "$file" ] || die "rollback: no saved records file ($file)"
+  CF_TOKEN=$(cf_token_for "$(jq -r .domain "$file")") || CF_TOKEN=""
   zone=$(jq -r .zone "$file"); ip=$(jq -r .server "$file")
   for h in $(jq -r '.records[].name' "$file" | sort -u) $(hosts "$slug"); do
     for i in $(cf GET "/zones/$zone/dns_records?name=$h&type=A&content=$ip" | jq -r '.result[].id'); do cf DELETE "/zones/$zone/dns_records/$i" > /dev/null; done

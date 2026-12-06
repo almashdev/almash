@@ -57,3 +57,16 @@ srv() { # srv <command...>: runs on the server
   # shellcheck disable=SC2046,SC2029 # the options split; the command is meant to expand here
   ssh $(ssh_opts) "$SSH_USER@$(server_ip)" "$@"
 }
+
+# cf_token_for <domain>: the Cloudflare token whose account holds the zone. Tries CLOUDFLARE_API_TOKEN, then
+# CLOUDFLARE_API_TOKEN_2 (a second Cloudflare account); prints nothing if neither sees it. Never prints a token.
+cf_token_for() {
+  local t
+  for t in "${CLOUDFLARE_API_TOKEN:-}" "${CLOUDFLARE_API_TOKEN_2:-}"; do
+    [ -n "$t" ] || continue
+    if curl -sS "https://api.cloudflare.com/client/v4/zones?name=$1" -H "Authorization: Bearer $t" | jq -e '(.result[0].id // "") != ""' > /dev/null 2>&1; then
+      printf '%s' "$t"; return 0
+    fi
+  done
+  return 1
+}

@@ -76,6 +76,7 @@ jobs:
         if: contains(fromJSON('["all","certs"]'), inputs.steps)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN_2: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
         run: infra/server/provision.sh certs
       - name: Backups (wal-g and dumps to R2)
         if: contains(fromJSON('["all","backups"]'), inputs.steps)

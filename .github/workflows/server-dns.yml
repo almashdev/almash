@@ -43,6 +43,7 @@ jobs:
     environment: production
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN_2: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
       APP: ${{ inputs.app }}
       ACTION: ${{ inputs.action }}
       OUT: ${{ github.workspace }}/dns-records
