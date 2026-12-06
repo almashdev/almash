@@ -763,3 +763,13 @@ How to use this file:
 - Owner: "If all Almash website builds are done, then do the app builds too"
 - Rule: each brand gets the CarmaCars-style app (Expo, real native screens on the site's mobile API, phone alerts through Firebase, app links, biometric unlock), built from one shared contract, not eight bespoke builds. Everything up to the store and account steps is built; Apple, Google Play, Expo and Firebase accounts are the owner's, under Almash Corp, and are given as one combined short list.
 - Done when: every brand passes the contract check on its default branch, and the owner list is delivered.
+
+### REQ-074 Googlebot never meets a server error on any Almash site
+- Status: in progress
+- Proof: kit sql/crawl-watch.sql.tmpl, infra/lib/crawl.sh (read by `almash heal`), kit heal "Search engine crawlers" card; docs/changes/2026-12-06-req785-crawler-watch.md; per brand: its crawl-watch migration
+- Test: kit sql/tests/20_crawl_watch.sql, infra/tests/crawl.test.sh, kit src/heal/heal.test.ts; each brand's DB suite
+- Asked: Dec 6 01:17 (CarmaCars REQ-785)
+- Owner: "Monitoring google bigquery is very important so that u can make sure that the Google bots r never hitting server errors so that their bot traffic for our sites increases"
+- Rule: the server counts every answer to a verified Googlebot or Bingbot per minute, keeps 35 days, raises an incident the same minute a crawler meets a 5xx or a slow answer, runs the safe fix (restart the website, end idle database connections) and escalates what no fix clears. Admin > Self-healing shows it. Search Console's BigQuery export holds only clicks and impressions (no crawl data), so it is set up only to see the result.
+- Done when: every brand's Admin > Self-healing shows the crawler card from live data, the deploy applies each brand's migration, and `almash heal` reports crawler minutes.
+
