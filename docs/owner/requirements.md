@@ -794,8 +794,8 @@ How to use this file:
 
 ### REQ-078 One owner for every shared feature: the kit is installed, not copied (CarmaCars single-owner work)
 - Status: in progress
-- Proof: docs/almash-port/single-owner.md (line counts before and after per repo); kit 0.5.0 package build (packages/kit/tsconfig.build.json, scripts/kit-release.sh, tag kit-vX.Y.Z); per brand: its "kit from one source" PR
-- Test: packages/kit/src/package.test.ts (every export resolves in the built package); each brand's full local suite before its merge
+- Proof: docs/almash-port/single-owner.md (line counts before and after per repo); kit 0.5.0 package build (packages/kit/tsconfig.build.json, scripts/kit-release.sh, tag kit-v0.5.0); push sender (@almash/kit/push pushSender, the brand passes its name and colour) and the native-app check and scaffold (kit bin/) are the one copy; per brand: its "kit from one source" PR
+- Test: packages/kit/src/package.test.ts (every export, bin and compiled file), src/push/fcm.test.ts; each brand's full local suite before its merge
 - Asked: Dec 6 03:23 to 03:53
 - Owner (Dec 6 03:23, about CarmaCars): "R we doing single owner architecture? Look through our code base and look for examples of that and try to cut down the code base in like half. Make sure we don't have split architecture for the same things"
 - Owner (Dec 6 03:28): "Do this for all builds obviously"
