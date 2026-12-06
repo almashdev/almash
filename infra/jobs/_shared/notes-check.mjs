@@ -17,6 +17,8 @@ if (!shown) {
   console.log('job_log none of the known tables exists');
   await one('job_tables', () => sql`select table_schema||'.'||table_name as t from information_schema.tables where table_schema in ('app','public','bb','tr','boo') and table_name ~ '(job|tick|cron|run)' order by 1`);
 }
+await one('job_run_columns', () => sql`select column_name from information_schema.columns where table_schema='app' and table_name='job_run' order by ordinal_position`);
+await one('job_run_all', () => sql`select * from app.job_run limit 40`);
 await one('zil_failures', () => sql`select name, left(error, 160) as error, at from zil.job_runs where not ok order by at desc limit 5`);
 await one('now', () => sql`select now() as now`);
 await sql.end();
