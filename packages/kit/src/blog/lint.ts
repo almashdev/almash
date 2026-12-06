@@ -71,7 +71,7 @@ export function lintPost(p: PostText, c: LintContext): string[] {
   const all = `${p.title}\n${p.description}\n${p.bodyMd}`;
   const lower = all.toLowerCase();
   const words = WORD(p.bodyMd);
-  if (words < 450 || words > 1500) out.push(`body has ${words} words: write between 450 and 1500`);
+  if (words < 350 || words > 1500) out.push(`body has ${words} words: write between 350 and 1500`);
   if (p.title.length < 20 || p.title.length > 60) out.push('title must be 20 to 60 characters');
   if (p.description.length < 90 || p.description.length > 160) out.push('description must be 90 to 160 characters');
   if (/[\u2013\u2014]|&mdash;|&ndash;/.test(all)) out.push('no long dashes: use a comma, a colon or a full stop');
@@ -91,7 +91,7 @@ export function lintPost(p: PostText, c: LintContext): string[] {
   const s = sentences(p.bodyMd);
   const lens = s.map((x) => WORD(x));
   if (s.length >= 12 && stdev(lens) < 5) out.push('sentences are all about the same length: mix short and long ones');
-  if (words >= 450 && (p.bodyMd.match(/\b\w+(?:'|’)(?:s|t|re|ve|ll|d|m)\b/g) ?? []).length < 4) out.push('use contractions the way people talk (it\'s, don\'t, we\'ll)');
+  if (words >= 350 && (p.bodyMd.match(/\b\w+(?:'|’)(?:s|t|re|ve|ll|d|m)\b/g) ?? []).length < 4) out.push('use contractions the way people talk (it\'s, don\'t, we\'ll)');
   if (/\bnot (?:just|only) [^.]{3,60}, but\b/i.test(p.bodyMd)) out.push('avoid "not just X, but Y"');
   const heads = [...p.bodyMd.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1]!.trim());
   if (heads.length < 2 || heads.length > 5) out.push('use 2 to 5 "##" headings');

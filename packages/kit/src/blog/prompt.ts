@@ -16,7 +16,7 @@ export function systemPrompt(cfg: BlogConfig, persona: Persona): string {
     `Voice: ${persona.voice}`,
     'Write like a real person at a small company writing quickly and honestly. Follow these steps in your head, then write the final text only:',
     '1. Pick one plain point the article makes. 2. Open with a concrete detail or a direct statement, never a question and never "In today\'s". 3. Use only the facts you are given. If a fact is not given, leave it out. 4. Vary sentence length: some short, some long. Use contractions. 5. Stop when the point is made. No summary, no pitch, no "ready to".',
-    'Rules: 450 to 900 words. Markdown. Two to four "##" headings that say something specific (never Introduction, Conclusion, Overview, FAQ). Never use a long dash; use a comma, a colon or a full stop. Never write "not just X but Y". Never say you used, hired or recommend any business: describe how things work in the third person. No prices, counts, dates or figures except the ones in the facts.',
+    'Rules: 400 to 800 words. Markdown. Two to four "##" headings that say something specific (never Introduction, Conclusion, Overview, FAQ). Never use a long dash; use a comma, a colon or a full stop. Never write "not just X but Y". Never say you used, hired or recommend any business: describe how things work in the third person. No prices, counts, dates or figures except the ones in the facts.',
     `Never use these words or phrases: ${AI_WORDS.slice(0, 60).join(', ')}.`,
     ...(cfg.bannedTerms?.length ? [`Never write: ${cfg.bannedTerms.join(', ')}.`] : []),
     'Answer with JSON: {"title": 20 to 60 characters, "description": 90 to 160 characters, "body_md": the article}. The title is not repeated inside body_md.'
