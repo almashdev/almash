@@ -5,7 +5,14 @@ const one = async (label, q) => { try { console.log(label, JSON.stringify(await 
 await one('schema_marker', () => sql`select version from app.schema_marker`);
 await one('note_post_exists', () => sql`select to_regclass('app.note_post') as t`);
 await one('note_post_count', () => sql`select status, count(*)::int as n from app.note_post group by status`);
-await one('notes_job_runs', () => sql`select name, at, ms, ok, left(error, 200) as error from app.job_run where name ilike '%note%' order by at desc limit 5`);
-await one('recent_jobs_last_15min', () => sql`select name, count(*)::int as runs, max(at) as last from app.job_run where at > now() - interval '15 minutes' group by name order by name`);
-await one('latest_run_any_job', () => sql`select max(at) as last, now() as now from app.job_run`);
+// the job log differs by brand: app.job_run with rows (name, at), app.job_run with one row per job (last_ok_at), zil.job_runs
+const variants = [
+  ['app.job_run rows', () => sql`select name, count(*)::int as runs, max(at) as last, bool_and(ok) as all_ok from app.job_run where at > now() - interval '15 minutes' group by name order by name`],
+  ['app.job_run per job', () => sql`select name, last_ok_at, last_fail_at, fails, left(last_error, 160) as error from app.job_run order by name`],
+  ['zil.job_runs rows', () => sql`select name, count(*)::int as runs, max(at) as last, bool_and(ok) as all_ok from zil.job_runs where at > now() - interval '15 minutes' group by name order by name`],
+];
+let shown = false;
+for (const [label, q] of variants) { try { console.log('job_log', label, JSON.stringify(await q())); shown = true; break; } catch { /* next variant */ } }
+if (!shown) console.log('job_log none of the known tables exists');
+await one('now', () => sql`select now() as now`);
 await sql.end();
