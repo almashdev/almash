@@ -1136,7 +1136,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 19 | Additional drivers | car-only |
 | 19 | Renter details completion | not needed for Almash |
 | 20 | Field jobs | not needed for Almash |
-| 20 | Handover (check-out/check-in) | not needed for Almash Naming since `0740`: check-in is the pickup, check-out is the return. |
+| 20 | Handover (check-in/check-out) | not needed for Almash Naming since `0740`: the pickup is the check-in and the return is the check-out. |
 | 20 | Self check-in / checkout | not needed for Almash |
 | 20 | Condition reports | not needed for Almash |
 | 20 | Returns and overdue | not needed for Almash |
@@ -1398,7 +1398,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 22 | Insurer invoice due chase | not needed for Almash |
 | 22 | Toll and ticket handling windows | not needed for Almash |
 | 22 | Post-rental charge assessment | not needed for Almash |
-| 22 | Check-in statement, deposit settlement and closing | not needed for Almash |
+| 22 | Check-out statement, deposit settlement and closing | not needed for Almash |
 | 22 | Rates and fees admin functions | not needed for Almash |
 | 22 | Later owner revenue and statement reissue | car-only |
 | 22 | Owner debit mechanics | not needed for Almash |

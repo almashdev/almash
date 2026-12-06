@@ -16,7 +16,7 @@ Release rule: marketplace essentials land in R1 and R2 (vendor accounts, listing
 - [ ] Document verification collected at checkout; only verified orders processed: Covered by ID/licence upload + read (19) [R3]; Licence and selfie requirements (16) [R2]; Unverified requests (16) [R3].
 - [ ] Rental security: online security deposits and damage reimbursement: Covered by Deposit holds (17) [R2]; Deposit guard + review (17) [R3]; Damage and claims (20) [R3]; Extra charges after the rental (17) [R3].
 - [ ] Rental add-ons (customisable, hourly to monthly pricing): Covered by Add-ons (16) [R3] + New build YP-08 (R2). Note: add-ons exist; hourly pricing needs YP-08.
-- [ ] Product inspection: custom pre- and post-rental condition checklists: Covered by Condition reports (20) [R3]; Handover (check-out/check-in) (20) [R3]; Condition report engine and photo list (20) [R3] + New build YP-20 (R3).
+- [ ] Product inspection: custom pre- and post-rental condition checklists: Covered by Condition reports (20) [R3]; Handover (check-in/check-out) (20) [R3]; Condition report engine and photo list (20) [R3] + New build YP-20 (R3).
 - [ ] Rental buffer period (returned items held for maintenance, synced to inventory): Covered by Turnaround and cleaning blocks (16) [R2]; One turnaround between trips (16) [R2].
 - [ ] Late returns management (custom late periods, recovery of lost opportunity cost): Covered by Late return is a staff choice (16) [R2]; Late-return chase (20) [R3]; Late-return panel, re-shoot and daily checks (20) [R3]; Extra charges after the rental (17) [R3].
 - [ ] Late cancellations management (recover processing costs): Covered by Cancellation tiers + non-refundable (16) [R2]; Cancellation refund tiers as settings (22) [R2].

@@ -1247,7 +1247,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 19 | Identity review queue | not needed for Zillions |
 | 19 | Additional drivers | car-only |
 | 19 | Renter details completion | not needed for Zillions |
-| 20 | Handover (check-out/check-in) | not needed for Zillions Naming since `0740`: check-in is the pickup, check-out is the return. |
+| 20 | Handover (check-in/check-out) | not needed for Zillions Naming since `0740`: the pickup is the check-in and the return is the check-out. |
 | 20 | Self check-in / checkout | not needed for Zillions |
 | 20 | Tolls, tickets, fines | car-only |
 | 20 | GPS tracker dashboard | car-only |
@@ -1456,7 +1456,7 @@ Features the existing repo has (see `EXISTING.md`) that no inventory row covers.
 | 22 | Insurer invoice due chase | not needed for Zillions |
 | 22 | Toll and ticket handling windows | not needed for Zillions |
 | 22 | Post-rental charge assessment | not needed for Zillions |
-| 22 | Check-in statement, deposit settlement and closing | not needed for Zillions |
+| 22 | Check-out statement, deposit settlement and closing | not needed for Zillions |
 | 22 | Later owner revenue and statement reissue | car-only |
 | 22 | Staff commissions in the owner statement | car-only |
 | 22 | Owner invoice lifecycle (draft, issue, void, credit note) | car-only |

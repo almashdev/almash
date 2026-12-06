@@ -733,7 +733,7 @@ Owner decision 2026-11-13: every business gets real iOS and Android apps. This r
 | 16 | Bookings > Now | Copy from CarmaCars | `f/bookings-now`, `s/bookings-now.ts`, `api/staff/bookings-now`, mig `0330`, `0332` | Adapt: runs this week. |
 | 18 | Supplier agreement set | Copy from CarmaCars | `f/owner-agreement(s)`, `docs/source/v2_*.md`, `web/scripts/gen-owner-agreements.mjs`, mig `0205`, `0640`, emails `owner_agreement_*`, `owner_cosigner_sign` | Adapt: distributor. |
 | 20 | Field jobs | Copy from CarmaCars | `f/field`, `/admin/field-jobs`, `/staff/field/jobs/[id]`, mig `0006`, `0020`, `0880`, `1051`, emails `staff_field_job_*` | Take as is (distribution runs); rename CarmaCars nouns. |
-| 20 | Handover (check-out/check-in) | Copy from CarmaCars | `f/handover`, `/admin/bookings/[number]/handover/[job]`, `api/handover-photo`, `api/handover/dash-read`, mig `0130`, `0263`, `0545`, `0549`, `0740`, `0770`, `0910` | Adapt: proof of delivery photos. Naming since `0740`: check-in is the pickup, check-out is the return. |
+| 20 | Handover (check-in/check-out) | Copy from CarmaCars | `f/handover`, `/admin/bookings/[number]/handover/[job]`, `api/handover-photo`, `api/handover/dash-read`, mig `0130`, `0263`, `0545`, `0549`, `0740`, `0770`, `0910` | Adapt: proof of delivery photos. Naming since `0740`: the pickup is the check-in and the return is the check-out. |
 | 20 | Condition reports | Copy from CarmaCars | `/admin/bookings/[number]/report`, emails `staff_return_findings`, `renter_damage_found` | Adapt: same engine, AdRunners nouns and rules. |
 | 20 | Daily checks | Copy from CarmaCars | `/staff/checks`, mig `0006` | Take as is; rename CarmaCars nouns. |
 | 20 | Field shifts and picker | Copy from CarmaCars | `f/staff-schedule`, `/staff/field/shifts`, mig `0931`, `1770`, `2250` | Take as is; rename CarmaCars nouns. |
@@ -1420,7 +1420,7 @@ Features the current AdRunners site has that no inventory row covers. Each is pl
 | 22 | Insurer invoice due chase | Not ported | not needed for AdRunners |
 | 22 | Toll and ticket handling windows | Not ported | not needed for AdRunners |
 | 22 | Post-rental charge assessment | Not ported | not needed for AdRunners |
-| 22 | Check-in statement, deposit settlement and closing | Not ported | not needed for AdRunners |
+| 22 | Check-out statement, deposit settlement and closing | Not ported | not needed for AdRunners |
 | 22 | Later owner revenue and statement reissue | Not ported | car-only |
 | 22 | Owner debit mechanics | Not ported | not needed for AdRunners |
 | 22 | Late fee and debit-return rules in settings | Not ported | not needed for AdRunners |
