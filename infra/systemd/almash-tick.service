@@ -1,0 +1,10 @@
+[Unit]
+Description=Almash: the minute tick of every deployed business (email outbox, notes, IndexNow, Search Console sync)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/almash/bin/almash tick
+TimeoutStartSec=90
+Nice=5

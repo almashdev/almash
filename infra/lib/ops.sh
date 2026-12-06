@@ -235,6 +235,13 @@ cmd_health() {
     if [ "$(PGCONNECT_TIMEOUT=10 pg_super "$db" -Atc 'select 1' 2>/dev/null)" = 1 ]; then okay "database $db"
     else fault "db-$s" "database $db does not answer"; fi
   done
+  # the minute tick: each deployed business with a TICK_SECRET ran its tick in the last 5 minutes
+  for s in $(reg_slugs); do
+    [ -n "$(web_color "$s")" ] && [ -n "$(env_get "$(env_file "$s")" TICK_SECRET)" ] || continue
+    f="$STATE/tick/$s.last"
+    if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 60 )); else age=999; fi
+    if [ "$age" -lt 5 ]; then okay "tick $s ${age}m"; else fault "tick-stale-$s" "the minute tick of $s last ran ${age} minutes ago"; fi
+  done
   # disk
   pct=$(df --output=pcent "$A" | tail -n 1 | tr -dc 0-9)
   if [ "$pct" -lt 80 ]; then okay "disk ${pct}%"; else fault disk "disk ${pct}% used"; fi
@@ -284,4 +291,50 @@ caddy_hosts() {
     grep -E '^[a-z0-9]' "$f" | grep -E '\{[[:space:]]*$' | sed 's/{[[:space:]]*$//' | tr ',' ' ' | tr -s ' ' '\n' |
       grep -E '^[a-z0-9.-]+\.[a-z]{2,}$' || true
   done | sort -u
+}
+
+# ---------------------------------------------------------------- tick (almash-tick.timer, every minute)
+# tick_one <slug>: POST the brand's minute tick from inside its network (the secret is read here and never printed).
+# Most apps answer on /api/tick, CleanGuys on /api/jobs/tick: the second path is tried when the first is refused.
+tick_one() {
+  local s="$1" secret out p
+  secret=$(env_get "$(env_file "$s")" TICK_SECRET)
+  [ -n "$secret" ] || { echo "no TICK_SECRET"; return 2; }
+  for p in /api/tick /api/jobs/tick; do
+    out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $secret" "http://$s-web:3000$p" 2>/dev/null || true)
+    if [ -n "$out" ] && jq -e . >/dev/null 2>&1 <<<"$out"; then
+      jq -e '.ok == true' >/dev/null 2>&1 <<<"$out" && return 0
+      echo "a job failed: $(jq -c '[.ran[]? | select(.ok == false) | .name]' <<<"$out" 2>/dev/null)"; return 1
+    fi
+  done
+  echo "the tick did not answer"; return 1
+}
+
+# cmd_tick: every deployed business, in parallel. A run is "ok" when the app says every job passed or only some job failed
+# (the app records and escalates its own job failures); the server alerts when the tick does not answer 3 times in a row.
+cmd_tick() {
+  local s pids=() slugs=() i res fails
+  mkdir -p "$STATE/tick"
+  for s in $(reg_slugs); do
+    [ -n "$(web_color "$s")" ] || continue
+    [ -n "$(env_get "$(env_file "$s")" TICK_SECRET)" ] || continue
+    slugs+=("$s")
+    ( tick_one "$s" > "$STATE/tick/$s.out" 2>&1; echo $? > "$STATE/tick/$s.rc" ) &
+    pids+=("$!")
+  done
+  for i in "${!pids[@]}"; do
+    wait "${pids[$i]}" || true
+    s="${slugs[$i]}"; res=$(cat "$STATE/tick/$s.rc" 2>/dev/null || echo 1)
+    fails=$(cat "$STATE/tick/$s.fails" 2>/dev/null || echo 0)
+    if [ "$res" = 0 ]; then
+      date -u +%FT%TZ > "$STATE/tick/$s.last"; echo 0 > "$STATE/tick/$s.fails"
+      [ "$fails" -lt 3 ] || alert "tick-$s" clear "recovered: the minute tick of $s runs again"
+    else
+      fails=$((fails + 1)); echo "$fails" > "$STATE/tick/$s.fails"
+      # a tick that answers but reports a failed job still ran: only "did not answer" and a missing secret count as down
+      if grep -q "a job failed" "$STATE/tick/$s.out" 2>/dev/null; then date -u +%FT%TZ > "$STATE/tick/$s.last"; echo 0 > "$STATE/tick/$s.fails"; continue; fi
+      say "tick $s: $(cat "$STATE/tick/$s.out")"
+      [ "$fails" != 3 ] || alert "tick-$s" fault "the minute tick of $s failed 3 times in a row: $(cat "$STATE/tick/$s.out")"
+    fi
+  done
 }
