@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -308,6 +308,92 @@
     "./native/ShareButton": {
       "types": "./src/native/ShareButton.tsx",
       "default": "./dist/native/ShareButton.js"
+    },
+    "./motion": {
+      "types": "./src/motion/react.tsx",
+      "default": "./dist/motion/react.js"
+    },
+    "./motion/runtime": {
+      "types": "./src/motion/runtime.ts",
+      "default": "./dist/motion/runtime.js"
+    },
+    "./motion/motion.css": "./src/motion/motion.css",
+    "./loader": {
+      "types": "./src/loader/RouteProgress.tsx",
+      "default": "./dist/loader/RouteProgress.js"
+    },
+    "./loader/skeletons": {
+      "types": "./src/loader/skeletons.tsx",
+      "default": "./dist/loader/skeletons.js"
+    },
+    "./loader/BrandLoader": {
+      "types": "./src/loader/BrandLoader.tsx",
+      "default": "./dist/loader/BrandLoader.js"
+    },
+    "./loader/loader.css": "./src/loader/loader.css",
+    "./push/AppAlertsCard": {
+      "types": "./src/push/AppAlertsCard.tsx",
+      "default": "./dist/push/AppAlertsCard.js"
+    },
+    "./games/play": {
+      "types": "./src/games/play.ts",
+      "default": "./dist/games/play.js"
+    },
+    "./games/theme": {
+      "types": "./src/games/theme.tsx",
+      "default": "./dist/games/theme.js"
+    },
+    "./games/GameStage": {
+      "types": "./src/games/GameStage.tsx",
+      "default": "./dist/games/GameStage.js"
+    },
+    "./games/Blackjack": {
+      "types": "./src/games/Blackjack.tsx",
+      "default": "./dist/games/Blackjack.js"
+    },
+    "./games/Coin": {
+      "types": "./src/games/Coin.tsx",
+      "default": "./dist/games/Coin.js"
+    },
+    "./games/Cups": {
+      "types": "./src/games/Cups.tsx",
+      "default": "./dist/games/Cups.js"
+    },
+    "./games/Dice": {
+      "types": "./src/games/Dice.tsx",
+      "default": "./dist/games/Dice.js"
+    },
+    "./games/Doors": {
+      "types": "./src/games/Doors.tsx",
+      "default": "./dist/games/Doors.js"
+    },
+    "./games/Drop": {
+      "types": "./src/games/Drop.tsx",
+      "default": "./dist/games/Drop.js"
+    },
+    "./games/Mystery": {
+      "types": "./src/games/Mystery.tsx",
+      "default": "./dist/games/Mystery.js"
+    },
+    "./games/Pack": {
+      "types": "./src/games/Pack.tsx",
+      "default": "./dist/games/Pack.js"
+    },
+    "./games/Plinko": {
+      "types": "./src/games/Plinko.tsx",
+      "default": "./dist/games/Plinko.js"
+    },
+    "./games/Scratch": {
+      "types": "./src/games/Scratch.tsx",
+      "default": "./dist/games/Scratch.js"
+    },
+    "./games/Slots": {
+      "types": "./src/games/Slots.tsx",
+      "default": "./dist/games/Slots.js"
+    },
+    "./games/Wheel": {
+      "types": "./src/games/Wheel.tsx",
+      "default": "./dist/games/Wheel.js"
     },
     "./src/*.ts": {
       "types": "./src/*.ts",
