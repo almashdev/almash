@@ -794,7 +794,7 @@ How to use this file:
 
 ### REQ-078 One owner for every shared feature: the kit is installed, not copied (CarmaCars single-owner work)
 - Status: in progress
-- Proof: docs/almash-port/single-owner.md (line counts before and after per repo); kit 0.5.0 package build (packages/kit/tsconfig.build.json, scripts/kit-release.sh run by .github/workflows/kit-release.yml, tag kit-v0.5.1; a stray branch kit-v0.5.0 from a refused tag push waits for deletion); push sender (@almash/kit/push pushSender, the brand passes its name and colour) and the native-app check and scaffold (kit bin/) are the one copy; per brand: its "kit from one source" PR
+- Proof: docs/almash-port/single-owner.md (line counts per repo: 8 brands 1,276,873 to 1,021,132 lines, -20%); kit releases kit-v0.5.1 (package, push, native-app bins), 0.6.0 (ledger, native helpers), 0.7.0 (Helcim removed), 0.8.0 (store app shell), tagged by .github/workflows/kit-release.yml; brand merges Dec 6: AdRunners 43, TokenRocket 43 and 44, Zillions 62, Boook 43, BuyBack 31, PiggyBank 29, Ajar 43, CleanGuys 43
 - Test: packages/kit/src/package.test.ts (every export, bin and compiled file), src/push/fcm.test.ts; each brand's full local suite before its merge
 - Asked: Dec 6 03:23 to 03:53
 - Owner (Dec 6 03:23, about CarmaCars): "R we doing single owner architecture? Look through our code base and look for examples of that and try to cut down the code base in like half. Make sure we don't have split architecture for the same things"
@@ -822,3 +822,12 @@ How to use this file:
 - Update (Dec 6 05:53, coordinator, after the owner asked for Ajar to be first): Ajar has the most pages; TokenRocket and PiggyBank are next, each above Zillions and BuyBack.
 - Rule: every cryptocurrency of one shared open list, times every reason to want the service, times every feature or fact about the brand, times every place worldwide. Each page has real, distinct text and follows the writing rules; the quality gate decides what is in a sitemap and what is noindex. Both brands stay crypto-only (no Airwallex cards).
 - Done when: both brands serve the grid, report measured page counts, and each total is above Zillions and BuyBack.
+
+### REQ-081 SEO pages are organized visual data layouts, on every brand (CarmaCars REQ-815)
+- Status: in progress
+- Proof: packages/kit/src/seo-viz (VizBoard, VizCard, VizFaq, stat tiles, score dial, columns and bars, swatches, dated rows, spec tiles, chips; viz.css with the brand's accent), kit 0.9.0; per brand: its SEO page renderer switched to the board
+- Test: GAP (layout only; REQ-079 keeps layout out of the tests: checked by screenshots at 375 and 1440 per brand)
+- Asked: Dec 6 05:58
+- Owner: "Currently, the SEO pages for Karma Cars look like just a bunch of FAQs. When I asked you to make it into a very organized and aesthetic icons and info and graphs and infographics with all of the data and the data points. But right now it just looks like AI slop. You can clean it up and make it more aesthetic. And do that across all the businesses, not just Karma Cars."
+- Rule: every brand's programmatic SEO pages lead with their data as pictures: key figures in an "At a glance" band, then one card per topic with its icon, stat tiles, charts, swatches or dated rows, then its text; the questions compact at the foot. All text, structured data, internal links and headings stay. One implementation in the kit (`@almash/kit/seo-viz`); a brand only maps its page data to sections and sets `--vz-accent`.
+- Done when: every brand's SEO page families render the kit board at 375 and 1440 with no sideways scroll, and no brand keeps its own copy of the blocks.

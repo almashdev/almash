@@ -128,7 +128,7 @@ mig_prep_sql() {
   # functions that fix their search path to pg_catalog, public); the server made them in schema extensions, so move the
   # ones the app lists in db/extensions.txt
   local ext
-  for ext in pgcrypto citext pg_trgm; do
+  for ext in pgcrypto citext pg_trgm btree_gist; do
     if [ -f "$EXT_FILE" ] && grep -qx "$ext" <(sed 's/#.*//' "$EXT_FILE" | tr -d ' \t'); then
       [ "$ext" = pgcrypto ] && printf '%s\n' "do \$m\$ begin if exists (select 1 from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pgcrypto' and n.nspname = 'extensions') then drop function if exists public.digest(text, text); drop function if exists public.digest(bytea, text); end if; end \$m\$;"
       printf '%s\n' "do \$m\$ begin if exists (select 1 from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = '$ext' and n.nspname = 'extensions') then alter extension \"$ext\" set schema public; end if; end \$m\$;"
