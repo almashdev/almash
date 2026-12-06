@@ -33,7 +33,7 @@ export function SiteMenu({ items, variant = 'bar', onNavigate, label = 'Main' }:
                 <summary className="sm__link">{it.label}</summary>
                 <ul className="sm__panel">
                   <li>{link({ ...it, label: it.allLabel ?? `All ${it.label.toLowerCase()}`, hint: undefined }, 'sm__sub')}</li>
-                  {it.children.map((c) => <li key={c.href + c.label}>{link(c, 'sm__sub')}</li>)}
+                  {it.children.filter((c) => c.href !== it.href).map((c) => <li key={c.href + c.label}>{link(c, 'sm__sub')}</li>)}
                 </ul>
               </details>
             )}
