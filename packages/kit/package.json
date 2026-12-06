@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -53,10 +53,6 @@
     "./payments": {
       "types": "./src/payments/index.ts",
       "default": "./dist/payments/index.js"
-    },
-    "./payments/helcim-browser": {
-      "types": "./src/payments/helcim-browser.ts",
-      "default": "./dist/payments/helcim-browser.js"
     },
     "./payments/airwallex-browser": {
       "types": "./src/payments/airwallex-browser.ts",

@@ -1,7 +1,19 @@
 import type { Intent } from './adapter.ts';
 import type { AirwallexAdapter } from './airwallex.ts';
 import { verifyAirwallexWebhook } from './airwallex-api.ts';
-import { intentAsEvent, type RouteAnswer } from './helcim-routes.ts';
+
+/** What a route handler answers: the HTTP status and the JSON body. */
+export interface RouteAnswer { status: number; body: Record<string, unknown> }
+
+/** The intent in Stripe's event shape, for `paymentEventCalls`. */
+export function intentAsEvent(i: Intent): { type: string; data: { object: Record<string, unknown> } } {
+  const type = i.setup ? (i.status === 'succeeded' ? 'setup_intent.succeeded' : 'setup_intent.setup_failed')
+    : i.status === 'requires_capture' ? 'payment_intent.amount_capturable_updated' : i.status === 'succeeded' ? 'payment_intent.succeeded'
+    : i.status === 'canceled' ? 'payment_intent.canceled' : 'payment_intent.payment_failed';
+  return { type, data: { object: { id: i.id, object: i.setup ? 'setup_intent' : 'payment_intent', status: i.status, amount: i.amountCents, amount_capturable: i.amountCapturableCents,
+    amount_received: i.amountReceivedCents, currency: i.currency, latest_charge: i.chargeId, customer: i.customerId, payment_method: i.paymentMethodId,
+    last_payment_error: i.lastError ? { message: i.lastError, code: i.lastErrorCode } : null, metadata: i.metadata, description: null } } };
+}
 
 // The two Airwallex routes every business mounts, as pure handlers over the adapter (REQ-064, ported from CarmaCars REQ-741):
 //   POST /api/payments/airwallex/confirm  what the Drop-in element reported in the browser (airwallex-browser.ts). Nothing
@@ -45,7 +57,7 @@ export async function airwallexWebhook(a: AirwallexAdapter, raw: string, headers
   if (!id) return { ok: true, eventId, event: null, ignored: 'no payment id' };
   let i: Intent;
   try { i = (await a.lookup(id)).intent; } catch (e) {
-    // a Stripe or Helcim id is not ours to settle; any other failure answers 500 on purpose so Airwallex retries
+    // a Stripe or old Helcim id is not ours to settle; any other failure answers 500 on purpose so Airwallex retries
     if (/^(pi|seti|ch|hc)_/.test(id)) return { ok: true, eventId, event: null, ignored: 'not an Airwallex payment' };
     throw e;
   }

@@ -118,16 +118,14 @@ test('uploads: size cap, type from bytes not names, keys built by the server', (
   assert.throws(() => storageKey('../etc', 'png')); assert.throws(() => storageKey('a//b', 'png'));
 });
 
-// owner rule 2026-11-24: cards run on Helcim only; no page loads Stripe.js, so no policy names a Stripe origin.
-test('csp: no Stripe origin, even when an old call site asks for it; the wallet permission names Helcim only', () => {
+// REQ-064: cards run on Airwallex only; no page loads Stripe.js or HelcimPay.js, so no policy names their origins.
+test('csp: no Stripe or Helcim origin, even when an old call site asks for Stripe; the wallet permission names Airwallex only', () => {
   assert.ok(!/link\.com|stripe/.test(cspHeader('n', { stripe: true })));
-  assert.match(securityHeaders()['Permissions-Policy']!, /payment=\(self "https:\/\/secure\.helcim\.app" "https:\/\/checkout\.airwallex\.com"\)/);
+  assert.match(securityHeaders()['Permissions-Policy']!, /payment=\(self "https:\/\/checkout\.airwallex\.com"\)/);
 });
 
-test('csp: HelcimPay.js script, modal and API only when helcim is on', () => {
-  const p = Object.fromEntries(cspHeader('n', { helcim: true }).split('; ').map((d) => { const [k, ...v] = d.split(' '); return [k!, v]; }));
-  for (const d of ['script-src', 'frame-src', 'connect-src']) assert.ok(p[d]!.includes('https://secure.helcim.app'), d);
-  assert.ok(!/helcim/.test(cspHeader('n', { stripe: true })), 'no Helcim origin unless helcim is on');
+test('csp: no Helcim origin in any policy', () => {
+  for (const o of [{}, { stripe: true }, { airwallex: true, turnstile: true }]) assert.ok(!/helcim/.test(cspHeader('n', o)));
 });
 
 test('csp: Airwallex script, frames and calls only when airwallex is on', () => {
