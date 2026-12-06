@@ -22,3 +22,4 @@ await one('job_run_all', () => sql`select * from app.job_run limit 40`);
 await one('zil_failures', () => sql`select name, left(error, 160) as error, at from zil.job_runs where not ok order by at desc limit 5`);
 await one('now', () => sql`select now() as now`);
 await sql.end();
+await one('pdf_job_errors', () => sql`select kind, status, attempts, error from app.pdf_job where error is not null order by run_after desc limit 5`);
