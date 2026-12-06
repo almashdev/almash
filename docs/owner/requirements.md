@@ -802,3 +802,13 @@ How to use this file:
 - Owner (Dec 6 03:52): "Don't rebuild a feature everywhere it has to be used."
 - Rule: a feature is built once and reused everywhere it is needed. For Almash that means it lives in the kit (packages/kit in this repo) and each brand only configures it (its words, colours, settings, data). Brands install the kit at a pinned version tag (`kit-vX.Y.Z`, a kit-only commit with the built `dist/`) and never commit a copy. Features first built in one brand (games, push, app shell cards, motion, OAuth callbacks, ledger, native-app scripts) move into the kit. Retired providers leave the code (Helcim; Airwallex is the one card provider; TokenRocket and PiggyBank stay crypto-only). Every brand gets a dead-code and duplicate sweep. Nothing a user can do today is lost.
 - Done when: no brand repo holds packages/kit, the moved features exist once in the kit, Helcim appears in no repo's code, every brand's full suite passes after its switch, and the before and after line counts are recorded.
+
+### REQ-079 Only mandatory tests, quick CI, and an AI review that fixes reds (CarmaCars REQ-789)
+- Status: in progress
+- Proof: kit template packages/kit/src/ci/ci.yml (no run on push to main); per brand ci.yml: no run on push to main (the pull request ran the check), Lighthouse off the gate, phone-width and crawl-every-role specs removed (zillions, cleanguys, adrunners, tokenrocket.ca)
+- Test: each brand's ci.yml parses; the next pull request run of each brand is the first live run. AI review and fix: GAP (waits for the CarmaCars jobs to prove out, the CLAUDE_CODE_OAUTH_TOKEN secret, and Actions minutes)
+- Asked: Dec 6 03:34
+- Owner (Dec 6 03:34, CarmaCars thread): "U need to implement in the cicd, an ai code review to do all testing and fix them all before deployment. The test suite is also insane, u need to cut it down a lot and make sure only the mandatory rules. The whole testing process needs a thorough review"
+- Owner (Dec 6 03:54): "please make sure that you have trimmed all of our tests and make sure our CI/DC is very smooth and quick."
+- Rule: the same as CarmaCars REQ-789: only tests that guard money, security and privacy, migrations and data, sign-in and roles, owner rules and the critical flows gate a deploy; one CI run per change (the pull request), not two; Lighthouse, page-width and crawl checks are reports, not gates.
+- Done when: every brand's CI runs once per pull request with only mandatory tests, and the AI review and fix jobs (reused from one workflow in this repo) run on every brand.
