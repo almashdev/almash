@@ -849,3 +849,13 @@ How to use this file:
 - Owner: "There are a lot of menu items on Karma Cars' menu, but very few on the rest of the builds. You either have too many menu items on the Karma Cars menu or not enough on the rest of the builds. Figure out which it is and resolve it."
 - Rule: CarmaCars has 7 top-level items plus Contact, which is within the norm (at most 7); the brands have 3 to 6 and miss pages that sell. One shared menu in the kit (@almash/kit/site-menu): short top level, groups as dropdowns, each brand configures its items, a test per brand runs validateMenu. CleanGuys, BuyBack and Zillions never link the supply side (REQ-082); Boook and Ajar show both sides.
 - Done when: every brand's public menu is built from the kit component, passes validateMenu, shows at 375 and 1440 without overflow, and links its services, places, how it works, pricing or fees, guides, FAQ and contact where those pages exist.
+
+### REQ-084 The Almash story says Ajar is live and Almash Auto became CarmaCars
+- Status: in progress
+- Proof: site/src/features/home/timeline.ts
+- Test: GAP (copy only; checked by screenshots at 375 and 1440)
+- Asked: Dec 6 07:06
+- Owner: "make sure the main Outmatch website with a storyline has something in it at some point that states that a jar has started, it's live, and also that Outmatch Auto has become Karma Cars."
+- Rule: the timeline on the home page and /about lists Ajar as live and in beta testing (owner Dec 6 07:07: "it should be in beta testing right now") and Almash Auto becoming CarmaCars. Only dates the repos prove are used: Ajar keeps its 2025 entry (existing story), the CarmaCars entry sits in 2026 (CarmaCars repo created Oct 2026). No personal name.
+- Done when: both milestones show on / and /about at 375 and 1440 on almash.ca.
+
