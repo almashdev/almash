@@ -17,3 +17,4 @@ export * from './gsc-sync.ts';
 export { gscRow, isOurSitemap, planSitemaps, type GscPlan, type GscSitemap } from './gsc-plan.ts';
 export * from './gsc-google.ts';
 export * from './verification.ts';
+export * from './counts.ts';
