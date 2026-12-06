@@ -51,7 +51,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   deploy:
@@ -180,8 +179,10 @@ jobs:
         id: ov
         if: steps.live.outputs.on == '1'
         run: BASE_URL="https://$PUBLIC_HOST" node node_modules/@almash/kit/bin/seo-overflow.mjs --scope ".vz-faq" --max-files 6 --max-pages 60 2>&1 | tee "$RUNNER_TEMP/overflow.txt"; exit "${PIPESTATUS[0]}"
+      # The caller's token is read-only (a reusable workflow cannot ask for more than its caller grants), so opening the issue is best effort: the failed job and its log are the record.
       - name: Open an issue when pages overflow
         if: failure() && steps.ov.outcome == 'failure'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
