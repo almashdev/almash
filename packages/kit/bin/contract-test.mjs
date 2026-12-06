@@ -1,6 +1,7 @@
 #!/usr/bin/env -S node --experimental-strip-types --no-warnings
 // npx almash-contract-test [base-url]: checks a running business app against the v1 contract (spec section 7).
-import { runConformance, report } from '../src/internal/conformance.ts';
+// An installed kit (node_modules, kit-vX.Y.Z tag) runs its built dist/ (Node strips no types there); the kit's own repo runs the source.
+const { runConformance, report } = await import(import.meta.url.includes('/node_modules/') ? '../dist/internal/conformance.js' : '../src/internal/conformance.ts');
 
 const e = process.env;
 const base = process.argv[2] ?? e.ALMASH_CONTRACT_BASE;

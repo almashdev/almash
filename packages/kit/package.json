@@ -1,87 +1,288 @@
 {
   "name": "@almash/kit",
-  "version": "0.4.12",
-  "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. Used by every business app as a git dependency.",
+  "version": "0.5.0",
+  "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
   "license": "UNLICENSED",
+  "files": [
+    "src",
+    "dist",
+    "data",
+    "bin",
+    "scripts",
+    "tsconfig.json",
+    "README.md"
+  ],
   "engines": {
     "node": ">=22"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./sso": "./src/sso/index.ts",
-    "./internal": "./src/internal/index.ts",
-    "./security": "./src/security/index.ts",
-    "./auth": "./src/auth/index.ts",
-    "./db": "./src/db/index.ts",
-    "./email": "./src/email/index.ts",
-    "./comms": "./src/comms/index.ts",
-    "./payments": "./src/payments/index.ts",
-    "./payments/helcim-browser": "./src/payments/helcim-browser.ts",
-    "./payments/airwallex-browser": "./src/payments/airwallex-browser.ts",
-    "./voice": "./src/voice/index.ts",
-    "./voice/client": "./src/voice/client.ts",
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./sso": {
+      "types": "./src/sso/index.ts",
+      "default": "./dist/sso/index.js"
+    },
+    "./internal": {
+      "types": "./src/internal/index.ts",
+      "default": "./dist/internal/index.js"
+    },
+    "./security": {
+      "types": "./src/security/index.ts",
+      "default": "./dist/security/index.js"
+    },
+    "./auth": {
+      "types": "./src/auth/index.ts",
+      "default": "./dist/auth/index.js"
+    },
+    "./db": {
+      "types": "./src/db/index.ts",
+      "default": "./dist/db/index.js"
+    },
+    "./email": {
+      "types": "./src/email/index.ts",
+      "default": "./dist/email/index.js"
+    },
+    "./comms": {
+      "types": "./src/comms/index.ts",
+      "default": "./dist/comms/index.js"
+    },
+    "./payments": {
+      "types": "./src/payments/index.ts",
+      "default": "./dist/payments/index.js"
+    },
+    "./payments/helcim-browser": {
+      "types": "./src/payments/helcim-browser.ts",
+      "default": "./dist/payments/helcim-browser.js"
+    },
+    "./payments/airwallex-browser": {
+      "types": "./src/payments/airwallex-browser.ts",
+      "default": "./dist/payments/airwallex-browser.js"
+    },
+    "./voice": {
+      "types": "./src/voice/index.ts",
+      "default": "./dist/voice/index.js"
+    },
+    "./voice/client": {
+      "types": "./src/voice/client.ts",
+      "default": "./dist/voice/client.js"
+    },
     "./voice/voice.css": "./src/voice/voice.css",
-    "./esign": "./src/esign/index.ts",
-    "./storage": "./src/storage/index.ts",
-    "./track": "./src/track/index.ts",
-    "./track/emit": "./src/track/emit.ts",
-    "./places": "./src/places/index.ts",
-    "./world-places": "./src/world-places/index.ts",
-    "./live": "./src/live/index.ts",
-    "./chat": "./src/chat/index.ts",
-    "./chat/widget": "./src/chat/Widget.tsx",
-    "./chat/inbox": "./src/chat/Inbox.tsx",
+    "./esign": {
+      "types": "./src/esign/index.ts",
+      "default": "./dist/esign/index.js"
+    },
+    "./storage": {
+      "types": "./src/storage/index.ts",
+      "default": "./dist/storage/index.js"
+    },
+    "./track": {
+      "types": "./src/track/index.ts",
+      "default": "./dist/track/index.js"
+    },
+    "./track/emit": {
+      "types": "./src/track/emit.ts",
+      "default": "./dist/track/emit.js"
+    },
+    "./places": {
+      "types": "./src/places/index.ts",
+      "default": "./dist/places/index.js"
+    },
+    "./world-places": {
+      "types": "./src/world-places/index.ts",
+      "default": "./dist/world-places/index.js"
+    },
+    "./live": {
+      "types": "./src/live/index.ts",
+      "default": "./dist/live/index.js"
+    },
+    "./chat": {
+      "types": "./src/chat/index.ts",
+      "default": "./dist/chat/index.js"
+    },
+    "./chat/widget": {
+      "types": "./src/chat/Widget.tsx",
+      "default": "./dist/chat/Widget.js"
+    },
+    "./chat/inbox": {
+      "types": "./src/chat/Inbox.tsx",
+      "default": "./dist/chat/Inbox.js"
+    },
     "./chat/chat.css": "./src/chat/chat.css",
-    "./search": "./src/search/index.ts",
-    "./search/widget": "./src/search/SiteSearch.tsx",
+    "./search": {
+      "types": "./src/search/index.ts",
+      "default": "./dist/search/index.js"
+    },
+    "./search/widget": {
+      "types": "./src/search/SiteSearch.tsx",
+      "default": "./dist/search/SiteSearch.js"
+    },
     "./search/search.css": "./src/search/search.css",
-    "./wallet": "./src/wallet/index.ts",
-    "./whatsnew": "./src/whatsnew/index.ts",
-    "./whatsnew/widget": "./src/whatsnew/WhatsNew.tsx",
+    "./wallet": {
+      "types": "./src/wallet/index.ts",
+      "default": "./dist/wallet/index.js"
+    },
+    "./whatsnew": {
+      "types": "./src/whatsnew/index.ts",
+      "default": "./dist/whatsnew/index.js"
+    },
+    "./whatsnew/widget": {
+      "types": "./src/whatsnew/WhatsNew.tsx",
+      "default": "./dist/whatsnew/WhatsNew.js"
+    },
     "./whatsnew/whatsnew.css": "./src/whatsnew/whatsnew.css",
-    "./alerts": "./src/alerts/index.ts",
-    "./sort": "./src/sort/index.ts",
-    "./seo": "./src/seo/index.ts",
-    "./client-error": "./src/client-error/index.ts",
-    "./guides": "./src/guides/index.ts",
-    "./learn": "./src/learn/index.ts",
-    "./learn/build": "./src/learn/build.ts",
-    "./learn/ui": "./src/learn/ui.tsx",
+    "./alerts": {
+      "types": "./src/alerts/index.ts",
+      "default": "./dist/alerts/index.js"
+    },
+    "./sort": {
+      "types": "./src/sort/index.ts",
+      "default": "./dist/sort/index.js"
+    },
+    "./seo": {
+      "types": "./src/seo/index.ts",
+      "default": "./dist/seo/index.js"
+    },
+    "./client-error": {
+      "types": "./src/client-error/index.ts",
+      "default": "./dist/client-error/index.js"
+    },
+    "./guides": {
+      "types": "./src/guides/index.ts",
+      "default": "./dist/guides/index.js"
+    },
+    "./learn": {
+      "types": "./src/learn/index.ts",
+      "default": "./dist/learn/index.js"
+    },
+    "./learn/build": {
+      "types": "./src/learn/build.ts",
+      "default": "./dist/learn/build.js"
+    },
+    "./learn/ui": {
+      "types": "./src/learn/ui.tsx",
+      "default": "./dist/learn/ui.js"
+    },
     "./learn/learn.css": "./src/learn/learn.css",
-    "./forms": "./src/forms/index.ts",
-    "./time": "./src/time/index.ts",
-    "./platform": "./src/platform/index.ts",
-    "./lint": "./src/lint/index.ts",
-    "./ui": "./src/ui/index.ts",
-    "./ui/bug-over-popup": "./src/ui/BugOverPopup.tsx",
-    "./ui/button-motion": "./src/ui/button-motion.tsx",
+    "./forms": {
+      "types": "./src/forms/index.ts",
+      "default": "./dist/forms/index.js"
+    },
+    "./time": {
+      "types": "./src/time/index.ts",
+      "default": "./dist/time/index.js"
+    },
+    "./platform": {
+      "types": "./src/platform/index.ts",
+      "default": "./dist/platform/index.js"
+    },
+    "./lint": {
+      "types": "./src/lint/index.ts",
+      "default": "./dist/lint/index.js"
+    },
+    "./ui": {
+      "types": "./src/ui/index.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./ui/bug-over-popup": {
+      "types": "./src/ui/BugOverPopup.tsx",
+      "default": "./dist/ui/BugOverPopup.js"
+    },
+    "./ui/button-motion": {
+      "types": "./src/ui/button-motion.tsx",
+      "default": "./dist/ui/button-motion.js"
+    },
     "./ui/*.css": "./src/ui/*.css",
-    "./fx": "./src/fx/index.ts",
+    "./fx": {
+      "types": "./src/fx/index.ts",
+      "default": "./dist/fx/index.js"
+    },
     "./fx/*.css": "./src/fx/*.css",
-    "./bug-report": "./src/bug-report/index.ts",
-    "./bug-report/button": "./src/bug-report/BugReport.tsx",
+    "./bug-report": {
+      "types": "./src/bug-report/index.ts",
+      "default": "./dist/bug-report/index.js"
+    },
+    "./bug-report/button": {
+      "types": "./src/bug-report/BugReport.tsx",
+      "default": "./dist/bug-report/BugReport.js"
+    },
     "./bug-report/bug-report.css": "./src/bug-report/bug-report.css",
-    "./guide-me": "./src/guide-me/index.ts",
-    "./guide-me/coach": "./src/guide-me/GuideMe.tsx",
-    "./guide-me/link": "./src/guide-me/GuideMeLink.tsx",
+    "./guide-me": {
+      "types": "./src/guide-me/index.ts",
+      "default": "./dist/guide-me/index.js"
+    },
+    "./guide-me/coach": {
+      "types": "./src/guide-me/GuideMe.tsx",
+      "default": "./dist/guide-me/GuideMe.js"
+    },
+    "./guide-me/link": {
+      "types": "./src/guide-me/GuideMeLink.tsx",
+      "default": "./dist/guide-me/GuideMeLink.js"
+    },
     "./guide-me/guide-me.css": "./src/guide-me/guide-me.css",
-    "./photos": "./src/photos/index.ts",
-    "./investor": "./src/investor/index.ts",
-    "./investor/ui": "./src/investor/ui.tsx",
+    "./photos": {
+      "types": "./src/photos/index.ts",
+      "default": "./dist/photos/index.js"
+    },
+    "./investor": {
+      "types": "./src/investor/index.ts",
+      "default": "./dist/investor/index.js"
+    },
+    "./investor/ui": {
+      "types": "./src/investor/ui.tsx",
+      "default": "./dist/investor/ui.js"
+    },
     "./investor/investor.css": "./src/investor/investor.css",
     "./sql/*": "./src/sql/*",
     "./ci/*": "./src/ci/*",
-    "./calendar": "./src/calendar/ics.ts",
-    "./calls": "./src/calls/index.ts",
-    "./calls/server": "./src/calls/token.ts",
-    "./calls/room": "./src/calls/CallRoom.tsx",
+    "./calendar": {
+      "types": "./src/calendar/ics.ts",
+      "default": "./dist/calendar/ics.js"
+    },
+    "./calls": {
+      "types": "./src/calls/index.ts",
+      "default": "./dist/calls/index.js"
+    },
+    "./calls/server": {
+      "types": "./src/calls/token.ts",
+      "default": "./dist/calls/token.js"
+    },
+    "./calls/room": {
+      "types": "./src/calls/CallRoom.tsx",
+      "default": "./dist/calls/CallRoom.js"
+    },
     "./calls/calls.css": "./src/calls/calls.css",
-    "./learn/visuals": "./src/learn/visuals.tsx",
-    "./steps": "./src/steps/index.ts",
-    "./heal": "./src/heal/index.ts",
-    "./heal/ui": "./src/heal/ui.tsx"
+    "./learn/visuals": {
+      "types": "./src/learn/visuals.tsx",
+      "default": "./dist/learn/visuals.js"
+    },
+    "./steps": {
+      "types": "./src/steps/index.ts",
+      "default": "./dist/steps/index.js"
+    },
+    "./heal": {
+      "types": "./src/heal/index.ts",
+      "default": "./dist/heal/index.js"
+    },
+    "./heal/ui": {
+      "types": "./src/heal/ui.tsx",
+      "default": "./dist/heal/ui.js"
+    },
+    "./src/*.ts": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    },
+    "./src/*.tsx": {
+      "types": "./src/*.tsx",
+      "default": "./dist/*.js"
+    },
+    "./src/*": "./src/*",
+    "./data/*": "./data/*",
+    "./bin/*": "./bin/*",
+    "./package.json": "./package.json"
   },
   "bin": {
     "almash-contract-test": "./bin/contract-test.mjs",
@@ -91,6 +292,7 @@
     "almash-learn": "./bin/learn.mjs"
   },
   "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types --no-warnings 'src/**/*.test.ts'",
     "test:sql": "bin/test-sql.sh"

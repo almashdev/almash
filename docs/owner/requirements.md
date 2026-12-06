@@ -791,3 +791,14 @@ How to use this file:
 - Owner: the account had used 1,807 of 2,000 included Actions minutes ("This is a problem"); then "Let's make everything public for now, I might need to switch to blacksmith at some point though"; then "Do this for all builds obviously"
 - Rule: no Almash repo spends paid Actions minutes. Repos go public only after a full-history scan: no secrets, no owner name, no origin address, no account numbers. Waste is cut (superseded runs cancelled, no double CI on push and PR, no full CI per branch push). `runs-on` stays one value per workflow so a move to Blacksmith or a self-hosted runner is a one-line change.
 - Done when: all 9 repos are public (owner clicks Change visibility), a month of runs stays under the free allowance, and `runs-on` is a single value in each workflow.
+
+### REQ-078 One owner for every shared feature: the kit is installed, not copied (CarmaCars single-owner work)
+- Status: in progress
+- Proof: docs/almash-port/single-owner.md (line counts before and after per repo); kit 0.5.0 package build (packages/kit/tsconfig.build.json, scripts/kit-release.sh, tag kit-vX.Y.Z); per brand: its "kit from one source" PR
+- Test: packages/kit/src/package.test.ts (every export resolves in the built package); each brand's full local suite before its merge
+- Asked: Dec 6 03:23 to 03:53
+- Owner (Dec 6 03:23, about CarmaCars): "R we doing single owner architecture? Look through our code base and look for examples of that and try to cut down the code base in like half. Make sure we don't have split architecture for the same things"
+- Owner (Dec 6 03:28): "Do this for all builds obviously"
+- Owner (Dec 6 03:52): "Don't rebuild a feature everywhere it has to be used."
+- Rule: a feature is built once and reused everywhere it is needed. For Almash that means it lives in the kit (packages/kit in this repo) and each brand only configures it (its words, colours, settings, data). Brands install the kit at a pinned version tag (`kit-vX.Y.Z`, a kit-only commit with the built `dist/`) and never commit a copy. Features first built in one brand (games, push, app shell cards, motion, OAuth callbacks, ledger, native-app scripts) move into the kit. Retired providers leave the code (Helcim; Airwallex is the one card provider; TokenRocket and PiggyBank stay crypto-only). Every brand gets a dead-code and duplicate sweep. Nothing a user can do today is lost.
+- Done when: no brand repo holds packages/kit, the moved features exist once in the kit, Helcim appears in no repo's code, every brand's full suite passes after its switch, and the before and after line counts are recorded.

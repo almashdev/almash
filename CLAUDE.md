@@ -36,6 +36,7 @@ This file is read at the start of every Claude Code session in this repo. Follow
 - One change record per migration in `docs/changes/`, and release notes in `docs/releases/`.
 - Settings (prices, fees, limits, wording an Admin may change) live in a settings table, never as constants in code.
 - No dead code. One implementation per rule: search before writing a helper.
+- Build a feature once and reuse it everywhere (owner, Dec 6: "Don't rebuild a feature everywhere it has to be used."). A feature two or more businesses need lives in the kit (packages/kit) and each brand only configures it. Brands install the kit at a pinned `kit-vX.Y.Z` tag (`scripts/kit-release.sh`); never copy kit files or a feature from another brand into a brand repo (REQ-078).
 
 ## Hosting (owner rule 2026-11-13)
 

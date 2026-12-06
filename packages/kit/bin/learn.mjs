@@ -11,7 +11,8 @@
 //   sql         prints sql/learn.sql.tmpl filled from learn.config.json (the tables migration, written once)
 //
 // Configuration: learn.config.json at the repository root. The how-to: docs/kit/guides-academy-deck.md (platform repo).
-import { check, generate, learnSql, loadConfig, writeMigration } from '../src/learn/build.ts';
+// An installed kit (node_modules, kit-vX.Y.Z tag) runs its built dist/ (Node strips no types there); the kit's own repo runs the source.
+const { check, generate, learnSql, loadConfig, writeMigration } = await import(import.meta.url.includes('/node_modules/') ? '../dist/learn/build.js' : '../src/learn/build.ts');
 
 const root = process.cwd();
 const cmd = process.argv[2];
