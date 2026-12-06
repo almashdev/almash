@@ -99,3 +99,16 @@ test('a seed file parses and needs its front matter', () => {
   assert.throws(() => parseSeed('x', 'no front matter'));
   assert.equal(slugOf('How a Booking Works, Day to Day!'), 'how-a-booking-works-day-to-day');
 });
+
+import { syncSeedTexts, blogTick } from './index.ts';
+test('seed texts sync once, keep an unpublished post unpublished, and the tick never throws', async () => {
+  const store = memoryStore();
+  const file = `---\ntitle: "How a booking works"\ndescription: x\ntopic: t1\npersona: a\ntags: booking\ndate: 2026-12-06\n---\nBody text.`;
+  assert.equal(await syncSeedTexts(store, { one: file }), 1);
+  assert.equal(await syncSeedTexts(store, { one: file }), 0);
+  await store.save({ ...(await store.get('one'))!, status: 'draft' });
+  await syncSeedTexts(store, { one: file.replace('Body text.', 'New text.') });
+  assert.equal((await store.get('one'))!.status, 'draft');
+  const r = await blogTick({ cfg, store, seeds: { bad: 'no front matter' }, ask: async () => ({ ok: false, message: 'x' }) });
+  assert.equal(r.write.done, 'error');
+});
