@@ -99,7 +99,7 @@ export function lintPost(p: PostText, c: LintContext): string[] {
   const paras = p.bodyMd.split(/\n{2,}/).map((x) => x.trim()).filter((x) => x && !x.startsWith('#'));
   const last = paras[paras.length - 1] ?? '';
   if (/^(in summary|overall|in conclusion|to wrap|so,? whether|ready to)/i.test(last)) out.push('do not end with a summary or a pitch: stop when the point is made');
-  const triples = (p.bodyMd.match(/\b[\w-]+, [\w -]+,? and [\w-]+\b/g) ?? []).length;
+  const triples = (p.bodyMd.match(/\b\w+(?: \w+)?, \w+(?: \w+)?,? and \w+(?: \w+)?\b/g) ?? []).length;
   if (triples > 3) out.push('too many three-item lists: vary the rhythm');
   const q = s.filter((x) => x.endsWith('?')).length;
   if (q > 2) out.push('at most 2 questions in a post');
