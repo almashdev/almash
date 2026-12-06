@@ -12,7 +12,7 @@ may link other Almash businesses by the rules below. Build once here; a brand on
 6. A test that runs `lintPost` over every seed (`seed.test.ts` pattern in each brand).
 
 ## Rules the code enforces
-- Voice: banned machine words (`AI_WORDS`), no long dashes, 450 to 1500 words, mixed sentence lengths, contractions, 2 to 5 specific headings, no summary ending, at most 2 questions, numbers only from the topic's facts, no first-person testimonials, each post differs from the brand's other posts (5-word runs under 10%).
+- Voice: banned machine words (`AI_WORDS`), no long dashes, 350 to 1500 words, mixed sentence lengths, contractions, 2 to 5 specific headings, no summary ending, at most 2 questions, numbers only from the topic's facts, no first-person testimonials, each post differs from the brand's other posts (5-word runs under 10%).
 - Links (Google reads templated links between commonly owned sites as a link scheme): `linkBudget` (30% none, 30% one, 25% two, 15% three), `planLinks` (only businesses sharing a topic tag, least linked first), once per business per post, descriptive anchors, an anchor at most twice per business, links inside sentences, nothing but the planned businesses. Pages render no link blocks.
 - Never PiggyBank. Never the supply side of CleanGuys, BuyBack or Zillions (put those words in `bannedTerms`).
 - Byline is the team (`Persona.byline`). A persona is a voice, not an invented person: no biography, photo or credentials.
