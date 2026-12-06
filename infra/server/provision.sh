@@ -83,10 +83,11 @@ cmd_stack() {
 
 # origin_cert <domain> <dir>: a new key and CSR here, the certificate from Cloudflare's Origin CA (15 years)
 origin_cert() {
-  local d="$1" dir="$2" out
+  local d="$1" dir="$2" out tok
+  tok=$(cf_token_for "$d") || tok="$CLOUDFLARE_API_TOKEN"
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$dir/key.pem" 2>/dev/null
   openssl req -new -key "$dir/key.pem" -subj "/CN=$d" -out "$dir/csr.pem" 2>/dev/null
-  out=$(curl -sS https://api.cloudflare.com/client/v4/certificates -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+  out=$(curl -sS https://api.cloudflare.com/client/v4/certificates -H "Authorization: Bearer $tok" \
     -H 'content-type: application/json' --data "$(jq -n --arg d "$d" --rawfile csr "$dir/csr.pem" \
     '{hostnames: [$d, "*." + $d], requested_validity: 5475, request_type: "origin-ecc", csr: $csr}')")
   jq -e '.success' <<<"$out" > /dev/null || { say "$d: Cloudflare refused the certificate: $(jq -c '.errors' <<<"$out" 2>/dev/null | cut -c1-300)"; return 1; }

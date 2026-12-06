@@ -27,6 +27,7 @@ Owner clicks are marked **(the owner)**. Everything else runs from GitHub Action
 | `ALMASH_ADMIN_TOKEN` | the token of step 3 | the owner |
 | `ALMASH_SSH_KEY` | private half of the install key (environment `production`) | made by `server-key` |
 | `CLOUDFLARE_API_TOKEN` | DNS Edit, Zone Settings Edit, SSL and Certificates Edit on the 8 zones. Used only on the runner | step 5 |
+| `CLOUDFLARE_API_TOKEN_2` | Optional. Same permissions, for zones that live in a second Cloudflare account (adrunners.ca, boook.ca, buybackprogram.ca, tokenrocket.ca). Each zone uses whichever token can see it | step 5 |
 | `BACKUP_S3_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` | step 5 |
 | `BACKUP_S3_BUCKET` | the R2 bucket. Everything goes under `almash/<slug>/` | step 5 |
 | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | R2 token limited to that bucket | step 5 |
