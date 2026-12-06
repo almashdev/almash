@@ -32,8 +32,8 @@ function byStation(features, month) {
   return [...m.values()];
 }
 const temp = byStation(await element('Mean daily temperature deg C')).filter((s) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].every((k) => typeof s.v[k] === 'number'));
-const rain = byStation(await element('Precipitation mm'), 13).filter((s) => typeof s.v[13] === 'number');
-const snow = byStation(await element('Snowfall cm'), 13).filter((s) => typeof s.v[13] === 'number');
+const rain = byStation(await element('Total precipitation mm'), 13).filter((s) => typeof s.v[13] === 'number');
+const snow = byStation(await element('Total snowfall cm'), 13).filter((s) => typeof s.v[13] === 'number');
 console.log('periods seen', JSON.stringify(seen));
 console.log(`stations with 12 months of temperature ${temp.length}, annual precipitation ${rain.length}, annual snowfall ${snow.length}`);
 
