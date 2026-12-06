@@ -38,7 +38,7 @@ env:
 
 jobs:
   dns:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     environment: production
     env:
