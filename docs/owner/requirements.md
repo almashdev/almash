@@ -861,7 +861,7 @@ How to use this file:
 
 
 ### REQ-085 A quiet blog on every brand except PiggyBank, human in voice, linking the other businesses (CarmaCars REQ number from the deploy thread)
-- Status: done in code Dec 6 (deploy and live check open)
+- Status: done
 - Proof: packages/kit/src/blog (lint, link plan, prompt, pipeline, store, pages, sitemap, SQL template blog.sql.tmpl); per brand: config, routes, migration, starting posts
 - Brands (all merged Dec 6): CarmaCars REQ-824 (migration 6180), CleanGuys 47, Boook 53, AdRunners 51, BuyBack 38, TokenRocket 51, Zillions 71, Ajar 52 (migration 0101), all on kit-v0.13.4. Almash parent site not done (no brand pages to speak of, so no link targets). Needs LLM_URL and LLM_MODEL in each server env for model-written posts.
 - Test: packages/kit/src/blog/blog.test.ts, test-sql.sh (blog template), each brand's blog test
