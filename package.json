@@ -1,0 +1,489 @@
+{
+  "name": "@almash/kit",
+  "version": "0.13.3",
+  "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "files": [
+    "src",
+    "dist",
+    "data",
+    "bin",
+    "scripts",
+    "tsconfig.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./sso": {
+      "types": "./src/sso/index.ts",
+      "default": "./dist/sso/index.js"
+    },
+    "./internal": {
+      "types": "./src/internal/index.ts",
+      "default": "./dist/internal/index.js"
+    },
+    "./security": {
+      "types": "./src/security/index.ts",
+      "default": "./dist/security/index.js"
+    },
+    "./auth": {
+      "types": "./src/auth/index.ts",
+      "default": "./dist/auth/index.js"
+    },
+    "./db": {
+      "types": "./src/db/index.ts",
+      "default": "./dist/db/index.js"
+    },
+    "./email": {
+      "types": "./src/email/index.ts",
+      "default": "./dist/email/index.js"
+    },
+    "./comms": {
+      "types": "./src/comms/index.ts",
+      "default": "./dist/comms/index.js"
+    },
+    "./payments": {
+      "types": "./src/payments/index.ts",
+      "default": "./dist/payments/index.js"
+    },
+    "./payments/airwallex-browser": {
+      "types": "./src/payments/airwallex-browser.ts",
+      "default": "./dist/payments/airwallex-browser.js"
+    },
+    "./voice": {
+      "types": "./src/voice/index.ts",
+      "default": "./dist/voice/index.js"
+    },
+    "./voice/client": {
+      "types": "./src/voice/client.ts",
+      "default": "./dist/voice/client.js"
+    },
+    "./voice/voice.css": "./src/voice/voice.css",
+    "./esign": {
+      "types": "./src/esign/index.ts",
+      "default": "./dist/esign/index.js"
+    },
+    "./storage": {
+      "types": "./src/storage/index.ts",
+      "default": "./dist/storage/index.js"
+    },
+    "./track": {
+      "types": "./src/track/index.ts",
+      "default": "./dist/track/index.js"
+    },
+    "./track/emit": {
+      "types": "./src/track/emit.ts",
+      "default": "./dist/track/emit.js"
+    },
+    "./places": {
+      "types": "./src/places/index.ts",
+      "default": "./dist/places/index.js"
+    },
+    "./world-places": {
+      "types": "./src/world-places/index.ts",
+      "default": "./dist/world-places/index.js"
+    },
+    "./crypto-coins": {
+      "types": "./src/crypto-coins/index.ts",
+      "default": "./dist/crypto-coins/index.js"
+    },
+    "./live": {
+      "types": "./src/live/index.ts",
+      "default": "./dist/live/index.js"
+    },
+    "./chat": {
+      "types": "./src/chat/index.ts",
+      "default": "./dist/chat/index.js"
+    },
+    "./chat/widget": {
+      "types": "./src/chat/Widget.tsx",
+      "default": "./dist/chat/Widget.js"
+    },
+    "./chat/inbox": {
+      "types": "./src/chat/Inbox.tsx",
+      "default": "./dist/chat/Inbox.js"
+    },
+    "./chat/chat.css": "./src/chat/chat.css",
+    "./search": {
+      "types": "./src/search/index.ts",
+      "default": "./dist/search/index.js"
+    },
+    "./search/widget": {
+      "types": "./src/search/SiteSearch.tsx",
+      "default": "./dist/search/SiteSearch.js"
+    },
+    "./search/search.css": "./src/search/search.css",
+    "./wallet": {
+      "types": "./src/wallet/index.ts",
+      "default": "./dist/wallet/index.js"
+    },
+    "./whatsnew": {
+      "types": "./src/whatsnew/index.ts",
+      "default": "./dist/whatsnew/index.js"
+    },
+    "./whatsnew/widget": {
+      "types": "./src/whatsnew/WhatsNew.tsx",
+      "default": "./dist/whatsnew/WhatsNew.js"
+    },
+    "./whatsnew/whatsnew.css": "./src/whatsnew/whatsnew.css",
+    "./alerts": {
+      "types": "./src/alerts/index.ts",
+      "default": "./dist/alerts/index.js"
+    },
+    "./sort": {
+      "types": "./src/sort/index.ts",
+      "default": "./dist/sort/index.js"
+    },
+    "./seo": {
+      "types": "./src/seo/index.ts",
+      "default": "./dist/seo/index.js"
+    },
+    "./site-menu": {
+      "types": "./src/site-menu/index.ts",
+      "default": "./dist/site-menu/index.js"
+    },
+    "./site-menu/rules": {
+      "types": "./src/site-menu/rules.ts",
+      "default": "./dist/site-menu/rules.js"
+    },
+    "./site-menu/site-menu.css": "./src/site-menu/site-menu.css",
+    "./seo-viz": {
+      "types": "./src/seo-viz/index.ts",
+      "default": "./dist/seo-viz/index.js"
+    },
+    "./place-data": {
+      "types": "./src/place-data/index.ts",
+      "default": "./dist/place-data/index.js"
+    },
+    "./seo-viz/viz.css": "./src/seo-viz/viz.css",
+    "./seo-viz/viz-standalone.css": "./src/seo-viz/viz-standalone.css",
+    "./client-error": {
+      "types": "./src/client-error/index.ts",
+      "default": "./dist/client-error/index.js"
+    },
+    "./blog": {
+      "types": "./src/blog/index.ts",
+      "default": "./dist/blog/index.js"
+    },
+    "./blog/pages": {
+      "types": "./src/blog/Pages.tsx",
+      "default": "./dist/blog/Pages.js"
+    },
+    "./blog/ask": {
+      "types": "./src/blog/ask.ts",
+      "default": "./dist/blog/ask.js"
+    },
+    "./blog/seed-fs": {
+      "types": "./src/blog/seed-fs.ts",
+      "default": "./dist/blog/seed-fs.js"
+    },
+    "./blog/blog.css": "./src/blog/blog.css",
+    "./guides": {
+      "types": "./src/guides/index.ts",
+      "default": "./dist/guides/index.js"
+    },
+    "./learn": {
+      "types": "./src/learn/index.ts",
+      "default": "./dist/learn/index.js"
+    },
+    "./learn/build": {
+      "types": "./src/learn/build.ts",
+      "default": "./dist/learn/build.js"
+    },
+    "./learn/ui": {
+      "types": "./src/learn/ui.tsx",
+      "default": "./dist/learn/ui.js"
+    },
+    "./learn/learn.css": "./src/learn/learn.css",
+    "./forms": {
+      "types": "./src/forms/index.ts",
+      "default": "./dist/forms/index.js"
+    },
+    "./time": {
+      "types": "./src/time/index.ts",
+      "default": "./dist/time/index.js"
+    },
+    "./platform": {
+      "types": "./src/platform/index.ts",
+      "default": "./dist/platform/index.js"
+    },
+    "./lint": {
+      "types": "./src/lint/index.ts",
+      "default": "./dist/lint/index.js"
+    },
+    "./ui": {
+      "types": "./src/ui/index.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./ui/bug-over-popup": {
+      "types": "./src/ui/BugOverPopup.tsx",
+      "default": "./dist/ui/BugOverPopup.js"
+    },
+    "./ui/button-motion": {
+      "types": "./src/ui/button-motion.tsx",
+      "default": "./dist/ui/button-motion.js"
+    },
+    "./ui/*.css": "./src/ui/*.css",
+    "./fx": {
+      "types": "./src/fx/index.ts",
+      "default": "./dist/fx/index.js"
+    },
+    "./fx/*.css": "./src/fx/*.css",
+    "./bug-report": {
+      "types": "./src/bug-report/index.ts",
+      "default": "./dist/bug-report/index.js"
+    },
+    "./bug-report/button": {
+      "types": "./src/bug-report/BugReport.tsx",
+      "default": "./dist/bug-report/BugReport.js"
+    },
+    "./bug-report/bug-report.css": "./src/bug-report/bug-report.css",
+    "./guide-me": {
+      "types": "./src/guide-me/index.ts",
+      "default": "./dist/guide-me/index.js"
+    },
+    "./guide-me/coach": {
+      "types": "./src/guide-me/GuideMe.tsx",
+      "default": "./dist/guide-me/GuideMe.js"
+    },
+    "./guide-me/link": {
+      "types": "./src/guide-me/GuideMeLink.tsx",
+      "default": "./dist/guide-me/GuideMeLink.js"
+    },
+    "./guide-me/guide-me.css": "./src/guide-me/guide-me.css",
+    "./photos": {
+      "types": "./src/photos/index.ts",
+      "default": "./dist/photos/index.js"
+    },
+    "./investor": {
+      "types": "./src/investor/index.ts",
+      "default": "./dist/investor/index.js"
+    },
+    "./investor/ui": {
+      "types": "./src/investor/ui.tsx",
+      "default": "./dist/investor/ui.js"
+    },
+    "./investor/investor.css": "./src/investor/investor.css",
+    "./sql/*": "./src/sql/*",
+    "./ci/*": "./src/ci/*",
+    "./calendar": {
+      "types": "./src/calendar/ics.ts",
+      "default": "./dist/calendar/ics.js"
+    },
+    "./calls": {
+      "types": "./src/calls/index.ts",
+      "default": "./dist/calls/index.js"
+    },
+    "./calls/server": {
+      "types": "./src/calls/token.ts",
+      "default": "./dist/calls/token.js"
+    },
+    "./calls/room": {
+      "types": "./src/calls/CallRoom.tsx",
+      "default": "./dist/calls/CallRoom.js"
+    },
+    "./calls/calls.css": "./src/calls/calls.css",
+    "./learn/visuals": {
+      "types": "./src/learn/visuals.tsx",
+      "default": "./dist/learn/visuals.js"
+    },
+    "./steps": {
+      "types": "./src/steps/index.ts",
+      "default": "./dist/steps/index.js"
+    },
+    "./heal": {
+      "types": "./src/heal/index.ts",
+      "default": "./dist/heal/index.js"
+    },
+    "./heal/ui": {
+      "types": "./src/heal/ui.tsx",
+      "default": "./dist/heal/ui.js"
+    },
+    "./push": {
+      "types": "./src/push/fcm.ts",
+      "default": "./dist/push/fcm.js"
+    },
+    "./ledger": {
+      "types": "./src/ledger/index.ts",
+      "default": "./dist/ledger/index.js"
+    },
+    "./ledger/pdf": {
+      "types": "./src/ledger/pdf.ts",
+      "default": "./dist/ledger/pdf.js"
+    },
+    "./ledger/render": "./bin/ledger-render.mjs",
+    "./native/bridge": {
+      "types": "./src/native/bridge.ts",
+      "default": "./dist/native/bridge.js"
+    },
+    "./native/camera": {
+      "types": "./src/native/camera.ts",
+      "default": "./dist/native/camera.js"
+    },
+    "./native/shell": {
+      "types": "./src/native/shell.ts",
+      "default": "./dist/native/shell.js"
+    },
+    "./native/AppShell": {
+      "types": "./src/native/AppShell.tsx",
+      "default": "./dist/native/AppShell.js"
+    },
+    "./native/AppUnlockCard": {
+      "types": "./src/native/AppUnlockCard.tsx",
+      "default": "./dist/native/AppUnlockCard.js"
+    },
+    "./native/ShareButton": {
+      "types": "./src/native/ShareButton.tsx",
+      "default": "./dist/native/ShareButton.js"
+    },
+    "./motion": {
+      "types": "./src/motion/react.tsx",
+      "default": "./dist/motion/react.js"
+    },
+    "./motion/runtime": {
+      "types": "./src/motion/runtime.ts",
+      "default": "./dist/motion/runtime.js"
+    },
+    "./motion/motion.css": "./src/motion/motion.css",
+    "./loader": {
+      "types": "./src/loader/RouteProgress.tsx",
+      "default": "./dist/loader/RouteProgress.js"
+    },
+    "./loader/skeletons": {
+      "types": "./src/loader/skeletons.tsx",
+      "default": "./dist/loader/skeletons.js"
+    },
+    "./loader/BrandLoader": {
+      "types": "./src/loader/BrandLoader.tsx",
+      "default": "./dist/loader/BrandLoader.js"
+    },
+    "./loader/loader.css": "./src/loader/loader.css",
+    "./push/AppAlertsCard": {
+      "types": "./src/push/AppAlertsCard.tsx",
+      "default": "./dist/push/AppAlertsCard.js"
+    },
+    "./games/play": {
+      "types": "./src/games/play.ts",
+      "default": "./dist/games/play.js"
+    },
+    "./games/theme": {
+      "types": "./src/games/theme.tsx",
+      "default": "./dist/games/theme.js"
+    },
+    "./games/GameStage": {
+      "types": "./src/games/GameStage.tsx",
+      "default": "./dist/games/GameStage.js"
+    },
+    "./games/Blackjack": {
+      "types": "./src/games/Blackjack.tsx",
+      "default": "./dist/games/Blackjack.js"
+    },
+    "./games/Coin": {
+      "types": "./src/games/Coin.tsx",
+      "default": "./dist/games/Coin.js"
+    },
+    "./games/Cups": {
+      "types": "./src/games/Cups.tsx",
+      "default": "./dist/games/Cups.js"
+    },
+    "./games/Dice": {
+      "types": "./src/games/Dice.tsx",
+      "default": "./dist/games/Dice.js"
+    },
+    "./games/Doors": {
+      "types": "./src/games/Doors.tsx",
+      "default": "./dist/games/Doors.js"
+    },
+    "./games/Drop": {
+      "types": "./src/games/Drop.tsx",
+      "default": "./dist/games/Drop.js"
+    },
+    "./games/Mystery": {
+      "types": "./src/games/Mystery.tsx",
+      "default": "./dist/games/Mystery.js"
+    },
+    "./games/Pack": {
+      "types": "./src/games/Pack.tsx",
+      "default": "./dist/games/Pack.js"
+    },
+    "./games/Plinko": {
+      "types": "./src/games/Plinko.tsx",
+      "default": "./dist/games/Plinko.js"
+    },
+    "./games/Scratch": {
+      "types": "./src/games/Scratch.tsx",
+      "default": "./dist/games/Scratch.js"
+    },
+    "./games/Slots": {
+      "types": "./src/games/Slots.tsx",
+      "default": "./dist/games/Slots.js"
+    },
+    "./games/Wheel": {
+      "types": "./src/games/Wheel.tsx",
+      "default": "./dist/games/Wheel.js"
+    },
+    "./src/*.ts": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    },
+    "./src/*.tsx": {
+      "types": "./src/*.tsx",
+      "default": "./dist/*.js"
+    },
+    "./src/*": "./src/*",
+    "./data/*": "./data/*",
+    "./bin/*": "./bin/*",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "almash-contract-test": "./bin/contract-test.mjs",
+    "almash-check-migrations": "./bin/check-migrations.mjs",
+    "almash-check-text": "./bin/check-text.sh",
+    "almash-check-checkin-wording": "./bin/check-checkin-wording.mjs",
+    "almash-seo-audit": "./bin/seo-audit.mjs",
+    "almash-learn": "./bin/learn.mjs",
+    "almash-native-app-check": "./bin/native-app-check.mjs",
+    "almash-native-app-scaffold": "./bin/native-app-scaffold.mjs",
+    "almash-ledger-render": "./bin/ledger-render.mjs"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --no-warnings 'src/**/*.test.ts'",
+    "test:sql": "bin/test-sql.sh"
+  },
+  "peerDependencies": {
+    "next": ">=15",
+    "react": ">=19",
+    "react-dom": ">=19",
+    "postgres": ">=3.4",
+    "pdf-lib": ">=1.17",
+    "livekit-client": ">=2.5"
+  },
+  "peerDependenciesMeta": {
+    "postgres": {
+      "optional": true
+    },
+    "pdf-lib": {
+      "optional": true
+    },
+    "livekit-client": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "pdf-lib": "^1.17.1",
+    "postgres": "^3.4.9",
+    "@types/react": "^19",
+    "typescript": "^5"
+  }
+}
