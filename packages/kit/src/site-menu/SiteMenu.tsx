@@ -3,7 +3,8 @@ import { usePathname } from 'next/navigation';
 import Link from '../ui/Link';
 import type { MenuItem } from './types';
 
-const here = (href: string, path: string | null) => !!path && (href.split(/[?#]/)[0] || '/') === path;
+// A link with a filter or anchor in it (?type=hat, /#quote) is never the page you are on: only the path-only links mark current.
+const here = (href: string, path: string | null) => !/[?#]/.test(href) && !!path && href === path;
 const within = (it: MenuItem, path: string | null) => here(it.href, path) || !!it.children?.some((c) => here(c.href, path));
 
 /**
