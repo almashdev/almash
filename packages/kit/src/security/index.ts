@@ -9,3 +9,4 @@ export * from './rate.ts';
 export * from './turnstile.ts';
 export * from './bot-shield.ts';
 export { maskPersonal } from '../db/friendly.ts';
+export * from './field-crypto.ts';
