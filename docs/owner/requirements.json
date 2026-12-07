@@ -994,5 +994,17 @@
     "done_when": "every brand except PiggyBank serves /notes with its starting posts at 375 and 1440, the sitemap lists them, the lint passes on every post, and the pipeline job is wired.",
     "proof": "packages/kit/src/blog (lint, link plan, prompt, pipeline, store, pages, sitemap, SQL template blog.sql.tmpl); per brand: config, routes, migration, starting posts",
     "test": "packages/kit/src/blog/blog.test.ts, test-sql.sh (blog template), each brand's blog test"
+  },
+  {
+    "id": "REQ-086",
+    "title": "Floating popups never overlap: the discount game popup and the chat popup (CarmaCars and every Almash brand)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 01:34",
+    "owner_quote": "\"also the discount game popup and chat popup overlap in a lot of the almash builds\"",
+    "rule": "one shared floating-layer rule in the kit (@almash/kit/ui/float.css). Corner launchers (chat, game badge, help) sit in numbered slots of their corner so they stack and never touch. A modal (the game popup) hides every launcher while it is open, and an open chat panel hides the other launchers. Brands mark their widgets with data-ak-float, data-ak-slot and data-ak-modal; they do not position them on their own. A CI check fails when two visible fixed parts overlap, or when a launcher is drawn over an open modal. Cookie bars are exempt (they leave on a tap).",
+    "done_when": "on every brand and CarmaCars the game popup and the chat popup never overlap at 375 and 1440, the shared rule is installed from the kit, and the check runs in each brand's CI.",
+    "proof": "none yet",
+    "test": "kit bin/float-overlap.mjs (almash-float-overlap), run in each brand's CI at 375 and 1440"
   }
 ]
