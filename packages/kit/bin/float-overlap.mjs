@@ -15,6 +15,10 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const URLS = ['/', ...(arg('--urls', '') ?? '').split(',').filter(Boolean)];
 const OPEN = (arg('--open', '') ?? '').split('||').map((s) => s.trim()).filter(Boolean);
 const WAIT = Number(arg('--wait', '6')) * 1000;
+// --skip is how many seconds of page time to fast-forward (the fake clock runs every popup timer at once, so a game
+// that shows after 25 s or after a long dwell is seen without waiting). --local key=value,key=value seeds localStorage.
+const SKIP = Number(arg('--skip', '120')) * 1000;
+const LOCAL = (arg('--local', '') ?? '').split(',').filter(Boolean).map((kv) => kv.split('='));
 
 /** Problems on the page as it stands now. */
 function measure() {
@@ -53,13 +57,21 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 const fails = []; let looked = 0;
 for (const width of [375, 1440]) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: 'reduce' });
+  // a person's browser, not an automated one: games and prompts hide themselves from navigator.webdriver
+  await ctx.addInitScript(([kv]) => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); try { for (const [k, v] of kv) localStorage.setItem(k, v); } catch {} }, [LOCAL]);
   const page = await ctx.newPage();
+  await page.clock.install();
   for (const u of URLS) {
     const r = await page.goto(BASE + u, { waitUntil: 'load', timeout: 60000 }).catch((e) => ({ status: () => String(e.message).slice(0, 80) }));
     if (r?.status?.() !== 200) { fails.push(`${u} at ${width}: answered ${r?.status?.()}`); continue; }
     // a popup may come late (a timer, a scroll): look at the page at 0, half and full wait, and after each --open click
     const steps = [0, WAIT / 2, WAIT / 2];
     for (const ms of steps) { await page.waitForTimeout(ms); looked++; for (const b of await page.evaluate(measure)) fails.push(`${u} at ${width}: ${b}`); }
+    // then jump the page clock ahead in four steps and look after each (timers fire, scroll-free popups appear)
+    for (let i = 1; i <= 4; i++) {
+      await page.clock.fastForward(SKIP / 4).catch(() => {}); await page.waitForTimeout(600); looked++;
+      for (const b of await page.evaluate(measure)) fails.push(`${u} at ${width} after ${(SKIP / 4000) * i} s: ${b}`);
+    }
     for (const sel of OPEN) {
       const el = page.locator(sel).first();
       if (!(await el.isVisible().catch(() => false))) continue;
