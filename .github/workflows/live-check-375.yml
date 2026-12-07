@@ -7,12 +7,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          echo "== what adrunners.ca serves"
-          dig +short adrunners.ca A; dig +short adrunners.ca MX
-          curl -sS -m 20 -L -o /tmp/p.html -w "HTTP %{http_code} %{url_effective}\n" https://adrunners.ca/ || true
-          grep -io '<title>[^<]*' /tmp/p.html | head -2; head -c 400 /tmp/p.html | tr '\n' ' '; echo
-          for d in adrunner.ca getadrunners.ca adrunners.com adrunners.co theadrunners.ca adrunnersca.com adrunners.net adrunnersprint.ca adrunnerz.ca myadrunners.ca; do
-            tld=${d##*.}
-            case $tld in ca) u="https://rdap.org/domain/$d";; *) u="https://rdap.org/domain/$d";; esac
-            c=$(curl -sS -m 25 -L -o /tmp/r.json -w '%{http_code}' "$u"); echo "$d HTTP $c $(jq -c '[(.events[]?|select(.eventAction=="registration")|.eventDate)]' /tmp/r.json 2>/dev/null)"
+          for n in ooto adru adro arun runz adrn aduo odro orun adrx dorr hanga ooda ooka adda adzo; do
+            c=$(curl -sS -m 25 -L -o /tmp/r.json -w '%{http_code}' "https://rdap.org/domain/$n.ca"); echo "RES $n.ca $c"
           done
