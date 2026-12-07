@@ -1,8 +1,7 @@
 import 'server-only';
-import { runAgent, localModel, STEP_SCHEMA, type BrandChat, type ChatTool } from '@kit/chat/index.ts';
+import { rulesAgent, type BrandChat, type ChatTool } from '@kit/chat/index.ts';
 import type { ChatDb, StaffDb, VisitorDeps } from '@kit/chat/server.ts';
 import { call } from './db';
-import { env } from './env';
 import { brands, publicSettings } from './settings';
 
 // Live chat on almash.ca (kit chat, migration 0023). The assistant is the server's own model; it answers from the
@@ -68,18 +67,12 @@ export async function almashChat(): Promise<BrandChat> {
   };
 }
 
-/** The visitor route's dependencies: the assistant runs on the server's own model (LLM_URL, LLM_MODEL). */
+/** The visitor route's dependencies: the assistant answers from the facts in plain code (kit rulesAgent, REQ-086), no model. */
 export async function visitorDeps(): Promise<VisitorDeps> {
   const brand = await almashChat();
-  const base = env.get('LLM_URL'), model = env.get('LLM_MODEL') ?? 'carmacars-llm';
   return {
     db: chatDb,
     greeting: () => 'Hi, this is the Almash assistant. Ask about our companies, jobs or enquiries, or ask for a person.',
-    answer: async (st, text) => {
-      // without LLM_URL the common questions (jobs, contact) still answer from the facts; anything else goes to a person
-      const ask = base ? localModel({ base, model, schema: STEP_SCHEMA })
-        : async () => ({ ok: false as const, reason: 'unavailable' as const, message: 'The local model is not set up (LLM_URL)' });
-      return runAgent(brand, ask, { history: st.history, text, page: st.page, item: st.item, name: st.name, email: st.email, phone: st.phone });
-    }
+    answer: async (st, text) => rulesAgent(brand, { history: st.history, text, page: st.page, item: st.item, name: st.name, email: st.email, phone: st.phone })
   };
 }
