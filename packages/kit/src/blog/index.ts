@@ -7,6 +7,6 @@ export { systemPrompt, userPrompt, POST_SCHEMA } from './prompt.ts';
 export { writeNextPost, pickPersona, slugOf, type Ask, type WriteResult } from './pipeline.ts';
 export { pgBlogStore, memoryStore, type Query } from './store.ts';
 export { parseSeed, syncSeedTexts } from './seed.ts';
-export { localAsk } from './ask.ts';
+export { aiAsk } from './ask.ts';
 export { blogTick, type TickResult } from './tick.ts';
 export { blogSitemap } from './sitemap.ts';

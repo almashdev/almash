@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Floating parts never overlap (kit REQ-086, the owner, Dec 7: "the discount game popup and chat popup overlap in a lot of
+// Floating parts never overlap (kit REQ-087, the owner, Dec 7: "the discount game popup and chat popup overlap in a lot of
 // the almash builds"). Opens the home page and any --urls at 375 and 1440 and fails when:
 //   - two visible fixed parts (a chat launcher, a game badge, a help card) overlap each other,
 //   - a modal covers the window (a game popup) and a part outside it is drawn over it (a launcher on top of the modal).

@@ -19,5 +19,6 @@ Computed with no dataset: `daylight` (NOAA solar method), `nearby` (GeoNames). M
 /mnt/project-files/seo-data-per-brand.md (approved Dec 6): add a block in `blocks.ts` with its dataset id and a test.
 
 Computed with no dataset (rule, cited): `holidays` = Ontario public holidays for the current year (Ontario places only; dates from the Employment Standards Act rules, Easter by the Meeus method).
+`observances` = Canadian Heritage fixed-date heritage months and cultural days (Canadian places). `bylaws` dataset = official by-law page per city (32 cities: 28 Ontario plus Vancouver, Calgary, Winnipeg, Halifax; search-verified Dec 7); a neighbourhood falls back to its city. More cities: add a row only from the city's own site.
 
 State (Dec 7): census (1,383 places) and climate (1,870 places) are loaded. Not built, needs a source we can reach from the server: cultural calendar by language (census only has English/French/other, so no per-language match) and local bylaws (need one verified URL per city; never guessed).

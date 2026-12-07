@@ -870,7 +870,16 @@ How to use this file:
 - Rule: the blog lives at /notes, in no menu, with one quiet footer link and its own sitemap file. Posts explain how the business works, in a human voice (kit lint: banned machine words, no long dashes, varied rhythm, numbers only from facts, no first-person testimonials). One implementation in the kit; a brand sets its config (personas, topics with facts, link targets). Cross-links follow the link-scheme rules: a budget per post (30% carry none, never above 3), only businesses that share a subject with the post, once per business per post, descriptive varied anchors (an anchor at most twice per business), links inside sentences only, no sidebar or footer link blocks, no other site linked. Never PiggyBank, never a supply side (REQ-082). The byline is the team, with no invented person, history or photo. The pipeline writes at most one post per 3 days on the server's own model and publishes only what passes the lint. This supersedes docs/handoff/SEO_STRATEGY.md section 6 rule 3 (one link per page) for the blog only; programmatic pages stay link-free.
 - Done when: every brand except PiggyBank serves /notes with its starting posts at 375 and 1440, the sitemap lists them, the lint passes on every post, and the pipeline job is wired.
 
-### REQ-086 Floating popups never overlap: the discount game popup and the chat popup (CarmaCars and every Almash brand)
+### REQ-086 Almash AI: plain code first, then one paid API (CarmaCars REQ-835 and REQ-836)
+- Status: in progress
+- Proof: packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk
+- Test: packages/kit/src/chat/chat.test.ts (rules), packages/kit/src/ai/ai.test.ts
+- Asked: Dec 7 01:16 UTC and 01:24 UTC (Toronto Dec 6 20:16 and 20:24)
+- Owner: "Most of the stuff you had the AI doing, like the chat assistant and the ID checks and whatever else you had the AI doing, could be done with code. Please try to do your best to do that." And: "Figure out what the best option is. I think it’s Kimi but maybe it’s Cloudflare idk and if we have a paid plan then we should dissemble the local model"
+- Rule: code first. Live chat on every brand answers from escalation words, FAQ entries and the rules planner, never a model; a message no rule understands goes to a person. A model runs only where code cannot (blog writing, the staff assistant, photo reads). Provider is Cloudflare Workers AI (CarmaCars REQ-836 decision, docs/owner/ai-provider.md there); it is settings, never code: AI_API_KEY with CLOUDFLARE_ACCOUNT_ID, or AI_API_BASE for Kimi or any OpenAI-compatible provider, AI_TEXT_MODEL, AI_VISION_MODEL. The server's own model (LLM_URL) is only a fallback while it is still installed, then it is removed. No Anthropic or Gemini API.
+- Done when: no brand reads LLM_MODEL, calls Anthropic, or runs its chat on a model; every brand's notes job and assistant use the kit ai adapter; the Almash server runs no Ollama once AI_API_KEY is set.
+
+### REQ-087 Floating popups never overlap: the discount game popup and the chat popup (CarmaCars and every Almash brand)
 - Status: in progress
 - Proof: none yet
 - Test: kit bin/float-overlap.mjs (almash-float-overlap), run in each brand's CI at 375 and 1440

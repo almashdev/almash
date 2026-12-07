@@ -19,3 +19,30 @@ export function ontarioHolidays(y: number): Holiday[] {
   ];
   return list.map(([name, date]) => ({ name, date, month: date.getUTCMonth(), day: date.getUTCDate() })).sort((a, b) => a.date.getTime() - b.date.getTime());
 }
+
+/** Heritage months and cultural days from Canadian Heritage's list of important commemorative days (fixed dates and months only). */
+export const OBSERVANCES: ReadonlyArray<readonly [string, string]> = [
+  ["January", "Tamil Heritage Month"],
+  ["February", "Black History Month"],
+  ["March", "Irish Heritage Month"],
+  ["March 21", "International Day for the Elimination of Racial Discrimination"],
+  ["April", "Sikh Heritage Month"],
+  ["May", "Asian Heritage Month"],
+  ["May", "Canadian Jewish Heritage Month"],
+  ["May", "Polish Heritage Month"],
+  ["June", "National Indigenous History Month"],
+  ["June", "Italian Heritage Month"],
+  ["June", "Filipino Heritage Month"],
+  ["June", "Portuguese Heritage Month"],
+  ["June 21", "National Indigenous Peoples Day"],
+  ["June 27", "Canadian Multiculturalism Day"],
+  ["August 1", "Emancipation Day"],
+  ["August 15", "National Acadian Day"],
+  ["September 30", "National Day for Truth and Reconciliation"],
+  ["October", "German Heritage Month"],
+  ["October", "Canadian Islamic History Month"],
+  ["October", "Latin American Heritage Month"],
+  ["November", "Hindu Heritage Month"],
+  ["November", "Lebanese Heritage Month"],
+  ["November 11", "Remembrance Day"]
+];
