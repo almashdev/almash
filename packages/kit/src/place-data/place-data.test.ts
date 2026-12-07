@@ -29,3 +29,13 @@ test('daylight for Toronto is plausible: June day about 15 h, December about 9 h
     assert.ok((z.set - z.rise) / 60 > 8.7 && (z.set - z.rise) / 60 < 9.3);
     assert.match(hhmm(a.rise), /^5:\d\d$/);
   });
+test('Ontario holidays follow their rules', async () => {
+  const { ontarioHolidays, easter } = await import('./holidays.ts');
+  const h = (y: number) => Object.fromEntries(ontarioHolidays(y).map((x) => [x.name, `${x.month + 1}-${x.day}`]));
+  assert.equal(easter(2026).toISOString().slice(0, 10), '2026-04-05');
+  assert.deepEqual([h(2026)['Good Friday'], h(2026)['Family Day'], h(2026)['Victoria Day'], h(2026)['Labour Day'], h(2026)['Thanksgiving']], ['4-3', '2-16', '5-18', '9-7', '10-12']);
+  assert.equal(h(2027)['Victoria Day'], '5-24');
+  const ids = placeBoard(makeCtx({ ...place, slug: 'canada-ontario-toronto' }, [], dir), ['holidays']).sections.map((s) => s.id);
+  assert.deepEqual(ids, ['holidays']);
+  assert.deepEqual(placeBoard(makeCtx({ ...place, slug: 'canada-alberta-x' }, [], dir), ['holidays']).sections, []);
+});
