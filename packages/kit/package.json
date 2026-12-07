@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.19.0",
+  "version": "0.18.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -477,6 +477,22 @@
     "./native-app/PortalShell": {
       "types": "./src/native-app/rn/PortalShell.tsx",
       "default": "./dist/native-app/rn/PortalShell.js"
+    },
+    "./native-app/view": {
+      "types": "./src/native-app/view.ts",
+      "default": "./dist/native-app/view.js"
+    },
+    "./native-app/view-registry": {
+      "types": "./src/native-app/view-registry.ts",
+      "default": "./dist/native-app/view-registry.js"
+    },
+    "./native-app/Blocks": {
+      "types": "./src/native-app/rn/Blocks.tsx",
+      "default": "./dist/native-app/rn/Blocks.js"
+    },
+    "./native-app/ViewScreen": {
+      "types": "./src/native-app/rn/ViewScreen.tsx",
+      "default": "./dist/native-app/rn/ViewScreen.js"
     }
   },
   "bin": {
@@ -516,6 +532,12 @@
       "optional": true
     },
     "livekit-client": {
+      "optional": true
+    },
+    "next": {
+      "optional": true
+    },
+    "react-dom": {
       "optional": true
     }
   },

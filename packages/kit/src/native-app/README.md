@@ -6,6 +6,7 @@ One native foundation for every brand app. A brand app configures it (theme toke
 - `rn/theme.tsx`: `ThemeProvider` with the brand's light and dark colours, motion, spacing, type, reduced motion.
 - `rn/ui.tsx`: Button, Field, Screen, Card, Row, Badge, Photo, Skeleton, Empty, Sheet, Reveal, Pressy.
 - `rn/PullActions.tsx`: `PullActionsList`, a list that refreshes, shows search or opens an action tray on a longer pull.
+- `view.ts`, `view-registry.ts`, `rn/Blocks.tsx`, `rn/ViewScreen.tsx`: the view document. The brand server answers GET /api/m/v1/v/<path> with a ViewDoc (blocks, forms, pull actions, live reload) from one registry; the app draws it with `ViewScreen`. This makes every site page and portal screen a native screen without one hand-written screen each.
 - `rn/PortalShell.tsx`: portals (customer, partner, staff roles, Admin) with tabs, switched by the person's roles.
 - `bin/native-parity-check.mjs` (`almash-native-parity <brand>`): every site page in `src/app` must map to a native screen in `apps/<brand>-native/parity.json`, or to `none: <reason>`; fails on any WebView shell.
 
