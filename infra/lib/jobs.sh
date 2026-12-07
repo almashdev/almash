@@ -73,6 +73,10 @@ cmd_job() {
         npm i --no-save --no-audit --no-fund postgres@3 >/dev/null
         curl -fsSL -o taxonomy.txt https://www.google.com/basepages/producttype/taxonomy-with-ids.en-US.txt
         $imp taxonomy --file taxonomy.txt --map data/seo/taxonomy-map.tsv" ;;
+    zillions:ses-test)
+      # one live SES send from hello@zillions.ink to info@almash.ca with the server's ses.env keys (REQ-093); prints the SES answer only
+      [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
+      docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs hello@zillions.ink info@almash.ca ;;
     cleanguys:notes-check|zillions:notes-check|ajar:notes-check|boook:notes-check)
       # read only: the notes table, its post count, and the last run of every tick job (is the tick called every minute?)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node notes-check.mjs" ;;
