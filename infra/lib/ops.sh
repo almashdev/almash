@@ -129,6 +129,7 @@ cmd_up() {
         env_set "$(compose_dir "$p")/.env" SITE_URL "https://$3"
         env_set "$(compose_dir "$p")/.env" API_EXTERNAL_URL "https://api.$3"
       fi
+      ensure_field_key "$p"
       cmd_net
       biz_render "$p"
       color=$(web_color "$p"); [ -n "$color" ] && svc=("web-$color")
