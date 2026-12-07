@@ -237,6 +237,7 @@ cmd_health() {
   done
   # the minute tick: each deployed business with a TICK_SECRET ran its tick in the last 5 minutes
   for s in $(reg_slugs); do
+    [ "$s" != hub ] || continue   # the hub runs its own tick inside its process (hub/src/instrumentation.ts)
     [ -n "$(web_color "$s")" ] && [ -n "$(env_get "$(env_file "$s")" TICK_SECRET)" ] || continue
     f="$STATE/tick/$s.last"
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 60 )); else age=999; fi
@@ -301,7 +302,7 @@ tick_one() {
   secret=$(env_get "$(env_file "$s")" TICK_SECRET)
   [ -n "$secret" ] || { echo "no TICK_SECRET"; return 2; }
   for p in /api/tick /api/jobs/tick; do
-    out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $secret" "http://$s-web:3000$p" 2>/dev/null || true)
+    out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $secret" --header "x-tick-secret: $secret" "http://$s-web:3000$p" 2>/dev/null || true)
     if [ -n "$out" ] && jq -e . >/dev/null 2>&1 <<<"$out"; then
       jq -e '.ok == true' >/dev/null 2>&1 <<<"$out" && return 0
       echo "a job failed: $(jq -c '[.ran[]? | select(.ok == false) | .name]' <<<"$out" 2>/dev/null)"; return 1
@@ -316,6 +317,7 @@ cmd_tick() {
   local s pids=() slugs=() i res fails
   mkdir -p "$STATE/tick"
   for s in $(reg_slugs); do
+    [ "$s" != hub ] || continue   # the hub runs its own tick inside its process
     [ -n "$(web_color "$s")" ] || continue
     [ -n "$(env_get "$(env_file "$s")" TICK_SECRET)" ] || continue
     slugs+=("$s")
