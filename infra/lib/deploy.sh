@@ -171,6 +171,14 @@ cmd_deploy() {
       [ -n "$(env_get "$(env_file "$s")" "$ak")" ] || { av=$(env_get "$STATE/ai.env" "$ak"); [ -z "$av" ] || env_set "$(env_file "$s")" "$ak" "$av"; }
     done
   fi
+  # 2a2. Amazon SES (REQ-093): one shared file, /opt/almash/state/ses.env (AWS_SES_ACCESS_KEY_ID, AWS_SES_SECRET_ACCESS_KEY, AWS_SES_REGION,
+  #      AWS_SES_CONFIGURATION_SET, optional SES_SNS_TOPIC_ARN), applied to every business that does not set its own value.
+  if [ -f "$STATE/ses.env" ]; then
+    local sk sv
+    for sk in AWS_SES_ACCESS_KEY_ID AWS_SES_SECRET_ACCESS_KEY AWS_SES_REGION AWS_SES_CONFIGURATION_SET SES_SNS_TOPIC_ARN; do
+      [ -n "$(env_get "$(env_file "$s")" "$sk")" ] || { sv=$(env_get "$STATE/ses.env" "$sk"); [ -z "$sv" ] || env_set "$(env_file "$s")" "$sk" "$sv"; }
+    done
+  fi
   # 2b. the server's own model (only while its state marker exists; REQ-086 removes it once the paid API is live): every business reaches it as http://almash-llm:11434 (compose/ai); set once, never overwritten
   if [ -f "$STATE/ai.on" ]; then
     [ -n "$(env_get "$(env_file "$s")" LLM_URL)" ] || env_set "$(env_file "$s")" LLM_URL "http://almash-llm:11434"

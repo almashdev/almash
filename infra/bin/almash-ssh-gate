@@ -15,6 +15,7 @@
 #   bootstrap infra-<commit>.tar [--up]    unpacks it and runs its bootstrap.sh
 #   up <project>                           almash up
 #   ai-env                                 stdin (AI_API_KEY, CLOUDFLARE_ACCOUNT_ID, AI_API_BASE lines) -> /opt/almash/state/ai.env (REQ-086)
+#   ses-env                                stdin (AWS_SES_ACCESS_KEY_ID, AWS_SES_SECRET_ACCESS_KEY, AWS_SES_REGION, AWS_SES_CONFIGURATION_SET lines) -> /opt/almash/state/ses.env (REQ-093)
 #   health
 set -euo pipefail
 A=/opt/almash
@@ -52,6 +53,14 @@ if [ "$SLUG" = infra ]; then
       grep -qE '^AI_API_KEY=[A-Za-z0-9._:-]{8,300}$' "$t" || no "ai-env needs an AI_API_KEY line"
       grep -qvE '^(AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|AI_API_BASE)=[A-Za-z0-9._:/-]{1,300}$' "$t" && no "ai-env: only AI_API_KEY, CLOUDFLARE_ACCOUNT_ID, AI_API_BASE lines"
       install -d -m 700 "$A/state"; install -m 600 "$t" "$A/state/ai.env" ;;
+    ses-env)
+      [ "${#W[@]}" = 1 ] || no "ses-env"
+      t=$(mktemp); trap 'rm -f "$t"' EXIT
+      head -c 4096 > "$t"
+      grep -qE '^AWS_SES_ACCESS_KEY_ID=[A-Z0-9]{16,128}$' "$t" || no "ses-env needs an AWS_SES_ACCESS_KEY_ID line"
+      grep -qE '^AWS_SES_SECRET_ACCESS_KEY=[A-Za-z0-9/+=]{30,128}$' "$t" || no "ses-env needs an AWS_SES_SECRET_ACCESS_KEY line"
+      grep -qvE '^(AWS_SES_ACCESS_KEY_ID=[A-Z0-9]{16,128}|AWS_SES_SECRET_ACCESS_KEY=[A-Za-z0-9/+=]{30,128}|AWS_SES_REGION=[a-z0-9-]{5,30}|AWS_SES_CONFIGURATION_SET=[A-Za-z0-9_.-]{1,64}|SES_SNS_TOPIC_ARN=[A-Za-z0-9:_.-]{10,200})$' "$t" && no "ses-env: only the AWS_SES_* and SES_SNS_TOPIC_ARN lines"
+      install -d -m 700 "$A/state"; install -m 600 "$t" "$A/state/ses.env" ;;
     health) exec "$A/bin/almash" health ;;
     *) no "not allowed for deploy-infra" ;;
   esac
