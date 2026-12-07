@@ -2,6 +2,7 @@
 // Floating parts never overlap (kit REQ-087, the owner, Dec 7: "the discount game popup and chat popup overlap in a lot of
 // the almash builds"). Opens the home page and any --urls at 375 and 1440 and fails when:
 //   - two visible fixed parts (a chat launcher, a game badge, a help card) overlap each other,
+//   - the chat is not at the bottom right or the game not at the bottom left (data-ak-kind="chat" | "game"),
 //   - a modal covers the window (a game popup) and a part outside it is drawn over it (a launcher on top of the modal).
 // Cookie bars are exempt (they leave on a tap). --open names a selector to click first (the button that opens a game or
 // the chat), --wait is how many seconds a late popup may take (default 6). Run it against the built site in each brand's CI.
@@ -49,6 +50,14 @@ function measure() {
     const r = box(p); const x = Math.min(W - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(H - 1, Math.max(0, r.top + r.height / 2));
     const top = document.elementFromPoint(x, y);
     if (top && p.contains(top)) bad.push(`drawn over the modal: ${name(p)} on ${name(d)}`);
+  }
+  // REQ-091: the chat is bottom right, the discount game bottom left (a card that fills a phone is exempt)
+  for (const e of document.querySelectorAll('[data-ak-kind]')) {
+    const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = e.getBoundingClientRect(); if (r.width < 8 || r.height < 8) continue;
+    const kind = e.getAttribute('data-ak-kind'), mid = r.left + r.width / 2;
+    if (kind === 'chat' && mid < W / 2) bad.push(`chat is not bottom right: ${name(e)}`);
+    if (kind === 'game' && mid > W / 2 && r.width < W * 0.6) bad.push(`game is not bottom left: ${name(e)}`);
   }
   return bad;
 }

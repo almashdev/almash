@@ -1030,5 +1030,53 @@
     "done_when": "AdRunners, Ajar, Boook, BuyBack, CleanGuys and Zillions each apply the template, run runAirwallexPayouts from their tick, let payees give a bank account and let an Admin verify it and approve payouts, with a DB test each.",
     "proof": "packages/kit/src/sql/airwallex-payout.sql.tmpl, packages/kit/src/payments/airwallex-payout.ts (kit 0.15.0), packages/kit/src/security/field-crypto.ts (kit 0.16.0, owner chose encrypted bank numbers in each brand, Dec 7 03:18 UTC); brands adopt it per PR",
     "test": "packages/kit/src/sql/tests/21_airwallex_payout.sql, packages/kit/src/payments/airwallex-payout.test.ts, packages/kit/src/security/field-crypto.test.ts"
+  },
+  {
+    "id": "REQ-089",
+    "title": "No sideways scrolling on any page of any Almash brand",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 03:43 UTC (Toronto Dec 6 22:43)",
+    "owner_quote": "\"a lot of the almash builds r built weirdly like u can scroll sideways when u shouldnt be able to\"",
+    "rule": "no page is wider than the window at 375 or 1440 (scrollWidth equals clientWidth, nothing pushes the page sideways). One shared fix in the kit (a global guard plus the check); the check opens many pages of each brand, not only the home page.",
+    "done_when": "every brand's pages, public and portal, fit the window at 375 and 1440, and the check runs in each brand's CI over a page list.",
+    "proof": "none yet",
+    "test": "kit overflow check (page wider than the window fails) at 375 and 1440 on every brand, over many pages"
+  },
+  {
+    "id": "REQ-090",
+    "title": "The real CleanGuys logo everywhere",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 03:43 UTC",
+    "owner_quote": "\"the icon for cleanguys isnt even the actual logo\"",
+    "rule": "the favicon, the app icon, the store icon, the share image and the header use CleanGuys' actual logo, not a placeholder. Other brands are checked the same way.",
+    "done_when": "CleanGuys shows its real logo in the tab, the header, the phone app icon and shared links.",
+    "proof": "none yet",
+    "test": "CleanGuys check that the favicon, app icon and header logo are the brand logo file"
+  },
+  {
+    "id": "REQ-091",
+    "title": "The discount game sits bottom left, the chat bottom right, on every brand",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 03:43 UTC",
+    "owner_quote": "\"the discount game thing should be on the bottom left but its not and the chat should be on the bottom right and its not\"",
+    "rule": "the game badge and card are at the bottom left; the chat launcher and panel at the bottom right. Supersedes the stacking of the game badge above the chat in REQ-087; the no-overlap rule stays.",
+    "done_when": "on every brand at 375 and 1440 the game is bottom left and the chat bottom right, checked in CI.",
+    "proof": "none yet",
+    "test": "kit float-overlap check also fails when the chat launcher is not at the bottom right or the game badge not at the bottom left"
+  },
+  {
+    "id": "REQ-092",
+    "title": "The discount game is a variety of games that cycle, like CarmaCars",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 03:43 UTC",
+    "owner_quote": "\"its not a variety of games that cycle through\"",
+    "rule": "the discount game shows different games on different visits, cycling through the kit's set (wheel, scratch, slots, dice and the rest), as CarmaCars does; the prize is still drawn by the database.",
+    "done_when": "every brand's game picks from the full set and a visitor sees a different game on the next visit.",
+    "proof": "none yet",
+    "test": "per brand test that consecutive plays pick different games from the kit set"
   }
 ]

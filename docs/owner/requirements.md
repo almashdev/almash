@@ -897,7 +897,43 @@ How to use this file:
 - Rule: one kit module, brands configure. A payout is sent only after an Admin approves it, to the payee's verified Canadian bank account, claimed once under a row lock with its own request id (a retry never makes a second transfer). No verified account, or the switch off, keeps the manual e-Transfer To do. TokenRocket and PiggyBank have no Airwallex and are left out.
 - Done when: AdRunners, Ajar, Boook, BuyBack, CleanGuys and Zillions each apply the template, run runAirwallexPayouts from their tick, let payees give a bank account and let an Admin verify it and approve payouts, with a DB test each.
 
-### REQ-089 Every Almash brand has its own email addresses without buying another Workspace account or user
+### REQ-089 No sideways scrolling on any page of any Almash brand
+- Status: in progress
+- Proof: none yet
+- Test: kit overflow check (page wider than the window fails) at 375 and 1440 on every brand, over many pages
+- Asked: Dec 7 03:43 UTC (Toronto Dec 6 22:43)
+- Owner: "a lot of the almash builds r built weirdly like u can scroll sideways when u shouldnt be able to"
+- Rule: no page is wider than the window at 375 or 1440 (scrollWidth equals clientWidth, nothing pushes the page sideways). One shared fix in the kit (a global guard plus the check); the check opens many pages of each brand, not only the home page.
+- Done when: every brand's pages, public and portal, fit the window at 375 and 1440, and the check runs in each brand's CI over a page list.
+
+### REQ-090 The real CleanGuys logo everywhere
+- Status: in progress
+- Proof: none yet
+- Test: CleanGuys check that the favicon, app icon and header logo are the brand logo file
+- Asked: Dec 7 03:43 UTC
+- Owner: "the icon for cleanguys isnt even the actual logo"
+- Rule: the favicon, the app icon, the store icon, the share image and the header use CleanGuys' actual logo, not a placeholder. Other brands are checked the same way.
+- Done when: CleanGuys shows its real logo in the tab, the header, the phone app icon and shared links.
+
+### REQ-091 The discount game sits bottom left, the chat bottom right, on every brand
+- Status: in progress
+- Proof: none yet
+- Test: kit float-overlap check also fails when the chat launcher is not at the bottom right or the game badge not at the bottom left
+- Asked: Dec 7 03:43 UTC
+- Owner: "the discount game thing should be on the bottom left but its not and the chat should be on the bottom right and its not"
+- Rule: the game badge and card are at the bottom left; the chat launcher and panel at the bottom right. Supersedes the stacking of the game badge above the chat in REQ-087; the no-overlap rule stays.
+- Done when: on every brand at 375 and 1440 the game is bottom left and the chat bottom right, checked in CI.
+
+### REQ-092 The discount game is a variety of games that cycle, like CarmaCars
+- Status: in progress
+- Proof: none yet
+- Test: per brand test that consecutive plays pick different games from the kit set
+- Asked: Dec 7 03:43 UTC
+- Owner: "its not a variety of games that cycle through"
+- Rule: the discount game shows different games on different visits, cycling through the kit's set (wheel, scratch, slots, dice and the rest), as CarmaCars does; the prize is still drawn by the database.
+- Done when: every brand's game picks from the full set and a visitor sees a different game on the next visit.
+
+### REQ-093 Every Almash brand has its own email addresses without buying another Workspace account or user
 - Status: in progress
 - Proof: docs/server/brand-email.md (design); Almash AWS account SES identities not yet created
 - Test: each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain
