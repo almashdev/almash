@@ -1,0 +1,37 @@
+name: ai-env
+
+# REQ-086: puts the paid AI settings on the Almash server (/opt/almash/state/ai.env), from this repository's secrets
+# AI_API_KEY and CLOUDFLARE_ACCOUNT_ID (optional variable/secret AI_API_BASE for another provider). Every business deploy copies
+# the file into its own env (infra/lib/deploy.sh step 2a). Run by hand after the secrets are set; nothing is printed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-infra
+  cancel-in-progress: false
+
+jobs:
+  ai-env:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - name: Write ai.env on the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_INFRA_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS || vars.DEPLOY_KNOWN_HOSTS }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AI_API_BASE: ${{ secrets.AI_API_BASE }}
+        run: |
+          [ -n "$AI_API_KEY" ] || { echo "::error::the secret AI_API_KEY is not set on this repository"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID$AI_API_BASE" ] || { echo "::error::set CLOUDFLARE_ACCOUNT_ID (or AI_API_BASE)"; exit 1; }
+          install -m 600 /dev/null "$RUNNER_TEMP/key"; printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          { echo "AI_API_KEY=$AI_API_KEY"; [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID"; [ -z "$AI_API_BASE" ] || echo "AI_API_BASE=$AI_API_BASE"; } |
+            ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o StrictHostKeyChecking=yes "deploy-infra@$DEPLOY_HOST" "ai-env"
+          echo "ai.env written"

@@ -14,6 +14,7 @@
 #   upload infra-<commit>.tar              stdin -> /opt/almash/images/infra/ (this repository's infra/ folder)
 #   bootstrap infra-<commit>.tar [--up]    unpacks it and runs its bootstrap.sh
 #   up <project>                           almash up
+#   ai-env                                 stdin (AI_API_KEY, CLOUDFLARE_ACCOUNT_ID, AI_API_BASE lines) -> /opt/almash/state/ai.env (REQ-086)
 #   health
 set -euo pipefail
 A=/opt/almash
@@ -44,6 +45,13 @@ if [ "$SLUG" = infra ]; then
       [ -f "$t/infra/bootstrap.sh" ] || no "the archive has no infra/bootstrap.sh"
       bash "$t/infra/bootstrap.sh" ${W[2]:+"${W[2]}"} ;;
     up) [ "${#W[@]}" = 2 ] || no "up <project>"; exec "$A/bin/almash" up "${W[1]}" ;;
+    ai-env)
+      [ "${#W[@]}" = 1 ] || no "ai-env"
+      t=$(mktemp); trap 'rm -f "$t"' EXIT
+      head -c 4096 > "$t"
+      grep -qE '^AI_API_KEY=[A-Za-z0-9._:-]{8,300}$' "$t" || no "ai-env needs an AI_API_KEY line"
+      grep -qvE '^(AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|AI_API_BASE)=[A-Za-z0-9._:/-]{1,300}$' "$t" && no "ai-env: only AI_API_KEY, CLOUDFLARE_ACCOUNT_ID, AI_API_BASE lines"
+      install -d -m 700 "$A/state"; install -m 600 "$t" "$A/state/ai.env" ;;
     health) exec "$A/bin/almash" health ;;
     *) no "not allowed for deploy-infra" ;;
   esac
