@@ -102,6 +102,30 @@
   },
   "canada-nova-scotia-halifax": {
    "url": "https://www.halifax.ca/city-hall/legislation-by-laws"
+  },
+  "canada-ontario-oshawa": {
+   "url": "https://www.oshawa.ca/city-hall/by-law-library/"
+  },
+  "canada-ontario-peterborough": {
+   "url": "https://www.peterborough.ca/living-in-peterborough/municipal-law-enforcement/"
+  },
+  "canada-ontario-sault-ste-marie": {
+   "url": "https://saultstemarie.ca/government/city-by-laws/by-law-enforcement/"
+  },
+  "canada-ontario-halton-hills": {
+   "url": "https://www.haltonhills.ca/en/your-government/enforcement-services.aspx"
+  },
+  "canada-ontario-aurora": {
+   "url": "https://www.aurora.ca/your-government/by-laws/frequently-requested-bylaws/"
+  },
+  "canada-ontario-welland": {
+   "url": "https://www.welland.ca/city-hall/by-laws-and-policies/by-laws-and-policies/"
+  },
+  "canada-ontario-north-bay": {
+   "url": "https://northbay.ca/city-government/by-laws/search-browse/"
+  },
+  "canada-ontario-cornwall": {
+   "url": "https://www.cornwall.ca/en/government-council/by-laws/"
   }
  }
 }
