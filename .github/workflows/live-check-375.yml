@@ -1,0 +1,21 @@
+name: live-check-375
+on:
+  push:
+    branches: [claude/live-check-375]
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Which token sees which zone (no secrets printed)
+        env:
+          T1: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          T2: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
+        run: |
+          for n in 1 2; do
+            v=T$n; t="${!v}"; echo "token$n length=${#t}"
+            [ -n "$t" ] || continue
+            echo -n "  verify: "; curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $t" | jq -c '{success,status:.result.status,errors}'
+            for d in tokenrocket.ca adrunners.ca buybackprogram.ca boook.ca zillions.ink; do
+              echo -n "  $d: "; curl -sS "https://api.cloudflare.com/client/v4/zones?name=$d" -H "Authorization: Bearer $t" | jq -c '{ok:.success,zone:[.result[]|{status,acct:.account.name}],errors:[.errors[]?.message]}'
+            done
+          done
