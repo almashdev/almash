@@ -3,7 +3,7 @@
 // brand's env, 32 random bytes in base64. A stored value is `v<version>.<iv>.<ciphertext>` (base64url), so a key can be
 // replaced: new values use the newest key, old values name the key that made them. The key never reaches a browser or a log.
 const b64 = (u: Uint8Array): string => Buffer.from(u).toString('base64url');
-const unb64 = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, 'base64url'));
+const unb64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64url'));
 
 export interface FieldKeys { /** the version new values use */ current: number; /** key bytes in base64, by version */ keys: Record<number, string> }
 
