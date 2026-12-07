@@ -887,3 +887,12 @@ How to use this file:
 - Owner: "also the discount game popup and chat popup overlap in a lot of the almash builds"
 - Rule: one shared floating-layer rule in the kit (@almash/kit/ui/float.css). Corner launchers (chat, game badge, help) sit in numbered slots of their corner so they stack and never touch. A modal (the game popup) hides every launcher while it is open, and an open chat panel hides the other launchers. Brands mark their widgets with data-ak-float, data-ak-slot and data-ak-modal; they do not position them on their own. A CI check fails when two visible fixed parts overlap, or when a launcher is drawn over an open modal. Cookie bars are exempt (they leave on a tap).
 - Done when: on every brand and CarmaCars the game popup and the chat popup never overlap at 375 and 1440, the shared rule is installed from the kit, and the check runs in each brand's CI.
+
+### REQ-088 Every Almash brand has its own email addresses without buying another Workspace account or user
+- Status: in progress
+- Proof: docs/server/brand-email.md (design); Almash AWS account SES identities not yet created
+- Test: each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain
+- Asked: Dec 7 02:55
+- Owner: "info@Almash.ca is already a Google workspace account. Figure out the best way to map out the rest of the Almash brand emails without buying another workspace account or user" (Almash has its own AWS account)
+- Rule: inbound for every brand domain goes through free Cloudflare Email Routing to the one existing mailbox info@almash.ca; no new Workspace user or seat. Outbound is Amazon SES on the Almash AWS account, one verified identity per brand domain, so each brand's mail carries its own domain and branding. Desks (hello@, billing@, privacy@ and the brand's own) are routing rules, never mailboxes.
+- Done when: all brand domains follow docs/server/brand-email.md and the test above passes for each.
