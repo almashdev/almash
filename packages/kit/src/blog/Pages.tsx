@@ -15,9 +15,11 @@ export function postMeta(seo: SiteSeo, cfg: BlogConfig, p: Post) {
   return pageMeta(seo, { title: p.title, description: p.description, path: `${cfg.basePath}/${p.slug}`, type: 'article', rawTitle: true, published: p.publishedAt ?? undefined, modified: p.updatedAt });
 }
 
-export function BlogIndex({ cfg, posts }: { cfg: BlogConfig; posts: readonly Post[] }): ReactNode {
+export function BlogIndex({ cfg, posts, seo }: { cfg: BlogConfig; posts: readonly Post[]; seo?: SiteSeo }): ReactNode {
+  const ld = seo ? graph([breadcrumbs(seo, [['Home', '/'], ['Notes']], cfg.basePath)]) : null;
   return (
     <div className="bl bl--index"><div className="bl__wrap">
+      {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(ld) }} />}
       <h1 className="bl__h1">Notes from {cfg.brandName}</h1>
       <ul className="bl__list">
         {posts.map((p) => (
