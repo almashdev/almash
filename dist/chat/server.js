@@ -1,0 +1,76 @@
+// Live chat, the server's side (from CarmaCars web/src/server/chat.ts and /api/chat). The business route calls
+// `visitorAction(deps, body)` for the visitor widget and `staffAction(deps, by, body)` for the staff inbox; both map one
+// JSON request onto the database functions of sql/chat.sql.tmpl (through the business's door) and the agent.
+import { handoffFor } from "./reply-path.js";
+const TOKEN = /^[0-9a-f]{64}$/;
+/** One visitor request: action open | poll | typing | send | contact | person. Never throws: a failure is `{ok:false}`. */
+export async function visitorAction(d, body) {
+    const action = String(body.action ?? '');
+    const token = typeof body.token === 'string' && TOKEN.test(body.token) ? body.token : '';
+    try {
+        if (action === 'open')
+            return await d.db.open({ token, vid: body.vid, page: body.page, item: body.item, name: body.name, email: body.email, phone: body.phone, greeting: body.greet ? d.greeting?.(String(body.page ?? '') || null) ?? undefined : undefined });
+        if (!token)
+            return { ok: false, error: 'not_found' };
+        if (action === 'poll')
+            return await d.db.poll(token, Number(body.after) || 0);
+        if (action === 'typing')
+            return { ok: await d.db.typing(token) };
+        if (action === 'contact')
+            return await d.db.contact(token, { name: body.name, email: body.email, phone: body.phone });
+        if (action === 'person') {
+            await d.db.handoff(token, 'asked for a person');
+            return await d.db.poll(token, Number(body.after) || 0);
+        }
+        if (action === 'send') {
+            const text = String(body.text ?? '').trim().slice(0, 2000);
+            const st = await d.db.visitorMessage(token, text);
+            if (!st.ok || !st.ai)
+                return st;
+            let result;
+            try {
+                result = await d.answer({ history: st.history ?? [], page: st.page, item: st.item, name: st.name, email: st.email, phone: st.phone }, text);
+            }
+            catch (e) {
+                const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+                await d.db.aiReply(token, { body: null, ok: false, error: `error: ${msg}` });
+                await d.db.staffNote(token, `The assistant could not reply (${msg}). Please answer the visitor.`);
+                await d.db.handoff(token, 'the assistant is not available');
+                return await d.db.poll(token, Number(body.after) || 0);
+            }
+            if (result.reply)
+                await d.db.aiReply(token, { body: result.reply, meta: result.meta, model: result.model, ok: true });
+            else {
+                const h = handoffFor(result);
+                await d.db.aiReply(token, { body: null, model: result.model, ok: result.ok, error: result.error });
+                if (h.note)
+                    await d.db.staffNote(token, h.note);
+                await d.db.handoff(token, h.reason);
+            }
+            return await d.db.poll(token, Number(body.after) || 0);
+        }
+    }
+    catch {
+        return { ok: false, error: 'server' };
+    }
+    return { ok: false, error: 'action' };
+}
+const ACTIONS = new Set(['reply', 'take', 'release', 'note', 'typing', 'close', 'reopen']);
+/** One staff request (the route has already proved who `by` is): action inbox | counts | thread | reply | take | release | note | typing | close | reopen. */
+export async function staffAction(db, by, body) {
+    const action = String(body.action ?? '');
+    try {
+        if (action === 'inbox')
+            return await db.inbox(by, { status: body.status, limit: body.limit });
+        if (action === 'counts')
+            return await db.counts(by);
+        if (action === 'thread')
+            return await db.thread(by, { id: body.id, after: body.after });
+        if (ACTIONS.has(action))
+            return await db.act(by, action, { id: body.id, body: body.body });
+    }
+    catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : 'server' };
+    }
+    return { ok: false, error: 'action' };
+}
