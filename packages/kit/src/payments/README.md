@@ -8,6 +8,7 @@ Stripe over fetch, no SDK. Integer cents only; every write carries an idempotenc
 - `paylink.ts`: link tokens (the database keeps only the SHA-256).
 - `steps.ts`: the decisions, pure: which cards a link takes, hold steps and expiry, the split of one charge across parts, manual payment limits, and `paymentEventCalls` (a Stripe event to the database calls it makes).
 - `flows.ts`: the flows over sql/payments.sql.tmpl: `createPayLink`, `settlePayLink`, `chargeCardOnFile`, `holdCardOnFile`, `captureHold`, `releaseHold`, `connectOnboarding`, `connectRefresh`, `payoutSplit`, `runPayouts`.
+- `airwallex-payout.ts` (0.15.0): payouts through Airwallex over sql/airwallex-payout.sql.tmpl. A payee gives a bank account (`app.payout_bank_submit`, the number encrypted by the brand), an Admin verifies it (`payout_bank_verify`) and approves a payout (`payout_approve`); `runAirwallexPayouts(api, db, { decrypt })` from the tick claims each approved payout under a lock, makes the beneficiary once, makes the transfer with the payout's own request id and records the answer. `fakePayoutsApi()` for tests. Payees with no verified account keep `queueManualPayouts`.
 
 Wire up:
 - Copy sql/payments.sql.tmpl as a migration (after platform.sql.tmpl). The server role reads the tables and writes only through the functions.
