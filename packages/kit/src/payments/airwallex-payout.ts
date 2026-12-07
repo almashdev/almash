@@ -10,7 +10,7 @@
 //   - Statuses: IN_APPROVAL, APPROVAL_RECALLED, APPROVAL_REJECTED, APPROVAL_BLOCKED, SCHEDULED, OVERDUE, PROCESSING, SENT, PAID
 //     (can still turn FAILED), FAILED, CANCELLED.
 import { airwallexHttp, type AirwallexCredentials } from './airwallex-api.ts';
-import type { PaymentsDb } from './flows.ts';
+import { queueManualPayouts, type PaymentsDb } from './flows.ts';
 
 export interface AwxTransfer { id: string; request_id?: string; status: string; reference?: string; transfer_amount?: number | string; transfer_currency?: string; failure_reason?: string }
 
@@ -158,4 +158,16 @@ export async function runAirwallexPayouts(api: AirwallexPayoutsApi | null, db: P
     try { out.sent.push(`${id}: ${await sendAirwallexPayout(api, db, id, o)}`); } catch (e) { out.sent.push(`${id}: ${errorText(e)}`); }
   }
   return out;
+}
+
+/** The whole payouts step of a brand's tick (needs sql/airwallex-payout-guards.sql.tmpl): Airwallex first, then the manual
+ *  To dos, always (a failing Airwallex run never stops the hand path). With no key the switch goes off, so approved payouts
+ *  get their hand To do instead of waiting. */
+export async function sendAirwallexPayoutsOrManual(api: AirwallexPayoutsApi | null, db: PaymentsDb, o: PayoutRunOptions): Promise<void> {
+  try {
+    if (api) await runAirwallexPayouts(api, db, o);
+    else await db.rpc('payout_awx_no_key');
+  } finally {
+    await queueManualPayouts(db);
+  }
 }
