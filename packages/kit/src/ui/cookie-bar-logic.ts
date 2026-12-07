@@ -1,4 +1,4 @@
-// The rules of the shared cookie bar, pure so a test can hold them (REQ-094).
+// The rules of the shared cookie bar, pure so a test can hold them (REQ-096).
 export type CookieMode = 'ask' | 'notice';
 
 /** Notice mode (implied consent already recorded, closes by itself) only for a region the brand lists; an unknown place is asked first. */

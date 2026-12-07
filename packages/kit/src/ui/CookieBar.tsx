@@ -26,7 +26,7 @@ export interface CookieBarProps {
 }
 
 /**
- * The one cookie bar for every Almash brand (REQ-094, owner Dec 7: "OK is easier to click than opt-out, it stays open too
+ * The one cookie bar for every Almash brand (REQ-096, owner Dec 7: "OK is easier to click than opt-out, it stays open too
  * long, it is too big"). A compact bar at the foot, OK as the main button and "needed only" as a small link, both always
  * visible. It never lingers: a notice region closes it on scroll, on a new page or after a few seconds (consent was
  * recorded when it showed); an ask-first region shrinks it to a small "Cookies" chip after 8 seconds, with no consent assumed.

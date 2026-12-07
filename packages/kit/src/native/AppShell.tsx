@@ -1,4 +1,5 @@
 'use client';
+import { showPill } from '../ui/pill.ts';
 import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { authenticate, biometry, call, haptic, listen, platform, prefGet, prefSet } from './bridge.ts';
@@ -13,9 +14,8 @@ import { lockDue, UNLOCK_AFTER_MS } from './shell.ts';
 //   - Face ID or fingerprint unlock, when the person turned it on (AppUnlockCard): asked when the app opens and when it
 //     comes back after 5 minutes; the screen is veiled in the app switcher;
 //   - a bar when the phone loses its connection (a page that cannot load shows the app's own offline screen);
-//   - an alert that arrives while the app is open shows as a banner here (Android shows none by itself in front).
+//   - an alert that arrives while the app is open shows in the notification pill (ui/pill.ts) (Android shows none by itself in front).
 
-type Toast = { title: string; body: string; url: string | null };
 type Btn = Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & { 'data-bm'?: string };
 
 export interface AppShellProps {
@@ -35,7 +35,7 @@ export interface AppShellProps {
   onStart?: () => void;
   /** Sign out from the lock screen: a server action, or the URL of a POST sign-out route. */
   signOut: (() => Promise<void>) | string;
-  /** The brand's button styles: the toast's Open and Close, and the lock screen's Unlock. */
+  /** The brand's button styles. Only unlock is used now (the alert shows in the kit's notification pill); open and close stay so brands need no change. */
   buttons: { open: Btn; close: Btn; unlock: Btn };
 }
 
@@ -50,7 +50,6 @@ export default function AppShell(p: AppShellProps) {
   const [lock, setLock] = useState<'off' | 'veil' | 'ask'>('off');
   const [label, setLabel] = useState('Face ID');
   const [offline, setOffline] = useState(false);
-  const [toast, setToast] = useState<Toast | null>(null);
   const awayAt = useRef<number | null>(null);
   const enabled = useRef(false);
   const unlockBtn = useRef<HTMLButtonElement | null>(null);
@@ -95,7 +94,8 @@ export default function AppShell(p: AppShellProps) {
       const n = e?.notification;
       if (!n?.title) return;
       haptic('light');
-      setToast({ title: n.title, body: n.body ?? '', url: pathOf(n.data?.url ?? null) });
+      const u = pathOf(n.data?.url ?? null);
+      showPill({ message: n.title, detail: n.body || undefined, tone: 'info', ms: 8000, action: u ? { label: 'Open', run: () => go(u) } : undefined });
       router.refresh();
     }));
     stops.push(listen<{ token?: string }>('FirebaseMessaging', 'tokenReceived', (e) => { if (e?.token) props.current.onPushToken(e.token, platform() ?? 'android'); }));
@@ -145,26 +145,10 @@ export default function AppShell(p: AppShellProps) {
     return () => { for (const n of others) n.inert = false; };
   }, [lock]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 8000);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  const { open, close, unlock: unlockStyle } = p.buttons;
+  const { unlock: unlockStyle } = p.buttons;
   return (
     <>
       {offline && <div className="as-offline" role="status" data-testid="app-offline">No connection. You are seeing the last page that loaded.</div>}
-      {toast && (
-        <div className="as-toast" role="status" data-testid="app-toast">
-          <p className="as-toast__title">{toast.title}</p>
-          {toast.body && <p className="as-toast__body">{toast.body}</p>}
-          <div className="as-toast__actions">
-            {toast.url && <button {...open} type="button" onClick={() => { const u = toast.url!; setToast(null); go(u); }}>Open</button>}
-            <button {...close} type="button" className={`${close.className ?? ''} as-toast__close`.trim()} onClick={() => setToast(null)}>Close</button>
-          </div>
-        </div>
-      )}
       {lock !== 'off' && (
         <div className={`as-lock${lock === 'veil' ? ' as-lock--veil' : ''}`} data-app-lock role="dialog" aria-modal="true" aria-labelledby="as-lock-t" data-testid="app-lock">
           <div className="as-lock__in">

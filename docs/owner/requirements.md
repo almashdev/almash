@@ -805,8 +805,8 @@ How to use this file:
 
 ### REQ-079 Only mandatory tests, quick CI, and an AI review that fixes reds (CarmaCars REQ-789)
 - Status: in progress
-- Proof: kit template packages/kit/src/ci/ci.yml (no run on push to main); per brand ci.yml: no run on push to main (the pull request ran the check), Lighthouse off the gate, phone-width and crawl-every-role specs removed (zillions, cleanguys, adrunners, tokenrocket.ca)
-- Test: each brand's ci.yml parses; the next pull request run of each brand is the first live run. AI review and fix: GAP (waits for the CarmaCars jobs to prove out, the CLAUDE_CODE_OAUTH_TOKEN secret, and Actions minutes)
+- Proof: kit template packages/kit/src/ci/ci.yml (no run on push to main); per brand ci.yml: no run on push to main (the pull request ran the check), Lighthouse off the gate, phone-width and crawl-every-role specs removed (zillions, cleanguys, adrunners, tokenrocket.ca). AI review and fix: one reusable workflow .github/workflows/ai-review.yml with .github/ai/guard.sh and review.md, called by the `ai` job of this repo's ci.yml, the kit template and the 7 hub brands; PiggyBank keeps a vendored copy (standalone)
+- Test: all 9 trim PRs passed their pull request CI and merged Dec 6 (Zillions check 17 min to 5 min). AI review and fix: .github/ai/guard.sh self-tested (passes an allowed fix; refuses CI edits, changed or reused migrations, deleted or focused tests, commits without the trailer); the first live AI run waits for the owner's CLAUDE_CODE_OAUTH_TOKEN secret on each repo (GAP until then)
 - Asked: Dec 6 03:34
 - Owner (Dec 6 03:34, CarmaCars thread): "U need to implement in the cicd, an ai code review to do all testing and fix them all before deployment. The test suite is also insane, u need to cut it down a lot and make sure only the mandatory rules. The whole testing process needs a thorough review"
 - Owner (Dec 6 03:54): "please make sure that you have trimmed all of our tests and make sure our CI/DC is very smooth and quick."
@@ -942,9 +942,27 @@ How to use this file:
 - Rule: inbound for every brand domain goes through free Cloudflare Email Routing to the one existing mailbox info@almash.ca; no new Workspace user or seat. Outbound is Amazon SES on the Almash AWS account, one verified identity per brand domain, so each brand's mail carries its own domain and branding. Desks (hello@, billing@, privacy@ and the brand's own) are routing rules, never mailboxes.
 - Done when: all brand domains follow docs/server/brand-email.md and the test above passes for each.
 
-### REQ-094 One compact cookie bar for every brand: OK is easy, it never lingers, it is small
+### REQ-094 Every Almash brand app is the website, app-optimized and fully native
+- Status: not started
+- Proof: none yet
+- Test: per brand parity matrix (website page or portal screen to app screen) with zero unmapped rows, plus a check that no app screen is a WebView or link shell
+- Asked: Dec 7 08:13 UTC
+- Owner: "Like I want it to be exactly like the website but app optimized" and "All animations and ui and ux and functionalities and portals and everything should be in the app builds too"
+- Rule: each brand app has every page, text, image and button of its website, every animation, UI and UX detail, every function and every portal including Admin and staff, built natively (no WebView, no link to the site). Logic, tokens, motion and components shared through the kit (build once); brands configure. Reuses the CarmaCars app foundation patterns. Extends REQ-073, whose small shell is the start, not the goal.
+- Done when: each brand's parity matrix is complete and checked in CI, and a phone walkthrough matches the site page by page.
+
+### REQ-095 One notification pill replaces every toast on every brand (CarmaCars REQ-842)
 - Status: in progress
-- Proof: packages/kit/src/ui/CookieBar.tsx, cookie-bar.css, cookie-bar-logic.ts (kit 0.17.0); brands switch after the kit tag
+- Proof: packages/kit/src/ui/pill.ts and pill.css (one Dynamic Island style pill: spring morph with CSS linear(), success, error with Retry, loading to done, progress, link; swipe up to dismiss, tap to pin, hover pauses; reduced motion fades only); ui/toast.ts and native/AppShell.tsx (app alerts) show in it
+- Test: packages/kit/src/ui/pill.test.ts (layout and motion: checked by screenshots at 375 and 1440)
+- Asked: Dec 7 02:55 Toronto, an Instagram reel link from the owner (https://www.instagram.com/reel/DfuE3puo50n/, the "dynaura" Dynamic Island style toast demo); coordinator: build our own, no dependency, for the site, portals, kit and apps
+- Owner: (link only, no words)
+- Rule: one pill at the top of the screen, never a stack; a new message morphs it. Build once in the kit, brands only import `@almash/kit/ui/pill.css`.
+- Done when: every brand imports pill.css on the kit tag that carries it, its confirmations and app alerts show in the pill at 375 and 1440, and the brand's old .ad-toast and .as-toast CSS is removed.
+
+### REQ-096 One compact cookie bar for every brand: OK is easy, it never lingers, it is small
+- Status: in progress
+- Proof: packages/kit/src/ui/CookieBar.tsx, cookie-bar.css, cookie-bar-logic.ts (kit 0.19.0); brands switch after the kit tag
 - Test: packages/kit/src/ui/cookie-bar.test.ts; each brand's e2e finds the bar at 375 and 1440 with no overflow
 - Asked: Dec 7 (via the CarmaCars cookie thread, CarmaCars REQ-830)
 - Owner: "OK is easier to click than opt-out, it stays open too long, it is too big."

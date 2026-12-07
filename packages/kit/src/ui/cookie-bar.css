@@ -1,4 +1,4 @@
-/* The shared cookie bar (REQ-094). A brand sets --ck-bg, --ck-fg, --ck-accent, --ck-accent-fg and --ck-font on :root if its look differs. */
+/* The shared cookie bar (REQ-096). A brand sets --ck-bg, --ck-fg, --ck-accent, --ck-accent-fg and --ck-font on :root if its look differs. */
 .ckbar, .ckbar-chip { font-family: var(--ck-font, inherit); position: fixed; z-index: var(--ak-z-cookie, 90); left: 50%; transform: translateX(-50%); bottom: max(.75rem, env(safe-area-inset-bottom)); }
 .ckbar { width: min(34rem, calc(100vw - 1.5rem)); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem;
   padding: .6rem .8rem; border-radius: .75rem; background: var(--ck-bg, #14181f); color: var(--ck-fg, #fff); border: 1px solid var(--ck-border, rgba(255,255,255,.18)); box-shadow: 0 6px 24px rgba(0,0,0,.28); }
