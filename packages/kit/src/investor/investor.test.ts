@@ -87,7 +87,7 @@ test('a document opens through a 5-minute signed link, and a changed link is ref
   assert.equal(ok.status, 200);
   assert.equal(ok.headers.get('content-type'), 'application/pdf');
   assert.equal(ok.headers.get('cache-control'), 'private, no-store');
-  const bad = await fileGet(d, new Request(`https://testco.example.test${to.replace(/sig=./, 'sig=A')}`), '00000000-0000-4000-8000-000000000001');
+  const bad = await fileGet(d, new Request(`https://testco.example.test${to.replace(/sig=(.)/, (_m, c) => `sig=${c === 'A' ? 'B' : 'A'}`)}`), '00000000-0000-4000-8000-000000000001');
   assert.equal(bad.status, 403);
   const other = await fileGet(d, new Request(`https://testco.example.test${to}`), '00000000-0000-4000-8000-000000000002');
   assert.equal(other.status, 403, 'a link for one version never opens another');
