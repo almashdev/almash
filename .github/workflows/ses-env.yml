@@ -29,7 +29,7 @@ jobs:
           AWS_SES_REGION: ${{ vars.AWS_SES_REGION || 'ca-central-1' }}
           AWS_SES_CONFIGURATION_SET: ${{ vars.AWS_SES_CONFIGURATION_SET || 'almash' }}
         run: |
-          [ -n "$AWS_SES_ACCESS_KEY_ID" ] && [ -n "$AWS_SES_SECRET_ACCESS_KEY" ] || { echo "::error::set the secrets AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY on this repository"; exit 1; }
+          if [ -z "$AWS_SES_ACCESS_KEY_ID" ] || [ -z "$AWS_SES_SECRET_ACCESS_KEY" ]; then echo "::error::set the secrets AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY on this repository"; exit 1; fi
           install -m 600 /dev/null "$RUNNER_TEMP/key"; printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
           { echo "AWS_SES_ACCESS_KEY_ID=$AWS_SES_ACCESS_KEY_ID"; echo "AWS_SES_SECRET_ACCESS_KEY=$AWS_SES_SECRET_ACCESS_KEY"; echo "AWS_SES_REGION=$AWS_SES_REGION"; echo "AWS_SES_CONFIGURATION_SET=$AWS_SES_CONFIGURATION_SET"; } |

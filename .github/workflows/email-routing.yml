@@ -55,14 +55,14 @@ jobs:
             addrs=$(api "$CF/accounts/$acct/email/routing/addresses")
             state=$(jq -r --arg e "$DEST" '[.result[]? | select(.email == $e)][0] | if . == null then "none" elif .verified then "verified" else "pending" end' <<<"$addrs")
             if [ "$state" = none ]; then
-              api -X POST "$CF/accounts/$acct/email/routing/addresses" --data "$(jq -nc --arg e "$DEST" '{email: $e}')" | jq -e '.success' >/dev/null && { echo "$d: destination added, verification mail sent"; state=pending; } || { echo "::error::$d: could not add the destination (token needs Email Routing Addresses edit)"; fail=1; continue; }
+              if api -X POST "$CF/accounts/$acct/email/routing/addresses" --data "$(jq -nc --arg e "$DEST" '{email: $e}')" | jq -e '.success' >/dev/null; then echo "$d: destination added, verification mail sent"; state=pending; else echo "::error::$d: could not add the destination (token needs Email Routing Addresses edit)"; fail=1; continue; fi
             fi
             # routing on (adds the MX and SPF records), unless the apex already has MX records
             en=$(api "$CF/zones/$zone/email/routing" | jq -r '.result.enabled')
             if [ "$en" != true ]; then
               mx=$(api -G "$CF/zones/$zone/dns_records" --data-urlencode type=MX --data-urlencode "name=$d" | jq -r '.result | length')
               if [ "$mx" != 0 ]; then echo "::warning::$d: apex already has MX records, routing not enabled"; continue; fi
-              api -X POST "$CF/zones/$zone/email/routing/dns" --data '{}' | jq -e '.success' >/dev/null && echo "$d: routing enabled" || { echo "::error::$d: could not enable routing"; fail=1; continue; }
+              if api -X POST "$CF/zones/$zone/email/routing/dns" --data '{}' | jq -e '.success' >/dev/null; then echo "$d: routing enabled"; else echo "::error::$d: could not enable routing"; fail=1; continue; fi
             fi
             if [ "$state" != verified ]; then echo "$d: destination not verified yet, rules wait (run again after the verification mail is clicked)"; continue; fi
             rules=$(api "$CF/zones/$zone/email/routing/rules")
@@ -70,7 +70,7 @@ jobs:
               addr="$k@$d"
               if jq -e --arg a "$addr" '[.result[]? | select(.matchers[]?.value == $a)] | length > 0' <<<"$rules" >/dev/null; then echo "$addr: already there"; continue; fi
               body=$(jq -nc --arg a "$addr" --arg e "$DEST" '{name: ("desk " + $a), enabled: true, matchers: [{type: "literal", field: "to", value: $a}], actions: [{type: "forward", value: [$e]}]}')
-              api -X POST "$CF/zones/$zone/email/routing/rules" --data "$body" | jq -e '.success' >/dev/null && echo "$addr: added" || { echo "::error::$addr failed"; fail=1; }
+              if api -X POST "$CF/zones/$zone/email/routing/rules" --data "$body" | jq -e '.success' >/dev/null; then echo "$addr: added"; else echo "::error::$addr failed"; fail=1; fi
             done
           done
           exit $fail
