@@ -90,3 +90,24 @@ test('staff: unknown actions are refused; errors become answers', async () => {
   assert.equal((await staffAction(db, 'u', { action: 'drop' })).error, 'action');
   assert.equal((await staffAction(db, 'u', { action: 'thread', id: 'x' })).error, 'No such chat');
 });
+
+import { rulesAgent, planStep, slotsOf } from './rules.ts';
+test('rules: greeting, thanks and an unknown question go to a person', async () => {
+  assert.match((await rulesAgent(brand, { history: [], text: 'hello' })).reply!, /Hello/);
+  assert.match((await rulesAgent(brand, { history: [], text: 'thanks' })).reply!, /welcome/);
+  const r = await rulesAgent(brand, { history: [], text: 'do you clean yachts in the arctic' });
+  assert.ok(r.handoff); assert.equal(r.model, 'rules');
+});
+test('rules: a request asks for the name, then starts once name and email are given', async () => {
+  const first = await rulesAgent(brand, { history: [], text: 'I need a quote for my house' });
+  assert.match(first.reply!, /full name/);
+  const history = [{ sender: 'visitor' as const, body: 'I need a quote for my house' }, { sender: 'ai' as const, body: first.reply! }];
+  const done = await rulesAgent(brand, { history, text: 'my name is Sam Lee, sam@example.test' });
+  assert.match(done.reply!, /R-1/);
+  assert.deepEqual(slotsOf({ history, text: 'my name is Sam Lee, sam@example.test' }), { name: 'Sam Lee', email: 'sam@example.test', phone: undefined });
+  assert.equal(planStep({ history: [], text: 'what is the meaning of life' }).action, 'handoff');
+});
+test('rules: escalation words still go to a person first', async () => {
+  const r = await rulesAgent(brand, { history: [], text: 'I want a refund' });
+  assert.equal(r.handoff?.escalation, 'payment');
+});

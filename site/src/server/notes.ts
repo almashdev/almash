@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
-import { blogTick, localAsk, syncSeedTexts, type BlogStore, type Post, type PostStatus } from '@kit/blog/index.ts';
+import { aiAvailable } from '@kit/ai/index.ts';
+import { blogTick, aiAsk, syncSeedTexts, type BlogStore, type Post, type PostStatus } from '@kit/blog/index.ts';
 import { NOTES } from '@/features/notes/config';
 import { NOTE_SEEDS } from '@/features/notes/seeds';
 import { call } from './db';
@@ -28,12 +29,11 @@ export const publishedNote = cache(async (slug: string) => { const p = /^[a-z0-9
 
 let running = false;
 /** The notes job: new seed posts at once, then one model-written post when the cadence allows. The model is slow, so the write runs in the
- *  background and never overlaps itself; the tick returns after the seeds. LLM_URL and LLM_MODEL name the server's own model. */
+ *  background and never overlaps itself; the tick returns after the seeds. AI_API_KEY (with CLOUDFLARE_ACCOUNT_ID or AI_API_BASE) names the paid API; LLM_URL the old local model. */
 export async function runNotes(): Promise<{ seeded: number; writing: boolean }> {
   const seeded = await syncSeedTexts(notesStore, NOTE_SEEDS);
-  const base = env.get('LLM_URL');
-  if (!base || running) return { seeded, writing: running };
+  if (!aiAvailable(k => env.get(k)) || running) return { seeded, writing: running };
   running = true;
-  void blogTick({ cfg: NOTES, store: notesStore, seeds: {}, ask: localAsk({ base, model: env.get('LLM_MODEL') ?? 'carmacars-llm' }) }).finally(() => { running = false; });
+  void blogTick({ cfg: NOTES, store: notesStore, seeds: {}, ask: aiAsk(k => env.get(k)) }).finally(() => { running = false; });
   return { seeded, writing: true };
 }
