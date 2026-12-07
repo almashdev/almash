@@ -105,16 +105,23 @@ export function Photo({ uri, alt, ratio = 4 / 3 }: { uri: string | null; alt: st
   );
 }
 
-export function Skeleton({ lines = 3 }: { lines?: number }) {
+export function Skeleton({ lines, rows, height = 16 }: { lines?: number; rows?: number; height?: number }) {
   const { c, reduce } = useTheme();
-  const v = useRef(new Animated.Value(0.5)).current;
+  const n = rows ?? lines ?? 3;
+  const v = useRef(new Animated.Value(0.6)).current;
   useEffect(() => {
     if (reduce) return;
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: true }), Animated.timing(v, { toValue: 0.5, duration: 700, useNativeDriver: true })]));
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 700, easing: ease, useNativeDriver: true }), Animated.timing(v, { toValue: 0.6, duration: 700, easing: ease, useNativeDriver: true })]));
     a.start();
     return () => a.stop();
   }, [reduce, v]);
-  return <Animated.View style={{ opacity: v, gap: space.s }}>{Array.from({ length: lines }, (_, i) => <View key={i} style={{ height: 16, width: i === lines - 1 ? '60%' : '100%', borderRadius: 6, backgroundColor: c.surface }} />)}</Animated.View>;
+  const tall = height > 24;
+  return <Animated.View accessibilityLabel="Loading" style={{ opacity: v, gap: tall ? space.m : space.s }}>{Array.from({ length: n }, (_, i) => <View key={i} style={{ height, width: !tall && i === n - 1 && n > 1 ? '60%' : '100%', borderRadius: tall ? radius.outer : 6, backgroundColor: c.surface }} />)}</Animated.View>;
+}
+
+/** Staggered entrance for list rows by index (alias of Reveal). */
+export function Enter({ index, children }: { index: number; children: ReactNode }) {
+  return <Reveal i={index}>{children}</Reveal>;
 }
 
 export function Empty({ title, body }: { title: string; body?: string }) {
