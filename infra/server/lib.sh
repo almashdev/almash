@@ -58,15 +58,20 @@ srv() { # srv <command...>: runs on the server
   ssh $(ssh_opts) "$SSH_USER@$(server_ip)" "$@"
 }
 
-# cf_token_for <domain>: the Cloudflare token whose account holds the zone. Tries CLOUDFLARE_API_TOKEN, then
-# CLOUDFLARE_API_TOKEN_2 (a second Cloudflare account); prints nothing if neither sees it. Never prints a token.
+# cf_token_for <domain>: the Cloudflare token whose account holds the ACTIVE zone. Tries CLOUDFLARE_API_TOKEN, then
+# CLOUDFLARE_API_TOKEN_2 (a second Cloudflare account). A domain can exist as a pending (unused) zone in one account
+# and the live zone in the other, so an active zone wins; a pending zone is used only if no account has an active one.
+# Prints nothing if neither sees it. Never prints a token.
 cf_token_for() {
-  local t
-  for t in "${CLOUDFLARE_API_TOKEN:-}" "${CLOUDFLARE_API_TOKEN_2:-}"; do
-    [ -n "$t" ] || continue
-    if curl -sS "https://api.cloudflare.com/client/v4/zones?name=$1" -H "Authorization: Bearer $t" | jq -e '(.result[0].id // "") != ""' > /dev/null 2>&1; then
-      printf '%s' "$t"; return 0
-    fi
+  local t pass want
+  for pass in active any; do
+    for t in "${CLOUDFLARE_API_TOKEN:-}" "${CLOUDFLARE_API_TOKEN_2:-}"; do
+      [ -n "$t" ] || continue
+      if [ "$pass" = active ]; then want='(.result[0].status // "") == "active"'; else want='(.result[0].id // "") != ""'; fi
+      if curl -sS "https://api.cloudflare.com/client/v4/zones?name=$1" -H "Authorization: Bearer $t" | jq -e "$want" > /dev/null 2>&1; then
+        printf '%s' "$t"; return 0
+      fi
+    done
   done
   return 1
 }
