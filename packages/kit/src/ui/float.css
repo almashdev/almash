@@ -1,7 +1,7 @@
 /* Floating layers, one rule for every brand (REQ-086). A corner launcher (chat, game badge, help) carries
    data-ak-float="br|bl" and data-ak-slot="0|1|2": slot 0 is the corner, each next slot sits one launcher higher, so two
    launchers never touch. A modal (the game popup: data-ak-modal or role="dialog" aria-modal="true"): while one is on the page every launcher is hidden.
-   A launcher with its panel open (data-open="true") hides the other launchers. Position is set here only: brands do not
+   A launcher with its panel open (data-open="true", or data-ak-panel on the panel) hides the other launchers and the card. Position is set here only: brands do not
    set bottom, left or right on a launcher. */
 [data-ak-float] { position: fixed; z-index: var(--ak-z-float, 55); --ak-slot: 0;
   bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--ak-slot) * var(--ak-step, 4.5rem)) !important; top: auto !important; }
@@ -12,5 +12,11 @@
 [data-ak-slot="3"] { --ak-slot: 3; }
 @media (max-width: 640px) { [data-ak-float] { --ak-step: 4rem; } }
 body:has([data-ak-modal], [role="dialog"][aria-modal="true"]) [data-ak-float] { display: none !important; }
-body:has([data-ak-float][data-open="true"]) [data-ak-float]:not([data-open="true"]) { display: none !important; }
+body:has([data-ak-float][data-open="true"], [data-ak-panel]) [data-ak-float]:not([data-open="true"]) { display: none !important; }
+/* A card that is not a modal (the game card): bottom left on a wide screen; on a phone it sits full width above the launcher row.
+   An open chat panel (data-open="true" on a launcher, or data-ak-panel) hides it. */
+[data-ak-card] { position: fixed; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: var(--ak-z-card, 54); }
+@media (max-width: 640px) { [data-ak-card] { left: .75rem !important; right: .75rem !important; width: auto !important; max-width: none !important;
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 4rem) !important; max-height: calc(100dvh - 6rem) !important; } }
+body:has([data-ak-float][data-open="true"], [data-ak-panel]) [data-ak-card] { display: none !important; }
 [data-ak-modal] { z-index: var(--ak-z-modal, 80); }
