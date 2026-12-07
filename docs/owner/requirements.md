@@ -941,3 +941,12 @@ How to use this file:
 - Owner: "info@Almash.ca is already a Google workspace account. Figure out the best way to map out the rest of the Almash brand emails without buying another workspace account or user" (Almash has its own AWS account)
 - Rule: inbound for every brand domain goes through free Cloudflare Email Routing to the one existing mailbox info@almash.ca; no new Workspace user or seat. Outbound is Amazon SES on the Almash AWS account, one verified identity per brand domain, so each brand's mail carries its own domain and branding. Desks (hello@, billing@, privacy@ and the brand's own) are routing rules, never mailboxes.
 - Done when: all brand domains follow docs/server/brand-email.md and the test above passes for each.
+
+### REQ-094 Every Almash brand app is the website, app-optimized and fully native
+- Status: planned
+- Proof: none yet
+- Test: per brand parity matrix (website page or portal screen to app screen) with zero unmapped rows, plus a check that no app screen is a WebView or link shell
+- Asked: Dec 7 08:13 UTC
+- Owner: "Like I want it to be exactly like the website but app optimized" and "All animations and ui and ux and functionalities and portals and everything should be in the app builds too"
+- Rule: each brand app has every page, text, image and button of its website, every animation, UI and UX detail, every function and every portal including Admin and staff, built natively (no WebView, no link to the site). Logic, tokens, motion and components shared through the kit (build once); brands configure. Reuses the CarmaCars app foundation patterns. Extends REQ-073, whose small shell is the start, not the goal.
+- Done when: each brand's parity matrix is complete and checked in CI, and a phone walkthrough matches the site page by page.
