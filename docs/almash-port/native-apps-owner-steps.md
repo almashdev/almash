@@ -14,3 +14,10 @@ Brands: AdRunners, TokenRocket, PiggyBank, BuyBack, CleanGuys, Boook, Ajar, Zill
 2. Put the two Firebase files in `apps/<brand>-native` as the repo docs say.
 3. Run the apps-native workflow, then submit the build in App Store Connect and Play Console.
 4. PiggyBank: the store listing is a draft and needs legal review before submission.
+
+## Store pack and submit (added Dec 7)
+Each brand has a ready store pack in `apps/<brand>-native/store` (listing text, graphics, review notes, screenshot list), checked by `node node_modules/@almash/kit/bin/native-store-check.mjs`. The apps-native workflow has a Submit tick that sends the build to TestFlight and the Google Play internal track.
+9. Store keys as GitHub secrets (once per account, pasted by you): `APP_STORE_CONNECT_API_KEY` (base64 of the .p8), `ASC_KEY_ID`, `ASC_ISSUER_ID`, `PLAY_SERVICE_ACCOUNT_JSON` (base64). Per app: tell Claude the App Store Connect app id.
+10. A demo account per app for the store review (made in each Admin), its password pasted into the store sign-in fields.
+11. Screenshots come from the first test build on a phone (they must show the real app), then the final click to send each app to review.
+12. AdRunners needs a 1024 pixel icon file (the current one is 512 and looks soft). PiggyBank's listing waits for legal sign-off.
