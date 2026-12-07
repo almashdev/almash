@@ -588,7 +588,7 @@ How to use this file:
 
 ### REQ-055 Mobile text fits; What's new and Report a bug on every build
 - Status: not started
-- Proof: not started
+- Proof: What's new on every brand's staff portal (kit whatsnew): BuyBack, AdRunners, TokenRocket and PiggyBank earlier; CleanGuys 0076 (PR 64), Zillions 0076 (PR 90), Ajar 0107 (PR 75), Boook 0074 (PR 76), merged Dec 7. Report a bug: kit bug-report on every brand except Boook, which keeps the older one-page report (src/app/staff/bug). Open: the 360 px overflow e2e for both, and Boook on the kit bug report
 - Test: to be added with the work
 - Asked: Nov 14 (recorded Dec 4 from the chat audit)
 - Owner: "on mobile, there’s a bunch of things that don’t show up properly, like the what’s new and report a bug thing. The text is just going off on the sides. Make sure to implement all of these for all the Elmash builds."
@@ -881,7 +881,7 @@ How to use this file:
 
 ### REQ-087 Floating popups never overlap: the discount game popup and the chat popup (CarmaCars and every Almash brand)
 - Status: in progress
-- Proof: none yet
+- Proof: packages/kit/src/ui/float.css and bin/float-overlap.mjs; every brand imports float.css and runs the check (Ajar tests/e2e/run.mjs, Boook tests/smoke/run.ts, PiggyBank tests/lint/smoke.mjs, the rest in scripts/check-all.sh or CI), code check Dec 7
 - Test: kit bin/float-overlap.mjs (almash-float-overlap), run in each brand's CI at 375 and 1440
 - Asked: Dec 7 01:34
 - Owner: "also the discount game popup and chat popup overlap in a lot of the almash builds"
@@ -899,7 +899,7 @@ How to use this file:
 
 ### REQ-089 No sideways scrolling on any page of any Almash brand
 - Status: in progress
-- Proof: none yet
+- Proof: packages/kit/src/ui/float.css (overflow-x: clip) and bin/page-width.mjs, run by every brand's check (same places as REQ-087), code check Dec 7
 - Test: kit overflow check (page wider than the window fails) at 375 and 1440 on every brand, over many pages
 - Asked: Dec 7 03:43 UTC (Toronto Dec 6 22:43)
 - Owner: "a lot of the almash builds r built weirdly like u can scroll sideways when u shouldnt be able to"
@@ -908,7 +908,7 @@ How to use this file:
 
 ### REQ-090 The real CleanGuys logo everywhere
 - Status: in progress
-- Proof: none yet
+- Proof: CleanGuys public/icon.svg, apple-icon.png, logo-on-light.png and apps/cleanguys-native/assets/icon.png show the house and heart logo (looked at Dec 7); no automated check yet
 - Test: CleanGuys check that the favicon, app icon and header logo are the brand logo file
 - Asked: Dec 7 03:43 UTC
 - Owner: "the icon for cleanguys isnt even the actual logo"
@@ -926,7 +926,7 @@ How to use this file:
 
 ### REQ-092 The discount game is a variety of games that cycle, like CarmaCars
 - Status: in progress
-- Proof: none yet
+- Proof: each brand with a game picks the next kind and remembers the last one (nextGame in Ajar, Boook, CleanGuys, BuyBack; nextKind in Zillions; LAST in AdRunners); TokenRocket and PiggyBank have no discount game, code check Dec 7
 - Test: per brand test that consecutive plays pick different games from the kit set
 - Asked: Dec 7 03:43 UTC
 - Owner: "its not a variety of games that cycle through"
@@ -943,7 +943,7 @@ How to use this file:
 - Done when: all brand domains follow docs/server/brand-email.md and the test above passes for each.
 
 ### REQ-094 Every Almash brand app is the website, app-optimized and fully native
-- Status: planned
+- Status: not started
 - Proof: none yet
 - Test: per brand parity matrix (website page or portal screen to app screen) with zero unmapped rows, plus a check that no app screen is a WebView or link shell
 - Asked: Dec 7 08:13 UTC
@@ -960,3 +960,11 @@ How to use this file:
 - Rule: one pill at the top of the screen, never a stack; a new message morphs it. Build once in the kit, brands only import `@almash/kit/ui/pill.css`.
 - Done when: every brand imports pill.css on the kit tag that carries it, its confirmations and app alerts show in the pill at 375 and 1440, and the brand's old .ad-toast and .as-toast CSS is removed.
 
+### REQ-096 One compact cookie bar for every brand: OK is easy, it never lingers, it is small
+- Status: in progress
+- Proof: packages/kit/src/ui/CookieBar.tsx, cookie-bar.css, cookie-bar-logic.ts (kit 0.19.0); brands switch after the kit tag
+- Test: packages/kit/src/ui/cookie-bar.test.ts; each brand's e2e finds the bar at 375 and 1440 with no overflow
+- Asked: Dec 7 (via the CarmaCars cookie thread, CarmaCars REQ-830)
+- Owner: "OK is easier to click than opt-out, it stays open too long, it is too big."
+- Rule: a compact bar at the foot, 34rem at most; OK is the main button and "needed only" a small link, both always visible. A notice region (Canada, when the brand knows the region) counts the visit as consent when the bar shows and closes it on a scroll of 120px, a new page or after 3 to 6 seconds. An ask-first region assumes nothing and shrinks the bar to a small Cookies chip after 8 seconds that reopens it. One implementation in the kit; a brand sets wording, storage, and regions. No em dashes.
+- Done when: all eight brands show the kit bar at 375 and 1440 without overflow and the bar never lingers.

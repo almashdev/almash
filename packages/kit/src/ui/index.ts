@@ -9,3 +9,4 @@ export * from './format.ts';
 export * from './wait-words.ts';
 export * from './BugOverPopup.tsx';
 export * from './AdminEmailRules.tsx';
+export * from './CookieBar.tsx';
