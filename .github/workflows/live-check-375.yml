@@ -7,8 +7,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          for n in leaflet handbill handout canvass doorly postly reachly flyerly blanket knock knocker doorbell nudge ripple letterdrop doordrop flyerdrop dropflyer hangtag doorhanger streetly neighbrly doorstep posted nearly; do
+          for n in flyrun doorfly postrun handrun porchly curbly stoopy hangly flyway paperboy paperbee stoopa doorbee mailmo yardly doorpost streetpost leafdrop flyhop doorhop dropper dropbee flyerbee handyflyer porchdrop curbdrop stoopdrop doorwave streetwave; do
             for t in ca com; do
-              c=$(curl -sS -m 25 -L -o /tmp/r.json -w '%{http_code}' "https://rdap.org/domain/$n.$t"); echo "RES $n.$t $c"; sleep 1.5
+              c=$(curl -sS -m 25 -L -o /tmp/r.json -w '%{http_code}' "https://rdap.org/domain/$n.$t"); echo "RES $n.$t $c"; sleep 1.2
             done
           done
