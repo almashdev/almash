@@ -1,0 +1,107 @@
+{
+ "id": "bylaws",
+ "source": {
+  "name": "Each municipality's own by-law page (official city websites)",
+  "url": "https://www.ontario.ca/page/municipalities",
+  "licence": "Links only, no content copied",
+  "vintage": "2026-12"
+ },
+ "rows": {
+  "canada-ontario-toronto": {
+   "url": "https://www.toronto.ca/city-government/by-laws-municipal-code/bylaw-status-registry/"
+  },
+  "canada-ontario-ottawa": {
+   "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z"
+  },
+  "canada-ontario-mississauga": {
+   "url": "https://web.mississauga.ca/council/by-laws/"
+  },
+  "canada-ontario-brampton": {
+   "url": "https://www.brampton.ca/EN/residents/By-Law-Enforcement/pages/municipal-bylaw-enforcement.aspx"
+  },
+  "canada-ontario-hamilton": {
+   "url": "https://www.hamilton.ca/city-council/by-laws-enforcement/frequently-requested-by-laws"
+  },
+  "canada-ontario-london": {
+   "url": "https://london.ca/by-laws"
+  },
+  "canada-ontario-markham": {
+   "url": "https://www.markham.ca/about-city-markham/city-hall/bylaws"
+  },
+  "canada-ontario-vaughan": {
+   "url": "https://www.vaughan.ca/residential/by-laws-and-enforcement/by-law-library"
+  },
+  "canada-ontario-kitchener": {
+   "url": "https://www.kitchener.ca/en/bylaws-and-enforcement/municipal-code.aspx"
+  },
+  "canada-ontario-windsor": {
+   "url": "https://www.citywindsor.ca/city-hall/by-laws-online"
+  },
+  "canada-ontario-oakville": {
+   "url": "https://www.oakville.ca/town-hall/by-laws-enforcement/popular-by-laws/"
+  },
+  "canada-ontario-richmond-hill": {
+   "url": "https://www.richmondhill.ca/en/living-here/By-laws.aspx"
+  },
+  "canada-ontario-burlington": {
+   "url": "https://www.burlington.ca/en/by-laws-and-animal-services/frequently-requested-by-laws.aspx"
+  },
+  "canada-ontario-greater-sudbury": {
+   "url": "https://www.greatersudbury.ca/city-hall/bylaws/"
+  },
+  "canada-ontario-barrie": {
+   "url": "https://www.barrie.ca/government-news/laws-policies-procedures/frequently-requested-laws"
+  },
+  "canada-ontario-ajax": {
+   "url": "https://ajax.ca/town-hall/governance-accountability/by-law/common-by-laws/"
+  },
+  "canada-ontario-brantford": {
+   "url": "https://www.brantford.ca/your-government/by-laws/"
+  },
+  "canada-ontario-cambridge": {
+   "url": "https://www.cambridge.ca/resident-services/by-law-compliance/frequently-referenced-by-laws/"
+  },
+  "canada-ontario-guelph": {
+   "url": "https://guelph.ca/city-government/by-laws-and-policies/"
+  },
+  "canada-ontario-kingston": {
+   "url": "https://www.cityofkingston.ca/by-laws-and-animal-services/commonly-requested-by-laws/"
+  },
+  "canada-ontario-milton": {
+   "url": "https://www.milton.ca/en/town-hall/frequently-requested-by-laws.aspx"
+  },
+  "canada-ontario-newmarket": {
+   "url": "https://www.newmarket.ca/LivingHere/Pages/By-laws%20and%20Licensing/Common%20By-laws.aspx"
+  },
+  "canada-ontario-niagara-falls": {
+   "url": "https://niagarafalls.ca/city-government/by-laws-and-policies/by-law-directory/"
+  },
+  "canada-ontario-pickering": {
+   "url": "https://www.pickering.ca/property-roads-safety/property-standards-and-by-laws/by-laws/"
+  },
+  "canada-ontario-st-catharines": {
+   "url": "https://www.stcatharines.ca/by-laws-and-animal-services/commonly-requested-by-laws/"
+  },
+  "canada-ontario-thunder-bay": {
+   "url": "https://www.thunderbay.ca/en/city-hall/by-laws.aspx"
+  },
+  "canada-ontario-waterloo": {
+   "url": "https://www.waterloo.ca/en/living/bylaw-directory.aspx"
+  },
+  "canada-ontario-whitby": {
+   "url": "https://www.whitby.ca/town-hall/by-laws/"
+  },
+  "canada-british-columbia-vancouver": {
+   "url": "https://vancouver.ca/your-government/vancouvers-most-referenced-bylaws.aspx"
+  },
+  "canada-alberta-calgary": {
+   "url": "https://www.calgary.ca/bylaws/city-bylaw-library.html"
+  },
+  "canada-manitoba-winnipeg": {
+   "url": "https://dmis.winnipeg.ca/ByLaws"
+  },
+  "canada-nova-scotia-halifax": {
+   "url": "https://www.halifax.ca/city-hall/legislation-by-laws"
+  }
+ }
+}
