@@ -16,6 +16,6 @@ jobs:
             [ -n "$t" ] || continue
             echo -n "  verify: "; curl -sS https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $t" | jq -c '{success,status:.result.status,errors}'
             for d in tokenrocket.ca adrunners.ca buybackprogram.ca boook.ca zillions.ink; do
-              echo -n "  $d: "; curl -sS "https://api.cloudflare.com/client/v4/zones?name=$d" -H "Authorization: Bearer $t" | jq -c '{ok:.success,zone:[.result[]|{status,acct:.account.name}],errors:[.errors[]?.message]}'
+              echo -n "  $d: "; curl -sS "https://api.cloudflare.com/client/v4/zones?name=$d" -H "Authorization: Bearer $t" | jq -c '{ok:.success,zone:[.result[]|{status,acct:.account.name,ns:.name_servers}],errors:[.errors[]?.message]}'
             done
           done
