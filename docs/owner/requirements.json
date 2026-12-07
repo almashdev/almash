@@ -1078,5 +1078,17 @@
     "done_when": "every brand's game picks from the full set and a visitor sees a different game on the next visit.",
     "proof": "none yet",
     "test": "per brand test that consecutive plays pick different games from the kit set"
+  },
+  {
+    "id": "REQ-093",
+    "title": "Every Almash brand has its own email addresses without buying another Workspace account or user",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 02:55",
+    "owner_quote": "\"info@Almash.ca is already a Google workspace account. Figure out the best way to map out the rest of the Almash brand emails without buying another workspace account or user\" (Almash has its own AWS account)",
+    "rule": "inbound for every brand domain goes through free Cloudflare Email Routing to the one existing mailbox info@almash.ca; no new Workspace user or seat. Outbound is Amazon SES on the Almash AWS account, one verified identity per brand domain, so each brand's mail carries its own domain and branding. Desks (hello@, billing@, privacy@ and the brand's own) are routing rules, never mailboxes.",
+    "done_when": "all brand domains follow docs/server/brand-email.md and the test above passes for each.",
+    "proof": "docs/server/brand-email.md (design); Almash AWS account SES identities not yet created",
+    "test": "each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain"
   }
 ]

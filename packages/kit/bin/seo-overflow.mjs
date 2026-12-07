@@ -78,8 +78,17 @@ function sample(urls) {
   return out.slice(0, MAX_PAGES);
 }
 
-/** What runs off the edge on this page, or an empty list. */
+/** What runs off the edge on this page, or an empty list. A page still settling (a late panel, an animation frame) is measured
+ *  again after a short wait: only what stays wide is reported, so a run gives the same answer every time. */
 async function measure(page) {
+  const first = await measureOnce(page);
+  if (!first.length) return first;
+  await page.waitForTimeout(500);
+  const second = await measureOnce(page);
+  return second.length ? second : [];
+}
+
+async function measureOnce(page) {
   const net = await page.addStyleTag({ content: 'html, body { overflow-x: visible !important; }' }).catch(() => null);
   try {
     return await page.evaluate((scope) => {
@@ -99,7 +108,12 @@ async function measure(page) {
         const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > w + 0.5 && getComputedStyle(e).visibility !== 'hidden' && !inside(e); })
           .filter((e, _i, all) => !all.some((o) => o !== e && e.contains(o)));
         for (const e of wide.slice(0, 4)) bad.push(`past the edge: ${name(e)} right=${Math.round(e.getBoundingClientRect().right)} "${text(e)}"`);
-        if (!wide.length) bad.push(`page ${document.documentElement.scrollWidth - w}px wider than the window (a pseudo-element or animation)`);
+        if (!wide.length) {
+          // name what sits past the edge even when a rule above excuses it, so a failure can be traced
+          const past = [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > w + 0.5).slice(0, 3)
+            .map((e) => { const cs = getComputedStyle(e); return `${name(e)} right=${Math.round(e.getBoundingClientRect().right)} position=${cs.position} transform=${cs.transform === 'none' ? 'none' : 'set'}`; });
+          bad.push(`page ${document.documentElement.scrollWidth - w}px wider than the window (a pseudo-element or animation)${past.length ? '; past the edge: ' + past.join(' | ') : ''}`);
+        }
       }
       // text cut off by a clipping box (overflow hidden or clip, not a scroller, not an ellipsis): a block holding text whose
       // right edge passes the box's right edge, or a clipping box whose own text is wider than it. 1px boxes are screen-reader text.
