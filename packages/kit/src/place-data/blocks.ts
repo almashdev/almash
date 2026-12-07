@@ -1,4 +1,5 @@
 import { rowOf } from './data.ts';
+import { ontarioHolidays } from './holidays.ts';
 import { hhmm, ontarioOffset, sunTimes } from './sun.ts';
 import type { Block, BlockOut, Ctx, Source } from './types.ts';
 
@@ -54,6 +55,11 @@ export const BLOCKS: Block[] = [
     const rows = MONTHS.map((m, i) => { const d = new Date(Date.UTC(2026, i, 15)); const s = sunTimes(lat, lng, d, ontarioOffset(d)); return s ? [m, hhmm(s.rise), hhmm(s.set), `${Math.floor((s.set - s.rise) / 60)} h ${Math.round((s.set - s.rise) % 60)} min`] : null; }).filter((x): x is string[] => !!x);
     if (rows.length !== 12) return null;
     return { section: { id: 'daylight', heading: 'Daylight through the year', icon: 'sun', paras: [`Sunrise and sunset in ${c.place.name} on the 15th of each month, worked out from the place's latitude and longitude (local clock time).`], table: { head: ['Month', 'Sunrise', 'Sunset', 'Daylight'], rows } }, sources: [{ name: 'NOAA solar position method, calculated from the place coordinates', url: 'https://gml.noaa.gov/grad/solcalc/calcdetails.html' }] };
+  } },
+  { id: 'holidays', heading: 'Public holidays', datasets: [], build(c) {
+    if (!c.place.slug.startsWith('canada-ontario-')) return null;
+    const y = new Date().getFullYear(); const rows = ontarioHolidays(y).map((h) => [h.name, `${MONTHS[h.month]} ${h.day}`, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][h.date.getUTCDay()]!]);
+    return { section: { id: 'holidays', heading: 'Public holidays', icon: 'calendar', paras: [`Ontario public holidays in ${y}, the days most businesses in ${c.place.name} close or run on holiday terms.`], table: { head: ['Holiday', 'Date', 'Day'], rows } }, sources: [{ name: 'Ontario Employment Standards Act, 2000, public holidays', url: 'https://www.ontario.ca/document/your-guide-employment-standards-act-0/public-holidays', licence: 'Open Government Licence Ontario' }] };
   } },
   { id: 'nearby', heading: 'Places around', datasets: [], build(c) {
     const near = (c.nearby ?? []).slice(0, 12); if (!near.length) return null;

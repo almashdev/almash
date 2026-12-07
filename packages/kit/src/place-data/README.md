@@ -17,3 +17,7 @@ Ingestion scripts run where the network exists (the server), never in a brand bu
 
 Computed with no dataset: `daylight` (NOAA solar method), `nearby` (GeoNames). More blocks follow the list in
 /mnt/project-files/seo-data-per-brand.md (approved Dec 6): add a block in `blocks.ts` with its dataset id and a test.
+
+Computed with no dataset (rule, cited): `holidays` = Ontario public holidays for the current year (Ontario places only; dates from the Employment Standards Act rules, Easter by the Meeus method).
+
+State (Dec 7): census (1,383 places) and climate (1,870 places) are loaded. Not built, needs a source we can reach from the server: cultural calendar by language (census only has English/French/other, so no per-language match) and local bylaws (need one verified URL per city; never guessed).
