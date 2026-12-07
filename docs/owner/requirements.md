@@ -950,3 +950,13 @@ How to use this file:
 - Owner: "Like I want it to be exactly like the website but app optimized" and "All animations and ui and ux and functionalities and portals and everything should be in the app builds too"
 - Rule: each brand app has every page, text, image and button of its website, every animation, UI and UX detail, every function and every portal including Admin and staff, built natively (no WebView, no link to the site). Logic, tokens, motion and components shared through the kit (build once); brands configure. Reuses the CarmaCars app foundation patterns. Extends REQ-073, whose small shell is the start, not the goal.
 - Done when: each brand's parity matrix is complete and checked in CI, and a phone walkthrough matches the site page by page.
+
+### REQ-095 One notification pill replaces every toast on every brand (CarmaCars REQ-842)
+- Status: in progress
+- Proof: packages/kit/src/ui/pill.ts and pill.css (one Dynamic Island style pill: spring morph with CSS linear(), success, error with Retry, loading to done, progress, link; swipe up to dismiss, tap to pin, hover pauses; reduced motion fades only); ui/toast.ts and native/AppShell.tsx (app alerts) show in it
+- Test: packages/kit/src/ui/pill.test.ts (layout and motion: checked by screenshots at 375 and 1440)
+- Asked: Dec 7 02:55 Toronto, an Instagram reel link from the owner (https://www.instagram.com/reel/DfuE3puo50n/, the "dynaura" Dynamic Island style toast demo); coordinator: build our own, no dependency, for the site, portals, kit and apps
+- Owner: (link only, no words)
+- Rule: one pill at the top of the screen, never a stack; a new message morphs it. Build once in the kit, brands only import `@almash/kit/ui/pill.css`.
+- Done when: every brand imports pill.css on the kit tag that carries it, its confirmations and app alerts show in the pill at 375 and 1440, and the brand's old .ad-toast and .as-toast CSS is removed.
+
