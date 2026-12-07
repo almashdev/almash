@@ -1,0 +1,12 @@
+/* The shared cookie bar (REQ-094). A brand sets --ck-bg, --ck-fg, --ck-accent, --ck-accent-fg and --ck-font on :root if its look differs. */
+.ckbar, .ckbar-chip { font-family: var(--ck-font, inherit); position: fixed; z-index: var(--ak-z-cookie, 90); left: 50%; transform: translateX(-50%); bottom: max(.75rem, env(safe-area-inset-bottom)); }
+.ckbar { width: min(34rem, calc(100vw - 1.5rem)); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem;
+  padding: .6rem .8rem; border-radius: .75rem; background: var(--ck-bg, #14181f); color: var(--ck-fg, #fff); border: 1px solid var(--ck-border, rgba(255,255,255,.18)); box-shadow: 0 6px 24px rgba(0,0,0,.28); }
+.ckbar__text { margin: 0; flex: 1 1 14rem; min-width: 0; font-size: .8125rem; line-height: 1.35; overflow-wrap: anywhere; }
+.ckbar__link { color: inherit; text-decoration: underline; }
+.ckbar__btns { display: flex; flex: 0 0 auto; align-items: center; gap: .75rem; }
+.ckbar__ok { min-height: 2.5rem; min-width: 4.5rem; padding: 0 1.1rem; border: 0; border-radius: .5rem; background: var(--ck-accent, #f5c542); color: var(--ck-accent-fg, #14181f); font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; }
+.ckbar__quiet { min-height: 2.5rem; padding: 0 .25rem; border: 0; background: none; color: inherit; font: inherit; font-size: .75rem; text-decoration: underline; opacity: .85; cursor: pointer; }
+.ckbar-chip { min-height: 2.25rem; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--ck-border, rgba(255,255,255,.18)); background: var(--ck-bg, #14181f); color: var(--ck-fg, #fff); font: inherit; font-size: .75rem; cursor: pointer; }
+@media (max-width: 40rem) { .ckbar__btns { width: 100%; justify-content: space-between; } }
+@media (prefers-reduced-motion: no-preference) { .ckbar { animation: ckbar-in .2s ease-out; } @keyframes ckbar-in { from { opacity: 0; transform: translate(-50%, .5rem); } to { opacity: 1; transform: translate(-50%, 0); } } }

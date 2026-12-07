@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.16.5",
+  "version": "0.17.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -226,6 +226,10 @@
     "./ui": {
       "types": "./src/ui/index.ts",
       "default": "./dist/ui/index.js"
+    },
+    "./ui/cookie-bar": {
+      "types": "./src/ui/CookieBar.tsx",
+      "default": "./dist/ui/CookieBar.js"
     },
     "./ui/bug-over-popup": {
       "types": "./src/ui/BugOverPopup.tsx",

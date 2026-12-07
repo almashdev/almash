@@ -656,7 +656,7 @@
     "owner_quote": "\"on mobile, there’s a bunch of things that don’t show up properly, like the what’s new and report a bug thing. The text is just going off on the sides. Make sure to implement all of these for all the Elmash builds.\"",
     "rule": "Each build has the What's new and Report a bug features, with no text off the screen on phones.",
     "done_when": "an e2e test at 360 px shows both with no overflow on each build.",
-    "proof": "not started",
+    "proof": "What's new on every brand's staff portal (kit whatsnew): BuyBack, AdRunners, TokenRocket and PiggyBank earlier; CleanGuys 0076 (PR 64), Zillions 0076 (PR 90), Ajar 0107 (PR 75), Boook 0074 (PR 76), merged Dec 7. Report a bug: kit bug-report on every brand except Boook, which keeps the older one-page report (src/app/staff/bug). Open: the 360 px overflow e2e for both, and Boook on the kit bug report",
     "test": "to be added with the work"
   },
   {
@@ -1016,7 +1016,7 @@
     "owner_quote": "\"also the discount game popup and chat popup overlap in a lot of the almash builds\"",
     "rule": "one shared floating-layer rule in the kit (@almash/kit/ui/float.css). Corner launchers (chat, game badge, help) sit in numbered slots of their corner so they stack and never touch. A modal (the game popup) hides every launcher while it is open, and an open chat panel hides the other launchers. Brands mark their widgets with data-ak-float, data-ak-slot and data-ak-modal; they do not position them on their own. A CI check fails when two visible fixed parts overlap, or when a launcher is drawn over an open modal. Cookie bars are exempt (they leave on a tap).",
     "done_when": "on every brand and CarmaCars the game popup and the chat popup never overlap at 375 and 1440, the shared rule is installed from the kit, and the check runs in each brand's CI.",
-    "proof": "none yet",
+    "proof": "packages/kit/src/ui/float.css and bin/float-overlap.mjs; every brand imports float.css and runs the check (Ajar tests/e2e/run.mjs, Boook tests/smoke/run.ts, PiggyBank tests/lint/smoke.mjs, the rest in scripts/check-all.sh or CI), code check Dec 7",
     "test": "kit bin/float-overlap.mjs (almash-float-overlap), run in each brand's CI at 375 and 1440"
   },
   {
@@ -1040,7 +1040,7 @@
     "owner_quote": "\"a lot of the almash builds r built weirdly like u can scroll sideways when u shouldnt be able to\"",
     "rule": "no page is wider than the window at 375 or 1440 (scrollWidth equals clientWidth, nothing pushes the page sideways). One shared fix in the kit (a global guard plus the check); the check opens many pages of each brand, not only the home page.",
     "done_when": "every brand's pages, public and portal, fit the window at 375 and 1440, and the check runs in each brand's CI over a page list.",
-    "proof": "none yet",
+    "proof": "packages/kit/src/ui/float.css (overflow-x: clip) and bin/page-width.mjs, run by every brand's check (same places as REQ-087), code check Dec 7",
     "test": "kit overflow check (page wider than the window fails) at 375 and 1440 on every brand, over many pages"
   },
   {
@@ -1052,7 +1052,7 @@
     "owner_quote": "\"the icon for cleanguys isnt even the actual logo\"",
     "rule": "the favicon, the app icon, the store icon, the share image and the header use CleanGuys' actual logo, not a placeholder. Other brands are checked the same way.",
     "done_when": "CleanGuys shows its real logo in the tab, the header, the phone app icon and shared links.",
-    "proof": "none yet",
+    "proof": "CleanGuys public/icon.svg, apple-icon.png, logo-on-light.png and apps/cleanguys-native/assets/icon.png show the house and heart logo (looked at Dec 7); no automated check yet",
     "test": "CleanGuys check that the favicon, app icon and header logo are the brand logo file"
   },
   {
@@ -1076,7 +1076,7 @@
     "owner_quote": "\"its not a variety of games that cycle through\"",
     "rule": "the discount game shows different games on different visits, cycling through the kit's set (wheel, scratch, slots, dice and the rest), as CarmaCars does; the prize is still drawn by the database.",
     "done_when": "every brand's game picks from the full set and a visitor sees a different game on the next visit.",
-    "proof": "none yet",
+    "proof": "each brand with a game picks the next kind and remembers the last one (nextGame in Ajar, Boook, CleanGuys, BuyBack; nextKind in Zillions; LAST in AdRunners); TokenRocket and PiggyBank have no discount game, code check Dec 7",
     "test": "per brand test that consecutive plays pick different games from the kit set"
   },
   {
@@ -1090,5 +1090,17 @@
     "done_when": "all brand domains follow docs/server/brand-email.md and the test above passes for each.",
     "proof": "docs/server/brand-email.md (design); Almash AWS account SES identities not yet created",
     "test": "each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain"
+  },
+  {
+    "id": "REQ-094",
+    "title": "One compact cookie bar for every brand: OK is easy, it never lingers, it is small",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 (via the CarmaCars cookie thread, CarmaCars REQ-830)",
+    "owner_quote": "\"OK is easier to click than opt-out, it stays open too long, it is too big.\"",
+    "rule": "a compact bar at the foot, 34rem at most; OK is the main button and \"needed only\" a small link, both always visible. A notice region (Canada, when the brand knows the region) counts the visit as consent when the bar shows and closes it on a scroll of 120px, a new page or after 3 to 6 seconds. An ask-first region assumes nothing and shrinks the bar to a small Cookies chip after 8 seconds that reopens it. One implementation in the kit; a brand sets wording, storage, and regions. No em dashes.",
+    "done_when": "all eight brands show the kit bar at 375 and 1440 without overflow and the bar never lingers.",
+    "proof": "packages/kit/src/ui/CookieBar.tsx, cookie-bar.css, cookie-bar-logic.ts (kit 0.17.0); brands switch after the kit tag",
+    "test": "packages/kit/src/ui/cookie-bar.test.ts; each brand's e2e finds the bar at 375 and 1440 with no overflow"
   }
 ]
