@@ -6,7 +6,7 @@ import type { ModelCall, Step } from './agent.ts';
 type Fetch = typeof fetch;
 export type LocalFail = { ok: false; reason: 'timeout' | 'unavailable' | 'invalid_output'; message: string };
 export type ChatOut = { ok: true; content: string; promptTokens: number; outputTokens: number; model: string } | LocalFail;
-export interface OllamaChat { system: string; user: string; format: Record<string, unknown> | 'json'; maxTokens: number; temperature: number }
+export interface OllamaChat { system: string; user: string; format: Record<string, unknown> | 'json'; maxTokens: number; temperature: number; /** base64 images (no data: prefix needed) for a vision model */ images?: string[] }
 
 const WARMING = 'The server\'s local model is warming up: try again in a few minutes';
 
@@ -24,7 +24,7 @@ export async function ollamaChat(base: string, model: string, c: OllamaChat, tim
         method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           model, stream: false, keep_alive: '30m', format,
-          messages: [{ role: 'system', content: c.system }, { role: 'user', content: c.user }],
+          messages: [{ role: 'system', content: c.system }, { role: 'user', content: c.user, ...(c.images?.length ? { images: c.images.map((b) => b.replace(/^data:[^,]*,/, '')) } : {}) }],
           options: { temperature: c.temperature, num_predict: c.maxTokens, num_ctx: 8192 }
         })
       });

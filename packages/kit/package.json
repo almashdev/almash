@@ -99,6 +99,10 @@
       "types": "./src/live/index.ts",
       "default": "./dist/live/index.js"
     },
+    "./ai": {
+      "types": "./src/ai/index.ts",
+      "default": "./dist/ai/index.js"
+    },
     "./chat": {
       "types": "./src/chat/index.ts",
       "default": "./dist/chat/index.js"
