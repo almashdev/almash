@@ -1,0 +1,56 @@
+{
+ "id": "bylaws",
+ "source": {
+  "name": "Each municipality's own by-law page (official city websites)",
+  "url": "https://www.ontario.ca/page/municipalities",
+  "licence": "Links only, no content copied",
+  "vintage": "2026-12"
+ },
+ "rows": {
+  "canada-ontario-toronto": {
+   "url": "https://www.toronto.ca/city-government/by-laws-municipal-code/bylaw-status-registry/"
+  },
+  "canada-ontario-ottawa": {
+   "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z"
+  },
+  "canada-ontario-mississauga": {
+   "url": "https://web.mississauga.ca/council/by-laws/"
+  },
+  "canada-ontario-brampton": {
+   "url": "https://www.brampton.ca/EN/residents/By-Law-Enforcement/pages/municipal-bylaw-enforcement.aspx"
+  },
+  "canada-ontario-hamilton": {
+   "url": "https://www.hamilton.ca/city-council/by-laws-enforcement/frequently-requested-by-laws"
+  },
+  "canada-ontario-london": {
+   "url": "https://london.ca/by-laws"
+  },
+  "canada-ontario-markham": {
+   "url": "https://www.markham.ca/about-city-markham/city-hall/bylaws"
+  },
+  "canada-ontario-vaughan": {
+   "url": "https://www.vaughan.ca/residential/by-laws-and-enforcement/by-law-library"
+  },
+  "canada-ontario-kitchener": {
+   "url": "https://www.kitchener.ca/en/bylaws-and-enforcement/municipal-code.aspx"
+  },
+  "canada-ontario-windsor": {
+   "url": "https://www.citywindsor.ca/city-hall/by-laws-online"
+  },
+  "canada-ontario-oakville": {
+   "url": "https://www.oakville.ca/town-hall/by-laws-enforcement/popular-by-laws/"
+  },
+  "canada-ontario-richmond-hill": {
+   "url": "https://www.richmondhill.ca/en/living-here/By-laws.aspx"
+  },
+  "canada-ontario-burlington": {
+   "url": "https://www.burlington.ca/en/by-laws-and-animal-services/frequently-requested-by-laws.aspx"
+  },
+  "canada-ontario-greater-sudbury": {
+   "url": "https://www.greatersudbury.ca/city-hall/bylaws/"
+  },
+  "canada-ontario-barrie": {
+   "url": "https://www.barrie.ca/government-news/laws-policies-procedures/frequently-requested-laws"
+  }
+ }
+}
