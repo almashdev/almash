@@ -97,7 +97,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
   };
 
   return (
-    <div className="akch" data-open={open ? 'true' : 'false'}>
+    <div className="akch" data-ak-float="br" data-ak-slot="0" data-open={open ? 'true' : 'false'}>
       {open && (
         <section className="akch-panel" role="dialog" aria-label={`Chat with ${brand}`}>
           <header className="akch-head">
