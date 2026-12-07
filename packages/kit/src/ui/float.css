@@ -1,3 +1,5 @@
+/* No page scrolls sideways (REQ-089): clip, not hidden, so sticky headers keep working. The almash-page-width check names any part that still reaches past the edge. */
+html, body { overflow-x: clip; max-width: 100%; }
 /* Floating layers, one rule for every brand (REQ-087). A corner launcher (chat, game badge, help) carries
    data-ak-float="br|bl" and data-ak-slot="0|1|2": slot 0 is the corner, each next slot sits one launcher higher, so two
    launchers never touch. A modal (the game popup: data-ak-modal or role="dialog" aria-modal="true"): while one is on the page every launcher is hidden.
