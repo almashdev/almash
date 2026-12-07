@@ -163,7 +163,15 @@ cmd_deploy() {
     done < "$bundle/env.add"
     rm -f "$bundle/env.add"
   fi
-  # 2b. the server's own model: every business reaches it as http://almash-llm:11434 (compose/ai); set once, never overwritten
+  # 2a. the paid AI API (REQ-086): one shared file on the server, /opt/almash/state/ai.env (AI_API_KEY, CLOUDFLARE_ACCOUNT_ID or AI_API_BASE,
+  #     optional AI_TEXT_MODEL, AI_VISION_MODEL), applied to every business that does not set its own value. The owner pastes the key once.
+  if [ -f "$STATE/ai.env" ]; then
+    local ak av
+    for ak in AI_API_KEY AI_API_BASE CLOUDFLARE_ACCOUNT_ID AI_TEXT_MODEL AI_VISION_MODEL; do
+      [ -n "$(env_get "$(env_file "$s")" "$ak")" ] || { av=$(env_get "$STATE/ai.env" "$ak"); [ -z "$av" ] || env_set "$(env_file "$s")" "$ak" "$av"; }
+    done
+  fi
+  # 2b. the server's own model (only while its state marker exists; REQ-086 removes it once the paid API is live): every business reaches it as http://almash-llm:11434 (compose/ai); set once, never overwritten
   if [ -f "$STATE/ai.on" ]; then
     [ -n "$(env_get "$(env_file "$s")" LLM_URL)" ] || env_set "$(env_file "$s")" LLM_URL "http://almash-llm:11434"
     [ -n "$(env_get "$(env_file "$s")" LLM_MODEL)" ] || env_set "$(env_file "$s")" LLM_MODEL "$(env_get "$(compose_dir ai)/.env" LOCAL_LLM_MODEL)"

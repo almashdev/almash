@@ -6,3 +6,6 @@ Settings in each brand's server env (GitHub secret AI_API_KEY, variables the res
 - CLOUDFLARE_ACCOUNT_ID: the account id (Workers AI base is built from it). Or AI_API_BASE, e.g. https://api.moonshot.ai/v1 for Kimi.
 - AI_TEXT_MODEL, AI_VISION_MODEL: optional; defaults in packages/kit/src/ai/index.ts.
 Old LLM_URL and LLM_MODEL still work as a fallback while the local model runs. Once AI_API_KEY is live: `almash down ai` on the server and stop setting LLM_*; the deploy step 2b only sets LLM_URL when the server's `ai.on` marker exists.
+
+## Server
+Paste the key once on the Almash server: `/opt/almash/state/ai.env` with `AI_API_KEY=...` and `CLOUDFLARE_ACCOUNT_ID=...` (mode 600). Every business deploy copies those into its own env file unless the business sets its own (infra/lib/deploy.sh step 2a). A brand's APP_SECRETS can still override.
