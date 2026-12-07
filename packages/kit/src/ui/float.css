@@ -1,6 +1,6 @@
 /* Floating layers, one rule for every brand (REQ-086). A corner launcher (chat, game badge, help) carries
    data-ak-float="br|bl" and data-ak-slot="0|1|2": slot 0 is the corner, each next slot sits one launcher higher, so two
-   launchers never touch. A modal (the game popup) carries data-ak-modal: while one is on the page every launcher is hidden.
+   launchers never touch. A modal (the game popup: data-ak-modal or role="dialog" aria-modal="true"): while one is on the page every launcher is hidden.
    A launcher with its panel open (data-open="true") hides the other launchers. Position is set here only: brands do not
    set bottom, left or right on a launcher. */
 [data-ak-float] { position: fixed; z-index: var(--ak-z-float, 55); --ak-slot: 0;
@@ -11,6 +11,6 @@
 [data-ak-slot="2"] { --ak-slot: 2; }
 [data-ak-slot="3"] { --ak-slot: 3; }
 @media (max-width: 640px) { [data-ak-float] { --ak-step: 4rem; } }
-body:has([data-ak-modal]) [data-ak-float] { display: none !important; }
+body:has([data-ak-modal], [role="dialog"][aria-modal="true"]) [data-ak-float] { display: none !important; }
 body:has([data-ak-float][data-open="true"]) [data-ak-float]:not([data-open="true"]) { display: none !important; }
 [data-ak-modal] { z-index: var(--ak-z-modal, 80); }
