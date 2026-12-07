@@ -1,0 +1,21 @@
+// REQ-081 A47: Ontario public holidays worked out from the rule that sets each date (Employment Standards Act, 2000), never typed per year.
+export interface Holiday { name: string; date: Date; month: number; day: number }
+const utc = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d));
+/** The nth weekday (0 = Sunday) of a month, n >= 1. */
+const nth = (y: number, m: number, wd: number, n: number) => { const first = utc(y, m, 1).getUTCDay(); return utc(y, m, 1 + ((wd - first + 7) % 7) + (n - 1) * 7); };
+/** Easter Sunday by the Meeus/Jones/Butcher method. */
+export function easter(y: number): Date {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return utc(y, month - 1, day);
+}
+export function ontarioHolidays(y: number): Holiday[] {
+  const gf = easter(y); gf.setUTCDate(gf.getUTCDate() - 2);
+  const vic = utc(y, 4, 24); vic.setUTCDate(24 - ((vic.getUTCDay() + 6) % 7)); // the Monday before May 25
+  const list: Array<[string, Date]> = [
+    ["New Year's Day", utc(y, 0, 1)], ['Family Day', nth(y, 1, 1, 3)], ['Good Friday', gf], ['Victoria Day', vic], ['Canada Day', utc(y, 6, 1)],
+    ['Labour Day', nth(y, 8, 1, 1)], ['Thanksgiving', nth(y, 9, 1, 2)], ['Christmas Day', utc(y, 11, 25)], ['Boxing Day', utc(y, 11, 26)]
+  ];
+  return list.map(([name, date]) => ({ name, date, month: date.getUTCMonth(), day: date.getUTCDate() })).sort((a, b) => a.date.getTime() - b.date.getTime());
+}
