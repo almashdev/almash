@@ -27,8 +27,11 @@ function measure() {
     return !(e.parentElement && getComputedStyle(e.parentElement).position === 'fixed'); // the outermost fixed box of a part
   });
   const box = (e) => e.getBoundingClientRect();
-  const backdrops = fixed.filter((e) => { const r = box(e); return r.width * r.height >= W * H * 0.85; });
-  const parts = fixed.filter((e) => !backdrops.includes(e));
+  // a modal backdrop: a window-sized fixed box that is, or holds, a dialog (a full-screen fixed hero or page background is not one)
+  const isModal = (e) => e.matches('[data-ak-modal], [role="dialog"], [aria-modal="true"]') || !!e.querySelector('[data-ak-modal], [role="dialog"][aria-modal="true"], [aria-modal="true"]');
+  const big = (e) => { const r = box(e); return r.width * r.height >= W * H * 0.85; };
+  const backdrops = fixed.filter((e) => big(e) && isModal(e));
+  const parts = fixed.filter((e) => !backdrops.includes(e) && !big(e));
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) {
     const a = box(parts[i]), b = box(parts[j]);
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) {
