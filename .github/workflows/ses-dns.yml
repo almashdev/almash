@@ -1,6 +1,6 @@
 name: ses-dns
 
-# Publishes the Amazon SES records of infra/server/ses-dns.conf in Cloudflare for each Almash domain (REQ-088):
+# Publishes the Amazon SES records of infra/server/ses-dns.conf in Cloudflare for each Almash domain (REQ-089):
 # 3 DKIM CNAMEs, the MAIL FROM MX and SPF TXT on mail.<domain>, and a DMARC record (monitor only, p=none).
 # Idempotent: a record that already exists (same type and name) is left alone. Uses the existing Cloudflare tokens.
 on:

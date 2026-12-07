@@ -888,7 +888,16 @@ How to use this file:
 - Rule: one shared floating-layer rule in the kit (@almash/kit/ui/float.css). Corner launchers (chat, game badge, help) sit in numbered slots of their corner so they stack and never touch. A modal (the game popup) hides every launcher while it is open, and an open chat panel hides the other launchers. Brands mark their widgets with data-ak-float, data-ak-slot and data-ak-modal; they do not position them on their own. A CI check fails when two visible fixed parts overlap, or when a launcher is drawn over an open modal. Cookie bars are exempt (they leave on a tap).
 - Done when: on every brand and CarmaCars the game popup and the chat popup never overlap at 375 and 1440, the shared rule is installed from the kit, and the check runs in each brand's CI.
 
-### REQ-088 Every Almash brand has its own email addresses without buying another Workspace account or user
+### REQ-088 Payouts through Airwallex on every brand with payouts, approved by an Admin (CarmaCars REQ-793; not TokenRocket, not PiggyBank)
+- Status: in progress
+- Proof: packages/kit/src/sql/airwallex-payout.sql.tmpl, packages/kit/src/payments/airwallex-payout.ts (kit 0.15.0), packages/kit/src/security/field-crypto.ts (kit 0.16.0, owner chose encrypted bank numbers in each brand, Dec 7 03:18 UTC); brands adopt it per PR
+- Test: packages/kit/src/sql/tests/21_airwallex_payout.sql, packages/kit/src/payments/airwallex-payout.test.ts, packages/kit/src/security/field-crypto.test.ts
+- Asked: Dec 7 02:32 UTC (coordinator, for the owner: "Then do the Almash kit payouts port ... excluding TokenRocket and PiggyBank")
+- Owner: CarmaCars Dec 6 03:57 UTC: "if the bank debit fails, then it goes out of the next payout"; payouts run automatically through Airwallex once approved.
+- Rule: one kit module, brands configure. A payout is sent only after an Admin approves it, to the payee's verified Canadian bank account, claimed once under a row lock with its own request id (a retry never makes a second transfer). No verified account, or the switch off, keeps the manual e-Transfer To do. TokenRocket and PiggyBank have no Airwallex and are left out.
+- Done when: AdRunners, Ajar, Boook, BuyBack, CleanGuys and Zillions each apply the template, run runAirwallexPayouts from their tick, let payees give a bank account and let an Admin verify it and approve payouts, with a DB test each.
+
+### REQ-089 Every Almash brand has its own email addresses without buying another Workspace account or user
 - Status: in progress
 - Proof: docs/server/brand-email.md (design); Almash AWS account SES identities not yet created
 - Test: each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain

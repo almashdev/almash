@@ -2,9 +2,9 @@
 
 Every brand app is built (Expo shell, Firebase phone alerts, app link files, apps-native workflow, docs/apps/native-publish.md). Only the account steps below are open. Each is done once, then repeated per brand where marked.
 
-## One time, for Almash Corp
-1. Apple Developer Program: enrol Almash Corp (needs a D-U-N-S number). Note the Team ID.
-2. Google Play Console: create an organisation account for Almash Corp.
+## One time, for Almash Inc.
+1. Apple Developer Program: enrol Almash Inc. (needs a D-U-N-S number). Note the Team ID.
+2. Google Play Console: create an organisation account for Almash Inc.
 3. Expo: create an account and an access token. Add it as `EXPO_TOKEN` in each brand repo secrets.
 4. Firebase: create one project, add an iOS and an Android app per brand, download `GoogleService-Info.plist` and `google-services.json`. Upload the APNs key under Cloud Messaging.
 
@@ -14,3 +14,9 @@ Brands: AdRunners, TokenRocket, PiggyBank, BuyBack, CleanGuys, Boook, Ajar, Zill
 2. Put the two Firebase files in `apps/<brand>-native` as the repo docs say.
 3. Run the apps-native workflow, then submit the build in App Store Connect and Play Console.
 4. PiggyBank: the store listing is a draft and needs legal review before submission.
+
+## Store pack and submit (added Dec 7)
+Each brand has a ready store pack in `apps/<brand>-native/store` (listing text, graphics, review notes, screenshot list), checked by `node node_modules/@almash/kit/bin/native-store-check.mjs`. The apps-native workflow has a Submit tick that sends the build to TestFlight and the Google Play internal track.
+9. Store keys as GitHub secrets (once per account, pasted by you): `APP_STORE_CONNECT_API_KEY` (base64 of the .p8), `ASC_KEY_ID`, `ASC_ISSUER_ID`, `PLAY_SERVICE_ACCOUNT_JSON` (base64).
+10. Claude makes the store app records (Chrome, once signed in), the review demo accounts (each Admin) and the screenshots (from the first test build). You press Submit for review in each console.
+11. PiggyBank's listing waits for legal sign-off.

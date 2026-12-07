@@ -1,4 +1,4 @@
-# Brand email without more Workspace seats (REQ-088)
+# Brand email without more Workspace seats (REQ-089)
 
 Owner, Dec 7: info@almash.ca is already a Google Workspace account; map every brand's email without another Workspace account or user.
 
