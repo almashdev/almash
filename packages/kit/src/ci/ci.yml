@@ -12,6 +12,8 @@ on:
       break_glass: { description: Local admin sign-in, type: choice, options: [keep, 'on', 'off'], default: keep }
 permissions:
   contents: read
+  # the live-site overflow check opens an issue when pages overflow (deploy-brand.yml)
+  issues: write
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && 'deploy-{{SLUG}}' || format('ci-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
