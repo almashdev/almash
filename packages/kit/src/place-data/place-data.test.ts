@@ -39,3 +39,12 @@ test('Ontario holidays follow their rules', async () => {
   assert.deepEqual(ids, ['holidays']);
   assert.deepEqual(placeBoard(makeCtx({ ...place, slug: 'canada-alberta-x' }, [], dir), ['holidays']).sections, []);
 });
+
+test('bylaws link comes from the dataset, with the parent city for a neighbourhood; observances only in Canada', () => {
+  const real = makeCtx({ ...place, slug: 'canada-ontario-toronto-x', parent: 'canada-ontario-toronto' });
+  const b = placeBoard(real, ['bylaws', 'observances']);
+  assert.deepEqual(b.sections.map((s) => s.id), ['bylaws', 'observances']);
+  assert.match(b.sections[0]!.links![0]!.href, /^https:\/\/www\.toronto\.ca\//);
+  const none = placeBoard(makeCtx({ ...place, slug: 'australia-x', parent: null }), ['bylaws', 'observances']);
+  assert.deepEqual(none.sections, []);
+});
