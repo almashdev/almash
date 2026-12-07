@@ -1,0 +1,35 @@
+name: site-probe
+
+# Plain curl timing of a live site's pages from a GitHub runner (the same place the post-deploy overflow check runs).
+# Read only: a few GET requests, no secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: Public host, for example ajar.rent
+        type: string
+        required: true
+      paths:
+        description: Paths to time, separated by spaces
+        type: string
+        default: "/ /api/health /catalogue"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Time each page three times
+        env:
+          HOST: ${{ inputs.host }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          [[ "$HOST" =~ ^[a-z0-9.-]+$ ]] || { echo "bad host"; exit 1; }
+          for p in $PATHS; do
+            for i in 1 2 3; do
+              curl -sS -o /dev/null --max-time 60 -w "$p try $i: http %{http_code} dns %{time_namelookup}s connect %{time_connect}s tls %{time_appconnect}s first-byte %{time_starttransfer}s total %{time_total}s size %{size_download}\n" "https://$HOST$p" || echo "$p try $i: curl failed ($?)"
+            done
+          done
