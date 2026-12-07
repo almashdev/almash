@@ -1006,5 +1006,17 @@
     "done_when": "no brand reads LLM_MODEL, calls Anthropic, or runs its chat on a model; every brand's notes job and assistant use the kit ai adapter; the Almash server runs no Ollama once AI_API_KEY is set.",
     "proof": "packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk",
     "test": "packages/kit/src/chat/chat.test.ts (rules), packages/kit/src/ai/ai.test.ts"
+  },
+  {
+    "id": "REQ-087",
+    "title": "Floating popups never overlap: the discount game popup and the chat popup (CarmaCars and every Almash brand)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 01:34",
+    "owner_quote": "\"also the discount game popup and chat popup overlap in a lot of the almash builds\"",
+    "rule": "one shared floating-layer rule in the kit (@almash/kit/ui/float.css). Corner launchers (chat, game badge, help) sit in numbered slots of their corner so they stack and never touch. A modal (the game popup) hides every launcher while it is open, and an open chat panel hides the other launchers. Brands mark their widgets with data-ak-float, data-ak-slot and data-ak-modal; they do not position them on their own. A CI check fails when two visible fixed parts overlap, or when a launcher is drawn over an open modal. Cookie bars are exempt (they leave on a tap).",
+    "done_when": "on every brand and CarmaCars the game popup and the chat popup never overlap at 375 and 1440, the shared rule is installed from the kit, and the check runs in each brand's CI.",
+    "proof": "none yet",
+    "test": "kit bin/float-overlap.mjs (almash-float-overlap), run in each brand's CI at 375 and 1440"
   }
 ]

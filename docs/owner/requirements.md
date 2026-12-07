@@ -878,3 +878,12 @@ How to use this file:
 - Owner: "Most of the stuff you had the AI doing, like the chat assistant and the ID checks and whatever else you had the AI doing, could be done with code. Please try to do your best to do that." And: "Figure out what the best option is. I think it’s Kimi but maybe it’s Cloudflare idk and if we have a paid plan then we should dissemble the local model"
 - Rule: code first. Live chat on every brand answers from escalation words, FAQ entries and the rules planner, never a model; a message no rule understands goes to a person. A model runs only where code cannot (blog writing, the staff assistant, photo reads). Provider is Cloudflare Workers AI (CarmaCars REQ-836 decision, docs/owner/ai-provider.md there); it is settings, never code: AI_API_KEY with CLOUDFLARE_ACCOUNT_ID, or AI_API_BASE for Kimi or any OpenAI-compatible provider, AI_TEXT_MODEL, AI_VISION_MODEL. The server's own model (LLM_URL) is only a fallback while it is still installed, then it is removed. No Anthropic or Gemini API.
 - Done when: no brand reads LLM_MODEL, calls Anthropic, or runs its chat on a model; every brand's notes job and assistant use the kit ai adapter; the Almash server runs no Ollama once AI_API_KEY is set.
+
+### REQ-087 Floating popups never overlap: the discount game popup and the chat popup (CarmaCars and every Almash brand)
+- Status: in progress
+- Proof: none yet
+- Test: kit bin/float-overlap.mjs (almash-float-overlap), run in each brand's CI at 375 and 1440
+- Asked: Dec 7 01:34
+- Owner: "also the discount game popup and chat popup overlap in a lot of the almash builds"
+- Rule: one shared floating-layer rule in the kit (@almash/kit/ui/float.css). Corner launchers (chat, game badge, help) sit in numbered slots of their corner so they stack and never touch. A modal (the game popup) hides every launcher while it is open, and an open chat panel hides the other launchers. Brands mark their widgets with data-ak-float, data-ak-slot and data-ak-modal; they do not position them on their own. A CI check fails when two visible fixed parts overlap, or when a launcher is drawn over an open modal. Cookie bars are exempt (they leave on a tap).
+- Done when: on every brand and CarmaCars the game popup and the chat popup never overlap at 375 and 1440, the shared rule is installed from the kit, and the check runs in each brand's CI.
