@@ -69,6 +69,9 @@ env_set() { # file key value: replaces or appends, atomically, never echoes the 
 }
 rand_hex() { openssl rand -hex "${1:-32}"; }
 # ensure_secret file key [bytes]: makes the value once, keeps it afterwards
+# ensure_field_key slug: FIELD_KEY_1 (32 random bytes, base64) in env/<slug>.env, once: the key @almash/kit/security field encryption
+# uses for stored bank account numbers. Kept when it exists; never replaced by a run (a replaced key cannot open old values).
+ensure_field_key() { local f; f=$(env_file "$1"); [ -n "$(env_get "$f" FIELD_KEY_1)" ] || env_set "$f" FIELD_KEY_1 "$(openssl rand -base64 32 | tr -d '\n')"; }
 ensure_secret() { [ -n "$(env_get "$1" "$2")" ] || env_set "$1" "$2" "$(rand_hex "${3:-32}")"; }
 
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
