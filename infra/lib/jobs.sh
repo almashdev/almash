@@ -24,6 +24,16 @@ cmd_job() {
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
   case "$s:$name" in
+    *:tick-check)
+      # read only: the brand's tick state files and one live tick answer (the secret is read here and never printed)
+      local sec p out
+      sec=$(env_get "$(env_file "$s")" TICK_SECRET)
+      echo "tick_secret_set: $([ -n "$sec" ] && echo yes || echo no)"
+      for f in "$STATE/tick/$s".*; do [ -f "$f" ] && echo "state $(basename "$f"): $(head -c 300 "$f")"; done
+      for p in /api/tick /api/jobs/tick; do
+        out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
+        echo "answer $p: ${out:-none}"
+      done ;;
     ajar:world)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp world --dir packages/kit/data/world-places" ;;
     ajar:openlibrary)
