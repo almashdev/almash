@@ -1018,5 +1018,17 @@
     "done_when": "on every brand and CarmaCars the game popup and the chat popup never overlap at 375 and 1440, the shared rule is installed from the kit, and the check runs in each brand's CI.",
     "proof": "none yet",
     "test": "kit bin/float-overlap.mjs (almash-float-overlap), run in each brand's CI at 375 and 1440"
+  },
+  {
+    "id": "REQ-088",
+    "title": "Payouts through Airwallex on every brand with payouts, approved by an Admin (CarmaCars REQ-793; not TokenRocket, not PiggyBank)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 02:32 UTC (coordinator, for the owner: \"Then do the Almash kit payouts port ... excluding TokenRocket and PiggyBank\")",
+    "owner_quote": "CarmaCars Dec 6 03:57 UTC: \"if the bank debit fails, then it goes out of the next payout\"; payouts run automatically through Airwallex once approved.",
+    "rule": "one kit module, brands configure. A payout is sent only after an Admin approves it, to the payee's verified Canadian bank account, claimed once under a row lock with its own request id (a retry never makes a second transfer). No verified account, or the switch off, keeps the manual e-Transfer To do. TokenRocket and PiggyBank have no Airwallex and are left out.",
+    "done_when": "AdRunners, Ajar, Boook, BuyBack, CleanGuys and Zillions each apply the template, run runAirwallexPayouts from their tick, let payees give a bank account and let an Admin verify it and approve payouts, with a DB test each.",
+    "proof": "packages/kit/src/sql/airwallex-payout.sql.tmpl, packages/kit/src/payments/airwallex-payout.ts (kit 0.15.0); brands adopt it per PR",
+    "test": "packages/kit/src/sql/tests/21_airwallex_payout.sql, packages/kit/src/payments/airwallex-payout.test.ts"
   }
 ]

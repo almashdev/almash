@@ -116,7 +116,8 @@ export interface AirwallexApi {
 
 export interface AirwallexCredentials { clientId: string; apiKey: string; env?: AirwallexEnv }
 
-export function airwallexApi(c: AirwallexCredentials, f: typeof fetch = fetch, now: () => number = Date.now): AirwallexApi {
+/** The signed-in HTTP caller, shared by the payments API and the payouts API (airwallex-payout.ts). */
+export function airwallexHttp(c: AirwallexCredentials, f: typeof fetch = fetch, now: () => number = Date.now) {
   const base = AIRWALLEX_HOSTS[c.env ?? 'prod'];
   let token: { value: string; until: number } | null = null;
   let signingIn: Promise<string> | null = null;
@@ -152,13 +153,18 @@ export function airwallexApi(c: AirwallexCredentials, f: typeof fetch = fetch, n
     }
     return b as T;
   }
+  return { call, bearer, expiresAt: () => token?.until ?? now() };
+}
+
+export function airwallexApi(c: AirwallexCredentials, f: typeof fetch = fetch, now: () => number = Date.now): AirwallexApi {
+  const { call, bearer, expiresAt } = airwallexHttp(c, f, now);
   const list = <T>(b: unknown): AwxList<T> => {
     const x = (b ?? {}) as { items?: T[]; has_more?: boolean; page_after?: string };
     return { items: Array.isArray(x.items) ? x.items : [], has_more: x.has_more === true, ...(x.page_after ? { page_after: x.page_after } : {}) };
   };
 
   return {
-    async login() { await bearer(); return { expires_at: new Date(token?.until ?? now()).toISOString() }; },
+    async login() { await bearer(); return { expires_at: new Date(expiresAt()).toISOString() }; },
     createCustomer: (r) => call('POST', '/api/v1/pa/customers/create', r),
     async findCustomer(id) {
       const l = list<{ id: string }>(await call('GET', '/api/v1/pa/customers', undefined, { merchant_customer_id: id, page_size: 1 }));
