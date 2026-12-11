@@ -239,6 +239,10 @@
       "types": "./src/ui/button-motion.tsx",
       "default": "./dist/ui/button-motion.js"
     },
+    "./ui/pill": {
+      "types": "./src/ui/pill.ts",
+      "default": "./dist/ui/pill.js"
+    },
     "./ui/*.css": "./src/ui/*.css",
     "./fx": {
       "types": "./src/fx/index.ts",
