@@ -16,6 +16,8 @@ export const SESSION_LIFETIME_S = 12 * 3600;
 export const CHECK_EVERY_S = 5 * 60;
 export const HUB_GRACE_S = 30 * 60;
 export const STEP_UP_WITHIN_S = 15 * 60;
+/** The hub role of the App Review demo login: a fictional dataset in one brand, never real data or money. */
+export const DEMO_ROLE = 'demo_reviewer';
 
 export const cookieName = (slug: string) => `__Host-${slug.replace(/[^a-z0-9]/gi, '')}_staff`;
 
@@ -75,9 +77,10 @@ export function applyCheck(s: StaffSession, r: CheckReply, nowS = Math.floor(Dat
     ...(changed ? { role: r.role ?? s.role, functions: r.functions ?? s.functions, mv: r.mv! } : {}) };
 }
 
-export type MoneyDecision = { allowed: true } | { allowed: false; reason: 'hub_unavailable' | 'step_up' };
-/** A call tagged "money": refused while the hub is unreachable, and needs a second factor within the last 15 minutes. */
+export type MoneyDecision = { allowed: true } | { allowed: false; reason: 'hub_unavailable' | 'step_up' | 'demo' };
+/** A call tagged "money": never for the demo role; refused while the hub is unreachable, and needs a second factor within the last 15 minutes. */
 export function moneyAllowed(s: StaffSession, st: Standing, nowS = Math.floor(Date.now() / 1000)): MoneyDecision {
+  if (s.role === DEMO_ROLE) return { allowed: false, reason: 'demo' };
   if (st.state === 'grace') return { allowed: false, reason: 'hub_unavailable' };
   if (nowS - s.sfa > STEP_UP_WITHIN_S) return { allowed: false, reason: 'step_up' };
   return { allowed: true };

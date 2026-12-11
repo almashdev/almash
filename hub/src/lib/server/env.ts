@@ -20,6 +20,8 @@ export const env = {
   cookieName: () => (process.env.HUB_DEV_INSECURE_COOKIE === '1' ? 'almash_hub_dev' : COOKIE),
   secureCookie: () => process.env.HUB_DEV_INSECURE_COOKIE !== '1',
   /** the test flag of 6.6 Done when: pushes to businesses are not sent */
+  /** The App Review demo account's fixed second-step code (6 digits). Unset: the demo account cannot pass the second step. Never in the repo. */
+  demoCode: (): string | null => (/^\d{6}$/.test(process.env.HUB_DEMO_2FA_CODE ?? '') ? process.env.HUB_DEMO_2FA_CODE! : null),
   pushOff: () => process.env.HUB_PUSH_OFF === '1',
   syncOff: () => process.env.HUB_SYNC === 'off',
   jobsSecret: () => (process.env.HUB_JOBS_SECRET ? Buffer.from(process.env.HUB_JOBS_SECRET, 'base64') : null)

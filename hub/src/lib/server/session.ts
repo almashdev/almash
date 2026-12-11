@@ -7,7 +7,7 @@ import { readSid, signSid, cookieOptions } from '../auth/cookie.ts';
 import { sha256hex } from '../crypto/enc.ts';
 import { env } from './env.ts';
 
-export interface Session { sid: string; staff_id: string; email: string; name: string; is_owner: boolean; aal: 'aal1' | 'aal2'; sfa: string | null; enrolled: boolean; expires_at: string }
+export interface Session { sid: string; staff_id: string; email: string; name: string; is_owner: boolean; aal: 'aal1' | 'aal2'; sfa: string | null; enrolled: boolean; is_demo?: boolean; expires_at: string }
 
 /** The request's hub session, or null. One database read per request (React cache). */
 export const getSession = cache(async (): Promise<Session | null> => {
@@ -23,6 +23,8 @@ export async function requireStaff(next = '/today'): Promise<Session> {
   const s = await getSession();
   if (!s) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
   if (s.aal !== 'aal2') redirect(`/sign-in/second-factor?next=${encodeURIComponent(next)}`);
+  // The App Review demo account signs in to a brand site through SSO only; the hub portal holds live data and stays closed to it.
+  if (s.is_demo) redirect('/no-access');
   return s;
 }
 

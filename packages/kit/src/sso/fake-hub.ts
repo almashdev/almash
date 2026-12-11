@@ -38,10 +38,10 @@ export class FakeHub {
     return signJws({ alg: 'EdDSA', typ: ACTOR_TYP, kid: this.kid }, { iss: this.issuer, aud: o.aud, sub: o.staffId, role: o.role, sid: o.sid ?? crypto.randomUUID(), iat, exp: iat + 60 }, this.priv);
   }
 
-  /** A real HTTP server: GET /.well-known/jwks.json, GET /sso/authorize (redirects back with a code), POST
+  /** A real HTTP server (a `fresh=1` authorize is a step-up): GET /.well-known/jwks.json, GET /sso/authorize (redirects back with a code), POST
    *  /internal/v1/sso/exchange, POST /internal/v1/sso/check. One staff member signs in, whoever asks. */
-  async listen(o: { staff: FakeStaff; redirects: Record<string, string>; port?: number }): Promise<{ url: string; close(): Promise<void>; revoke(sid: string): void }> {
-    const codes = new Map<string, { slug: string; nonce: string }>();
+  async listen(o: { staff: FakeStaff; redirects: Record<string, string>; port?: number; reuseSecondFactor?: boolean }): Promise<{ url: string; close(): Promise<void>; revoke(sid: string): void }> {
+    const codes = new Map<string, { slug: string; nonce: string; fresh: boolean }>();
     const revoked = new Set<string>();
     const sids = new Map<string, string>();
     const server: Server = createServer(async (req, res) => {
@@ -53,7 +53,7 @@ export class FakeHub {
         const target = o.redirects[slug];
         if (!target) return send(403, { error: 'no access' });
         const code = crypto.randomUUID().replace(/-/g, '') + 'ab';
-        codes.set(code, { slug, nonce });
+        codes.set(code, { slug, nonce, fresh: u.searchParams.get('fresh') === '1' });
         res.writeHead(302, { location: `${target}?code=${code}&state=${encodeURIComponent(state)}` }); return res.end();
       }
       if (u.pathname === '/internal/v1/sso/exchange' && req.method === 'POST') {
@@ -61,7 +61,9 @@ export class FakeHub {
         const code = (JSON.parse(raw || '{}') as { code?: string }).code ?? '';
         const c = codes.get(code); codes.delete(code);   // single use
         if (!c) return send(400, { error: { code: 'bad_code', message: 'The code is not valid.' } });
-        const a = await this.assertion({ aud: c.slug, nonce: c.nonce, staff: o.staff });
+        // a step-up asks for the second factor again (sfa is now); `reuseSecondFactor` simulates a hub that reuses its warm session
+        const now = Date.now();
+        const a = await this.assertion({ aud: c.slug, nonce: c.nonce, staff: o.staff, now, ...(c.fresh ? { overrides: { sfa: Math.floor(now / 1000) - (o.reuseSecondFactor ? 3600 : 0) } } : {}) });
         sids.set(JSON.parse(Buffer.from(a.split('.')[1]!, 'base64url').toString()).sid, c.slug);
         return send(200, { assertion: a });
       }

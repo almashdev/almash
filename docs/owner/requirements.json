@@ -1126,5 +1126,17 @@
     "done_when": "all eight brands show the kit bar at 375 and 1440 without overflow and the bar never lingers.",
     "proof": "packages/kit/src/ui/CookieBar.tsx, cookie-bar.css, cookie-bar-logic.ts (kit 0.19.0); brands switch after the kit tag",
     "test": "packages/kit/src/ui/cookie-bar.test.ts; each brand's e2e finds the bar at 375 and 1440 with no overflow"
+  },
+  {
+    "id": "REQ-097",
+    "title": "Native staff apps: step-up at the hub, and a demo login for App Review",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 7 (Boook native app round 2, via the coordinator)",
+    "owner_quote": "\"exactly like the website but app optimized\" (REQ-094); Apple review needs a staff login that shows the staff portals",
+    "rule": "a brand's money step-up (`/sso/start?fresh=1`) makes the hub ask for the second step again and the brand refuses a reused one. The demo login is Boook-only, a fictional dataset, no money, fixed second-step code from the hub env (HUB_DEMO_2FA_CODE), expires in 30 days at most, off until the owner runs `demo-reviewer.mjs on`, and ends every demo session when switched off. Nothing is created in production by the code.",
+    "done_when": "brands bump to kit 0.20.0, the hub is deployed, Boook declares the demo_reviewer role in /meta, and the owner has provisioned and switched on the account for review.",
+    "proof": "kit 0.20.0 (sso: `beginSignIn({fresh})`, `readFlowCookie().minSfa`, `verifyAssertion({minSfa})` refuses `stale_second_factor`; `DEMO_ROLE` never passes `moneyAllowed`); hub/src/app/sso/authorize/route.ts (fresh=1 asks the second step again through app.second_factor_since); hub/db/migrations/0022_step_up_and_demo.sql (demo account, one switch `demo.enabled`, expiry, boook demo_reviewer role only); hub/scripts/demo-reviewer.mjs; docs for the reviewer in the Boook app review note",
+    "test": "packages/kit/src/sso/sso.test.ts; hub/db/tests/24_step_up_demo.sql"
   }
 ]

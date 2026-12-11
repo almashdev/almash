@@ -7,23 +7,34 @@ import { constantTimeEqual } from './verify.ts';
 export const rand = (bytes = 16): string => bytesToB64u(crypto.getRandomValues(new Uint8Array(bytes)));
 export const STATE_COOKIE_MAX_AGE_S = 600;
 
+/** A step-up sign-in accepts a second factor passed up to this long before the request started (clock drift only). */
+export const FRESH_SKEW_S = 5;
+
 export interface FlowStart { state: string; nonce: string; next: string; url: string; cookie: string }
 /** Step 2: a random state and nonce in a short cookie, and the hub's authorize URL. `hubPublicUrl` is https://hub.almash.ca. */
-export function beginSignIn(o: { slug: string; hubPublicUrl: string; next?: string | null }): FlowStart {
+/** `fresh`: a step-up (money action): the hub must ask for the second factor again, and the callback refuses an assertion whose `sfa` is older than this request. */
+export function beginSignIn(o: { slug: string; hubPublicUrl: string; next?: string | null; fresh?: boolean; nowS?: number }): FlowStart {
   const state = rand(), nonce = rand();
   const next = safeNext(o.next, '/staff');
   const url = new URL('/sso/authorize', o.hubPublicUrl);
   url.searchParams.set('biz', o.slug); url.searchParams.set('state', state); url.searchParams.set('nonce', nonce);
-  const value = bytesToB64u(new TextEncoder().encode(JSON.stringify({ state, nonce, next })));
+  if (o.fresh) url.searchParams.set('fresh', '1');
+  const startedAt = o.nowS ?? Math.floor(Date.now() / 1000);
+  const value = bytesToB64u(new TextEncoder().encode(JSON.stringify({ state, nonce, next, ...(o.fresh ? { fresh: 1, t: startedAt } : {}) })));
   return { state, nonce, next, url: url.toString(), cookie: `__Host-${o.slug.replace(/[^a-z0-9]/gi, '')}_sso=${value}; Path=/; Max-Age=${STATE_COOKIE_MAX_AGE_S}; HttpOnly; Secure; SameSite=Lax` };
 }
 
-/** Step 5: the cookie checked against the `state` the hub sent back. Null on any mismatch. */
-export function readFlowCookie(cookieValue: string | undefined, stateFromQuery: string | null): { nonce: string; next: string } | null {
+/** Step 5: the cookie checked against the `state` the hub sent back. Null on any mismatch. `minSfa` is set for a step-up
+ *  sign-in: pass it to `verifyAssertion` so a reused (stale) second factor is refused. */
+export function readFlowCookie(cookieValue: string | undefined, stateFromQuery: string | null): { nonce: string; next: string; fresh: boolean; minSfa?: number } | null {
   if (!cookieValue || !stateFromQuery) return null;
   try {
-    const o = JSON.parse(b64uToText(cookieValue)) as { state?: string; nonce?: string; next?: string };
-    return typeof o.state === 'string' && constantTimeEqual(o.state, stateFromQuery) && typeof o.nonce === 'string' ? { nonce: o.nonce, next: safeNext(o.next, '/staff') } : null;
+    const o = JSON.parse(b64uToText(cookieValue)) as { state?: string; nonce?: string; next?: string; fresh?: number; t?: number };
+    if (typeof o.state !== 'string' || !constantTimeEqual(o.state, stateFromQuery) || typeof o.nonce !== 'string') return null;
+    const base = { nonce: o.nonce, next: safeNext(o.next, '/staff') };
+    // a step-up cookie without a usable start time fails closed: nothing is old enough to pass
+    if (o.fresh === 1) return { ...base, fresh: true, minSfa: typeof o.t === 'number' && Number.isFinite(o.t) ? o.t - FRESH_SKEW_S : Number.MAX_SAFE_INTEGER };
+    return { ...base, fresh: false };
   } catch { return null; }
 }
 
