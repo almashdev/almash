@@ -1,0 +1,79 @@
+// The view document: what the mobile API sends for every site page and portal screen (REQ-094). The app draws it with its
+// own native components (rn/Blocks.tsx); there is no HTML and no WebView. This file is pure
+// TypeScript, shared by the server (brand view files) and the app (build once, from TokenRocket REQ-094).
+
+export type Tone = 'ok' | 'warn' | 'bad' | 'accent';
+/** An in-app route such as /staff/leads/<id>, or an https link that opens outside the app (mail, wallet explorer). */
+export type To = string;
+export type Item = { id: string; title: string; detail?: string; trailing?: string; badge?: { text: string; tone?: Tone }; to?: To; image?: string };
+export type Field =
+  | { id: string; kind: 'text' | 'email' | 'number' | 'long' | 'password' | 'code'; label: string; value?: string; required?: boolean; hint?: string }
+  | { id: string; kind: 'select'; label: string; value?: string; required?: boolean; options: { value: string; label: string }[] }
+  | { id: string; kind: 'switch'; label: string; value?: boolean }
+  | { id: string; kind: 'date'; label: string; value?: string; required?: boolean }
+  /** A file from the phone (document picker). The form is then sent as multipart; the server reads the type from the bytes. */
+  | { id: string; kind: 'file'; label: string; accept: string; maxBytes: number; required?: boolean; hint?: string };
+/** A write the app may send: POST /v/<route>?act=<act>. `confirm` asks first. `params` is merged into the form values. */
+export type Act = { act: string; label: string; confirm?: string; kind?: 'primary' | 'quiet' | 'danger'; params?: Record<string, string | number | boolean | null> };
+
+export type Block =
+  /** `eyebrow` is the small line above a heading. */
+  | { t: 'h1' | 'h2' | 'h3' | 'p' | 'quiet'; text: string; eyebrow?: string }
+  | { t: 'note'; tone: Tone; text: string }
+  | { t: 'badges'; items: { text: string; tone?: Tone }[] }
+  | { t: 'kv'; rows: [string, string][] }
+  | { t: 'list'; title?: string; items: Item[]; empty?: string }
+  /** `fit: 'contain'` shows the whole picture (a screenshot), the default fills the frame. */
+  | { t: 'image'; src: string; alt: string; ratio?: number; fit?: 'contain' }
+  | { t: 'button'; label: string; to?: To; act?: Act; kind?: 'primary' | 'quiet' }
+  | { t: 'form'; id: string; fields: Field[]; submit: Act }
+  /** `icon` is a short glyph or emoji, `number` a large step number or figure above the card's blocks. */
+  | { t: 'card'; blocks: Block[]; to?: To; icon?: string; number?: string }
+  | { t: 'chips'; items: { label: string; to: To; on?: boolean }[] }
+  | { t: 'steps'; items: { title: string; text: string }[] }
+  | { t: 'stats'; items: { label: string; value: string; unit?: string; tone?: Tone }[] }
+  | { t: 'faq'; items: { q: string; a: string }[] }
+  | { t: 'code'; text: string; copy?: boolean }
+  /** Content blocks (first built for the AdRunners app). */
+  | { t: 'table'; head: string[]; rows: string[][]; /** a column index to right-align (numbers) */ right?: number[] }
+  | { t: 'bars'; items: { label: string; value: number; text?: string; tone?: Tone }[]; max?: number }
+  | { t: 'divider' }
+  /** A paragraph with inline bold and links. A part with `to` is a link (in-app route or https). */
+  | { t: 'rich'; parts: { text: string; bold?: boolean; to?: To }[] }
+  | { t: 'section'; title: string; lead?: string; eyebrow?: string }
+  | { t: 'panel'; title?: string; tone?: Tone; blocks: Block[] }
+  | { t: 'bullets'; items: string[]; style?: 'bullets' | 'checks' }
+  /** A screen part only the brand app can draw (a calculator, a request form). The brand registers `key` in the `custom` map. */
+  | { t: 'custom'; key: string; props?: Record<string, unknown> }
+  /** A QR code drawn from its rows of modules ('1' dark), made on the server (the pay page's wallet address). */
+  | { t: 'qr'; rows: string[]; alt: string }
+  /** A world map of visitors (rn/VisitorMap.tsx): one dot a country on a w by h latitude and longitude grid. Tap a dot for its numbers. */
+  | { t: 'map'; w: number; h: number; alt: string; dots: MapDot[]; caption?: string }
+  /** Marketing blocks (first built in the AdRunners app): the page opener, a feature strip, a scrolling ticker, a map of
+   *  places, a dated timeline and the site footer. `to` follows the same rules as Item.to. */
+  | { t: 'hero'; eyebrow?: string; title: string; lead?: string; image?: string; alt?: string; ctas?: { label: string; to: To; kind?: 'primary' | 'quiet' }[] }
+  | { t: 'showcase'; badge?: string; title: { before: string; accent: string; after: string }; lead: string; ctas: { label: string; to: To; kind?: 'primary' | 'quiet' }[]; stats: { value: string; label: string }[] }
+  | { t: 'marquee'; items: string[] }
+  | { t: 'places'; title?: string; center: { lat: number; lng: number }; zoomKm: number; markers: { lat: number; lng: number; title: string; detail?: string; to?: To; main?: boolean }[]; credit?: string }
+  | { t: 'timeline'; items: { when: string; title: string; sub?: string; to?: To }[] }
+  | { t: 'footer'; links: { label: string; to: To }[]; phone?: string; copy: string };
+export type MapDot = { code: string; name: string; x: number; y: number; r: number; live: number; day: number; hot: number };
+
+export type PullAct = { id: string; label: string; to?: To; act?: Act };
+export type ViewDoc = {
+  title: string;
+  blocks: Block[];
+  /** Pull-down tray (PullActionsList): New, Filter, and so on. Search shows on a short pull when `search` is set. */
+  pull?: PullAct[];
+  search?: boolean;
+  /** Reload every n seconds while the screen is open (live lists). */
+  live?: number;
+  /** Where the share sheet and deep links point (the matching website path). */
+  path?: string;
+};
+/** A file to save and share: a short-lived signed https link the app downloads to its cache, then opens the share sheet. */
+export type FileOut = { url: string; name: string; mime: string };
+/** A hand-off through the phone's browser (an outside sign-in): the app keeps `keep` (never in a URL) under `state`, opens `url`,
+ *  and when the universal link comes back with the same state it sends the act `finish` on `path` with the code and what it kept. */
+export type Handoff = { url: string; state: string; keep: Record<string, string>; path: string; finish: string };
+export type ActResult = { message?: string; to?: To; reload?: boolean; file?: FileOut; handoff?: Handoff };
