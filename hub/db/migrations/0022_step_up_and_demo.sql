@@ -133,6 +133,24 @@ begin
   perform app._audit_write('demo_switch', null, 'setting', 'demo.enabled', jsonb_build_object('on', p_on));
 end $$;
 
+-- The demo code is fixed, so it is tried at most 10 times an hour per demo account (not per session); the cap is kept
+-- by the database. Returns false when the account is over the cap, and then the sign-in refuses without comparing.
+create function app.demo_code_try(p_sid uuid) returns boolean language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare s hub.session;
+begin
+  s := app._session_live(p_sid);
+  if s.id is null then return false; end if;
+  return app.rate_check('demo2fa:' || s.staff_id::text, 10, interval '1 hour');
+end $$;
+
+-- Max 30 days holds on every write, not only in _demo_provision.
+create function app._demo_expiry_cap() returns trigger language plpgsql set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if new.is_demo and new.demo_expires_at > now() + interval '30 days' then raise exception 'A demo account lasts 30 days at most.' using errcode = '22023'; end if;
+  return new;
+end $$;
+create trigger staff_demo_expiry_cap before insert or update of demo_expires_at, is_demo on hub.staff for each row execute function app._demo_expiry_cap();
+
 select app._lock_tables();
 select app.attach_audit();
 select app._grant_server();

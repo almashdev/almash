@@ -78,7 +78,8 @@ export async function verifyCodeAction(_: FormState, fd: FormData): Promise<Form
   if (s.is_demo) {
     // The demo account has no authenticator: a fixed code from the server env (compared in constant time), then the database records the pass.
     const want = env.demoCode();
-    const good = want !== null && raw.length === want.length && timingSafeEqual(Buffer.from(raw), Buffer.from(want));
+    if (!(await call<boolean>('demo_code_try', s.sid))) return { error: 'Too many tries. Try again in an hour.' };
+    const good = want !== null && /^\d{6}$/.test(raw) && raw.length === want.length && timingSafeEqual(Buffer.from(raw), Buffer.from(want));
     if (!good) {
       const f = await call<{ ended: boolean }>('totp_fail', s.sid);
       if (f.ended) { await clearSessionCookie(); redirect('/sign-in?ended=1'); }

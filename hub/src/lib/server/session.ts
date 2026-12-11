@@ -23,6 +23,8 @@ export async function requireStaff(next = '/today'): Promise<Session> {
   const s = await getSession();
   if (!s) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
   if (s.aal !== 'aal2') redirect(`/sign-in/second-factor?next=${encodeURIComponent(next)}`);
+  // The App Review demo account signs in to a brand site through SSO only; the hub portal holds live data and stays closed to it.
+  if (s.is_demo) redirect('/no-access');
   return s;
 }
 

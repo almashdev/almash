@@ -41,6 +41,7 @@ select app.signin_finish(:'demo'::uuid, true, 'ip-demo', 'ua') ->> 'sid' as dsid
 select test.ok('with the switch on a right password opens a session', :'dsid' is not null);
 select test.ok('the session shows it is a demo session', (app.session_get(:'dsid'::uuid) ->> 'is_demo')::boolean);
 select test.eq('it cannot enrol an authenticator', app.totp_enrol_secret(:'dsid'::uuid, '\x01'::bytea), false);
+select test.ok('the demo code is capped per account', app.demo_code_try(:'dsid'::uuid));
 select test.eq('the second step passes', app.demo_second_factor(:'dsid'::uuid) ->> 'ok', 'true');
 select test.eq('a real account cannot use the demo second step', app.demo_second_factor(:'rsid'::uuid) ->> 'error', 'not_demo');
 reset role;
