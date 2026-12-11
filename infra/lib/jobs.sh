@@ -73,6 +73,9 @@ cmd_job() {
         npm i --no-save --no-audit --no-fund postgres@3 >/dev/null
         curl -fsSL -o taxonomy.txt https://www.google.com/basepages/producttype/taxonomy-with-ids.en-US.txt
         $imp taxonomy --file taxonomy.txt --map data/seo/taxonomy-map.tsv" ;;
+    zillions:health-check)
+      # read only: the server's own health report (every fault and ok line), to see why server-health cannot read it
+      cmd_health --no-alert 2>&1 | tail -60 || true ;;
     zillions:ses-test)
       # one live SES send from hello@zillions.ink to info@almash.ca with the server's ses.env keys (REQ-093); prints the SES answer only
       [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
