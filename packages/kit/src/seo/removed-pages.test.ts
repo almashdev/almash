@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ancestorPaths, checkRedirects, nearestLive, removedAnswer, removedResponse, swapSegment } from './removed-pages.ts';
+import { worldParentOf, ancestorPaths, checkRedirects, nearestLive, removedAnswer, removedResponse, swapSegment } from './removed-pages.ts';
 
 const parent: Record<string, string> = { 'ca-on-hood': 'ca-on-toronto', 'ca-on-toronto': 'ca-on', 'ca-on': 'ca', 'fr-paris': 'fr' };
 const parentOf = (s: string) => parent[s] ?? null;
@@ -45,4 +45,13 @@ test('removed pages: checkRedirects finds chains, dead targets, self loops and s
   assert.match(checkRedirects({ '/x': '/gone' }, live)[0]!, /not a live page/);
   assert.match(checkRedirects({ '/x': '/x' }, live)[0]!, /itself/);
   assert.match(checkRedirects({ '/x': '/a' }, live, ['/x'])[0]!, /sitemap/);
+});
+
+test('removed pages: world parents run neighbourhood, region, country', () => {
+  const row = (slug: string, feature: 'country' | 'region' | 'city' | 'neighbourhood', admin1: string) => ({ slug, country: 'CA', admin1, feature, name: slug, lat: null, lng: null, population: null, geonameId: 1 });
+  const p = worldParentOf([row('canada', 'country', ''), row('canada-ontario', 'region', '08'), row('canada-ontario-toronto', 'city', '08'), row('canada-ontario-toronto-x', 'neighbourhood', '08')]);
+  assert.equal(p('canada-ontario-toronto-x'), 'canada-ontario');
+  assert.equal(p('canada-ontario'), 'canada');
+  assert.equal(p('canada'), null);
+  assert.equal(p('nowhere'), null);
 });
