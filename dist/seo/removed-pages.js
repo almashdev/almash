@@ -1,0 +1,101 @@
+// Removed pages (Almash REQ-101, CarmaCars REQ-858). Owner, Dec 11: "Make sure that's done every single time from now on".
+// Every page a brand cuts, merges or stops serving answers ONE permanent redirect to its closest live page: the parent
+// place (city -> region -> country) or the page it was merged into. 410 only when nothing relevant is left. A redirect
+// never points at another removed page (no chains) and a redirected address never appears in a sitemap.
+// Pure functions: the brand supplies what is live, the kit decides the answer.
+/** Walks up the parents of a place that is no longer served and returns the first one that is live; `root` is the last resort (the country). */
+export function nearestLive(slug, parentOf, isLive, root) {
+    const seen = new Set();
+    let cur = parentOf(slug);
+    while (cur && !seen.has(cur)) {
+        if (isLive(cur))
+            return cur;
+        seen.add(cur);
+        cur = parentOf(cur);
+    }
+    const r = root?.(slug);
+    return r && isLive(r) ? r : null;
+}
+/** parentOf for the shared world place set: a neighbourhood or city goes to its region, a region to its country, a country to nothing. */
+export function worldParentOf(rows) {
+    const bySlug = new Map();
+    const region = new Map();
+    const country = new Map();
+    for (const r of rows) {
+        bySlug.set(r.slug, r);
+        if (r.feature === 'region')
+            region.set(`${r.country}|${r.admin1}`, r.slug);
+        else if (r.feature === 'country')
+            country.set(r.country, r.slug);
+    }
+    return (slug) => {
+        const r = bySlug.get(slug);
+        if (!r || r.feature === 'country')
+            return null;
+        if (r.feature === 'region')
+            return country.get(r.country) ?? null;
+        return region.get(`${r.country}|${r.admin1}`) ?? country.get(r.country) ?? null;
+    };
+}
+/** The place a retired place slug goes to, for a brand whose served set is a rule over the shared place rows (`isServed`). Null when the slug is served or unknown (an unknown slug stays a 404). `fallback` is the place a retired place with no served ancestor goes to (a Canada-only brand sends a foreign town to Canada). Build once, call per request on the not-found path. */
+export function retiredPlaces(rows, isServed, fallback) {
+    const bySlug = new Map(rows.map((r) => [r.slug, r]));
+    const country = new Map(rows.filter((r) => r.feature === 'country').map((r) => [r.country, r.slug]));
+    const parentOf = worldParentOf(rows);
+    const live = (s) => { const r = bySlug.get(s); return !!r && isServed(r); };
+    return (slug) => {
+        const r = bySlug.get(slug);
+        if (!r || isServed(r))
+            return null;
+        return nearestLive(slug, parentOf, live, () => country.get(r.country)) ?? (fallback && live(fallback) ? fallback : null);
+    };
+}
+/** The request path with each retired place segment swapped for its nearest served place, or null when no segment is retired. */
+export function retiredPath(path, retired) {
+    let hit = false;
+    const out = path.split('?')[0].split('/').map((seg) => { const to = seg ? retired(seg) : null; if (to)
+        hit = true; return to ?? seg; });
+    return hit ? out.join('/') : null;
+}
+/** '/rent/camera/old-place' -> ['/rent/camera', '/rent', '/']: the closest-first fallbacks for a removed page with no better target. */
+export function ancestorPaths(path) {
+    const parts = path.split('/').filter(Boolean);
+    const out = [];
+    for (let i = parts.length - 1; i >= 1; i--)
+        out.push('/' + parts.slice(0, i).join('/'));
+    out.push('/');
+    return out;
+}
+/** The path with the one place segment swapped, query and hash dropped. */
+export function swapSegment(path, from, to) {
+    return path.split('?')[0].split('/').map((s) => (s === from ? to : s)).join('/');
+}
+/** First live candidate wins (list them closest first); none live gives 410. A candidate equal to the request is skipped (no loop). */
+export function removedAnswer(path, candidates, isLive) {
+    for (const c of candidates)
+        if (c && c !== path && isLive(c))
+            return { status: 301, to: c };
+    return { status: 410 };
+}
+/** For a route handler or the proxy: the one response. Next.js server components cannot send a 301 (permanentRedirect sends 308, which search engines treat the same). */
+export function removedResponse(a, origin) {
+    return a.status === 301
+        ? new Response(null, { status: 301, headers: { location: new URL(a.to, origin).toString(), 'cache-control': 'public, max-age=86400' } })
+        : new Response('Gone', { status: 410, headers: { 'x-robots-tag': 'noindex' } });
+}
+/** The rule as a check, for each brand's test: every redirect target is live, no target is itself redirected, none sits in the sitemap, nothing redirects to itself. Returns the problems in plain words. */
+export function checkRedirects(map, isLive, sitemapPaths = []) {
+    const problems = [];
+    const inSitemap = new Set(sitemapPaths);
+    for (const [from, to] of Object.entries(map)) {
+        if (from === to)
+            problems.push(`${from} redirects to itself`);
+        else if (to in map)
+            problems.push(`${from} -> ${to} is a chain: ${to} is itself redirected`);
+        else if (!isLive(to))
+            problems.push(`${from} -> ${to}: the target is not a live page`);
+        if (inSitemap.has(from))
+            problems.push(`${from} is redirected but still in a sitemap`);
+    }
+    return problems;
+}
