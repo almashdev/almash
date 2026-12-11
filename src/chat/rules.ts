@@ -1,0 +1,86 @@
+// REQ-087 (from CarmaCars REQ-835, Dec 7): the live chat's planner in plain code. It does what the model did in runAgent: read
+// the visitor's message and the conversation, then choose the next step: say a greeting or thanks, start a request once the
+// visitor gave a name and a way to reach them, ask for what is missing, or hand over to a person. No model call, so a busy or
+// absent model can never leave a visitor waiting. Prices still come only from a brand's tools and facts, every reply still
+// passes checkReply, and a message no rule understands goes to a person.
+import type { AgentInput, AgentResult, BrandChat, ModelCall, Step, Turn } from './agent.ts';
+import { runAgent } from './agent.ts';
+
+const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
+const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/;
+export function contactIn(text: string): { email?: string; phone?: string } {
+  const e = text.match(EMAIL)?.[0];
+  const p = text.replace(EMAIL, ' ').match(PHONE)?.[0];
+  return { ...(e ? { email: e.toLowerCase() } : {}), ...(p ? { phone: p.replace(/[^\d+]/g, '') } : {}) };
+}
+const NAMEWORD = /^[A-Za-zÀ-ÿ'’-]{2,24}$/;
+const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today']);
+/** A full name: "my name is Maya Chen", "I'm Maya Chen", or a bare "Maya Chen" when the assistant just asked for the name. */
+export function nameIn(text: string, asked: boolean): string | undefined {
+  const t = text.replace(EMAIL, ' ').replace(PHONE, ' ').replace(/\s+/g, ' ').trim();
+  const m = t.match(/\b(?:my name is|name is|name's|i am|i'm|im|this is)\s+([A-Za-zÀ-ÿ'’-]+(?:\s+[A-Za-zÀ-ÿ'’-]+){0,2})/i)
+    ?? t.match(/\bname\s*[:\-]\s*([A-Za-zÀ-ÿ'’-]+(?:\s+[A-Za-zÀ-ÿ'’-]+){0,2})/i);
+  const cand = m ? m[1]! : asked ? t.replace(/[,.;]+$/g, '') : '';
+  const cut: string[] = [];
+  for (const w of cand.split(' ').filter(Boolean).filter((x) => !/^(and|my|email|phone|number|is)$/i.test(x))) { if (!NAMEWORD.test(w) || NOT_NAME.has(w.toLowerCase())) break; cut.push(w); }
+  if (!cut.length || cut.length > 3 || (!m && cut.length < 2)) return undefined;
+  return cut.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
+}
+
+const WANTS = /\b(quote|estimate|book|booking|sign me up|sign up|get started|apply|interested|call me back|contact me|reach me|send me|i want|i need|i'd like|looking for|can you help)\b/i;
+const YES = /^(yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|sounds good|that works|perfect)\b/i;
+const THANKS = /^(thanks|thank you|thx|ty|great thanks|ok thanks|cool thanks|bye|goodbye|that'?s all|no thanks|all good)\b/i;
+const GREET = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|salam|assalam\S*|as-?salam\S*)\b[\s!.,?]*$/i;
+
+const lastAi = (history: Turn[]) => [...history].reverse().find((t) => t.sender === 'ai' && !(t.meta as { greeting?: boolean } | undefined)?.greeting);
+
+/** What the conversation has told us: the visitor's name and contact, from every visitor message so far. */
+export function slotsOf(input: AgentInput): { name?: string; email?: string; phone?: string } {
+  const visitor = input.history.filter((t) => t.sender === 'visitor').map((t) => t.body);
+  const last = visitor[visitor.length - 1];
+  const texts = last !== undefined && last.trim() === input.text.trim() ? visitor : [...visitor, input.text];
+  const s: { name?: string; email?: string; phone?: string } = {};
+  const replies = input.history.filter((t) => t.sender !== 'visitor');
+  texts.forEach((body, i) => {
+    const c = contactIn(body);
+    if (c.email) s.email = c.email;
+    if (c.phone) s.phone = c.phone;
+    const prev = i === texts.length - 1 ? lastAi(input.history)?.body ?? '' : replies[i - 1]?.body ?? '';
+    const n = nameIn(body, /\b(full name|your name)\b/i.test(prev));
+    if (n) s.name = n;
+  });
+  return { name: s.name ?? input.name ?? undefined, email: s.email ?? input.email ?? undefined, phone: s.phone ?? input.phone ?? undefined };
+}
+
+const words = (m: string[]) => (m.length > 1 ? `${m.slice(0, -1).join(', ')} and ${m[m.length - 1]}` : m[0]!);
+
+/** The next step for one visitor message. `faqs` already ran in runAgent, so a question they answer never reaches here. */
+export function planStep(input: AgentInput): Step {
+  const text = input.text.trim();
+  const slots = slotsOf(input);
+  const lastBody = lastAi(input.history)?.body ?? '';
+  const asked = /\b(full name|your name|email|phone number|best phone)\b/i.test(lastBody);
+  const offered = /\b(start a request|send a request|have our team)\b/i.test(lastBody);
+  const wants = WANTS.test(text) || (offered && YES.test(text));
+  if (wants || asked || (offered && (slots.email || slots.phone))) {
+    const missing: string[] = [];
+    if (!slots.name) missing.push('your full name');
+    if (!slots.email && !slots.phone) missing.push('your email or phone number');
+    if (!missing.length) {
+      const said = input.history.filter((t) => t.sender === 'visitor').map((t) => t.body).concat(text).join(' / ');
+      return { action: 'start_request', name: slots.name, email: slots.email, phone: slots.phone, note: said.slice(0, 600) };
+    }
+    return { action: 'reply', reply: `Happy to pass this to our team. I still need ${words(missing)}.` };
+  }
+  if (THANKS.test(text)) return { action: 'reply', reply: 'You are welcome. Ask here any time.' };
+  if (GREET.test(text)) return { action: 'reply', reply: 'Hello! Ask me a question, or tell me what you need and I will pass it to our team.' };
+  return { action: 'handoff', reason: 'no rule matched the question' };
+}
+
+/** The agent's ModelCall for one turn: plans from the input, ignores the prompt text. No network, no model. */
+export function rulesModel(input: AgentInput): ModelCall {
+  return async () => ({ ok: true, data: planStep(input), usage: { inputTokens: 0, outputTokens: 0 }, model: 'rules' });
+}
+
+/** One chat turn in plain code: escalation words, FAQ entries, then the planner. */
+export const rulesAgent = (b: BrandChat, input: AgentInput): Promise<AgentResult> => runAgent(b, rulesModel(input), input);
