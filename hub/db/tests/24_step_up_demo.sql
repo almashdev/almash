@@ -23,8 +23,13 @@ select test.throws('days above 30 are refused', $q$select app._demo_provision('d
 select app._demo_provision('demo@example.test', 'Demo Reviewer', 'scrypt$test', 14) as demo \gset
 select test.eq('the demo account is invited, flagged and expires', (select status || ':' || is_demo || ':' || (demo_expires_at between now() + interval '13 days' and now() + interval '15 days') from hub.staff where id = :'demo'::uuid), 'invited:true:true');
 select test.eq('it holds boook demo_reviewer only', (select string_agg(business || ':' || role, ',') from hub.membership where staff_id = :'demo'::uuid), 'boook:demo_reviewer');
+select app.sync_meta('zilly', jsonb_build_object('roles', jsonb_build_array(jsonb_build_object('role', 'demo_reviewer', 'label', 'Demo reviewer'))));
+select app._demo_provision('demo2@example.test', 'Demo Two', 'scrypt$test', 7, 'zilly') as demo2 \gset
+select test.eq('another brand gets its own demo account', (select string_agg(business || ':' || role, ',') from hub.membership where staff_id = :'demo2'::uuid), 'zilly:demo_reviewer');
+select test.throws('a brand without the role declared is refused', $q$select app._demo_provision('demo3@example.test', 'X', 'scrypt$test', 7, 'nobody')$q$, 'demo_reviewer role');
 select test.eq('the switch is off by default', (select value #>> '{}' from hub.setting where key = 'demo.enabled'), 'false');
-select test.throws('no other business', format($q$insert into hub.membership (staff_id, business, role) values (%L, 'zilly', 'admin')$q$, :'demo'), 'demo_reviewer role in boook only');
+select test.throws('only the demo role', format($q$insert into hub.membership (staff_id, business, role) values (%L, 'boook', 'admin')$q$, :'demo'), 'demo_reviewer role only');
+select test.throws('one business only', format($q$insert into hub.membership (staff_id, business, role) values (%L, 'zilly', 'demo_reviewer')$q$, :'demo'), 'one business only');
 select test.throws('a real account cannot hold the demo role', format($q$insert into hub.membership (staff_id, business, role) values (%L, 'boook', 'demo_reviewer')$q$, test.id('staff:real_pat')), 'demo accounts only');
 select test.throws('provisioning refuses a real account email', $q$select app._demo_provision('real_pat@example.test', 'X', 'scrypt$test', 5)$q$, 'real account');
 select test.throws('a demo account cannot become the owner', format($q$update hub.staff set is_owner = true where id = %L$q$, :'demo'));
