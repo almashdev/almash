@@ -57,7 +57,7 @@ overlaps. Service keys are made on the Businesses page (shown once).
 
 ## Careers and texts (R1)
 
-- Roles are added, edited, paused and filled on the Hiring page. `GET /api/careers/feed` lists the open ones for almash.ca, which publishes the public feed the business sites read (`almash.ca/api/careers/roles`). `POST /internal/v1/careers/apply` (the site's key only) puts an application into the pipeline. Pay is typed on the role and is never in the repository.
+- Roles are added, edited, paused and filled on the Hiring page. `GET /api/careers/feed` lists the open ones for almash.ca, which publishes the public feed the business sites read (`almash.ca/api/careers/roles`). `POST /internal/v1/careers/apply` (the site's key for any role, a business's own key for its own roles) puts an application into the pipeline. Pay is typed on the role and is never in the repository.
 - `POST /internal/v1/comms/text` (any business's key, `Idempotency-Key` required): body `{to, body, kind: transactional|marketing, signed_by, about: {kind, id}, from?}`. 403 `not_shared_line` when `from` is not the shared line, 409 `held` for STOP, quiet hours or the daily marketing cap. Needs `QUO_API_KEY` in the hub env.
 - The build root is the repository (the kit is compiled from source): the standalone server is `.next/standalone/hub/server.js`, image `hub/infra/Dockerfile`.
 
