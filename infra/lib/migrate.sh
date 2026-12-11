@@ -55,6 +55,17 @@ mig_scan() {
   if [ "${#bad[@]}" -gt 0 ]; then printf '[almash] migration refused: %s\n' "${bad[@]}" >&2; exit 1; fi
 }
 
+# mig_rehash_ok <number> <old sha> <new sha>: true when rehash.conf in the migrations folder lists exactly this pair
+mig_rehash_ok() {
+  local f="$MIG_DIR/rehash.conf" a b c
+  [ -f "$f" ] || return 1
+  while read -r a b c _; do
+    [ "${a:0:1}" = "#" ] && continue
+    [ -n "$a" ] && [ "$((10#$a))" = "$((10#$1))" ] && [ "$b" = "$2" ] && [ "$c" = "$3" ] && return 0
+  done < "$f"
+  return 1
+}
+
 # mig_applied <slug>: "number|name|sha256" lines from the live table
 mig_applied() {
   local code; code=$(reg_get "$1" code)
@@ -153,7 +164,13 @@ cmd_migrate() {
     base="${MIG_BASE[$num]:-}"
     [ -n "$base" ] || die "applied migration $(printf %04d "$num")_$name is missing from $MIG_DIR (history is fixed: never remove a file)"
     [ "$base" = "$(printf %04d "$num")_$name.sql" ] || die "applied migration $(printf %04d "$num")_$name was renamed to $base"
-    [ "${MIG_SHA[$num]}" = "$sha" ] || die "$base was edited after it was applied (database $sha, file ${MIG_SHA[$num]}); write a new migration instead"
+    if [ "${MIG_SHA[$num]}" != "$sha" ]; then
+      # An owner-approved record fix (rehash.conf in the migrations folder: `NNNN old_sha new_sha`): only this exact pair, and
+      # only after the deploy's drift check has shown the live schema equals the one these files build.
+      mig_rehash_ok "$num" "$sha" "${MIG_SHA[$num]}" || die "$base was edited after it was applied (database $sha, file ${MIG_SHA[$num]}); write a new migration instead"
+      printf "update app.schema_migrations set sha256 = '%s' where number = %d and sha256 = '%s';\n" "${MIG_SHA[$num]}" "$num" "$sha" | pg_super "$(reg_get "$s" db)" > /dev/null
+      say "$s: recorded hash of $base corrected (rehash.conf)"
+    fi
   done < <(mig_applied "$s")
 
   mig_extensions "$s"
