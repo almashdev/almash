@@ -10,7 +10,9 @@ export type Field =
   | { id: string; kind: 'text' | 'email' | 'number' | 'long' | 'password' | 'code'; label: string; value?: string; required?: boolean; hint?: string }
   | { id: string; kind: 'select'; label: string; value?: string; required?: boolean; options: { value: string; label: string }[] }
   | { id: string; kind: 'switch'; label: string; value?: boolean }
-  | { id: string; kind: 'date'; label: string; value?: string; required?: boolean };
+  | { id: string; kind: 'date'; label: string; value?: string; required?: boolean }
+  /** A file from the phone (document picker). The form is then sent as multipart; the server reads the type from the bytes. */
+  | { id: string; kind: 'file'; label: string; accept: string; maxBytes: number; required?: boolean; hint?: string };
 /** A write the app may send: POST /v/<route>?act=<act>. `confirm` asks first. `params` is merged into the form values. */
 export type Act = { act: string; label: string; confirm?: string; kind?: 'primary' | 'quiet' | 'danger'; params?: Record<string, string | number | boolean | null> };
 
@@ -20,7 +22,8 @@ export type Block =
   | { t: 'badges'; items: { text: string; tone?: Tone }[] }
   | { t: 'kv'; rows: [string, string][] }
   | { t: 'list'; title?: string; items: Item[]; empty?: string }
-  | { t: 'image'; src: string; alt: string; ratio?: number }
+  /** `fit: 'contain'` shows the whole picture (a screenshot), the default fills the frame. */
+  | { t: 'image'; src: string; alt: string; ratio?: number; fit?: 'contain' }
   | { t: 'button'; label: string; to?: To; act?: Act; kind?: 'primary' | 'quiet' }
   | { t: 'form'; id: string; fields: Field[]; submit: Act }
   | { t: 'card'; blocks: Block[]; to?: To }
@@ -30,7 +33,10 @@ export type Block =
   | { t: 'faq'; items: { q: string; a: string }[] }
   | { t: 'code'; text: string; copy?: boolean }
   /** A QR code drawn from its rows of modules ('1' dark), made on the server (the pay page's wallet address). */
-  | { t: 'qr'; rows: string[]; alt: string };
+  | { t: 'qr'; rows: string[]; alt: string }
+  /** A world map of visitors (rn/VisitorMap.tsx): one dot a country on a w by h latitude and longitude grid. Tap a dot for its numbers. */
+  | { t: 'map'; w: number; h: number; alt: string; dots: MapDot[]; caption?: string };
+export type MapDot = { code: string; name: string; x: number; y: number; r: number; live: number; day: number; hot: number };
 
 export type PullAct = { id: string; label: string; to?: To; act?: Act };
 export type ViewDoc = {
@@ -44,4 +50,9 @@ export type ViewDoc = {
   /** Where the share sheet and deep links point (the matching website path). */
   path?: string;
 };
-export type ActResult = { message?: string; to?: To; reload?: boolean };
+/** A file to save and share: a short-lived signed https link the app downloads to its cache, then opens the share sheet. */
+export type FileOut = { url: string; name: string; mime: string };
+/** A hand-off through the phone's browser (an outside sign-in): the app keeps `keep` (never in a URL) under `state`, opens `url`,
+ *  and when the universal link comes back with the same state it sends the act `finish` on `path` with the code and what it kept. */
+export type Handoff = { url: string; state: string; keep: Record<string, string>; path: string; finish: string };
+export type ActResult = { message?: string; to?: To; reload?: boolean; file?: FileOut; handoff?: Handoff };
