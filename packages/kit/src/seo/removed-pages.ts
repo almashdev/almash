@@ -52,6 +52,13 @@ export function retiredPlaces(rows: WorldPlace[], isServed: (p: WorldPlace) => b
   };
 }
 
+/** The request path with each retired place segment swapped for its nearest served place, or null when no segment is retired. */
+export function retiredPath(path: string, retired: (slug: string) => string | null): string | null {
+  let hit = false;
+  const out = path.split('?')[0]!.split('/').map((seg) => { const to = seg ? retired(seg) : null; if (to) hit = true; return to ?? seg; });
+  return hit ? out.join('/') : null;
+}
+
 /** '/rent/camera/old-place' -> ['/rent/camera', '/rent', '/']: the closest-first fallbacks for a removed page with no better target. */
 export function ancestorPaths(path: string): string[] {
   const parts = path.split('/').filter(Boolean);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { retiredPlaces, worldParentOf, ancestorPaths, checkRedirects, nearestLive, removedAnswer, removedResponse, swapSegment } from './removed-pages.ts';
+import { retiredPath, retiredPlaces, worldParentOf, ancestorPaths, checkRedirects, nearestLive, removedAnswer, removedResponse, swapSegment } from './removed-pages.ts';
 
 const parent: Record<string, string> = { 'ca-on-hood': 'ca-on-toronto', 'ca-on-toronto': 'ca-on', 'ca-on': 'ca', 'fr-paris': 'fr' };
 const parentOf = (s: string) => parent[s] ?? null;
@@ -64,4 +64,10 @@ test('removed pages: a retired place goes to its nearest served place, a served 
   assert.equal(to('france-paris'), 'france');
   assert.equal(to('canada-ontario-toronto'), null);
   assert.equal(to('nowhere'), null);
+});
+
+test('removed pages: retiredPath swaps the retired segment anywhere in the path', () => {
+  const r = (s: string) => (s === 'old' ? 'new' : null);
+  assert.equal(retiredPath('/rent-a/drill/in/old?x=1', r), '/rent-a/drill/in/new');
+  assert.equal(retiredPath('/rent-a/drill', r), null);
 });
