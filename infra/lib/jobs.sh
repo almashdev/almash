@@ -34,6 +34,9 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    hub:owner-link)
+      # emails the hub owner a one-time set-password link (creates the owner first when no staff exist); prints no secret
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node owner-link.mjs info@almash.ca 'Almash owner' https://hub.almash.ca" ;;
     ajar:world)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp world --dir packages/kit/data/world-places" ;;
     ajar:openlibrary)
