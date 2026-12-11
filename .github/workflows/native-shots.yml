@@ -1,0 +1,81 @@
+name: native-shots
+
+# iPad (or iPhone) screenshots of a brand's native app, from the real app in the iOS simulator (REQ-100). One file for
+# every brand: the brand's own repository calls it with its screen list and keeps no copy:
+#
+#   jobs:
+#     shots:
+#       uses: almashdev/almash/.github/workflows/native-shots.yml@main
+#       with:
+#         app_dir: apps/cleanguys-native
+#         scheme: cleanguys
+#         screens: '[{"name":"home","path":""},{"name":"services","path":"services"}]'
+#
+# `path` is opened as <scheme>://<path>, so each screen needs a deep link the app already handles. No secrets: the
+# build is for the simulator (no signing), and the Firebase file is a placeholder written on the runner only.
+# The pictures are the `shots` artifact (PNG, one per screen and orientation). Runs on the runner label `xcode-27`.
+on:
+  workflow_call:
+    inputs:
+      app_dir: { description: The Expo app folder, type: string, required: true }
+      scheme: { description: The app's URL scheme, type: string, required: true }
+      screens: { description: 'JSON list of {name, path}', type: string, required: true }
+      device: { description: Simulator device name, type: string, default: 'iPad Pro 13-inch (M5)' }
+      runner: { description: Runner label, type: string, default: xcode-27 }
+      settle: { description: Seconds to wait after opening a screen, type: number, default: 6 }
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    defaults: { run: { working-directory: '${{ inputs.app_dir }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Placeholder Firebase file (simulator only, never a real key)
+        run: |
+          cat > GoogleService-Info.plist <<'P'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>API_KEY</key><string>placeholder-simulator-only</string>
+          <key>GCM_SENDER_ID</key><string>000000000000</string>
+          <key>BUNDLE_ID</key><string>placeholder.simulator</string>
+          <key>PROJECT_ID</key><string>placeholder</string>
+          <key>GOOGLE_APP_ID</key><string>1:000000000000:ios:0000000000000000</string>
+          <key>IS_ANALYTICS_ENABLED</key><false/><key>IS_GCM_ENABLED</key><true/>
+          </dict></plist>
+          P
+          echo '{}' > google-services.json
+      - name: Build for the simulator
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -5
+          echo "APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)" >> "$GITHUB_ENV"
+      - name: Boot the simulator and install
+        run: |
+          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const n=process.argv[1];for(const k in d.devices)for(const x of d.devices[k])if(x.name===n){console.log(x.udid);process.exit()}console.error("no device "+n);process.exit(1)' "${{ inputs.device }}")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "ios/$APP" 2>/dev/null || xcrun simctl install "$UDID" "$APP"
+      - name: Take the pictures
+        env: { SCREENS: '${{ inputs.screens }}', SCHEME: '${{ inputs.scheme }}', SETTLE: '${{ inputs.settle }}' }
+        run: |
+          mkdir -p shots
+          BID=$(node -p 'require("./app.json").expo.ios.bundleIdentifier')
+          xcrun simctl launch "$UDID" "$BID"; sleep 15
+          echo "$SCREENS" | node -e 'for(const s of JSON.parse(require("fs").readFileSync(0)))console.log(s.name+" "+s.path)' | while read -r NAME P; do
+            xcrun simctl openurl "$UDID" "$SCHEME://$P"; sleep "$SETTLE"
+            xcrun simctl io "$UDID" screenshot "shots/$NAME-portrait.png"
+          done
+          ls -l shots
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: '${{ inputs.app_dir }}/shots/*.png', if-no-files-found: error }

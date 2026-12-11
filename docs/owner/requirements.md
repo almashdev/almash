@@ -986,3 +986,12 @@ How to use this file:
 - Owner: "Yes"
 - Rule: reverses the "subscription only, no API key" line of REQ-067 for these agents only. Model is a setting (`ALMASH_AGENT_MODEL`, default `claude-haiku-5-5`); the key is `ALMASH_ANTHROPIC_KEY` (the owner pastes it). Credits do not roll over and requests stop when they run out, so the runner alerts the hub at 75% and 90% (migration 0025), stops new work at 90% and hands waiting items to people. Role limits are unchanged: the agents write a note and a draft only.
 - Done when: with the key set, `node --env-file=agent.env agents/agent.mjs --once` takes a waiting item on Haiku and finishes it; at 90% of the credit a waiting item is handed back with the reason. Owner steps open: claim the credits, make the key, set the $190 Console spend limit, paste the key.
+
+### REQ-100 iPad screenshots for every native brand app from one shared workflow
+- Status: in progress
+- Proof: .github/workflows/native-shots.yml (reusable); each brand calls it with its own screen list
+- Test: GAP (runs only on the xcode-27 runner; first run is the proof)
+- Asked: Dec 11 2026 (owner tablet rule via the coordinator: "Go", shared and reusable)
+- Owner: "Yes, do it now (Abbas's tablet rule, Dec 11)": the brand apps support iPad and fold widths and need iPad screenshots.
+- Rule: build once; a brand adds only a caller workflow with scheme and screen list. Simulator build, no secrets, placeholder Firebase file on the runner.
+- Done when: CleanGuys runs it green and the PNGs are the `shots` artifact; other brands add a caller.
