@@ -38,3 +38,7 @@ Optional peers: `@expo/app-integrity`, `expo-crypto`, `expo-secure-store`. The b
 ## What it checks
 
 iOS: Apple chain to the root, nonce, key id, app id, environment, counter 0 at registration; on every request the assertion signature over the challenge and body hash, and a rising counter. Android: package, request hash (SHA-256 of `challenge.bodyhash`), freshness (2 min), `PLAY_RECOGNIZED`, signing cert digest, `MEETS_DEVICE_INTEGRITY`.
+
+## Storage and policy (kit 0.26)
+
+Apply `sql/attest.sql.tmpl` as a migration, then `store: pgKeyStore(rpc)` from `@almash/kit/attest/pg` (rpc calls `app.<fn>` with named arguments). `attestRequired(setting, process.env.APP_ENV)` decides whether forms need a proof: setting `on` always, `off` never, `auto` (default) on unless APP_ENV is dev, development, test or staging, so an unset APP_ENV fails closed. Boook (PR 81) built the same flow first; it should move onto this module, keeping its migration 0076 tables or replacing them with this template.
