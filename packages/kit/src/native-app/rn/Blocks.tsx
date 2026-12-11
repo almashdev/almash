@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Clipboard, Image, Switch, Text, View } from 'react-native';
+import { Alert, Clipboard, Image, Linking, Switch, Text, View } from 'react-native';
 import type { Act, Block, Field as F, Tone } from '../view';
 import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row } from './ui';
 import { radius, space, type, useTheme } from './theme';
@@ -22,6 +22,9 @@ function QrBlock({ rows, alt }: { rows: string[]; alt: string }) {
     </View>
   );
 }
+/** What a brand app registers for a `custom` block: its own React component for that key. */
+export type CustomBlocks = Record<string, (props: Record<string, unknown>, ctx: { go: (to: string) => void; run: Run; busy: boolean }) => React.ReactNode>;
+const eyebrowOf = (text: string, color: string) => <Text style={{ color, fontSize: type.small, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>{text}</Text>;
 export type Run = (a: Act, values?: Record<string, unknown>) => Promise<{ ok: boolean; message?: string }>;
 /** A PDF (or other file) from the phone's document picker, checked for size and type before it is kept in the form. */
 function FileField({ f, value, set }: { f: Extract<F, { kind: 'file' }>; value: unknown; set: (v: unknown) => void }) {
@@ -78,13 +81,14 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
 }
 
 /** Draws a list of view blocks with the app's own components. `go` opens a route, `run` sends a write. */
-export function Blocks({ blocks, go, run, busy }: { blocks: Block[]; go: (to: string) => void; run: Run; busy: boolean }) {
+export function Blocks({ blocks, go, run, busy, custom }: { blocks: Block[]; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks }) {
   const { c } = useTheme();
   const draw = (b: Block, i: number): React.ReactNode => {
     switch (b.t) {
-      case 'h1': return <H1 key={i}>{b.text}</H1>;
-      case 'h2': return <H2 key={i}>{b.text}</H2>;
-      case 'h3': return <Text key={i} accessibilityRole="header" style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{b.text}</Text>;
+      case 'h1': case 'h2': case 'h3': {
+        const h = b.t === 'h1' ? <H1>{b.text}</H1> : b.t === 'h2' ? <H2>{b.text}</H2> : <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{b.text}</Text>;
+        return b.eyebrow ? <View key={i} style={{ gap: space.xs }}>{eyebrowOf(b.eyebrow, c.ink)}{h}</View> : <View key={i}>{h}</View>;
+      }
       case 'p': return <P key={i}>{b.text}</P>;
       case 'quiet': return <P key={i} quiet>{b.text}</P>;
       case 'note': return <Note key={i} kind={b.tone === 'accent' ? 'ok' : b.tone}>{b.text}</Note>;
@@ -100,14 +104,36 @@ export function Blocks({ blocks, go, run, busy }: { blocks: Block[]; go: (to: st
         : <Photo key={i} uri={b.src} alt={b.alt} ratio={b.ratio} />;
       case 'button': return <Button key={i} title={b.label} kind={b.kind === 'quiet' ? 'quiet' : 'primary'} onPress={() => (b.act ? run(b.act) : b.to ? go(b.to) : undefined)} busy={busy && !!b.act} />;
       case 'form': return <FormBlock key={i} b={b} run={run} busy={busy} />;
-      case 'card': return <Reveal key={i} i={i}><Card onPress={b.to ? () => go(b.to!) : undefined}>{b.blocks.map(draw)}</Card></Reveal>;
+      case 'card': return <Reveal key={i} i={i}><Card onPress={b.to ? () => go(b.to!) : undefined}>{b.icon ? <Text accessible={false} style={{ fontSize: type.h2 }}>{b.icon}</Text> : null}{b.number ? <Text style={{ color: c.ink, fontSize: type.small, fontWeight: '700' }}>{b.number}</Text> : null}{b.blocks.map(draw)}</Card></Reveal>;
       case 'chips': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{b.items.map((x) => <Button key={x.to} kind={x.on ? 'primary' : 'quiet'} title={x.label} onPress={() => go(x.to)} />)}</View>;
       case 'steps': return <View key={i} style={{ gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: c.ink, fontSize: type.small, fontWeight: '700' }}>{String(j + 1).padStart(2, '0')}</Text><Text style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{x.title}</Text><P quiet>{x.text}</P></Card>)}</View>;
-      case 'stats': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: x.tone ? c[x.tone === 'accent' ? 'ink' : x.tone] : c.text, fontSize: type.h2, fontWeight: '700' }}>{x.value}</Text><Text style={{ color: c.text2, fontSize: type.small }}>{x.label}</Text></Card>)}</View>;
+      case 'stats': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: x.tone ? c[x.tone === 'accent' ? 'ink' : x.tone] : c.text, fontSize: type.h2, fontWeight: '700' }}>{x.value}{x.unit ? <Text style={{ fontSize: type.small, fontWeight: '500', color: c.text2 }}> {x.unit}</Text> : null}</Text><Text style={{ color: c.text2, fontSize: type.small }}>{x.label}</Text></Card>)}</View>;
       case 'faq': return <View key={i} style={{ gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{x.q}</Text><P quiet>{x.a}</P></Card>)}</View>;
       case 'code': return <Card key={i}><Text selectable style={{ color: c.text, fontFamily: 'Courier', fontSize: type.small }}>{b.text}</Text>{b.copy ? <CopyButton value={b.text} /> : null}</Card>;
       case 'map': return <VisitorMap key={i} b={b} />;
       case 'hero': case 'showcase': case 'marquee': case 'places': case 'timeline': case 'footer': return drawMarketing(b, i, go);
+      case 'table': return (
+        <View key={i} accessibilityRole="summary" style={{ borderWidth: 1, borderColor: c.line, borderRadius: radius.inner, overflow: 'hidden' }}>
+          {[b.head, ...b.rows].map((r, y) => <View key={y} style={{ flexDirection: 'row', backgroundColor: y === 0 ? c.surface : c.card, borderTopWidth: y ? 1 : 0, borderColor: c.line }}>
+            {r.map((cell, x) => <Text key={x} style={{ flex: 1, padding: space.s, color: y === 0 ? c.text2 : c.text, fontSize: type.small, fontWeight: y === 0 ? '700' : '400', textAlign: b.right?.includes(x) ? 'right' : 'left' }}>{cell}</Text>)}
+          </View>)}
+        </View>);
+      case 'bars': {
+        const max = b.max ?? Math.max(1, ...b.items.map((x) => x.value));
+        return <View key={i} style={{ gap: space.s }}>{b.items.map((x, j) => (
+          <View key={j} accessible accessibilityLabel={`${x.label}, ${x.text ?? x.value}`} style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text, fontSize: type.small, flexShrink: 1 }}>{x.label}</Text><Text style={{ color: c.text2, fontSize: type.small }}>{x.text ?? String(x.value)}</Text></View>
+            <View style={{ height: 8, borderRadius: 4, backgroundColor: c.surface, overflow: 'hidden' }}><View style={{ height: 8, width: `${Math.max(2, Math.min(100, (x.value / max) * 100))}%`, backgroundColor: x.tone && x.tone !== 'accent' ? c[x.tone] : c.ink }} /></View>
+          </View>))}</View>;
+      }
+      case 'divider': return <View key={i} accessibilityElementsHidden importantForAccessibility="no" style={{ height: 1, backgroundColor: c.line }} />;
+      case 'rich': return <Text key={i} style={{ fontSize: type.body, lineHeight: 22, color: c.text }}>{b.parts.map((x, j) => x.to
+        ? <Text key={j} accessibilityRole="link" onPress={() => (/^https?:|^mailto:|^tel:/.test(x.to!) ? Linking.openURL(x.to!) : go(x.to!))} style={{ color: c.ink, textDecorationLine: 'underline', fontWeight: x.bold ? '700' : '400' }}>{x.text}</Text>
+        : <Text key={j} style={{ fontWeight: x.bold ? '700' : '400' }}>{x.text}</Text>)}</Text>;
+      case 'section': return <View key={i} style={{ gap: space.xs, paddingTop: space.m }}>{b.eyebrow ? eyebrowOf(b.eyebrow, c.ink) : null}<H2>{b.title}</H2>{b.lead ? <P quiet>{b.lead}</P> : null}</View>;
+      case 'panel': return <View key={i} style={{ gap: space.m, padding: space.m, borderRadius: radius.inner, borderWidth: 1, borderColor: b.tone && b.tone !== 'accent' ? c[b.tone] : c.line, backgroundColor: c.surface }}>{b.title ? <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{b.title}</Text> : null}{b.blocks.map(draw)}</View>;
+      case 'bullets': return <View key={i} style={{ gap: space.xs }}>{b.items.map((x, j) => <View key={j} style={{ flexDirection: 'row', gap: space.s }}><Text accessible={false} style={{ color: c.ink, fontSize: type.body, width: 18 }}>{b.style === 'checks' ? '✓' : '•'}</Text><Text style={{ flex: 1, color: c.text, fontSize: type.body, lineHeight: 22 }}>{x}</Text></View>)}</View>;
+      case 'custom': { const f = custom?.[b.key]; return f ? <View key={i}>{f(b.props ?? {}, { go, run, busy })}</View> : <Note key={i} kind="warn">This part is not in this version of the app. Update the app.</Note>; }
       case 'qr': return <QrBlock key={i} rows={b.rows} alt={b.alt} />;
     }
   };

@@ -13,3 +13,4 @@ One native foundation for every brand app. A brand app configures it (theme toke
 - `bin/native-parity-check.mjs` (`almash-native-parity <brand>`): every site page in `src/app` must map to a native screen in `apps/<brand>-native/parity.json`, or to `none: <reason>`; fails on any WebView shell.
 
 Brand wiring: `import { ThemeProvider } from '@almash/kit/native-app/theme'`, `import { Button } from '@almash/kit/native-app/ui'`. The rn files import react-native and expo-haptics, so only an Expo app imports them.
+- Content blocks (kit 0.25): `table`, `bars`, `divider`, `rich` (inline bold and links), `section`, `panel`, `bullets` (bullets or checks), `custom` (a brand part by key: pass `custom={{ calculator: (props, { go, run }) => <Calc .../> }}` to `ViewScreen`; an unknown key says to update the app). Also `eyebrow` on headings, `icon` and `number` on `card`, `unit` on `stats` items.
