@@ -185,11 +185,6 @@ cmd_deploy() {
       [ -n "$(env_get "$(env_file "$s")" "$sk")" ] || { sv=$(env_get "$STATE/ses.env" "$sk"); [ -z "$sv" ] || env_set "$(env_file "$s")" "$sk" "$sv"; }
     done
   fi
-  # 2b. the server's own model (only while its state marker exists; REQ-086 removes it once the paid API is live): every business reaches it as http://almash-llm:11434 (compose/ai); set once, never overwritten
-  if [ -f "$STATE/ai.on" ]; then
-    [ -n "$(env_get "$(env_file "$s")" LLM_URL)" ] || env_set "$(env_file "$s")" LLM_URL "http://almash-llm:11434"
-    [ -n "$(env_get "$(env_file "$s")" LLM_MODEL)" ] || env_set "$(env_file "$s")" LLM_MODEL "$(env_get "$(compose_dir ai)/.env" LOCAL_LLM_MODEL)"
-  fi
   # 3. restore point: config backup and a fresh dump of this database
   backup_config || say "config backup failed (deploy continues; the nightly one retries)"
   ( trap cleanup_all EXIT; backup_one "$s" ) || die "the pre-deploy dump of $s failed: nothing was changed"

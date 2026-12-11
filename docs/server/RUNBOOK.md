@@ -11,7 +11,6 @@ Delivery-day order and secrets: [GO-LIVE.md](GO-LIVE.md). Older by-hand runbooks
 visitor ──> Cloudflare (proxy, SSL Full strict) ──> Caddy :443 (Origin CA cert per domain) ─┬─> <slug>-web (blue|green)
                                                                                           └─> api.<domain>: <slug>-auth / -rest / -storage
 <slug>-web, <slug>-auth/rest/storage ── net-<slug> (172.30.N.0/24, one per app) ──> postgres (database <db>, roles <code>_*)
-                                                                                └─> almash-llm (Ollama, every network)
 GitHub Actions ── SSH ──> deploy-<slug> (forced command: the gate, own slug only)   server-provision / -health: the admin user
 WAL ──> spool ──> wal-g ──> R2 almash/_cluster/walg     nightly + pre-deploy dumps ──> R2 almash/<slug>/dumps
 ```
@@ -115,10 +114,7 @@ nothing in the bucket can be read.
 
 ## Local AI
 
-`almash-llm` runs Ollama `0.12.6` with `qwen2.5:3b` (text) and `qwen2.5vl:3b` (photos), pinned by digest in
-`infra/compose/ai/.env` (the same as CarmaCars). Apps reach it at `http://almash-llm:11434` on their own network.
-`almash up ai` starts it and pulls the models in the background at the lowest priority. The state of each model is
-in `/opt/almash/state/ai`. A model whose digest differs from its pin is removed.
+The server no longer runs a language model (REQ-086, Dec 11). Every business reaches the paid API through the kit adapter (`/opt/almash/state/ai.env`). `almash down ai` removes the old container, its data, the image and the LLM_URL lines in app env files; bootstrap runs it once when it finds the old state.
 
 ## Upkeep
 

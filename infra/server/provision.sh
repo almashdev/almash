@@ -63,7 +63,7 @@ cmd_bootstrap() {
 
 cmd_stack() {
   local s v fails=() line
-  for s in pg edge ai; do srv "sudo almash up $s" || fails+=("up $s"); done
+  for s in pg edge; do srv "sudo almash up $s" || fails+=("up $s"); done
   for s in $(reg 1); do
     srv "sudo almash db create $s" || { fails+=("db create $s"); continue; }
     # the app's own server-made secrets (kept when they exist; never printed)

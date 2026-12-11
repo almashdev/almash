@@ -38,7 +38,7 @@ cmd_secret() {
 # ---------------------------------------------------------------- compose projects
 # compose_dir <project>: pg, edge, hub or a business slug
 compose_dir() {
-  case "$1" in pg | edge | hub | ai) echo "$A/compose/$1" ;; *) echo "$A/compose/biz/$1" ;; esac
+  case "$1" in pg | edge | hub) echo "$A/compose/$1" ;; *) echo "$A/compose/biz/$1" ;; esac
 }
 compose_project() { # <project> <compose args...>
   local p="$1" d; shift; d=$(compose_dir "$p")
@@ -75,22 +75,30 @@ biz_render() {
 # web_color <project>: the colour serving now (blue, green or empty)
 web_color() { cat "$STATE/web-$1.color" 2>/dev/null || true; }
 
+# almash down ai: removes the server's own language model (REQ-086, owner Dec 6 and 11): the container, its volume data,
+# the image, the warm-up unit, the state marker and the LLM_URL / LLM_MODEL lines the deploy once wrote into each app env.
+# Safe to run again; it never touches a database or a site.
+cmd_down() {
+  [ "${1:-}" = ai ] || die "usage: almash down ai"
+  local f
+  systemctl stop almash-ai-warm 2> /dev/null || true
+  docker rm -f almash-llm > /dev/null 2>&1 || true
+  docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | awk '/ollama/ {print $2}' | sort -u | xargs -r docker rmi -f > /dev/null 2>&1 || true
+  rm -rf "$A/data/ai" "$A/compose/ai" "$STATE/ai" "$STATE/ai.on"
+  for f in "$A"/env/*.env; do
+    [ -f "$f" ] || continue
+    if [ "$(env_get "$f" LLM_URL)" = "http://almash-llm:11434" ]; then sed -i '/^LLM_URL=/d;/^LLM_MODEL=/d' "$f"; fi
+  done
+  say "ai: the local model is removed"
+}
+
 pg_first_start() { [ ! -f "$A/data/pg/PG_VERSION" ]; }
 
 cmd_up() {
   local p="${1:-}" color svc=() s
-  [ -n "$p" ] || die "usage: almash up <pg|edge|ai|hub|slug> [--domain example.com]"
+  [ -n "$p" ] || die "usage: almash up <pg|edge|hub|slug> [--domain example.com]"
   case "$p" in
-    ai)
-      # the local models (compose/ai): started, then the pinned models pulled and checked in the background at the
-      # lowest priority, so nothing waits for the download (state in /opt/almash/state/ai)
-      cmd_net
-      compose_project ai up -d --wait --wait-timeout 120
-      install -d -m 700 "$STATE"; touch "$STATE/ai.on"
-      if command -v systemd-run > /dev/null && ! systemctl is-active --quiet almash-ai-warm 2>/dev/null; then
-        systemd-run --unit almash-ai-warm --collect --nice 19 -p IOSchedulingClass=idle bash "$(compose_dir ai)/warm.sh" > /dev/null 2>&1 ||
-          say "ai: the model warm-up could not be started (run: bash $(compose_dir ai)/warm.sh)"
-      fi ;;
+    ai) die "the local model is removed (REQ-086): every business uses the paid API through the kit adapter" ;;
     pg)
       cmd_net
       install -d -m 700 "$A/data/pg" "$B/wal-spool"
@@ -213,7 +221,6 @@ cmd_health() {
 
   # containers: what should run, from the registry and the deploy state
   want=("$PG_CONTAINER" caddy)
-  [ -f "$(compose_dir ai)/docker-compose.yml" ] && [ -f "$STATE/ai.on" ] && want+=(almash-llm)
   for s in $(reg_slugs); do
     [ -n "$(web_color "$s")" ] && want+=("$s-web-$(web_color "$s")")
     [ -f "$(compose_dir "$s")/docker-compose.yml" ] || continue
