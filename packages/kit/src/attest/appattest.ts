@@ -11,7 +11,7 @@ const AAGUID = { production: Buffer.from('appattest\0\0\0\0\0\0\0'), development
 
 export type Attested = { publicKeyPem: string; counter: number; environment: 'production' | 'development' };
 export class AttestError extends Error { code: string; constructor(code: string) { super(code); this.code = code; } }
-const fail = (code: string): never => { throw new AttestError(code); };
+function fail(code: string): never { throw new AttestError(code); }
 
 /** The nonce Apple put in the leaf certificate: the last 32 bytes of the extension's OCTET STRING, after the 04 20 header. */
 export function nonceFromCert(der: Buffer): Buffer | null {
