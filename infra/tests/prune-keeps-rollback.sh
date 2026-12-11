@@ -2,7 +2,7 @@
 # prune_images never removes the running image or the rollback target (deploy.sh), however old their archives are.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-T=$(mktemp -d); A=$T/a; STATE=$T/st; mkdir -p "$A/images/x" "$STATE"; s=x
+T=$(mktemp -d); A=$T/a; STATE=$T/st; mkdir -p "$A/images/x" "$STATE"
 for i in 1 2 3 4 5; do touch -d "2026-01-0$i" "$A/images/x/x-t$i.tar.zst"; done
 echo t5 > "$STATE/web-x.tag"; echo t1 > "$STATE/web-x.previous"
 web_image() { echo img; }
