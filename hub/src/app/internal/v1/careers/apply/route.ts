@@ -1,13 +1,13 @@
 import { call, dbMessage, json } from '@/lib/db/repo';
 import { envelope, problem, signedJson } from '@/lib/server/internal-route';
 
-// An application from almash.ca's central form (signed by the site's key): into the one hiring pipeline, tagged with the
-// role's business. Business sites keep no applicant data; their Apply buttons open the almash.ca form.
+// An application from almash.ca's central form or a business's own app form (signed by that caller's key): into the one
+// hiring pipeline, tagged with the role's business. almash.ca may apply for any role; a business only for its own
+// (checked in app.careers_apply). Business sites keep no applicant data.
 export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   const r = await signedJson(req);
   if (!r.ok) return r.res;
-  if (r.business !== 'almash') return problem(403, 'forbidden', 'Applications come through almash.ca.');
   try {
     return envelope(await call('careers_apply', r.business, json(r.body)));
   } catch (e) {
