@@ -1150,5 +1150,17 @@
     "done_when": "with the key set, `node --env-file=agent.env agents/agent.mjs --once` takes a waiting item on Haiku and finishes it; at 90% of the credit a waiting item is handed back with the reason. Owner steps open: claim the credits, make the key, set the $190 Console spend limit, paste the key.",
     "proof": "agents/sdk-runner.mjs (shared runner and spend ledger, identical to the CarmaCars file), agents/agent.mjs, agents/package.json, agents/README.md, agents/agent.env.example",
     "test": "agents/sdk-runner.test.mjs, agents/agent.test.mjs"
+  },
+  {
+    "id": "REQ-100",
+    "title": "iPad screenshots for every native brand app from one shared workflow",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 11 2026 (owner tablet rule via the coordinator: \"Go\", shared and reusable)",
+    "owner_quote": "\"Yes, do it now (Abbas's tablet rule, Dec 11)\": the brand apps support iPad and fold widths and need iPad screenshots.",
+    "rule": "build once; a brand adds only a caller workflow with scheme and screen list. Simulator build, no secrets, placeholder Firebase file on the runner.",
+    "done_when": "CleanGuys runs it green and the PNGs are the `shots` artifact; other brands add a caller.",
+    "proof": ".github/workflows/native-shots.yml (reusable); each brand calls it with its own screen list",
+    "test": "GAP (runs only on the xcode-27 runner; first run is the proof)"
   }
 ]
