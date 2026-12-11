@@ -1,2 +1,4 @@
 knowledge/
 agent.env
+node_modules/
+spend.json

@@ -1138,5 +1138,17 @@
     "done_when": "brands bump to kit 0.20.0, the hub is deployed, Boook declares the demo_reviewer role in /meta, and the owner has provisioned and switched on the account for review.",
     "proof": "kit 0.20.0 (sso: `beginSignIn({fresh})`, `readFlowCookie().minSfa`, `verifyAssertion({minSfa})` refuses `stale_second_factor`; `DEMO_ROLE` never passes `moneyAllowed`); hub/src/app/sso/authorize/route.ts (fresh=1 asks the second step again through app.second_factor_since); hub/db/migrations/0022_step_up_and_demo.sql (demo account, one switch `demo.enabled`, expiry, boook demo_reviewer role only); hub/scripts/demo-reviewer.mjs; docs for the reviewer in the Boook app review note",
     "test": "packages/kit/src/sso/sso.test.ts; hub/db/tests/24_step_up_demo.sql"
+  },
+  {
+    "id": "REQ-099",
+    "title": "Hub role agents run on the Agent SDK with Haiku, billed to the plan's API credits (CarmaCars REQ-855)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 11 2026 (owner, \"Yes\" to switching the role agents from `claude -p` on the subscription to the Claude Agent SDK on Haiku, billed to the $200 a month of API credits of his Ultra plan)",
+    "owner_quote": "\"Yes\"",
+    "rule": "reverses the \"subscription only, no API key\" line of REQ-067 for these agents only. Model is a setting (`ALMASH_AGENT_MODEL`, default `claude-haiku-5-5`); the key is `ALMASH_ANTHROPIC_KEY` (the owner pastes it). Credits do not roll over and requests stop when they run out, so the runner alerts the hub at 75% and 90% (migration 0025), stops new work at 90% and hands waiting items to people. Role limits are unchanged: the agents write a note and a draft only.",
+    "done_when": "with the key set, `node --env-file=agent.env agents/agent.mjs --once` takes a waiting item on Haiku and finishes it; at 90% of the credit a waiting item is handed back with the reason. Owner steps open: claim the credits, make the key, set the $190 Console spend limit, paste the key.",
+    "proof": "agents/sdk-runner.mjs (shared runner and spend ledger, identical to the CarmaCars file), agents/agent.mjs, agents/package.json, agents/README.md, agents/agent.env.example",
+    "test": "agents/sdk-runner.test.mjs, agents/agent.test.mjs"
   }
 ]
