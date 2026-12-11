@@ -16,6 +16,7 @@ Search engine basics for every Almash site, including almash itself. Generalised
 | `quality.ts`, `audit.ts` | The page and site checks CI runs (`auditPage`, `auditRobots`, `auditSitemap`, `auditHreflang`, `auditDuplicates`, `runAudit`) |
 | `llms.ts` | `llmsTxt`, `llmsFull` for AI assistants, from the same facts |
 | `gsc-google.ts`, `gsc-sync.ts`, `gsc-plan.ts` | Search Console client (OAuth refresh, Search Analytics, URL Inspection, sitemap submit) and the daily sync and rewrite plan |
+| `removed-pages.ts` | The removed-page rule (REQ-101): a cut, merged or unserved page answers one permanent 301 to its closest live page (`nearestLive` walks city, region, country; `removedAnswer`, `removedResponse`), 410 only when nothing relevant is left, never a chain, never in a sitemap (`checkRedirects` for each brand's test). Server components can only send 308 (`permanentRedirect`), which search engines treat the same |
 | `coverage.ts`, `lastmod.ts`, `crawlers.ts`, `copy-lint.ts`, `reviews-ld.ts` | Which pages are covered, honest lastmod dates, the crawler lists, positive copy rules for page text, review markup that only appears with real reviews |
 
 ## What a business must wire up

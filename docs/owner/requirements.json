@@ -1162,5 +1162,17 @@
     "done_when": "CleanGuys runs it green and the PNGs are the `shots` artifact; other brands add a caller.",
     "proof": ".github/workflows/native-shots.yml (reusable); each brand calls it with its own screen list",
     "test": "GAP (runs only on the xcode-27 runner; first run is the proof)"
+  },
+  {
+    "id": "REQ-101",
+    "title": "Every removed page redirects once to its closest live page (CarmaCars REQ-858)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 11 2026 (owner, via the coordinator, CarmaCars REQ-858: \"Make sure that's done every single time from now on\")",
+    "owner_quote": "\"Make sure that's done every single time from now on\"",
+    "rule": "every removed, merged or cut page on any brand answers ONE permanent redirect to its closest live page (parent country, state or province, or the page it was merged into); 410 only when nothing relevant exists; redirected URLs are never in a sitemap; no chains (a target is never itself removed). Next.js server components send 308 (`permanentRedirect`), route handlers and the proxy send 301; both are permanent. Every future cut ships with its redirects in the same change.",
+    "done_when": "the kit is tagged and each of the eight brands redirects every cut route family with a test, is merged, and is deployed.",
+    "proof": "packages/kit/src/seo/removed-pages.ts (nearestLive, removedAnswer, removedResponse, checkRedirects), README row in packages/kit/src/seo/README.md; each brand's own REQ names its cut route families and test",
+    "test": "packages/kit/src/seo/removed-pages.test.ts"
   }
 ]
