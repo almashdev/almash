@@ -6,7 +6,9 @@ import { Blocks, confirmAct, type Run } from './Blocks';
 import { Button, Field, Note, Sheet, Skeleton } from './ui';
 import { space, useTheme } from './theme';
 import { query } from '../api-core';
-import type { createClient } from '../api-core';
+import type { Answer, createClient } from '../api-core';
+import { hasFile } from '../files-logic';
+import { saveAndShare } from './files';
 
 type Views = ReturnType<typeof createClient>;
 const split = (to: string) => { const i = to.indexOf('?'); return i < 0 ? { path: to, query: '' } : { path: to.slice(0, i), query: to.slice(i + 1) }; };
@@ -14,8 +16,14 @@ const split = (to: string) => { const i = to.indexOf('?'); return i < 0 ? { path
 // The one screen every website page and portal screen renders through (REQ-094): it asks /api/m/v1/v/<path>, draws the
 // answer with the app's own components, refreshes by pulling down, searches on a short pull, opens the actions tray on a
 // longer pull, reloads itself on live lists, and shows loading, empty, error and offline states.
-/** `views` is the brand's api client (createClient), `go` opens an in-app route or an outside link. */
-export function ViewScreen({ path, extra, views, go }: { path: string; extra?: Record<string, string>; views: Views; go: (to: string) => void }) {
+/** `views` is the brand's api client (createClient), `go` opens an in-app route or an outside link. `upload` (createUpload in
+ *  ./files) sends a form with a picked file as multipart; `startHandoff` (createHandoff in ./handoff) opens a hand-off through
+ *  the phone's browser. A brand without files or hand-offs leaves them out; a file answer is saved and shared either way. */
+export function ViewScreen({ path, extra, views, go, upload, startHandoff }: {
+  path: string; extra?: Record<string, string>; views: Views; go: (to: string) => void;
+  upload?: (pathAndQuery: string, values: Record<string, unknown>) => Promise<Answer<ActResult>>;
+  startHandoff?: (h: NonNullable<ActResult['handoff']>) => Promise<{ ok: boolean; message?: string }>;
+}) {
   const { c } = useTheme();
   const { path: p, query: q0 } = split(path);
   const [doc, setDoc] = useState<ViewDoc | null>(null);
@@ -35,9 +43,13 @@ export function ViewScreen({ path, extra, views, go }: { path: string; extra?: R
   const run: Run = async (a: Act, values = {}) => {
     if (!(await confirmAct(a))) return { ok: false };
     setBusy(true);
-    const r = await views.post<ActResult>(`/v${p}${query({ ...Object.fromEntries(qs.current), act: a.act })}`, { ...a.params, ...values });
+    const url = `/v${p}${query({ ...Object.fromEntries(qs.current), act: a.act })}`, body = { ...a.params, ...values };
+    // a form with a picked file goes as multipart; a file answer is saved and shared; a hand-off opens the phone's browser
+    const r = upload && hasFile(body) ? await upload(url, body) : await views.post<ActResult>(url, body);
+    const side = r.ok && r.data.file ? await saveAndShare(r.data.file) : r.ok && r.data.handoff ? await (startHandoff?.(r.data.handoff) ?? Promise.resolve({ ok: false, message: 'This app build cannot open that. Update the app.' })) : null;
     setBusy(false);
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return { ok: false, message: r.error }; }
+    if (side) { if (!side.ok) setMsg({ ok: false, text: side.message ?? 'That did not work. Try again.' }); return { ok: side.ok, message: side.message }; }
     if (r.data.message) setMsg({ ok: true, text: r.data.message });
     if (r.data.to) go(r.data.to); else if (r.data.reload !== false) await load();
     return { ok: true, message: r.data.message };
