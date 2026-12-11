@@ -71,3 +71,10 @@ test('removed pages: retiredPath swaps the retired segment anywhere in the path'
   assert.equal(retiredPath('/rent-a/drill/in/old?x=1', r), '/rent-a/drill/in/new');
   assert.equal(retiredPath('/rent-a/drill', r), null);
 });
+
+test('removed pages: a retired place with no served ancestor goes to the fallback', () => {
+  const rows = [{ slug: 'canada', country: 'CA', admin1: '', feature: 'country' as const, name: 'c', lat: null, lng: null, population: null, geonameId: 1 }, { slug: 'france', country: 'FR', admin1: '', feature: 'country' as const, name: 'f', lat: null, lng: null, population: null, geonameId: 2 }, { slug: 'france-paris', country: 'FR', admin1: '', feature: 'city' as const, name: 'p', lat: null, lng: null, population: null, geonameId: 3 }];
+  const served = (p: { country: string }) => p.country === 'CA';
+  assert.equal(retiredPlaces(rows, served)('france-paris'), null);
+  assert.equal(retiredPlaces(rows, served, 'canada')('france-paris'), 'canada');
+});
