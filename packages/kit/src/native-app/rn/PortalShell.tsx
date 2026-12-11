@@ -1,9 +1,10 @@
 // The portal shell: one app, several portals (customer, partner, staff roles, Admin). The signed-in person's roles
 // decide which portals appear; a person with more than one switches without signing out. Tabs are per portal.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { HIT, space, type, useTheme } from './theme';
 import { Pressy } from './ui';
+import { resolveOpen, type OpenTarget } from '../portal-open';
 
 export type PortalTab = { id: string; label: string; badge?: number; render: () => ReactNode };
 export type Portal = { id: string; label: string; role: string; tabs: PortalTab[] };
@@ -13,12 +14,18 @@ export function visiblePortals(all: Portal[], roles: string[]): Portal[] {
   return all.filter((p) => p.role === 'public' || roles.includes(p.role) || (roles.includes('admin') && p.role !== 'public'));
 }
 
-export function PortalShell({ portals, roles }: { portals: Portal[]; roles: string[] }) {
+/** `open` switches to a portal and tab from outside (a tapped push alert): set a new `n` each time. */
+export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles: string[]; open?: OpenTarget }) {
   const { c } = useTheme();
   const shown = visiblePortals(portals, roles);
   const [pid, setPid] = useState(shown[0]?.id ?? '');
   const portal = shown.find((p) => p.id === pid) ?? shown[0];
   const [tid, setTid] = useState('');
+  useEffect(() => {
+    const r = open ? resolveOpen(shown, open) : null;
+    if (r) { setPid(r.pid); setTid(r.tid); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open?.n]);
   if (!portal) return null;
   const tab = portal.tabs.find((t) => t.id === tid) ?? portal.tabs[0];
   return (
