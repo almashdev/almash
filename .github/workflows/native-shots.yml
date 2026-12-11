@@ -54,18 +54,21 @@ jobs:
           echo '{}' > google-services.json
       - name: Build for the simulator
         run: |
-          npx expo prebuild --platform ios --no-install
+          set -o pipefail
+          npx expo prebuild --platform ios
           cd ios
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
             -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -5
-          echo "APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)" >> "$GITHUB_ENV"
+          APP=$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          test -d "$APP" || { echo "no .app built"; exit 1; }
+          echo "APP=$APP" >> "$GITHUB_ENV"
       - name: Boot the simulator and install
         run: |
           UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const n=process.argv[1];for(const k in d.devices)for(const x of d.devices[k])if(x.name===n){console.log(x.udid);process.exit()}console.error("no device "+n);process.exit(1)' "${{ inputs.device }}")
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" "ios/$APP" 2>/dev/null || xcrun simctl install "$UDID" "$APP"
+          xcrun simctl install "$UDID" "$APP"
       - name: Take the pictures
         env: { SCREENS: '${{ inputs.screens }}', SCHEME: '${{ inputs.scheme }}', SETTLE: '${{ inputs.settle }}' }
         run: |
