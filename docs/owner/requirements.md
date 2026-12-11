@@ -977,3 +977,12 @@ How to use this file:
 - Owner: "exactly like the website but app optimized" (REQ-094); Apple review needs a staff login that shows the staff portals
 - Rule: a brand's money step-up (`/sso/start?fresh=1`) makes the hub ask for the second step again and the brand refuses a reused one. The demo login is Boook-only, a fictional dataset, no money, fixed second-step code from the hub env (HUB_DEMO_2FA_CODE), expires in 30 days at most, off until the owner runs `demo-reviewer.mjs on`, and ends every demo session when switched off. Nothing is created in production by the code.
 - Done when: brands bump to kit 0.20.0, the hub is deployed, Boook declares the demo_reviewer role in /meta, and the owner has provisioned and switched on the account for review.
+
+### REQ-099 Hub role agents run on the Agent SDK with Haiku, billed to the plan's API credits (CarmaCars REQ-855)
+- Status: in progress
+- Proof: agents/sdk-runner.mjs (shared runner and spend ledger, identical to the CarmaCars file), agents/agent.mjs, agents/package.json, agents/README.md, agents/agent.env.example
+- Test: agents/sdk-runner.test.mjs, agents/agent.test.mjs
+- Asked: Dec 11 2026 (owner, "Yes" to switching the role agents from `claude -p` on the subscription to the Claude Agent SDK on Haiku, billed to the $200 a month of API credits of his Ultra plan)
+- Owner: "Yes"
+- Rule: reverses the "subscription only, no API key" line of REQ-067 for these agents only. Model is a setting (`ALMASH_AGENT_MODEL`, default `claude-haiku-5-5`); the key is `ALMASH_ANTHROPIC_KEY` (the owner pastes it). Credits do not roll over and requests stop when they run out, so the runner stops new work at 90% and hands waiting items to people. Role limits are unchanged: the agents write a note and a draft only.
+- Done when: with the key set, `node --env-file=agent.env agents/agent.mjs --once` takes a waiting item on Haiku and finishes it; at 90% of the credit a waiting item is handed back with the reason. Owner steps open: claim the credits, make the key, set the $190 Console spend limit, paste the key.

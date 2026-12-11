@@ -1,23 +1,26 @@
 #!/usr/bin/env node
 // REQ-067 (from CarmaCars office-agent, REQ-781): the Almash role agents' runner for the office PC. Zero dependencies (Node 20+).
-// It runs Claude Code on the owner's Claude subscription (`claude -p`): no API key, no pay per use. For each role that has a key:
+// It calls the Claude Agent SDK on Haiku, billed to the API credits of the owner's plan (REQ-099, key in ALMASH_ANTHROPIC_KEY), through
+// the shared sdk-runner.mjs (identical to CarmaCars office-agent/sdk-runner.mjs), with a monthly spend guard. For each role that has a key:
 //   1. builds the role's knowledge from the brand repos next to this one (knowledge.mjs) and registers it with the hub (op pack);
 //   2. `--academy`: takes the quiz of every business's sections for the role, grades it here (the answers stay in the brand repo),
 //      and reports each score (op pass). The hub switches an agent on only when every quiz of every business is passed;
-//   3. otherwise: takes the next item (op next), reads the thread through the hub (op thread), starts Claude Code with the
+//   3. otherwise: takes the next item (op next), reads the thread through the hub (op thread), starts the agent with the
 //      brief, the handbook of every business and the thread, and reports done, hand_back or failed with a note for the thread (op finish).
 // The agent has no tool that sends a text, moves money or changes a setting: it can read the knowledge folder and write words.
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildKnowledge } from './knowledge.mjs';
+import { ask, Ledger, DEFAULT_MODEL } from './sdk-runner.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const HUB = (process.env.ALMASH_HUB ?? 'https://hub.almash.ca').replace(/\/$/, '');
-const CLAUDE = process.env.ALMASH_CLAUDE_BIN ?? 'claude';
-const MODEL = process.env.ALMASH_AGENT_MODEL ?? '';
+const API_KEY = process.env.ALMASH_ANTHROPIC_KEY ?? '';
+const MODEL = process.env.ALMASH_AGENT_MODEL || DEFAULT_MODEL;
+const RUN_BUDGET = Number(process.env.ALMASH_RUN_BUDGET_USD ?? 1); // one run never spends more than this
+const LEDGER = new Ledger(join(HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 200), pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
 const POLL_MS = Number(process.env.ALMASH_POLL_SECONDS ?? 60) * 1000;
 const RUN_LIMIT_MS = Number(process.env.ALMASH_RUN_MINUTES ?? 20) * 60_000;
 const BRANDS_ROOT = resolve(process.env.ALMASH_BRANDS_DIR ?? join(HERE, '..', '..'));
@@ -53,18 +56,21 @@ function prompt(item, thread) {
     'When you are finished, end your answer with exactly one last line: RESULT {"result":"done|hand_back|failed","summary":"what you found and did, or what a person must do, in plain words","note":"the note and the draft reply to write on the thread","business":"the business slug to file a new caller under (leads agent only, else leave out)"}'].filter(Boolean).join('\n\n');
 }
 
-/** One Claude Code call on the subscription login. The text goes in on stdin (a long text does not fit a Windows command line). */
-function claude(args, input, dir, limitMs = RUN_LIMIT_MS) {
-  return new Promise((done) => {
-    const p = spawn(CLAUDE, [...args, ...(MODEL ? ['--model', MODEL] : [])], { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ANTHROPIC_API_KEY: '' } }); // no API key: the subscription login only
-    let out = '', err = '';
-    const timer = setTimeout(() => p.kill('SIGKILL'), limitMs);
-    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
-    p.on('close', (code) => { clearTimeout(timer); done({ code, out, err }); });
-    p.on('error', (e) => { clearTimeout(timer); done({ code: -1, out: '', err: String(e) }); });
-    p.stdin.on('error', () => {});
-    p.stdin.end(input);
-  });
+/** One agent call on the API key, counted in the month's ledger. A run may not spend more than the credit that is left. */
+async function claude(opts) {
+  const r = await ask({ apiKey: API_KEY, model: MODEL, budgetUsd: Math.min(RUN_BUDGET, LEDGER.status().left), ...opts });
+  LEDGER.add(r.cost);
+  return r;
+}
+
+/** Credits near the limit: nothing new is started. Waiting items go to people as hand-backs (the hub shows them). */
+async function pausedFor(role, why) {
+  for (let i = 0; i < 50; i++) {
+    const n = await hub(role, 'next');
+    if (!n.item) return;
+    await hub(role, 'finish', { id: n.item.id, result: 'hand_back', summary: why });
+    log(role, 'handed back', n.item.number, 'to a person:', why);
+  }
 }
 
 /** The last line: RESULT {...}. Anything else is a failure, never a silent success. */
@@ -104,24 +110,27 @@ async function register(role) {
 }
 
 async function work(role, k) {
+  const st = LEDGER.status();
+  if (st.paused) {
+    await pausedFor(role, `Agents are paused: $${st.spent.toFixed(2)} of the $${st.credit} monthly API credit is used. A person must handle this. They restart on ${st.resumes.toISOString().slice(0, 10)}, or when the Admin raises ALMASH_CREDIT_USD.`);
+    return false;
+  }
   const n = await hub(role, 'next');
   if (!n.item) return false;
   log(role, 'takes', n.item.number, n.item.title);
   const dir = mkdtempSync(join(tmpdir(), `almash-${role}-`));
   try {
     const thread = n.item.thread_id ? (await hub(role, 'thread', { id: n.item.id }).catch((e) => ({ thread: { error: e.message } }))).thread : null;
-    writeFileSync(join(dir, 'system.md'), system(role, n.label, n.note, k.handbook));
     // the agent's folder is a copy of its knowledge, so it can read the full spec and nothing else
-    const run = await claude(['-p', '--tools', 'Read,Grep,Glob', '--allowedTools', 'Read,Grep,Glob', '--add-dir', join(KNOWLEDGE, role), '--restricted', '--permission-prompts', 'none', '--no-session-persistence', '--strict-mcp-config', '--output-format', 'json',
-      '--append-system-prompt-file', join(dir, 'system.md')], prompt(n.item, thread), join(KNOWLEDGE, role));
-    const res = run.code === 0 ? parseResult(run.out) : { result: 'failed', summary: `Claude Code stopped (code ${run.code}). ${String(run.err || run.out).slice(-500)}` };
+    const run = await claude({ system: system(role, n.label, n.note, k.handbook), prompt: prompt(n.item, thread), cwd: join(KNOWLEDGE, role), tools: ['Read', 'Grep', 'Glob'], allowedTools: ['Read', 'Grep', 'Glob'], addDirs: [join(KNOWLEDGE, role)], timeoutMs: RUN_LIMIT_MS });
+    const res = run.code === 0 ? parseResult(run.out) : { result: 'failed', summary: `The agent stopped (code ${run.code}). ${String(run.err || run.out).slice(-500)}` };
     await hub(role, 'finish', { id: n.item.id, ...res });
     log(role, 'finished', n.item.number, res.result);
   } finally { rmSync(dir, { recursive: true, force: true }); }
   return true;
 }
 
-/** The academy: for each registered quiz section, Claude Code answers from the lessons (up to three tries, as a person has). */
+/** The academy: for each registered quiz section, the agent answers from the lessons (up to three tries, as a person has). */
 async function academy(role, k) {
   const pass = (await hub(role, 'alive')).ready;
   for (const s of k.sections.filter((x) => x.quiz)) {
@@ -133,8 +142,9 @@ async function academy(role, k) {
       const dir = mkdtempSync(join(tmpdir(), `almash-academy-${role}-`));
       try {
         const text = `You are taking the ${brand?.name ?? s.business} academy quiz for the ${ROLES[role].title} role. Study the lessons, then answer every question from them. In every question one option is a joke: never choose it.\n\nSECTION: ${s.title}\n\n${lessons}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}`;
-        const run = await claude(['-p', '--tools', '', '--restricted', '--permission-prompts', 'none', '--no-session-persistence', '--strict-mcp-config', '--output-format', 'json'], text, dir, 10 * 60_000);
-        if (run.code !== 0) { log(role, 'academy: Claude Code stopped:', String(run.err || run.out).slice(-300)); return false; }
+        if (LEDGER.status().paused) { log(role, 'academy: paused, credit limit near'); return false; }
+        const run = await claude({ prompt: text, cwd: dir, timeoutMs: 10 * 60_000, maxTurns: 3 });
+        if (run.code !== 0) { log(role, 'academy: the agent stopped:', String(run.err || run.out).slice(-300)); return false; }
         const answers = parseAnswers(run.out);
         if (!answers) { feedback = '\nYour last answer had no ANSWERS line. Give it.\n'; continue; }
         const g = grade(s.questions, answers);
@@ -160,7 +170,9 @@ function academyLessons(k, s) {
 
 async function main() {
   const roles = Object.keys(KEYS);
+  if (!API_KEY) { console.error('No API key: set ALMASH_ANTHROPIC_KEY (agents/agent.env.example).'); process.exit(2); }
   if (!roles.length) { console.error('No key set: set ALMASH_KEY_LINE, ALMASH_KEY_LEADS, ALMASH_KEY_ADMIN (agents/agent.env.example).'); process.exit(2); }
+  { const st = LEDGER.status(); log(`model ${MODEL}; credit used this period $${st.spent.toFixed(2)} of $${st.credit}, pause at $${st.limit.toFixed(2)}`); }
   const built = {};
   for (const r of roles) {
     try { const a = await hub(r, 'alive'); log(r, 'signed in as the', a.label, 'agent;', a.enabled ? 'switched on' : 'switched off'); built[r] = await register(r); }

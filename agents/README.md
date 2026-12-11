@@ -1,6 +1,6 @@
 # Almash role agents (office PC)
 
-REQ-067, from the CarmaCars agents (REQ-781). Claude Code on the owner's Claude subscription: no API key, no pay per use. The site's own
+REQ-067, from the CarmaCars agents (REQ-781). The Claude Agent SDK on Haiku, billed to the $200 a month of API credits of the owner's Ultra plan (REQ-099). `sdk-runner.mjs` is the same file as CarmaCars `office-agent/sdk-runner.mjs`: change one, change both. The site's own
 model (Ollama) still answers first on every site; these agents only take what it could not, from the **shared Almash line** and from the
 hub's **Ask an agent**. CarmaCars and PiggyBank are not covered: they are separate companies.
 
@@ -19,7 +19,7 @@ cannot be switched on until its repo is cloned or its docs exist.
 The built knowledge is written to `agents/knowledge/` and is ignored by git: brand docs hold plans.
 
 ## Set up (one time, on the office PC)
-1. Install Node 20+ and Claude Code (`npm i -g @anthropic-ai/claude-code`), sign in with the Claude subscription (`claude`, then `/login`). Keep "extra usage" off in the Claude settings so the subscription limit is the cap.
+1. Install Node 20+ and run `npm install` in `agents/`. The plan's API credits work only with an API key from the Console organization linked to the plan: the Owner, Admin or Billing role claims them (Console > Billing), makes a key, and sets a $190 monthly spend limit there as the hard stop. The key goes in `agent.env` as `ALMASH_ANTHROPIC_KEY` (the owner pastes it). Credits do not roll over and requests stop when they run out.
 2. Clone `almashdev/almash` and each brand repo next to it (zillions, cleanguys, adrunners, tokenrocket.ca, ajar, boook.ca, buybackprogram.ca), `git pull` each.
 3. In the hub, make one staff account per agent (for example "Agent line"), give each a role in the businesses it works for (it reads the shared line like any staff), then Agents > Set up to choose the account, and Make key. Copy `agent.env.example` to `agent.env` and paste the keys.
 4. `node --env-file=agent.env agents/agent.mjs --academy` (run again until every quiz passes), then switch each agent on in the hub.
@@ -27,4 +27,5 @@ The built knowledge is written to `agents/knowledge/` and is ignored by git: bra
 
 ## Limits
 - The agents read what the hub holds (the line, notes, matches). There is no Admin connector for the Almash businesses, so they cannot look inside a business's own records.
-- Live run on the PC is untested until the PC, the subscription sign-in and the keys exist.
+- Spend guard: `spend.json` counts what each run cost (the SDK's estimate; a run cut off by the time limit counts its full cap). From 90% of the credit (`ALMASH_PAUSE_PERCENT`) the runner starts nothing new and hands each waiting item back to a person with the reason and the restart date. The Console usage page is the bill; keep its spend limit as the hard stop. The model is `ALMASH_AGENT_MODEL` (default `claude-haiku-5-5`).
+- Live run on the PC is untested until the PC, the API key and the keys exist.
