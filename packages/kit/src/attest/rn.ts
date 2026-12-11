@@ -2,7 +2,11 @@
 // expo-secure-store, all optional peers. Returns the `Proof` for one form body; send it as JSON in the `x-attest` header.
 import type { Proof } from './index.ts';
 
-const mod = <T,>(name: string): T => { try { return require(name) as T; } catch { throw new Error(`attest: ${name} is not installed`); } };
+// Literal require calls, so Metro can see them (it refuses a require on a variable); each is optional and fails in plain words.
+const load = <T,>(name: string, get: () => T): T => { try { return get(); } catch { throw new Error(`attest: ${name} is not installed`); } };
+const integrity = () => load<Integrity>('@expo/app-integrity', () => require('@expo/app-integrity') as Integrity);
+const crypto = () => load<typeof import('expo-crypto')>('expo-crypto', () => require('expo-crypto') as typeof import('expo-crypto'));
+const secure = () => load<typeof import('expo-secure-store')>('expo-secure-store', () => require('expo-secure-store') as typeof import('expo-secure-store'));
 type Integrity = {
   isSupported: boolean;
   generateKeyAsync(): Promise<string>;
@@ -26,16 +30,16 @@ export type AttestClientConfig = {
 
 const b64u = (b64: string) => b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 async function sha256b64u(s: string): Promise<string> {
-  const C = mod<typeof import('expo-crypto')>('expo-crypto');
+  const C = crypto();
   return b64u(await C.digestStringAsync(C.CryptoDigestAlgorithm.SHA256, s, { encoding: C.CryptoEncoding.BASE64 }));
 }
 
 let providerReady = false;
 /** Prove this is the real app on a real device for one body (the exact string the form sends). Throws when it cannot. */
 export async function attestBody(c: AttestClientConfig, body: string): Promise<Proof> {
-  const I = mod<Integrity>('@expo/app-integrity');
+  const I = integrity();
   if (!I.isSupported) throw new Error('attest: this device cannot attest');
-  const S = mod<typeof import('expo-secure-store')>('expo-secure-store');
+  const S = secure();
   const challenge = await c.challenge('form');
   const clientData = `${challenge}.${await sha256b64u(body)}`;
   if (c.platform === 'android') {

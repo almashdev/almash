@@ -72,7 +72,7 @@ export function verifyAttestation(o: { attestation: string; challenge: string; k
   const env = a.aaguid?.equals(AAGUID.production) ? 'production' : a.aaguid?.equals(AAGUID.development) ? 'development' : null;
   if (!env || (env === 'development' && !o.allowDevelopment)) fail('environment');
   if (!a.credentialId || !a.credentialId.equals(keyHash)) fail('credential');
-  return { publicKeyPem: leaf.publicKey.export({ type: 'spki', format: 'pem' }) as string, counter: 0, environment: env };
+  return { publicKeyPem: leaf.publicKey.export({ type: 'spki', format: 'pem' }) as string, counter: 0, environment: env as 'production' | 'development' };
 }
 
 /** Verify an assertion for `clientData` (the exact string the app passed to generateAssertionAsync). Returns the new counter. */
