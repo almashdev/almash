@@ -1,7 +1,7 @@
 // Pull-down actions on a list (spec: pull-down-actions). One shared component; each list passes its actions.
 // Short pull with a search field: search shows. Past the first threshold: refresh. Pull further and hold: the tray opens
 // and the action under the thumb runs on release. Never when scrolled away from the top or inside a modal.
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { Animated, FlatList, PanResponder, Text, View, type FlatListProps, type LayoutChangeEvent } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { defaultPull, onRelease, pullPhase, resist, trayIndex, type PullAction, type PullPhase } from '../pull-actions';
@@ -14,9 +14,11 @@ type Props<T> = Omit<FlatListProps<T>, 'refreshControl' | 'onScroll'> & {
   hasSearch?: boolean;
   onSearch?: () => void;
   header?: ReactNode;
+  /** The list's own ref, for scrolling to a block. */
+  listRef?: Ref<FlatList<T>>;
 };
 
-export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearch = false, onSearch, header, ...list }: Props<T>) {
+export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearch = false, onSearch, header, listRef, ...list }: Props<T>) {
   const { c, reduce } = useTheme();
   const top = useRef(true);
   const heldSince = useRef<number | null>(null);
@@ -67,7 +69,7 @@ export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearc
         <Text style={{ position: 'absolute', top: space.s, alignSelf: 'center', color: c.text2, fontSize: type.small }}>Release to refresh</Text>
       ) : null}
       <Animated.View style={{ flex: 1, transform: [{ translateY: y }] }}>
-        <FlatList<T> {...list} ListHeaderComponent={header ? <>{header}</> : list.ListHeaderComponent} onScroll={(e) => { top.current = e.nativeEvent.contentOffset.y <= 0; }} scrollEventThrottle={16} />
+        <FlatList<T> ref={listRef} {...list} ListHeaderComponent={header ? <>{header}</> : list.ListHeaderComponent} onScroll={(e) => { top.current = e.nativeEvent.contentOffset.y <= 0; }} scrollEventThrottle={16} />
       </Animated.View>
     </View>
   );

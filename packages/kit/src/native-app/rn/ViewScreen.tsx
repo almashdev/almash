@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { View, type FlatList } from 'react-native';
 import { PullActionsList } from './PullActions';
 import type { Act, ActResult, ViewDoc } from '../view';
 import { Blocks, confirmAct, type CustomBlocks, type Run } from './Blocks';
@@ -9,9 +9,10 @@ import { query } from '../api-core';
 import type { Answer, createClient } from '../api-core';
 import { hasFile } from '../files-logic';
 import { saveAndShare } from './files';
+import { anchorIndex, localAnchor, splitHash } from '../anchors';
 
 type Views = ReturnType<typeof createClient>;
-const split = (to: string) => { const i = to.indexOf('?'); return i < 0 ? { path: to, query: '' } : { path: to.slice(0, i), query: to.slice(i + 1) }; };
+const split = (to: string) => { const { path: bare } = splitHash(to); const i = bare.indexOf('?'); return i < 0 ? { path: bare, query: '' } : { path: bare.slice(0, i), query: bare.slice(i + 1) }; };
 
 // The one screen every website page and portal screen renders through (REQ-094): it asks /api/m/v1/v/<path>, draws the
 // answer with the app's own components, refreshes by pulling down, searches on a short pull, opens the actions tray on a
@@ -19,7 +20,7 @@ const split = (to: string) => { const i = to.indexOf('?'); return i < 0 ? { path
 /** `views` is the brand's api client (createClient), `go` opens an in-app route or an outside link. `upload` (createUpload in
  *  ./files) sends a form with a picked file as multipart; `startHandoff` (createHandoff in ./handoff) opens a hand-off through
  *  the phone's browser. A brand without files or hand-offs leaves them out; a file answer is saved and shared either way. */
-export function ViewScreen({ path, extra, views, go, upload, startHandoff, custom }: {
+export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff, custom }: {
   /** Brand parts for `custom` blocks, by key. */
   custom?: CustomBlocks;
   path: string; extra?: Record<string, string>; views: Views; go: (to: string) => void;
@@ -35,9 +36,22 @@ export function ViewScreen({ path, extra, views, go, upload, startHandoff, custo
   const [term, setTerm] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const qs = useRef(new URLSearchParams(q0));
+  const list = useRef<FlatList<unknown>>(null);
+  const offset = doc?.title ? 1 : 0;
+  const scrollTo = useCallback((id: string) => {
+    const i = doc ? anchorIndex(doc.blocks, id, offset) : -1;
+    if (i >= 0) list.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
+  }, [doc, offset]);
+  // a link to "#id" or "<this path>#id" scrolls here; anything else opens as before
+  const go = useCallback((to: string) => { const a = localAnchor(to, p); if (a) scrollTo(a); else goOut(to); }, [p, scrollTo, goOut]);
+  const want = splitHash(path).hash;
+  const done = useRef('');
+  useEffect(() => { if (doc && want && done.current !== `${p}#${want}`) { done.current = `${p}#${want}`; setTimeout(() => scrollTo(want), 150); } }, [doc, want, p, scrollTo]);
   const load = useCallback(async () => {
     const r = await views.get<ViewDoc>(`/v${p}${query({ ...Object.fromEntries(qs.current), ...extra })}`);
-    if (r.ok) { setDoc(r.data); setErr(null); } else setErr({ text: r.error, offline: r.code === 'offline' });
+    if (r.ok) { setDoc(r.data); setErr(null); }
+    else if (r.doc && typeof r.doc === 'object' && Array.isArray((r.doc as ViewDoc).blocks)) { setDoc(r.doc as ViewDoc); setErr(null); } // the server's own error page (a 404)
+    else setErr({ text: r.error, offline: r.code === 'offline' });
   }, [p, extra, views]);
   useEffect(() => { Promise.resolve().then(load); }, [load]);
   useEffect(() => { if (!doc?.live) return; const t = setInterval(load, doc.live * 1000); return () => clearInterval(t); }, [doc?.live, load]);
@@ -69,6 +83,8 @@ export function ViewScreen({ path, extra, views, go, upload, startHandoff, custo
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <PullActionsList
+        listRef={list as never}
+        onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
         data={[...(doc.title ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks]}
         keyExtractor={(_, i) => String(i)}
         renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} /></View>}

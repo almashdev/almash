@@ -16,7 +16,9 @@ export type Field =
 /** A write the app may send: POST /v/<route>?act=<act>. `confirm` asks first. `params` is merged into the form values. */
 export type Act = { act: string; label: string; confirm?: string; kind?: 'primary' | 'quiet' | 'danger'; params?: Record<string, string | number | boolean | null> };
 
-export type Block =
+/** Any block may carry an `id`: a `to` of "#id" (or "/this/path#id") scrolls to it in the same screen. */
+export type Block = BlockShape & { id?: string };
+type BlockShape =
   /** `eyebrow` is the small line above a heading. */
   | { t: 'h1' | 'h2' | 'h3' | 'p' | 'quiet'; text: string; eyebrow?: string }
   | { t: 'note'; tone: Tone; text: string }
@@ -30,7 +32,7 @@ export type Block =
   /** `icon` is a short glyph or emoji, `number` a large step number or figure above the card's blocks. */
   | { t: 'card'; blocks: Block[]; to?: To; icon?: string; number?: string }
   | { t: 'chips'; items: { label: string; to: To; on?: boolean }[] }
-  | { t: 'steps'; items: { title: string; text: string }[] }
+  | { t: 'steps'; items: { title: string; text?: string }[] }
   | { t: 'stats'; items: { label: string; value: string; unit?: string; tone?: Tone }[] }
   | { t: 'faq'; items: { q: string; a: string }[] }
   | { t: 'code'; text: string; copy?: boolean }
@@ -39,8 +41,8 @@ export type Block =
   | { t: 'bars'; items: { label: string; value: number; text?: string; tone?: Tone }[]; max?: number }
   | { t: 'divider' }
   /** A paragraph with inline bold and links. A part with `to` is a link (in-app route or https). */
-  | { t: 'rich'; parts: { text: string; bold?: boolean; to?: To }[] }
-  | { t: 'section'; title: string; lead?: string; eyebrow?: string }
+  | { t: 'rich'; parts: { text: string; bold?: boolean; to?: To }[]; quiet?: boolean }
+  | { t: 'section'; title: string; lead?: string; eyebrow?: string; /** a short underline in the brand colour under the title */ accent?: boolean }
   | { t: 'panel'; title?: string; tone?: Tone; blocks: Block[] }
   | { t: 'bullets'; items: string[]; style?: 'bullets' | 'checks' }
   /** A screen part only the brand app can draw (a calculator, a request form). The brand registers `key` in the `custom` map. */
@@ -52,11 +54,13 @@ export type Block =
   /** Marketing blocks (first built in the AdRunners app): the page opener, a feature strip, a scrolling ticker, a map of
    *  places, a dated timeline and the site footer. `to` follows the same rules as Item.to. */
   | { t: 'hero'; eyebrow?: string; title: string; lead?: string; image?: string; alt?: string; ctas?: { label: string; to: To; kind?: 'primary' | 'quiet' }[] }
-  | { t: 'showcase'; badge?: string; title: { before: string; accent: string; after: string }; lead: string; ctas: { label: string; to: To; kind?: 'primary' | 'quiet' }[]; stats: { value: string; label: string }[] }
-  | { t: 'marquee'; items: string[] }
+  /** `dark` draws it as a dark card with a pulsing dot and stats that fade up one after another; `logo` is an animated wordmark above the title. */
+  | { t: 'showcase'; dark?: boolean; logo?: string; badge?: string; title: { before: string; accent: string; after: string }; lead: string; ctas: { label: string; to: To; kind?: 'primary' | 'quiet' }[]; stats: { value: string; label: string }[] }
+  | { t: 'marquee'; items: string[]; speed?: 'slow' | 'normal' | 'fast'; tone?: 'quiet' | 'accent' }
   | { t: 'places'; title?: string; center: { lat: number; lng: number }; zoomKm: number; markers: { lat: number; lng: number; title: string; detail?: string; to?: To; main?: boolean }[]; credit?: string }
   | { t: 'timeline'; items: { when: string; title: string; sub?: string; to?: To }[] }
-  | { t: 'footer'; links: { label: string; to: To }[]; phone?: string; copy: string };
+  /** `rows` are extra link rows under `links` (one row each). */
+  | { t: 'footer'; links: { label: string; to: To }[]; rows?: { label: string; to: To }[][]; phone?: string; copy: string };
 export type MapDot = { code: string; name: string; x: number; y: number; r: number; live: number; day: number; hot: number };
 
 export type PullAct = { id: string; label: string; to?: To; act?: Act };

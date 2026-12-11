@@ -8,3 +8,5 @@ export function mapRegion(center: { lat: number; lng: number }, zoomKm: number) 
   const longitudeDelta = km / (111 * Math.max(0.2, Math.cos((center.lat * Math.PI) / 180)));
   return { latitude: center.lat, longitude: center.lng, latitudeDelta, longitudeDelta };
 }
+
+export const MARQUEE_SPEED = { slow: 1.6, normal: 1, fast: 0.6 } as const; // multiplies MARQUEE_MS
