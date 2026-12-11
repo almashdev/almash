@@ -63,6 +63,16 @@ async function claude(opts) {
   return r;
 }
 
+/** Tell the hub (REQ-099): it raises one alert for each level and credit period. A failed call is logged and tried again next time. */
+const told = new Set();
+async function alertSpend(role, level) {
+  const st = LEDGER.status();
+  const key = `${level}:${st.period}`;
+  if (told.has(key)) return;
+  try { await hub(role, 'spend', { level, spent: st.spent, credit: st.credit, period: st.period }); told.add(key); log(role, `told the Admin: ${level}, $${st.spent.toFixed(2)} of $${st.credit}`); }
+  catch (e) { log(role, 'spend alert failed:', e.message); }
+}
+
 /** Credits near the limit: nothing new is started. Waiting items go to people as hand-backs (the hub shows them). */
 async function pausedFor(role, why) {
   for (let i = 0; i < 50; i++) {
@@ -111,7 +121,9 @@ async function register(role) {
 
 async function work(role, k) {
   const st = LEDGER.status();
+  if (st.warn) await alertSpend(role, 'warn');
   if (st.paused) {
+    await alertSpend(role, 'pause');
     await pausedFor(role, `Agents are paused: $${st.spent.toFixed(2)} of the $${st.credit} monthly API credit is used. A person must handle this. They restart on ${st.resumes.toISOString().slice(0, 10)}, or when the Admin raises ALMASH_CREDIT_USD.`);
     return false;
   }
