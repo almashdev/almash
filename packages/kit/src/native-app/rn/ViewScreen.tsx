@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { PullActionsList } from './PullActions';
 import type { Act, ActResult, ViewDoc } from '../view';
-import { Blocks, confirmAct, type Run } from './Blocks';
+import { Blocks, confirmAct, type CustomBlocks, type Run } from './Blocks';
 import { Button, Field, Note, Sheet, Skeleton } from './ui';
 import { space, useTheme } from './theme';
 import { query } from '../api-core';
@@ -19,7 +19,9 @@ const split = (to: string) => { const i = to.indexOf('?'); return i < 0 ? { path
 /** `views` is the brand's api client (createClient), `go` opens an in-app route or an outside link. `upload` (createUpload in
  *  ./files) sends a form with a picked file as multipart; `startHandoff` (createHandoff in ./handoff) opens a hand-off through
  *  the phone's browser. A brand without files or hand-offs leaves them out; a file answer is saved and shared either way. */
-export function ViewScreen({ path, extra, views, go, upload, startHandoff }: {
+export function ViewScreen({ path, extra, views, go, upload, startHandoff, custom }: {
+  /** Brand parts for `custom` blocks, by key. */
+  custom?: CustomBlocks;
   path: string; extra?: Record<string, string>; views: Views; go: (to: string) => void;
   upload?: (pathAndQuery: string, values: Record<string, unknown>) => Promise<Answer<ActResult>>;
   startHandoff?: (h: NonNullable<ActResult['handoff']>) => Promise<{ ok: boolean; message?: string }>;
@@ -69,7 +71,7 @@ export function ViewScreen({ path, extra, views, go, upload, startHandoff }: {
       <PullActionsList
         data={[...(doc.title ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks]}
         keyExtractor={(_, i) => String(i)}
-        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Blocks blocks={[item]} go={go} run={run} busy={busy} /></View>}
+        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} /></View>}
         actions={(doc.pull ?? []).map((a) => ({ id: a.id, label: a.label }))}
         onAction={onAction}
         onRefresh={load}

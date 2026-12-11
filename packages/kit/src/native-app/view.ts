@@ -17,7 +17,8 @@ export type Field =
 export type Act = { act: string; label: string; confirm?: string; kind?: 'primary' | 'quiet' | 'danger'; params?: Record<string, string | number | boolean | null> };
 
 export type Block =
-  | { t: 'h1' | 'h2' | 'h3' | 'p' | 'quiet'; text: string }
+  /** `eyebrow` is the small line above a heading. */
+  | { t: 'h1' | 'h2' | 'h3' | 'p' | 'quiet'; text: string; eyebrow?: string }
   | { t: 'note'; tone: Tone; text: string }
   | { t: 'badges'; items: { text: string; tone?: Tone }[] }
   | { t: 'kv'; rows: [string, string][] }
@@ -26,12 +27,24 @@ export type Block =
   | { t: 'image'; src: string; alt: string; ratio?: number; fit?: 'contain' }
   | { t: 'button'; label: string; to?: To; act?: Act; kind?: 'primary' | 'quiet' }
   | { t: 'form'; id: string; fields: Field[]; submit: Act }
-  | { t: 'card'; blocks: Block[]; to?: To }
+  /** `icon` is a short glyph or emoji, `number` a large step number or figure above the card's blocks. */
+  | { t: 'card'; blocks: Block[]; to?: To; icon?: string; number?: string }
   | { t: 'chips'; items: { label: string; to: To; on?: boolean }[] }
   | { t: 'steps'; items: { title: string; text: string }[] }
-  | { t: 'stats'; items: { label: string; value: string; tone?: Tone }[] }
+  | { t: 'stats'; items: { label: string; value: string; unit?: string; tone?: Tone }[] }
   | { t: 'faq'; items: { q: string; a: string }[] }
   | { t: 'code'; text: string; copy?: boolean }
+  /** Content blocks (first built for the AdRunners app). */
+  | { t: 'table'; head: string[]; rows: string[][]; /** a column index to right-align (numbers) */ right?: number[] }
+  | { t: 'bars'; items: { label: string; value: number; text?: string; tone?: Tone }[]; max?: number }
+  | { t: 'divider' }
+  /** A paragraph with inline bold and links. A part with `to` is a link (in-app route or https). */
+  | { t: 'rich'; parts: { text: string; bold?: boolean; to?: To }[] }
+  | { t: 'section'; title: string; lead?: string; eyebrow?: string }
+  | { t: 'panel'; title?: string; tone?: Tone; blocks: Block[] }
+  | { t: 'bullets'; items: string[]; style?: 'bullets' | 'checks' }
+  /** A screen part only the brand app can draw (a calculator, a request form). The brand registers `key` in the `custom` map. */
+  | { t: 'custom'; key: string; props?: Record<string, unknown> }
   /** A QR code drawn from its rows of modules ('1' dark), made on the server (the pay page's wallet address). */
   | { t: 'qr'; rows: string[]; alt: string }
   /** A world map of visitors (rn/VisitorMap.tsx): one dot a country on a w by h latitude and longitude grid. Tap a dot for its numbers. */
