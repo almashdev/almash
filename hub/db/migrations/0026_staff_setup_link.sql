@@ -1,4 +1,4 @@
--- 0025: a one-time set-password link, emailed to the person (owner first sign-in, lost password).
+-- 0026: a one-time set-password link, emailed to the person (owner first sign-in, lost password).
 -- The raw token only exists in the email and the URL; the database keeps its SHA-256. The link sets the password only:
 -- the authenticator is still enrolled at the first sign-in (QR on screen), so no secret passes through anyone else.
 create table hub.staff_setup_link (

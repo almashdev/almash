@@ -1,5 +1,5 @@
--- 25: the one-time set-password link (migration 0025).
-select test.suite('25 setup link');
+-- 26: the one-time set-password link (migration 0026).
+select test.suite('26 setup link');
 select test.mk_staff('link_lee');
 select test.mk_session(test.id('staff:link_lee')) as sid \gset
 select app._setup_link_issue('link_lee@example.test', repeat('a', 64), 'https://hub.example.test/sign-in/set-password?t=x', 24) as issued \gset

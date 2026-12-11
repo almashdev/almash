@@ -5,7 +5,7 @@ import { call } from '@/lib/db/repo';
 import { hashPassword, passwordOk } from '@/lib/auth/password';
 import { ipHash } from '@/lib/server/session';
 
-// The page behind the emailed one-time link (migration 0025). The token is hashed here; the database never sees it.
+// The page behind the emailed one-time link (migration 0026). The token is hashed here; the database never sees it.
 export type SetPasswordState = { error?: string } | null;
 const BAD = 'This link has expired or was already used. Ask the owner for a new one.';
 

@@ -1,5 +1,5 @@
 // Owner access for the hub, with no secret passing through anyone: makes the owner account when no staff exists yet,
-// then emails the owner a one-time set-password link (hub migration 0025). The password and the link are never printed.
+// then emails the owner a one-time set-password link (hub migration 0026). The password and the link are never printed.
 //   DATABASE_URL=... node owner-link.mjs <email> "<name>" <hub base url>
 import { createHash, randomBytes, scrypt } from 'node:crypto';
 import postgres from 'postgres';

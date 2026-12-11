@@ -86,3 +86,9 @@ update hub.agent_role set max_per_hour = 1 where role = 'line';
 select test.eq('over the cap nothing is handed out', app.agent_op(current_setting('t.key'), 'next', '{}') ->> 'why', 'hourly cap reached');
 select test.ok('an off agent refuses next', (select app.agent_op('hag_' || encode(gen_random_bytes(32), 'hex'), 'next', '{}') ->> 'status') = '401');
 select test.eq('no table in hub is open to anon or hub_app directly', (select count(*) from information_schema.role_table_grants where table_schema = 'hub' and table_name like 'agent_%' and grantee in ('hub_app', 'PUBLIC')), 0::bigint);
+
+-- 0025 (REQ-099): the spend alert raises one hub alert for each level and credit period, even for a switched-off agent
+select app.agent_op(current_setting('t.key'), 'spend', '{"level":"pause","spent":181.5,"credit":200,"period":"2026-12-01"}');
+select app.agent_op(current_setting('t.key'), 'spend', '{"level":"pause","spent":182,"credit":200,"period":"2026-12-01"}');
+select test.eq('the pause alert is raised once for the period', (select count(*)::integer from hub.alert where ext_id = 'hub:agent-spend:pause:2026-12-01' and severity = 'urgent'), 1);
+select test.eq('a bad level is refused', app.agent_op(current_setting('t.key'), 'spend', '{"level":"x"}') ->> 'status', '400');

@@ -13,7 +13,8 @@ if grep -q '^health:' <<<"$inside"; then
   grep '^FAULT ' <<<"$inside" | sed 's/^FAULT /server: /' >> "$out" || true
   echo "::notice title=inside::$(grep '^health:' <<<"$inside")"
 else
-  echo "server: SSH or almash health did not answer (exit $rc): $(tail -n 2 <<<"$inside" | tr '\n' ' ' | cut -c1-200)" >> "$out"
+  probe=$(timeout 30 bash -c ". '$SERVER_DIR/lib.sh'; srv 'echo ssh-ok; id -un; sudo -n almash health --quiet --no-alert 2>&1 | tail -n 3'" 2>&1 | tail -n 5 | tr '\n' ' ' | cut -c1-300) || true
+  echo "server: SSH or almash health did not answer (exit $rc): $(tail -n 2 <<<"$inside" | tr '\n' ' ' | cut -c1-200) probe: $probe" >> "$out"
 fi
 for s in $(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/live" 2>/dev/null || true); do
   if [ "$s" = hub ]; then h="hub.$(reg_field hub 8)"; else h=$(reg_field "$s" 8); fi
