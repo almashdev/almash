@@ -127,11 +127,17 @@ verify_live() {
 }
 
 prune_images() {
-  local s="$1" keep_tags
+  local s="$1" keep_tags pinned t f
+  # Never prune the running image or the one recorded as previous: rollback needs both, whatever else was uploaded since.
+  pinned=$(cat "$STATE/web-$s.tag" "$STATE/web-$s.previous" 2>/dev/null || true)
   # the newest three archives (and bundles); the image tags they hold stay loaded
   find "$A/images/$s" -maxdepth 1 -name "$s-*.tar.zst" -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- |
-    while read -r f; do rm -rf "$f" "${f%.tar.zst}.bundle"; done
-  keep_tags=$(find "$A/images/$s" -maxdepth 1 -name "$s-*.tar.zst" -printf '%f\n' | sed -e "s/^$s-//" -e 's/\.tar\.zst$//')
+    while read -r f; do
+      t=${f##*/"$s"-}; t=${t%.tar.zst}
+      grep -qxF "$t" <<<"$pinned" && continue
+      rm -rf "$f" "${f%.tar.zst}.bundle"
+    done
+  keep_tags=$( { find "$A/images/$s" -maxdepth 1 -name "$s-*.tar.zst" -printf '%f\n' | sed -e "s/^$s-//" -e 's/\.tar\.zst$//'; echo "$pinned"; } )
   docker images "$(web_image "$s")" --format '{{.Tag}}' | while read -r t; do
     grep -qxF "$t" <<<"$keep_tags" || docker rmi "$(web_image "$s"):$t" > /dev/null 2>&1 || true
   done
