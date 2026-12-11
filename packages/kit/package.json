@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.27.1",
+  "version": "0.27.2",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -580,7 +580,7 @@
     "expo-sharing": ">=14",
     "expo-secure-store": ">=15",
     "react-native-svg": ">=15",
-    "@expo/app-integrity": ">=58",
+    "@expo/app-integrity": ">=0.1.0",
     "expo-crypto": ">=15"
   },
   "peerDependenciesMeta": {
