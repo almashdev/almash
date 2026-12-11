@@ -59,7 +59,7 @@ jobs:
           cd ios
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=15.0 | tail -5
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=15.0 > build.log 2>&1 || { grep -E "error:|\*\* BUILD" build.log | sort -u | head -40; exit 1; }
           APP=$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -1)
           test -d "$APP" || { echo "no .app built"; exit 1; }
           echo "APP=$APP" >> "$GITHUB_ENV"
