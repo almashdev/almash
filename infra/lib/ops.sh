@@ -266,7 +266,7 @@ cmd_health() {
   # certificates: over 14 days left on every host Caddy serves
   local host end left
   for host in $(caddy_hosts); do
-    end=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+    end=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2) || end=""
     if [ -z "$end" ]; then fault "cert-$host" "no certificate served for $host"; continue; fi
     left=$(( ( $(date -d "$end" +%s) - $(date +%s) ) / 86400 ))
     if [ "$left" -gt 14 ]; then okay "certificate $host ${left}d"; else fault "cert-$host" "certificate of $host ends in ${left} days"; fi
