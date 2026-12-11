@@ -8,7 +8,7 @@
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 out="${1:?problems file}"; : > "$out"
-inside=$(timeout 90 bash -c ". '$SERVER_DIR/lib.sh'; srv 'sudo almash health --quiet --no-alert'" 2>&1) && rc=0 || rc=$?
+inside=$(timeout 90 bash -c ". '$SERVER_DIR/lib.sh'; srv 'sudo almash health --no-alert'" 2>&1) && rc=0 || rc=$?
 if grep -q '^health:' <<<"$inside"; then
   grep '^FAULT ' <<<"$inside" | sed 's/^FAULT /server: /' >> "$out" || true
   echo "::notice title=inside::$(grep '^health:' <<<"$inside")"
