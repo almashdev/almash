@@ -995,3 +995,12 @@ How to use this file:
 - Owner: "Yes, do it now (Abbas's tablet rule, Dec 11)": the brand apps support iPad and fold widths and need iPad screenshots.
 - Rule: build once; a brand adds only a caller workflow with scheme and screen list. Simulator build, no secrets, placeholder Firebase file on the runner.
 - Done when: CleanGuys runs it green and the PNGs are the `shots` artifact; other brands add a caller.
+
+### REQ-101 Every removed page redirects once to its closest live page (CarmaCars REQ-858)
+- Status: in progress
+- Proof: packages/kit/src/seo/removed-pages.ts (nearestLive, removedAnswer, removedResponse, checkRedirects), README row in packages/kit/src/seo/README.md; each brand's own REQ names its cut route families and test
+- Test: packages/kit/src/seo/removed-pages.test.ts
+- Asked: Dec 11 2026 (owner, via the coordinator, CarmaCars REQ-858: "Make sure that's done every single time from now on")
+- Owner: "Make sure that's done every single time from now on"
+- Rule: every removed, merged or cut page on any brand answers ONE permanent redirect to its closest live page (parent country, state or province, or the page it was merged into); 410 only when nothing relevant exists; redirected URLs are never in a sitemap; no chains (a target is never itself removed). Next.js server components send 308 (`permanentRedirect`), route handlers and the proxy send 301; both are permanent. Every future cut ships with its redirects in the same change.
+- Done when: the kit is tagged and each of the eight brands redirects every cut route family with a test, is merged, and is deployed.
