@@ -2,7 +2,8 @@
 // Server contract: each site's /api/m/v1 (answers { ok: true, data } or { ok: false, error, code }).
 
 export type ApiCode = 'auth' | 'not_found' | 'refused' | 'rate' | 'bad_request' | 'update_app' | 'offline';
-export type ApiError = { ok: false; error: string; code: ApiCode };
+/** `doc` is an optional view document the server sends with an error (a 404 page): the screen draws it instead of the plain error. */
+export type ApiError = { ok: false; error: string; code: ApiCode; doc?: unknown };
 export type Answer<T> = { ok: true; data: T } | ApiError;
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; json: () => Promise<unknown> }>;
 
