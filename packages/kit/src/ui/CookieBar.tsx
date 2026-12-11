@@ -69,7 +69,7 @@ export function CookieBar(p: CookieBarProps) {
   // in a notice region OK only closes the bar: consent was recorded when it showed
   const ok = () => { if (notice.current) { setShown(false); } else choose('all'); };
 
-  if (chip && !shown) return <button type="button" className="ckbar-chip" aria-label="Cookie choices" onClick={() => { setChip(false); setShown(true); }} data-testid="cookie-chip">Cookies</button>;
+  if (chip && !shown) return <button type="button" className="ckbar-chip" aria-label="Cookie choices" onClick={() => { setChip(false); setShown(true); }} data-testid="cookie-chip">Cookie choices</button>;
   if (!shown) return null;
   return (
     <section className="ckbar" role="region" aria-label="Cookie notice" data-testid="cookie-bar">
