@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { worldParentOf, ancestorPaths, checkRedirects, nearestLive, removedAnswer, removedResponse, swapSegment } from './removed-pages.ts';
+import { retiredPlaces, worldParentOf, ancestorPaths, checkRedirects, nearestLive, removedAnswer, removedResponse, swapSegment } from './removed-pages.ts';
 
 const parent: Record<string, string> = { 'ca-on-hood': 'ca-on-toronto', 'ca-on-toronto': 'ca-on', 'ca-on': 'ca', 'fr-paris': 'fr' };
 const parentOf = (s: string) => parent[s] ?? null;
@@ -54,4 +54,14 @@ test('removed pages: world parents run neighbourhood, region, country', () => {
   assert.equal(p('canada-ontario'), 'canada');
   assert.equal(p('canada'), null);
   assert.equal(p('nowhere'), null);
+});
+
+test('removed pages: a retired place goes to its nearest served place, a served or unknown one stays', () => {
+  const row = (slug: string, feature: 'country' | 'region' | 'city' | 'neighbourhood', cc: string, admin1: string) => ({ slug, country: cc, admin1, feature, name: slug, lat: null, lng: null, population: null, geonameId: 1 });
+  const rows = [row('canada', 'country', 'CA', ''), row('canada-ontario', 'region', 'CA', '08'), row('canada-ontario-toronto', 'city', 'CA', '08'), row('france', 'country', 'FR', ''), row('france-paris', 'city', 'FR', '')];
+  const served = (p: { feature: string; country: string }) => p.feature === 'region' || p.feature === 'country' || (p.country === 'CA' && p.feature === 'city');
+  const to = retiredPlaces(rows, served);
+  assert.equal(to('france-paris'), 'france');
+  assert.equal(to('canada-ontario-toronto'), null);
+  assert.equal(to('nowhere'), null);
 });

@@ -39,6 +39,19 @@ export function worldParentOf(rows: Iterable<WorldPlace>): (slug: string) => str
   };
 }
 
+/** The place a retired place slug goes to, for a brand whose served set is a rule over the shared place rows (`isServed`). Null when the slug is served or unknown (an unknown slug stays a 404). Build once, call per request on the not-found path. */
+export function retiredPlaces(rows: WorldPlace[], isServed: (p: WorldPlace) => boolean): (slug: string) => string | null {
+  const bySlug = new Map(rows.map((r) => [r.slug, r]));
+  const country = new Map(rows.filter((r) => r.feature === 'country').map((r) => [r.country, r.slug]));
+  const parentOf = worldParentOf(rows);
+  const live = (s: string) => { const r = bySlug.get(s); return !!r && isServed(r); };
+  return (slug) => {
+    const r = bySlug.get(slug);
+    if (!r || isServed(r)) return null;
+    return nearestLive(slug, parentOf, live, () => country.get(r.country));
+  };
+}
+
 /** '/rent/camera/old-place' -> ['/rent/camera', '/rent', '/']: the closest-first fallbacks for a removed page with no better target. */
 export function ancestorPaths(path: string): string[] {
   const parts = path.split('/').filter(Boolean);
