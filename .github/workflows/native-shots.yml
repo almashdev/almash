@@ -79,6 +79,14 @@ jobs:
             xcrun simctl openurl "$UDID" "$SCHEME://$P"; sleep "$SETTLE"
             xcrun simctl io "$UDID" screenshot "shots/$NAME-portrait.png"
           done
-          ls -l shots
+          # Landscape: rotate the Simulator window (Cmd+Right) and take each screen again. Best effort: simctl has no rotate
+          # command, so on a runner without a desktop session the rotation does not happen; the sizes in the log tell which.
+          osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to key code 124 using command down' || echo "rotation not possible here"
+          sleep 3
+          echo "$SCREENS" | node -e 'for(const s of JSON.parse(require("fs").readFileSync(0)))console.log(s.name+" "+s.path)' | while read -r NAME P; do
+            xcrun simctl openurl "$UDID" "$SCHEME://$P"; sleep "$SETTLE"
+            xcrun simctl io "$UDID" screenshot "shots/$NAME-landscape.png"
+          done
+          for f in shots/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | tail -2 | awk '{print $2}' | tr '\n' 'x')"; done
       - uses: actions/upload-artifact@v4
         with: { name: shots, path: '${{ inputs.app_dir }}/shots/*.png', if-no-files-found: error }
