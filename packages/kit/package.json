@@ -490,6 +490,26 @@
       "types": "./src/native-app/view-registry.ts",
       "default": "./dist/native-app/view-registry.js"
     },
+    "./native-app/files-logic": {
+      "types": "./src/native-app/files-logic.ts",
+      "default": "./dist/native-app/files-logic.js"
+    },
+    "./native-app/handoff-logic": {
+      "types": "./src/native-app/handoff-logic.ts",
+      "default": "./dist/native-app/handoff-logic.js"
+    },
+    "./native-app/files": {
+      "types": "./src/native-app/rn/files.ts",
+      "default": "./dist/native-app/rn/files.js"
+    },
+    "./native-app/handoff": {
+      "types": "./src/native-app/rn/handoff.ts",
+      "default": "./dist/native-app/rn/handoff.js"
+    },
+    "./native-app/VisitorMap": {
+      "types": "./src/native-app/rn/VisitorMap.tsx",
+      "default": "./dist/native-app/rn/VisitorMap.js"
+    },
     "./native-app/Blocks": {
       "types": "./src/native-app/rn/Blocks.tsx",
       "default": "./dist/native-app/rn/Blocks.js"
@@ -526,7 +546,12 @@
     "react-dom": ">=19",
     "postgres": ">=3.4",
     "pdf-lib": ">=1.17",
-    "livekit-client": ">=2.5"
+    "livekit-client": ">=2.5",
+    "expo-document-picker": ">=14",
+    "expo-file-system": ">=19",
+    "expo-sharing": ">=14",
+    "expo-secure-store": ">=15",
+    "react-native-svg": ">=15"
   },
   "peerDependenciesMeta": {
     "postgres": {
@@ -536,6 +561,21 @@
       "optional": true
     },
     "livekit-client": {
+      "optional": true
+    },
+    "expo-document-picker": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-sharing": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    },
+    "react-native-svg": {
       "optional": true
     },
     "next": {
