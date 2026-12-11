@@ -13,9 +13,9 @@ export default async function SecondFactor({ searchParams }: { searchParams: Pro
   if (s.aal === 'aal2' && !stepUp) redirect(next);
   return (
     <main className="h-auth stack">
-      <h1>{s.enrolled ? (stepUp ? 'Confirm it is you' : 'Second factor') : 'Set up your authenticator'}</h1>
+      <h1>{s.enrolled || s.is_demo ? (stepUp ? 'Confirm it is you' : 'Second factor') : 'Set up your authenticator'}</h1>
       <p className="muted">{s.email}</p>
-      {s.enrolled ? <CodeForm next={next} stepUp={stepUp} /> : <EnrolForm next={next} />}
+      {s.enrolled || s.is_demo ? <CodeForm next={next} stepUp={stepUp} /> : <EnrolForm next={next} />}
     </main>
   );
 }

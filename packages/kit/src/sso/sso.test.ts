@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeHub } from './fake-hub.ts';
 import { HubKeys, MemoryJtiStore, verifyAssertion } from './verify.ts';
-import { applyCheck, moneyAllowed, newSession, open, seal, standing, HUB_GRACE_S } from './session.ts';
+import { DEMO_ROLE, applyCheck, moneyAllowed, newSession, open, seal, standing, HUB_GRACE_S } from './session.ts';
 import { beginSignIn, readFlowCookie } from './flow.ts';
 
 const staff = { id: '5d0c6c1e-0000-4000-8000-000000000001', email: 'pat@example.test', name: 'Pat Example', role: 'finance', functions: ['refunds'] };
@@ -117,4 +117,52 @@ test('a changed membership version replaces the role', () => {
   const sess = newSession({ sid: 's', sub: 'u', role: 'support', functions: [], aal: 'aal2', sfa: 1, mv: 1 }, 1000);
   const next = applyCheck(sess, { active: true, role: 'admin', functions: ['x'], mv: 2 }, 1100)!;
   assert.equal(next.role, 'admin'); assert.equal(next.mv, 2);
+});
+
+async function stepUpFlow(s: Awaited<ReturnType<typeof setup>>, fresh: boolean, nowS?: number) {
+  const start = beginSignIn({ slug: 'zillions', hubPublicUrl: s.server.url, next: '/staff/money', fresh, nowS });
+  const loc = new URL((await fetch(start.url, { redirect: 'manual' })).headers.get('location')!);
+  const flow = readFlowCookie(start.cookie.split('=').slice(1).join('=').split(';')[0], loc.searchParams.get('state'))!;
+  const ex = await fetch(`${s.server.url}/internal/v1/sso/exchange`, { method: 'POST', body: JSON.stringify({ code: loc.searchParams.get('code') }) });
+  const { assertion } = (await ex.json()) as { assertion: string };
+  return { start, flow, assertion };
+}
+
+test('step-up: fresh=1 reaches the hub, and the callback accepts only a second factor passed after the request began', async () => {
+  const s = await setup();
+  try {
+    const plain = beginSignIn({ slug: 'zillions', hubPublicUrl: 'https://hub.example.test' });
+    assert.equal(new URL(plain.url).searchParams.has('fresh'), false, 'a normal sign-in is unchanged');
+    const a = await stepUpFlow(s, true);
+    assert.equal(new URL(a.start.url).searchParams.get('fresh'), '1');
+    assert.equal(a.flow.fresh, true);
+    assert.equal(typeof a.flow.minSfa, 'number');
+    const ok = await verifyAssertion(a.assertion, opts(s, a.flow.nonce, { minSfa: a.flow.minSfa }));
+    assert.equal(ok.ok, true, 'the hub asked again: sfa is fresh');
+    // a hub that reuses its warm session: the brand refuses
+    await s.server.close();
+    const hub2 = await FakeHub.create();
+    const server2 = await hub2.listen({ staff, redirects: { zillions: 'http://zillions.test/sso/callback' }, reuseSecondFactor: true });
+    const s2 = { hub: hub2, server: server2, keys: new HubKeys(server2.url), jti: new MemoryJtiStore() };
+    const b = await stepUpFlow(s2, true);
+    assert.deepEqual(await verifyAssertion(b.assertion, opts(s2, b.flow.nonce, { minSfa: b.flow.minSfa })), { ok: false, reason: 'stale_second_factor' });
+    const c = await stepUpFlow(s2, false);
+    assert.equal(c.flow.fresh, false); assert.equal(c.flow.minSfa, undefined);
+    assert.equal((await verifyAssertion(c.assertion, opts(s2, c.flow.nonce, { minSfa: c.flow.minSfa }))).ok, true, 'without fresh nothing changes');
+    await server2.close();
+  } catch (e) { await s.server.close().catch(() => {}); throw e; }
+});
+
+test('step-up: a cookie that says fresh but has no start time fails closed', () => {
+  const start = beginSignIn({ slug: 'zillions', hubPublicUrl: 'https://hub.example.test', fresh: true });
+  const v = start.cookie.split('=').slice(1).join('=').split(';')[0]!;
+  const o = JSON.parse(Buffer.from(v, 'base64url').toString()); delete o.t;
+  const f = readFlowCookie(Buffer.from(JSON.stringify(o)).toString('base64url'), start.state)!;
+  assert.equal(f.fresh, true);
+  assert.ok(f.minSfa! > 1e15, 'nothing is old enough');
+});
+
+test('the demo role never passes a money call', () => {
+  const sess = newSession({ sid: 's', sub: 'u', role: DEMO_ROLE, functions: [], aal: 'aal2', sfa: 1000, mv: 1 }, 1000);
+  assert.deepEqual(moneyAllowed(sess, { state: 'ok' }, 1001), { allowed: false, reason: 'demo' });
 });

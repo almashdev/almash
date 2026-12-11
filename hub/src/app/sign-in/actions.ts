@@ -1,5 +1,7 @@
 'use server';
+import { timingSafeEqual } from 'node:crypto';
 import { redirect } from 'next/navigation';
+import { env } from '@/lib/server/env';
 import QRCode from 'qrcode-generator';
 import { call } from '@/lib/db/repo';
 import { burnPasswordCheck, verifyPassword } from '@/lib/auth/password';
@@ -71,6 +73,19 @@ export async function verifyCodeAction(_: FormState, fd: FormData): Promise<Form
   if (/[a-z]/i.test(raw)) {
     const r = await call<{ ok: boolean }>('recovery_use', s.sid, hashRecovery(raw));
     if (!r.ok) return { error: 'That recovery code is not valid or was already used.' };
+    redirect(next);
+  }
+  if (s.is_demo) {
+    // The demo account has no authenticator: a fixed code from the server env (compared in constant time), then the database records the pass.
+    const want = env.demoCode();
+    const good = want !== null && raw.length === want.length && timingSafeEqual(Buffer.from(raw), Buffer.from(want));
+    if (!good) {
+      const f = await call<{ ended: boolean }>('totp_fail', s.sid);
+      if (f.ended) { await clearSessionCookie(); redirect('/sign-in?ended=1'); }
+      return { error: 'That code is not right.' };
+    }
+    const d = await call<{ ok: boolean }>('demo_second_factor', s.sid);
+    if (!d.ok) return { error: 'The demo sign-in is not available.' };
     redirect(next);
   }
   const c = await checkCode(raw);

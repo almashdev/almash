@@ -16,7 +16,7 @@ export interface SsoClaims {
 
 export type Refusal =
   | 'malformed' | 'bad_alg' | 'bad_typ' | 'unknown_kid' | 'bad_signature' | 'bad_issuer' | 'bad_audience'
-  | 'expired' | 'too_old' | 'not_yet_valid' | 'bad_nonce' | 'replayed' | 'no_second_factor' | 'unknown_role' | 'bad_claims';
+  | 'expired' | 'too_old' | 'not_yet_valid' | 'bad_nonce' | 'replayed' | 'no_second_factor' | 'stale_second_factor' | 'unknown_role' | 'bad_claims';
 export type Verified = { ok: true; claims: SsoClaims } | { ok: false; reason: Refusal };
 
 /** Where seen `jti`s live (table app.sso_jti, rows deleted after 10 minutes). Returns false when the jti was already stored. */
@@ -33,6 +33,8 @@ export interface VerifyOptions {
   keys: HubKeys;
   issuer?: string;
   now?: number; // ms
+  /** Step-up: the second factor must have been passed at or after this time (seconds). Set from `readFlowCookie().minSfa`. */
+  minSfa?: number;
 }
 
 /** The hub's key set, fetched only from the fixed internal address (env HUB_INTERNAL_URL), never from a URL in a token. */
@@ -100,6 +102,7 @@ export async function verifyAssertion(token: string, o: VerifyOptions): Promise<
   if (!str(c.sub) || !str(c.sid) || !str(c.email) || !str(c.jti) || !str(c.role) || typeof c.sfa !== 'number' || typeof c.mv !== 'number') return fail('bad_claims');
   // 8. second factor (before the replay store: a refused token is not recorded)
   if (c.aal !== 'aal2') return fail('no_second_factor');
+  if (o.minSfa !== undefined && c.sfa < o.minSfa) return fail('stale_second_factor');
   // 9. role
   if (!o.roles.includes(c.role)) return fail('unknown_role');
   // 7. jti not seen before

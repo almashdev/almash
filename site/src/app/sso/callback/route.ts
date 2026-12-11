@@ -9,7 +9,7 @@ import { ROLES, SLUG, sealSession } from '@/server/session';
 import { hubKeys, jtiStore } from '@/server/sso';
 
 // Steps 5 to 8: the state cookie is checked, the one-time code is traded for the hub's signed assertion on the private
-// network, the assertion is verified (signature, audience, age, nonce, second factor, role, single use), and the
+// network, the assertion is verified (signature, audience, age, nonce, second factor, a fresh one after a step-up, role, single use), and the
 // 12 hour staff session starts. Any failure sends the person back to the hub with a plain message, never a default role.
 export const dynamic = 'force-dynamic';
 const FLOW_COOKIE = `__Host-${SLUG}_sso`;
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   if (!flow) return refuse('state');
   const assertion = await exchangeCode(async (path, body) => { const r = await hubPost(path, body); if (!r.ok) throw new Error(r.code); return r.data; }, q.get('code') ?? '');
   if (!assertion) return refuse('code');
-  const v = await verifyAssertion(assertion, { slug: SLUG, nonce: flow.nonce, roles: ROLES, jti: jtiStore, keys: hubKeys(), issuer: env.hubIssuer() });
+  const v = await verifyAssertion(assertion, { slug: SLUG, nonce: flow.nonce, roles: ROLES, jti: jtiStore, keys: hubKeys(), issuer: env.hubIssuer(), minSfa: flow.minSfa });
   if (!v.ok) return refuse(v.reason);
   const c = v.claims;
   await call('staff_sign_in', { id: c.sub, email: c.email, name: c.name || c.email, role: c.role, owner: c.owner });

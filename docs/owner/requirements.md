@@ -968,3 +968,12 @@ How to use this file:
 - Owner: "OK is easier to click than opt-out, it stays open too long, it is too big."
 - Rule: a compact bar at the foot, 34rem at most; OK is the main button and "needed only" a small link, both always visible. A notice region (Canada, when the brand knows the region) counts the visit as consent when the bar shows and closes it on a scroll of 120px, a new page or after 3 to 6 seconds. An ask-first region assumes nothing and shrinks the bar to a small Cookies chip after 8 seconds that reopens it. One implementation in the kit; a brand sets wording, storage, and regions. No em dashes.
 - Done when: all eight brands show the kit bar at 375 and 1440 without overflow and the bar never lingers.
+
+### REQ-097 Native staff apps: step-up at the hub, and a demo login for App Review
+- Status: in progress
+- Proof: kit 0.20.0 (sso: `beginSignIn({fresh})`, `readFlowCookie().minSfa`, `verifyAssertion({minSfa})` refuses `stale_second_factor`; `DEMO_ROLE` never passes `moneyAllowed`); hub/src/app/sso/authorize/route.ts (fresh=1 asks the second step again through app.second_factor_since); hub/db/migrations/0022_step_up_and_demo.sql (demo account, one switch `demo.enabled`, expiry, boook demo_reviewer role only); hub/scripts/demo-reviewer.mjs; docs for the reviewer in the Boook app review note
+- Test: packages/kit/src/sso/sso.test.ts; hub/db/tests/24_step_up_demo.sql
+- Asked: Dec 7 (Boook native app round 2, via the coordinator)
+- Owner: "exactly like the website but app optimized" (REQ-094); Apple review needs a staff login that shows the staff portals
+- Rule: a brand's money step-up (`/sso/start?fresh=1`) makes the hub ask for the second step again and the brand refuses a reused one. The demo login is Boook-only, a fictional dataset, no money, fixed second-step code from the hub env (HUB_DEMO_2FA_CODE), expires in 30 days at most, off until the owner runs `demo-reviewer.mjs on`, and ends every demo session when switched off. Nothing is created in production by the code.
+- Done when: brands bump to kit 0.20.0, the hub is deployed, Boook declares the demo_reviewer role in /meta, and the owner has provisioned and switched on the account for review.

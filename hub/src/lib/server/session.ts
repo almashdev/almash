@@ -7,7 +7,7 @@ import { readSid, signSid, cookieOptions } from '../auth/cookie.ts';
 import { sha256hex } from '../crypto/enc.ts';
 import { env } from './env.ts';
 
-export interface Session { sid: string; staff_id: string; email: string; name: string; is_owner: boolean; aal: 'aal1' | 'aal2'; sfa: string | null; enrolled: boolean; expires_at: string }
+export interface Session { sid: string; staff_id: string; email: string; name: string; is_owner: boolean; aal: 'aal1' | 'aal2'; sfa: string | null; enrolled: boolean; is_demo?: boolean; expires_at: string }
 
 /** The request's hub session, or null. One database read per request (React cache). */
 export const getSession = cache(async (): Promise<Session | null> => {
