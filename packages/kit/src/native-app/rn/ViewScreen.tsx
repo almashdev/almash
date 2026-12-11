@@ -9,6 +9,7 @@ import { query } from '../api-core';
 import type { Answer, createClient } from '../api-core';
 import { hasFile } from '../files-logic';
 import { saveAndShare } from './files';
+import { Frame } from './layout';
 import { anchorIndex, localAnchor, splitHash } from '../anchors';
 
 type Views = ReturnType<typeof createClient>;
@@ -82,6 +83,7 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
   );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Frame>
       <PullActionsList
         listRef={list as never}
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
@@ -96,6 +98,7 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
         header={err ? <View style={{ padding: space.l }}><Note kind="bad">{err.offline ? 'You are offline. Showing the last answer.' : err.text}</Note></View> : msg ? <View style={{ padding: space.l }}><Note kind={msg.ok ? 'ok' : 'bad'}>{msg.text}</Note></View> : null}
         contentContainerStyle={{ paddingBottom: space.xl }}
       />
+      </Frame>
       <Sheet open={find} onClose={() => setFind(false)} title="Search">
         <Field label="Search" value={term} onChangeText={setTerm} returnKeyType="search" onSubmitEditing={() => { qs.current.set('q', term); setFind(false); load(); }} />
         <Button title="Search" onPress={() => { qs.current.set('q', term); setFind(false); load(); }} />
