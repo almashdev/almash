@@ -83,6 +83,10 @@ cmd_job() {
       # one live SES send from hello@zillions.ink to info@almash.ca with the server's ses.env keys (REQ-093); prints the SES answer only
       [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
       docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs hello@zillions.ink info@almash.ca ;;
+    zillions:ai-test)
+      # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
+      [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"
+      docker run --rm --env-file "$STATE/ai.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ai-test.mjs ;;
     cleanguys:notes-check|zillions:notes-check|ajar:notes-check|boook:notes-check)
       # read only: the notes table, its post count, and the last run of every tick job (is the tick called every minute?)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node notes-check.mjs" ;;
