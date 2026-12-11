@@ -1,0 +1,48 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+// The marketing blocks of the view document: hero, showcase, marquee, places map, timeline, footer. Brand-neutral; the
+// brand colours come from the theme. A live map needs react-native-maps in the brand app; without it the places show as a list.
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Linking, Text, View } from 'react-native';
+import { MARQUEE_MS, mapRegion } from '../marketing';
+import { Badge, Button, Card, H2, P, Photo, Reveal, Row } from './ui';
+import { radius, space, type, useTheme } from './theme';
+function Marquee({ items }) {
+    const { c, reduce } = useTheme();
+    const x = useState(() => new Animated.Value(0))[0];
+    const [w, setW] = useState(0);
+    useEffect(() => {
+        if (reduce || !w)
+            return;
+        const l = Animated.loop(Animated.timing(x, { toValue: -w, duration: MARQUEE_MS, easing: Easing.linear, useNativeDriver: true }));
+        l.start();
+        return () => l.stop();
+    }, [reduce, w, x]);
+    const row = items.map((t, i) => _jsx(Text, { style: { color: c.text2, fontSize: type.small, fontWeight: '600', paddingHorizontal: space.l }, children: t }, i));
+    return (_jsx(View, { importantForAccessibility: "no-hide-descendants", accessibilityElementsHidden: true, style: { overflow: 'hidden', borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.line, paddingVertical: space.s }, children: _jsxs(Animated.View, { style: { flexDirection: 'row', transform: [{ translateX: x }] }, children: [_jsx(View, { onLayout: (e) => setW(e.nativeEvent.layout.width), style: { flexDirection: 'row' }, children: row }), _jsx(View, { style: { flexDirection: 'row' }, children: row })] }) }));
+}
+function Places({ b, go }) {
+    const { c, dark } = useTheme();
+    let M = null;
+    try {
+        M = require('react-native-maps');
+    }
+    catch {
+        M = null;
+    }
+    const MapView = M?.default, Marker = M?.Marker;
+    return (_jsxs(View, { style: { gap: space.s }, children: [b.title ? _jsx(H2, { children: b.title }) : null, MapView && Marker ? (_jsx(View, { style: { height: 320, borderRadius: radius.outer, overflow: 'hidden', borderWidth: 1, borderColor: c.line }, children: _jsx(MapView, { style: { flex: 1 }, initialRegion: mapRegion(b.center, b.zoomKm), userInterfaceStyle: dark ? 'dark' : 'light', accessibilityLabel: b.title ?? 'Map', toolbarEnabled: false, rotateEnabled: false, children: b.markers.map((m) => _jsx(Marker, { coordinate: { latitude: m.lat, longitude: m.lng }, title: m.title, description: m.detail, pinColor: m.main ? c.ink : c.accent, onCalloutPress: m.to ? () => go(m.to) : undefined }, `${m.lat},${m.lng},${m.title}`)) }) })) : b.markers.map((m) => _jsx(Row, { title: m.title, detail: m.detail, onPress: m.to ? () => go(m.to) : undefined }, `${m.lat},${m.lng},${m.title}`)), b.credit ? _jsx(Text, { style: { color: c.text2, fontSize: type.small }, children: b.credit }) : null] }));
+}
+export function drawMarketing(b, i, go) {
+    return _jsx(Section, { b: b, i: i, go: go }, i);
+}
+function Section({ b, i, go }) {
+    const { c } = useTheme();
+    switch (b.t) {
+        case 'hero': return (_jsx(Reveal, { i: i, children: _jsxs(View, { style: { gap: space.m }, children: [b.eyebrow ? _jsx(Text, { style: { color: c.accentInk, fontSize: type.small, fontWeight: '700', letterSpacing: 1 }, children: b.eyebrow.toUpperCase() }) : null, _jsx(Text, { accessibilityRole: "header", style: { color: c.text, fontSize: type.display, fontWeight: '800', lineHeight: 40 }, children: b.title }), b.lead ? _jsx(P, { quiet: true, children: b.lead }) : null, b.image ? _jsx(Photo, { uri: b.image, alt: b.alt ?? '', ratio: 4 / 3 }) : null, b.ctas?.map((x) => _jsx(Button, { kind: x.kind === 'quiet' ? 'quiet' : 'primary', title: x.label, onPress: () => go(x.to) }, x.to))] }) }));
+        case 'showcase': return (_jsx(Reveal, { i: i, children: _jsxs(Card, { children: [b.badge ? _jsx(Badge, { children: b.badge }) : null, _jsxs(Text, { accessibilityRole: "header", style: { color: c.text, fontSize: type.h1, fontWeight: '800' }, children: [b.title.before, _jsx(Text, { style: { color: c.accentInk }, children: b.title.accent }), b.title.after] }), _jsx(P, { quiet: true, children: b.lead }), _jsx(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: space.l }, children: b.stats.map((x, j) => _jsxs(View, { children: [_jsx(Text, { style: { color: c.ink, fontSize: type.h2, fontWeight: '800' }, children: x.value }), _jsx(Text, { style: { color: c.text2, fontSize: type.small }, children: x.label })] }, j)) }), b.ctas.map((x) => _jsx(Button, { kind: x.kind === 'quiet' ? 'quiet' : 'primary', title: x.label, onPress: () => go(x.to) }, x.to))] }) }));
+        case 'marquee': return _jsx(Marquee, { items: b.items });
+        case 'places': return _jsx(Places, { b: b, go: go });
+        case 'timeline': return (_jsx(View, { style: { gap: space.m }, children: b.items.map((x, j) => (_jsxs(View, { style: { flexDirection: 'row', gap: space.m }, children: [_jsxs(View, { style: { alignItems: 'center' }, children: [_jsx(View, { style: { width: 12, height: 12, borderRadius: 6, backgroundColor: c.ink } }), j < b.items.length - 1 ? _jsx(View, { style: { flex: 1, width: 2, backgroundColor: c.line } }) : null] }), _jsxs(View, { style: { flex: 1, gap: 2, paddingBottom: space.m }, children: [_jsx(Text, { style: { color: c.text2, fontSize: type.small, fontWeight: '700' }, children: x.when }), _jsx(Text, { style: { color: c.text, fontSize: type.body, fontWeight: '600' }, children: x.title }), x.sub ? _jsx(P, { quiet: true, children: x.sub }) : null, x.to ? _jsx(Button, { kind: "quiet", title: "Open", onPress: () => go(x.to) }) : null] })] }, j))) }));
+        case 'footer': return (_jsxs(View, { style: { gap: space.s, paddingTop: space.l, borderTopWidth: 1, borderColor: c.line }, children: [_jsx(View, { style: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s }, children: b.links.map((x) => _jsx(Button, { kind: "quiet", title: x.label, onPress: () => go(x.to) }, x.to)) }), b.phone ? _jsx(Button, { kind: "quiet", title: b.phone, onPress: () => Linking.openURL(`tel:${b.phone.replace(/[^+\d]/g, '')}`).catch(() => { }) }) : null, _jsx(Text, { style: { color: c.text2, fontSize: type.small }, children: b.copy })] }));
+    }
+}
