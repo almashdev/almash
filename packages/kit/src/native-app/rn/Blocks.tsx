@@ -6,6 +6,7 @@ import { radius, space, type, useTheme } from './theme';
 import { isPicked, sizeText } from '../files-logic';
 import { pickFile } from './files';
 import { VisitorMap } from './VisitorMap';
+import { drawMarketing } from './Marketing';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -106,6 +107,7 @@ export function Blocks({ blocks, go, run, busy }: { blocks: Block[]; go: (to: st
       case 'faq': return <View key={i} style={{ gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{x.q}</Text><P quiet>{x.a}</P></Card>)}</View>;
       case 'code': return <Card key={i}><Text selectable style={{ color: c.text, fontFamily: 'Courier', fontSize: type.small }}>{b.text}</Text>{b.copy ? <CopyButton value={b.text} /> : null}</Card>;
       case 'map': return <VisitorMap key={i} b={b} />;
+      case 'hero': case 'showcase': case 'marquee': case 'places': case 'timeline': case 'footer': return drawMarketing(b, i, go);
       case 'qr': return <QrBlock key={i} rows={b.rows} alt={b.alt} />;
     }
   };

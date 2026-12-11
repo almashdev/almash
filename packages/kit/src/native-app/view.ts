@@ -35,7 +35,15 @@ export type Block =
   /** A QR code drawn from its rows of modules ('1' dark), made on the server (the pay page's wallet address). */
   | { t: 'qr'; rows: string[]; alt: string }
   /** A world map of visitors (rn/VisitorMap.tsx): one dot a country on a w by h latitude and longitude grid. Tap a dot for its numbers. */
-  | { t: 'map'; w: number; h: number; alt: string; dots: MapDot[]; caption?: string };
+  | { t: 'map'; w: number; h: number; alt: string; dots: MapDot[]; caption?: string }
+  /** Marketing blocks (first built in the AdRunners app): the page opener, a feature strip, a scrolling ticker, a map of
+   *  places, a dated timeline and the site footer. `to` follows the same rules as Item.to. */
+  | { t: 'hero'; eyebrow?: string; title: string; lead?: string; image?: string; alt?: string; ctas?: { label: string; to: To; kind?: 'primary' | 'quiet' }[] }
+  | { t: 'showcase'; badge?: string; title: { before: string; accent: string; after: string }; lead: string; ctas: { label: string; to: To; kind?: 'primary' | 'quiet' }[]; stats: { value: string; label: string }[] }
+  | { t: 'marquee'; items: string[] }
+  | { t: 'places'; title?: string; center: { lat: number; lng: number }; zoomKm: number; markers: { lat: number; lng: number; title: string; detail?: string; to?: To; main?: boolean }[]; credit?: string }
+  | { t: 'timeline'; items: { when: string; title: string; sub?: string; to?: To }[] }
+  | { t: 'footer'; links: { label: string; to: To }[]; phone?: string; copy: string };
 export type MapDot = { code: string; name: string; x: number; y: number; r: number; live: number; day: number; hot: number };
 
 export type PullAct = { id: string; label: string; to?: To; act?: Act };
