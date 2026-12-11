@@ -38,7 +38,7 @@ jobs:
         run: |
           cd infra
           files=(bootstrap.sh bin/almash bin/almash-ssh-gate lib/*.sh pg/*.sh ci/*.sh tests/*.sh backup/*.sh compose/pg/wal-archive.sh
-            compose/ai/warm.sh server/*.sh)
+            server/*.sh)
           for f in "${files[@]}"; do bash -n "$f"; done
           shellcheck -x "${files[@]}"
       - name: Workflows (actionlint, with shellcheck on every run block)
@@ -59,7 +59,7 @@ jobs:
       - name: Compose files (docker compose config, with empty env files where the server keeps its secrets)
         run: |
           sudo touch /opt/almash/env/pg.env /opt/almash/env/hub.env /opt/almash/env/zillions.env /opt/almash/env/zillions-supabase.env /opt/almash/env/zillions-auth.env
-          for p in pg edge hub ai; do sudo docker compose --project-directory "infra/compose/$p" -f "infra/compose/$p/docker-compose.yml" config -q; done
+          for p in pg edge hub; do sudo docker compose --project-directory "infra/compose/$p" -f "infra/compose/$p/docker-compose.yml" config -q; done
           sudo SLUG=zillions API_EXTERNAL_URL=https://api.example.com SITE_URL=https://example.com docker compose -f infra/compose/biz/docker-compose.yml config -q
 
   deploy:

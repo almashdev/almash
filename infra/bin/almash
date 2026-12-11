@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The Almash server helper (spec 2.3). Installed to /opt/almash/bin/almash by infra/bootstrap.sh; runs as root.
 #
-#   almash up <pg|edge|ai|hub|slug> [--domain d] docker compose up -d for one project, waits for healthy
+#   almash up <pg|edge|hub|slug> [--domain d] docker compose up -d for one project, waits for healthy
 #   almash net                                   creates the per-business Docker networks (spec 2.2)
 #   almash secret new <file>/<NAME> [--bytes N] [--rotate]
 #                                                makes a random secret in env/<file>.env, never prints it
@@ -17,6 +17,7 @@
 #   almash deploy <slug> <image.tar.zst> [--bundle <dir>]  (spec 8.2)
 #   almash rollback <slug>
 #   almash report                                memory, CPU, disk, connections, top queries (spec 1.5)
+#   almash down ai                               removes the local language model (REQ-086)
 #   almash health [--quiet] [--no-alert]         every check of spec 11; exits non-zero on a fault
 #   almash cert install <domain> | cert status   Cloudflare Origin CA certificates (PEM cert + key on stdin)
 #   almash job <slug> <name> <dir>              one allowlisted data job (infra/lib/jobs.sh), run by the server-job workflow
@@ -46,6 +47,7 @@ case "$cmd" in
   rollback) cmd_rollback "$@" ;;
   report) cmd_report "$@" ;;
   health) cmd_health "$@" ;;
+  down) cmd_down "$@" ;;
   job) cmd_job "$@" ;;
   cert) cmd_cert "$@" ;;
   heal) cmd_heal ;;
