@@ -20,11 +20,11 @@ const HUB = (process.env.ALMASH_HUB ?? 'https://hub.almash.ca').replace(/\/$/, '
 const API_KEY = process.env.ALMASH_ANTHROPIC_KEY ?? '';
 const MODEL = process.env.ALMASH_AGENT_MODEL || DEFAULT_MODEL;
 const RUN_BUDGET = Number(process.env.ALMASH_RUN_BUDGET_USD ?? 1); // one run never spends more than this
-const LEDGER = new Ledger(join(HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 200), pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
+const LEDGER = new Ledger(join(process.env.ALMASH_STATE_DIR || HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 200), pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
 const POLL_MS = Number(process.env.ALMASH_POLL_SECONDS ?? 60) * 1000;
 const RUN_LIMIT_MS = Number(process.env.ALMASH_RUN_MINUTES ?? 20) * 60_000;
 const BRANDS_ROOT = resolve(process.env.ALMASH_BRANDS_DIR ?? join(HERE, '..', '..'));
-const KNOWLEDGE = join(HERE, 'knowledge');
+const KNOWLEDGE = join(process.env.ALMASH_STATE_DIR || HERE, 'knowledge');
 const ROLES = JSON.parse(readFileSync(join(HERE, 'roles.json'), 'utf8'));
 const BRANDS = JSON.parse(readFileSync(join(HERE, 'brands.json'), 'utf8')).brands;
 const KEYS = Object.fromEntries(Object.keys(ROLES).map((r) => [r, process.env[`ALMASH_KEY_${r.toUpperCase()}`]]).filter(([, k]) => k));

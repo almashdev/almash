@@ -1004,3 +1004,12 @@ How to use this file:
 - Owner: "Make sure that's done every single time from now on"
 - Rule: every removed, merged or cut page on any brand answers ONE permanent redirect to its closest live page (parent country, state or province, or the page it was merged into); 410 only when nothing relevant exists; redirected URLs are never in a sitemap; no chains (a target is never itself removed). Next.js server components send 308 (`permanentRedirect`), route handlers and the proxy send 301; both are permanent. Every future cut ships with its redirects in the same change.
 - Done when: the kit is tagged and each of the eight brands redirects every cut route family with a test, is merged, and is deployed.
+
+### REQ-102 The hub role agents run on the Almash server, not an office PC (CarmaCars REQ-1145)
+- Status: in progress
+- Asked: Dec 13 2026 21:08 UTC (owner: "Since we're using the Claude Agents SDK with Claude API credits, can't it run on the cloud?")
+- Owner: "Since we're using the Claude Agents SDK with Claude API credits, can't it run on the cloud?"
+- Rule: the hub role agents (REQ-067, REQ-099) run as the container almash-agents on the Almash server. .github/workflows/agents.yml runs install, keys, status, academy, once and stop (infra/server/agents.sh). The agents' staff accounts and hub keys are made on the server (hub 0027 app._agent_setup_make: one non-admin role in each live business, no password that can match, never CarmaCars or PiggyBank) and the keys never leave it. The brand repos the agents learn from are public and are kept current inside the container every 6 hours. The only owner step is the Anthropic key as the repository secret ALMASH_ANTHROPIC_KEY (the same key as CarmaCars). The plan's $200 monthly credit is shared: the Almash agents pause at 90% of $50 (ALMASH_CREDIT_USD), CarmaCars at 90% of $150. Role limits are unchanged: a note and a draft on the thread, never a send, money or a setting.
+- Proof: hub/db/migrations/0027_agent_setup.sql, infra/agents/ (Dockerfile, docker-compose.yml, run.sh, make-keys.sh), infra/server/agents.sh, .github/workflows/agents.yml, agents/agent.mjs (ALMASH_STATE_DIR)
+- Test: hub/db/tests/21_role_agents.sql (0027 block)
+- Done when: agents.yml status shows the container up with every key set, agents.yml academy passes every quiz, agents.yml once takes an item, and each role is switched on in the hub.
