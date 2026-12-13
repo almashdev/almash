@@ -1,4 +1,4 @@
-# Almash role agents (office PC)
+# Almash role agents (on the Almash server, REQ-102)
 
 REQ-067, from the CarmaCars agents (REQ-781). The Claude Agent SDK on Haiku, billed to the $200 a month of API credits of the owner's Ultra plan (REQ-099). `sdk-runner.mjs` is the same file as CarmaCars `office-agent/sdk-runner.mjs`: change one, change both. The site's own
 model (Ollama) still answers first on every site; these agents only take what it could not, from the **shared Almash line** and from the
@@ -18,12 +18,16 @@ content (a changed lesson voids the pass; a switched-on agent stops taking items
 cannot be switched on until its repo is cloned or its docs exist.
 The built knowledge is written to `agents/knowledge/` and is ignored by git: brand docs hold plans.
 
-## Set up (one time, on the office PC)
-1. Install Node 20+ and run `npm install` in `agents/`. The plan's API credits work only with an API key from the Console organization linked to the plan: the Owner, Admin or Billing role claims them (Console > Billing), makes a key, and sets a $190 monthly spend limit there as the hard stop. The key goes in `agent.env` as `ALMASH_ANTHROPIC_KEY` (the owner pastes it). Credits do not roll over and requests stop when they run out.
-2. Clone `almashdev/almash` and each brand repo next to it (zillions, cleanguys, adrunners, tokenrocket.ca, ajar, boook.ca, buybackprogram.ca), `git pull` each.
-3. In the hub, make one staff account per agent (for example "Agent line"), give each a role in the businesses it works for (it reads the shared line like any staff), then Agents > Set up to choose the account, and Make key. Copy `agent.env.example` to `agent.env` and paste the keys.
-4. `node --env-file=agent.env agents/agent.mjs --academy` (run again until every quiz passes), then switch each agent on in the hub.
-5. `node --env-file=agent.env agents/agent.mjs` keeps running (`--once` for one pass). Start it with the PC (Task Scheduler).
+## Where it runs (REQ-102)
+The container `almash-agents` on the Almash server (infra/agents, infra/server/agents.sh); `.github/workflows/agents.yml` runs
+status, install, keys, academy, once or stop.
+1. install makes each agent's hub staff account and key ON the server (hub 0027) the first time; the keys never leave it.
+2. The owner's only step: the Anthropic key (the same one CarmaCars uses, from the Console organization linked to the plan) as the
+   repository secret `ALMASH_ANTHROPIC_KEY`, then agents.yml install.
+3. The brand repos are public: the container keeps a docs-only copy of each in /state/brands and refreshes it every 6 hours.
+4. agents.yml academy until every quiz passes, agents.yml once (the live test), then switch each agent on in the hub.
+5. The plan's $200 credit is shared with CarmaCars: these agents pause at 90% of $50 (`ALMASH_CREDIT_USD`).
+A PC still works (`node --env-file=agent.env agents/agent.mjs`, with ALMASH_BRANDS_DIR pointing at the clones), but run one place only.
 
 ## Limits
 - The agents read what the hub holds (the line, notes, matches). There is no Admin connector for the Almash businesses, so they cannot look inside a business's own records.

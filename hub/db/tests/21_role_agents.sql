@@ -92,3 +92,17 @@ select app.agent_op(current_setting('t.key'), 'spend', '{"level":"pause","spent"
 select app.agent_op(current_setting('t.key'), 'spend', '{"level":"pause","spent":182,"credit":200,"period":"2026-12-01"}');
 select test.eq('the pause alert is raised once for the period', (select count(*)::integer from hub.alert where ext_id = 'hub:agent-spend:pause:2026-12-01' and severity = 'urgent'), 1);
 select test.eq('a bad level is refused', app.agent_op(current_setting('t.key'), 'spend', '{"level":"x"}') ->> 'status', '400');
+
+-- 0027 (REQ-102): the server makes the agent accounts and keys in one step; the web server cannot
+select test.ok('the web server cannot make agent accounts', not has_function_privilege('hub_app', 'app._agent_setup_make(jsonb)', 'execute'));
+select app._agent_setup_make(jsonb_build_object('admin', encode(digest('hag_server_admin_test_key_0123456789abcdef', 'sha256'), 'hex'), 'line', 'not-a-hash'));
+select test.ok('the admin agent account is made, active, and can never match a password',
+  (select status = 'active' and password_hash = '!' and not is_owner from hub.staff where email = 'agent-admin@agents.invalid'));
+select test.ok('it reads the line as staff of every live business, never as an Admin',
+  app._on_line((select id from hub.staff where email = 'agent-admin@agents.invalid'))
+  and not exists (select 1 from app._vis((select id from hub.staff where email = 'agent-admin@agents.invalid')) v where v.is_admin));
+select test.eq('its new key works', app.agent_op('hag_server_admin_test_key_0123456789abcdef', 'alive', '{}') ->> 'role', 'admin');
+select test.eq('a bad hash leaves the line agent''s key as it was', app.agent_op(current_setting('t.key'), 'alive', '{}') ->> 'role', 'line');
+select app._agent_setup_make(jsonb_build_object('admin', encode(digest('hag_server_admin_test_key_second_0123456789', 'sha256'), 'hex')));
+select test.eq('a new key stops the earlier one', app.agent_op('hag_server_admin_test_key_0123456789abcdef', 'alive', '{}') ->> 'status', '401');
+select test.eq('running it again makes no second account', (select count(*)::integer from hub.staff where email = 'agent-admin@agents.invalid'), 1);

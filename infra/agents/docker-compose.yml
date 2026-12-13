@@ -1,0 +1,22 @@
+# Almash REQ-102: the role agents (project almash-agents). Settings and keys: agents.env (root only, mode 600), written by
+# infra/server/agents.sh. State (spend.json, the brand repos, the built knowledge) is /opt/almash/state/agents, owned by uid 1000.
+name: almash-agents
+services:
+  agents:
+    build: .
+    image: almash-agents:local
+    container_name: almash-agents
+    restart: unless-stopped
+    init: true
+    env_file: agents.env
+    volumes:
+      - /opt/almash/state/agents:/state
+    mem_limit: 768m
+    pids_limit: 256
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options: { max-size: 5m, max-file: "3" }

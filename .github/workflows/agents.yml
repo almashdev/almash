@@ -1,0 +1,44 @@
+name: agents
+
+# REQ-102 (CarmaCars REQ-1145): the hub role agents run on the Almash server as the container almash-agents
+# (infra/server/agents.sh). One action per run, by hand:
+#   status    read only: container state, the month's ledger, which keys are set (never their values), the last log lines
+#   install   files, image and container; writes the repository secret ALMASH_ANTHROPIC_KEY to the server when it is set
+#   keys      new hub keys for every agent role, made on the server (the earlier keys stop working)
+#   academy   each agent takes every quiz of every business (a role can be switched on in the hub only after it passed)
+#   once      the live test: each role signs in and takes one waiting item
+#   stop      the container stopped (and kept stopped until install)
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'status, install, keys, academy, once or stop'
+        required: true
+        default: status
+        type: choice
+        options: [status, install, keys, academy, once, stop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-ops
+  cancel-in-progress: false
+
+env:
+  SERVER_HOST: ${{ secrets.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+
+jobs:
+  agents:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    environment: production
+    env:
+      ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
+      ALMASH_ANTHROPIC_KEY: ${{ secrets.ALMASH_ANTHROPIC_KEY }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: infra/server/agents.sh "$ACTION"
