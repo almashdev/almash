@@ -1177,7 +1177,7 @@
   },
   {
     "id": "REQ-102",
-    "title": "The hub role agents run on the Almash server, not an office PC (CarmaCars REQ-1145)",
+    "title": "The hub role agents run on the Almash server, not an office PC (CarmaCars REQ-1148)",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
     "status": "in progress",
     "asked": "Dec 13 2026 21:08 UTC (owner: \"Since we're using the Claude Agents SDK with Claude API credits, can't it run on the cloud?\")",
