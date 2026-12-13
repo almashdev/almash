@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Almash REQ-102 (CarmaCars REQ-1145): the hub role agents (agents/) run on the Almash server as the container almash-agents, not on
+# Almash REQ-102 (CarmaCars REQ-1148): the hub role agents (agents/) run on the Almash server as the container almash-agents, not on
 # an office PC. Run by .github/workflows/agents.yml (runner side; never on the server).
 #   agents.sh install   files, image and container. ALMASH_ANTHROPIC_KEY (repository secret) is written to the server when set; the
 #                       container starts only once a key is there. Hub keys are made ON the server the first time (see keys).

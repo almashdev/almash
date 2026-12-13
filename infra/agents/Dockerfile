@@ -1,4 +1,4 @@
-# Almash REQ-102 (CarmaCars REQ-1145): the role agents' runner (agents/) as a container on the Almash server. Built there by
+# Almash REQ-102 (CarmaCars REQ-1148): the role agents' runner (agents/) as a container on the Almash server. Built there by
 # infra/server/agents.sh from the agents/ files. git is needed to keep the public brand repos (what the agents learn) current.
 FROM node:22-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
