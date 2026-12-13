@@ -1005,7 +1005,7 @@ How to use this file:
 - Rule: every removed, merged or cut page on any brand answers ONE permanent redirect to its closest live page (parent country, state or province, or the page it was merged into); 410 only when nothing relevant exists; redirected URLs are never in a sitemap; no chains (a target is never itself removed). Next.js server components send 308 (`permanentRedirect`), route handlers and the proxy send 301; both are permanent. Every future cut ships with its redirects in the same change.
 - Done when: the kit is tagged and each of the eight brands redirects every cut route family with a test, is merged, and is deployed.
 
-### REQ-102 The hub role agents run on the Almash server, not an office PC (CarmaCars REQ-1145)
+### REQ-102 The hub role agents run on the Almash server, not an office PC (CarmaCars REQ-1148)
 - Status: in progress
 - Asked: Dec 13 2026 21:08 UTC (owner: "Since we're using the Claude Agents SDK with Claude API credits, can't it run on the cloud?")
 - Owner: "Since we're using the Claude Agents SDK with Claude API credits, can't it run on the cloud?"
