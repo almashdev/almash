@@ -1,3 +1,4 @@
+#!/bin/sh
 # Almash REQ-102: keeps the public brand repos current in /state/brands (the agents build their training from their docs), then
 # runs the agents. The repos are refreshed every 6 hours; a changed lesson voids its pass, so the agent waits for --academy.
 set -eu
