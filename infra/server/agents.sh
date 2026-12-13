@@ -10,7 +10,7 @@
 #   agents.sh stop      stopped and kept stopped until install
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-SRC="$REPO_ROOT/agents"; INF="$REPO_ROOT/infra/agents"
+SRC="$REPO_ROOT/agents"
 APP=/opt/almash/agents; ST=/opt/almash/state/agents
 ROLES="$(node -e "console.log(Object.keys(require('$SRC/roles.json')).join(' '))")"
 HIDE='s/hag_[0-9a-f]*/hag_(hidden)/g; s/sk-ant-[A-Za-z0-9_-]*/sk-ant-(hidden)/g'
