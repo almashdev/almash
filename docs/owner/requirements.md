@@ -1013,3 +1013,4 @@ How to use this file:
 - Proof: hub/db/migrations/0027_agent_setup.sql, infra/agents/ (Dockerfile, docker-compose.yml, run.sh, make-keys.sh), infra/server/agents.sh, .github/workflows/agents.yml, agents/agent.mjs (ALMASH_STATE_DIR)
 - Test: hub/db/tests/21_role_agents.sql (0027 block)
 - Done when: agents.yml status shows the container up with every key set, agents.yml academy passes every quiz, agents.yml once takes an item, and each role is switched on in the hub.
+- Hold (Dec 14 2026 01:14 UTC, owner: "just leave the Almash agents off for now up until the Karma Cars one is fully trained, and then we can use whatever learnings to change for the Almash ones."): every Almash agent stays switched off. The runner is installed, trained and signs in (agents.yml once, Dec 14), but no role is switched on until every CarmaCars agent has passed its academy and run live, and what that teaches is applied to the Almash agents first.
