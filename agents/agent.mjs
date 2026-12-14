@@ -113,6 +113,9 @@ export function grade(questions, answers) {
 /** Registers the role's knowledge with the hub (what it must pass) and returns the sections with their quizzes. */
 async function register(role) {
   const k = knowledge(role);
+  // REQ-102: only the businesses the hub has live are registered and quizzed; a paused one is learned when it goes live
+  const live = new Set((await hub(role, 'alive')).businesses ?? []);
+  k.sections = k.sections.filter((s) => live.has(s.business));
   if (k.missing.length) log(role, `no academy or docs found for: ${k.missing.join(', ')} (clone those repos next to this one: ${BRANDS_ROOT})`);
   const r = await hub(role, 'pack', { sections: k.sections.map(({ business, section, hash, quiz, title }) => ({ business, section, hash, quiz, title })) });
   log(role, `registered ${r.registered} sections; ${r.ready.passed} of ${r.ready.required} quizzes passed; hub still missing: ${r.ready.missing.join(', ') || 'none'}`);
