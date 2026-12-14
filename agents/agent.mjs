@@ -167,7 +167,12 @@ async function academy(role, k) {
         log(role, `${s.business} / ${s.title} try ${tryNo}: ${g.right}/${g.total}${r.passed ? ' passed' : ''}`);
         if (r.passed) break;
         feedback = `\nYour last try scored ${g.right} of ${g.total}. Read each lesson again. These were wrong:\n${s.questions.map((q, i) => (Number(answers[String(i + 1)]) === q.answer ? null : `- ${q.prompt} ${q.explain ?? ''}`)).filter(Boolean).join('\n')}\n`;
-        if (tryNo === 3) { log(role, `academy: ${s.business} / ${s.title} not passed after three tries, stopping here`); return false; }
+        if (tryNo === 3) {
+          // CarmaCars REQ-1148 learning (Dec 14): name each missed question, so a lesson that does not teach its answer, or a
+          // quiz with two right options, is fixed in the brand's academy rather than retried
+          s.questions.forEach((q, i) => { const a = Number(answers[String(i + 1)]); if (a !== q.answer) log(role, `missed: "${q.prompt}" answered ${JSON.stringify(q.options[a] ?? a)}, expected ${JSON.stringify(q.options[q.answer])}`); });
+          log(role, `academy: ${s.business} / ${s.title} not passed after three tries, stopping here`); return false;
+        }
       } finally { rmSync(dir, { recursive: true, force: true }); }
     }
   }
