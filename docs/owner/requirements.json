@@ -1208,8 +1208,8 @@
     "owner_quote": "\"book.ca and ajar.rent need to have all of the vehicles from caramacars.ca via an API or something, and they have to say that all of the car-related bookings on those platforms are from karmacars.ca.\"",
     "rule": "a public read-only fleet API on carmacars.ca (no plates, no VINs) and a kit module render the cars on Boook and Ajar with \"Booked through CarmaCars.ca\", a ref link and a canonical to carmacars.ca.",
     "done_when": "both sites list the cars and a click lands on the right car page with the ref tag.",
-    "proof": null,
-    "test": null
+    "proof": "CarmaCars PR 40 (/api/public/fleet); packages/kit/src/fleet-source (fetchFleet, FleetCars, kit 0.33.0)",
+    "test": "packages/kit/src/fleet-source/source.test.ts; CarmaCars web/src/features/fleet-api/map.test.ts"
   },
   {
     "id": "REQ-105",
