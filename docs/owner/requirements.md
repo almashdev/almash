@@ -1046,3 +1046,12 @@ How to use this file:
 - Owner: "You need to scrape Facebook Marketplace for the average price of every single storage of every single year of iPhone to put that database on the BuyBook program website, and then generate the offer price for all of those phones, which should be at like 60% off of the retail price, and then the listing price should be at like 10% below the retail price."
 - Rule: a price table per model and storage (median, spread, sample size, source), refreshed weekly; offer and listing factors are Admin settings (default offer 0.60 and listing 0.90 of the market median, to confirm). Source chosen by decision card Dec 18 because Marketplace scraping breaks Meta terms.
 - Done when: every model and storage has a price, an offer and a listing price, refreshed weekly.
+
+### REQ-107 AI spend alert and stop on every brand that pays for AI (CarmaCars REQ-861)
+- Status: in progress
+- Proof: packages/kit/src/sql/ai-spend.sql.tmpl, packages/kit/src/ai/spend.ts (kit 0.34.0); source CarmaCars migrations 6254 and 6380 and web/src/integrations/ai/api.ts
+- Test: packages/kit/src/sql/tests/23_ai_spend.sql (9 pass), packages/kit/src/ai/spend.test.ts
+- Asked: Dec 11 2026 (owner, CarmaCars REQ-861: "I think you should alert me at $5 spend, because it's not really worth more than $5"); ported under REQ-103
+- Owner: "I think you should alert me at $5 spend, because it's not really worth more than $5"
+- Rule: each paid AI call is recorded with its cost; at the alert line one To do opens; at the stop line background AI waits until next month while a person's live chat keeps running. Defaults here: alert US$5, stop US$40 (a row an Admin may change; CarmaCars uses US$5 and US$6).
+- Done when: each brand that has AI_API_KEY records calls and asks the guard, on kit 0.34.0 or later.
