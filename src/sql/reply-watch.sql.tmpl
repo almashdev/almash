@@ -1,0 +1,86 @@
+-- Reply watch (Almash REQ-108, CarmaCars REQ-1173): every inbound message on a channel (text, email, chat, WhatsApp, ...) is
+-- recorded; the reply (a fixed code answer, the assistant or a person) closes it. A message nobody answered within the channel's
+-- window (default 10 minutes) opens one To do. A brand adds its channels as rows of app.reply_channel and calls app.reply_in and
+-- app.reply_out from the places where messages arrive and are answered. Apply after alerts.sql.tmpl (app.todo).
+create table app.reply_channel (
+  channel        text primary key check (channel ~ '^[a-z][a-z0-9_]{1,19}$'),
+  label          text not null,
+  sort           integer not null default 0,
+  enabled        boolean not null default true,
+  connected      boolean not null default true,
+  missing        text check (length(missing) <= 200),
+  window_minutes integer not null default 10 check (window_minutes between 1 and 1440)
+);
+create table app.reply_event (
+  id          bigint generated always as identity primary key,
+  channel     text not null references app.reply_channel (channel),
+  ref         text not null check (length(ref) between 1 and 120),
+  received_at timestamptz not null default now(),
+  replied_at  timestamptz,
+  replied_by  text check (replied_by in ('code', 'assistant', 'person')),
+  alerted     boolean not null default false,
+  unique (channel, ref)
+);
+create index reply_event_open on app.reply_event (received_at) where replied_at is null;
+create index reply_event_channel on app.reply_event (channel, received_at desc);
+alter table app.reply_channel enable row level security;
+alter table app.reply_event enable row level security;
+revoke all on app.reply_channel, app.reply_event from public, anon, authenticated;
+grant select, insert, update on app.reply_channel, app.reply_event to service_role;
+revoke all on sequence app.reply_event_id_seq from public, anon, authenticated;
+grant usage on sequence app.reply_event_id_seq to service_role;
+
+-- a message came in (idempotent: the same channel and ref is one message)
+create function app.reply_in(p jsonb) returns void
+language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  insert into app.reply_event (channel, ref, received_at)
+  values (p ->> 'channel', left(p ->> 'ref', 120), coalesce((p ->> 'at')::timestamptz, now()))
+  on conflict (channel, ref) do nothing;
+exception when others then null;
+end $$;
+
+-- it was answered, by 'code', 'assistant' or 'person'
+create function app.reply_out(p jsonb) returns void
+language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  update app.reply_event set replied_at = coalesce((p ->> 'at')::timestamptz, now()), replied_by = p ->> 'by'
+   where channel = p ->> 'channel' and ref = left(p ->> 'ref', 120) and replied_at is null;
+exception when others then null;
+end $$;
+
+-- the messages nobody answered inside their channel's window
+create function app.reply_unanswered(p_now timestamptz default now()) returns table (channel text, ref text, received_at timestamptz)
+language sql stable security definer set search_path = app, pg_temp as $$
+  select e.channel, e.ref, e.received_at from app.reply_event e join app.reply_channel c using (channel)
+   where e.replied_at is null and c.enabled and e.received_at < p_now - make_interval(mins => c.window_minutes) $$;
+
+-- the job: one To do for each message that waited too long
+create function app.reply_watch(p_now timestamptz default now()) returns integer
+language plpgsql volatile security definer set search_path = app, pg_temp as $$
+declare r record; n integer := 0;
+begin
+  for r in select u.channel, u.ref, c.label, c.window_minutes from app.reply_unanswered(p_now) u join app.reply_channel c using (channel)
+            join app.reply_event e on e.channel = u.channel and e.ref = u.ref where not e.alerted loop
+    insert into app.todo (title, priority, source)
+    values (format('%s message waited over %s minutes without a reply', r.label, r.window_minutes), 1, 'reply_unanswered:' || r.channel || ':' || r.ref);
+    update app.reply_event set alerted = true where channel = r.channel and ref = r.ref;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- the Reply channels matrix: one row a channel
+create function app.reply_channel_matrix(p_now timestamptz default now()) returns jsonb
+language sql stable security definer set search_path = app, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'channel', c.channel, 'label', c.label, 'on', c.enabled, 'connected', c.connected, 'missing', c.missing, 'window_minutes', c.window_minutes,
+    'last_in', (select max(received_at) from app.reply_event e where e.channel = c.channel),
+    'last_reply', (select max(replied_at) from app.reply_event e where e.channel = c.channel),
+    'code_7d', (select count(*) from app.reply_event e where e.channel = c.channel and e.replied_by = 'code' and e.received_at > p_now - interval '7 days'),
+    'assistant_7d', (select count(*) from app.reply_event e where e.channel = c.channel and e.replied_by = 'assistant' and e.received_at > p_now - interval '7 days'),
+    'person_7d', (select count(*) from app.reply_event e where e.channel = c.channel and e.replied_by = 'person' and e.received_at > p_now - interval '7 days'),
+    'unanswered', (select count(*) from app.reply_unanswered(p_now) u where u.channel = c.channel)
+  ) order by c.sort, c.channel), '[]'::jsonb) from app.reply_channel c $$;
+revoke all on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) from public, anon, authenticated;
+grant execute on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) to service_role;
