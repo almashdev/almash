@@ -15,7 +15,7 @@ create table app.ai_served (
 create index ai_served_at_idx on app.ai_served (at);
 create table app.ai_spend_line (
   one        boolean primary key default true check (one),
-  alert_usd  numeric not null default 5 check (alert_usd > 0),
+  alert_usd  numeric not null default 20 check (alert_usd > 0),
   stop_usd   numeric not null default 40 check (stop_usd >= alert_usd)
 );
 insert into app.ai_spend_line default values;

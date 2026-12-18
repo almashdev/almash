@@ -1053,5 +1053,5 @@ How to use this file:
 - Test: packages/kit/src/sql/tests/23_ai_spend.sql (9 pass), packages/kit/src/ai/spend.test.ts
 - Asked: Dec 11 2026 (owner, CarmaCars REQ-861: "I think you should alert me at $5 spend, because it's not really worth more than $5"); ported under REQ-103
 - Owner: "I think you should alert me at $5 spend, because it's not really worth more than $5"
-- Rule: each paid AI call is recorded with its cost; at the alert line one To do opens; at the stop line background AI waits until next month while a person's live chat keeps running. Defaults here: alert US$5, stop US$40 (a row an Admin may change; CarmaCars uses US$5 and US$6).
+- Rule: each paid AI call is recorded with its cost; at the alert line one To do opens; at the stop line background AI waits until next month while a person's live chat keeps running. Defaults here: alert US$20, stop US$40 (owner, Dec 6; a row an Admin may change; CarmaCars uses US$5 and US$6).
 - Done when: each brand that has AI_API_KEY records calls and asks the guard, on kit 0.34.0 or later.

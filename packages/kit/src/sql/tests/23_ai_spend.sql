@@ -16,7 +16,7 @@ set role service_role;
 select test.eq('only this month counts, under the lines: running', (app.ai_spend((date '2026-03-15' + time '10:00') at time zone 'America/Toronto') ->> 'stopped')::boolean, false);
 reset role;
 select test.eq('no alert under the line', (select count(*) from app.todo where source = 'ai_spend_alert:2026-03'), 0::bigint);
-insert into app.ai_served (purpose, provider, ok, usd, at) values ('c', 'workers_ai', true, 3, (date '2026-03-04' + time '10:00') at time zone 'America/Toronto');
+insert into app.ai_served (purpose, provider, ok, usd, at) values ('c', 'workers_ai', true, 18, (date '2026-03-04' + time '10:00') at time zone 'America/Toronto');
 set role service_role;
 select app.ai_spend((date '2026-03-15' + time '10:00') at time zone 'America/Toronto');
 reset role;
@@ -27,7 +27,7 @@ select test.eq('one To do at the alert line, not two', (select count(*) from app
 set role service_role;
 select test.eq('still running at the alert line', (app.ai_spend((date '2026-03-15' + time '10:00') at time zone 'America/Toronto') ->> 'stopped')::boolean, false);
 reset role;
-insert into app.ai_served (purpose, provider, ok, usd, at) values ('d', 'workers_ai', true, 40, (date '2026-03-05' + time '10:00') at time zone 'America/Toronto');
+insert into app.ai_served (purpose, provider, ok, usd, at) values ('d', 'workers_ai', true, 20, (date '2026-03-05' + time '10:00') at time zone 'America/Toronto');
 set role service_role;
 select test.eq('stopped at the stop line', (app.ai_spend((date '2026-03-15' + time '10:00') at time zone 'America/Toronto') ->> 'stopped')::boolean, true);
 reset role;
