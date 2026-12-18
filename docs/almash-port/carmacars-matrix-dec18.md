@@ -185,3 +185,9 @@ Source: CarmaCars REQs asked Dec 6 to Dec 14 with status done or in progress (17
 | REQ-1129 | Field staff expense cards in Apple Pay, switched on only when needed (Dec 13 2026) | N/A | |
 
 Counts: {'KIT': 84, 'N/A': 95, 'UNSORTED': 0}
+
+## Verified gaps in the kit (Dec 18, grep of packages/kit/src, kit 0.33.0)
+No file mentions: Apple Hide My Email (REQ-1142), an AI spend alert and stop (REQ-861), Lens click and scroll analytics and Watch (REQ-1096, 1097), upsell pop-ups (REQ-1065), voice dictation, instant lead reply (REQ-1145). Pull-to-refresh actions (REQ-845, 1002) exist in native-app/pull-actions. Auto-close exists for chats only; the To do auto-close rules (REQ-1082, 1083, 1091) are not in the kit.
+
+## Blocker for the builds
+The CarmaCars checkout in this session is the small `main` (no REQ-861, 1096 or 1065 code). The implementations sit on CarmaCars train and thread branches. Each build needs its source branch named by the coordinator before it can be ported; without it the build would be new code, not a port.
