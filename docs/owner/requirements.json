@@ -1186,5 +1186,53 @@
     "done_when": "agents.yml status shows the container up with every key set, agents.yml academy passes every quiz, agents.yml once takes an item, and each role is switched on in the hub.",
     "proof": "hub/db/migrations/0027_agent_setup.sql, infra/agents/ (Dockerfile, docker-compose.yml, run.sh, make-keys.sh), infra/server/agents.sh, .github/workflows/agents.yml, agents/agent.mjs (ALMASH_STATE_DIR)",
     "test": "hub/db/tests/21_role_agents.sql (0027 block)"
+  },
+  {
+    "id": "REQ-103",
+    "title": "Port every CarmaCars change to the Almash builds (CarmaCars REQ-1177)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)",
+    "owner_quote": "\"you need to port over all the changes you've done to Karma Cars to the other builds.\"",
+    "rule": "every shipped CarmaCars REQ is classed KIT, BRAND or N/A; each KIT one is built once in @almash/kit and live on all brands (PRs only, threads may merge green Almash PRs).",
+    "done_when": "the matrix shows every KIT row live on all eight brands.",
+    "proof": "docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A)",
+    "test": "GAP (a matrix is a document; each KIT build adds its own test)"
+  },
+  {
+    "id": "REQ-104",
+    "title": "boook.ca and ajar.rent list every CarmaCars car through a public fleet API, attributed (CarmaCars REQ-1193)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)",
+    "owner_quote": "\"book.ca and ajar.rent need to have all of the vehicles from caramacars.ca via an API or something, and they have to say that all of the car-related bookings on those platforms are from karmacars.ca.\"",
+    "rule": "a public read-only fleet API on carmacars.ca (no plates, no VINs) and a kit module render the cars on Boook and Ajar with \"Booked through CarmaCars.ca\", a ref link and a canonical to carmacars.ca.",
+    "done_when": "both sites list the cars and a click lands on the right car page with the ref tag.",
+    "proof": null,
+    "test": null
+  },
+  {
+    "id": "REQ-105",
+    "title": "Ajar region rules, rental business data, free accounts and lead re-routing (CarmaCars REQ-1194)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)",
+    "owner_quote": "\"a jar.rent should say that all of the property related rentals and all of the boat related rentals for the Greater Toronto area r through book.ca. and car related rentals only for the Greater Toronto Area are done through karmacars.ca. But for all other regions, it should just be as normal for a booking platform / listing platform. a jar.rent really needs to start scraping data of rental related businesses in every single region in Canada, USA, and start inputting their inventory and creating a free account for any of them and all of them with all of their inventory on it, and email them with their account link and tell them that they're getting free leads, and give them a dashboard where they can see their leads and notify them whenever they get a request for their item. However, if a renter is requesting an item which is not getting responded to, then it should automatically request a similar item from a different person after a short period of time. And it should just go on and on up until somebody responds to that.\"",
+    "rule": "GTA routing rules live; per region sourced data, unclaimed free accounts, lead dashboard, notifications, automatic re-request of a similar item after a wait. No claim email leaves until the owner approves the legal check and the warmed sending domain (decision card Dec 18).",
+    "done_when": "one region works end to end with a test request.",
+    "proof": null,
+    "test": null
+  },
+  {
+    "id": "REQ-106",
+    "title": "BuyBack iPhone price database with offer and listing prices (CarmaCars REQ-1198)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)",
+    "owner_quote": "\"You need to scrape Facebook Marketplace for the average price of every single storage of every single year of iPhone to put that database on the BuyBook program website, and then generate the offer price for all of those phones, which should be at like 60% off of the retail price, and then the listing price should be at like 10% below the retail price.\"",
+    "rule": "a price table per model and storage (median, spread, sample size, source), refreshed weekly; offer and listing factors are Admin settings (default offer 0.60 and listing 0.90 of the market median, to confirm). Source chosen by decision card Dec 18 because Marketplace scraping breaks Meta terms.",
+    "done_when": "every model and storage has a price, an offer and a listing price, refreshed weekly.",
+    "proof": null,
+    "test": null
   }
 ]

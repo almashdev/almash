@@ -1014,3 +1014,33 @@ How to use this file:
 - Test: hub/db/tests/21_role_agents.sql (0027 block)
 - Done when: agents.yml status shows the container up with every key set, agents.yml academy passes every quiz, agents.yml once takes an item, and each role is switched on in the hub.
 - Hold (Dec 14 2026 01:14 UTC, owner: "just leave the Almash agents off for now up until the Karma Cars one is fully trained, and then we can use whatever learnings to change for the Almash ones."): every Almash agent stays switched off. The runner is installed, trained and signs in (agents.yml once, Dec 14), but no role is switched on until every CarmaCars agent has passed its academy and run live, and what that teaches is applied to the Almash agents first. Dec 14 CarmaCars learnings, applied: (1) an academy run is a quiz audit: CarmaCars agents failed only where a quiz had two right options or a lesson did not teach the answer (CarmaCars migration 6800); the Almash runner now logs each missed question with the answer given and expected, so a brand's academy is fixed instead of retried. (2) A switched-on agent answered a read-only staff request correctly within two minutes and changed nothing (CarmaCars AG-1001).
+
+### REQ-103 Port every CarmaCars change to the Almash builds (CarmaCars REQ-1177)
+- Status: in progress
+- Proof: docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A)
+- Test: GAP (a matrix is a document; each KIT build adds its own test)
+- Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
+- Owner: "you need to port over all the changes you've done to Karma Cars to the other builds."
+- Rule: every shipped CarmaCars REQ is classed KIT, BRAND or N/A; each KIT one is built once in @almash/kit and live on all brands (PRs only, threads may merge green Almash PRs).
+- Done when: the matrix shows every KIT row live on all eight brands.
+
+### REQ-104 boook.ca and ajar.rent list every CarmaCars car through a public fleet API, attributed (CarmaCars REQ-1193)
+- Status: in progress
+- Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
+- Owner: "book.ca and ajar.rent need to have all of the vehicles from caramacars.ca via an API or something, and they have to say that all of the car-related bookings on those platforms are from karmacars.ca."
+- Rule: a public read-only fleet API on carmacars.ca (no plates, no VINs) and a kit module render the cars on Boook and Ajar with "Booked through CarmaCars.ca", a ref link and a canonical to carmacars.ca.
+- Done when: both sites list the cars and a click lands on the right car page with the ref tag.
+
+### REQ-105 Ajar region rules, rental business data, free accounts and lead re-routing (CarmaCars REQ-1194)
+- Status: in progress
+- Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
+- Owner: "a jar.rent should say that all of the property related rentals and all of the boat related rentals for the Greater Toronto area r through book.ca. and car related rentals only for the Greater Toronto Area are done through karmacars.ca. But for all other regions, it should just be as normal for a booking platform / listing platform. a jar.rent really needs to start scraping data of rental related businesses in every single region in Canada, USA, and start inputting their inventory and creating a free account for any of them and all of them with all of their inventory on it, and email them with their account link and tell them that they're getting free leads, and give them a dashboard where they can see their leads and notify them whenever they get a request for their item. However, if a renter is requesting an item which is not getting responded to, then it should automatically request a similar item from a different person after a short period of time. And it should just go on and on up until somebody responds to that."
+- Rule: GTA routing rules live; per region sourced data, unclaimed free accounts, lead dashboard, notifications, automatic re-request of a similar item after a wait. No claim email leaves until the owner approves the legal check and the warmed sending domain (decision card Dec 18).
+- Done when: one region works end to end with a test request.
+
+### REQ-106 BuyBack iPhone price database with offer and listing prices (CarmaCars REQ-1198)
+- Status: in progress
+- Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
+- Owner: "You need to scrape Facebook Marketplace for the average price of every single storage of every single year of iPhone to put that database on the BuyBook program website, and then generate the offer price for all of those phones, which should be at like 60% off of the retail price, and then the listing price should be at like 10% below the retail price."
+- Rule: a price table per model and storage (median, spread, sample size, source), refreshed weekly; offer and listing factors are Admin settings (default offer 0.60 and listing 0.90 of the market median, to confirm). Source chosen by decision card Dec 18 because Marketplace scraping breaks Meta terms.
+- Done when: every model and storage has a price, an offer and a listing price, refreshed weekly.
