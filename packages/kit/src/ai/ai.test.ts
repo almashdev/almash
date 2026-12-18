@@ -35,3 +35,17 @@ test('a 400 on the schema is asked again without it; 429 waits and retries', asy
   const r = await aiChat({ AI_API_KEY: 'k', AI_API_BASE: 'http://p/v1' }, { ...req, format: { type: 'object', properties: {} } }, { fetch: f });
   assert.equal(r.ok, true); assert.match(bodies[0]!, /json_schema/); assert.doesNotMatch(bodies[1]!, /response_format/);
 });
+test('with a spend guard: a paid call is recorded with its cost; background work waits at the stop line, a person does not', async () => {
+  const rows: Array<{ purpose: string; usd: number | null; ok: boolean }> = [];
+  let stopped = false;
+  const spend = { stopped: async () => stopped, record: (r: { purpose: string; usd: number | null; ok: boolean }) => { rows.push(r); } };
+  const env = { AI_API_KEY: 'k', CLOUDFLARE_ACCOUNT_ID: 'abc' };
+  const f = (async () => ok('x')) as unknown as typeof fetch;
+  const a = await aiChat(env, req, { fetch: f, spend, purpose: 'notes', background: true });
+  assert.equal(a.ok, true); assert.equal(rows.length, 1); assert.equal(rows[0]!.purpose, 'notes'); assert.equal(rows[0]!.usd, 0.000003);
+  stopped = true;
+  const b = await aiChat(env, req, { fetch: f, spend, purpose: 'notes', background: true });
+  assert.equal(b.ok, false); assert.equal(rows.length, 1);
+  const c = await aiChat(env, req, { fetch: f, spend, purpose: 'chat' });
+  assert.equal(c.ok, true); assert.equal(rows.length, 2);
+});

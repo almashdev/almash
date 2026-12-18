@@ -5,6 +5,7 @@
 // Same names as CarmaCars (REQ-836): AI_API_KEY, AI_API_BASE, CLOUDFLARE_ACCOUNT_ID, AI_TEXT_MODEL, AI_VISION_MODEL.
 // Every failure is an answer, never a throw. `fetch` is passed in so tests run against a stand-in.
 import { ollamaChat, type ChatOut, type OllamaChat } from '../chat/model.ts';
+import { PRICE_DEFAULTS, pricePair, usdOf } from './spend.ts';
 
 type Fetch = typeof fetch;
 type Env = Record<string, string | undefined> | ((k: string) => string | undefined);
@@ -67,15 +68,29 @@ export async function apiChat(conf: ApiConf, model: string, c: AiRequest, timeou
   return first;
 }
 
-export interface AiOpts { timeoutMs?: number; fetch?: Fetch; vision?: boolean }
+/** The spend guard (REQ-107): `stopped` is spendGuard(...) over app.ai_spend; `record` calls app.ai_served_add. Both are the brand's. */
+export interface AiSpend { stopped: () => Promise<boolean>; record: (row: { purpose: string; provider: string; ok: boolean; reason: string | null; model: string | null; ms: number; usd: number | null }) => void | Promise<void> }
+export interface AiOpts { timeoutMs?: number; fetch?: Fetch; vision?: boolean; /** what the call is for, kept with its cost */ purpose?: string; /** background work (copy, scoring) waits at the stop line; a person's chat never does */ background?: boolean; spend?: AiSpend }
 
-/** One model call: the paid API first; when it fails and the server's own model is still set (LLM_URL), that answers instead. */
+const priceOf = (env: Env, vision: boolean) => pricePair(get(env, vision ? 'AI_VISION_PRICE' : 'AI_TEXT_PRICE')) ?? (vision ? PRICE_DEFAULTS.vision : PRICE_DEFAULTS.text);
+
+/** One model call: the paid API first; when it fails and the server's own model is still set (LLM_URL), that answers instead.
+ *  With `spend`, each paid call is recorded with its cost, and background work skips the paid API once the month's stop line is reached. */
 export async function aiChat(env: Env, c: AiRequest, o: AiOpts = {}): Promise<ChatOut> {
   const api = apiConfFrom(env);
   let last: ChatOut | null = null;
   if (api) {
-    last = await apiChat(api, o.vision ? api.visionModel : api.textModel, c, o.timeoutMs, o.fetch);
-    if (last.ok) return last;
+    if (o.background && o.spend && (await o.spend.stopped().catch(() => false))) {
+      last = { ok: false, reason: 'unavailable', message: 'Background AI is paused until next month (the spend line was reached)' };
+    } else {
+      const t0 = Date.now();
+      last = await apiChat(api, o.vision ? api.visionModel : api.textModel, c, o.timeoutMs, o.fetch);
+      if (o.spend) {
+        const usd = last.ok ? usdOf(priceOf(env, !!o.vision), last.promptTokens, last.outputTokens) : null;
+        void Promise.resolve(o.spend.record({ purpose: o.purpose ?? 'unknown', provider: api.provider, ok: last.ok, reason: last.ok ? null : last.reason, model: last.ok ? last.model : null, ms: Date.now() - t0, usd })).catch(() => undefined);
+      }
+      if (last.ok) return last;
+    }
   }
   const base = get(env, 'LLM_URL');
   if (base) {
