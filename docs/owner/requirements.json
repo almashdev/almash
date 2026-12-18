@@ -1239,12 +1239,24 @@
     "id": "REQ-107",
     "title": "AI spend alert and stop on every brand that pays for AI (CarmaCars REQ-861)",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "in progress",
+    "status": "done",
     "asked": "Dec 11 2026 (owner, CarmaCars REQ-861: \"I think you should alert me at $5 spend, because it's not really worth more than $5\"); ported under REQ-103",
     "owner_quote": "\"I think you should alert me at $5 spend, because it's not really worth more than $5\"",
     "rule": "each paid AI call is recorded with its cost; at the alert line one To do opens; at the stop line background AI waits until next month while a person's live chat keeps running. Defaults here: alert US$20, stop US$40 (owner, Dec 6; a row an Admin may change; CarmaCars uses US$5 and US$6).",
     "done_when": "each brand that has AI_API_KEY records calls and asks the guard, on kit 0.34.0 or later.",
     "proof": "packages/kit/src/sql/ai-spend.sql.tmpl, packages/kit/src/ai/spend.ts (kit 0.34.0); source CarmaCars migrations 6254 and 6380 and web/src/integrations/ai/api.ts",
     "test": "packages/kit/src/sql/tests/23_ai_spend.sql (9 pass), packages/kit/src/ai/spend.test.ts"
+  },
+  {
+    "id": "REQ-108",
+    "title": "Reply watch and Reply channels matrix on every brand (CarmaCars REQ-1173)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Dec 15 2026 (owner, CarmaCars REQ-1173); passed on Dec 18 by the CarmaCars reply-channels thread",
+    "owner_quote": "\"Almash: the same ack and watch for each brand\"",
+    "rule": "build once in the kit. One watch alerts when a text, email or chat message gets no reply in 10 minutes (the window is a setting). The Reply channels matrix page shows each channel's health in every brand's Admin. Brands configure which channels exist; no per-brand copies.",
+    "done_when": "the kit ships the watch and the matrix page and every brand with those channels has them live.",
+    "proof": "none yet; source on the carmacars branch claude/project-thread-xoirlj: migration 7220 (app.reply_channel_matrix, reply_probes, daily probe, alert rule reply_channel_dead), migration 6780 (app.inbound_ack, app.lead_unanswered, job_lead_reply_watch), web/src/server/reply-channels.ts, web/src/features/reply-channels",
+    "test": "none yet"
   }
 ]
