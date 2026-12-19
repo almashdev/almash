@@ -1064,7 +1064,7 @@
     "owner_quote": "\"the discount game thing should be on the bottom left but its not and the chat should be on the bottom right and its not\"",
     "rule": "the game badge and card are at the bottom left; the chat launcher and panel at the bottom right. Supersedes the stacking of the game badge above the chat in REQ-087; the no-overlap rule stays.",
     "done_when": "on every brand at 375 and 1440 the game is bottom left and the chat bottom right, checked in CI.",
-    "proof": "none yet",
+    "proof": "kit bin/float-overlap.mjs:54-60 fails when the chat (data-ak-kind=chat) is not bottom right or the game not bottom left, at 375 and 1440. Every brand's CI check job runs it unconditionally: Ajar tests/e2e/run.mjs:487 (scripts/check-all.sh), Boook tests/smoke/run.ts:106, CleanGuys and BuyBack scripts/check-all.sh, Zillions scripts/e2e.sh, AdRunners scripts/e2e.ts, TokenRocket scripts/smoke.ts:270, PiggyBank tests/lint/smoke.mjs:166 (TokenRocket and PiggyBank have chat only). All eight check jobs passed Dec 19 (REQ-055 PR runs; Zillions, AdRunners, CleanGuys logs print 0 problems). Done after the brand deploys and a live check",
     "test": "kit float-overlap check also fails when the chat launcher is not at the bottom right or the game badge not at the bottom left"
   },
   {
