@@ -1017,7 +1017,7 @@ How to use this file:
 
 ### REQ-103 Port every CarmaCars change to the Almash builds (CarmaCars REQ-1177)
 - Status: in progress
-- Proof: docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A)
+- Proof: docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A). Dec 19 ports: kit 0.40.0 (PR 293: upsell, AppleRelayNote Hide My Email note, mail-auth check, chat hold lines; CarmaCars 1065, 1142, 1145) merged on Ajar 88, Boook 93, CleanGuys 81, Zillions 100, AdRunners 78, TokenRocket 77, BuyBack 64, PiggyBank 58; Lens kit 0.41.0/0.41.1 (PR 294, 295; CarmaCars 1096, 1097) on Boook 94, CleanGuys 82, TokenRocket 78. Lens waits for a cookie consent notice on Ajar, Zillions, BuyBack and AdRunners; not on PiggyBank. Open: CarmaCars 6780 inbound_ack, mail-auth check in brand CI, Zillions quantity upsell. Live after the brand deploys
 - Test: GAP (a matrix is a document; each KIT build adds its own test)
 - Lens (CarmaCars REQ-1096, REQ-1097, Dec 19): kit 0.41.0 `lens` and `sql/lens.sql.tmpl` (recordings, heat maps, rage and dead clicks, AI-channel visits, Watch page on a live visitor). Test: packages/kit/src/lens/model.test.ts, packages/kit/src/sql/tests/25_lens.sql. Brand wiring PRs follow.
 - Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)

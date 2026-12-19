@@ -1196,7 +1196,7 @@
     "owner_quote": "\"you need to port over all the changes you've done to Karma Cars to the other builds.\"",
     "rule": "every shipped CarmaCars REQ is classed KIT, BRAND or N/A; each KIT one is built once in @almash/kit and live on all brands (PRs only, threads may merge green Almash PRs).",
     "done_when": "the matrix shows every KIT row live on all eight brands.",
-    "proof": "docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A)",
+    "proof": "docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A). Dec 19 ports: kit 0.40.0 (PR 293: upsell, AppleRelayNote Hide My Email note, mail-auth check, chat hold lines; CarmaCars 1065, 1142, 1145) merged on Ajar 88, Boook 93, CleanGuys 81, Zillions 100, AdRunners 78, TokenRocket 77, BuyBack 64, PiggyBank 58; Lens kit 0.41.0/0.41.1 (PR 294, 295; CarmaCars 1096, 1097) on Boook 94, CleanGuys 82, TokenRocket 78. Lens waits for a cookie consent notice on Ajar, Zillions, BuyBack and AdRunners; not on PiggyBank. Open: CarmaCars 6780 inbound_ack, mail-auth check in brand CI, Zillions quantity upsell. Live after the brand deploys",
     "test": "GAP (a matrix is a document; each KIT build adds its own test)"
   },
   {
