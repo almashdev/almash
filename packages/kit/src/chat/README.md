@@ -18,3 +18,6 @@ Brand work left to each business: its `BrandChat` (facts, tools, FAQs, lead hook
 ## Rules instead of a model (kit 0.15.0, REQ-086)
 Run a chat turn with `rulesAgent(brand, input)` instead of `runAgent(brand, localModel(...), input)`. Order: escalation words (person, complaint, payment...), then the brand's FAQ entries, then the planner in `rules.ts` (greeting, thanks, capture a name and a way to reach the visitor and start the request, ask for what is missing). Anything else is handed to a person. No model, so no timeout, no key, no cost. Brands that need a price or availability answer add `faqs` and `tools`; the planner never states an amount itself.
 `localModel` stays exported for a brand that still wants a model; it is not wired anywhere.
+
+## Instant reply (kit 0.40.0, REQ-103; CarmaCars REQ-1145)
+A payment or problem question goes to a person and the visitor reads a fixed line at once (`ESCALATION_HOLD`) when they left an email or phone, so the chat never sits silent. A brand answers each topic in its own voice with `BrandChat.hold` (`{ payment, problem, insurance, ... }`), and adds the topics only it has (insurance, a deposit, a missed visit) as patterns in `escalate`. The line is fixed text: no amount, no promise, no contact. Staff are alerted either way. No SQL change (`app.chat_handoff` already takes the message).

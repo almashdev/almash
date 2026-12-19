@@ -1023,6 +1023,7 @@ How to use this file:
 - Owner: "you need to port over all the changes you've done to Karma Cars to the other builds."
 - Rule: every shipped CarmaCars REQ is classed KIT, BRAND or N/A; each KIT one is built once in @almash/kit and live on all brands (PRs only, threads may merge green Almash PRs).
 - Done when: the matrix shows every KIT row live on all eight brands.
+- Proof update (Dec 19): kit 0.40.0 builds three KIT rows once: upsell (REQ-1065, `upsell`), Hide My Email (REQ-1142, `forms/apple-relay`, `almash-check-mail-auth`) and chat instant reply (REQ-1145, `BrandChat.hold`). Test: packages/kit/src/upsell/upsell.test.ts, packages/kit/src/forms/apple-relay.test.ts, packages/kit/src/chat/chat.test.ts. Brand wiring PRs follow.
 
 ### REQ-104 boook.ca and ajar.rent list every CarmaCars car through a public fleet API, attributed (CarmaCars REQ-1193)
 - Status: in progress

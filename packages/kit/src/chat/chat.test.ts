@@ -111,3 +111,30 @@ test('rules: escalation words still go to a person first', async () => {
   const r = await rulesAgent(brand, { history: [], text: 'I want a refund' });
   assert.equal(r.handoff?.escalation, 'payment');
 });
+
+test('instant reply: a payment or problem question carries a fixed line, a brand line overrides it, an insurance question is the brand\'s own', async () => {
+  const pay = await rulesAgent(brand, { history: [], text: 'I was charged twice' });
+  assert.match(handoffFor(pay).hold!, /check the payment/);
+  const mine = { ...brand, hold: { payment: 'Thanks. We are looking at the charge now.' }, escalate: [['insurance', /\b(insurance|coverage)\b/i]] as Array<['insurance', RegExp]> };
+  assert.equal(handoffFor(await rulesAgent(mine, { history: [], text: 'refund please' })).hold, 'Thanks. We are looking at the charge now.');
+  assert.equal(handoffFor(await rulesAgent(brand, { history: [], text: 'I want to complain' })).hold, undefined);
+  assert.equal(handoffFor(await rulesAgent(brand, { history: [], text: 'is there insurance' })).hold, undefined);
+  const ins = await rulesAgent({ ...mine, hold: { insurance: 'You can add a plan to your request. Its price shows before you pay.' } }, { history: [], text: 'how does insurance work' });
+  assert.equal(ins.handoff?.escalation, 'insurance');
+  assert.match(handoffFor(ins).hold!, /plan/);
+});
+
+test('instant reply: the visitor reads the line at once only when we can reach them later; staff are alerted either way', async () => {
+  const calls: Array<[string, string | undefined]> = [];
+  const mk = (contact: { email?: string; phone?: string }) => ({
+    db: { visitorMessage: async () => ({ ok: true, ai: true, history: [], ...contact }), aiReply: async () => ({}), staffNote: async () => ({}), poll: async () => ({ ok: true }),
+      handoff: async (_t: string, reason: string, message?: string) => { calls.push([reason, message]); return {}; } } as never,
+    answer: () => rulesAgent(brand, { history: [], text: 'I was charged twice' })
+  });
+  const body = { action: 'send', token: 'a'.repeat(64), text: 'I was charged twice' };
+  await visitorAction(mk({ email: 'a@example.test' }), body);
+  await visitorAction(mk({}), body);
+  assert.match(calls[0]![1]!, /check the payment/);
+  assert.equal(calls[1]![1], undefined);
+  assert.equal(calls[0]![0], calls[1]![0]);
+});
