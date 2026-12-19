@@ -587,8 +587,8 @@ How to use this file:
 - Done when: each repo has all three and a check that every guide button exists.
 
 ### REQ-055 Mobile text fits; What's new and Report a bug on every build
-- Status: not started
-- Proof: What's new on every brand's staff portal (kit whatsnew): BuyBack, AdRunners, TokenRocket and PiggyBank earlier; CleanGuys 0076 (PR 64), Zillions 0076 (PR 90), Ajar 0107 (PR 75), Boook 0074 (PR 76), merged Dec 7. Report a bug: kit bug-report on every brand except Boook, which keeps the older one-page report (src/app/staff/bug). Open: the 360 px overflow e2e for both, and Boook on the kit bug report
+- Status: in progress
+- Proof: kit 0.38.0 (Dec 19, REQ-1223 sweep): bin/portal-widgets-width.mjs opens a signed-in portal page at 360 and 1440, checks both buttons and fails when either dialog reaches past the window; brand e2e wiring follows. Earlier: What's new on every brand's staff portal (kit whatsnew): BuyBack, AdRunners, TokenRocket and PiggyBank earlier; CleanGuys 0076 (PR 64), Zillions 0076 (PR 90), Ajar 0107 (PR 75), Boook 0074 (PR 76), merged Dec 7. Report a bug: kit bug-report on every brand except Boook, which keeps the older one-page report (src/app/staff/bug). Open: the 360 px overflow e2e for both, and Boook on the kit bug report
 - Test: to be added with the work
 - Asked: Nov 14 (recorded Dec 4 from the chat audit)
 - Owner: "on mobile, there’s a bunch of things that don’t show up properly, like the what’s new and report a bug thing. The text is just going off on the sides. Make sure to implement all of these for all the Elmash builds."
