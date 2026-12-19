@@ -37,3 +37,10 @@ insert into pg_temp.msg (conv, sender, at) values ('t2', 'ai', '2026-03-04T09:01
 insert into pg_temp.msg (conv, sender, staff_id, meta, at) values ('t4', 'staff', 's1', '{"staff_only": true}', '2026-03-04T09:01:00Z');
 select test.eq('the trigger records who answered', (select string_agg(ref || '=' || coalesce(replied_by, 'open'), ' ' order by ref) from app.reply_event where ref like 't_'), 't1=person t2=assistant t3=code t4=open');
 select test.eq('an internal note is not a reply', (select count(*) from app.reply_unanswered('2026-03-04T09:30:00Z') where ref = 't4'), 1::bigint);
+-- 0.37.1: a hand-off line ("a person will reply") never closes the message
+insert into pg_temp.msg (conv, sender, at) values ('t5', 'visitor', '2026-03-05T09:00:00Z'), ('t6', 'visitor', '2026-03-05T09:00:00Z');
+insert into pg_temp.msg (conv, sender, meta, at) values ('t5', 'ai', '{"handoff": true}', '2026-03-05T09:00:05Z');
+create table pg_temp.msg2 (conv text, sender text, source text, at timestamptz not null);
+create trigger rw2 after insert on pg_temp.msg2 for each row execute function app.reply_watch_row('chat', 'conv', 'sender', 'visitor', '', 'bot', 'staff', '', 'at', 'source', 'handoff,rule');
+insert into pg_temp.msg2 values ('t7', 'visitor', null, '2026-03-05T09:00:00Z'), ('t7', 'bot', 'handoff', '2026-03-05T09:00:05Z'), ('t8', 'visitor', null, '2026-03-05T09:00:00Z'), ('t8', 'bot', 'faq', '2026-03-05T09:00:05Z');
+select test.eq('hand-off lines leave the message open, a real answer closes it', (select string_agg(ref || '=' || coalesce(replied_by, 'open'), ' ' order by ref) from app.reply_event where ref in ('t5', 't7', 't8')), 't5=open t7=open t8=assistant');
