@@ -588,8 +588,8 @@ How to use this file:
 
 ### REQ-055 Mobile text fits; What's new and Report a bug on every build
 - Status: in progress
-- Proof: kit 0.38.0 (Dec 19, REQ-1223 sweep): bin/portal-widgets-width.mjs opens a signed-in portal page at 360 and 1440, checks both buttons and fails when either dialog reaches past the window; brand e2e wiring follows. Earlier: What's new on every brand's staff portal (kit whatsnew): BuyBack, AdRunners, TokenRocket and PiggyBank earlier; CleanGuys 0076 (PR 64), Zillions 0076 (PR 90), Ajar 0107 (PR 75), Boook 0074 (PR 76), merged Dec 7. Report a bug: kit bug-report on every brand except Boook, which keeps the older one-page report (src/app/staff/bug). Open: the 360 px overflow e2e for both, and Boook on the kit bug report
-- Test: to be added with the work
+- Proof: kit 0.38.1 (Dec 19, REQ-1223 sweep): bin/portal-widgets-width.mjs opens a signed-in portal page at 360 and 1440, checks the What's new and Report a bug buttons and fails when either dialog reaches past the window (0.38.1 signs in with __Host- cookies). Every brand runs it per staff role and is on the kit bug report: Ajar PR 87, CleanGuys 80, Zillions 99, TokenRocket 76, PiggyBank 57 (migration 0054), AdRunners 77 (0069, old table and door cases kept), BuyBack 62 (0084, native bug report screens, phone menu fix), Boook 92 (0081, crew can now see What's new), all merged Dec 19. Live after the brand deploys.
+- Test: each brand's widget e2e or smoke step (for example zillions tests/e2e/portal-widgets.spec.ts, boook tests/smoke/run.ts) and its bug report DB test
 - Asked: Nov 14 (recorded Dec 4 from the chat audit)
 - Owner: "on mobile, there’s a bunch of things that don’t show up properly, like the what’s new and report a bug thing. The text is just going off on the sides. Make sure to implement all of these for all the Elmash builds."
 - Rule: Each build has the What's new and Report a bug features, with no text off the screen on phones.
