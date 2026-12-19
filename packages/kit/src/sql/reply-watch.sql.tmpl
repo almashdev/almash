@@ -115,5 +115,6 @@ begin
 exception when others then return new;
 end $$;
 revoke all on function app.reply_watch_row() from public, anon, authenticated;
+grant execute on function app.reply_watch_row() to service_role;
 revoke all on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) from public, anon, authenticated;
 grant execute on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) to service_role;
