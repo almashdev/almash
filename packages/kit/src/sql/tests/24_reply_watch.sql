@@ -24,3 +24,16 @@ select test.eq('the matrix counts the code reply', (select (x ->> 'code_7d')::in
 reset role;
 select test.eq('two To do rows were opened', (select count(*) from app.todo where source like 'reply_unanswered:%'), 2::bigint);
 select test.eq('browser roles have no grant', has_function_privilege('anon', 'app.reply_watch(timestamptz)', 'execute') or has_table_privilege('authenticated', 'app.reply_event', 'select'), false);
+-- 0.37.0: a conversation ref opens again on a new message after a reply; the trigger a brand configures
+select app.reply_in('{"channel": "sms", "ref": "m2", "at": "2026-03-02T10:20:00Z"}');
+select test.eq('a new message on an answered conversation opens it again', (select replied_at is null and received_at = '2026-03-02T10:20:00Z' from app.reply_event where ref = 'm2'), true);
+select app.reply_in('{"channel": "sms", "ref": "m2", "at": "2026-03-02T10:25:00Z"}');
+select test.eq('a second message on an open conversation keeps the first time', (select received_at = '2026-03-02T10:20:00Z' from app.reply_event where ref = 'm2'), true);
+create table pg_temp.msg (id bigint generated always as identity, conv text, sender text, staff_id text, meta jsonb not null default '{}', at timestamptz not null);
+create trigger rw after insert on pg_temp.msg for each row execute function app.reply_watch_row('chat', 'conv', 'sender', 'visitor', 'system', 'ai', 'staff,out', 'staff_id', 'at');
+insert into pg_temp.msg (conv, sender, at) values ('t1', 'visitor', '2026-03-04T09:00:00Z'), ('t2', 'visitor', '2026-03-04T09:00:00Z'), ('t3', 'visitor', '2026-03-04T09:00:00Z'), ('t4', 'visitor', '2026-03-04T09:00:00Z');
+insert into pg_temp.msg (conv, sender, staff_id, at) values ('t1', 'staff', 's1', '2026-03-04T09:02:00Z');
+insert into pg_temp.msg (conv, sender, at) values ('t2', 'ai', '2026-03-04T09:01:00Z'), ('t3', 'out', '2026-03-04T09:01:00Z');
+insert into pg_temp.msg (conv, sender, staff_id, meta, at) values ('t4', 'staff', 's1', '{"staff_only": true}', '2026-03-04T09:01:00Z');
+select test.eq('the trigger records who answered', (select string_agg(ref || '=' || coalesce(replied_by, 'open'), ' ' order by ref) from app.reply_event where ref like 't_'), 't1=person t2=assistant t3=code t4=open');
+select test.eq('an internal note is not a reply', (select count(*) from app.reply_unanswered('2026-03-04T09:30:00Z') where ref = 't4'), 1::bigint);
