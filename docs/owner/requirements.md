@@ -1019,6 +1019,7 @@ How to use this file:
 - Status: in progress
 - Proof: docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A)
 - Test: GAP (a matrix is a document; each KIT build adds its own test)
+- Lens (CarmaCars REQ-1096, REQ-1097, Dec 19): kit 0.41.0 `lens` and `sql/lens.sql.tmpl` (recordings, heat maps, rage and dead clicks, AI-channel visits, Watch page on a live visitor). Test: packages/kit/src/lens/model.test.ts, packages/kit/src/sql/tests/25_lens.sql. Brand wiring PRs follow.
 - Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
 - Owner: "you need to port over all the changes you've done to Karma Cars to the other builds."
 - Rule: every shipped CarmaCars REQ is classed KIT, BRAND or N/A; each KIT one is built once in @almash/kit and live on all brands (PRs only, threads may merge green Almash PRs).
