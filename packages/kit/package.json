@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -210,6 +210,22 @@
     "./forms": {
       "types": "./src/forms/index.ts",
       "default": "./dist/forms/index.js"
+    },
+    "./upsell": {
+      "types": "./src/upsell/index.ts",
+      "default": "./dist/upsell/index.js"
+    },
+    "./upsell/nudge": {
+      "types": "./src/upsell/Nudge.tsx",
+      "default": "./dist/upsell/Nudge.js"
+    },
+    "./forms/apple-relay": {
+      "types": "./src/forms/apple-relay.ts",
+      "default": "./dist/forms/apple-relay.js"
+    },
+    "./forms/relay-note": {
+      "types": "./src/forms/AppleRelayNote.tsx",
+      "default": "./dist/forms/AppleRelayNote.js"
     },
     "./time": {
       "types": "./src/time/index.ts",
@@ -592,6 +608,7 @@
     "almash-page-width": "./bin/page-width.mjs",
     "almash-portal-widgets-width": "./bin/portal-widgets-width.mjs",
     "almash-learn": "./bin/learn.mjs",
+    "almash-check-mail-auth": "./bin/check-mail-auth.mjs",
     "almash-native-app-check": "./bin/native-app-check.mjs",
     "almash-native-app-scaffold": "./bin/native-app-scaffold.mjs",
     "almash-ledger-render": "./bin/ledger-render.mjs",

@@ -3,7 +3,7 @@
 // model. Pure functions. Principle: the assistant may only repeat amounts the database gave it in this conversation
 // (a quote, a search, the settings); anything else is refused and replaced.
 
-export type Escalation = 'person' | 'complaint' | 'problem' | 'payment' | 'legal';
+export type Escalation = 'person' | 'complaint' | 'problem' | 'payment' | 'legal' | 'insurance';
 
 const ESCALATE: Array<[Escalation, RegExp]> = [
   ['person', /\b(human|real person|an agent|live agent|representative|someone real|(talk|chat) (to|with) (someone|somebody|staff|a person|a human|an agent|a manager|the manager)|speak (to|with) (someone|somebody|a person|staff|a human|an agent|a manager|the manager)|call me|your manager)\b/i],
@@ -15,7 +15,16 @@ const ESCALATE: Array<[Escalation, RegExp]> = [
 
 export const ESCALATION_WORDS: Record<Escalation, string> = {
   person: 'asked for a person', problem: 'a problem that needs a person', payment: 'a payment, charge or refund',
-  complaint: 'a complaint', legal: 'a legal question'
+  complaint: 'a complaint', legal: 'a legal question', insurance: 'a question about insurance or protection'
+};
+
+/** Instant reply (kit 0.40.0, REQ-103; CarmaCars REQ-1145): what a visitor we can reach later reads at once when the message
+ *  goes to a person for one of these reasons (it replaces the default hand-over words; staff are still alerted). Fixed text,
+ *  never an amount, a promise or a contact. A brand sets `hold` on its BrandChat to answer each topic in its own voice
+ *  (insurance is a topic only a brand can answer: it adds its pattern to `escalate` and its line to `hold`). */
+export const ESCALATION_HOLD: Partial<Record<Escalation, string>> = {
+  problem: 'If anyone is hurt, call 911 first. A team member will reply here shortly.',
+  payment: 'We will check the payment on our side. A team member will reply here shortly.'
 };
 
 /** Why a visitor's message goes to a person straight away (no model call), or null. */

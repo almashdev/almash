@@ -2,7 +2,7 @@
 // message in, one reply (or a hand-over to a person) out. The model never computes a price: it calls the brand's
 // tools (quote, search, availability, anything the brand registers), which read the database, and its reply may only
 // repeat amounts those tools returned (guardrails.ts). Dependencies are passed in, so tests run it with a stub model.
-import { centsIn, checkReply, escalationFor, ESCALATION_WORDS, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
+import { centsIn, checkReply, escalationFor, ESCALATION_HOLD, ESCALATION_WORDS, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
 
 export interface Usage { inputTokens: number; outputTokens: number }
 export interface Step {
@@ -37,12 +37,14 @@ export interface BrandChat {
   lead(args: Record<string, string | number | undefined>): Promise<{ ok: boolean; missing?: string; reference?: string }>;
   /** Extra escalation patterns for this business (a repair, a delivery gone wrong). */
   escalate?: Array<[Escalation, RegExp]>;
+  /** Instant reply: the fixed line a visitor reads at once for each escalation topic, in the brand's voice (overrides ESCALATION_HOLD). */
+  hold?: Partial<Record<Escalation, string>>;
   /** Said after a lead is stored. */
   leadThanks?(name: string | undefined, reference: string): string;
 }
 export interface AgentInput { history: Turn[]; text: string; page?: string | null; item?: string | null; name?: string | null; email?: string | null; phone?: string | null }
 export interface AgentResult {
-  reply?: string; handoff?: { reason: string; escalation?: Escalation }; model?: string; ok: boolean; error?: string;
+  reply?: string; handoff?: { reason: string; escalation?: Escalation; hold?: string }; model?: string; ok: boolean; error?: string;
   usage: Usage;
   meta: { tools: Array<{ name: string; args: Record<string, unknown>; ok: boolean }>; refused?: string[]; cents?: number[]; faq?: string };
 }
@@ -103,7 +105,7 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
   const usage: Usage = { inputTokens: 0, outputTokens: 0 };
   const meta: AgentResult['meta'] = { tools: [] };
   const why = escalationFor(input.text, b.escalate);
-  if (why) return { ok: true, usage, handoff: { reason: ESCALATION_WORDS[why], escalation: why }, meta };
+  if (why) { const hold = b.hold?.[why] ?? ESCALATION_HOLD[why]; return { ok: true, usage, handoff: { reason: ESCALATION_WORDS[why], escalation: why, ...(hold ? { hold } : {}) }, meta }; }
 
   const faq = faqReply(b, input.text);
   if (faq) {

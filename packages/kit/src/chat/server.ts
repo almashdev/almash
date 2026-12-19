@@ -48,7 +48,8 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
         const h = handoffFor(result);
         await d.db.aiReply(token, { body: null, model: result.model, ok: result.ok, error: result.error });
         if (h.note) await d.db.staffNote(token, h.note);
-        await d.db.handoff(token, h.reason);
+        // Instant reply: a visitor we can reach later reads the fixed answer at once; the others read the default words.
+        await d.db.handoff(token, h.reason, h.hold && (st.email || st.phone) ? h.hold : undefined);
       }
       return await d.db.poll(token, Number(body.after) || 0);
     }

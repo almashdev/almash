@@ -7,9 +7,9 @@ export const QUOTA_REASON = 'the assistant is off for today (daily AI allowance 
 export const failureNote = (msg: string) => `The assistant could not reply (${msg.replace(/\s+/g, ' ').slice(0, 200)}). Live chat shows "AI replies paused" until a reply works again. Please answer the visitor.`;
 export const pausedNote = (reason: string) => `AI replies paused: ${reason}. Please answer the visitor.`;
 
-/** The hand-over for a result without a reply: the reason staff see, whether it is the day's allowance, and a note when it failed. */
-export function handoffFor(r: Pick<AgentResult, 'ok' | 'error' | 'handoff'>): { reason: string; quota: boolean; note: string | null } {
+/** The hand-over for a result without a reply: the reason staff see, whether it is the day's allowance, a note when it failed, and the instant reply (`hold`) for an escalation topic the brand answers. */
+export function handoffFor(r: Pick<AgentResult, 'ok' | 'error' | 'handoff'>): { reason: string; quota: boolean; note: string | null; hold?: string } {
   if (r.error?.startsWith('quota')) return { reason: QUOTA_REASON, quota: true, note: pausedNote('today\'s AI allowance for live chat is used') };
   if (!r.ok) return { reason: r.handoff?.reason ?? 'the assistant is not available', quota: false, note: failureNote(r.error ?? 'no answer from the model') };
-  return { reason: r.handoff?.reason ?? 'the assistant handed over', quota: false, note: null };
+  return { reason: r.handoff?.reason ?? 'the assistant handed over', quota: false, note: null, ...(r.handoff?.hold ? { hold: r.handoff.hold } : {}) };
 }
