@@ -1,0 +1,15 @@
+/* REQ-081: the tokens viz.css reads, for a brand that does not load the kit's tokens.css (its own theme owns :root, so the
+   kit file would override its colours). Scoped to the board, so nothing outside it changes. Import after viz.css, then set
+   on :root: --vz-brand (the accent), and where wanted --vz-text, --vz-text-2, --vz-font-display, --vz-font-text. */
+.vz, .vz-faq {
+  --white: #fff; --grey-50: #f7f7f7; --grey-100: #f0f0f0; --grey-200: #e2e2e2; --grey-300: #c9c9c9;
+  --accent: var(--vz-brand, #d0111b);
+  --text: var(--vz-text, #111); --text-2: var(--vz-text-2, #5e5e5e);
+  --font-display: var(--vz-font-display, system-ui, "Helvetica Neue", Arial, sans-serif);
+  --font-text: var(--vz-font-text, system-ui, "Helvetica Neue", Arial, sans-serif);
+  --fs-d4: 1.125rem; --fs-sm: 0.875rem; --fs-xs: 0.8125rem; --fs-2xs: 0.75rem;
+  --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem; --s-5: 1.5rem;
+  --r-pill: 999px; --ui-r-pill: 999px; --ui-r-card: 16px; --ui-r-tile: 12px;
+  --ui-shadow: 0 1px 0 rgb(0 0 0 / 0.03), 0 10px 28px -22px rgb(0 0 0 / 0.35); --ui-ok: #1f7a3a;
+  --t-1: 120ms; --t-2: 220ms; --header-h: 72px;
+}
