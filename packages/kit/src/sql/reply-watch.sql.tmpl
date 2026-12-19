@@ -57,13 +57,15 @@ begin
   update app.todo set done_at = now() where source = 'reply_unanswered:' || (p ->> 'channel') || ':' || (p ->> 'ref') and done_at is null;
 end $$;
 
--- it was answered, by 'code', 'assistant' or 'person'; a To do the watch opened for it is closed
+-- it was answered, by 'code', 'assistant' or 'person'; a To do the watch opened for it is closed. Only a message received at or
+-- before the reply time is closed: a reply never closes a later message
 create function app.reply_out(p jsonb) returns void
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare v_alerted boolean;
 begin
   update app.reply_event set replied_at = coalesce((p ->> 'at')::timestamptz, now()), replied_by = p ->> 'by'
    where channel = p ->> 'channel' and ref = left(p ->> 'ref', 120) and replied_at is null
+     and received_at <= coalesce((p ->> 'at')::timestamptz, now())
   returning alerted into v_alerted;
   -- a failed close never loses the reply
   if v_alerted then

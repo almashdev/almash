@@ -72,3 +72,30 @@ select test.ok('the matrix counts the replies by a person', (select (x ->> 'pers
 reset role;
 select test.eq('the hooks write hub.todo, not a missing app.todo', to_regclass('app.todo'), null);
 select test.eq('the trigger function is not SECURITY DEFINER', (select prosecdef from pg_proc where oid = 'app.reply_watch_row()'::regprocedure), false);
+
+-- a text sent by code (a business through the hub's text route) is no reply; a staff text from the Phone page is
+select app.sync_customers('rwln', '[{"id":"r-2","name":"Kim Sample","phone":"+15550180011"}]', 'c2');
+set role hub_app;
+select pg_temp.rec('RW-8', 'text', 'in', '+15550180011', 30, '{"body": "Is my part in?"}');
+select app.comms_text_done((app.comms_text_request('rwln', 'rw-code-key-1', jsonb_build_object('to', '+15550180011', 'from', '+15550180000', 'kind', 'transactional', 'signed_by', 'Sam',
+  'text_length', 20, 'body', 'Reminder: pickup is tomorrow', 'about', jsonb_build_object('kind', 'job', 'id', 'j1'))) ->> 'id')::uuid, 'RW-8code', null);
+select app.reply_watch();
+reset role;
+select test.eq('a text sent by code is flagged', (select by_code from hub.comms_event where ext_id = 'RW-8code'), true);
+select test.eq('a text sent by code is no reply: the To do stays open', pg_temp.todo('+15550180011'), 'rwln:open:1');
+select test.eq('and the message is still unanswered', (select replied_at is null from app.reply_event where ref = pg_temp.thread('+15550180011')), true);
+set role hub_app;
+select pg_temp.rec('RW-8o', 'text', 'out', '+15550180011', 0, '{"body": "Yes, it is in"}');
+reset role;
+select test.eq('a text staff wrote closes it', pg_temp.todo('+15550180011'), 'rwln:done:1');
+
+-- a business's feed never overwrites a hub: To do
+create temp table rw_ext as select 'hub:reply:text:' || pg_temp.thread('+15550180011') as id;
+grant select on rw_ext to hub_app;
+set role hub_app;
+select app.sync_changes('rwln', jsonb_build_object('todos', jsonb_build_array(
+  jsonb_build_object('id', (select id from rw_ext), 'title', 'Overwritten', 'status', 'open'),
+  jsonb_build_object('id', 'own-1', 'title', 'A business to do', 'status', 'open'))), 'c3');
+reset role;
+select test.eq('a business feed leaves a hub: To do alone', pg_temp.todo('+15550180011'), 'rwln:done:1');
+select test.eq('and still saves its own To dos', (select count(*) from hub.todo where business = 'rwln' and ext_id = 'own-1'), 1::bigint);

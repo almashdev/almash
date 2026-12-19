@@ -62,13 +62,15 @@ begin
   update app.todo set done_at = now() where source = 'reply_unanswered:' || (p ->> 'channel') || ':' || (p ->> 'ref') and done_at is null;
 end $$;
 
--- it was answered, by 'code', 'assistant' or 'person'; a To do the watch opened for it is closed
+-- it was answered, by 'code', 'assistant' or 'person'; a To do the watch opened for it is closed. Only a message received at or
+-- before the reply time is closed: a reply never closes a later message
 create function app.reply_out(p jsonb) returns void
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare v_alerted boolean;
 begin
   update app.reply_event set replied_at = coalesce((p ->> 'at')::timestamptz, now()), replied_by = p ->> 'by'
    where channel = p ->> 'channel' and ref = left(p ->> 'ref', 120) and replied_at is null
+     and received_at <= coalesce((p ->> 'at')::timestamptz, now())
   returning alerted into v_alerted;
   -- a failed close never loses the reply
   if v_alerted then
@@ -182,14 +184,30 @@ create index todo_ext_id_reply on hub.todo (ext_id) where ext_id like 'hub:reply
 -- the one channel: texts on the shared line
 insert into app.reply_channel (channel, label, sort) values ('text', 'Text', 1);
 
--- What the webhook read from a text that came in (STOP, START, a code, an automatic reply: no reply needed), and who an
--- event stands for in the watch: the caller texting, or staff answering (a text sent, a call answered either way).
+-- What the webhook read from a text that came in (STOP, START, a code, an automatic reply: no reply needed), who sent a
+-- text out (by_code: the hub's own text/ route for a business: brand reminders, the missed-call text, marketing; a staff
+-- text from the Phone page has a hub.comms_text_out.staff_id), and who an event stands for in the watch: the caller
+-- texting, or staff answering (a text staff wrote, a call answered either way). A text sent by code is no reply (null).
 alter table hub.comms_event
   add column no_reply text check (no_reply in ('stop', 'start', 'code', 'auto')),
+  add column by_code boolean not null default false;
+alter table hub.comms_event
   add column reply_who text generated always as (
     case when channel = 'text' and direction = 'in' then 'caller'
-         when channel = 'text' and direction = 'out' then 'staff'
+         when channel = 'text' and direction = 'out' and not by_code then 'staff'
          when channel = 'call' and answered_at is not null then 'staff' end) stored;
+-- an outbound text is by code when the hub text it stands for (matched by the provider id, or out:<id> when the provider
+-- gave none) was sent through a business (no staff_id). A text with no hub.comms_text_out row (typed in the phone app) is staff's.
+create function app.comms_event_by_code() returns trigger language plpgsql set search_path = pg_catalog, public, pg_temp as $$
+begin
+  if new.channel = 'text' and new.direction = 'out' then
+    new.by_code := exists (select 1 from hub.comms_text_out o
+                            where o.thread_id = new.thread_id and o.staff_id is null and (o.ext_id = new.ext_id or 'out:' || o.id = new.ext_id));
+  end if;
+  return new;
+end $$;
+create trigger comms_event_by_code before insert on hub.comms_event for each row execute function app.comms_event_by_code();
+revoke all on function app.comms_event_by_code() from public;
 select pg_temp.patch_fn('app.comms_record(text,jsonb)'::regprocedure,
   $o$body, media, error_code, duration, recordings, transcript, summary, next_steps, voicemail_text, voicemail_url)
   values$o$,
@@ -208,3 +226,11 @@ create trigger comms_event_reply_watch after insert on hub.comms_event for each 
 create trigger comms_event_reply_answered after update of answered_at on hub.comms_event for each row
   when (old.answered_at is null and new.answered_at is not null)
   execute function app.reply_watch_row('text', 'thread_id', 'reply_who', 'caller', '', '', 'staff', '', 'answered_at', 'no_reply', 'stop,start,code,auto');
+
+-- A business's feed never overwrites a hub: To do (this reply watch's rows are the hub's own; 0005 upserted any id).
+select pg_temp.patch_fn('app.sync_changes(text,jsonb,text)'::regprocedure,
+  $o$  for r in select * from jsonb_array_elements(coalesce(p -> 'todos', '[]')) loop
+$o$,
+  $n$  for r in select * from jsonb_array_elements(coalesce(p -> 'todos', '[]')) loop
+    continue when (r ->> 'id') like 'hub:%';
+$n$);

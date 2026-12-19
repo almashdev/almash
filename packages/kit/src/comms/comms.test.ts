@@ -118,4 +118,18 @@ test('texts that need no reply: STOP, START, codes and automatic replies; a cust
   assert.equal(noReplyNeeded('The door code 1234 does not work'), null);
   assert.equal(noReplyNeeded('Can you come Tuesday at 1030?'), null);
   assert.equal(noReplyNeeded('What is the code for the gate?'), null);
+  // automatic replies: only the exact iOS sentence and an "Automatic reply:" start
+  assert.equal(noReplyNeeded("I'm driving with Do Not Disturb While Driving turned on. I'll see your message when I get where I'm going."), 'auto');
+  assert.equal(noReplyNeeded('Auto-reply: I am away'), 'auto');
+  assert.equal(noReplyNeeded("I'm driving, call me at 5"), null);
+  assert.equal(noReplyNeeded("I'm out of office Thursday, can you come Friday?"), null);
+  assert.equal(noReplyNeeded('Thanks, this is an automated looking quote but please confirm Tuesday'), null);
+  // short code texts
+  assert.equal(noReplyNeeded('Your code: 4821'), 'code');
+  assert.equal(noReplyNeeded('Code: 4821'), 'code');
+  assert.equal(noReplyNeeded('4821 is your Example code'), 'code');
+  assert.equal(noReplyNeeded('Use 4821 to log in'), 'code');
+  assert.equal(noReplyNeeded('Use 4821 to sign in.'), 'code');
+  assert.equal(noReplyNeeded('Use 4821 pounds of salt'), null);
+  assert.equal(noReplyNeeded('The door code: 1234 fails'), null);
 });

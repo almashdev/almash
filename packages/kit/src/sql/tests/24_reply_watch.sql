@@ -51,3 +51,10 @@ select test.eq('the open hook writes the To do', (select count(*) from app.todo 
 select app.reply_out('{"channel": "sms", "ref": "h1", "by": "person", "at": "2026-03-06T09:40:00Z"}');
 select test.eq('the reply closes the To do', (select count(*) from app.todo where source = 'reply_unanswered:sms:h1' and done_at is not null), 1::bigint);
 select test.eq('the hooks are not for browser roles', has_function_privilege('anon', 'app.reply_todo_open(jsonb)', 'execute') or has_function_privilege('authenticated', 'app.reply_todo_close(jsonb)', 'execute'), false);
+
+-- 0.39.0: a reply closes only messages received at or before the reply time
+select app.reply_in('{"channel": "sms", "ref": "late1", "at": "2026-03-05T10:10:00Z"}');
+select app.reply_out('{"channel": "sms", "ref": "late1", "by": "person", "at": "2026-03-05T10:05:00Z"}');
+select test.eq('a reply from before the message does not close it', (select replied_at is null from app.reply_event where ref = 'late1'), true);
+select app.reply_out('{"channel": "sms", "ref": "late1", "by": "person", "at": "2026-03-05T10:10:00Z"}');
+select test.eq('a reply at the message time closes it', (select replied_by from app.reply_event where ref = 'late1'), 'person');
