@@ -30,13 +30,15 @@ grant select, insert, update on app.reply_channel, app.reply_event to service_ro
 revoke all on sequence app.reply_event_id_seq from public, anon, authenticated;
 grant usage on sequence app.reply_event_id_seq to service_role;
 
--- a message came in (idempotent: the same channel and ref is one message)
+-- a message came in (idempotent: the same channel and ref is one message). A ref may name a whole conversation: a new message
+-- on one that was already answered opens it again from that message; on one still open it keeps the first unanswered time.
 create function app.reply_in(p jsonb) returns void
 language plpgsql security definer set search_path = app, pg_temp as $$
 begin
   insert into app.reply_event (channel, ref, received_at)
   values (p ->> 'channel', left(p ->> 'ref', 120), coalesce((p ->> 'at')::timestamptz, now()))
-  on conflict (channel, ref) do nothing;
+  on conflict (channel, ref) do update set received_at = excluded.received_at, replied_at = null, replied_by = null, alerted = false
+   where app.reply_event.replied_at is not null and excluded.received_at > app.reply_event.replied_at;
 exception when others then null;
 end $$;
 
@@ -82,5 +84,37 @@ language sql stable security definer set search_path = app, pg_temp as $$
     'person_7d', (select count(*) from app.reply_event e where e.channel = c.channel and e.replied_by = 'person' and e.received_at > p_now - interval '7 days'),
     'unanswered', (select count(*) from app.reply_unanswered(p_now) u where u.channel = c.channel)
   ) order by c.sort, c.channel), '[]'::jsonb) from app.reply_channel c $$;
+-- One trigger a brand puts on any message table, configured by its arguments, so no brand writes its own in/out code:
+--   0 channel, 1 the column that names the conversation (the ref), 2 the column that says who wrote it,
+--   3 the values that mean "a customer wrote" (comma list), 4 "answered by code", 5 "answered by the assistant",
+--   6 "answered by a person", 7 optional: a column that, when empty on a person's value, means code sent it (an automatic text),
+--   8 optional: the time column (default now()).
+-- A row whose meta says staff_only (an internal note) is never a reply. Errors are swallowed: a message is never lost to the watch.
+-- Not SECURITY DEFINER (kit rule for triggers): the brand's own definer functions write the message rows, so they call in and out.
+create function app.reply_watch_row() returns trigger
+language plpgsql set search_path = app, pg_temp as $$
+declare
+  r jsonb := to_jsonb(new);
+  v_who text := r ->> tg_argv[2];
+  v_ref text := r ->> tg_argv[1];
+  v_at timestamptz := coalesce((r ->> nullif(coalesce(tg_argv[8], ''), ''))::timestamptz, now());
+  v_by text;
+begin
+  if v_ref is null or v_who is null then return new; end if;
+  if coalesce((r -> 'meta' ->> 'staff_only')::boolean, false) then return new; end if;
+  if v_who = any (string_to_array(tg_argv[3], ',')) then
+    perform app.reply_in(jsonb_build_object('channel', tg_argv[0], 'ref', v_ref, 'at', v_at));
+    return new;
+  end if;
+  v_by := case when v_who = any (string_to_array(tg_argv[4], ',')) then 'code'
+               when v_who = any (string_to_array(tg_argv[5], ',')) then 'assistant'
+               when v_who = any (string_to_array(tg_argv[6], ',')) then
+                 case when coalesce(tg_argv[7], '') <> '' and r ->> tg_argv[7] is null then 'code' else 'person' end end;
+  if v_by is not null then perform app.reply_out(jsonb_build_object('channel', tg_argv[0], 'ref', v_ref, 'by', v_by, 'at', v_at)); end if;
+  return new;
+exception when others then return new;
+end $$;
+revoke all on function app.reply_watch_row() from public, anon, authenticated;
+grant execute on function app.reply_watch_row() to service_role;
 revoke all on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) from public, anon, authenticated;
 grant execute on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) to service_role;

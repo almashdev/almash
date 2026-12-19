@@ -1058,9 +1058,9 @@ How to use this file:
 - Proof update (Dec 18): kit 0.35.1 wired and merged on Boook, Ajar, TokenRocket, CleanGuys, AdRunners, Zillions and BuyBack (PiggyBank makes no AI call). Test: each brand db suite and unit tests green in CI.
 
 ### REQ-108 Reply watch and Reply channels matrix on every brand (CarmaCars REQ-1173)
-- Status: not started
-- Proof: none yet; source on the carmacars branch claude/project-thread-xoirlj: migration 7220 (app.reply_channel_matrix, reply_probes, daily probe, alert rule reply_channel_dead), migration 6780 (app.inbound_ack, app.lead_unanswered, job_lead_reply_watch), web/src/server/reply-channels.ts, web/src/features/reply-channels
-- Test: none yet
+- Status: in progress
+- Proof: kit 0.36.0 (PR 283: sql/reply-watch.sql.tmpl, reply-watch module); kit 0.37.0 (Dec 19, REQ-1223 sweep): app.reply_watch_row() trigger each brand configures on its chat_message and phone_message tables, a conversation reopens on a new message; brand wiring PRs follow. Earlier: source on the carmacars branch claude/project-thread-xoirlj: migration 7220 (app.reply_channel_matrix, reply_probes, daily probe, alert rule reply_channel_dead), migration 6780 (app.inbound_ack, app.lead_unanswered, job_lead_reply_watch), web/src/server/reply-channels.ts, web/src/features/reply-channels
+- Test: packages/kit/src/sql/tests/24_reply_watch.sql
 - Asked: Dec 15 2026 (owner, CarmaCars REQ-1173); passed on Dec 18 by the CarmaCars reply-channels thread
 - Owner: "Almash: the same ack and watch for each brand"
 - Rule: build once in the kit. One watch alerts when a text, email or chat message gets no reply in 10 minutes (the window is a setting). The Reply channels matrix page shows each channel's health in every brand's Admin. Brands configure which channels exist; no per-brand copies.
