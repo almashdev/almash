@@ -12,7 +12,11 @@ const BASE = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, ''
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const PAGE = arg('--page', '/staff');
 const cookies = (process.env.PORTAL_COOKIE ?? '').split(';').map((c) => c.trim()).filter(Boolean).map((c) => {
-  const i = c.indexOf('='); return { name: c.slice(0, i), value: c.slice(i + 1), url: BASE };
+  const i = c.indexOf('='); const name = c.slice(0, i), value = c.slice(i + 1);
+  // Chromium refuses a __Host- or __Secure- cookie given by url: give domain, path and secure instead
+  return /^__(Host|Secure)-/.test(name)
+    ? { name, value, domain: new URL(BASE).hostname, path: '/', secure: true }
+    : { name, value, url: BASE };
 });
 
 /** The page and the open dialog stay inside the window; returns the parts that do not. */
@@ -49,7 +53,7 @@ for (const width of [360, 1440]) {
     if (!(await b.count())) {
       // on a phone the button may sit in the menu: open it once and look again
       const menu = page.getByRole('button', { name: /menu/i }).first();
-      if (await menu.count()) await menu.click().catch(() => {});
+      if (await menu.count()) { await menu.click().catch(() => {}); await page.waitForTimeout(300); }
     }
     const b2 = page.locator(button).filter({ visible: true }).first();
     if (!(await b2.count())) { fails.push(`${PAGE} at ${width}: no ${label} button`); continue; }
