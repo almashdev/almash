@@ -4,6 +4,7 @@ insert into app.staff (id, email, name, role) values
   ('00000000-0000-4000-8000-00000000a001', 'lens-admin@example.test', 'Lens Admin', 'admin'),
   ('00000000-0000-4000-8000-00000000a002', 'lens-sales@example.test', 'Lens Sales', 'sales');
 insert into app.staff (id, email, name, role, active) values ('00000000-0000-4000-8000-00000000a003', 'lens-gone@example.test', 'Lens Gone', 'sales', false);
+insert into app.staff (id, email, name, role) values ('00000000-0000-4000-8000-00000000a004', 'lens-finance@example.test', 'Lens Finance', 'finance');
 set role service_role;
 select test.eq('the recorder is on by default', (app.lens_state() ->> 'on')::boolean, true);
 -- a page start, then a batch with clicks and a copy
@@ -40,6 +41,7 @@ set role service_role;
 select test.eq('the snapshot of a page is found', (app.lens_read('00000000-0000-4000-8000-00000000a001', 'lens_snapshot', '{"path": "/pricing", "device": "phone"}') ->> 'found')::boolean, true);
 select test.eq('the live list shows the open tabs', jsonb_array_length(app.lens_read('00000000-0000-4000-8000-00000000a002', 'lens_live', '{}') -> 'rows'), 3);
 select test.throws('an inactive staff member is refused', $$select app.lens_read('00000000-0000-4000-8000-00000000a003', 'lens_overview', '{}')$$, 'You do not have access');
+select test.throws('a role other than Admin or Sales is refused', $$select app.lens_read('00000000-0000-4000-8000-00000000a004', 'lens_overview', '{}')$$, 'You do not have access');
 select test.throws('an unknown read is refused', $$select app.lens_read('00000000-0000-4000-8000-00000000a001', 'drop_all', '{}')$$, 'Unknown read');
 
 -- live watching
