@@ -26,9 +26,12 @@ test('a text keeps its words and its length; STOP and START are read from texts 
   const p = recordPayload(read('messageReceived'));
   assert.deepEqual([p.ext_id, p.channel, p.direction, p.number, p.status, p.body, p.text_length, p.keyword], ['AC-message', 'text', 'in', THEM, 'received', 'hello', 5, null]);
   const stop = recordPayload(parseQuo(JSON.stringify(SAMPLES.messageReceived).replace('"text":"hello"', '"text":"STOP"'), null, [OUR])!);
-  assert.equal(stop.keyword, 'stop');
+  assert.equal(stop.keyword, 'stop'); assert.equal(stop.no_reply, 'stop');
+  assert.equal(p.no_reply, null, 'a customer\'s text needs a reply');
+  const code = recordPayload(parseQuo(JSON.stringify(SAMPLES.messageReceived).replace('"text":"hello"', '"text":"Your login code is 482913"'), null, [OUR])!);
+  assert.equal(code.no_reply, 'code', 'a code text needs no reply (0028)');
   const out = recordPayload(parseQuo(JSON.stringify(SAMPLES.messageDelivered).replace('"text":"hello"', '"text":"stop"'), null, [OUR])!);
-  assert.deepEqual([out.direction, out.status, out.keyword], ['out', 'delivered', null], 'our own text saying stop opts nobody out');
+  assert.deepEqual([out.direction, out.status, out.keyword, out.no_reply], ['out', 'delivered', null, null], 'our own text saying stop opts nobody out');
   assert.deepEqual([recordPayload(read('messageFailed')).status, recordPayload(read('messageFailed')).error_code], ['failed', '30006']);
 });
 

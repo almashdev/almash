@@ -43,6 +43,11 @@ function bizAction(action: (typeof BIZ_ACTIONS)[number]): Handler {
     if (p.status) params.status = p.status;
     if (p.note) params.note = p.note;
     const requestId = randomUUID();
+    // the hub's own To dos (ext_id hub:..., such as the reply watch's) are changed here; the business never had them
+    if (action.startsWith('todo.') && p.id.startsWith('hub:')) {
+      await call('todo_after_action', s.staff_id, p.business, p.id, action, json(params), '', requestId);
+      return ok();
+    }
     const r = await callBusiness<{ ok: boolean; result?: unknown; audit_id?: string }>(p.business, 'POST', '/actions', {
       actor, idempotencyKey: randomUUID(), requestId,
       body: { action, target: { kind: action.split('.')[0], id: p.id }, params, reason: p.reason }

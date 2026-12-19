@@ -44,3 +44,17 @@ create table pg_temp.msg2 (conv text, sender text, source text, at timestamptz n
 create trigger rw2 after insert on pg_temp.msg2 for each row execute function app.reply_watch_row('chat', 'conv', 'sender', 'visitor', '', 'bot', 'staff', '', 'at', 'source', 'handoff,rule');
 insert into pg_temp.msg2 values ('t7', 'visitor', null, '2026-03-05T09:00:00Z'), ('t7', 'bot', 'handoff', '2026-03-05T09:00:05Z'), ('t8', 'visitor', null, '2026-03-05T09:00:00Z'), ('t8', 'bot', 'faq', '2026-03-05T09:00:05Z');
 select test.eq('hand-off lines leave the message open, a real answer closes it', (select string_agg(ref || '=' || coalesce(replied_by, 'open'), ' ' order by ref) from app.reply_event where ref in ('t5', 't7', 't8')), 't5=open t7=open t8=assistant');
+-- 0.39.0: the To do hooks. A reply after the watch opened a To do closes it; a reply before it leaves no To do.
+select app.reply_in('{"channel": "sms", "ref": "h1", "at": "2026-03-06T09:00:00Z"}');
+select app.reply_watch('2026-03-06T09:30:00Z');
+select test.eq('the open hook writes the To do', (select count(*) from app.todo where source = 'reply_unanswered:sms:h1' and done_at is null), 1::bigint);
+select app.reply_out('{"channel": "sms", "ref": "h1", "by": "person", "at": "2026-03-06T09:40:00Z"}');
+select test.eq('the reply closes the To do', (select count(*) from app.todo where source = 'reply_unanswered:sms:h1' and done_at is not null), 1::bigint);
+select test.eq('the hooks are not for browser roles', has_function_privilege('anon', 'app.reply_todo_open(jsonb)', 'execute') or has_function_privilege('authenticated', 'app.reply_todo_close(jsonb)', 'execute'), false);
+
+-- 0.39.0: a reply closes only messages received at or before the reply time
+select app.reply_in('{"channel": "sms", "ref": "late1", "at": "2026-03-05T10:10:00Z"}');
+select app.reply_out('{"channel": "sms", "ref": "late1", "by": "person", "at": "2026-03-05T10:05:00Z"}');
+select test.eq('a reply from before the message does not close it', (select replied_at is null from app.reply_event where ref = 'late1'), true);
+select app.reply_out('{"channel": "sms", "ref": "late1", "by": "person", "at": "2026-03-05T10:10:00Z"}');
+select test.eq('a reply at the message time closes it', (select replied_by from app.reply_event where ref = 'late1'), 'person');

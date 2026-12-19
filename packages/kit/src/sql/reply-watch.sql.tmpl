@@ -2,6 +2,8 @@
 -- recorded; the reply (a fixed code answer, the assistant or a person) closes it. A message nobody answered within the channel's
 -- window (default 10 minutes) opens one To do. A brand adds its channels as rows of app.reply_channel and calls app.reply_in and
 -- app.reply_out from the places where messages arrive and are answered. Apply after alerts.sql.tmpl (app.todo).
+-- The To do is written and closed by two hooks, app.reply_todo_open and app.reply_todo_close (kit 0.39.0). Their default bodies use
+-- app.todo; a database whose To dos live elsewhere (the hub: hub.todo) replaces only these two, with the same signatures.
 create table app.reply_channel (
   channel        text primary key check (channel ~ '^[a-z][a-z0-9_]{1,19}$'),
   label          text not null,
@@ -42,12 +44,33 @@ begin
 exception when others then null;
 end $$;
 
--- it was answered, by 'code', 'assistant' or 'person'
-create function app.reply_out(p jsonb) returns void
+-- the To do hooks: open one for a message that waited too long ({channel, ref, label, window_minutes, title}); close it when the
+-- message is answered ({channel, ref})
+create function app.reply_todo_open(p jsonb) returns void
 language plpgsql security definer set search_path = app, pg_temp as $$
 begin
+  insert into app.todo (title, priority, source) values (p ->> 'title', 1, 'reply_unanswered:' || (p ->> 'channel') || ':' || (p ->> 'ref'));
+end $$;
+create function app.reply_todo_close(p jsonb) returns void
+language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  update app.todo set done_at = now() where source = 'reply_unanswered:' || (p ->> 'channel') || ':' || (p ->> 'ref') and done_at is null;
+end $$;
+
+-- it was answered, by 'code', 'assistant' or 'person'; a To do the watch opened for it is closed. Only a message received at or
+-- before the reply time is closed: a reply never closes a later message
+create function app.reply_out(p jsonb) returns void
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare v_alerted boolean;
+begin
   update app.reply_event set replied_at = coalesce((p ->> 'at')::timestamptz, now()), replied_by = p ->> 'by'
-   where channel = p ->> 'channel' and ref = left(p ->> 'ref', 120) and replied_at is null;
+   where channel = p ->> 'channel' and ref = left(p ->> 'ref', 120) and replied_at is null
+     and received_at <= coalesce((p ->> 'at')::timestamptz, now())
+  returning alerted into v_alerted;
+  -- a failed close never loses the reply
+  if v_alerted then
+    begin perform app.reply_todo_close(jsonb_build_object('channel', p ->> 'channel', 'ref', left(p ->> 'ref', 120))); exception when others then null; end;
+  end if;
 exception when others then null;
 end $$;
 
@@ -64,8 +87,8 @@ declare r record; n integer := 0;
 begin
   for r in select u.channel, u.ref, c.label, c.window_minutes from app.reply_unanswered(p_now) u join app.reply_channel c using (channel)
             join app.reply_event e on e.channel = u.channel and e.ref = u.ref where not e.alerted loop
-    insert into app.todo (title, priority, source)
-    values (format('%s message waited over %s minutes without a reply', r.label, r.window_minutes), 1, 'reply_unanswered:' || r.channel || ':' || r.ref);
+    perform app.reply_todo_open(jsonb_build_object('channel', r.channel, 'ref', r.ref, 'label', r.label, 'window_minutes', r.window_minutes,
+      'title', format('%s message waited over %s minutes without a reply', r.label, r.window_minutes)));
     update app.reply_event set alerted = true where channel = r.channel and ref = r.ref;
     n := n + 1;
   end loop;
@@ -117,5 +140,7 @@ exception when others then return new;
 end $$;
 revoke all on function app.reply_watch_row() from public, anon, authenticated;
 grant execute on function app.reply_watch_row() to service_role;
-revoke all on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) from public, anon, authenticated;
-grant execute on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz) to service_role;
+revoke all on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz),
+  app.reply_todo_open(jsonb), app.reply_todo_close(jsonb) from public, anon, authenticated;
+grant execute on function app.reply_in(jsonb), app.reply_out(jsonb), app.reply_unanswered(timestamptz), app.reply_watch(timestamptz), app.reply_channel_matrix(timestamptz),
+  app.reply_todo_open(jsonb), app.reply_todo_close(jsonb) to service_role;

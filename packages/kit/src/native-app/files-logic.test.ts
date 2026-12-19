@@ -38,5 +38,5 @@ test('hand-off: the link back, and what the app kept', () => {
   assert.deepEqual(keptFor(raw, { state: 'zzzzzzzzzzzz' }, now), { ok: false, problem: 'mismatch' });
   assert.deepEqual(keptFor(raw, { state: 'abcdefghij12' }, now + HANDOFF_MS + 1), { ok: false, problem: 'state' });
   assert.deepEqual(keptFor(null, { state: 'abcdefghij12' }, now), { ok: false, problem: 'none' });
-  for (const t of Object.values(HANDOFF_PROBLEM)) assert.ok(!/[–—]/.test(t));
+  for (const t of Object.values(HANDOFF_PROBLEM)) assert.ok(!/[\u2013\u2014]/.test(t));
 });
