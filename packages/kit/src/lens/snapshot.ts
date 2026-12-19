@@ -1,7 +1,7 @@
 // Lens: a masked copy of the page the visitor has open, as one string. The copy is taken from the live page, never sent as
 // it is. Inputs, text areas and menus are emptied (nothing a person typed or picked leaves the browser), scripts and frames
 // are removed, emails and phone numbers in the text become dots, and anything marked data-lens-mask, the chat window or a
-// card field is blanked. Client only.
+// card field is blanked. Links lose their query; data-*, title, alt and placeholder attributes are dropped. Client only.
 import { maskText } from './model.ts';
 
 const DROP = 'script,noscript,iframe,object,embed,template,meta,base,link[rel=preload],link[rel=modulepreload],link[rel=prefetch],link[rel=dns-prefetch],link[rel=preconnect]';
@@ -40,10 +40,20 @@ export function snapshotHtml(doc: Document = document): string | null {
     else if (tag === 'FORM') { el.removeAttribute('action'); el.removeAttribute('method'); }
     if (el.hasAttribute('contenteditable')) el.textContent = '';
     if (tag === 'A') { const h = el.getAttribute('href'); if (h && /^(tel|sms|mailto|whatsapp):/i.test(h)) el.setAttribute('href', '#'); }
+    // a link keeps its page, never its query (a query can carry a token or an email)
+    const href = el.getAttribute('href');
+    if (href && /[?#]/.test(href)) el.setAttribute('href', href.replace(/[?#].*$/s, '') || '#');
   }
   for (const el of Array.from(copy.querySelectorAll(BLANK))) {
     const w = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = dots(n.nodeValue ?? '');
+  }
+  // data-* attributes, titles, alt and placeholder text can carry a name or a record: none of it leaves the browser
+  for (const el of Array.from(copy.querySelectorAll('*'))) {
+    for (const a of Array.from(el.attributes)) {
+      const n = a.name.toLowerCase();
+      if (n.startsWith('data-') || n === 'title' || n === 'alt' || n === 'placeholder') el.removeAttribute(a.name);
+    }
   }
   const w = doc.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue && n.nodeValue.length > 5) n.nodeValue = maskText(n.nodeValue);

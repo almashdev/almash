@@ -7,7 +7,8 @@
 // masked copy of the page (snapshot.ts) goes only for a sampled session, a page where something went wrong, a page with no
 // copy yet, and while a staff member watches that visitor live (a poll every 8 seconds while the tab is shown, slower when
 // idle; a frame every 2 seconds only while watched). Nothing a person types is read. The id is per tab (sessionStorage):
-// no cookie.
+// no cookie. When the visitor takes the yes back (`almash:consent` with consent() false) the view in hand is dropped and
+// nothing more is recorded or sent.
 import { poller } from '../live/poll.ts';
 import { createRage, lensSkip, MAX_Z_CHARS, type LensBatch, type LensClick } from './model.ts';
 import { packHtml, snapshotHtml } from './snapshot.ts';
@@ -139,11 +140,17 @@ function endView(closing: boolean) {
   void send({ final: true });
   if (!closing) cur = null;
 }
+/** Consent taken back: the view in hand, its clicks and its track are dropped, nothing more is sent, a live view stops. */
+function withdraw() {
+  cur = null;
+  stopLive();
+  if (flushT) { clearTimeout(flushT); flushT = undefined; }
+}
 function later() { if (!flushT) flushT = setTimeout(() => { flushT = undefined; void send(); }, FLUSH_MS); }
 
 function onClick(e: MouseEvent) {
   const v = cur, t = e.target as Element | null;
-  if (!v || !t || !t.closest) return;
+  if (!v || !t || !t.closest || !allowed()) return;
   const t0 = Date.now() - v.t0;
   const x = Math.round((e.pageX / docW()) * 1000), y = Math.round(e.pageY);
   const sel = selOf(t);
@@ -181,7 +188,7 @@ export function startLens(o: LensOptions): void {
   addEventListener('pointermove', (e) => {
     pos = { cx: Math.round(e.clientX), cy: Math.round(e.clientY) };
     const now = Date.now();
-    if (!cur || now - lastMove < 250) return;
+    if (!cur || now - lastMove < 250 || !allowed()) return;
     lastMove = now;
     cur.track.push([now - cur.t0, 0, pos.cx, pos.cy]);
     if (cur.track.length > 600) cur.track.splice(0, 200);
@@ -189,7 +196,7 @@ export function startLens(o: LensOptions): void {
   addEventListener('scroll', () => {
     responded++;
     const now = Date.now();
-    if (!cur || now - lastScroll < 150) return;
+    if (!cur || now - lastScroll < 150 || !allowed()) return;
     lastScroll = now;
     cur.depth = Math.max(cur.depth, depthNow());
     cur.track.push([now - cur.t0, 1, Math.round(scrollY), 0]);
@@ -203,8 +210,8 @@ export function startLens(o: LensOptions): void {
   document.addEventListener('visibilitychange', () => {
     if (cur) { if (document.visibilityState === 'hidden') cur.act += Date.now() - cur.seen; else cur.seen = Date.now(); }
   });
-  // the visitor accepts analytics after the page opened
-  addEventListener('almash:consent', go);
+  // the visitor accepts analytics after the page opened, or takes the yes back: then the view in hand is dropped unsent
+  addEventListener('almash:consent', () => (allowed() ? begin() : withdraw()));
   const due = poller(POLL_MS);
   pollT = setInterval(() => { if (cur && due()) void send({ poll: true }); }, 1000);
   go();

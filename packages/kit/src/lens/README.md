@@ -22,6 +22,6 @@ Privacy rules (kept from the source):
    after a yes.
 3. `/api/lens`: `export const { POST } = createLensIngest({ rpc, visitor, signedIn, skip })` from `@almash/kit/lens/server`,
    with the same daily visitor key as `/api/track`.
-4. `/api/staff/lens`: `createLensStaff({ rpc, staff })` where `staff()` returns the signed-in Admin or Sales member after the second step. The database lets in only active staff with role `admin` or `sales`, or the owner: a brand whose Sales role has another name maps it.
+4. `/api/staff/lens`: `createLensStaff({ rpc, staff })` where `staff()` returns the signed-in Admin or Sales member as `{ id, aal }`; the database refuses an `aal` other than 'aal2'. The database lets in only active staff with role `admin` or `sales`, or the owner: a brand whose Sales role has another name maps it.
 5. Pages: `<LensPanel admin />` on the Admin Lens page and `<LensPanel />` on the Sales visitors page; import
    `@almash/kit/lens/lens.css` once.
