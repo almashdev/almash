@@ -917,7 +917,7 @@ How to use this file:
 
 ### REQ-091 The discount game sits bottom left, the chat bottom right, on every brand
 - Status: in progress
-- Proof: none yet
+- Proof: kit bin/float-overlap.mjs:54-60 fails when the chat (data-ak-kind=chat) is not bottom right or the game not bottom left, at 375 and 1440. Every brand's CI check job runs it unconditionally: Ajar tests/e2e/run.mjs:487 (scripts/check-all.sh), Boook tests/smoke/run.ts:106, CleanGuys and BuyBack scripts/check-all.sh, Zillions scripts/e2e.sh, AdRunners scripts/e2e.ts, TokenRocket scripts/smoke.ts:270, PiggyBank tests/lint/smoke.mjs:166 (TokenRocket and PiggyBank have chat only). All eight check jobs passed Dec 19 (REQ-055 PR runs; Zillions, AdRunners, CleanGuys logs print 0 problems). Done after the brand deploys and a live check
 - Test: kit float-overlap check also fails when the chat launcher is not at the bottom right or the game badge not at the bottom left
 - Asked: Dec 7 03:43 UTC
 - Owner: "the discount game thing should be on the bottom left but its not and the chat should be on the bottom right and its not"
