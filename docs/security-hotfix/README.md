@@ -10,6 +10,6 @@ Patches 0001 and 0002 are applied to the live site; what each changed is in `APP
   - `/api/contact`, `/api/notify`, `/api/blogs` keep their request and response shapes.
 - **0002** standalone build, Dockerfile, health routes, `@vercel/analytics` removed, `/api/blogs` CORS no longer accepts `*.vercel.app`.
 - Type errors: 4 / 10 (the 4 are old: admin dashboards page, Deno global in the Edge Function). Build: pass. Probes: proxy 404; `/admin` redirects with no cookie, with the old password-as-cookie and with a forged token; admin API 401 for the same and for `X-Admin-Key: undefined`; correct password returns a signed cookie that opens `/admin`; notify 401 without the secret.
-- Env (all existing): `ADMIN_PASSWORD`, `OPENCLAW_API_KEY`, `NOTIFY_SECRET`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY_CLEANGUYS`, `RESEND_API_KEY_ALMASHAUTO`, `RESEND_API_KEY_ADRUNNERS`, `RESEND_API_KEY_BUYBACKPROGRAM`, `RESEND_API_KEY_ZILLIONS`.
+- Env (all existing): `ADMIN_PASSWORD`, `NOTIFY_SECRET`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY_CLEANGUYS`, `RESEND_API_KEY_ALMASHAUTO`, `RESEND_API_KEY_ADRUNNERS`, `RESEND_API_KEY_BUYBACKPROGRAM`, `RESEND_API_KEY_ZILLIONS`.
 - Server needs: no cron, no file storage. Rate limits are in memory (one container: fine; they reset on deploy).
 

@@ -47,7 +47,7 @@ API routes: public `contact` (POST, CORS for the brand domains and any `*.vercel
 
 Almash tables (`005`, `009` to `015`): `contacts` (enum `brand_source`, lead status, follow-up and marketing timestamps, cross-brand index, payment amount, form data), `email_log`, `email_templates` (per brand and type, seeded in `009`), `blog_posts`, `goals`, `scrape_leads`, `calendar_events`, `financial_records`, `tools`. The same project holds the Zillions tables (`001` to `004`, `006` to `008`: tenants, products, orders, quotes, design uploads, canvas renders, storage policies), which belong to the Zillions project, not here.
 
-Env var names: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY_CLEANGUYS`, `RESEND_API_KEY_ALMASHAUTO`, `RESEND_API_KEY_ADRUNNERS`, `RESEND_API_KEY_BUYBACKPROGRAM`, `RESEND_API_KEY_ZILLIONS`, `NOTIFY_SECRET`, `ADMIN_PASSWORD`, `OPENCLAW_API_KEY`, `SUPABASE_ACCESS_TOKEN` (workflow secret), `DB_PASSWORD` (migration script prompt).
+Env var names: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY_CLEANGUYS`, `RESEND_API_KEY_ALMASHAUTO`, `RESEND_API_KEY_ADRUNNERS`, `RESEND_API_KEY_BUYBACKPROGRAM`, `RESEND_API_KEY_ZILLIONS`, `NOTIFY_SECRET`, `ADMIN_PASSWORD`, `SUPABASE_ACCESS_TOKEN` (workflow secret), `DB_PASSWORD` (migration script prompt).
 
 ## Integrations
 
