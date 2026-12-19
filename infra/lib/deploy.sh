@@ -56,11 +56,12 @@ caddy_install_site() {
   [ -f "$dst" ] && { prev=$(mktemp); cp -p "$dst" "$prev"; }
   install -m 644 "$src" "$dst"
   if docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile > "$STATE/caddy-validate.log" 2>&1 &&
-     docker exec caddy caddy reload --force --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null 2>&1; then
+     docker exec caddy caddy reload --force --config /etc/caddy/Caddyfile --adapter caddyfile >> "$STATE/caddy-validate.log" 2>&1; then
     [ -n "$prev" ] && rm -f "$prev"; say "Caddy serves sites/$s.caddy"; return 0
   fi
   if [ -n "$prev" ]; then mv "$prev" "$dst"; else rm -f "$dst"; fi
-  say "Caddy refused sites/$s.caddy: $(tail -n 3 "$STATE/caddy-validate.log" | tr '\n' ' ')"; return 1
+  # the error lines (validate or reload), not the last lines: those are often unrelated info logs of other sites
+  say "Caddy refused sites/$s.caddy: $( { grep -iE '"level":"(error|fatal)"|^Error|error:' "$STATE/caddy-validate.log" || tail -n 3 "$STATE/caddy-validate.log"; } | tail -n 5 | tr '\n' ' ')"; return 1
 }
 
 # site_domain <slug>: the domain the site file is written for (the business's compose .env, else the registry)
