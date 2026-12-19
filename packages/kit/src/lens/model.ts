@@ -6,8 +6,9 @@
 // clicks (where, and which kind of element), rage clicks, dead clicks, how far down the page they read, and a masked copy of
 // the page (inputs emptied, emails and phone numbers hidden, no scripts) so staff can see what they saw.
 
-/** Pages Lens never records: every page about one person (account, booking, pay, sign, portals, staff) and every form flow. */
-const SKIP = /^\/(admin|staff|ops|field|hub|investor|investors|owner|owners|partner|partners|portal|account|accounts|me|my|sign|sign-in|signin|sign-up|signup|login|logout|register|create-account|reset-password|update-password|verify|two-step|oauth|auth|sso|break-glass|account-link|pay|payment|payments|checkout|book|booking|bookings|reserve|request|requests|quote|offer|offers|order|orders|cart|contact|apply|careers|unsubscribe|r|go|m|d|p|t|api|internal|app|files|evidence|capture|kiosk|live-map)(\/|$)/i;
+/** Pages Lens never records: every page about one person (account, profile, booking, pay, invoice, sign, portals, staff), every
+ *  form flow and every page shown after one (confirm, thank-you, success). */
+const SKIP = /^\/(admin|staff|ops|field|hub|investor|investors|owner|owners|partner|partners|portal|account|accounts|me|my|my-[a-z0-9-]+|profile|settings|dashboard|messages|sign|sign-in|signin|sign-up|signup|log-in|login|logout|register|create-account|onboarding|forgot-password|reset-password|update-password|verify|confirm|confirmation|two-step|oauth|auth|sso|break-glass|account-link|pay|payment|payments|checkout|invoice|invoices|receipt|receipts|agreement|agreements|upload|uploads|book|booking|bookings|reserve|request|requests|quote|offer|offers|order|orders|cart|enquiry|enquiries|contact|apply|careers|thank-you|success|unsubscribe|r|go|m|d|p|t|api|internal|app|files|evidence|capture|kiosk|live-map)(\/|$)/i;
 /** A language prefix on an address (/fr/cars): the rest decides. */
 const LANG = /^\/[a-z]{2}(?:-[a-z]{2})?(?=\/|$)/i;
 /** True when Lens must not record this address. `extra` is the brand's own list of private first segments. */
@@ -167,16 +168,43 @@ export function cleanLens(raw: unknown, skip?: RegExp): LensBatch | null {
 export function lensSampled(sid: string, percent: number): boolean { return Number.parseInt(sid.slice(0, 8), 16) % 100 < percent; }
 
 // ------------------------------------------------------------------ the copy, before staff see it
+/** The policy every copy carries, so a staff browser fetches nothing from a copy but the site's own files: no script, no
+ *  frame, no connection, images and styles from the site itself only. */
+export const COPY_CSP = "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:";
+const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${COPY_CSP}">`;
+/** True for an address a copy may load: relative to the site, the site's own origin, or an inline image. */
+function ownUrl(raw: string, origin?: string): boolean {
+  const u = raw.trim().replace(/&amp;/g, '&');
+  if (!u) return true;
+  if (/^data:image\/(png|gif|jpe?g|webp|avif|svg\+xml)[;,]/i.test(u)) return true;
+  if (u.startsWith('//') || u.startsWith('\\') || /^[a-z][a-z0-9+.-]*:/i.test(u)) return Boolean(origin && (u === origin || u.startsWith(origin + '/')));
+  return true;
+}
+const ownSrcset = (v: string, origin?: string) => v.split(',').every((c) => ownUrl(c.trim().split(/\s+/)[0] ?? '', origin));
+const noQuery = (u: string) => u.replace(/[?#].*$/s, '');
+
 /** What a staff screen draws, whatever was stored: no script, no event attribute, no script address, no meta refresh, no
- *  frames, no forms to submit. The viewer is also a sandbox without scripts; this keeps a forged copy a picture. */
-export function sanitizeCopy(html: string): string {
+ *  frames, no forms to submit, no address of another site (src, srcset, poster, CSS url() and @import), no query string on a
+ *  link, no data-*, title, alt or placeholder text, and a Content-Security-Policy that blocks any other fetch. The viewer is
+ *  also a sandbox without scripts; this keeps a forged copy a picture. `origin` is the site's own origin. */
+export function sanitizeCopy(html: string, origin?: string): string {
   let s = html;
   s = s.replace(/<(script|noscript|iframe|object|embed|frame|frameset|applet|base|meta|template)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, '');
   s = s.replace(/<(script|iframe|object|embed|frame|base|meta|link\b[^>]*rel=["']?(?:preload|modulepreload|prefetch|dns-prefetch|preconnect))[^>]*>/gi, '');
   s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   s = s.replace(/\s(href|src|action|formaction|xlink:href|data|srcdoc)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'>\s]*\2/gi, ' $1="#"');
   s = s.replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (m) => (/expression\s*\(|javascript:|url\(\s*["']?\s*javascript/i.test(m) ? '' : m));
-  return maskText(s.replace(/>([^<]+)</g, (_m, t: string) => `>${maskText(t)}<`).replace(/^([^<]+)</, (_m, t: string) => `${maskText(t)}<`));
+  // attributes that carry words about a person or a record, or load something
+  s = s.replace(/\s(?:data-[a-z0-9_.:-]*|title|alt|placeholder)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  s = s.replace(/\s(src|poster|srcset|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi, (m, n: string, a?: string, b?: string, c?: string) => {
+    const v = a ?? b ?? c ?? '';
+    return (n.toLowerCase() === 'srcset' ? ownSrcset(v, origin) : ownUrl(v, origin)) ? m : '';
+  });
+  s = s.replace(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (_m, a?: string, b?: string) => ` href="${noQuery(a ?? b ?? '')}"`);
+  s = s.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"]*))\s*\)/gi, (m, a?: string, b?: string, c?: string) => (ownUrl(a ?? b ?? c ?? '', origin) ? m : 'url()'));
+  s = s.replace(/@import\s+(?:"([^"]*)"|'([^']*)')[^;]*;?/gi, (m, a?: string, b?: string) => (ownUrl(a ?? b ?? '', origin) ? m : ''));
+  s = maskText(s.replace(/>([^<]+)</g, (_m, t: string) => `>${maskText(t)}<`).replace(/^([^<]+)</, (_m, t: string) => `${maskText(t)}<`));
+  return /<head\b[^>]*>/i.test(s) ? s.replace(/<head\b[^>]*>/i, (h) => h + CSP_META) : CSP_META + s;
 }
 
 /** The radius of a heat spot for a page drawn at this width. */

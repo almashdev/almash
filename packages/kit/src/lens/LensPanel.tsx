@@ -20,7 +20,7 @@ interface Heat { path: string; device: LensDevice; views: number; clicks: number
   cells: Array<{ x: number; y: number; n: number; r: number; d: number }>; depth: number[]; targets: Array<{ sel: string; n: number; r: number; d: number }> }
 interface Frame { watching: boolean; waiting?: boolean; seq?: number; stale?: boolean; html?: string | null; pos?: LensPos }
 interface LiveRow { session: string; path: string | null; channel: string; signed_in: boolean; started_at: string; last_seen: string; views: number; watching: boolean }
-interface Settings { enabled: boolean; sample_percent: number; keep_days: number; live_enabled: boolean }
+interface Settings { enabled: boolean; sample_percent: number; keep_days: number; live_enabled: boolean; copy_hour_mb: number; copy_total_mb: number }
 
 type Q = Record<string, string | number | undefined>;
 function api(endpoint: string) {
@@ -420,6 +420,8 @@ function SettingsTab({ a }: { a: Api }) {
       <label className="lens-check"><input type="checkbox" checked={f.live_enabled} onChange={(e) => setForm({ ...f, live_enabled: e.target.checked })} /> Staff may watch a live visitor&apos;s page</label>
       <label className="lens-field"><span>Share of visits with a replay (%)</span><input className="lens-select" type="number" min={0} max={100} value={f.sample_percent} onChange={(e) => setForm({ ...f, sample_percent: Number(e.target.value) })} /></label>
       <label className="lens-field"><span>Days kept</span><input className="lens-select" type="number" min={7} max={180} value={f.keep_days} onChange={(e) => setForm({ ...f, keep_days: Number(e.target.value) })} /></label>
+      <label className="lens-field"><span>Page copies kept in one hour (MB)</span><input className="lens-select" type="number" min={10} max={5000} value={f.copy_hour_mb} onChange={(e) => setForm({ ...f, copy_hour_mb: Number(e.target.value) })} /></label>
+      <label className="lens-field"><span>Page copies kept in all (MB, the oldest go first)</span><input className="lens-select" type="number" min={100} max={50000} value={f.copy_total_mb} onChange={(e) => setForm({ ...f, copy_total_mb: Number(e.target.value) })} /></label>
       <div className="lens-bar"><button type="submit" className="lens-btn lens-btn--main">Save</button>{note && <span role="status">{note}</span>}</div>
     </form>
   );
