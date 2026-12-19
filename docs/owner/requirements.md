@@ -68,9 +68,9 @@ How to use this file:
 - Done when: The hub card shows live CarmaCars numbers with the read key and sends nothing back.
 
 ### REQ-006 PiggyBank is separate from Almash
-- Status: not started
-- Proof: branch/PR: spec only
-- Test: to be added with the work
+- Status: done
+- Proof: site/db/migrations/0017_remove_piggybank.sql removes the business row and the careers outside feed; the only PiggyBank words left in site/ are the guards that refuse it (site/src/features/notes/config.ts bannedTerms, the tests). Checked Dec 19 (REQ-1223 sweep).
+- Test: site/db/tests/06_jobs.sql (no PiggyBank in brands_public, no business row); site/scripts/smoke.ts (/careers and the feed never name PiggyBank)
 - Asked: Nov 20 21:32
 - Owner: "Do NOT mention PiggyBank on the Almash public site (almash.ca)"
 - Rule: PiggyBank has its own server and probably its own GitHub org and Cloudflare account; the hub reaches it only by API key. Remove the business row (0007_site.sql), the careers feed (0013, PIGGYBANK_CAREERS_FEED_URL) and any page, sitemap, llms.txt or footer mention from the Almash site.
@@ -219,9 +219,9 @@ How to use this file:
 - Added Done when (Dec 4 audit): no repo has a Vercel deploy hook; every domain's records point at the OVH server in Cloudflare.
 
 ### REQ-020 Remove OpenClaw
-- Status: in progress
-- Proof: to be added with the work
-- Test: GAP
+- Status: done
+- Proof: Dec 19 (REQ-1223 sweep): OPENCLAW_API_KEY dropped from docs/security-hotfix/README.md and docs/handoff/almash/EXISTING.md, the master-spec row removed; a search of all 9 Almash repos finds only this entry and its copies in each brand's docs/owner. No workflow or server reads it. Owner step: delete the OPENCLAW_API_KEY variable in the old Vercel project if it still exists (REQ-019 deletes that project).
+- Test: grep -ril openclaw in every Almash repo (Dec 19): requirements entries only
 - Asked: Nov 28 19:33
 - Owner: "Openclaw is no longer being used. You can remove whatever was set up for that"
 - Rule: no code, key, route, env var, doc or workflow for OpenClaw stays in any Almash repo or on the server.

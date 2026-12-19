@@ -54,7 +54,7 @@ CarmaCars is a separate company with its own accounts. The hub reads it through 
 | Card processor | Stripe and Helcim are out; still to be chosen | REQ-039 |
 | Apple and Google developer accounts | Almash Corp as seller for every Almash build | REQ-003, REQ-040 |
 | Server AI | Chat and auto-replies; Gemini only for images | REQ-045 |
-| Vercel, Supabase cloud, OpenClaw | Not used; to remove | REQ-019, REQ-020 |
+| Vercel, Supabase cloud | Not used; to remove | REQ-019 |
 
 ## 6. The owner's rules (summary; full wording in the REQs)
 
