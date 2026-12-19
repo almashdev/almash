@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { callerTitle, greetingFor, itemsView, missedCallText, notesView, recordTabs, ringList, scriptTabs, tagChoice, visibleCalls, type LiveCall } from './calls.ts';
 import { greeting, lookupAll, routeCaller, type Brand, type BusinessRecord, type OpenItem } from './brand.ts';
-import { applyKeyword, composeText, inbox, isStart, isStop, maySend, unreadTotal, type Thread } from './messages.ts';
+import { applyKeyword, composeText, inbox, isStart, isStop, maySend, noReplyNeeded, unreadTotal, type Thread } from './messages.ts';
 import { cleanLead } from '../track/leads.ts';
 
 const brands: Brand[] = [{ id: 'zillions', name: 'Zillions Cleaning' }, { id: 'cleanguys', name: 'CleanGuys', hoursLine: 'Mon to Fri 9 to 5' }];
@@ -106,4 +106,16 @@ test('hub history: a signed GET for this business\'s customer; never throws', as
   assert.deepEqual(await hubCommsHistory(cfg, { customerId: 'c1', phone: '+15550100111' }, f), { ok: true, data: { events: [], notes: [] } });
   assert.equal(url, 'http://hub:3000/internal/v1/comms/history?customer_id=c1&phone=%2B15550100111');
   assert.match(sig, /^v1=/);
+});
+
+test('texts that need no reply: STOP, START, codes and automatic replies; a customer\'s words are never skipped', () => {
+  assert.equal(noReplyNeeded('STOP'), 'stop'); assert.equal(noReplyNeeded('unstop'), 'start');
+  assert.equal(noReplyNeeded('G-482913 is your Google verification code.'), 'code');
+  assert.equal(noReplyNeeded('Your Example login code is 5521. Do not share it.'), 'code');
+  assert.equal(noReplyNeeded('482913 is your one-time code'), 'code');
+  assert.equal(noReplyNeeded("I'm driving with Do Not Disturb on. I'll see your message when I get where I'm going."), 'auto');
+  assert.equal(noReplyNeeded('Automatic reply: away until Monday'), 'auto');
+  assert.equal(noReplyNeeded('The door code 1234 does not work'), null);
+  assert.equal(noReplyNeeded('Can you come Tuesday at 1030?'), null);
+  assert.equal(noReplyNeeded('What is the code for the gate?'), null);
 });

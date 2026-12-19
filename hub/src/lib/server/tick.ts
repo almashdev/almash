@@ -10,7 +10,8 @@ import { quoMinute } from './quo.ts';
 //   every 30 seconds  the sync of every business (D6)
 //   every minute      housekeeping, the missing-backup watch, the signing-key rotation check, the one digest per person,
 //                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
-//                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact
+//                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
+//                     and the reply watch (0028): one To do for a text nobody answered in its window
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
   get: async (b, p) => {
@@ -50,6 +51,7 @@ async function minuteTick(s: State) {
     await call('jobs_watch');
     await call('onboarding_nudges');
     await call('meeting_sweep');
+    await call('reply_watch');
     await rotateSigningKeys();
     await digests();
     await sendOutbox();

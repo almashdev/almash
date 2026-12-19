@@ -9,6 +9,20 @@ export interface Msg { id: string; direction: 'in' | 'out'; at: number; body: st
 export const isStop = (body: string): boolean => ['stop', 'stopall', 'unsubscribe', 'cancel', 'end', 'quit'].includes(body.trim().toLowerCase().replace(/[.!]+$/, ''));
 export const isStart = (body: string): boolean => ['start', 'unstop'].includes(body.trim().toLowerCase().replace(/[.!]+$/, ''));
 
+// A text that needs no reply (REQ-108 reply watch; a code text never becomes a lead or an alert):
+// STOP or START, a sign-in or verification code (4 to 8 digits and a code sender's phrase, so "the door code 1234 fails"
+// from a customer still counts), or an automatic reply (driving, away).
+const CODE_WORD = /\b(verification code|security code|one[ -]time (pass)?code|otp|passcode|log ?in code|sign[ -]in code|is your( [a-z]+){0,3} code|your( [a-z]+){0,3} code is|do not share)\b/i;
+const CODE_DIGITS = /(^|[^0-9])[0-9]{4,8}([^0-9]|$)/;
+const AUTO_REPLY = /\b(auto(matic)?[ -]?(reply|response)|autoreply|out of (the )?office|i['’]?m driving|while driving|driving with do not disturb|this is an automated|automated (message|reply|response))\b/i;
+export type NoReply = 'stop' | 'start' | 'code' | 'auto';
+export function noReplyNeeded(body: string): NoReply | null {
+  if (isStop(body)) return 'stop';
+  if (isStart(body)) return 'start';
+  if (CODE_WORD.test(body) && CODE_DIGITS.test(body)) return 'code';
+  return AUTO_REPLY.test(body) ? 'auto' : null;
+}
+
 /** STOP or START changes the number's one thread; nothing else. */
 export function applyKeyword(threads: readonly Thread[], phone: string, body: string): Thread[] {
   const flip = isStop(body) ? true : isStart(body) ? false : null;
