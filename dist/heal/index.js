@@ -1,0 +1,49 @@
+// Self-healing (kit 0.2.0; reference platform release 50, 4800). The database engine is sql/self-heal.sql.tmpl; this is
+// the minute tick's side: report each job's result, run again the jobs a fix asked for, then run the engine.
+import { tick } from "../platform/tick.js";
+/** The minute tick with self-healing: the due jobs, the jobs a fix asked to run again (once each), then the engine.
+ *  A failing report or engine never stops the tick: its failure is returned as the `heal` result. */
+export async function tickWithHeal(jobs, db, now = new Date(), offsetMinutes = 0) {
+    const out = await tick(jobs, now, offsetMinutes);
+    const t0 = Date.now();
+    try {
+        const again = await db.report(out);
+        for (const j of jobs.filter((x) => again.includes(x.name))) {
+            const t1 = Date.now();
+            try {
+                await j.run(now);
+                out.push({ name: j.name, ok: true, ms: Date.now() - t1 });
+            }
+            catch (e) {
+                out.push({ name: j.name, ok: false, error: e instanceof Error ? e.name : 'error', ms: Date.now() - t1 });
+            }
+        }
+        if (again.length)
+            await db.report(out.filter((r) => again.includes(r.name)));
+        await db.heal();
+        out.push({ name: 'heal', ok: true, ms: Date.now() - t0 });
+    }
+    catch (e) {
+        out.push({ name: 'heal', ok: false, error: e instanceof Error ? e.name : 'error', ms: Date.now() - t0 });
+    }
+    return out;
+}
+/** One line for the card: nothing seen, all well, or how many answers failed in the last 24 hours. */
+export function crawlerVerdict(c) {
+    const hits = c.day.reduce((n, d) => n + d.hits, 0);
+    if (hits === 0)
+        return 'No crawler visit reached the server in the last 24 hours.';
+    const bad = c.day.reduce((n, d) => n + d.e5xx, 0);
+    const slow = c.day.reduce((n, d) => n + d.slow, 0);
+    if (bad === 0 && slow === 0)
+        return `${hits} crawler visits in the last 24 hours, no server error, none slow.`;
+    return `${hits} crawler visits in the last 24 hours: ${bad} server error${bad === 1 ? '' : 's'}, ${slow} slow answer${slow === 1 ? '' : 's'} (5 seconds or more).`;
+}
+/** What needs a person first, then what is being fixed, then the last week's fixes. */
+export function healSections(s) {
+    return {
+        needs: s.incidents.filter((i) => i.status === 'escalated'),
+        fixing: s.incidents.filter((i) => i.status === 'open' || i.status === 'healing'),
+        fixed: s.incidents.filter((i) => i.status === 'healed')
+    };
+}
