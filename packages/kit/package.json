@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.42.0",
+  "version": "0.43.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -467,6 +467,15 @@
       "types": "./src/games/Wheel.tsx",
       "default": "./dist/games/Wheel.js"
     },
+    "./social": {
+      "types": "./src/social/index.ts",
+      "default": "./dist/social/index.js"
+    },
+    "./social/model": {
+      "types": "./src/social/model.ts",
+      "default": "./dist/social/model.js"
+    },
+    "./social/social.css": "./src/social/social.css",
     "./src/*.ts": {
       "types": "./src/*.ts",
       "default": "./dist/*.js"

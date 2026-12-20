@@ -89,8 +89,8 @@ How to use this file:
 
 ### REQ-008 Social content calendar for every brand
 - Status: in progress
-- Proof: branch/PR: R48 kit module in the brand port PRs
-- Test: to be added with the work
+- Proof: branch/PR: R48 port in each brand; Dec 20 built once in the kit (REQ-078): kit 0.43.0 `sql/social-plan.sql.tmpl` and `@almash/kit/social`, brands switch to it one by one (claude/social-kit-dec20)
+- Test: packages/kit/src/sql/tests/27_social_plan.sql, packages/kit/src/social/model.test.ts
 - Asked: Nov 20 11:35
 - Owner: "an auto-generated CONTENT CALENDAR per business, approved by staff before anything goes live"
 - Rule: Monthly calendar per brand: pillars, format mix, captions, hashtags, best times, audio suggestion; staff approval queue (approve, edit, reject, regenerate); nothing publishes unapproved; per-post performance feeds the next month. Claude creates the social accounts for ALL businesses where missing (owner sets passwords and codes).
