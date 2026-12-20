@@ -312,9 +312,9 @@ How to use this file:
 - Done when: a test phone goes through the QR self-test and the staff checklist, gets a grade and an offer with evidence per deduction, and cannot be paid out before the seller e-signs.
 
 ### REQ-029 Smart data-check pop-ups (Almash half of CarmaCars REQ-278)
-- Status: not started
-- Proof: none yet
-- Test: GAP
+- Status: in progress
+- Proof: Dec 20: kit 0.42.0 data-checks module (almash PR 298); brands Boook 98, CleanGuys 85, Ajar 91, AdRunners 82, Zillions 104, BuyBack 68, TokenRocket 82, PiggyBank 62; review fixes AdRunners 83, Zillions 105, BuyBack 69, TokenRocket 83, PiggyBank 63. Live on Boook, CleanGuys, Ajar, Zillions only after their next deploy.
+- Test: db/tests data_checks file in each brand (Boook 55, CleanGuys, Ajar, AdRunners 72, Zillions 85, BuyBack 50, TokenRocket 49, PiggyBank 45); kit SQL test 26
 - Asked: Nov 20 (chat turn 5573)
 - Owner: "U should tell him the address is wrong as a pop up or something. Make this shit smarter"
 - Rule: a registry of data checks (wrong-region address, licence missing or expiring, payroll, phone, name mismatch, agreement missing fields, WhatsApp tag) shows a blocking or warning pop-up with the fix inline; Admin sees open issues per person with a reminder button; each check has a test. Ported from CarmaCars by copying its code (REQ-001).
@@ -322,8 +322,8 @@ How to use this file:
 
 ### REQ-030 One registry of every notification and data type (Almash half of CarmaCars REQ-279)
 - Status: in progress
-- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
-- Test: GAP
+- Proof: docs/notifications/registry.md in each repo; Dec 20 kit 0.42.0 bin almash-check-notification-registry runs in CI on all 8 brands (PR 298 and brand PRs above)
+- Test: almash-check-notification-registry (CI step in each brand)
 - Asked: Nov 20 (chat turn 5628)
 - Owner: "And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?"
 - Rule: one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.
@@ -369,8 +369,8 @@ How to use this file:
 
 ### REQ-035 Review every notification and add the missing ones (Almash half of CarmaCars REQ-279)
 - Status: in progress
-- Proof: docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md
-- Test: GAP
+- Proof: Dec 20 notification matrix DB test per brand and missing emails added (data-check reminders per brand, BuyBack staff_outside_review, TokenRocket 6 registry rows, Boook payment_reminder); PRs as REQ-029. Ajar chat message email still open (kit chat design).
+- Test: db/tests notification_matrix file in each brand (Boook 56, AdRunners 73, Zillions 86, BuyBack 51, TokenRocket 50, PiggyBank 46)
 - Asked: Nov 27 (chat turn 6450)
 - Owner: "I think you need a thorough review of every single notification sent out as many are missing"
 - Rule: each Almash build gets the same audit as CarmaCars: a matrix of every event by recipient and channel (bell, push, email, text, calendar invite) as present, added or fixed, with each missing notification added in the brand's voice.
@@ -440,9 +440,9 @@ How to use this file:
 - Done when: the one-line-per-site status exists; one shared login works across builds; supplier logins are live for Zillions and CleanGuys; a white-label free tier and a paid tier exist; each build has its own database.
 
 ### REQ-042 Documents shared with the CarmaCars partner never name the owner's other businesses
-- Status: not started
-- Proof: none yet
-- Test: GAP
+- Status: in progress
+- Proof: Dec 20 carmacars scripts/check-partner-docs.mjs inside scripts/check-text.sh (carmacars PR 53, into the next release train); partner handoff no longer points to the owner requirements file
+- Test: carmacars web/src/lib/vendor-names.test.ts (partner docs cases)
 - Asked: Nov 5 (CarmaCars chat turns 2948, 2950; date inferred)
 - Owner: "Don't update that knowledge base doc for [the partner] and tell him about my other businesses, that's weird" (from the audit file, turn 2950; not re-pulled word for word)
 - Rule: no document shared with the CarmaCars partner (handoff doc, knowledge base, townhall deck, CarmaCars repo docs) names the owner's other businesses. REQ-026 hides the owner's name on public pages only.
@@ -521,9 +521,9 @@ How to use this file:
 - Done when: each portal shows every document and the feed.
 
 ### REQ-049 Self-healing sites
-- Status: not started
-- Proof: none yet
-- Test: GAP
+- Status: in progress
+- Proof: Dec 20 each brand applies the queue.outbox playbook to a test SES 503 failure by itself (Ajar 90, AdRunners 80, Boook 97, BuyBack 66, CleanGuys 84, PiggyBank 60, TokenRocket 80, Zillions 102). Gap: tick errors reach heal by type only (kit platform/tick.ts), so message playbooks for tick errors cannot match yet.
+- Test: db/tests/99_self_heal_known_fix.sql in each brand
 - Asked: Nov 25
 - Owner: (recorded wording) wants his sites to self-heal on their own (a built-in database of fixes the site matches and applies automatically), not Claude fixing problems on a schedule
 - Rule: the CarmaCars self-heal (REQ-196 there) is ported to every build and the hub.
@@ -569,18 +569,18 @@ How to use this file:
 - Added Done when (Dec 4 audit): no Xero code in any repo; each site has a books page.
 
 ### REQ-053 Read each brand's earlier build before rebuilding
-- Status: not started
-- Proof: not started
-- Test: to be added with the work
+- Status: in progress
+- Proof: Dec 20 docs/handoff/old-features.md (Kept with path, Dropped with reason, Planned with release) in all 8 brands (Ajar 89, AdRunners 79, Boook 96, BuyBack 65, CleanGuys 83, PiggyBank 59, TokenRocket 79, Zillions 101)
+- Test: scripts/check-old-features.mjs (npm run check:old-features in CI)
 - Asked: Nov 15 (recorded Dec 4 from the chat audit)
 - Owner: "for zillions and clean guys and buyback program and ad runners and book you looked at the previous things that were built before building and Token Rocket. Like you looked at the GitHub stuff, right?"
 - Rule: Before rebuilding a brand, read its earlier GitHub build and keep its features.
 - Done when: each repo has an inventory of old features, each marked kept or dropped.
 
 ### REQ-054 Guide, academy and investor deck per business
-- Status: not started
-- Proof: not started
-- Test: to be added with the work
+- Status: in progress
+- Proof: Dec 20 every brand has docs/guides/src, docs/academy and src/content/deck.ts; learn:check (guide buttons exist, deck valid) now runs in CI on all 8 (added for Boook, BuyBack, TokenRocket in the REQ-053 PRs)
+- Test: kit learn.mjs check in each brand CI
 - Asked: Nov 14 (recorded Dec 4 from the chat audit)
 - Owner: "Make an academy and guide and investor deck for each of those businesses"
 - Rule: Every business has its own guide, academy and investor deck, kept accurate per release.
