@@ -1,0 +1,206 @@
+import { gunzipSync } from 'node:zlib';
+import { isBot } from "../track/shared.js";
+import { LENS_ACTIONS, LENS_READS, MAX_LENS_BYTES, cleanLens, lensChannel, lensSampled, sanitizeCopy } from "./model.js";
+const H = { 'cache-control': 'no-store' };
+const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...H, 'content-type': 'application/json' } });
+const none = () => new Response(null, { status: 204, headers: H });
+export const STATE_MS = 3000;
+/** The body as text, read as a stream and stopped at `max` bytes (a chunked body sends no length up front): null past it. */
+export async function readCapped(req, max) {
+    if (!req.body)
+        return '';
+    const reader = req.body.getReader();
+    const parts = [];
+    let n = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done)
+            break;
+        n += value.byteLength;
+        if (n > max) {
+            await reader.cancel().catch(() => undefined);
+            return null;
+        }
+        parts.push(value);
+    }
+    const all = new Uint8Array(n);
+    let at = 0;
+    for (const p of parts) {
+        all.set(p, at);
+        at += p.byteLength;
+    }
+    return new TextDecoder().decode(all);
+}
+/** The POST handler of the brand's /api/lens. */
+export function createLensIngest(d) {
+    let state;
+    let loading;
+    const fresh = new Map();
+    const lastWrite = new Map();
+    const lastTouch = new Map();
+    /** page views this process asked for a copy of (the start's answer `want`), for an hour */
+    const asked = new Map();
+    const read = async () => {
+        if (state && Date.now() - state.at < STATE_MS)
+            return state.v;
+        loading ??= (async () => {
+            try {
+                const r = await d.rpc('lens_state', {});
+                state = { at: Date.now(), v: { on: r.on, sample: r.sample, live: r.live, watching: new Set(r.watching ?? []) } };
+            }
+            catch {
+                // the database is slow: keep the last answer, or record nothing
+                state = { at: Date.now() - STATE_MS + 1000, v: state?.v ?? { on: false, sample: 0, live: false, watching: new Set() } };
+            }
+            finally {
+                loading = undefined;
+            }
+            return state.v;
+        })();
+        return loading;
+    };
+    /** A page and device no copy was taken of lately (in this process, within the hour): ask this visitor for one. */
+    const wantCopy = (path, dev) => {
+        const k = `${path}|${dev}`, now = Date.now(), at = fresh.get(k);
+        if (at && now - at < 3600_000)
+            return false;
+        if (fresh.size > 5000)
+            fresh.clear();
+        fresh.set(k, now);
+        return true;
+    };
+    /** A copy is kept only when the server asked for it (a sampled session, a page it wanted, a watched tab) or a rage or dead
+     *  click in this batch shows something went wrong: a copy the server did not ask for is dropped, so a forged recorder
+     *  cannot fill the disk. The database caps copies per visitor and per hour again. */
+    const keepCopy = (b, rec) => {
+        if (rec || b.clicks.some((c) => c.k === 'r' || c.k === 'd'))
+            return true;
+        const at = asked.get(b.pv);
+        return at !== undefined && Date.now() - at < 3600_000;
+    };
+    async function POST(req) {
+        if ((req.headers.get('sec-fetch-site') ?? '').toLowerCase() === 'cross-site')
+            return json({ ok: false }, 403);
+        if (isBot(req.headers.get('user-agent'), d.allowHeadless))
+            return none();
+        if (Number(req.headers.get('content-length') ?? 0) > MAX_LENS_BYTES)
+            return json({ ok: false }, 413);
+        const text = await readCapped(req, MAX_LENS_BYTES);
+        if (text === null)
+            return json({ ok: false }, 413);
+        let raw;
+        try {
+            raw = JSON.parse(text);
+        }
+        catch {
+            return json({ ok: false }, 400);
+        }
+        const b = cleanLens(raw, d.skip);
+        if (!b)
+            return json({ ok: false }, 400);
+        const s = await read();
+        if (!s.on)
+            return json({ on: false });
+        const signed = d.signedIn(req);
+        const rec = !signed && lensSampled(b.sid, s.sample);
+        const watch = !signed && s.live && s.watching.has(b.sid);
+        const visitor = await d.visitor(req);
+        if (!visitor)
+            return none();
+        // a poll tells the database the tab is still open at most every 30 seconds (the Live list), else it answers from memory
+        if (b.poll) {
+            const now = Date.now();
+            if (now - (lastTouch.get(b.sid) ?? 0) >= 30_000) {
+                if (lastTouch.size > 5000)
+                    lastTouch.clear();
+                lastTouch.set(b.sid, now);
+                void d.rpc('lens_ingest', { p: { sid: b.sid, poll: true, path: b.path, visitor, signed_in: signed } }).catch(() => null);
+            }
+            return json({ on: true, rec, watch });
+        }
+        if (b.live && !watch)
+            return json({ on: true, rec, watch: false });
+        const now = Date.now();
+        if (!b.fin && !b.live && !b.start && now - (lastWrite.get(b.sid) ?? 0) < 1500)
+            return none();
+        if (lastWrite.size > 5000)
+            lastWrite.clear();
+        lastWrite.set(b.sid, now);
+        const ch = b.start ? lensChannel(b.ref, b.utm) : null;
+        const p = { ...b, z: signed || !keepCopy(b, rec || (b.live === true && watch)) ? undefined : b.z, visitor, signed_in: signed, ...(ch ? { channel: ch.channel, grp: ch.group } : {}) };
+        const out = await d.rpc('lens_ingest', { p }).catch(() => null);
+        if (b.fin)
+            return none();
+        const want = b.start ? !signed && wantCopy(b.path, b.dev) : undefined;
+        if (want) {
+            if (asked.size > 5000)
+                asked.clear();
+            asked.set(b.pv, now);
+        }
+        return json({ on: true, rec, watch: out?.watch ?? watch, ...(b.start ? { want } : {}) });
+    }
+    return { POST, stale: () => { state = undefined; } };
+}
+/** The stored copy as text staff may draw: unpacked (bounded: a forged packet cannot grow past 3 MB) and cleaned again.
+ *  `origin` is the site's own origin: only its addresses (and relative ones) stay in the copy. */
+export function openCopy(z, origin) {
+    if (!z)
+        return null;
+    try {
+        return sanitizeCopy(gunzipSync(Buffer.from(z, 'base64'), { maxOutputLength: 3_000_000 }).toString('utf8'), origin);
+    }
+    catch {
+        return null;
+    }
+}
+const msg = (e) => (e instanceof Error ? e.message.replace(/^.*?ERROR:\s*/, '').slice(0, 200) : 'Something went wrong');
+/** GET (reads) and POST (actions) of the brand's /api/staff/lens. The database checks the staff member again. */
+export function createLensStaff(d) {
+    return {
+        async GET(req) {
+            const s = await d.staff();
+            if (!s)
+                return json({ error: 'Sign in first' }, 401);
+            const u = new URL(req.url);
+            const what = u.searchParams.get('what') ?? '';
+            if (!LENS_READS.includes(what))
+                return json({ error: 'Unknown read' }, 400);
+            const p = {};
+            for (const k of ['view', 'session', 'path', 'device', 'days', 'kind', 'since', 'limit']) {
+                const v = u.searchParams.get(k);
+                if (v)
+                    p[k] = v.slice(0, 300);
+            }
+            try {
+                const r = await d.rpc('lens_read', { p_by: s.id, p_aal: s.aal, p_name: what, p });
+                if (what === 'lens_snapshot' || what === 'lens_frame') {
+                    const { z, ...rest } = r;
+                    return json({ ...rest, html: openCopy(z, u.origin) });
+                }
+                return json(r);
+            }
+            catch (e) {
+                return json({ error: msg(e) }, 403);
+            }
+        },
+        async POST(req) {
+            if ((req.headers.get('sec-fetch-site') ?? '').toLowerCase() === 'cross-site')
+                return json({ error: 'Not permitted' }, 403);
+            const s = await d.staff();
+            if (!s)
+                return json({ error: 'Sign in first' }, 401);
+            const b = (await req.json().catch(() => null));
+            if (!b?.action || !LENS_ACTIONS.includes(b.action))
+                return json({ error: 'Unknown action' }, 400);
+            const { action, ...p } = b;
+            try {
+                const out = await d.rpc('lens_do', { p_by: s.id, p_aal: s.aal, p_name: action, p });
+                d.stale?.();
+                return json(out);
+            }
+            catch (e) {
+                return json({ error: msg(e) }, 400);
+            }
+        }
+    };
+}
