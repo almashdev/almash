@@ -5,11 +5,11 @@ insert into app.dc_person values
   ('00000000-0000-4000-8000-0000000000d1', 'Sam Lee', '416 555 0100', 'V5K 0A1', 'Ana Diaz'),
   ('00000000-0000-4000-8000-0000000000d2', 'Ana Diaz', '+1 416 555 0101', 'M5V 2T6', 'DIAZ ANA');
 insert into app.staff (id, email, name, role, owner, active) values ('00000000-0000-4000-8000-0000000000d9', 'dc-admin@example.test', 'Dee Admin', 'admin', false, true);
-create function app.dc_person_region(p uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+create function app.dc_person_region(p uuid) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select case when app.dc_postal_province(x.postal) is distinct from 'ON' then app.dc_issue('Address outside Ontario.', 'Correct the address.', x.postal) end from app.dc_person x where x.id = p $$;
-create function app.dc_person_phone(p uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+create function app.dc_person_phone(p uuid) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select case when not app.dc_phone_ok(x.phone) then app.dc_issue('Phone not valid.', 'Add the area code.', x.phone) end from app.dc_person x where x.id = p $$;
-create function app.dc_person_payout_name(p uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+create function app.dc_person_payout_name(p uuid) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select case when not app.dc_same_name(x.name, x.payout_name) then app.dc_issue('Payout name differs.', 'Use your own account.', x.payout_name) end from app.dc_person x where x.id = p $$;
 insert into app.data_check (key, subject, severity, label, sort) values
   ('person_region', 'person', 'warning', 'Address outside the region', 1),

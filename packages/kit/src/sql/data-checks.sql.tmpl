@@ -47,11 +47,11 @@ grant select on app.data_check, app.data_check_answer, app.data_check_reminder t
 
 -- Helpers for the business's checks.
 -- The issue a check returns: the message, the fix, and a fingerprint of the value (an answer holds until it changes).
-create function app.dc_issue(p_message text, p_fix text, p_value text) returns jsonb language sql immutable set search_path = '' as $$
+create function app.dc_issue(p_message text, p_fix text, p_value text) returns jsonb language sql immutable set search_path = app, pg_temp as $$
   select jsonb_build_object('message', p_message, 'fix', p_fix, 'fingerprint', md5(coalesce(p_value, '')))
 $$;
 -- The province or territory of a Canadian postal code (its first letter), or null when it is not one.
-create function app.dc_postal_province(p_postal text) returns text language sql immutable set search_path = '' as $$
+create function app.dc_postal_province(p_postal text) returns text language sql immutable set search_path = app, pg_temp as $$
   select case when upper(regexp_replace(coalesce(p_postal, ''), '\s', '', 'g')) ~ '^[ABCEGHJ-NPRSTVXY][0-9][A-Z][0-9][A-Z][0-9]$' then
     case left(upper(btrim(p_postal)), 1)
       when 'A' then 'NL' when 'B' then 'NS' when 'C' then 'PE' when 'E' then 'NB' when 'G' then 'QC' when 'H' then 'QC' when 'J' then 'QC'
@@ -59,12 +59,12 @@ create function app.dc_postal_province(p_postal text) returns text language sql 
       when 'T' then 'AB' when 'V' then 'BC' when 'X' then 'NT' when 'Y' then 'YT' end end
 $$;
 -- A North American phone number with its area code (10 digits, or 11 with the leading 1; E.164 +1 is fine).
-create function app.dc_phone_ok(p_phone text) returns boolean language sql immutable set search_path = '' as $$
+create function app.dc_phone_ok(p_phone text) returns boolean language sql immutable set search_path = app, pg_temp as $$
   select coalesce(regexp_replace(regexp_replace(p_phone, '[^0-9]', '', 'g'), '^1(?=[0-9]{10}$)', '') ~ '^[2-9][0-9]{2}[2-9][0-9]{6}$', false)
 $$;
 -- Two names belong to the same person when they share a word of two letters or more (case, accents and marks ignored
 -- by keeping letters only). Lenient on purpose: "Sam K. Lee" and "LEE SAM" match; "Sam Lee" and "Ana Diaz" do not.
-create function app.dc_same_name(p_a text, p_b text) returns boolean language sql immutable set search_path = '' as $$
+create function app.dc_same_name(p_a text, p_b text) returns boolean language sql immutable set search_path = app, pg_temp as $$
   select exists (
     select 1 from regexp_split_to_table(lower(regexp_replace(coalesce(p_a, ''), '[^[:alpha:] ]', ' ', 'g')), '\s+') a
      where char_length(a) >= 2
@@ -72,7 +72,7 @@ create function app.dc_same_name(p_a text, p_b text) returns boolean language sq
 $$;
 
 -- Every open issue on one record. An answered warning stays closed until its time runs out or the value changes.
-create function app.data_issues_of(p_subject text, p_id uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+create function app.data_issues_of(p_subject text, p_id uuid) returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
 declare k app.data_check; v jsonb; out jsonb := '[]'::jsonb; a app.data_check_answer;
 begin
   if p_id is null then return out; end if;
@@ -89,14 +89,14 @@ begin
 end $$;
 
 -- Registry rows with no app.dc_<key>(uuid) function: skipped by the pop-up, so a business's DB test asserts none.
-create function app.data_check_unwired() returns setof text language sql stable security definer set search_path = '' as $$
+create function app.data_check_unwired() returns setof text language sql stable security definer set search_path = app, pg_temp as $$
   select k.key from app.data_check k where to_regprocedure(format('app.%I(uuid)', 'dc_' || k.key)) is null order by k.key
 $$;
 
 -- Answer a warning: later (for p_later_hours) or correct (with the reason, until the value changes). p_staff is null when
 -- the person answers in their own portal (only "later" is theirs).
 create function app.data_check_answer_do(p_key text, p_subject uuid, p_answer text, p_reason text, p_staff uuid, p_later_hours integer default 24)
-returns void language plpgsql security definer set search_path = '' as $$
+returns void language plpgsql security definer set search_path = app, pg_temp as $$
 declare k app.data_check; v jsonb;
 begin
   select * into k from app.data_check where key = p_key and active;
@@ -117,7 +117,7 @@ end $$;
 
 -- Before staff email a person what to fix: refuses a second reminder inside 20 hours, reopens every "later" answer on
 -- the record (the reminder is the moment to look again) and returns the open issues (the business sends its email).
-create function app.data_check_reminder_ok(p_subject text, p_id uuid, p_staff uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+create function app.data_check_reminder_ok(p_subject text, p_id uuid, p_staff uuid) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare v jsonb; last timestamptz;
 begin
   select sent_at into last from app.data_check_reminder where subject = p_subject and subject_id = p_id;
