@@ -4,12 +4,13 @@
 -- again, approve or set aside each draft. Nothing is marked posted that was not approved first: a trigger holds the rule
 -- for every writer. Apply after alerts.sql.tmpl (app.todo).
 --
--- The brand configures it, never forks it. Four hooks keep the same signatures and are replaced in the brand's migration:
+-- The brand configures it, never forks it. Five hooks keep the same signatures and are replaced in the brand's migration:
 --   app.social_config()                     the brand's settings as jsonb (on, channels, per_channel, plan_day,
 --                                           post_time, hashtags, hashtag_channels, video_channels, role, path)
 --   app.social_compose(seed, channel, month) one post's words (pillar, format, caption, path). The default rotates over
 --                                           the rows of app.social_topic, which the brand seeds in its own voice.
 --   app.social_actor()                      the signed-in staff id (default none)
+--   app.social_who(staff uuid)              the name shown beside a decision (default none)
 --   app.social_after(event, p)              'ready' (month, count), 'decided' (id, do, month), 'cleared' (month): the
 --                                           brand's To do, notice, live update and audit. The default writes and closes
 --                                           one app.todo per month. Its jsonb answer is merged into social_generate's.
@@ -71,6 +72,7 @@ create function app.social_config() returns jsonb language sql stable set search
     'role', 'admin', 'path', '/staff/social') $$;
 
 create function app.social_actor() returns uuid language sql stable set search_path = pg_catalog, pg_temp as $$ select null::uuid $$;
+create function app.social_who(p_staff uuid) returns text language sql stable set search_path = pg_catalog, pg_temp as $$ select null::text $$;
 
 -- one post's words from a seed: the default rotates over the brand's topics; {month} and {year} name the plan month
 create function app.social_compose(p_seed integer, p_channel text, p_month date) returns jsonb
@@ -153,7 +155,7 @@ begin
     'counts', (select coalesce(jsonb_object_agg(status, n), '{}'::jsonb) from (select s.status, count(*) n from app.social_plan_post s where s.month = v_month group by 1) z),
     'formats', (select coalesce(jsonb_object_agg(format, n), '{}'::jsonb) from (select s.format, count(*) n from app.social_plan_post s where s.month = v_month group by 1) z),
     'rows', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'channel', s.channel, 'day', s.day, 'time', to_char(s.post_time, 'HH24:MI'), 'pillar', s.pillar,
-        'theme', s.pillar, 'format', s.format, 'caption', s.caption, 'path', s.path, 'status', s.status, 'by', s.decided_by, 'decided_at', s.decided_at,
+        'theme', s.pillar, 'format', s.format, 'caption', s.caption, 'path', s.path, 'status', s.status, 'by', app.social_who(s.decided_by), 'decided_at', s.decided_at,
         'posted_at', s.posted_at, 'posted_url', s.posted_url) order by s.day, s.channel), '[]'::jsonb) from app.social_plan_post s where s.month = v_month));
 end $$;
 
@@ -205,10 +207,10 @@ create function app.social_approvals() returns jsonb language sql stable securit
              'raised_at', s.created_at, 'due_at', (s.day + s.post_time) at time zone 'America/Toronto') x
       from app.social_plan_post s where s.status = 'draft' order by s.day limit 100) q $$;
 
-revoke all on function app.social_plan_guard(), app.social_config(), app.social_actor(), app.social_compose(integer, text, date),
+revoke all on function app.social_plan_guard(), app.social_config(), app.social_actor(), app.social_who(uuid), app.social_compose(integer, text, date),
   app.social_after(text, jsonb), app.social_dress(jsonb, text, jsonb), app.social_generate(jsonb), app.social_plan_job(), app.social_plan(jsonb),
   app.social_decide(jsonb), app.social_approvals() from public, anon, authenticated;
 grant select, insert, update on app.social_topic, app.social_plan_post to service_role;
 grant usage on sequence app.social_topic_id_seq to service_role;
-grant execute on function app.social_config(), app.social_actor(), app.social_compose(integer, text, date), app.social_after(text, jsonb), app.social_dress(jsonb, text, jsonb),
+grant execute on function app.social_config(), app.social_actor(), app.social_who(uuid), app.social_compose(integer, text, date), app.social_after(text, jsonb), app.social_dress(jsonb, text, jsonb),
   app.social_generate(jsonb), app.social_plan_job(), app.social_plan(jsonb), app.social_decide(jsonb), app.social_approvals() to service_role;
