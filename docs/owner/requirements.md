@@ -935,7 +935,7 @@ How to use this file:
 
 ### REQ-093 Every Almash brand has its own email addresses without buying another Workspace account or user
 - Status: in progress
-- Proof: docs/server/brand-email.md (design); Almash AWS account SES identities not yet created
+- Proof: docs/server/brand-email.md (design); ses-dns run 47754297897 shows SES DKIM, MAIL FROM and DMARC records for all 8 brand domains; email-routing runs 47756257061 and 47755936636: routing on for zillions, cleanguys, ajar and boook, could not enable for adrunners, tokenrocket and buyback (owner click, docs/owner/brand-setup-matrix.md)
 - Test: each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain
 - Asked: Dec 7 02:55
 - Owner: "info@Almash.ca is already a Google workspace account. Figure out the best way to map out the rest of the Almash brand emails without buying another workspace account or user" (Almash has its own AWS account)
@@ -1037,6 +1037,8 @@ How to use this file:
 
 ### REQ-105 Ajar region rules, rental business data, free accounts and lead re-routing (CarmaCars REQ-1194)
 - Status: in progress
+- Proof: Ajar PR 92 (migration 0114_sourced_businesses_lead_chase: region routes, OSM import, unclaimed free accounts, /account/leads, /claim, lead chase in the minute tick; claim email held off by the setting sourced_claim_email_on)
+- Test: Ajar db/tests/99_zz_sourcing_chase.sql (Ottawa end to end with a test request; Toronto routing), src/integrations/osm/query.test.ts
 - Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
 - Owner: "a jar.rent should say that all of the property related rentals and all of the boat related rentals for the Greater Toronto area r through book.ca. and car related rentals only for the Greater Toronto Area are done through karmacars.ca. But for all other regions, it should just be as normal for a booking platform / listing platform. a jar.rent really needs to start scraping data of rental related businesses in every single region in Canada, USA, and start inputting their inventory and creating a free account for any of them and all of them with all of their inventory on it, and email them with their account link and tell them that they're getting free leads, and give them a dashboard where they can see their leads and notify them whenever they get a request for their item. However, if a renter is requesting an item which is not getting responded to, then it should automatically request a similar item from a different person after a short period of time. And it should just go on and on up until somebody responds to that."
 - Rule: GTA routing rules live; per region sourced data, unclaimed free accounts, lead dashboard, notifications, automatic re-request of a similar item after a wait. No claim email leaves until the owner approves the legal check and the warmed sending domain (decision card Dec 18).
@@ -1069,3 +1071,12 @@ How to use this file:
 - Owner: "Almash: the same ack and watch for each brand"
 - Rule: build once in the kit. One watch alerts when a text, email or chat message gets no reply in 10 minutes (the window is a setting). The Reply channels matrix page shows each channel's health in every brand's Admin. Brands configure which channels exist; no per-brand copies.
 - Done when: the kit ships the watch and the matrix page and every brand with those channels has them live.
+
+### REQ-109 Admin setup tasks done for every Almash brand, not only CarmaCars (CarmaCars REQ-1183)
+- Status: in progress
+- Proof: docs/owner/brand-setup-matrix.md (8 brands plus almash.ca by every admin task, each cell Done with evidence, Not applicable, Owner click or Check needed; one owner click list)
+- Test: GAP
+- Asked: Dec 15 2026 (owner, CarmaCars REQ-1183, relayed by the coordinator)
+- Owner: "All the miscellaneous admin tasks, like submitting to indexing pages and creating ChatGPT business profiles and Google business profiles and creating emails, notifications, text, aliases, and other marketing stuff. I feel like it's only been done for Karma Cars and not all the Almash builds. It should be done for everything."
+- Rule: one matrix lists every admin setup task for every brand; Claude does each task an API allows and lists only the real button clicks for the owner.
+- Done when: the matrix is complete and the click list fits on one page.
