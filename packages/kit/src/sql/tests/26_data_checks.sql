@@ -38,6 +38,12 @@ update app.dc_person set postal = 'T2P 1J9' where id = '00000000-0000-4000-8000-
 set role service_role;
 select test.eq('a changed value reopens it', jsonb_array_length(app.data_issues_of('person', '00000000-0000-4000-8000-0000000000d1')), 2);
 select test.throws('nothing open: no reminder', $$select app.data_check_reminder_ok('person', '00000000-0000-4000-8000-0000000000d2', null)$$, 'Nothing is open');
+select test.eq('every registry row has its function', (select count(*)::int from app.data_check_unwired()), 0);
 reset role;
+insert into app.data_check (key, subject, severity, label, sort) values ('person_unwired', 'person', 'warning', 'Not built yet', 9);
+set role service_role;
+select test.eq('a row with no function is listed and skipped, never an error', (select string_agg(k, ',') from app.data_check_unwired() k) || ':' || jsonb_array_length(app.data_issues_of('person', '00000000-0000-4000-8000-0000000000d2')), 'person_unwired:0');
+reset role;
+delete from app.data_check where key = 'person_unwired';
 select test.eq('browser roles have no grant', has_function_privilege('anon', 'app.data_issues_of(text, uuid)', 'execute') or has_table_privilege('authenticated', 'app.data_check_answer', 'select'), false);
 select test.eq('row security is on', (select bool_and(relrowsecurity) from pg_class where oid in ('app.data_check'::regclass, 'app.data_check_answer'::regclass, 'app.data_check_reminder'::regclass)), true);

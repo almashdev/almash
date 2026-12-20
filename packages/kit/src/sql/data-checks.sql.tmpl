@@ -77,6 +77,7 @@ declare k app.data_check; v jsonb; out jsonb := '[]'::jsonb; a app.data_check_an
 begin
   if p_id is null then return out; end if;
   for k in select * from app.data_check where subject = p_subject and active order by sort, key loop
+    continue when to_regprocedure(format('app.%I(uuid)', 'dc_' || k.key)) is null;   -- a row with no function: app.data_check_unwired()
     execute format('select app.%I($1)', 'dc_' || k.key) into v using p_id;
     continue when v is null;
     a := null;
@@ -86,6 +87,11 @@ begin
   end loop;
   return out;
 end $$;
+
+-- Registry rows with no app.dc_<key>(uuid) function: skipped by the pop-up, so a business's DB test asserts none.
+create function app.data_check_unwired() returns setof text language sql stable security definer set search_path = '' as $$
+  select k.key from app.data_check k where to_regprocedure(format('app.%I(uuid)', 'dc_' || k.key)) is null order by k.key
+$$;
 
 -- Answer a warning: later (for p_later_hours) or correct (with the reason, until the value changes). p_staff is null when
 -- the person answers in their own portal (only "later" is theirs).
@@ -99,6 +105,7 @@ begin
   if p_answer is null or p_answer not in ('later', 'correct') then raise exception 'Choose Remind me later or It is correct.' using errcode = 'P0001'; end if;
   if p_answer = 'correct' and p_staff is null then raise exception 'Only staff can confirm a detail is correct.' using errcode = 'P0001'; end if;
   if p_answer = 'correct' and char_length(btrim(coalesce(p_reason, ''))) < 5 then raise exception 'Say why it is correct, in a few words.' using errcode = 'P0001'; end if;
+  if to_regprocedure(format('app.%I(uuid)', 'dc_' || k.key)) is null then return; end if;
   execute format('select app.%I($1)', 'dc_' || k.key) into v using p_subject;
   if v is null then return; end if;
   insert into app.data_check_answer (key, subject_id, answer, reason, fingerprint, until, by_staff)
@@ -125,7 +132,7 @@ end $$;
 
 do $$ declare f text; begin
   foreach f in array array['app.dc_issue(text, text, text)', 'app.dc_postal_province(text)', 'app.dc_phone_ok(text)', 'app.dc_same_name(text, text)',
-                           'app.data_issues_of(text, uuid)', 'app.data_check_answer_do(text, uuid, text, text, uuid, integer)', 'app.data_check_reminder_ok(text, uuid, uuid)'] loop
+                           'app.data_issues_of(text, uuid)', 'app.data_check_unwired()', 'app.data_check_answer_do(text, uuid, text, text, uuid, integer)', 'app.data_check_reminder_ok(text, uuid, uuid)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;
