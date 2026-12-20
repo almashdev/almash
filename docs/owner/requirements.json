@@ -339,13 +339,13 @@
     "id": "REQ-029",
     "title": "Smart data-check pop-ups (Almash half of CarmaCars REQ-278)",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 20 (chat turn 5573)",
     "owner_quote": "\"U should tell him the address is wrong as a pop up or something. Make this shit smarter\"",
     "rule": "a registry of data checks (wrong-region address, licence missing or expiring, payroll, phone, name mismatch, agreement missing fields, WhatsApp tag) shows a blocking or warning pop-up with the fix inline; Admin sees open issues per person with a reminder button; each check has a test. Ported from CarmaCars by copying its code (REQ-001).",
     "done_when": "each listed check shows its pop-up for a test person in each Almash business that has staff, Admin lists open issues with a reminder button, and every check has a test.",
-    "proof": "none yet",
-    "test": "GAP"
+    "proof": "Dec 20: kit 0.42.0 data-checks module (almash PR 298); brands Boook 98, CleanGuys 85, Ajar 91, AdRunners 82, Zillions 104, BuyBack 68, TokenRocket 82, PiggyBank 62; review fixes AdRunners 83, Zillions 105, BuyBack 69, TokenRocket 83, PiggyBank 63. Live on Boook, CleanGuys, Ajar, Zillions only after their next deploy.",
+    "test": "db/tests data_checks file in each brand (Boook 55, CleanGuys, Ajar, AdRunners 72, Zillions 85, BuyBack 50, TokenRocket 49, PiggyBank 45); kit SQL test 26"
   },
   {
     "id": "REQ-030",
@@ -356,8 +356,8 @@
     "owner_quote": "\"And you're mapping all notifications and emails and texts and pretty much all types of data that is necessary to build, right?\"",
     "rule": "one registry lists each event with recipients, channels, template, locked or optional, and test, plus each record type with who can see or edit it; a check fails a build that adds an event or field without an entry. Ported from CarmaCars by copying its code.",
     "done_when": "the registry exists in each Almash repo and a check fails a build that adds an event with no entry.",
-    "proof": "docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md",
-    "test": "GAP"
+    "proof": "docs/notifications/registry.md in each repo; Dec 20 kit 0.42.0 bin almash-check-notification-registry runs in CI on all 8 brands (PR 298 and brand PRs above)",
+    "test": "almash-check-notification-registry (CI step in each brand)"
   },
   {
     "id": "REQ-031",
@@ -416,8 +416,8 @@
     "owner_quote": "\"I think you need a thorough review of every single notification sent out as many are missing\"",
     "rule": "each Almash build gets the same audit as CarmaCars: a matrix of every event by recipient and channel (bell, push, email, text, calendar invite) as present, added or fixed, with each missing notification added in the brand's voice.",
     "done_when": "each Almash repo has its notification matrix, each missing notification is added, and a DB test fails when a catalogued event has no recipient or channel.",
-    "proof": "docs/notifications/registry.md (every email by brand, Dec 5); map doc and gap list in project files notifications/almash-notification-map.md",
-    "test": "GAP"
+    "proof": "Dec 20 notification matrix DB test per brand and missing emails added (data-check reminders per brand, BuyBack staff_outside_review, TokenRocket 6 registry rows, Boook payment_reminder); PRs as REQ-029. Ajar chat message email still open (kit chat design).",
+    "test": "db/tests notification_matrix file in each brand (Boook 56, AdRunners 73, Zillions 86, BuyBack 51, TokenRocket 50, PiggyBank 46)"
   },
   {
     "id": "REQ-036",
@@ -495,13 +495,13 @@
     "id": "REQ-042",
     "title": "Documents shared with the CarmaCars partner never name the owner's other businesses",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 5 (CarmaCars chat turns 2948, 2950; date inferred)",
     "owner_quote": "\"Don't update that knowledge base doc for [the partner] and tell him about my other businesses, that's weird\" (from the audit file, turn 2950; not re-pulled word for word)",
     "rule": "no document shared with the CarmaCars partner (handoff doc, knowledge base, townhall deck, CarmaCars repo docs) names the owner's other businesses. REQ-026 hides the owner's name on public pages only.",
     "done_when": "a check scans those documents for the Almash brand names and fails on any hit.",
-    "proof": "none yet",
-    "test": "GAP"
+    "proof": "Dec 20 carmacars scripts/check-partner-docs.mjs inside scripts/check-text.sh (carmacars PR 53, into the next release train); partner handoff no longer points to the owner requirements file",
+    "test": "carmacars web/src/lib/vendor-names.test.ts (partner docs cases)"
   },
   {
     "id": "REQ-043",
@@ -579,13 +579,13 @@
     "id": "REQ-049",
     "title": "Self-healing sites",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 25",
     "owner_quote": "(recorded wording) wants his sites to self-heal on their own (a built-in database of fixes the site matches and applies automatically), not Claude fixing problems on a schedule",
     "rule": "the CarmaCars self-heal (REQ-196 there) is ported to every build and the hub.",
     "done_when": "each build applies a known fix to a matching test error by itself.",
-    "proof": "none yet",
-    "test": "GAP"
+    "proof": "Dec 20 each brand applies the queue.outbox playbook to a test SES 503 failure by itself (Ajar 90, AdRunners 80, Boook 97, BuyBack 66, CleanGuys 84, PiggyBank 60, TokenRocket 80, Zillions 102). Gap: tick errors reach heal by type only (kit platform/tick.ts), so message playbooks for tick errors cannot match yet.",
+    "test": "db/tests/99_self_heal_known_fix.sql in each brand"
   },
   {
     "id": "REQ-050",
@@ -627,25 +627,25 @@
     "id": "REQ-053",
     "title": "Read each brand's earlier build before rebuilding",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 15 (recorded Dec 4 from the chat audit)",
     "owner_quote": "\"for zillions and clean guys and buyback program and ad runners and book you looked at the previous things that were built before building and Token Rocket. Like you looked at the GitHub stuff, right?\"",
     "rule": "Before rebuilding a brand, read its earlier GitHub build and keep its features.",
     "done_when": "each repo has an inventory of old features, each marked kept or dropped.",
-    "proof": "not started",
-    "test": "to be added with the work"
+    "proof": "Dec 20 docs/handoff/old-features.md (Kept with path, Dropped with reason, Planned with release) in all 8 brands (Ajar 89, AdRunners 79, Boook 96, BuyBack 65, CleanGuys 83, PiggyBank 59, TokenRocket 79, Zillions 101)",
+    "test": "scripts/check-old-features.mjs (npm run check:old-features in CI)"
   },
   {
     "id": "REQ-054",
     "title": "Guide, academy and investor deck per business",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 14 (recorded Dec 4 from the chat audit)",
     "owner_quote": "\"Make an academy and guide and investor deck for each of those businesses\"",
     "rule": "Every business has its own guide, academy and investor deck, kept accurate per release.",
     "done_when": "each repo has all three and a check that every guide button exists.",
-    "proof": "not started",
-    "test": "to be added with the work"
+    "proof": "Dec 20 every brand has docs/guides/src, docs/academy and src/content/deck.ts; learn:check (guide buttons exist, deck valid) now runs in CI on all 8 (added for Boook, BuyBack, TokenRocket in the REQ-053 PRs)",
+    "test": "kit learn.mjs check in each brand CI"
   },
   {
     "id": "REQ-055",
