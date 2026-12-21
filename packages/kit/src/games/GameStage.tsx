@@ -13,7 +13,7 @@ export type GameLoader = () => Promise<{ default: ComponentType<GameProps> }>;
 export const GAME_LOADERS: Record<GameKind, GameLoader> = {
   wheel: () => import('./Wheel.tsx'), doors: () => import('./Doors.tsx'), scratch: () => import('./Scratch.tsx'), blackjack: () => import('./Blackjack.tsx'),
   cups: () => import('./Cups.tsx'), plinko: () => import('./Plinko.tsx'), pack: () => import('./Pack.tsx'), coin: () => import('./Coin.tsx'),
-  dice: () => import('./Dice.tsx'), slots: () => import('./Slots.tsx'), drop: () => import('./Drop.tsx'), mystery: () => import('./Mystery.tsx')
+  dice: () => import('./Dice.tsx'), slots: () => import('./Slots.tsx'), drop: () => import('./Drop.tsx'), mystery: () => import('./Mystery.tsx'), jar: () => import('./Jar.tsx')
 };
 const cache = new Map<GameLoader, ComponentType<GameProps>>();
 /** The lazy component for a game (the brand's own one when given). */
