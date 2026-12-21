@@ -1,0 +1,54 @@
+import { mock, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+// The recorder in a bare page: only the browser parts it touches, enough to see what it sends.
+type L = (e: unknown) => void;
+const on = (m: Map<string, L[]>) => (k: string, f: L) => { m.set(k, [...(m.get(k) ?? []), f]); };
+const fire = (m: Map<string, L[]>, k: string, e: unknown = {}) => { for (const f of m.get(k) ?? []) f(e); };
+const win = new Map<string, L[]>(), doc = new Map<string, L[]>();
+const sent: Array<Record<string, unknown>> = [];
+const g = globalThis as Record<string, unknown>;
+const store = new Map<string, string>();
+Object.assign(g, {
+  window: g, addEventListener: on(win), innerWidth: 1280, innerHeight: 800, scrollX: 0, scrollY: 0,
+  location: { pathname: '/pricing', origin: 'https://site.example.test', search: '' },
+  history: { pushState() {}, replaceState() {} },
+  sessionStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) },
+  document: { addEventListener: on(doc), visibilityState: 'visible', referrer: '', documentElement: { scrollHeight: 2000, clientWidth: 1280 }, body: { scrollHeight: 2000 } },
+  MutationObserver: class { observe() {} },
+  getComputedStyle: () => ({ cursor: 'auto' }),
+  getSelection: () => '',
+  fetch: async (_u: string, i: { body: string }) => { sent.push(JSON.parse(i.body)); return new Response(JSON.stringify({ on: true, rec: false, want: false, watch: false }), { status: 200 }); }
+});
+const el = { closest: () => null, getAttribute: () => null, tagName: 'DIV', className: 'card' };
+const click = (x: number) => fire(doc, 'click', { target: el, pageX: x, pageY: 10, clientX: x, clientY: 10 });
+const settle = () => new Promise((r) => setImmediate(r));
+
+test('the recorder stops at once when the visitor takes the yes back', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const { startLens } = await import('./recorder.ts');
+  let consent = true;
+  startLens({ consent: () => consent });
+  await settle();
+  const start = sent.find((b) => b.start)!;
+  assert.ok(start, 'the page start is sent');
+  click(100);
+  consent = false;
+  fire(win, 'almash:consent');
+  click(200);
+  mock.timers.tick(10_000);
+  fire(win, 'pagehide');
+  await settle();
+  assert.equal(sent.length, 1, 'no click, flush or closing batch after the yes was taken back');
+  // a yes again starts a fresh view: nothing recorded in between is sent
+  consent = true;
+  fire(win, 'almash:consent');
+  await settle();
+  const again = sent[1]!;
+  assert.equal(again.start, true);
+  assert.notEqual(again.pv, start.pv);
+  mock.timers.tick(10_000);
+  await settle();
+  assert.ok(sent.slice(2).every((b) => (b.clicks as unknown[]).length === 0), 'the clicks made while withdrawn are gone');
+  mock.timers.reset();
+});
