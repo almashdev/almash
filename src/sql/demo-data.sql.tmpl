@@ -1,0 +1,46 @@
+-- The App Review demo dataset (kit demo, REQ-097 follow-up). One pattern for every brand: the brand writes
+-- app.demo_seed_data() with a fictional dataset; the kit keeps a registry of every row that function makes, so a reset removes
+-- exactly those rows and never touches a real customer. Pair it with the hub's demo_reviewer account (hub/scripts/demo-reviewer.mjs).
+-- Rules for app.demo_seed_data():
+--   * every person is fictional: email local@demo.example.test, phone +1 555 010x (isDemoEmail and isDemoPhone in @almash/kit/demo);
+--   * no real money: no payment, payout or refund row; amounts are display only;
+--   * call app.demo_mark('<schema.table>', '<pk column>', '<pk value>') for every row it inserts, in insert order;
+--   * the brand's email and text senders refuse a demo address (isDemoEmail, isDemoPhone), so reviewers never email real people.
+-- Functions (service role only, through the brand's door): app.demo_seed() runs clear then seed in one transaction and returns the
+-- number of rows; app.demo_clear() removes the registered rows newest first; app.is_demo_row(table, pk) tells a demo row.
+create table app.demo_row (
+  id         bigserial primary key,
+  tbl        text not null,
+  pk_col     text not null,
+  pk_val     text not null,
+  created_at timestamptz not null default now(),
+  unique (tbl, pk_val)
+);
+alter table app.demo_row enable row level security;
+revoke all on app.demo_row from public, anon, authenticated, service_role;
+
+create function app.demo_mark(p_table text, p_pk_col text, p_pk text) returns void language sql security definer set search_path = pg_catalog, pg_temp as $$
+  insert into app.demo_row (tbl, pk_col, pk_val) values (p_table, p_pk_col, p_pk) on conflict do nothing
+$$;
+create function app.is_demo_row(p_table text, p_pk text) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select exists (select 1 from app.demo_row where tbl = p_table and pk_val = p_pk)
+$$;
+create function app.demo_clear() returns int language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r record; n int := 0;
+begin
+  for r in select id, tbl, pk_col, pk_val from app.demo_row order by id desc loop
+    execute format('delete from %s where %I = %L', r.tbl::regclass, r.pk_col, r.pk_val);
+    delete from app.demo_row where id = r.id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+create function app.demo_seed() returns int language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if to_regprocedure('app.demo_seed_data()') is null then raise exception 'The brand has not written app.demo_seed_data() yet.' using errcode = 'P0002'; end if;
+  perform app.demo_clear();
+  perform app.demo_seed_data();
+  return (select count(*) from app.demo_row);
+end $$;
+revoke all on function app.demo_mark(text, text, text), app.is_demo_row(text, text), app.demo_clear(), app.demo_seed() from public, anon, authenticated;
+grant execute on function app.demo_mark(text, text, text), app.is_demo_row(text, text), app.demo_clear(), app.demo_seed() to service_role;
