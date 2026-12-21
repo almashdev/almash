@@ -1,7 +1,7 @@
 -- kit freshness (REQ-1229): a content date moves only when the content does.
 select test.suite('kit freshness');
 create table app.fresh_page (id int primary key, title text, body text, content_updated_at timestamptz not null default now(), seen_at timestamptz, attempts int not null default 0);
-create trigger fresh_page_touch before insert or update on app.fresh_page for each row execute function app.content_touch('title', 'body');
+create trigger fresh_page_touch before insert or update on app.fresh_page for each row execute function app.content_touch('content_updated_at', 'title', 'body');
 insert into app.fresh_page (id, title, body, content_updated_at) values (1, 'Old title', 'Old body', now() - interval '200 days');
 select test.ok('a new page keeps the date it is given', (select content_updated_at < now() - interval '199 days' from app.fresh_page where id = 1));
 update app.fresh_page set seen_at = now(), attempts = 3 where id = 1;
@@ -13,4 +13,12 @@ select test.ok('writing the same words again does not move the date', (select co
 update app.fresh_page set body = 'New body from today''s facts' where id = 1;
 select test.ok('changed content moves the date to now', (select content_updated_at > now() - interval '1 minute' from app.fresh_page where id = 1));
 select test.eq('browser roles may not run the trigger function directly', has_function_privilege('anon', 'app.content_touch()', 'execute'), false);
+create table app.fresh_post (id int primary key, title text, body text, updated_at timestamptz not null default now());
+create trigger fresh_post_touch before insert or update on app.fresh_post for each row execute function app.content_touch('updated_at', 'title', 'body');
+insert into app.fresh_post values (1, 'T', 'B', now() - interval '300 days');
+update app.fresh_post set title = 'T', updated_at = now() where id = 1;
+select test.ok('the date column can be named (a blog table keeps updated_at) and a stamp is undone', (select updated_at < now() - interval '299 days' from app.fresh_post));
+update app.fresh_post set body = 'B2' where id = 1;
+select test.ok('and moves with the content', (select updated_at > now() - interval '1 minute' from app.fresh_post));
+drop table app.fresh_post;
 drop table app.fresh_page;

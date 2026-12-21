@@ -1,23 +1,23 @@
 -- Content dates that move only when the content does (REQ-1229, CarmaCars REQ-1093). Google's January 2027 core update
 -- looks at freshness and asks whether a date was changed to look new. A page's content_updated_at is the day its
--- content really changed, never a stamp: this trigger sets it on insert, moves it to now() only when one of the named
+-- content really changed, never a stamp: this trigger sets the date on insert, moves it to now() only when one of the named
 -- content columns changed, and puts the old value back otherwise (so a plain date edit has no effect).
 -- Use it on every written table a sitemap lastmod or a page date reads:
---   alter table app.page add column if not exists content_updated_at timestamptz not null default now();
 --   create trigger page_content_touch before insert or update on app.page
---     for each row execute function app.content_touch('title', 'body', 'faq');
+--     for each row execute function app.content_touch('content_updated_at', 'title', 'body', 'faq');
+-- The first argument is the table's date column (content_updated_at, or updated_at on a blog table); the rest are the
+-- columns that are the content. The date column must be timestamptz not null default now().
 -- A page the Search Console sync names "stale" (gsc.sql.tmpl) is written again; only that write moves its date.
 create or replace function app.content_touch() returns trigger language plpgsql set search_path = pg_catalog, pg_temp as $$
-declare c text; changed boolean := false;
+declare d text := tg_argv[0]; c text; changed boolean := false; j jsonb := to_jsonb(new);
 begin
   if tg_op = 'INSERT' then
-    new.content_updated_at := coalesce(new.content_updated_at, now());
     return new;
   end if;
-  foreach c in array tg_argv loop
-    if to_jsonb(new) -> c is distinct from to_jsonb(old) -> c then changed := true; exit; end if;
+  for i in 1 .. coalesce(array_length(tg_argv, 1), 0) - 1 loop
+    c := tg_argv[i];
+    if j -> c is distinct from to_jsonb(old) -> c then changed := true; exit; end if;
   end loop;
-  new.content_updated_at := case when changed then now() else old.content_updated_at end;
-  return new;
+  return jsonb_populate_record(new, jsonb_build_object(d, case when changed then to_jsonb(now()) else to_jsonb(old) -> d end));
 end $$;
 revoke all on function app.content_touch() from public, anon, authenticated;
