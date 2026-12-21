@@ -101,6 +101,11 @@ export function rewriteCandidates(pages: PageStat[], rows: PageQuery[], o: { wri
   return out;
 }
 
+/** Why a page is queued, in words for the staff SEO page (the same on every brand). */
+export function rewriteReasonText(reason: string): string {
+  return reason === 'position' ? 'Close to page one' : reason === 'stale' ? 'Still clicked, content not changed for 180 days' : 'Shown, rarely clicked';
+}
+
 /** True when a page still gets clicks and its content (not just its date) is older than the limit. Unknown date: not stale. */
 export function isStale(clicks: number, contentUpdatedAt: string | undefined | null, now: number): boolean {
   const t = contentUpdatedAt ? Date.parse(contentUpdatedAt) : NaN;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GscError, cleanQuery, inspectionRow, parseAnalytics, pathOf, pickProperty, isStale, rewriteCandidates, rewriteReason, runGscSync, windowOf, type Begin, type PageQuery, type PageStat } from './gsc-sync.ts';
+import { GscError, cleanQuery, inspectionRow, parseAnalytics, pathOf, pickProperty, isStale, rewriteCandidates, rewriteReasonText, rewriteReason, runGscSync, windowOf, type Begin, type PageQuery, type PageStat } from './gsc-sync.ts';
 
 // 2640: the site's own Search Console sync. The selection rule, the parsing of Google's answers, and one whole run
 // against a mocked fetch. Every address is example.test.
@@ -236,4 +236,10 @@ test('stale winners: clicked, old content, written pages only; unknown or fresh 
   const both = rewriteCandidates([page('/services/old', 40, 40, 12)], [], { contentDates: dates, now });
   assert.equal(both[0]!.reason, 'position', 'a page already named for its position keeps that reason, once');
   assert.equal(both.length, 1);
+});
+
+test('the staff page words for each reason', () => {
+  assert.equal(rewriteReasonText('stale'), 'Still clicked, content not changed for 180 days');
+  assert.equal(rewriteReasonText('position'), 'Close to page one');
+  assert.equal(rewriteReasonText('low_ctr'), 'Shown, rarely clicked');
 });
