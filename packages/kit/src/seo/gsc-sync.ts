@@ -113,7 +113,7 @@ export function isStale(clicks: number, contentUpdatedAt: string | undefined | n
 }
 
 /** The pages the site's writer writes: a landing page, a service page or a guide. A business sets its own trees. */
-let WRITTEN = /^\/(guides|blog|services|locations)\/[a-z0-9]+(-[a-z0-9]+)*$/;
+let WRITTEN = /^\/(guides|blog|notes|services|locations)\/[a-z0-9]+(-[a-z0-9]+)*$/;
 export const setWrittenPattern = (re: RegExp) => { WRITTEN = re; };
 export const isWritten = (path: string) => WRITTEN.test(path);
 
