@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.44.2",
+  "version": "0.45.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -442,6 +442,10 @@
     "./games/Drop": {
       "types": "./src/games/Drop.tsx",
       "default": "./dist/games/Drop.js"
+    },
+    "./games/Jar": {
+      "types": "./src/games/Jar.tsx",
+      "default": "./dist/games/Jar.js"
     },
     "./games/Mystery": {
       "types": "./src/games/Mystery.tsx",

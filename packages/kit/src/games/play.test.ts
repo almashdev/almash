@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wheelSlices, wheelStop, plinkoSlots, plinkoPath, handValue, deck, settle, cupSwaps, packCards, tearProgress, TORN, slotStrip, slotStops, dieFace, coinFlip, shortScale,
+import { wheelSlices, wheelStop, plinkoSlots, plinkoPath, handValue, deck, settle, cupSwaps, packCards, tearProgress, TORN, slotStrip, slotStops, dieFace, coinFlip, shortScale, JAR_MIN, JAR_MAX, jarRound, jarVerdict, jarCookies,
   type PrizeWord } from './play.ts';
 
 // The games' show helpers (REQ-078: one copy for every brand). Brand rules tests keep only their own triggers.
@@ -64,4 +64,14 @@ test('the reels stop on the drawn prize three times; dice and coin are for show;
   for (const p of PRIZES) for (const at of slotStops(strip, p.key, rand)) assert.equal(strip[at]!.key, p.key);
   for (let i = 0; i < 100; i++) { const f = dieFace(rand); assert.ok(f >= 1 && f <= 6); assert.ok(['heads', 'tails'].includes(coinFlip(rand))); }
   assert.equal(shortScale('25%'), 1); assert.ok(shortScale('AGAIN') < 1);
+});
+
+test('the cookie jar: a count in range, three ordered guesses with the right one among them, words for the guess, one cookie each', () => {
+  for (let i = 0; i < 500; i++) {
+    const r = jarRound(rand);
+    assert.ok(r.count >= JAR_MIN && r.count <= JAR_MAX);
+    assert.ok(r.choices[0]! < r.choices[1]! && r.choices[1]! < r.choices[2]! && r.choices.includes(r.count) && r.choices[0]! > 0);
+    assert.equal(jarCookies(r.count, rand).length, r.count);
+  }
+  assert.deepEqual([jarVerdict(60, 60), jarVerdict(64, 60), jarVerdict(40, 60)], ['spot', 'close', 'off']);
 });

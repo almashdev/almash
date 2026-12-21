@@ -1089,3 +1089,12 @@ How to use this file:
 - Proof: packages/kit/src/seo/gsc-sync.ts (STALE, isStale, rewriteCandidates), packages/kit/src/sql/freshness.sql.tmpl, packages/kit/src/sql/gsc.sql.tmpl (kit 0.44.0)
 - Test: packages/kit/src/seo/gsc-sync.test.ts (stale winners), packages/kit/src/sql/tests/28_freshness.sql
 - Done when: each brand with written pages is on kit 0.44.0 or later, its content table has the trigger, its Search Console begin returns content_dates and its queue allows reason stale.
+
+### REQ-111 A cookie jar guessing game on every Almash brand (CarmaCars REQ-1250)
+- Status: in progress
+- Asked: Dec 16 2026 07:04 UTC (owner, held for the usage reset; relayed Dec 21)
+- Owner: "Add in a game about guessing how many cookies are in the cookie jar, and add it to all Almash businesses as well."
+- Rule: built once in the kit (`games/Jar`, self-styled, three guesses, for show like the coin: the prize is the one the database drew; the same claim and reward rules as the other games). Each brand turns it on by adding `jar` to its game kinds.
+- Proof: packages/kit/src/games/Jar.tsx, packages/kit/src/games/play.ts (jarRound, jarVerdict, jarCookies), kit 0.45.0
+- Test: packages/kit/src/games/play.test.ts (cookie jar)
+- Done when: every live brand with games is on kit 0.45.0 or later and lists the jar among its games.
