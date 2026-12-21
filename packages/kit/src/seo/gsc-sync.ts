@@ -12,12 +12,15 @@ export const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters';
 
 /** The selection rule (the owner's): average position 8 to 20, or at least 50 impressions with a click rate under 1%. */
 export const RULE = { minPosition: 8, maxPosition: 20, minImpressions: 50, maxCtr: 0.01, topQueries: 8 } as const;
+/** The freshness rule (REQ-1229, Google's January 2027 core update): a page Google still sends people to (3 or more clicks
+ *  in the 28 days) whose content has not changed for 180 days is written again from today's facts. Only that moves its date. */
+export const STALE = { minClicks: 3, days: 180 } as const;
 
 export interface GscRow { keys: string[]; clicks: number; impressions: number; ctr: number; position: number }
 export interface PageStat { path: string; clicks: number; impressions: number; ctr: number; position: number }
 export interface PageQuery extends PageStat { query: string }
 export interface QueryStat { query: string; clicks: number; impressions: number; position: number }
-export interface Candidate { path: string; reason: 'position' | 'low_ctr'; clicks: number; impressions: number; ctr: number; position: number; queries: QueryStat[] }
+export interface Candidate { path: string; reason: 'position' | 'low_ctr' | 'stale'; clicks: number; impressions: number; ctr: number; position: number; queries: QueryStat[] }
 export interface Inspected { path: string; state: string; bucket: string; sitemap: string | null; last_crawl: string | null }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
@@ -70,13 +73,18 @@ export function rewriteReason(p: { impressions: number; ctr: number; position: n
 
 /** The pages to write again, the most shown first, each with its best searches (by impressions) for the writer. Only
  *  the pages the writer writes are named (`writable`: landing pages and guides); the database applies the day's limit. */
-export function rewriteCandidates(pages: PageStat[], rows: PageQuery[], o: { writable?: (path: string) => boolean; max?: number } = {}): Candidate[] {
+export function rewriteCandidates(pages: PageStat[], rows: PageQuery[], o: { writable?: (path: string) => boolean; max?: number; contentDates?: Record<string, string>; now?: number } = {}): Candidate[] {
   const writable = o.writable ?? isWritten;
   const by = new Map<string, PageQuery[]>();
   for (const r of rows) { const l = by.get(r.path); if (l) l.push(r); else by.set(r.path, [r]); }
   const out: Candidate[] = [];
-  for (const p of [...pages].sort((a, b) => b.impressions - a.impressions || a.path.localeCompare(b.path))) {
-    const reason = writable(p.path) ? rewriteReason(p) : null;
+  // position and click-rate pages first, then the stale winners, the most clicked first
+  const staleFirst = (a: PageStat, b: PageStat) => b.clicks - a.clicks || a.path.localeCompare(b.path);
+  const order = [...pages].sort((a, b) => b.impressions - a.impressions || a.path.localeCompare(b.path));
+  const stale = o.contentDates ? [...pages].sort(staleFirst) : [];
+  for (const [i, p] of [...order, ...stale].entries()) {
+    if (out.some((c) => c.path === p.path)) continue;
+    const reason = !writable(p.path) ? null : i < order.length ? rewriteReason(p) : isStale(p.clicks, o.contentDates?.[p.path], o.now ?? Date.now()) ? 'stale' : null;
     if (!reason) continue;
     const seen = new Set<string>();
     const queries: QueryStat[] = [];
@@ -91,6 +99,12 @@ export function rewriteCandidates(pages: PageStat[], rows: PageQuery[], o: { wri
     if (out.length >= (o.max ?? 50)) break;
   }
   return out;
+}
+
+/** True when a page still gets clicks and its content (not just its date) is older than the limit. Unknown date: not stale. */
+export function isStale(clicks: number, contentUpdatedAt: string | undefined | null, now: number): boolean {
+  const t = contentUpdatedAt ? Date.parse(contentUpdatedAt) : NaN;
+  return clicks >= STALE.minClicks && Number.isFinite(t) && now - t > STALE.days * 86_400_000;
 }
 
 /** The pages the site's writer writes: a landing page, a service page or a guide. A business sets its own trees. */
@@ -114,7 +128,9 @@ export function windowOf(now: number): { start: string; end: string } {
   return { start: day(30), end: day(3) };
 }
 
-export interface Begin { due: boolean; connected?: boolean; refresh_token?: string | null; property?: string | null; inspect_max?: number; rewrite_on?: boolean; pages?: string[] }
+export interface Begin { due: boolean; connected?: boolean; refresh_token?: string | null; property?: string | null; inspect_max?: number; rewrite_on?: boolean; pages?: string[];
+  /** path -> when the page's content last really changed (content_updated_at), for the written pages: the stale rule reads it */
+  content_dates?: Record<string, string> }
 export interface GscDeps {
   begin(): Promise<Begin>;
   finish(p: Record<string, unknown>): Promise<unknown>;
@@ -212,7 +228,7 @@ export async function runGscSync(d: GscDeps): Promise<GscSummary> {
     };
     await Promise.all(Array.from({ length: 4 }, worker));
 
-    const candidates = b.rewrite_on === false ? [] : rewriteCandidates(pages, rows);
+    const candidates = b.rewrite_on === false ? [] : rewriteCandidates(pages, rows, { contentDates: b.content_dates, now: now() });
     await d.finish({ ok: true, property, window_start: w.start, window_end: w.end, totals: total, pages, rows, candidates, inspected,
       sitemap: { path: sitemap, ok: sitemapOk, error: sitemapError }, warning: warnings.join('; ').slice(0, 300) || null });
     return { status: 'synced', property, pages: pages.length, rows: rows.length, candidates: candidates.length, inspected: inspected.length, sitemap: sitemapOk, warnings };

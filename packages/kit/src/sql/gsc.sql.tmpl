@@ -69,13 +69,14 @@ create table if not exists app.gsc_url_inspection (
   next_ping_at   timestamptz
 );
 
--- Pages worth writing again: ranking at position 8 to 20, or shown at least 50 times with a click rate under 1%.
+-- Pages worth writing again: ranking at position 8 to 20, or shown at least 50 times with a click rate under 1%, or still
+-- clicked (3 or more in 28 days) with content unchanged for 180 days ('stale', REQ-1229).
 -- A business with a copy queue fills this from the daily sync (seo/gsc-plan.ts decides); one without may drop it.
 create table if not exists app.gsc_rewrite_queue (
   id          bigint generated always as identity primary key,
   ref         text not null check (length(ref) between 1 and 200),
   path        text not null check (path ~ '^/[^ ]*$' and length(path) <= 500),
-  reason      text not null check (reason in ('position', 'low_ctr')),
+  reason      text not null check (reason in ('position', 'low_ctr', 'stale')),
   clicks      integer not null default 0 check (clicks >= 0),
   impressions integer not null default 0 check (impressions >= 0),
   ctr         numeric,

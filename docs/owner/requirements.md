@@ -1080,3 +1080,12 @@ How to use this file:
 - Owner: "All the miscellaneous admin tasks, like submitting to indexing pages and creating ChatGPT business profiles and Google business profiles and creating emails, notifications, text, aliases, and other marketing stuff. I feel like it's only been done for Karma Cars and not all the Almash builds. It should be done for everything."
 - Rule: one matrix lists every admin setup task for every brand; Claude does each task an API allows and lists only the real button clicks for the owner.
 - Done when: the matrix is complete and the click list fits on one page.
+
+### REQ-110 Keep every brand's pages fresh for Google's January 2027 core update (CarmaCars REQ-1229)
+- Status: in progress
+- Asked: Dec 21 2026 (owner sent instagram.com/p/DhFwa-djh_A, a carousel on Google's January 2027 core update, with the words "Follow this everywhere"; relayed by the coordinator for the Almash brands)
+- Owner: "Follow this everywhere". The post: Google grades (1) is it still true and (2) does it answer the full question. Do not just change the date: Google's helpful content guide asks if dates were changed to seem fresh when the content did not substantially change. Three moves: find old winners (pages that still get clicks but have not been touched in a while), fix what changed, answer the next question, then update the date.
+- Rule: build once in the kit, brands configure. A page date is the day its facts really changed (`app.content_touch` trigger: only a change to a named content column moves `content_updated_at`; a hand-edited date is put back). A written page with 3 or more Search Console clicks in 28 days and no content change for 180 days joins the brand's rewrite queue with reason `stale` (kit 0.44.0, `seo/gsc-sync` `STALE`); the writer then writes it again from today's facts and the searches people use, and only that moves its date.
+- Proof: packages/kit/src/seo/gsc-sync.ts (STALE, isStale, rewriteCandidates), packages/kit/src/sql/freshness.sql.tmpl, packages/kit/src/sql/gsc.sql.tmpl (kit 0.44.0)
+- Test: packages/kit/src/seo/gsc-sync.test.ts (stale winners), packages/kit/src/sql/tests/28_freshness.sql
+- Done when: each brand with written pages is on kit 0.44.0 or later, its content table has the trigger, its Search Console begin returns content_dates and its queue allows reason stale.

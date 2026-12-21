@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GscError, cleanQuery, inspectionRow, parseAnalytics, pathOf, pickProperty, rewriteCandidates, rewriteReason, runGscSync, windowOf, type Begin, type PageQuery, type PageStat } from './gsc-sync.ts';
+import { GscError, cleanQuery, inspectionRow, parseAnalytics, pathOf, pickProperty, isStale, rewriteCandidates, rewriteReason, runGscSync, windowOf, type Begin, type PageQuery, type PageStat } from './gsc-sync.ts';
 
 // 2640: the site's own Search Console sync. The selection rule, the parsing of Google's answers, and one whole run
 // against a mocked fetch. Every address is example.test.
@@ -218,4 +218,22 @@ test('no property, a refused token and a failed read are reported; only a refuse
   x = deps(m, begin({ refresh_token: null }));
   await runGscSync(x.d);
   assert.equal(x.finished[0]!.reconnect, true);
+});
+
+// REQ-1229: a page that still gets clicks but whose content is older than 180 days is written again; a date alone never counts.
+test('stale winners: clicked, old content, written pages only; unknown or fresh dates are left alone', () => {
+  const now = Date.parse('2027-01-10T00:00:00Z');
+  const days = (n: number) => new Date(now - n * 86_400_000).toISOString();
+  assert.equal(isStale(3, days(181), now), true);
+  assert.equal(isStale(3, days(180), now), false, 'exactly 180 days is not over the limit');
+  assert.equal(isStale(2, days(400), now), false, 'under 3 clicks is not a winner');
+  assert.equal(isStale(50, undefined, now), false, 'an unknown date is not guessed');
+  const pages = [page('/services/old', 40, 40, 3), page('/services/fresh', 40, 40, 3), page('/services/quiet', 40, 1, 3), page('/cars/old', 40, 40, 3), page('/guides/old-guide', 40, 5, 3)];
+  const dates = { '/services/old': days(300), '/services/fresh': days(10), '/services/quiet': days(300), '/cars/old': days(300), '/guides/old-guide': days(200) };
+  const c = rewriteCandidates(pages, [], { contentDates: dates, now });
+  assert.deepEqual(c.map((x) => [x.path, x.reason]), [['/services/old', 'stale'], ['/guides/old-guide', 'stale']], 'most clicked first; only written pages');
+  assert.deepEqual(rewriteCandidates(pages, [], { now }), [], 'without content dates nothing is stale');
+  const both = rewriteCandidates([page('/services/old', 40, 40, 12)], [], { contentDates: dates, now });
+  assert.equal(both[0]!.reason, 'position', 'a page already named for its position keeps that reason, once');
+  assert.equal(both.length, 1);
 });
