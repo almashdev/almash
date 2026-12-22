@@ -10,13 +10,14 @@
 // no cookie. When the visitor takes the yes back (`almash:consent` with consent() false) the view in hand is dropped and
 // nothing more is recorded or sent.
 import { poller } from '../live/poll.ts';
+import { storedPath } from '../track/shared.ts';
 import { createRage, lensSkip, MAX_Z_CHARS, type LensBatch, type LensClick } from './model.ts';
 import { packHtml, snapshotHtml } from './snapshot.ts';
 
 const POLL_MS = 8000, LIVE_MS = 2000, FLUSH_MS = 6000, SETTLE_MS = 2000, DEAD_MS = 700;
 const INTERACTIVE = 'a[href],button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[role=menuitem],[role=switch],[role=checkbox],[tabindex]';
 interface Reply { on?: boolean; rec?: boolean; want?: boolean; watch?: boolean }
-interface View { pv: string; path: string; t0: number; clicks: LensClick[]; track: number[][]; depth: number; act: number; seen: number; flagged: boolean; snapped: boolean; wantSnap: boolean }
+interface View { pv: string; path: string; t0: number; clicks: LensClick[]; track: number[][]; depth: number; act: number; seen: number; flagged: boolean; snapped: boolean; wantSnap: boolean; noCopy: boolean }
 export interface LensOptions {
   /** true once the visitor accepted analytics */
   consent: () => boolean;
@@ -28,6 +29,8 @@ export interface LensOptions {
 
 let opt: LensOptions | null = null;
 let cur: View | null = null;
+/** the page before this one was opened by a private link (its address holds a key) */
+let wasPrivate = false;
 let on = true, rec = false, watched = false, firstView = true;
 let flushT: ReturnType<typeof setTimeout> | undefined;
 let liveT: ReturnType<typeof setInterval> | undefined;
@@ -65,6 +68,7 @@ async function send(o: { final?: boolean; poll?: boolean; start?: boolean; snap?
   if (!allowed()) return;
   const v = cur;
   if (!v && !o.poll) return;
+  if (o.live && v?.noCopy) return;
   const b: LensBatch = { sid: sessionId(), pv: v?.pv ?? sessionId(), path: v?.path ?? location.pathname, dev: 'desktop', vw: innerWidth, vh: innerHeight, dh: docH(),
     depth: v?.depth ?? 0, act: v?.act ?? 0, clicks: [] };
   if (o.poll) b.poll = true;
@@ -82,7 +86,7 @@ async function send(o: { final?: boolean; poll?: boolean; start?: boolean; snap?
     b.clicks = v.clicks.splice(0, 40);
     if (rec || v.flagged || watched) b.track = v.track.slice(-400);
   }
-  if (v && (o.snap || o.live)) {
+  if (v && !v.noCopy && (o.snap || o.live)) {
     const html = snapshotHtml();
     if (html) {
       const h = `${html.length}:${html.slice(-200)}`;
@@ -120,13 +124,16 @@ function startLive() {
 }
 function stopLive() { watched = false; if (liveT) { clearInterval(liveT); liveT = undefined; } }
 
-function begin() {
+function begin(viaBack = false) {
   if (!allowed()) return;
   const path = location.pathname;
   if (cur && cur.path === path) return;
   if (cur) endView(false);
-  if (lensSkip(path, opt?.skip)) { cur = null; return; }
-  cur = { pv: crypto.randomUUID(), path, t0: Date.now(), clicks: [], track: [], depth: depthNow(), act: 0, seen: Date.now(), flagged: false, snapped: false, wantSnap: false };
+  if (lensSkip(path, opt?.skip)) { cur = null; wasPrivate = storedPath(path) !== path; return; }
+  // Back changes the address before the page is drawn again: the private page may still be on screen, so this view takes no copy
+  const noCopy = viaBack && wasPrivate;
+  wasPrivate = false;
+  cur = { pv: crypto.randomUUID(), path, t0: Date.now(), clicks: [], track: [], depth: depthNow(), act: 0, seen: Date.now(), flagged: false, snapped: false, wantSnap: false, noCopy };
   lastHash = '';
   void send({ start: true });
   setTimeout(() => { const v = cur; if (v && !v.snapped && (rec || v.wantSnap)) void send({ snap: true }); }, SETTLE_MS + 400);
@@ -180,7 +187,7 @@ function onClick(e: MouseEvent) {
 export function startLens(o: LensOptions): void {
   if (opt || typeof window === 'undefined') return;
   opt = o;
-  const go = () => { if (allowed()) begin(); };
+  const go = (viaBack = false) => { if (allowed()) begin(viaBack); };
   // anything the page does in answer to a click counts as an answer (a dead click is a click that gets none)
   new MutationObserver(() => { responded++; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   addEventListener('focusin', () => { responded++; }, true);
@@ -203,9 +210,9 @@ export function startLens(o: LensOptions): void {
   }, { passive: true });
   for (const k of ['pushState', 'replaceState'] as const) {
     const orig = history[k].bind(history);
-    history[k] = (...a: Parameters<History['pushState']>) => { const r = orig(...a); queueMicrotask(go); return r; };
+    history[k] = (...a: Parameters<History['pushState']>) => { const r = orig(...a); queueMicrotask(() => go()); return r; };
   }
-  addEventListener('popstate', () => queueMicrotask(go));
+  addEventListener('popstate', () => queueMicrotask(() => go(true)));
   addEventListener('pagehide', () => endView(true));
   document.addEventListener('visibilitychange', () => {
     if (cur) { if (document.visibilityState === 'hidden') cur.act += Date.now() - cur.seen; else cur.seen = Date.now(); }

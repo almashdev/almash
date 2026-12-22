@@ -1,6 +1,7 @@
 // Live chat, the server's side (from CarmaCars web/src/server/chat.ts and /api/chat). The business route calls
 // `visitorAction(deps, body)` for the visitor widget and `staffAction(deps, by, body)` for the staff inbox; both map one
 // JSON request onto the database functions of sql/chat.sql.tmpl (through the business's door) and the agent.
+import { storedPath } from '../track/shared.ts';
 import { handoffFor } from './reply-path.ts';
 import type { AgentResult, Turn } from './agent.ts';
 
@@ -24,7 +25,7 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
   const action = String(body.action ?? '');
   const token = typeof body.token === 'string' && TOKEN.test(body.token) ? body.token : '';
   try {
-    if (action === 'open') return await d.db.open({ token, vid: body.vid, page: body.page, item: body.item, name: body.name, email: body.email, phone: body.phone, greeting: body.greet ? d.greeting?.(String(body.page ?? '') || null) ?? undefined : undefined });
+    if (action === 'open') return await d.db.open({ token, vid: body.vid, page: typeof body.page === 'string' ? storedPath(body.page) : null, item: body.item, name: body.name, email: body.email, phone: body.phone, greeting: body.greet ? d.greeting?.(String(body.page ?? '') || null) ?? undefined : undefined });
     if (!token) return { ok: false, error: 'not_found' };
     if (action === 'poll') return await d.db.poll(token, Number(body.after) || 0);
     if (action === 'typing') return { ok: await d.db.typing(token) };

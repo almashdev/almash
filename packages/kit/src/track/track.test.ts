@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanBeacon, cleanBeat, deviceOf, isBot, within, emailLinkCookie, MAX_BEACON_BYTES } from './shared.ts';
+import { cleanBeacon, cleanBeat, deviceOf, isBot, within, emailLinkCookie, MAX_BEACON_BYTES, storedPath, storedReferrer } from './shared.ts';
 import { DEFAULT_WEIGHTS, hotAlertDue, intentScore, WINDOW_MS } from './signals.ts';
 import { cleanLead, dedupeKey, mayMarket, nextAssignee, normalisePhone, unassignedDue, type Consent } from './leads.ts';
 
@@ -70,4 +70,17 @@ test('consent is per business and per channel; implied consent lapses; withdrawn
   assert.equal(mayMarket([c({}), c({ status: 'withdrawn', at: '2026-11-01T00:00:00Z' })], 'zillions', 'email', now), false);
   assert.equal(mayMarket([c({ basis: 'implied', at: '2026-01-01T00:00:00Z' })], 'zillions', 'email', now), false, 'implied lapsed');
   assert.equal(mayMarket([c({ basis: 'express', at: '2024-01-01T00:00:00Z' })], 'zillions', 'email', now), true);
+});
+
+test('a private link is stored without its key: beacon, heartbeat, landing page and referrer', () => {
+  const key = 'ab12'.repeat(16), uuid = '3f2b8c1e-0000-4000-8000-000000000001';
+  for (const [p, want] of [[`/pay/${key}`, '/pay/private'], [`/fr/pay/${key}?x=1#y`, '/fr/pay/private'], ['/pay/invoice/short', '/pay/invoice/private'], [`/sale/${key}/review`, '/sale/private/review'],
+    [`/q/${uuid}`, '/q/private'], [`/new-page/${key}`, '/new-page/private'], ['/partners/abcd/Ab3dEf6hIj9kLm2nOp5q', '/partners/abcd/private'],
+    ['/pay', '/pay'], ['/reviews/toronto', '/reviews/toronto'], ['/offer/iphone-13-pro/128gb', '/offer/iphone-13-pro/128gb'], ['/q/lake-house', '/q/lake-house'], ['/', '/']] as const) assert.equal(storedPath(p), want, p);
+  assert.equal(storedReferrer(`https://site.example.test/pay/${key}`), 'https://site.example.test/pay/private');
+  assert.equal(storedReferrer('https://www.google.com/'), 'https://www.google.com/');
+  const ids = { sid: uuid, vid: uuid };
+  const b = cleanBeacon({ ...ids, landing: `/pay/${key}`, events: [{ k: 'page_view', path: `/review/${key}` }] }, 'Mozilla/5.0 (Windows NT 10.0) Chrome/120')!;
+  assert.ok(!JSON.stringify(b).includes(key));
+  assert.equal(cleanBeat({ beat: 1, ...ids, path: `/pay/${key}` })!.path, '/pay/private');
 });

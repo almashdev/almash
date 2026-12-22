@@ -1,19 +1,22 @@
 // Lens (Almash REQ-103, ported from the reference platform's Lens): the site's own page analytics, written for Almash and not
 // taken from a service. What it records, what it never records, and the checks the browser, the route and the tests share.
-// No imports: it runs in the browser's recorder, in the route that stores it and in the unit tests.
+// It runs in the browser's recorder, in the route that stores it and in the unit tests.
 //
 // Recorded only after the visitor accepts analytics in the cookie notice, on public pages only, never what a person types:
 // clicks (where, and which kind of element), rage clicks, dead clicks, how far down the page they read, and a masked copy of
 // the page (inputs emptied, emails and phone numbers hidden, no scripts) so staff can see what they saw.
+
+import { storedPath } from '../track/shared.ts';
 
 /** Pages Lens never records: every page about one person (account, profile, booking, pay, invoice, sign, portals, staff), every
  *  form flow and every page shown after one (confirm, thank-you, success). */
 const SKIP = /^\/(admin|staff|ops|field|hub|investor|investors|owner|owners|partner|partners|portal|account|accounts|me|my|my-[a-z0-9-]+|profile|settings|dashboard|messages|sign|sign-in|signin|sign-up|signup|log-in|login|logout|register|create-account|onboarding|forgot-password|reset-password|update-password|verify|confirm|confirmation|two-step|oauth|auth|sso|break-glass|account-link|pay|payment|payments|checkout|invoice|invoices|receipt|receipts|agreement|agreements|upload|uploads|book|booking|bookings|reserve|request|requests|quote|offer|offers|order|orders|cart|enquiry|enquiries|contact|apply|careers|thank-you|success|unsubscribe|r|go|m|d|p|t|api|internal|app|files|evidence|capture|kiosk|live-map)(\/|$)/i;
 /** A language prefix on an address (/fr/cars): the rest decides. */
 const LANG = /^\/[a-z]{2}(?:-[a-z]{2})?(?=\/|$)/i;
-/** True when Lens must not record this address. `extra` is the brand's own list of private first segments. */
+/** True when Lens must not record this address. `extra` is the brand's own list of private first segments. An address that
+ *  holds a private link's key is never recorded, listed or not. */
 export function lensSkip(path: string, extra?: RegExp): boolean {
-  if (!path.startsWith('/')) return true;
+  if (!path.startsWith('/') || storedPath(path) !== path.split(/[?#]/)[0]) return true;
   const rest = path.replace(LANG, '') || '/';
   return SKIP.test(path) || SKIP.test(rest) || Boolean(extra && (extra.test(path) || extra.test(rest)));
 }
@@ -193,6 +196,8 @@ export function sanitizeCopy(html: string, origin?: string): string {
   s = s.replace(/<(script|iframe|object|embed|frame|base|meta|link\b[^>]*rel=["']?(?:preload|modulepreload|prefetch|dns-prefetch|preconnect))[^>]*>/gi, '');
   s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   s = s.replace(/\s(href|src|action|formaction|xlink:href|data|srcdoc)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'>\s]*\2/gi, ' $1="#"');
+  // link addresses go: one can hold a private key (copies stored before the recorder dropped them)
+  s = s.replace(/<(?:a|area)\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi, (m) => m.replace(/\s((?:xlink:)?href|ping)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, ' $1="#"'));
   s = s.replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (m) => (/expression\s*\(|javascript:|url\(\s*["']?\s*javascript/i.test(m) ? '' : m));
   // attributes that carry words about a person or a record, or load something
   s = s.replace(/\s(?:data-[a-z0-9_.:-]*|title|alt|placeholder)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
@@ -200,7 +205,7 @@ export function sanitizeCopy(html: string, origin?: string): string {
     const v = a ?? b ?? c ?? '';
     return (n.toLowerCase() === 'srcset' ? ownSrcset(v, origin) : ownUrl(v, origin)) ? m : '';
   });
-  s = s.replace(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (_m, a?: string, b?: string) => ` href="${noQuery(a ?? b ?? '')}"`);
+  s = s.replace(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (_m, a?: string, b?: string) => ` href="${noQuery(a ?? b ?? '') || '#'}"`);
   s = s.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"]*))\s*\)/gi, (m, a?: string, b?: string, c?: string) => (ownUrl(a ?? b ?? c ?? '', origin) ? m : 'url()'));
   s = s.replace(/@import\s+(?:"([^"]*)"|'([^']*)')[^;]*;?/gi, (m, a?: string, b?: string) => (ownUrl(a ?? b ?? '', origin) ? m : ''));
   s = maskText(s.replace(/>([^<]+)</g, (_m, t: string) => `>${maskText(t)}<`).replace(/^([^<]+)</, (_m, t: string) => `${maskText(t)}<`));
