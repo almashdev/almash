@@ -1027,8 +1027,8 @@ How to use this file:
 - Proof update (Dec 19): kit 0.40.0 builds three KIT rows once: upsell (REQ-1065, `upsell`), Hide My Email (REQ-1142, `forms/apple-relay`, `almash-check-mail-auth`) and chat instant reply (REQ-1145, `BrandChat.hold`). Test: packages/kit/src/upsell/upsell.test.ts, packages/kit/src/forms/apple-relay.test.ts, packages/kit/src/chat/chat.test.ts. Brand wiring PRs follow.
 
 ### REQ-104 boook.ca and ajar.rent list every CarmaCars car through a public fleet API, attributed (CarmaCars REQ-1193)
-- Status: in progress
-- Proof: CarmaCars PR 40 (/api/public/fleet); packages/kit/src/fleet-source (fetchFleet, FleetCars, kit 0.33.0)
+- Status: done
+- Proof: CarmaCars PR 40 (/api/public/fleet); packages/kit/src/fleet-source (fetchFleet, FleetCars, kit 0.33.0). Live check Dec 22: the public fleet API returns 159 cars for each ref; boook.ca/cars-for-rent and ajar.rent/cars-for-rent list 159 cars with "Booked through CarmaCars.ca"; 14 sampled links (7 per ref) answered 200 on the matching car page with the ref tag kept
 - Test: packages/kit/src/fleet-source/source.test.ts; CarmaCars web/src/features/fleet-api/map.test.ts
 - Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
 - Owner: "book.ca and ajar.rent need to have all of the vehicles from caramacars.ca via an API or something, and they have to say that all of the car-related bookings on those platforms are from karmacars.ca."

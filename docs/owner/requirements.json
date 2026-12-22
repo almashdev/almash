@@ -1203,12 +1203,12 @@
     "id": "REQ-104",
     "title": "boook.ca and ajar.rent list every CarmaCars car through a public fleet API, attributed (CarmaCars REQ-1193)",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "in progress",
+    "status": "done",
     "asked": "Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)",
     "owner_quote": "\"book.ca and ajar.rent need to have all of the vehicles from caramacars.ca via an API or something, and they have to say that all of the car-related bookings on those platforms are from karmacars.ca.\"",
     "rule": "a public read-only fleet API on carmacars.ca (no plates, no VINs) and a kit module render the cars on Boook and Ajar with \"Booked through CarmaCars.ca\", a ref link and a canonical to carmacars.ca.",
     "done_when": "both sites list the cars and a click lands on the right car page with the ref tag.",
-    "proof": "CarmaCars PR 40 (/api/public/fleet); packages/kit/src/fleet-source (fetchFleet, FleetCars, kit 0.33.0)",
+    "proof": "CarmaCars PR 40 (/api/public/fleet); packages/kit/src/fleet-source (fetchFleet, FleetCars, kit 0.33.0). Live check Dec 22: the public fleet API returns 159 cars for each ref; boook.ca/cars-for-rent and ajar.rent/cars-for-rent list 159 cars with \"Booked through CarmaCars.ca\"; 14 sampled links (7 per ref) answered 200 on the matching car page with the ref tag kept",
     "test": "packages/kit/src/fleet-source/source.test.ts; CarmaCars web/src/features/fleet-api/map.test.ts"
   },
   {
