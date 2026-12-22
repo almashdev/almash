@@ -54,6 +54,10 @@ export function storedReferrer(r: string | undefined): string | undefined {
   return m ? m[1]! + storedPath(m[2]!) : storedPath(r);
 }
 
+/** A page address or a referrer from a browser, ready to store: the key masked first, then cut to `n`. Undefined when it is
+ *  not text. Every form, chat, game, error and visit route of a brand reads its page with this. */
+export const pageField = (v: unknown, n = 300): string | undefined => str(storedReferrer(str(v, 2000)), n);
+
 /** The batch as the database expects it, or null when it is not one. Strings are cut short; unknown keys dropped. */
 export interface CleanOptions { kinds?: readonly string[]; detailKeys?: readonly string[] }
 export function cleanBeacon(raw: unknown, ua: string | null, opts: CleanOptions = {}): Beacon | null {
@@ -65,7 +69,7 @@ export function cleanBeacon(raw: unknown, ua: string | null, opts: CleanOptions 
   const events = Array.isArray(b.events) ? b.events.slice(0, 30) : [];
   const out: Beacon = {
     sid: b.sid, vid: b.vid, consent: b.consent === 'analytics' ? 'analytics' : 'essential', device: deviceOf(ua),
-    ref: str(storedReferrer(str(b.ref, 2000)), 120), landing: str(storedPath(str(b.landing, 2000)), 300), events: []
+    ref: pageField(b.ref, 120), landing: pageField(b.landing), events: []
   };
   if (b.ad === '1' || b.ad === 1 || b.ad === true) out.ad = '1';
   if (b.end === '1' || b.end === 1 || b.end === true) out.end = '1';
@@ -84,7 +88,7 @@ export function cleanBeacon(raw: unknown, ua: string | null, opts: CleanOptions 
       for (const k of DETAIL) { const v = typeof d[k] === 'number' ? String(d[k]) : str(d[k], 16); if (v) dd[k] = v; }
     }
     out.events.push({
-      k: x.k, path: str(storedPath(str(x.path, 2000)), 300), slug: str(x.slug, 120), bn: str(x.bn, 30), m: str(x.m, 36),
+      k: x.k, path: pageField(x.path), slug: str(x.slug, 120), bn: str(x.bn, 30), m: str(x.m, 36),
       ms: typeof x.ms === 'number' && x.ms >= 0 ? Math.min(Math.round(x.ms), 86_400_000) : undefined,
       d: dd
     });
@@ -103,7 +107,7 @@ export function cleanBeat(raw: unknown): Beat | null {
   const b = raw as Record<string, unknown>;
   if (typeof b.sid !== 'string' || !UUID.test(b.sid) || typeof b.vid !== 'string' || !UUID.test(b.vid)) return null;
   const out: Beat = { sid: b.sid, vid: b.vid };
-  const path = storedPath(str(b.path, 2000))?.slice(0, 300);
+  const path = pageField(b.path);
   if (path && path.startsWith('/')) out.path = path;
   if (b.end === '1' || b.end === 1 || b.end === true) out.end = '1';
   return out;
