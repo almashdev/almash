@@ -42,4 +42,17 @@ select app.comms_text_done((select id from (select (app.comms_text_request('txa'
 reset role;
 select test.eq('a sent text is on the thread as an outgoing text, length only', (select e.direction || '/' || e.status || '/' || e.text_length from hub.comms_event e where e.ext_id = 'quo-msg-1'), 'out/sent/40');
 select test.eq('and marked sent', (select status from hub.comms_text_out where ext_id = 'quo-msg-1'), 'sent');
+-- 0029: a failed text is tried again with its key, never late; a notice stops after STOP; Quo out of credits is one alert
+create temp table t29 as select (app.comms_text_request('txa', 'key-00000029', '{"to":"+15550100444","kind":"transactional","signed_by":"Txa","text_length":40,"about":{"kind":"notice","id":"n1"}}')->>'id')::uuid as id;
+select app.comms_text_done((select id from t29), null, 'Not sent: the Quo account is out of credits. Top up Quo (Settings, Billing), then send again.');
+select test.eq('out of credits is one open urgent alert', (select count(*) || '/' || min(severity) from hub.alert where ext_id = 'hub:quo-credits' and cleared_at is null), '1/urgent');
+select test.eq('the same key sends the failed text again', (select (r ->> 'send') || '/' || (r ->> 'to') from app.comms_text_request('txa', 'key-00000029', '{"to":"+15550100444"}') r), 'true/+15550100444');
+select test.eq('but not twice at once', (app.comms_text_request('txa', 'key-00000029', '{"to":"+15550100444"}') ->> 'send'), 'false');
+select app.comms_text_done((select id from t29), 'quo-msg-29', null);
+select test.eq('the next text that goes clears the alert', (select count(*) from hub.alert where ext_id = 'hub:quo-credits' and cleared_at is null), 0::bigint);
+select app.comms_text_request('txa', 'key-00000030', '{"to":"+15550100444","kind":"transactional","signed_by":"Txa","about":{"kind":"notice","id":"n2"}}');
+update hub.comms_text_out set status = 'failed', created_at = now() - interval '31 minutes' where idem_key = 'key-00000030';
+select test.throws('a text that waited 30 minutes is not sent late', $$select app.comms_text_request('txa', 'key-00000030', '{"to":"+15550100444"}')$$, 'too long');
+update hub.phone_thread set marketing_opt_out_at = now() where e164 = '+15550100444';
+select test.throws('after STOP an automatic notice does not go', $$select app.comms_text_request('txa', 'key-00000031', '{"to":"+15550100444","kind":"transactional","signed_by":"Txa","about":{"kind":"notice","id":"n3"}}')$$, 'STOP');
 update hub.setting set value = '{"from": "09:00", "to": "21:00", "tz": "America/Toronto"}' where key = 'alerts.text_hours';

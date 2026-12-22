@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useState, type HTMLAttributes } from 'react';
+import Link from 'next/link';
 import { useAct } from './useAct';
 import { dayClockTo } from '../../../packages/kit/src/time/clock.ts';
 import { tagLabel } from '../../../packages/kit/src/comms/brand.ts';
@@ -12,8 +13,9 @@ const time = (iso: string | number) => dayClockTo(iso);
 /** The call pop-up's body, the call helper (inventory 10b, kit comms; CarmaCars features/caller CallHelper): the caller as
  *  one person across the businesses on the line, the greeting with the staff member's own name (no business name, no
  *  recording notice), each business's record (default: the match), the last calls and texts with what was said (0018),
- *  script tabs with a quick-answer search, and the notes box (saved to the caller's record, tagged by business). */
-export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onChanged: () => void; onClose?: () => void }) {
+ * the notes box (in view without scrolling), and
+ *  script tabs with a quick-answer search. The name opens the caller's profile; the header drags the pop-up. */
+export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupData; onChanged: () => void; onClose?: () => void; handle?: HTMLAttributes<HTMLElement> }) {
   const { call: c, brands, scripts } = data;
   const { pending, msg, run } = useAct();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -29,9 +31,9 @@ export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onCha
   const items = itemsView(c, brands);
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+      <div className="row" {...handle} style={{ justifyContent: 'space-between', ...handle?.style }}>
         <div>
-          <div className="h-call__who">{callerTitle(c)}</div>
+          <div className="h-call__who">{c.match.mode === 'none' ? callerTitle(c) : <Link href={`/people?q=${encodeURIComponent(c.number)}`} data-testid="caller-profile">{callerTitle(c)}</Link>}</div>
           <div className="small"><span className="mono">{c.number}</span> · {callState(c)}{c.live ? ` ${callTimer(c, Date.now())}` : ''} · {c.past.calls} calls, {c.past.texts} texts before</div>
         </div>
         {onClose && <button className="btn btn--ghost btn--sm" type="button" onClick={onClose}>Close</button>}
@@ -53,6 +55,14 @@ export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onCha
           )}
         </div>
       )}
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!note.trim()) return; run('call.note', { thread: c.thread_id, event: c.id, business: noteTag, text: note.trim() }, () => { setNote(''); onChanged(); }); }}>
+        <label className="label" htmlFor="call-note">Note</label>
+        <textarea id="call-note" className="input" rows={3} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="h-call__brands" role="group" aria-label="Tag the note">
+          {tag.options.map((o) => <button key={o.id ?? 'none'} type="button" className="btn btn--sm" aria-pressed={noteTag === o.id} onClick={() => setNoteTag(o.id)}>{o.label}</button>)}
+        </div>
+        <button className="btn btn--primary btn--sm" type="submit" disabled={pending || !note.trim()} title={pending ? 'One moment: this is still working.' : !note.trim() ? 'Write a note first.' : undefined}>Save note</button>
+      </form>
       {c.match.unreachable.length > 0 && <p className="small muted">Not answering now: {c.match.unreachable.map((b) => tagLabel(brands, b)).join(', ')}.</p>}
       {tabs.length > 0 && (
         <div className="h-call__script">
@@ -80,14 +90,6 @@ export function CallPanel({ data, onChanged, onClose }: { data: PopupData; onCha
               {r.body ?? r.summary.join(' ') ?? ''}{r.voicemail_text ? ` Voicemail: ${r.voicemail_text}` : ''}</span><span className="muted">{time(r.at)}</span></li>))}</ul>
         </details>
       )}
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!note.trim()) return; run('call.note', { thread: c.thread_id, event: c.id, business: noteTag, text: note.trim() }, () => { setNote(''); onChanged(); }); }}>
-        <label className="label" htmlFor="call-note">Note</label>
-        <textarea id="call-note" className="input" rows={3} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
-        <div className="h-call__brands" role="group" aria-label="Tag the note">
-          {tag.options.map((o) => <button key={o.id ?? 'none'} type="button" className="btn btn--sm" aria-pressed={noteTag === o.id} onClick={() => setNoteTag(o.id)}>{o.label}</button>)}
-        </div>
-        <button className="btn btn--primary btn--sm" type="submit" disabled={pending || !note.trim()} title={pending ? 'One moment: this is still working.' : !note.trim() ? 'Write a note first.' : undefined}>Save note</button>
-      </form>
       {msg && <p className="alert" role="alert">{msg}</p>}
       {c.notes.length > 0 && (
         <div><b className="small">Notes</b><ul className="h-list small">{notesView(c, brands).map((n) => (
