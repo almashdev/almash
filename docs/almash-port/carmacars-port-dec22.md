@@ -20,8 +20,8 @@ Source: CarmaCars release/train4z36 (REQ-1177 onward) plus the coordinator list.
 | 1229 (Google), 1188 | Be the first AI answer after an accident | N/A | Car accident help only. |
 | 1229 core update | Page freshness | PORTED | REQ-110. |
 | 1201, 1059 | Data checks and zero-errors job | PORTED | Data checks: kit 0.42.0 on all 8. Zero errors: every brand logs page errors and has the heal job; the CarmaCars database API retries do not apply (the brands talk to Postgres directly) and migrations already wait at most 10 s for a lock (infra/pg/create-db.sql.tmpl). |
-| 1204, 1226 | Townhall locks | N/A | Brand staff are in the hub; hub has no townhall lock. Academy hold: check REQ-786 port. |
-| 1224 | Field jobs reach a person | N/A | Only CleanGuys has field work; its jobs go through its own routing. Check on CleanGuys. |
+| 1204, 1226 | Townhall locks | N/A | Brand staff are in the hub and the hub has no townhall or inactivity lock. The kit academy gate (`app.learn_gate`, packages/kit/src/sql/learn.sql.tmpl) counts a passed section forever, so nobody is held for a lesson they passed. |
+| 1224 | Field jobs reach a person | N/A | Only CleanGuys has field work, and it already does this: a crew is told when a job is given, moved or taken back (`app.job_schedule`, 0044), and Dispatch gets an urgent alert and a To-do when every offer is declined or closes (`app.job_sub_watch`, 0037). |
 | 1239 | Field staff upload receipts | N/A | No field staff expenses in brands. |
 | 1251 | App pull to refresh | PORTED | kit native-app pull-actions. |
 | 1191 | iPhone top bar, Live Activities, push-to-start | WAITS | The kit pill exists. Live Activities need the Almash Apple account (owner step). |
