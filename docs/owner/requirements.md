@@ -1098,3 +1098,13 @@ How to use this file:
 - Proof: packages/kit/src/games/Jar.tsx, packages/kit/src/games/play.ts (jarRound, jarVerdict, jarCookies), kit 0.45.0
 - Test: packages/kit/src/games/play.test.ts (cookie jar)
 - Done when: every live brand with games is on kit 0.45.0 or later and lists the jar among its games.
+
+### REQ-112 Every CarmaCars change that fits a brand goes to all eight brands (CarmaCars REQ-1177, Dec 22)
+- Status: in progress
+- Asked: Dec 22 2026 02:54 UTC (owner)
+- Owner: "Implement all changes we've done for CarmaCars to all other Almash builds."
+- Rule: build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1225, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.
+- Gaps found against CarmaCars train 4z36 (kit 0.45.1): voice input on long text fields (1190), alert cards grouped by person with hot visitor score band and reasons (1247, 1248), game stats by day, 7, 30, 90 days and all time with a chart (1249), one layer stack so pop-ups never cover each other (1178), hub texts wait for Quo credits (1228), call pop-up without Edit and with linked caller (1233), one combined menu for staff with two portals (1240).
+- Proof: GAP
+- Test: GAP
+- Done when: each gap above ships in the kit and every brand it touches is on that kit tag, or is recorded as not applicable with the reason.
