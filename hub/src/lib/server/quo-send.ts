@@ -12,7 +12,8 @@ export function quoOptions(): QuoOptions | null {
 /** Quo's refusals in words a person can act on (CarmaCars src/server/phone.ts quoProblem). */
 export function quoProblem(error: string): string {
   if (/Quo 402|prepaid credits/i.test(error)) return 'Not sent: the Quo account is out of credits. Top up Quo (Settings, Billing), then send again.';
-  if (/Quo did not answer|Quo 5\d\d|Quo 429/i.test(error)) return 'Not sent: Quo did not answer. Send again in a minute (it is not sent twice).';
+  if (/Quo 429/i.test(error)) return 'Not sent: Quo asked us to slow down. Send again in a minute.';
+  if (/Quo did not answer|Quo 5\d\d/i.test(error)) return 'Quo did not answer, so this text may or may not have gone. Look at the thread in Quo before you send it again.';
   return `Not sent: ${error || 'Quo refused it'}`.slice(0, 200);
 }
 

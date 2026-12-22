@@ -89,8 +89,9 @@ h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0; }
 .h-form h2 { margin-bottom: var(--s3); }
 .h-show { margin-top: var(--s2); padding: var(--s3); border-radius: 8px; background: var(--amber-bg); }
 
-/* the incoming-call pop-up: top of every portal page, never hidden behind a dialog */
-.h-call { position: fixed; z-index: 50; right: var(--s4); bottom: var(--s4); width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+/* the incoming-call pop-up and the browser phone sit above the guide card and its menu (kit guide-me, 69 to 72) */
+.vd { z-index: 76; }
+.h-call { position: fixed; z-index: 75; right: var(--s4); bottom: var(--s4); width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
   background: var(--bg); border: 2px solid var(--accent); border-radius: 14px; box-shadow: 0 12px 40px rgb(0 0 0 / .25); padding: var(--s4); }
 .h-call__who { font-size: 1.15rem; font-weight: 800; }
 .h-call__brands { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s2) 0; }

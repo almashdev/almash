@@ -7,14 +7,13 @@ Source: CarmaCars release/train4z36 (REQ-1177 onward) plus the coordinator list.
 |---|---|---|---|
 | 1190 | Speak into long text boxes | BUILD, kit 0.46.0 | packages/kit/src/dictation (this PR). Brands then mount VoiceEnhancer and add the route. |
 | 1096 (Dec 22 fix) | Private link keys stay out of page copies, live visitors, chat and error logs | BUILD, kit 0.46.1 | `storedPath` in packages/kit/src/track/shared.ts; Lens and chat use it; each brand's own track, error, form and game routes pass their page through it. |
-| 1247, 1248 | Alerts grouped by person; hot visitor score, colour, reasons | BUILD | kit alerts module has rules and types only: add `groupPerson` and hot tone, then the alerts page per brand and in the hub. |
-| 1249 | Game stats by day, 7, 30, 90 days, all time, chart | BUILD | Owned here; the cookie jar thread built the CarmaCars side (head 38b797601). Needs kit games stats query and chart. |
+| 1247, 1248 | Alerts grouped by person; hot visitor score, colour, reasons | BUILD, kit 0.47.0 | `alerts/list` and `sql/hot-reasons`; each brand puts it on its staff alerts page. |
+| 1249, 1254 | One lead dashboard; game stats by day, 7, 30, 90 days, all time, chart | BUILD, kit 0.47.0 | `lead-dashboard` and `sql/lead-dashboard`; each brand names its leads, wins and plays. |
 | 1250 | Cookie jar game | PORTED | kit 0.45.0 (REQ-111). |
-| 1254 | One central lead dashboard | BUILD | Hub already has the cross-business lead inbox; add the per-brand source breakdown. Copy from 38b797601. |
-| 1178 | One layer stack, draggable call notes | BUILD | kit ui has float.css and BugOverPopup only; add a shared Layer and the hub call panel drag. |
-| 1233 | Call pop-up: no Edit, caller name links to profile | BUILD (hub) | hub/src/components/CallPanel.tsx. |
-| 1228 | Texts wait for Quo credits, never sent late | BUILD (hub) | Quo is owned by the hub; the hub text outbox gets the same wait rule. |
-| 1240, 1187 | One combined menu for staff with two portals, fewer tabs | BUILD (hub) | Hub portal menu; kit site-menu is public only. |
+| 1178 | One layer order, draggable call notes | PORTED (hub 0029) | The hub call pop-up and phone sit above the guide card; kit `ui/useLayerDrag.ts`. Brands have no call pop-up. |
+| 1233 | Call pop-up: caller name links to profile, booking numbers show, no Edit | PORTED (hub 0029) | hub/src/components/CallPanel.tsx. It never had an Edit button; item numbers were already listed. |
+| 1228 | Texts wait for Quo credits, never sent late | PORTED (hub 0029) | Also fixed: the hub refused every automatic text from the brands. |
+| 1240, 1187 | One combined menu for staff with two portals | N/A | The hub has one menu built from every business a person works (`hub/src/app/(portal)/layout.tsx`); each brand has one staff portal. |
 | 1229, 1217, 1218, 1220 | Role agents answer on text, WhatsApp, Instagram, Messenger; find work themselves | BUILD | agents/ and REQ-099, REQ-102 exist (email and portal). Channels beyond email not built; WhatsApp to the owner is N/A until a brand has a WhatsApp group. |
 | 1173 | Reply watch | PORTED | REQ-108. |
 | 1245, 1246 | Lens works, Open in visitors | PORTED for Boook, CleanGuys, TokenRocket (kit 0.41.1). BRAND for Ajar, Zillions, BuyBack, AdRunners | Needs a cookie notice first. Re-check the 1245 fixes (frame hash, heat map note) against kit lens. |
@@ -29,7 +28,8 @@ Source: CarmaCars release/train4z36 (REQ-1177 onward) plus the coordinator list.
 | 1252, 1253, 1185 | App cutout animation, Admin app redesign, homepage cars | N/A | Car imagery and CarmaCars app screens. |
 | 1179, 1180 | Wallet passes | PORTED for stamp card (kit wallet). Booking, incident, owner, commission passes N/A |
 | 1182, 1199 | Index on other engines, Google Business Profile | PORTED as REQ-109 matrix | Owner clicks listed there. |
-| 1186, 1202, 1203, 1206, 1207, 1235, 1236, 1241, 1243, 1244, 1242, 1189, 1227, 1268 | Insurer rentals, offers, car swaps, registration upload, item back check | N/A | Car rental only. Boook and Ajar list CarmaCars cars through the fleet API (REQ-104), they do not run bookings. |
+| 1186, 1202, 1203, 1206, 1207, 1235, 1236, 1241, 1243, 1244, 1242, 1189, 1227 | Insurer rentals, offers, car swaps, registration upload, item back check | N/A | Car rental only. Boook and Ajar list CarmaCars cars through the fleet API (REQ-104), they do not run bookings. |
+| 1268 | No offer or booking on an item that is still out | BRAND: Ajar, Boook | A rental past its return day, or a guest still checked in past check-out, frees the days today (`app.units_free`, `app.date_conflicts`). The others rent nothing out. |
 | 1225, 1258, 1259, 1260, 1261, 1262, 1263 | Payouts, payroll, owner insurance batches | HELD | Port only after live and proven on CarmaCars (coordinator, Dec 22). |
 | 1255, 1215 | Partner WhatsApp posts | N/A | Partner cars only. |
 | 1264 to 1267 | Contacts and call helper for business accounts | BUILD | Source is not on train4z36; read it from the owning branch, then build in the kit (hub contacts). |

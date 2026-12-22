@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { CALLER_POLL_MS, pruneDismissed } from '../../../packages/kit/src/comms/calls.ts';
+import { useLayerDrag } from '../../../packages/kit/src/ui/useLayerDrag.ts';
 import type { PopupData } from '@/lib/phone/types';
 import { CallPanel } from './CallPanel';
 
@@ -18,6 +19,7 @@ export function CallPopup() {
     setDismissed((d) => new Set(d).add(id));
     try { localStorage.setItem(KEEP, JSON.stringify({ ...readClosed(), [id]: Date.now() })); } catch { /* private window: this page only */ }
   };
+  const { ref, style, handle } = useLayerDrag('call-panel'); // drag it by its header when it covers something
   const [data, setData] = useState<PopupData | null>(null);
 
   useEffect(() => {
@@ -46,8 +48,8 @@ export function CallPopup() {
 
   if (!open || !data) return null;
   return (
-    <aside className="h-call" role="dialog" aria-label="Incoming call" aria-live="assertive" data-testid="call-popup">
-      <CallPanel data={data} onChanged={() => load(open)} onClose={() => { close(open); setOpen(null); }} />
+    <aside className="h-call" role="dialog" aria-label="Incoming call" aria-live="assertive" data-testid="call-popup" ref={ref} style={style}>
+      <CallPanel data={data} handle={handle} onChanged={() => load(open)} onClose={() => { close(open); setOpen(null); }} />
     </aside>
   );
 }

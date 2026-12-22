@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.46.1",
+  "version": "0.47.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -142,6 +142,20 @@
       "types": "./src/alerts/index.ts",
       "default": "./dist/alerts/index.js"
     },
+    "./lead-dashboard": {
+      "types": "./src/lead-dashboard/index.ts",
+      "default": "./dist/lead-dashboard/index.js"
+    },
+    "./lead-dashboard/view": {
+      "types": "./src/lead-dashboard/LeadDashboard.tsx",
+      "default": "./dist/lead-dashboard/LeadDashboard.js"
+    },
+    "./lead-dashboard/lead-dashboard.css": "./src/lead-dashboard/lead-dashboard.css",
+    "./alerts/list": {
+      "types": "./src/alerts/AlertList.tsx",
+      "default": "./dist/alerts/AlertList.js"
+    },
+    "./alerts/alert-list.css": "./src/alerts/alert-list.css",
     "./sort": {
       "types": "./src/sort/index.ts",
       "default": "./dist/sort/index.js"
