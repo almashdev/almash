@@ -37,6 +37,12 @@ await one('stored_link_keys', async () => {
   }
   return out;
 });
+// REQ-105 (Ajar): did the business import reach the open map? Counts and outcomes only: no business name, address, phone or email.
+await one('sourcing_regions', () => sql`select r.place_id, r.last_run_at, r.last_outcome, r.businesses from app.source_region r where r.last_run_at is not null order by r.last_run_at desc limit 25`);
+await one('sourcing_counts', () => sql`select (select count(*) from app.source_business)::int as businesses, (select count(*) from app.source_item)::int as items,
+  (select count(*) from app.source_business b join app.account a on a.id = b.account_id where b.claimed_at is null and not app.is_placeholder_email(a.email))::int as unclaimed_with_own_address,
+  (select count(*) from app.source_claim_mail where status <> 'held')::int as claim_mails_not_held,
+  (select count(*) from app.notification_outbox where app.is_placeholder_email(lower(to_address)) and status <> 'suppressed')::int as mail_to_unclaimed`);
 await one('now', () => sql`select now() as now`);
 await one('pdf_job_errors', () => sql`select kind, status, attempts, error from app.pdf_job where error is not null order by run_after desc limit 5`);
 await sql.end();
