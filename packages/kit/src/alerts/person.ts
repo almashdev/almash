@@ -16,7 +16,7 @@ export const isHot = (x: FeedAlert) => /hot_visitor|visitor_hot/.test(x.code ?? 
 export function aboutOf(x: FeedAlert): string | null {
   if (x.entity && x.entity_id) return `${x.entity}:${x.entity_id}`;
   const [path = '', rest = ''] = x.url.split('#')[0]!.split(/\?(.*)/s);
-  return /[?&=]?\w+=[^&]*\d/.test(rest) || path.split('/').some((s) => /\d/.test(s)) ? `url:${path}?${rest}` : null;
+  return /(^|&)(?!(range|page|days?|from|to|sort|limit|tab)=)\w+=[^&]*\d/.test(rest) || path.split('/').some((s) => /\d/.test(s)) ? `url:${path}?${rest}` : null;
 }
 
 /** Alerts about the same person (no gap over 30 minutes between two) become one card, lines oldest first. The newest gives the

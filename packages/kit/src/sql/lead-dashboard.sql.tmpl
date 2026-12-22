@@ -6,7 +6,8 @@
 --   app.dash_wins(p_from)   one row per order, booking or sale: at (when it was asked for), lead_id (when it is known), email,
 --                           phone, booked (won and not cancelled), revenue_cents, discount_cents
 --   app.dash_plays(p_from)  one row per game play: at, game, prize, claimed, lead_id
--- A win belongs to the lead it names, else to a lead with the same email or phone in the 60 days before it; each lead counts once.
+-- A win belongs to the lead it names, else to the latest lead with the same email or phone in the 60 days before it: one lead per
+-- win, so a person with two leads is not counted twice. Each lead counts once, with its best win.
 create function app.lead_dashboard(p jsonb default '{}'::jsonb) returns jsonb
 language plpgsql stable security definer set search_path = app, pg_temp as $$
 declare
@@ -20,12 +21,13 @@ declare
 begin
   with
   people as materialized (select l.id, l.at, l.label, l.followed, nullif(lower(btrim(l.email)), '') as email, nullif(right(regexp_replace(coalesce(l.phone, ''), '\D', '', 'g'), 10), '') as phone from app.dash_leads(v_from) l),
-  wins as materialized (select w.at, w.lead_id, nullif(lower(btrim(w.email)), '') as email, nullif(right(regexp_replace(coalesce(w.phone, ''), '\D', '', 'g'), 10), '') as phone, w.booked, w.revenue_cents, w.discount_cents from app.dash_wins(v_from) w),
+  wins as materialized (select row_number() over () as n, w.at, w.lead_id, nullif(lower(btrim(w.email)), '') as email, nullif(right(regexp_replace(coalesce(w.phone, ''), '\D', '', 'g'), 10), '') as phone, w.booked, w.revenue_cents, w.discount_cents from app.dash_wins(v_from) w),
   cand as (
-    select p.id, w.* from people p join wins w on w.lead_id = p.id
-    union all select p.id, w.* from people p join wins w on w.lead_id is null and w.email = p.email and w.at >= p.at and w.at < p.at + interval '60 days'
-    union all select p.id, w.* from people p join wins w on w.lead_id is null and w.phone = p.phone and w.at >= p.at and w.at < p.at + interval '60 days'),
-  best as (select distinct on (c.id) c.id, c.booked, c.revenue_cents, c.discount_cents from cand c order by c.id, c.booked desc, c.at),
+    select p.id, p.at as lead_at, w.* from people p join wins w on w.lead_id = p.id
+    union all select p.id, p.at, w.* from people p join wins w on w.lead_id is null and w.email = p.email and w.at >= p.at and w.at < p.at + interval '60 days'
+    union all select p.id, p.at, w.* from people p join wins w on w.lead_id is null and w.phone = p.phone and w.at >= p.at and w.at < p.at + interval '60 days'),
+  one as (select distinct on (c.n) c.* from cand c order by c.n, c.lead_at desc, c.id),
+  best as (select distinct on (c.id) c.id, c.booked, c.revenue_cents, c.discount_cents from one c order by c.id, c.booked desc, c.at),
   plays as materialized (select * from app.dash_plays(v_from)),
   ev as (
     select 'Discount games'::text as label, pl.at, 1 as seen, 0 as captured, 0 as followed, 0 as requested, 0 as booked, 0::bigint as revenue, 0::bigint as discount from plays pl

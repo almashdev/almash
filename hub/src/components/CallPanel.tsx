@@ -63,6 +63,7 @@ export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupDat
         </div>
         <button className="btn btn--primary btn--sm" type="submit" disabled={pending || !note.trim()} title={pending ? 'One moment: this is still working.' : !note.trim() ? 'Write a note first.' : undefined}>Save note</button>
       </form>
+      {msg && <p className="alert" role="alert">{msg}</p>}
       {c.match.unreachable.length > 0 && <p className="small muted">Not answering now: {c.match.unreachable.map((b) => tagLabel(brands, b)).join(', ')}.</p>}
       {tabs.length > 0 && (
         <div className="h-call__script">
@@ -90,7 +91,6 @@ export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupDat
               {r.body ?? r.summary.join(' ') ?? ''}{r.voicemail_text ? ` Voicemail: ${r.voicemail_text}` : ''}</span><span className="muted">{time(r.at)}</span></li>))}</ul>
         </details>
       )}
-      {msg && <p className="alert" role="alert">{msg}</p>}
       {c.notes.length > 0 && (
         <div><b className="small">Notes</b><ul className="h-list small">{notesView(c, brands).map((n) => (
           <li key={n.id}><span>{n.body}</span><span className="muted">{n.label_brand}, {n.author}, {time(n.at)}

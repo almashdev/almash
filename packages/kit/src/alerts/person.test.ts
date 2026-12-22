@@ -19,3 +19,8 @@ test('a hot visitor alert gives its score, colour band and reasons; others give 
   assert.equal(hotOf(a('1', 0, { body: 'Hello' })), null);
   assert.deepEqual([80, 60, 30, 5].map((n) => hotTone(n)), ['blazing', 'hot', 'warm', 'cold']);
 });
+
+test('a list page with a number in its query is about nobody', () => {
+  const at = (n: number) => new Date(Date.UTC(2026, 11, 1, 10, n)).toISOString();
+  assert.equal(groupPerson([{ id: '2', title: 'b', url: '/staff/leads?range=30', created_at: at(5) }, { id: '1', title: 'a', url: '/staff/leads?range=30', created_at: at(1) }]).length, 2);
+});

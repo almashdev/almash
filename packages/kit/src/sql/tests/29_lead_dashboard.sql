@@ -11,10 +11,11 @@ insert into public.d_lead values ('a', now() - interval '3 days', 'Contact form'
   ('c', now() - interval '40 days', 'Live chat', true, 'c@example.test', null), ('d', now() - interval '2 days', 'Discount games', true, 'd@example.test', null);
 insert into public.d_win values (now() - interval '1 day', null, 'ann@example.test', '5550100100', true, 10000, 500), (now() - interval '1 day', null, 'ann@example.test', null, false, 99999, 0),
   (now() - interval '50 days', null, 'c@example.test', null, true, 7000, 0), (now() - interval '1 day', 'd', null, null, true, 2000, 100);
+insert into public.d_win values (now() - interval '1 day', null, 'b2@example.test', '555 010 0100', true, 4000, 0);
 insert into public.d_play values (now() - interval '2 days', 'wheel', '10% off', true, 'd'), (now() - interval '2 days', 'wheel', null, false, null);
 create temp table r as select app.lead_dashboard('{"range": "7"}') as v;
 select test.eq('totals of 7 days', (select v -> 'totals' ->> 'seen' || ':' || (v -> 'totals' ->> 'captured') || ':' || (v -> 'totals' ->> 'requested') || ':' || (v -> 'totals' ->> 'booked') from r), '2:3:3:3');
-select test.eq('a lead with two orders counts its best one once', (select x ->> 'revenue_cents' from r, jsonb_array_elements(v -> 'sources') x where x ->> 'label' = 'Contact form'), '20000');
+select test.eq('an order matching two leads counts once, a lead with two orders counts its best one', (select x ->> 'revenue_cents' from r, jsonb_array_elements(v -> 'sources') x where x ->> 'label' = 'Contact form'), '14000');
 select test.eq('seven days are seven bars, and they add up', (select jsonb_array_length(v -> 'series') || ':' || (select sum((x ->> 'captured')::int) from jsonb_array_elements(v -> 'series') x) from r), '7:3');
 select test.eq('games: plays, claims and wins', (select v -> 'games' -> 'by_game' -> 0 ->> 'plays' || ':' || (v -> 'games' -> 'by_game' -> 0 ->> 'claims') || ':' || (v -> 'games' -> 'by_game' -> 0 ->> 'booked') from r), '2:1:1');
 select test.eq('an order from before the lead is not its win', (select x ->> 'booked' from jsonb_array_elements(app.lead_dashboard('{"range": "90"}') -> 'sources') x where x ->> 'label' = 'Live chat'), '0');

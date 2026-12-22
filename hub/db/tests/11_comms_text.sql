@@ -53,6 +53,8 @@ select test.eq('the next text that goes clears the alert', (select count(*) from
 select app.comms_text_request('txa', 'key-00000030', '{"to":"+15550100444","kind":"transactional","signed_by":"Txa","about":{"kind":"notice","id":"n2"}}');
 update hub.comms_text_out set status = 'failed', created_at = now() - interval '31 minutes' where idem_key = 'key-00000030';
 select test.throws('a text that waited 30 minutes is not sent late', $$select app.comms_text_request('txa', 'key-00000030', '{"to":"+15550100444"}')$$, 'too long');
+update hub.comms_text_out set created_at = now(), error = 'Quo did not answer, so this text may or may not have gone.' where idem_key = 'key-00000030';
+select test.throws('a text Quo did not answer for is never sent twice', $$select app.comms_text_request('txa', 'key-00000030', '{"to":"+15550100444"}')$$, 'not sent twice');
 update hub.phone_thread set marketing_opt_out_at = now() where e164 = '+15550100444';
 select test.throws('after STOP an automatic notice does not go', $$select app.comms_text_request('txa', 'key-00000031', '{"to":"+15550100444","kind":"transactional","signed_by":"Txa","about":{"kind":"notice","id":"n3"}}')$$, 'STOP');
 update hub.setting set value = '{"from": "09:00", "to": "21:00", "tz": "America/Toronto"}' where key = 'alerts.text_hours';

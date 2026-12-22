@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server';
 import { call, dbMessage, json } from '@/lib/db/repo';
 import { envelope, problem, signedJson } from '@/lib/server/internal-route';
 import { quoSendText } from '@/lib/server/quo-send';
@@ -25,11 +26,13 @@ export async function POST(req: Request) {
     if (code === '22023') return problem(422, 'invalid', dbMessage(e));
     throw e;
   }
-  if (!decision.send) return envelope({ id: decision.id, status: decision.status, replayed: true });
+  if (!decision.send) return answer({ id: decision.id, status: decision.status, replayed: true });
   const sent = await quoSendText(decision.from!, decision.to!, t.ask.body);
   await call('comms_text_done', decision.id, sent.ok ? sent.id : null, sent.ok ? null : sent.error);
-  if (!sent.ok && /out of credits/i.test(sent.error)) return envelope({ id: null, status: 'failed', refused: OUT_OF_CREDITS, held: OUT_OF_CREDITS, error: OUT_OF_CREDITS });
+  if (!sent.ok && /out of credits/i.test(sent.error)) return answer({ id: null, status: 'failed', refused: OUT_OF_CREDITS, held: OUT_OF_CREDITS, error: OUT_OF_CREDITS });
   if (!sent.ok) return problem(503, 'unavailable', 'The text could not be sent now. Try again with the same key.');
-  return envelope({ id: decision.id, status: 'sent', replayed: false });
+  return answer({ id: decision.id, status: 'sent', replayed: false });
 }
 const OUT_OF_CREDITS = 'out of text credits';
+// Zillions and Boook read the answer at the top level, the others inside data: both hold it.
+const answer = (d: Record<string, unknown>) => NextResponse.json({ ...d, data: d, next_cursor: null, as_of: new Date().toISOString() }, { headers: envelope(null).headers });

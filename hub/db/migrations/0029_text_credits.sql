@@ -1,6 +1,7 @@
 -- 0029 (REQ-112, reference platform REQ-1228): a text that waits for Quo credits is never sent late, and the owner hears the
 -- cause at once. Tests: hub/db/tests/11_comms_text.sql.
---  - A failed text tried again with the same key is sent again within 30 minutes. Before, the replay answered with the failed
+--  - A failed notice tried again with the same key is sent again within 30 minutes, when Quo clearly refused it (no credits, slow
+--    down, no key). A text Quo did not answer for may have gone, so it is never sent twice; marketing is not tried again. Before, the replay answered with the failed
 --    text's id, which the businesses read as sent. After 30 minutes it is refused: a late notice does more harm than none.
 --  - A business's automatic notice (about kind "notice") names no open item: it is refused after STOP.
 --  - Quo refusing for credits raises one urgent hub alert; the next text that goes clears it.
@@ -15,8 +16,10 @@ select pg_temp.patch_fn('app.comms_text_request(text,text,jsonb)'::regprocedure,
   $o$  if found then return jsonb_build_object('send', false, 'id', o.id, 'status', o.status, 'replayed', true); end if;$o$,
   $n$  if found and o.status = 'failed' then
     if o.created_at < now() - interval '30 minutes' then raise exception 'This text waited too long and is not sent late.' using errcode = '23P01'; end if;
+    if o.kind = 'marketing' then raise exception 'A marketing text is not tried again.' using errcode = '23P01'; end if;
+    if coalesce(o.error, '') !~* 'out of credits|slow down|key is not set' then raise exception 'This text may already have gone, so it is not sent twice.' using errcode = '23P01'; end if;
     select * into v_thread from hub.phone_thread where id = o.thread_id;
-    if v_thread.marketing_opt_out_at is not null and (o.kind = 'marketing' or o.about_kind = 'notice') then raise exception 'This number opted out of texts (STOP).' using errcode = '23P01'; end if;
+    if v_thread.marketing_opt_out_at is not null and o.about_kind = 'notice' then raise exception 'This number opted out of texts (STOP).' using errcode = '23P01'; end if;
     update hub.comms_text_out set status = 'approved', error = null where id = o.id and status = 'failed' returning * into o;
     if found then return jsonb_build_object('send', true, 'id', o.id, 'from', (select e164 from hub.comms_line where id = o.line_id), 'to', v_thread.e164, 'status', o.status, 'replayed', true); end if;
     select * into o from hub.comms_text_out where business = p_business and idem_key = p_key;
