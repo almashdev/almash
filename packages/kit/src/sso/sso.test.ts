@@ -89,7 +89,9 @@ test('the full flow against the fake hub: authorize, code, exchange, verify, ses
     const sealed = await seal(sess, secret);
     assert.deepEqual((await open(sealed, secret))?.role, 'finance');
     assert.equal(await open(sealed, 'y'.repeat(40)), null, 'wrong secret');
-    assert.equal(await open(sealed.slice(0, -2) + 'AA', secret), null, 'tampered');
+    // the first signature character always changes (the last two could be 'AA' already, about 1 run in 1,000)
+    const at = sealed.indexOf('.') + 1;
+    assert.equal(await open(sealed.slice(0, at) + (sealed[at] === 'A' ? 'B' : 'A') + sealed.slice(at + 1), secret), null, 'tampered');
     // the 5 minute check
     const now = sess.checked_at;
     assert.deepEqual(standing(sess, false, now + 60), { state: 'ok' });
