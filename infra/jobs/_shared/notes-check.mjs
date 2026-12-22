@@ -25,6 +25,18 @@ await one('lens_on', () => sql`select enabled from app.lens_setting`);
 await one('lens_private_pages', () => sql`select split_part(v.path, '/', 2) as page, count(*)::int as views, count(r.view_id)::int as copies, count(distinct v.session_id)::int as visits
   from app.lens_view v left join app.lens_recording r on r.view_id = v.id
   where v.path ~ '^/(answer|ask|q|po|review|notifications)/' group by 1 order by 1`);
+// REQ-112: how many stored page addresses still hold a private link's key (a uuid or a long hex part), per table. Counts only.
+await one('stored_link_keys', async () => {
+  const cols = await sql`select c.table_schema as s, c.table_name as t, c.column_name as c from information_schema.columns c join information_schema.tables b using (table_schema, table_name)
+    where b.table_type = 'BASE TABLE' and c.data_type = 'text' and c.table_schema not in ('pg_catalog', 'information_schema', 'auth', 'storage')
+      and c.column_name in ('path', 'page', 'landing', 'last_path', 'first_path', 'referrer', 'ref', 'page_path')`;
+  const out = [];
+  for (const { s, t, c } of cols) {
+    const [r] = await sql`select count(*)::int as n from ${sql(s)}.${sql(t)} where ${sql(c)} ~ '^(https?://[^/]+)?/' and ${sql(c)} !~ '^(https?://[^/]+)?/(account|staff|admin|internal)' and ${sql(c)} ~* '/([0-9a-f]{24,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-)'`;
+    if (r.n) out.push({ table: `${s}.${t}`, column: c, rows: r.n });
+  }
+  return out;
+});
 await one('now', () => sql`select now() as now`);
 await one('pdf_job_errors', () => sql`select kind, status, attempts, error from app.pdf_job where error is not null order by run_after desc limit 5`);
 await sql.end();
