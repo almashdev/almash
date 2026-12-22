@@ -33,6 +33,31 @@ export const DEFAULT_KINDS: readonly string[] = ['page_view', 'page_leave', 'sea
 export const DEFAULT_DETAIL: readonly string[] = ['step', 'topic', 'via', 'n', 'sort', 'filter', 'type', 'total'];
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
 
+/** Pages one person opens by a link that needs no sign-in: the part after these words is the key to the page. */
+const PRIVATE_LINK = /^((?:\/[a-z]{2}(?:-[a-z]{2})?)?\/(?:pay(?:\/(?:invoice|card|test))?|sign|review|invoice|tip|sale|claim|answer|proposal|order|po|cal|notifications|my-[a-z]+|account-link|account\/link|investor\/(?:in|sign)|owner\/agreements|shop\/agreement|subcontractor\/sign-in|partners\/(?:portal\/)?[^/]+))\/[^/]+/i;
+/** A part no person would type: a record's uuid, or a long random key (with or without a file ending). A slug of words
+ *  joined by three or more hyphens is not one. */
+const KEY_SHAPED = /^(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}.*|[0-9a-f]{24,}(?:\.[a-z0-9]{2,5})?)$/i;
+const KEY_MIXED = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])(?!(?:[^-]*-){3})[A-Za-z0-9_-]{20,}$/;
+/** A page's address as it may be stored or shown to staff (REQ-112): no query, and `private` in place of a key that opens a
+ *  person's page by itself (/pay/<key> is stored as /pay/private). Everything that stores a visitor's page goes through it, before the address is cut short. */
+export function storedPath(p: string): string;
+export function storedPath(p: string | undefined): string | undefined;
+export function storedPath(p: string | undefined): string | undefined {
+  return p?.split(/[?#]/)[0]!.replace(PRIVATE_LINK, '$1/private').split('/').map((x) => (KEY_SHAPED.test(x) || KEY_MIXED.test(x) ? 'private' : x)).join('/');
+}
+/** The page a visitor came from, the same way: a full address keeps its site and its cleaned path. */
+export function storedReferrer(r: string): string;
+export function storedReferrer(r: string | undefined): string | undefined;
+export function storedReferrer(r: string | undefined): string | undefined {
+  const m = r?.match(/^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)(.*)$/i);
+  return m ? m[1]! + storedPath(m[2]!) : storedPath(r);
+}
+
+/** A page address or a referrer from a browser, ready to store: the key masked first, then cut to `n`. Undefined when it is
+ *  not text. Every form, chat, game, error and visit route of a brand reads its page with this. */
+export const pageField = (v: unknown, n = 300): string | undefined => str(storedReferrer(str(v, 2000)), n);
+
 /** The batch as the database expects it, or null when it is not one. Strings are cut short; unknown keys dropped. */
 export interface CleanOptions { kinds?: readonly string[]; detailKeys?: readonly string[] }
 export function cleanBeacon(raw: unknown, ua: string | null, opts: CleanOptions = {}): Beacon | null {
@@ -44,7 +69,7 @@ export function cleanBeacon(raw: unknown, ua: string | null, opts: CleanOptions 
   const events = Array.isArray(b.events) ? b.events.slice(0, 30) : [];
   const out: Beacon = {
     sid: b.sid, vid: b.vid, consent: b.consent === 'analytics' ? 'analytics' : 'essential', device: deviceOf(ua),
-    ref: str(b.ref, 120), landing: str(b.landing, 300), events: []
+    ref: pageField(b.ref, 120), landing: pageField(b.landing), events: []
   };
   if (b.ad === '1' || b.ad === 1 || b.ad === true) out.ad = '1';
   if (b.end === '1' || b.end === 1 || b.end === true) out.end = '1';
@@ -63,7 +88,7 @@ export function cleanBeacon(raw: unknown, ua: string | null, opts: CleanOptions 
       for (const k of DETAIL) { const v = typeof d[k] === 'number' ? String(d[k]) : str(d[k], 16); if (v) dd[k] = v; }
     }
     out.events.push({
-      k: x.k, path: str(x.path, 300), slug: str(x.slug, 120), bn: str(x.bn, 30), m: str(x.m, 36),
+      k: x.k, path: pageField(x.path), slug: str(x.slug, 120), bn: str(x.bn, 30), m: str(x.m, 36),
       ms: typeof x.ms === 'number' && x.ms >= 0 ? Math.min(Math.round(x.ms), 86_400_000) : undefined,
       d: dd
     });
@@ -82,8 +107,8 @@ export function cleanBeat(raw: unknown): Beat | null {
   const b = raw as Record<string, unknown>;
   if (typeof b.sid !== 'string' || !UUID.test(b.sid) || typeof b.vid !== 'string' || !UUID.test(b.vid)) return null;
   const out: Beat = { sid: b.sid, vid: b.vid };
-  const path = str(b.path, 300);
-  if (path && path.startsWith('/')) out.path = path.split('?')[0];
+  const path = pageField(b.path);
+  if (path && path.startsWith('/')) out.path = path;
   if (b.end === '1' || b.end === 1 || b.end === true) out.end = '1';
   return out;
 }

@@ -7,6 +7,9 @@ button on a live visitor. First-party only: no third-party script, no cookie (th
 
 Privacy rules (kept from the source):
 - Recorded only after the visitor accepts analytics in the cookie notice (`consent()` in the recorder).
+- Private links never leave: an address holding a key (`storedPath` in `track`) is refused even when no list names it, link
+  addresses are taken out of page copies, and Back from a private page takes no copy. Every brand route that stores a page or a
+  referrer (visits, chat, errors, forms, games) reads it with `pageField`.
 - Public pages only: `lensSkip` refuses portals, account, sign-in, booking, pay, checkout, quote, request, contact and form
   pages; a brand adds its own private segments with `skip`.
 - Nothing typed is read. The page copy is masked in the browser (inputs emptied, emails, phone numbers and long numbers

@@ -51,9 +51,16 @@ test('Lens copy loads nothing from another site and carries a blocking policy', 
   assert.ok(out.includes('src="data:image/png;base64,AAAA"'));
   assert.ok(out.includes("url('/bg.png')"));
   assert.ok(!/data-user|alt=|title=|placeholder=|Ann/.test(out), out);
-  assert.ok(out.includes('href="/pricing"') && out.includes('href="/s.css"'));
+  assert.ok(!out.includes('/pricing') && out.includes('<a href="#">') && out.includes('href="/s.css"'));
   assert.ok(/<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:;/.test(out));
   assert.ok(!sanitizeCopy('<img src="https://site.example.test/a.png">').includes('site.example.test'), 'without the origin every absolute address goes');
+});
+
+test('Lens keeps no private link: not in a copy, and no page opened by one is recorded', () => {
+  const key = 'ab12'.repeat(16);
+  assert.ok(!sanitizeCopy(`<a class="b" href="https://site.example.test/pay/${key}">Pay</a><a href='/x/${key}'>x</a><area href=/q/${key}><svg><a xlink:href="/sign/${key}">s</a></svg>`).includes(key));
+  assert.equal(lensSkip(`/brand-new-page/${key}`), true, 'a page nobody listed, opened by a key');
+  assert.equal(lensSkip('/brand-new-page/toronto'), false);
 });
 
 test('the ingest route reads a body as a stream and stops at the cap', async () => {

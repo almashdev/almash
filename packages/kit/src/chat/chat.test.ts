@@ -138,3 +138,9 @@ test('instant reply: the visitor reads the line at once only when we can reach t
   assert.equal(calls[1]![1], undefined);
   assert.equal(calls[0]![0], calls[1]![0]);
 });
+
+test('the page a chat was opened on is kept without a private key', async () => {
+  let page: unknown;
+  await visitorAction({ db: { open: async (p: { page?: unknown }) => { page = p.page; return { ok: true }; } } as never, answer: async () => ({}) as never }, { action: 'open', page: `/pay/${'ab12'.repeat(16)}` });
+  assert.equal(page, '/pay/private');
+});

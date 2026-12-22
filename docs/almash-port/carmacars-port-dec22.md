@@ -6,6 +6,7 @@ Source: CarmaCars release/train4z36 (REQ-1177 onward) plus the coordinator list.
 | CarmaCars REQ | Change | Class | Where / why |
 |---|---|---|---|
 | 1190 | Speak into long text boxes | BUILD, kit 0.46.0 | packages/kit/src/dictation (this PR). Brands then mount VoiceEnhancer and add the route. |
+| 1096 (Dec 22 fix) | Private link keys stay out of page copies, live visitors, chat and error logs | BUILD, kit 0.46.1 | `storedPath` in packages/kit/src/track/shared.ts; Lens and chat use it; each brand's own track, error, form and game routes pass their page through it. |
 | 1247, 1248 | Alerts grouped by person; hot visitor score, colour, reasons | BUILD | kit alerts module has rules and types only: add `groupPerson` and hot tone, then the alerts page per brand and in the hub. |
 | 1249 | Game stats by day, 7, 30, 90 days, all time, chart | BUILD | Owned here; the cookie jar thread built the CarmaCars side (head 38b797601). Needs kit games stats query and chart. |
 | 1250 | Cookie jar game | PORTED | kit 0.45.0 (REQ-111). |
