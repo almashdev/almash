@@ -1,0 +1,13 @@
+-- Why a visitor is hot, in words (kit alerts, REQ-112): the body of a hot visitor alert, "Score 82: Tapped to call or write; Asked
+-- for a price". The strongest three kinds of the last 7 days in app.visitor_signal, never what the visitor typed.
+create function app.hot_reasons(p_visitor text, p_score integer) returns text
+language sql stable security definer set search_path = app, pg_temp as $$
+  select 'Score ' || least(100, greatest(0, coalesce(p_score, 0))) || coalesce(': ' || string_agg(w, '; ' order by r desc), '')
+  from (select k.r, case when k.w = 'pages' then 'Looked at ' || s.n || ' pages' else k.w end as w
+    from (select kind, count(*) as n from app.visitor_signal where visitor = p_visitor and at > now() - interval '7 days' group by kind) s
+    join (values ('contact_click', 25, 'Tapped to call or write'), ('pay_left', 20, 'Left at the payment step'), ('form_started', 15, 'Started a form'), ('request_started', 15, 'Started a request'),
+      ('quote_seen', 12, 'Asked for a price'), ('form_abandoned', 10, 'Left a form unfinished'), ('chat_opened', 10, 'Opened the chat'), ('email_link_opened', 10, 'Came back from an email'),
+      ('step', 8, 'Went through the steps of a form'), ('cta_click', 6, 'Tapped a main button'), ('search', 3, 'Searched the site'), ('browse', 2, 'Browsed the lists'), ('page_view', 1, 'pages')) k(kind, r, w) using (kind)
+    where k.w <> 'pages' or s.n > 1
+    order by k.r desc limit 3) x $$;
+revoke all on function app.hot_reasons(text, integer) from public, anon, authenticated, service_role;
