@@ -118,6 +118,8 @@ function heard(j: Reply, v: View | null) {
 
 function startLive() {
   watched = true;
+  // a new watcher has no picture yet: the first frame always carries one, even when the page has not changed since the last copy
+  lastHash = '';
   void send({ live: true });
   liveT = setInterval(() => { if (document.visibilityState === 'visible') void send({ live: true }); }, LIVE_MS);
 }
