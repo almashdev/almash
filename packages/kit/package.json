@@ -142,6 +142,15 @@
       "types": "./src/alerts/index.ts",
       "default": "./dist/alerts/index.js"
     },
+    "./lead-dashboard": {
+      "types": "./src/lead-dashboard/index.ts",
+      "default": "./dist/lead-dashboard/index.js"
+    },
+    "./lead-dashboard/view": {
+      "types": "./src/lead-dashboard/LeadDashboard.tsx",
+      "default": "./dist/lead-dashboard/LeadDashboard.js"
+    },
+    "./lead-dashboard/lead-dashboard.css": "./src/lead-dashboard/lead-dashboard.css",
     "./alerts/list": {
       "types": "./src/alerts/AlertList.tsx",
       "default": "./dist/alerts/AlertList.js"

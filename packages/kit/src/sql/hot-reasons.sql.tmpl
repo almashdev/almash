@@ -10,4 +10,5 @@ language sql stable security definer set search_path = app, pg_temp as $$
       ('step', 8, 'Went through the steps of a form'), ('cta_click', 6, 'Tapped a main button'), ('search', 3, 'Searched the site'), ('browse', 2, 'Browsed the lists'), ('page_view', 1, 'pages')) k(kind, r, w) using (kind)
     where k.w <> 'pages' or s.n > 1
     order by k.r desc limit 3) x $$;
-revoke all on function app.hot_reasons(text, integer) from public, anon, authenticated, service_role;
+revoke all on function app.hot_reasons(text, integer) from public, anon, authenticated;
+grant execute on function app.hot_reasons(text, integer) to service_role;
