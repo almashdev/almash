@@ -7,19 +7,19 @@ import { RANGES, bucketLabel, gameName, niceMax, share, type GameRow, type LeadD
 /** The brand's words: a request, a win, and what the money and the discount are (BuyBack pays sellers, and adds bonuses). */
 export interface DashWords { request: string; win: string; money?: string; off?: string }
 const money = (cents: number, currency: string) => new Intl.NumberFormat('en-CA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(cents / 100);
-const W = 720, H = 220, L = 34, B = 24, T = 8;
+const W = 720, H = 260, L = 48, B = 36, T = 8;
 
 function Chart({ d, words }: { d: LeadDashboardData; words: DashWords }) {
   const series = [{ k: 'captured', label: 'Leads' }, { k: 'requested', label: words.request }, { k: 'booked', label: words.win }, ...(d.totals.seen ? [{ k: 'seen', label: 'Game plays' }] : [])] as Array<{ k: 'captured' | 'requested' | 'booked' | 'seen'; label: string }>;
   const n = d.series.length, max = niceMax(Math.max(0, ...d.series.flatMap((p) => series.map((s) => p[s.k]))));
   const x = (i: number) => L + (n < 2 ? (W - L) / 2 : (i * (W - L - 8)) / (n - 1)), y = (v: number) => T + (H - T - B) * (1 - v / max);
-  const every = Math.max(1, Math.ceil(n / 6));
+  const every = Math.max(1, Math.ceil(n / 5));
   return (
     <figure className="akld-chart" data-testid="lead-dashboard-chart">
       <figcaption>{series.map((s) => <span key={s.k} className={`akld-key akld-key--${s.k}`}>{s.label}</span>)}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Leads over time: ${d.totals.captured} leads, ${d.totals.requested} ${words.request.toLowerCase()}, ${d.totals.booked} ${words.win.toLowerCase()}`}>
         {[0, 1, 2, 3, 4].map((i) => <g key={i}><line x1={L} x2={W} y1={y((max * i) / 4)} y2={y((max * i) / 4)} className="akld-grid" /><text x={L - 6} y={y((max * i) / 4) + 4} textAnchor="end">{(max * i) / 4}</text></g>)}
-        {d.series.map((p, i) => ((n - 1 - i) % every === 0 ? <text key={p.at} x={x(i)} y={H - 6} textAnchor={i === n - 1 && n > 1 ? 'end' : i === 0 && n > 1 ? 'start' : 'middle'}>{bucketLabel(p.at, d.unit)}</text> : null))}
+        {d.series.map((p, i) => ((n - 1 - i) % every === 0 ? <text key={p.at} x={x(i)} y={H - 8} textAnchor={i === n - 1 && n > 1 ? 'end' : i === 0 && n > 1 ? 'start' : 'middle'}>{bucketLabel(p.at, d.unit)}</text> : null))}
         {series.map((s) => (n < 2
           ? d.series.map((p) => <circle key={s.k + p.at} cx={x(0)} cy={y(p[s.k])} r="4" className={`akld-dot akld-dot--${s.k}`} />)
           : <polyline key={s.k} className={`akld-line akld-line--${s.k}`} points={d.series.map((p, i) => `${x(i).toFixed(1)},${y(p[s.k]).toFixed(1)}`).join(' ')} />))}
