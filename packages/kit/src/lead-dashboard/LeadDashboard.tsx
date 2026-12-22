@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { RANGES, bucketLabel, niceMax, share, type GameRow, type LeadDashboardData } from './model.ts';
+import { RANGES, bucketLabel, gameName, niceMax, share, type GameRow, type LeadDashboardData } from './model.ts';
 
 // One dashboard for every lead source (REQ-112): game plays, forms, chat, calls and the rest in one table, with today, 7, 30, 90
 // days and all time, and a chart. A server component; the brand gives the page address, its words for a request and a win, and
@@ -53,7 +53,7 @@ export function LeadDashboard({ d, base, words = { request: 'Requests', win: 'Bo
         </table></div>)}
       {games && (
         <details className="akld-games" data-testid="lead-dashboard-games"><summary>Discount games: {d.games.plays} plays, {d.games.claims} claimed</summary>
-          <Games rows={d.games.by_game} name={(r) => gameNames[r.game ?? ''] ?? r.game ?? 'Game'} head="Game" win={words.win} />
+          <Games rows={d.games.by_game} name={(r) => gameNames[r.game ?? ''] ?? gameName(r.game)} head="Game" win={words.win} />
           {d.games.by_prize.length > 0 && <Games rows={d.games.by_prize} name={(r) => r.prize ?? ''} head="Prize" win={words.win} />}
         </details>)}
     </section>);

@@ -30,3 +30,5 @@ export function niceMax(n: number): number {
   const p = 10 ** Math.floor(Math.log10(n));
   return [1, 2, 4, 5, 8, 10].map((k) => k * p).find((v) => v >= n && v % 4 === 0) ?? 20 * p;
 }
+/** A game's name from its key when the brand names none: "memory_match" is "Memory match". */
+export const gameName = (key: string | null | undefined): string => { const w = (key ?? '').replace(/[_-]+/g, ' ').trim(); return w ? w.charAt(0).toUpperCase() + w.slice(1) : 'Game'; };
