@@ -4,10 +4,12 @@ import { RANGES, bucketLabel, niceMax, share, type GameRow, type LeadDashboardDa
 // One dashboard for every lead source (REQ-112): game plays, forms, chat, calls and the rest in one table, with today, 7, 30, 90
 // days and all time, and a chart. A server component; the brand gives the page address, its words for a request and a win, and
 // its colours (--akld-*). Admin and each role that works leads show the same one.
+/** The brand's words: a request, a win, and what the money and the discount are (BuyBack pays sellers, and adds bonuses). */
+export interface DashWords { request: string; win: string; money?: string; off?: string }
 const money = (cents: number, currency: string) => new Intl.NumberFormat('en-CA', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(cents / 100);
 const W = 720, H = 220, L = 34, B = 24, T = 8;
 
-function Chart({ d, words }: { d: LeadDashboardData; words: { request: string; win: string } }) {
+function Chart({ d, words }: { d: LeadDashboardData; words: DashWords }) {
   const series = [{ k: 'captured', label: 'Leads' }, { k: 'requested', label: words.request }, { k: 'booked', label: words.win }, ...(d.totals.seen ? [{ k: 'seen', label: 'Game plays' }] : [])] as Array<{ k: 'captured' | 'requested' | 'booked' | 'seen'; label: string }>;
   const n = d.series.length, max = niceMax(Math.max(0, ...d.series.flatMap((p) => series.map((s) => p[s.k]))));
   const x = (i: number) => L + (n < 2 ? (W - L) / 2 : (i * (W - L - 8)) / (n - 1)), y = (v: number) => T + (H - T - B) * (1 - v / max);
@@ -32,7 +34,7 @@ function Games({ rows, name, head, win }: { rows: GameRow[]; name: (r: GameRow) 
 }
 
 export function LeadDashboard({ d, base, words = { request: 'Requests', win: 'Bookings' }, currency = 'CAD', gameNames = {} }:
-  { d: LeadDashboardData; base: string; words?: { request: string; win: string }; currency?: string; gameNames?: Record<string, string> }) {
+  { d: LeadDashboardData; base: string; words?: DashWords; currency?: string; gameNames?: Record<string, string> }) {
   const t = d.totals, games = d.games.plays > 0, off = d.sources.some((s) => s.discount_cents > 0);
   return (
     <section className="akld" data-testid="lead-dashboard" aria-label="Leads dashboard">
@@ -41,12 +43,12 @@ export function LeadDashboard({ d, base, words = { request: 'Requests', win: 'Bo
         <div><dt>Leads</dt><dd>{t.captured}</dd></div>
         <div><dt>{words.request}</dt><dd>{t.requested}<small>{share(t.requested, t.captured)} of leads</small></dd></div>
         <div><dt>{words.win}</dt><dd>{t.booked}<small>{share(t.booked, t.requested)} of {words.request.toLowerCase()}</small></dd></div>
-        <div><dt>Revenue</dt><dd>{money(t.revenue_cents, currency)}{t.discount_cents > 0 && <small>after {money(t.discount_cents, currency)} off</small>}</dd></div>
+        <div><dt>{words.money ?? 'Revenue'}</dt><dd>{money(t.revenue_cents, currency)}{t.discount_cents > 0 && <small>{words.off ?? 'Discounts'} {money(t.discount_cents, currency)}</small>}</dd></div>
       </dl>
       <Chart d={d} words={words} />
       {d.sources.length === 0 ? <p className="akld-empty">No leads in this range.</p> : (
         <div className="akld-scroll" tabIndex={0} role="group" aria-label="Leads by source"><table className="akld-table" data-testid="lead-dashboard-sources">
-          <thead><tr><th scope="col">Source</th>{games && <th scope="col">Plays</th>}<th scope="col">Leads</th><th scope="col">Followed up</th><th scope="col">{words.request}</th><th scope="col">{words.win}</th><th scope="col">Revenue</th>{off && <th scope="col">Discounts</th>}</tr></thead>
+          <thead><tr><th scope="col">Source</th>{games && <th scope="col">Plays</th>}<th scope="col">Leads</th><th scope="col">Followed up</th><th scope="col">{words.request}</th><th scope="col">{words.win}</th><th scope="col">{words.money ?? 'Revenue'}</th>{off && <th scope="col">{words.off ?? 'Discounts'}</th>}</tr></thead>
           <tbody>{d.sources.map((s) => <tr key={s.label}><th scope="row">{s.label}</th>{games && <td>{s.seen || ''}</td>}<td>{s.captured}</td><td>{s.followed}</td><td>{s.requested}</td><td>{s.booked}</td><td>{money(s.revenue_cents, currency)}</td>{off && <td>{money(s.discount_cents, currency)}</td>}</tr>)}</tbody>
         </table></div>)}
       {games && (
