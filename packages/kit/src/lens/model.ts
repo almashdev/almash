@@ -197,7 +197,7 @@ export function sanitizeCopy(html: string, origin?: string): string {
   s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   s = s.replace(/\s(href|src|action|formaction|xlink:href|data|srcdoc)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'>\s]*\2/gi, ' $1="#"');
   // link addresses go: one can hold a private key (copies stored before the recorder dropped them)
-  s = s.replace(/<(?:a|area)\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi, (m) => m.replace(/\s((?:xlink:)?href|ping)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, ' $1="#"'));
+  s = s.replace(/<(?:a|area)\b(?:"[^"]*"|'[^']*'|[^<>"'])*>/gi, (m) => m.replace(/\s((?:xlink:)?href|ping)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, ' $1="#"'));
   s = s.replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (m) => (/expression\s*\(|javascript:|url\(\s*["']?\s*javascript/i.test(m) ? '' : m));
   // attributes that carry words about a person or a record, or load something
   s = s.replace(/\s(?:data-[a-z0-9_.:-]*|title|alt|placeholder)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');

@@ -76,9 +76,10 @@ test('a private link is stored without its key: beacon, heartbeat, landing page 
   const key = 'ab12'.repeat(16), uuid = '3f2b8c1e-0000-4000-8000-000000000001';
   for (const [p, want] of [[`/pay/${key}`, '/pay/private'], [`/fr/pay/${key}?x=1#y`, '/fr/pay/private'], ['/pay/invoice/short', '/pay/invoice/private'], [`/sale/${key}/review`, '/sale/private/review'],
     [`/q/${uuid}`, '/q/private'], [`/new-page/${key}`, '/new-page/private'], ['/partners/abcd/Ab3dEf6hIj9kLm2nOp5q', '/partners/abcd/private'],
-    ['/pay', '/pay'], ['/reviews/toronto', '/reviews/toronto'], ['/offer/iphone-13-pro/128gb', '/offer/iphone-13-pro/128gb'], ['/q/lake-house', '/q/lake-house'], ['/', '/']] as const) assert.equal(storedPath(p), want, p);
+    ['/blog/Top-10-Road-Trips-From-Toronto', '/blog/Top-10-Road-Trips-From-Toronto'], [`/x/${key.toUpperCase()}.pdf`, '/x/private'], ['/pay', '/pay'], ['/reviews/toronto', '/reviews/toronto'], ['/offer/iphone-13-pro/128gb', '/offer/iphone-13-pro/128gb'], ['/q/lake-house', '/q/lake-house'], ['/', '/']] as const) assert.equal(storedPath(p), want, p);
   assert.equal(storedReferrer(`https://site.example.test/pay/${key}`), 'https://site.example.test/pay/private');
   assert.equal(storedReferrer('https://www.google.com/'), 'https://www.google.com/');
+  assert.ok(!cleanBeacon({ sid: uuid, vid: uuid, ref: `https://site.example.test/${'a/'.repeat(40)}q/${uuid}` }, 'Mozilla/5.0 (Windows NT 10.0) Chrome/120')!.ref!.includes('3f2b'), 'cut after the key is gone');
   const ids = { sid: uuid, vid: uuid };
   const b = cleanBeacon({ ...ids, landing: `/pay/${key}`, events: [{ k: 'page_view', path: `/review/${key}` }] }, 'Mozilla/5.0 (Windows NT 10.0) Chrome/120')!;
   assert.ok(!JSON.stringify(b).includes(key));

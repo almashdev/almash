@@ -68,7 +68,6 @@ async function send(o: { final?: boolean; poll?: boolean; start?: boolean; snap?
   if (!allowed()) return;
   const v = cur;
   if (!v && !o.poll) return;
-  if (o.live && v?.noCopy) return;
   const b: LensBatch = { sid: sessionId(), pv: v?.pv ?? sessionId(), path: v?.path ?? location.pathname, dev: 'desktop', vw: innerWidth, vh: innerHeight, dh: docH(),
     depth: v?.depth ?? 0, act: v?.act ?? 0, clicks: [] };
   if (o.poll) b.poll = true;
@@ -133,7 +132,7 @@ function begin(viaBack = false) {
   // Back changes the address before the page is drawn again: the private page may still be on screen, so this view takes no copy
   const noCopy = viaBack && wasPrivate;
   wasPrivate = false;
-  cur = { pv: crypto.randomUUID(), path, t0: Date.now(), clicks: [], track: [], depth: depthNow(), act: 0, seen: Date.now(), flagged: false, snapped: false, wantSnap: false, noCopy };
+  cur = { pv: crypto.randomUUID(), path, t0: Date.now(), clicks: [], track: [], depth: depthNow(), act: 0, seen: Date.now(), flagged: false, snapped: noCopy, wantSnap: false, noCopy };
   lastHash = '';
   void send({ start: true });
   setTimeout(() => { const v = cur; if (v && !v.snapped && (rec || v.wantSnap)) void send({ snap: true }); }, SETTLE_MS + 400);
