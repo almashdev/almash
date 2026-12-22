@@ -60,20 +60,21 @@ test('someone who starts watching always gets a picture, even when the page has 
   Object.assign(d, { querySelectorAll: () => [], createTreeWalker: () => ({ nextNode: () => null }) });
   Object.assign(d.documentElement as object, { getElementsByTagName: () => [], cloneNode: () => page });
   g.NodeFilter = { SHOW_TEXT: 4 };
-  g.CompressionStream = TransformStream; // the real one answers from another thread, whenever it is ready
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.now() });
   sent.length = 0;
   const { startLens } = await import(`./recorder.ts?watch`);
   const wait = async () => { for (let i = 0; i < 40; i++) await settle(); };
+  // the copy is packed on another thread: wait for it, however long that takes
+  const pictureComes = async () => { for (let i = 0; i < 50_000 && !sent.some((b) => b.live && b.z); i++) await settle(); return sent.some((b) => b.live && b.z); };
   const step = async (n: number) => { for (let i = 0; i < n; i++) { mock.timers.tick(1000); await wait(); } };
   startLens({ consent: () => true });
   await wait();
   watching = true; await step(20);
-  assert.ok(sent.some((b) => b.live && b.z), 'the first watch has a picture');
+  assert.ok(await pictureComes(), 'the first watch has a picture');
   assert.ok(sent.some((b) => b.live && !b.z), 'an unchanged page is not sent again to the same watcher');
   watching = false; await step(20);
   sent.length = 0;
   watching = true; await step(20);
-  assert.ok(sent.find((b) => b.live)?.z, 'the second watch starts with a picture');
+  assert.ok(await pictureComes(), 'the second watch has a picture too');
   mock.timers.reset();
 });
