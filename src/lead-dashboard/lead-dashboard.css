@@ -1,0 +1,36 @@
+/* The leads dashboard (kit lead-dashboard/LeadDashboard.tsx). A brand sets --akld-* to match its colours; the defaults suit a light
+   page. Wide tables scroll inside their own box; the page never scrolls sideways at 360 px. */
+.akld { display: grid; gap: 16px; min-width: 0; color: var(--akld-ink, #111); }
+.akld-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
+.akld-ranges a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--akld-line, #d9d9de); border-radius: 999px; color: inherit; font-size: .9rem; font-weight: 600; text-decoration: none; }
+.akld-ranges a:hover { border-color: currentColor; }
+.akld-ranges a[aria-current] { background: var(--akld-ink, #111); border-color: var(--akld-ink, #111); color: var(--akld-surface, #fff); }
+.akld a:focus-visible, .akld summary:focus-visible, .akld-scroll:focus-visible { outline: 3px solid var(--akld-accent, #2563eb); outline-offset: 2px; }
+.akld-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 10px; margin: 0; }
+.akld-tiles div, .akld-chart, .akld-scroll { background: var(--akld-surface, #fff); border: 1px solid var(--akld-line, #d9d9de); border-radius: var(--akld-radius, 10px); min-width: 0; }
+.akld-tiles div { padding: 14px; }
+.akld-tiles dt { font-size: .85rem; color: var(--akld-muted, #55555d); }
+.akld-tiles dd { margin: 4px 0 0; font-size: 1.6rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.akld-tiles small { display: block; margin-top: 4px; font-size: .8rem; font-weight: 400; color: var(--akld-muted, #55555d); }
+.akld-chart { margin: 0; padding: 14px; }
+.akld-chart figcaption { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: .85rem; }
+.akld-chart svg { display: block; width: 100%; height: auto; min-height: 150px; }
+.akld-chart text { fill: var(--akld-muted, #55555d); font-size: 12px; }
+.akld-grid { stroke: var(--akld-line, #d9d9de); stroke-width: 1; }
+.akld-line { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.akld-key::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; vertical-align: middle; border-top: 3px solid currentColor; }
+.akld-line--captured, .akld-dot--captured { stroke: var(--akld-accent, #2563eb); } .akld-key--captured::before { border-color: var(--akld-accent, #2563eb); }
+.akld-line--requested, .akld-dot--requested { stroke: var(--akld-second, #b45309); } .akld-key--requested::before { border-color: var(--akld-second, #b45309); }
+.akld-line--booked, .akld-dot--booked { stroke: var(--akld-third, #15803d); } .akld-key--booked::before { border-color: var(--akld-third, #15803d); }
+.akld-line--seen { stroke: var(--akld-muted, #55555d); stroke-dasharray: 5 5; } .akld-dot--seen { stroke: var(--akld-muted, #55555d); } .akld-key--seen::before { border-color: var(--akld-muted, #55555d); border-top-style: dashed; }
+.akld-dot { fill: none; stroke-width: 2.5; }
+.akld-scroll { overflow-x: auto; }
+.akld-table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.akld-table th, .akld-table td { padding: 10px 12px; text-align: right; white-space: nowrap; border-top: 1px solid var(--akld-line, #d9d9de); }
+.akld-table thead th { border-top: 0; font-weight: 600; color: var(--akld-muted, #55555d); }
+.akld-table th:first-child { text-align: left; white-space: normal; min-width: 8rem; }
+.akld-table tbody th { font-weight: 600; }
+.akld-games { display: grid; gap: 10px; }
+.akld-games summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.akld-games .akld-scroll { margin-top: 10px; }
+.akld-empty { margin: 0; color: var(--akld-muted, #55555d); }
