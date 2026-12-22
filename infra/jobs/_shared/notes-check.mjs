@@ -20,6 +20,11 @@ if (!shown) {
 await one('job_run_columns', () => sql`select column_name from information_schema.columns where table_schema='app' and table_name='job_run' order by ordinal_position`);
 await one('job_run_all', () => sql`select * from app.job_run limit 40`);
 await one('zil_failures', () => sql`select name, left(error, 160) as error, at from zil.job_runs where not ok order by at desc limit 5`);
+// REQ-112: did Lens keep any page opened by a private link before the skip list had it? Counts only: no address, content or person.
+await one('lens_on', () => sql`select enabled from app.lens_setting`);
+await one('lens_private_pages', () => sql`select split_part(v.path, '/', 2) as page, count(*)::int as views, count(r.view_id)::int as copies, count(distinct v.session_id)::int as visits
+  from app.lens_view v left join app.lens_recording r on r.view_id = v.id
+  where v.path ~ '^/(answer|ask|q|po|review|notifications)/' group by 1 order by 1`);
 await one('now', () => sql`select now() as now`);
 await one('pdf_job_errors', () => sql`select kind, status, attempts, error from app.pdf_job where error is not null order by run_after desc limit 5`);
 await sql.end();
