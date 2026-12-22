@@ -86,6 +86,8 @@ export function LensViewer({ html, vw, height, onReady, children, title }: { htm
     if (!f) return;
     const ready = () => onReady?.({ win: f.contentWindow, doc: f.contentDocument });
     f.addEventListener('load', ready);
+    // a small copy may have loaded before this listener was added; the copy's own address tells it from the empty page a frame starts as
+    if (f.contentDocument?.readyState === 'complete' && f.contentWindow?.location.href === 'about:srcdoc') ready();
     return () => f.removeEventListener('load', ready);
   }, [html, onReady]);
   return (
@@ -320,6 +322,7 @@ function HeatTab({ a, days, focus }: { a: Api; days: number; focus: { path: stri
       {cur?.err ? <Err m={cur.err} /> : !heat || !copy ? <Wait /> : (
         <>
           <p className="lens-stats"><span><b>{heat.views}</b> views</span><span><b>{heat.clicks}</b> clicks</span><span><b>{heat.rage}</b> rage</span><span><b>{heat.dead}</b> dead</span><span>{DEVICE_WORDS[heat.device]}</span></p>
+          {layer !== 'scroll' && heat[layer] === 0 && <p className="lens-empty" data-testid="lens-no-clicks">No {LAYERS.find(([l]) => l === layer)![1].toLowerCase()} on this page in this period.</p>}
           {copy.html ? <LensViewer html={copy.html} vw={vw} height={height} onReady={paint} title={`Heat map of ${heat.path}`} />
             : <p className="lens-empty" data-testid="lens-no-copy">No copy of this page yet. One is taken the next time a visitor opens it.</p>}
           {heat.targets.length > 0 && (
@@ -354,7 +357,8 @@ function LiveTab({ a }: { a: Api }) {
   );
 }
 
-const FRAME_MS = 2000, RENEW_MS = 5 * 60_000;
+const FRAME_MS = 2000, RENEW_MS = 5 * 60_000, SLOW_MS = 20_000;
+const NO_PICTURE = 'No picture yet. The visitor may have left, moved to another tab, taken back analytics, or opened a page Lens never shows. It appears here as soon as their page answers.';
 /** The page a live visitor has open, now. Starting it asks the visitor's browser for a masked frame every 2 seconds; it stops
  *  after 10 minutes unless renewed, or when this closes. Every start is in the audit log. */
 function WatchLive({ a, session, who, onClose }: { a: Api; session: string; who: string; onClose: () => void }) {
@@ -362,6 +366,7 @@ function WatchLive({ a, session, who, onClose }: { a: Api; session: string; who:
   const [pos, setPos] = useState<LensPos | null>(null);
   const [state, setState] = useState<'start' | 'waiting' | 'live' | 'ended'>('start');
   const [err, setErr] = useState('');
+  const [slow, setSlow] = useState(false);
   const since = useRef(-1);
   const win = useRef<ViewerApi | null>(null);
   useEffect(() => {
@@ -387,8 +392,11 @@ function WatchLive({ a, session, who, onClose }: { a: Api; session: string; who:
     }).catch((e: unknown) => { if (alive) setErr(errText(e)); });
     return () => { alive = false; if (timer) clearInterval(timer); if (renew) clearInterval(renew); void a.act('lens_unwatch', { session }).catch(() => undefined); };
   }, [a, session]);
-  const ready = useCallback((v: ViewerApi) => { win.current = v; }, []);
-  useEffect(() => { if (pos) win.current?.win?.scrollTo(pos.sx, pos.sy); }, [pos, html]);
+  // no picture after 20 seconds is said in words, with the reasons, instead of "Connecting" for ever
+  useEffect(() => { if (html) return; const t = setTimeout(() => setSlow(true), SLOW_MS); return () => clearTimeout(t); }, [html]);
+  const at = useRef<LensPos | null>(null);
+  const ready = useCallback((v: ViewerApi) => { win.current = v; if (at.current) v.win?.scrollTo(at.current.sx, at.current.sy); }, []);
+  useEffect(() => { at.current = pos; if (pos) win.current?.win?.scrollTo(pos.sx, pos.sy); }, [pos, html]);
   return (
     <div className="lens-watch" data-testid="lens-watch">
       <div className="lens-top">
@@ -401,7 +409,7 @@ function WatchLive({ a, session, who, onClose }: { a: Api; session: string; who:
           <LensViewer html={html} vw={pos.vw} height={pos.vh} onReady={ready} title={`Live page of ${who}`}>
             <span className="lens-cursor" style={{ transform: `translate(${pos.cx}px, ${pos.cy}px)` }} aria-hidden />
           </LensViewer>)
-          : <p className="lens-empty" data-testid="lens-watch-wait">{state === 'ended' ? 'The watch ended.' : 'Connecting to the visitor\u2019s page. This takes up to 10 seconds.'}</p>}
+          : <p className="lens-empty" data-testid="lens-watch-wait">{state === 'ended' ? 'The watch ended.' : slow ? NO_PICTURE : 'Connecting to the visitor\u2019s page. This takes up to 10 seconds.'}</p>}
     </div>
   );
 }
