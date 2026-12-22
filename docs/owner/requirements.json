@@ -1294,5 +1294,17 @@
     "done_when": "every live brand with games is on kit 0.45.0 or later and lists the jar among its games.",
     "proof": "packages/kit/src/games/Jar.tsx, packages/kit/src/games/play.ts (jarRound, jarVerdict, jarCookies), kit 0.45.0",
     "test": "packages/kit/src/games/play.test.ts (cookie jar)"
+  },
+  {
+    "id": "REQ-112",
+    "title": "Every CarmaCars change that fits a brand goes to all eight brands (CarmaCars REQ-1177, Dec 22)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 22 2026 02:54 UTC (owner)",
+    "owner_quote": "\"Implement all changes we've done for CarmaCars to all other Almash builds.\"",
+    "rule": "build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1225, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.",
+    "done_when": "each gap above ships in the kit and every brand it touches is on that kit tag, or is recorded as not applicable with the reason.",
+    "proof": "GAP",
+    "test": "GAP"
   }
 ]
