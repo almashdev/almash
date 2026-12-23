@@ -183,13 +183,13 @@
     "id": "REQ-016",
     "title": "Instagram reels applied",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 20 to Nov 26",
     "owner_quote": "\"Open every Instagram reel the owner sent\"",
     "rule": "Each reel is watched in the owner's browser (Instagram blocks the cloud), its rules written down and applied to CarmaCars and the Almash builds.",
     "done_when": "Each reel has written rules and shipped changes.",
-    "proof": "branch/PR: owner laptop session",
-    "test": "to be added with the work"
+    "proof": "Dec 23: rules for the 4 reels of Nov 20 are in docs/almash-port/design-rules-reels.md and each brand's CI enforces them (scripts/check-design.mjs or the kit's component rules). Later reels were handled as CarmaCars requirements and reach the brands through the port list. Left: a live visual check per brand once every brand is live.",
+    "test": "brand CI design check"
   },
   {
     "id": "REQ-017",
@@ -327,13 +327,13 @@
     "id": "REQ-028",
     "title": "BuyBack tests the phones it buys",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "done",
     "asked": "Nov 20 (chat turns 5576 and 5578)",
     "owner_quote": "\"Buyback should have a way to test out phones that r being purchased.\" | \"How about buttons? You missed that. I feel like there's still a lot of things there that you've missed. And like a manual checklist for scratches and dents and damages. Be more thorough.\"",
     "rule": "BuyBack has a seller QR self-test page, a guided staff checklist (every button, biometrics, zone-by-zone damage, ports, liquid, parts history, photo set with scale), identity and lock checks, A/B/C/D grading that sets the offer with evidence per deduction, and seller e-sign acceptance before payout.",
     "done_when": "a test phone goes through the QR self-test and the staff checklist, gets a grade and an offer with evidence per deduction, and cannot be paid out before the seller e-signs.",
-    "proof": "none yet",
-    "test": "GAP"
+    "proof": "BuyBack (checked Dec 23 on main): QR self-test src/features/device-test/SelfTest.tsx, staff checklist StaffChecklist.tsx, A to D grade with evidence per deduction and seller e-sign before payout (migrations 0056 and 0058). Its CI check job passed on main Dec 21. The site itself is not live yet (domain not in Cloudflare).",
+    "test": "buybackprogram.ca db/tests/39_device_tests.sql; buybackprogram.ca tests/e2e/self-test.mjs"
   },
   {
     "id": "REQ-029",
@@ -375,13 +375,13 @@
     "id": "REQ-032",
     "title": "The simple sites also get an admin portal, a database and email",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 28 16:15 (chat turn 6827)",
     "owner_quote": "\"Wdym by simple sites with no admin database or email. Those sites should definitely have all of that.\"",
     "rule": "tokenrocket.ca, boook.ca, buybackprogram.ca and adrunners are not brochure sites: each gets an admin portal, its own database and branded email (SES), built by copying the CarmaCars parts and changing names, branding and words.",
     "done_when": "each of the four sites has a working admin portal, a database, and branded transactional email sent through SES.",
-    "proof": "none yet",
-    "test": "GAP"
+    "proof": "Checked Dec 20 and 23: TokenRocket, Boook, BuyBack and AdRunners each have staff and Admin portals, their own database and branded SES mail in code; Boook is live. Left: AdRunners, TokenRocket and BuyBack domains in Cloudflare, then a real SES send on each (owner).",
+    "test": "brand CI database suites and email checks"
   },
   {
     "id": "REQ-033",
@@ -447,13 +447,13 @@
     "id": "REQ-038",
     "title": "The Almash hub does admin work for every business from one place",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 24 (chat turns 5965, 5968)",
     "owner_quote": "\"Make sure Almash portal can do admin work merged across every single business and it's not annoying. Like for example but not limited to, approving all socials, viewing earnings etc\" / \"EVERYTHUNG even leads and visitors and everything else. Don't skip shit\"",
     "rule": "the hub shows one approval queue (socials, refunds, payouts, quotes, applications, reviews), earnings per business and combined, leads, live visitors, customer search, alerts and To dos from every business in one list, with one sign-in and one digest. This covers every business except PiggyBank and CarmaCars per the hub spec. A coverage matrix lists every admin function as full, read or deep-link, with a reason for each. REQ-005 covers only the CarmaCars read card.",
     "done_when": "each function above works in the hub and the coverage matrix has no unexplained gap.",
-    "proof": "none yet",
-    "test": "GAP"
+    "proof": "Hub has one approval queue, earnings, leads, visitors, customer search, alerts, To dos, one sign-in and one digest. docs/hub-coverage.md lists every admin and staff page of the 8 businesses with a reason (Dec 23). Left: live check in the hub against each live business, and reads for the newer pages that open in the business.",
+    "test": "scripts/hub-coverage.mjs (run with the brand repos checked out)"
   },
   {
     "id": "REQ-039",
@@ -483,12 +483,12 @@
     "id": "REQ-041",
     "title": "Platform plan: apply the CarmaCars build to every business, three new sites, shared login, supplier logins, white-label",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 5 (CarmaCars chat turns 2929 to 2944; date inferred)",
     "owner_quote": "\"Once this is all done, we're going to apply everything you've built here for my other businesses' websites and also start up 3 new websites, boat rental, property rental, and p2p everything rental (ajar.rent). I'm just telling u this to prepare u for it\" (turn 2929, exact). The later asks come from the audit file, not re-pulled word for word: rebuild zillions.ink and cleanguys.ca; update the Almash site to connect every backend for shared staff, admin and customers; supplier logins and white-labelling for Zillions and CleanGuys; white-label for CarmaCars sales staff and self-managed owners (a free tier with a paid upgrade, like brand.zillions); each build separate with its own database but sharing the Cloudflare and database-server accounts; Piggybank.cards separate and lowest priority; reuse the GitHub code of the other sites.",
     "rule": "one line per site (boat rental, property rental on boook.ca, p2p on ajar.rent, zillions.ink, cleanguys.ca) with its status. One shared staff, admin and customer login across builds, each build with its own database. Supplier logins for Zillions and CleanGuys. White-label free and paid tiers for sales staff and owners, which first needs insurance, company and payment, partner agreement and brand rules settled. Piggybank stays lowest priority. Related: REQ-001, REQ-032, REQ-038.",
     "done_when": "the one-line-per-site status exists; one shared login works across builds; supplier logins are live for Zillions and CleanGuys; a white-label free tier and a paid tier exist; each build has its own database.",
-    "proof": "none yet",
+    "proof": "One line per site in docs/owner/master-spec.md, Platform status (Dec 23). Left: a standalone boat rental site, one shared customer login, and paid white-label tiers (they wait on the owner's insurance, payment and partner agreement choices).",
     "test": "GAP"
   },
   {
@@ -1095,13 +1095,13 @@
     "id": "REQ-094",
     "title": "Every Almash brand app is the website, app-optimized and fully native",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Dec 7 08:13 UTC",
     "owner_quote": "\"Like I want it to be exactly like the website but app optimized\" and \"All animations and ui and ux and functionalities and portals and everything should be in the app builds too\"",
     "rule": "each brand app has every page, text, image and button of its website, every animation, UI and UX detail, every function and every portal including Admin and staff, built natively (no WebView, no link to the site). Logic, tokens, motion and components shared through the kit (build once); brands configure. Reuses the CarmaCars app foundation patterns. Extends REQ-073, whose small shell is the start, not the goal.",
     "done_when": "each brand's parity matrix is complete and checked in CI, and a phone walkthrough matches the site page by page.",
-    "proof": "none yet",
-    "test": "per brand parity matrix (website page or portal screen to app screen) with zero unmapped rows, plus a check that no app screen is a WebView or link shell"
+    "proof": "Dec 23: every website page of all 8 brands maps to a native screen (Ajar went from 7 to 166), and each brand's CI runs the kit parity check. Left: build and walk each app on a phone against the site, page by page.",
+    "test": "kit bin/native-parity-check.mjs in each brand's CI"
   },
   {
     "id": "REQ-095",

@@ -108,7 +108,7 @@ cmd_job() {
       # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
       [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"
       docker run --rm --env-file "$STATE/ai.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ai-test.mjs ;;
-    cleanguys:notes-check|zillions:notes-check|ajar:notes-check|boook:notes-check)
+    almash:notes-check|cleanguys:notes-check|zillions:notes-check|ajar:notes-check|boook:notes-check)
       # read only: the notes table, its post count, and the last run of every tick job (is the tick called every minute?)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node notes-check.mjs" ;;
     cleanguys:outbox-check|zillions:outbox-check|ajar:outbox-check|boook:outbox-check)

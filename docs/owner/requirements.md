@@ -175,9 +175,9 @@ How to use this file:
 - Added Done when (Dec 4 audit): the owner has answered and this item is marked kept or dropped.
 
 ### REQ-016 Instagram reels applied
-- Status: not started
-- Proof: branch/PR: owner laptop session
-- Test: to be added with the work
+- Status: in progress
+- Proof: Dec 23: rules for the 4 reels of Nov 20 are in docs/almash-port/design-rules-reels.md and each brand's CI enforces them (scripts/check-design.mjs or the kit's component rules). Later reels were handled as CarmaCars requirements and reach the brands through the port list. Left: a live visual check per brand once every brand is live.
+- Test: brand CI design check
 - Asked: Nov 20 to Nov 26
 - Owner: "Open every Instagram reel the owner sent"
 - Rule: Each reel is watched in the owner's browser (Instagram blocks the cloud), its rules written down and applied to CarmaCars and the Almash builds.
@@ -303,9 +303,9 @@ How to use this file:
 - Done when: no Almash step runs in the CarmaCars profile and no CarmaCars step in the Almash profile.
 
 ### REQ-028 BuyBack tests the phones it buys
-- Status: not started
-- Proof: none yet
-- Test: GAP
+- Status: done
+- Proof: BuyBack (checked Dec 23 on main): QR self-test src/features/device-test/SelfTest.tsx, staff checklist StaffChecklist.tsx, A to D grade with evidence per deduction and seller e-sign before payout (migrations 0056 and 0058). Its CI check job passed on main Dec 21. The site itself is not live yet (domain not in Cloudflare).
+- Test: buybackprogram.ca db/tests/39_device_tests.sql; buybackprogram.ca tests/e2e/self-test.mjs
 - Asked: Nov 20 (chat turns 5576 and 5578)
 - Owner: "Buyback should have a way to test out phones that r being purchased." | "How about buttons? You missed that. I feel like there's still a lot of things there that you've missed. And like a manual checklist for scratches and dents and damages. Be more thorough."
 - Rule: BuyBack has a seller QR self-test page, a guided staff checklist (every button, biometrics, zone-by-zone damage, ports, liquid, parts history, photo set with scale), identity and lock checks, A/B/C/D grading that sets the offer with evidence per deduction, and seller e-sign acceptance before payout.
@@ -341,9 +341,9 @@ How to use this file:
 - Done when: each Almash site has a written audit, its fixes shipped, its sitemap submitted to Search Console, and its ChatGPT profile (REQ-025) claimed.
 
 ### REQ-032 The simple sites also get an admin portal, a database and email
-- Status: not started
-- Proof: none yet
-- Test: GAP
+- Status: in progress
+- Proof: Checked Dec 20 and 23: TokenRocket, Boook, BuyBack and AdRunners each have staff and Admin portals, their own database and branded SES mail in code; Boook is live. Left: AdRunners, TokenRocket and BuyBack domains in Cloudflare, then a real SES send on each (owner).
+- Test: brand CI database suites and email checks
 - Asked: Nov 28 16:15 (chat turn 6827)
 - Owner: "Wdym by simple sites with no admin database or email. Those sites should definitely have all of that."
 - Rule: tokenrocket.ca, boook.ca, buybackprogram.ca and adrunners are not brochure sites: each gets an admin portal, its own database and branded email (SES), built by copying the CarmaCars parts and changing names, branding and words.
@@ -399,9 +399,9 @@ How to use this file:
 - Done when: the appeal is sent, the account works again, and every open Alibaba and Made-in-China message has an answered draft.
 
 ### REQ-038 The Almash hub does admin work for every business from one place
-- Status: not started
-- Proof: none yet
-- Test: GAP
+- Status: in progress
+- Proof: Hub has one approval queue, earnings, leads, visitors, customer search, alerts, To dos, one sign-in and one digest. docs/hub-coverage.md lists every admin and staff page of the 8 businesses with a reason (Dec 23). Left: live check in the hub against each live business, and reads for the newer pages that open in the business.
+- Test: scripts/hub-coverage.mjs (run with the brand repos checked out)
 - Asked: Nov 24 (chat turns 5965, 5968)
 - Owner: "Make sure Almash portal can do admin work merged across every single business and it's not annoying. Like for example but not limited to, approving all socials, viewing earnings etc" / "EVERYTHUNG even leads and visitors and everything else. Don't skip shit"
 - Rule: the hub shows one approval queue (socials, refunds, payouts, quotes, applications, reviews), earnings per business and combined, leads, live visitors, customer search, alerts and To dos from every business in one list, with one sign-in and one digest. This covers every business except PiggyBank and CarmaCars per the hub spec. A coverage matrix lists every admin function as full, read or deep-link, with a reason for each. REQ-005 covers only the CarmaCars read card.
@@ -431,8 +431,8 @@ How to use this file:
 - Done when: each store listing shows its seller (the numbered company for CarmaCars, Almash Corp for Almash builds); the privacy policy and terms name it.
 
 ### REQ-041 Platform plan: apply the CarmaCars build to every business, three new sites, shared login, supplier logins, white-label
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: One line per site in docs/owner/master-spec.md, Platform status (Dec 23). Left: a standalone boat rental site, one shared customer login, and paid white-label tiers (they wait on the owner's insurance, payment and partner agreement choices).
 - Test: GAP
 - Asked: Nov 5 (CarmaCars chat turns 2929 to 2944; date inferred)
 - Owner: "Once this is all done, we're going to apply everything you've built here for my other businesses' websites and also start up 3 new websites, boat rental, property rental, and p2p everything rental (ajar.rent). I'm just telling u this to prepare u for it" (turn 2929, exact). The later asks come from the audit file, not re-pulled word for word: rebuild zillions.ink and cleanguys.ca; update the Almash site to connect every backend for shared staff, admin and customers; supplier logins and white-labelling for Zillions and CleanGuys; white-label for CarmaCars sales staff and self-managed owners (a free tier with a paid upgrade, like brand.zillions); each build separate with its own database but sharing the Cloudflare and database-server accounts; Piggybank.cards separate and lowest priority; reuse the GitHub code of the other sites.
@@ -943,9 +943,9 @@ How to use this file:
 - Done when: all brand domains follow docs/server/brand-email.md and the test above passes for each.
 
 ### REQ-094 Every Almash brand app is the website, app-optimized and fully native
-- Status: not started
-- Proof: none yet
-- Test: per brand parity matrix (website page or portal screen to app screen) with zero unmapped rows, plus a check that no app screen is a WebView or link shell
+- Status: in progress
+- Proof: Dec 23: every website page of all 8 brands maps to a native screen (Ajar went from 7 to 166), and each brand's CI runs the kit parity check. Left: build and walk each app on a phone against the site, page by page.
+- Test: kit bin/native-parity-check.mjs in each brand's CI
 - Asked: Dec 7 08:13 UTC
 - Owner: "Like I want it to be exactly like the website but app optimized" and "All animations and ui and ux and functionalities and portals and everything should be in the app builds too"
 - Rule: each brand app has every page, text, image and button of its website, every animation, UI and UX detail, every function and every portal including Admin and staff, built natively (no WebView, no link to the site). Logic, tokens, motion and components shared through the kit (build once); brands configure. Reuses the CarmaCars app foundation patterns. Extends REQ-073, whose small shell is the start, not the goal.

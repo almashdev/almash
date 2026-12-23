@@ -271,8 +271,10 @@ cmd_health() {
     if [ "$age" -lt 26 ]; then okay "dump $s ${age}h"; else fault "dump-$s" "newest dump of $s is ${age}h old"; fi
   done
   # certificates: over 14 days left on every host Caddy serves
+  # (a business whose domain is not pointed here yet has no certificate: a note, so real faults stand out)
   local host end left
   for host in $(caddy_hosts); do
+    if ! host_is_live "$host"; then echo "note  $host waits for its domain"; continue; fi
     end=$(echo | timeout 10 openssl s_client -connect 127.0.0.1:443 -servername "$host" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2) || end=""
     if [ -z "$end" ]; then fault "cert-$host" "no certificate served for $host"; continue; fi
     left=$(( ( $(date -d "$end" +%s) - $(date +%s) ) / 86400 ))
@@ -290,6 +292,18 @@ cmd_health() {
   done
   echo "health: $oks ok, ${#faults[@]} faults"
   [ "${#faults[@]}" = 0 ]
+}
+
+# host_is_live <host>: does its business have its domain here (server/live)? A host of no known business counts as live.
+host_is_live() {
+  local s d known=""
+  for s in $(reg_slugs); do
+    d=$(reg_get "$s" domain)
+    [ "$1" = "$d" ] || [[ "$1" == *".$d" ]] || continue
+    grep -qxF "$s" "$SHARE/server/live" 2>/dev/null && return 0
+    known=1
+  done
+  [ -z "$known" ]
 }
 
 # caddy_hosts: the site addresses in caddy/sites/*.caddy (not wildcards, ports or on-demand catch-alls)

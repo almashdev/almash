@@ -74,6 +74,20 @@ CarmaCars is a separate company with its own accounts. The hub reads it through 
 
 Built and checked locally in each brand repo (see each master spec); the rebuilt apps became main on Nov 28 with the Nov 28 CarmaCars hotfixes ported as checklists. The hub has sign-in, portal, shared phone line, hiring with careers roles and texts for the businesses (docs/knowledge-base.md). No REQ is marked done yet: nothing is deployed on the Almash server, so nothing is checked live.
 
+## Platform status (REQ-041, checked Dec 23)
+
+| Ask | State |
+|---|---|
+| Boat rental site | Not started as its own site. Boook sends boat and jet ski guests to a partner link (REQ-026). |
+| Property rental on boook.ca | Built and live. |
+| P2P rental on ajar.rent | Built and live. |
+| zillions.ink rebuild | Built and live, with print shop logins (/shop). |
+| cleanguys.ca rebuild | Built and live, with subcontractor logins (/subcontractor). |
+| Almash connects every backend | Staff and Admin: one sign-in through the hub. Customers: a separate login on each site. |
+| Own database per build | Yes, one per business (infra/businesses.conf). |
+| White-label | CleanGuys partner sites (/wl) and Zillions stores are built. Free and paid tiers for sales staff and owners are not: insurance, payment and partner agreement choices come first. |
+| PiggyBank | Lowest priority, its own server and accounts. |
+
 ## 8. What is open, in order
 
 1. Server live and every build deployed through Cloudflare (REQ-004, REQ-019, REQ-023, REQ-045).
