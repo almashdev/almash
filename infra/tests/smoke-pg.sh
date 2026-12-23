@@ -117,7 +117,14 @@ su_psql -d zillions -c 'create table public.by_hand (id int)'
 grep -q 'by_hand' "$W/out" && ok "drift names the hand-made table"
 su_psql -d zillions -c 'drop table public.by_hand'
 
+step "health"
+( . "$ROOT/lib/common.sh"; . "$ROOT/lib/ops.sh"; host_is_live api.boook.ca && host_is_live hub.almash.ca && host_is_live elsewhere.test && ! host_is_live www.adrunners.ca ) ||
+  fail "certificates are asked only of businesses in server/live"
+ok "a business without its domain here is a note, not a fault"
+
 step "backups"
+# the server's image has a role postgres that Supabase's own tables grant to: the restore must know it too
+su_psql -d zillions -c 'create role postgres nologin' -c 'grant select on public.zil_orders to postgres'
 "$AL" backup run zillions 2> "$W/out" || { cat "$W/out"; fail "backup run"; }
 d=$(ls -d "$W/opt/backup/local/zillions"/*/)
 jq -e '.migration == 3 and (.tables | map(select(.table == "zil_orders"))[0].rows) == 1' "$d/manifest.json" > /dev/null && ok "dump and manifest (same snapshot)"

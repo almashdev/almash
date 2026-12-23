@@ -117,7 +117,7 @@ restore_check() {
   db_render_roles "$s" | scratch_psql postgres "${vars[@]}" > /dev/null
   printf 'create database %s owner %s_owner template template0;\n' "$db" "$code" | scratch_psql postgres > /dev/null
   if ! scratch_tool pg_restore -d "$db" < "$dump" > "$WORK_LOG" 2>&1; then
-    RC_REPORT="{\"ok\":false,\"error\":\"pg_restore did not exit clean\",\"detail\":$(tail -n 5 "$WORK_LOG" | jq -Rs .)}"
+    RC_REPORT="{\"ok\":false,\"error\":\"pg_restore did not exit clean\",\"detail\":$({ grep "ERROR" "$WORK_LOG" | sort | uniq -c | sort -rn | head -n 5; tail -n 1 "$WORK_LOG"; } | cut -c1-300 | jq -Rs .)}"
     scratch_stop; return 1
   fi
   got=$(printf '%s;\n' "$COUNT_SQL" | scratch_psql "$db" -At)

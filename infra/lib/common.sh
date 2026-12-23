@@ -146,6 +146,9 @@ scratch_start() {
     local_pg initdb --no-instructions -A trust -U "$PG_SUPERUSER" -D "$SCRATCH_DIR/data" > /dev/null
     local_pg pg_ctl -s -w -D "$SCRATCH_DIR/data" -l "$SCRATCH_DIR/log" \
       -o "-p $SCRATCH_PORT -k $SCRATCH_DIR -c listen_addresses=''" start > /dev/null
+    # the server's image (supabase/postgres) has a role postgres that Supabase's own tables grant to; a plain cluster
+    # has only its superuser, so a restore of those tables would fail (restore-test, Dec 6 to 20)
+    [ "$PG_SUPERUSER" = postgres ] || scratch_psql postgres -c 'create role postgres nologin'
   else
     docker rm -f "$SCRATCH_NAME" > /dev/null 2>&1 || true
     SCRATCH_PW=$(rand_hex 16)
