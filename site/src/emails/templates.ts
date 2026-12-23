@@ -47,6 +47,17 @@ export const TEMPLATES = {
     preheader: 'A background job on almash.ca did not finish.',
     blocks: [{ p: `The job **${v.job}** failed three times in a row.` }, { facts: [['Job', v.job], ['Last error', v.error.slice(0, 300)]] }, { button: { label: 'Open the portal', href: v.url } }]
   }),
+  enquirer_chat_reply: (v: { name: string | null; message: string; url: string }): EmailDef => ({
+    subject: 'A reply to your chat with Almash',
+    preheader: 'We answered the message you left in the chat.',
+    blocks: [
+      { p: `Hi ${first(v.name)},` },
+      { p: 'You left the chat before we could answer. Here is our reply:' },
+      { p: v.message },
+      { button: { label: 'Open the chat', href: v.url } },
+      { small: 'Reply to this email, or open almash.ca in the same browser to keep talking in the chat.' }
+    ]
+  }),
   applicant_application_received: (v: { name: string | null; role: string; roleUrl: string }): EmailDef => ({
     subject: `Your application: ${v.role}`,
     preheader: 'We have your application. Here is what happens next.',
@@ -70,6 +81,7 @@ export const CATALOGUE = defineTemplates<TemplateName>({
   staff_site_alert: { category: 'staff', subject: 'Site alert', description: 'To Admins when a watchdog raises an alert.' },
   staff_site_recovered: { category: 'staff', subject: 'Recovered', description: 'To Admins when the alert clears.' },
   staff_job_failed: { category: 'staff', subject: 'A scheduled job failed', description: 'To Admins after three failures in a row.' },
+  enquirer_chat_reply: { category: 'transactional', subject: 'A reply to your chat', description: 'To a visitor who left the chat page, when staff answer.' },
   applicant_application_received: { category: 'transactional', subject: 'Your application', description: 'To an applicant, at once.' }
 });
 

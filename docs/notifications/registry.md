@@ -16,6 +16,7 @@ Source: this repo's email catalogue plus the kit investor emails. Reference: the
 | `staff_site_alert` | staff | staff | To Admins when a watchdog raises an alert. | yes |
 | `staff_site_recovered` | staff | staff | To Admins when the alert clears. | yes |
 | `staff_job_failed` | staff | staff | To Admins after three failures in a row. | yes |
+| `enquirer_chat_reply` | enquirer | transactional | Staff answer a live chat on almash.ca after the visitor left the page and left an email (once per ten minutes) | yes |
 | `applicant_application_received` | applicant | transactional | To an applicant, at once. | yes |
 | `applicant_interview_invite` | applicant | transactional | Staff set an interview for a candidate (hub app._interview_invites) | yes (hub/db/migrations/0017_staff_meeting_calls.sql) |
 | `applicant_interview_moved` | applicant | transactional | An interview time changes | yes (hub/db/migrations/0017_staff_meeting_calls.sql) |
