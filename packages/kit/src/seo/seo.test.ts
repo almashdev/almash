@@ -5,7 +5,7 @@ import { canonicalPath, type SiteSeo } from './config.ts';
 import * as ld from './jsonld.ts';
 import { robotsTxt } from './robots.ts';
 import { chunk, locsOf, sitemapIndex, urlset } from './sitemap.ts';
-import { logoData, ogSvg, ogUrl, wrapTitle } from './og.ts';
+import { logoData, ogHandler, ogSvg, ogUrl, wrapTitle } from './og.ts';
 import { clickDepth, hubSpokeGaps, orphans, relatedLinks, tooDeep, weakAnchor } from './links.ts';
 import { auditDuplicates, auditHreflang, auditPage, auditRobots, auditSitemap, jsonLdNodes } from './quality.ts';
 import { runAudit } from './audit.ts';
@@ -194,4 +194,12 @@ test('the share image reads the brand logo from public/, and falls back to the n
     assert.equal(await logoData('logo.svg'), `data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}`);
     assert.equal(await logoData('none.png'), null);
   } finally { process.chdir(cwd); }
+});
+
+test('the share image is a PNG when the route passes ImageResponse, and the SVG when drawing fails (REQ-090)', async () => {
+  class Draw { arrayBuffer() { return Promise.resolve(new Uint8Array([137, 80]).buffer); } }
+  class Broken { arrayBuffer() { return Promise.reject(new Error('no font')); } }
+  const type = async (I?: unknown) => (await ogHandler({ brand: 'Example', ImageResponse: I as never })(new Request('https://example.test/og?title=Hi'))).headers.get('content-type');
+  assert.equal(await type(Draw), 'image/png');
+  assert.match((await type(Broken))!, /svg/); assert.match((await type())!, /svg/);
 });

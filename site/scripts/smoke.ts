@@ -251,7 +251,8 @@ try {
   check('private paths are not in the sitemap', !/\/staff|\/apply|\/api\//.test(sitemap));
   const llms = await (await get('/llms.txt')).text();
   check('llms.txt is served and lists the companies', llms.startsWith('# Almash') && llms.includes('/brands/cleanguys'));
-  check('the share image answers', (await get('/og?title=Almash')).status === 200);
+  const og = await get('/og?title=Almash');
+  check('the share image is a PNG (REQ-090)', og.status === 200 && og.headers.get('content-type') === 'image/png');
 } catch (e) {
   check('the smoke run finished', false, (e as Error).stack?.slice(0, 600));
 }

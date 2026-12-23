@@ -2,8 +2,10 @@ import { abs, type SiteSeo } from './config.ts';
 
 // Share images (Open Graph, 1200x630). Two helpers:
 //  - ogSvg(): a branded SVG for a page title, no dependencies, safe text. Good as a default/fallback and for tests.
-//  - ogHandler(): a route handler for app/og/route.ts. Uses `next/og` ImageResponse (PNG, which social networks need)
-//    when it is available and falls back to the SVG. The title comes from the query string and is length-capped.
+//  - ogHandler(): a route handler for app/og/route.ts. The route passes `ImageResponse` from `next/og` (PNG, which social
+//    networks need), so the bundler ships it; without it, or when it fails, the SVG answers. The title comes from the query
+//    string and is length-capped. The kit imported next/og by itself at run time until 0.49.0: that import never resolved
+//    in the built server, so every brand quietly served the SVG and shared links had no picture.
 // Chat apps and X/LinkedIn do not render SVG: serve the PNG route from the page's og:image, keep the SVG as fallback.
 
 export const OG_SIZE = { width: 1200, height: 630 } as const;
@@ -54,16 +56,17 @@ export async function logoData(file: string): Promise<string | null> {
   } catch { return null; }
 }
 
-/** app/og/route.ts:  export const GET = ogHandler({ brand: 'Zillions', logo: { file: 'logo.png', width: 300, height: 100 } }); */
-export function ogHandler(o: { brand: string; style?: Partial<OgStyle>; logo?: OgLogo }): (req: Request) => Promise<Response> {
+/** app/og/route.ts:  import { ImageResponse } from 'next/og';
+ *  export const GET = ogHandler({ ImageResponse, brand: 'Zillions', logo: { file: 'logo.png', width: 300, height: 100 } }); */
+export function ogHandler(o: { brand: string; ImageResponse?: new (el: never, o: never) => Response; style?: Partial<OgStyle>; logo?: OgLogo }): (req: Request) => Promise<Response> {
   return async (req) => {
     const u = new URL(req.url);
     const title = (u.searchParams.get('title') ?? o.brand).slice(0, 120), kicker = u.searchParams.get('kicker')?.slice(0, 40) ?? undefined;
     const s = { ...DEFAULT_OG_STYLE, ...o.style };
     const cache = { 'cache-control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400' };
     try {
+      if (!o.ImageResponse) throw new Error('no ImageResponse');
       const logo = o.logo ? await logoData(o.logo.file) : null;
-      const mod = (await import(/* webpackIgnore: true */ 'next/og' as string)) as { ImageResponse: new (el: unknown, o: unknown) => Response };
       const el = { type: 'div', props: { style: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, background: s.background, color: s.foreground, fontFamily: 'sans-serif' }, children: [
         { type: 'div', props: { style: { display: 'flex', flexDirection: 'column' }, children: [
           { type: 'div', props: { style: { width: 96, height: 8, background: s.accent, marginBottom: 32 } } },
@@ -72,9 +75,9 @@ export function ogHandler(o: { brand: string; style?: Partial<OgStyle>; logo?: O
         { type: 'div', props: { style: { display: 'flex', alignItems: 'center', fontSize: 34, gap: 20 }, children: [
           ...(logo ? [{ type: 'img', props: { src: logo, width: o.logo!.width, height: o.logo!.height } }] : []),
           ...(!logo || o.logo!.name ? [{ type: 'div', props: { style: { opacity: 0.8 }, children: o.brand } }] : [])] } }] } };
-      const r = new mod.ImageResponse(el, OG_SIZE);
-      for (const [k, v] of Object.entries(cache)) r.headers.set(k, v);
-      return r;
+      // drawn here, so a drawing error answers with the SVG and not a broken picture
+      const png = await new o.ImageResponse(el as never, OG_SIZE as never).arrayBuffer();
+      return new Response(png, { headers: { 'content-type': 'image/png', ...cache } });
     } catch {
       return new Response(ogSvg({ title, kicker, brand: o.brand, style: o.style }), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', ...cache } });
     }
