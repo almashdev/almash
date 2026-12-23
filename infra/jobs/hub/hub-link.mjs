@@ -37,11 +37,17 @@ export async function link(sql, plan, mode, encKey, give = () => undefined) {
       give(`${b.slug} ${side} ${id} ${secret}`);
       report[direction] = 'connected now';
     }
-    const streams = await sql`select stream, last_ok_at, fail_count, substring(last_error from '[0-9]{3}|unknown_key|bad_signature|unreachable|timeout') as code from hub.sync_state where business = ${b.slug} order by stream`;
-    report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}) ${s.code ?? ''}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
+    const streams = await sql`select stream, last_ok_at, fail_count, last_error from hub.sync_state where business = ${b.slug} order by stream`;
+    report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}), last ok ${s.last_ok_at?.toISOString?.() ?? 'never'}: ${reason(s.last_error)}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
     console.log(JSON.stringify(report));
   }
 }
+
+/** Which kind of failure, from a fixed list: the text of an error can hold a person's words, and this log is public. */
+const KINDS = ['unknown_key', 'bad_signature', 'unreachable', 'timeout', 'no_key', 'forbidden', 'not_found', 'rate_limited', 'not_supported',
+  'invalid input syntax for type integer', 'invalid input syntax for type bigint', 'invalid input syntax for type timestamp', 'invalid input syntax',
+  'violates not-null constraint', 'violates check constraint', 'violates foreign key constraint', 'permission denied', 'does not exist', 'must be a JSON'];
+export const reason = (e) => { const t = String(e ?? ''); return [/^apply:/.test(t) ? 'the hub could not save it' : '', /^http_\d{3}/.exec(t)?.[0], KINDS.find((k) => t.includes(k))].filter(Boolean).join(': ') || 'another reason'; };
 
 if (process.argv[1]?.endsWith('hub-link.mjs')) {
   const [mode, planFile, answer] = process.argv.slice(2);

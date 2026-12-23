@@ -79,6 +79,13 @@ select test.ok('the plan skips it for 2 minutes',
 update hub.sync_state set last_try_at = now() - interval '3 minutes' where business = 'bravo' and stream = 'changes';
 select test.ok('then tries again', exists (select 1 from jsonb_array_elements(app.sync_plan()) x where x ->> 'business' = 'bravo' and x -> 'streams' ? 'changes'));
 select app.sync_changes('bravo', '{}'::jsonb, 'c1');
+-- 0031: the contract's words (high, normal, low) are read, and an unknown one never stops the feed
+select app.sync_changes('bravo', jsonb_build_object('todos', (select jsonb_agg(jsonb_build_object('id', 'w-' || w, 'title', 'Reply', 'priority', w, 'status', 'open', 'url', null)) from unnest(array['high', 'normal', 'low', 'soon']) w),
+  'alerts', (select jsonb_agg(jsonb_build_object('id', 'w-' || w, 'severity', w, 'title', 'Note')) from unnest(array['high', 'normal', 'low']) w), 'counts', '{"open_todos": 1.5}'::jsonb), 'c2');
+select test.eq('a priority sent as a word is read', (select string_agg(ext_id || priority, ' ' order by ext_id) from hub.todo where business = 'bravo' and ext_id like 'w-%'), 'w-high1 w-low3 w-normal2 w-soon2');
+select test.eq('and an alert''s severity', (select string_agg(ext_id || ':' || severity, ' ' order by ext_id) from hub.alert where business = 'bravo' and ext_id like 'w-%'), 'w-high:urgent w-low:info w-normal:warn');
+delete from hub.todo where business = 'bravo' and ext_id like 'w-%';
+delete from hub.alert where business = 'bravo' and ext_id like 'w-%';
 select test.ok('the first success clears the alert', exists (select 1 from hub.alert where business = 'bravo' and ext_id = 'hub:sync:changes' and cleared_at is not null));
 select test.eq('and the chip', (select x ->> 'not_updating' from jsonb_array_elements(app.portal_today(test.id('staff:fin_fay'))) x where x ->> 'slug' = 'bravo'), 'false');
 select test.eq('a fresh business plans every stream it has not read yet (its roles were read when it was added)',
