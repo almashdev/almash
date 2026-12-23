@@ -11,15 +11,15 @@ PiggyBank and CarmaCars are out of scope (hub spec section 0).
 
 | Business | Full | Read | Deep-link | Pages |
 |---|---|---|---|---|
-| Almash site | 4 | 4 | 4 | 12 |
-| Zillions | 9 | 27 | 10 | 46 |
-| CleanGuys | 9 | 20 | 14 | 43 |
-| AdRunners | 7 | 14 | 7 | 28 |
-| TokenRocket | 13 | 13 | 9 | 35 |
-| EJAR | 11 | 21 | 26 | 58 |
-| Boook | 14 | 33 | 10 | 57 |
-| BuyBack Program | 17 | 21 | 8 | 46 |
-| **All** | **84** | **153** | **88** | **325** |
+| Almash site | 4 | 4 | 8 | 16 |
+| Zillions | 9 | 27 | 25 | 61 |
+| CleanGuys | 9 | 20 | 34 | 63 |
+| AdRunners | 7 | 14 | 22 | 43 |
+| TokenRocket | 13 | 13 | 31 | 57 |
+| EJAR | 11 | 21 | 45 | 77 |
+| Boook | 14 | 33 | 24 | 71 |
+| BuyBack Program | 17 | 21 | 20 | 58 |
+| **All** | **84** | **153** | **209** | **446** |
 
 Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and alerts in one list); Earnings; Leads; Visitors; Customers directory; Phone; Hiring and onboarding; Staff and memberships; Audit; Business admin console; one digest email and one phone alert per person; nav counts refreshed every 30 seconds.
 
@@ -39,6 +39,10 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | Almash site | `/staff/outbox` | Messages | read | Phone (the shared line, full) and Business admin, Messages and calls (read) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | Almash site | `/staff/settings` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
 | Almash site | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| Almash site | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Almash site | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| Almash site | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| Almash site | `/staff/seo` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | Zillions | `/admin/academy` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | Zillions | `/admin/audit` | Audit | read | Business admin, Audit (the business log); the hub's own audit is full | the business audit log is read only by design |
 | Zillions | `/admin/deck` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
@@ -85,6 +89,21 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | Zillions | `/staff/stores` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
 | Zillions | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
 | Zillions | `/staff/work-chats` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub; no read for it in the business door yet |
+| Zillions | `/admin/company-documents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/admin/payouts` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| Zillions | `/admin/reply-channels` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| Zillions | `/admin/self-healing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/staff/alerts` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/staff/break-glass` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| Zillions | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| Zillions | `/staff/invoices` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| Zillions | `/staff/no-access` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/staff/reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Zillions | `/staff/reviews` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | CleanGuys | `/admin` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | CleanGuys | `/admin/academy` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | CleanGuys | `/admin/audit` | Audit | read | Business admin, Audit (the business log); the hub's own audit is full | the business audit log is read only by design |
@@ -128,6 +147,26 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | CleanGuys | `/staff/todos` | To dos, alerts, activity | full | Inbox, To dos and alerts; Activity |  |
 | CleanGuys | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
 | CleanGuys | `/staff/work-chats` | Messages | read | Phone (the shared line, full) and Business admin, Messages and calls (read) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| CleanGuys | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/admin/payouts` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| CleanGuys | `/admin/reply-channels` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| CleanGuys | `/admin/self-healing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| CleanGuys | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| CleanGuys | `/staff/check-ins` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/company-documents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/incidents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/kpis` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/live` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/messages` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| CleanGuys | `/staff/no-access` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/reviews` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/search` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/seo` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/social` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| CleanGuys | `/staff/unanswered` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | AdRunners | `/staff` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | AdRunners | `/staff/academy` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | AdRunners | `/staff/academy-setup` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
@@ -156,6 +195,21 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | AdRunners | `/staff/terms` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
 | AdRunners | `/staff/todos` | To dos, alerts, activity | full | Inbox, To dos and alerts; Activity |  |
 | AdRunners | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| AdRunners | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| AdRunners | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| AdRunners | `/staff/distributors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/distributors/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/incidents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/reconciliation` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| AdRunners | `/staff/referral-partners` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| AdRunners | `/staff/referral-partners/[id]` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| AdRunners | `/staff/reply-channels` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| AdRunners | `/staff/reviews` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/self-healing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| AdRunners | `/staff/unanswered` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | TokenRocket | `/admin` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | TokenRocket | `/admin/academy` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | TokenRocket | `/admin/alerts` | To dos, alerts, activity | full | Inbox, To dos and alerts; Activity |  |
@@ -191,6 +245,28 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | TokenRocket | `/staff/proposals/[id]` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | creating and changing a booking, order, job or quote runs the business's own pricing and messages (D7); no read for it in the business door yet |
 | TokenRocket | `/staff/social` | Approvals | full | Inbox, Approvals: one queue, approve or decline with a reason, bulk, keys, swipe |  |
 | TokenRocket | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| TokenRocket | `/admin/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| TokenRocket | `/admin/bug-reports/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| TokenRocket | `/admin/company-documents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/admin/company-documents/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/admin/kpis` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/admin/reply-channels` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| TokenRocket | `/admin/self-healing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| TokenRocket | `/staff/bug-reports/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| TokenRocket | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| TokenRocket | `/staff/data-checks` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/staff/live` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/staff/messages` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| TokenRocket | `/staff/money` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| TokenRocket | `/staff/referrals` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| TokenRocket | `/staff/reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/staff/reviews` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/staff/tasks` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| TokenRocket | `/staff/unanswered` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | EJAR | `/admin` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | EJAR | `/admin/academy` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | EJAR | `/admin/access` | People | full | Staff, memberships and onboarding live in the hub (one sign-in, roles per business) |  |
@@ -249,6 +325,25 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | EJAR | `/staff/stores` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
 | EJAR | `/staff/visitors` | Visitors | deep-link | Opens the business page with SSO | no visitor read in the business door yet |
 | EJAR | `/staff/wallet` | Money | read | Business admin, Money (read); Earnings for the totals; Inbox lists each money approval | moves money, changes a price, messages a customer or changes consent: decided in the business (hub spec D7); one click opens it with SSO |
+| EJAR | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/admin/payouts` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| EJAR | `/admin/reply-channels` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| EJAR | `/admin/self-healing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| EJAR | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| EJAR | `/staff/checkins` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/checkins/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/data-checks` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/deposits` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| EJAR | `/staff/inbox` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| EJAR | `/staff/listings/renders` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/live` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/onboarding` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/sourcing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/tasks` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| EJAR | `/staff/unanswered` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | Boook | `/admin` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | Boook | `/admin/academy` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | Boook | `/admin/deck` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
@@ -306,6 +401,20 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | Boook | `/staff/unanswered` | Messages | read | Phone (the shared line, full) and Business admin, Messages and calls (read) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | Boook | `/staff/verify` | Approvals | full | Inbox, Approvals: one queue, approve or decline with a reason, bulk, keys, swipe |  |
 | Boook | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| Boook | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/admin/payouts` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| Boook | `/admin/reply-channels` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| Boook | `/admin/self-healing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| Boook | `/staff/checkins` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/staff/checkins/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/staff/data-checks` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/staff/deposits` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| Boook | `/staff/owners/onboarding` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| Boook | `/staff/referrals` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| Boook | `/staff/tasks` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | BuyBack Program | `/admin` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | BuyBack Program | `/admin/academy` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | BuyBack Program | `/admin/api` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
@@ -352,3 +461,15 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | BuyBack Program | `/staff/shop` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | BuyBack Program | `/staff/todos` | To dos, alerts, activity | full | Inbox, To dos and alerts; Activity |  |
 | BuyBack Program | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| BuyBack Program | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| BuyBack Program | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| BuyBack Program | `/admin/market-prices` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| BuyBack Program | `/admin/reply-channels` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
+| BuyBack Program | `/admin/self-healing` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| BuyBack Program | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| BuyBack Program | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| BuyBack Program | `/staff/bug-reports/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
+| BuyBack Program | `/staff/data-checks` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| BuyBack Program | `/staff/market-prices` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
+| BuyBack Program | `/staff/sales/[id]/test/[device]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
+| BuyBack Program | `/staff/unanswered` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
