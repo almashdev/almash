@@ -24,3 +24,5 @@ select pg_temp.patch_fn('app.sync_changes(text,jsonb,text)'::regprocedure,
   $o$least(3, greatest(1, coalesce((r ->> 'priority')::int, 2)))$o$, $n$app._feed_priority(r ->> 'priority')$n$);
 select pg_temp.patch_fn('app.sync_changes(text,jsonb,text)'::regprocedure,
   $o$case when r ->> 'severity' in ('info','warn','urgent') then r ->> 'severity' else 'info' end$o$, $n$app._feed_severity(r ->> 'severity')$n$);
+-- a count sent with decimals is rounded, never a reason to stop
+select pg_temp.patch_fn('app.sync_changes(text,jsonb,text)'::regprocedure, $o$(v #>> '{}')::bigint$o$, $n$round((v #>> '{}')::numeric)::bigint$n$);

@@ -43,8 +43,11 @@ export async function link(sql, plan, mode, encKey, give = () => undefined) {
   }
 }
 
-/** The error in words only: anything quoted, an address or a long number could be a person's, and the log is public. */
-export const reason = (e) => String(e ?? '').replace(/"[^"]*"|'[^']*'/g, (q) => (/^.([a-z]+_[a-z_]+|bigint|integer|uuid|boolean|date).$/.test(q) ? q : '[value]')).replace(/\S+@\S+/g, '[value]').replace(/\d[\d ().-]{3,}/g, '[number]').slice(0, 160);
+/** Which kind of failure, from a fixed list: the text of an error can hold a person's words, and this log is public. */
+const KINDS = ['unknown_key', 'bad_signature', 'unreachable', 'timeout', 'no_key', 'forbidden', 'not_found', 'rate_limited', 'not_supported',
+  'invalid input syntax for type integer', 'invalid input syntax for type bigint', 'invalid input syntax for type timestamp', 'invalid input syntax',
+  'violates not-null constraint', 'violates check constraint', 'violates foreign key constraint', 'permission denied', 'does not exist', 'must be a JSON'];
+export const reason = (e) => { const t = String(e ?? ''); return [/^apply:/.test(t) ? 'the hub could not save it' : '', /^http_\d{3}/.exec(t)?.[0], KINDS.find((k) => t.includes(k))].filter(Boolean).join(': ') || 'another reason'; };
 
 if (process.argv[1]?.endsWith('hub-link.mjs')) {
   const [mode, planFile, answer] = process.argv.slice(2);
