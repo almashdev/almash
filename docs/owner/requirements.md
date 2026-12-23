@@ -111,8 +111,8 @@ How to use this file:
 
 ### REQ-010 Security audit of every build
 - Status: in progress
-- Proof: branch/PR: BuyBack done (13 findings fixed); others pending
-- Test: to be added with the work
+- Proof: Checked Dec 23 2026: every one of the eight repos has docs/security/audit-2026-11.md with every item answered. Open, owner: rotate the old Shopify Admin token (it sits in Zillions branch history), then its ignore line goes. Earlier: branch/PR: BuyBack done (13 findings fixed); others pending
+- Test: each brand's security database and lint tests
 - Asked: Nov 20 13:10
 - Owner: "A Fable security audit of EVERY build" against the 20-item pen-test checklist
 - Rule: Every build is audited against security-checklist-reel.md by a top-model helper before go-live (never Fable). The Zillions Shopify Admin token in branch history is rotated before go-live.
@@ -368,8 +368,8 @@ How to use this file:
 - Done when: tokenrocket.ca is active on the Almash Cloudflare account and a DNS lookup shows the Cloudflare nameservers.
 
 ### REQ-035 Review every notification and add the missing ones (Almash half of CarmaCars REQ-279)
-- Status: in progress
-- Proof: Dec 20 notification matrix DB test per brand and missing emails added (data-check reminders per brand, BuyBack staff_outside_review, TokenRocket 6 registry rows, Boook payment_reminder); PRs as REQ-029. Ajar chat message email still open (kit chat design).
+- Status: done
+- Proof: Checked Dec 23 2026: every catalogued event has a recipient and a channel; the last gap, a chat answer to a visitor who left the page, goes by email (kit 0.49.1, brand PRs ajar 109, zillions 117, cleanguys 95, boook.ca 107, adrunners 92, tokenrocket.ca 90, buybackprogram.ca 79, piggybank 71, live on the four live brands Dec 23). Earlier: Dec 20 notification matrix DB test per brand and missing emails added (data-check reminders per brand, BuyBack staff_outside_review, TokenRocket 6 registry rows, Boook payment_reminder); PRs as REQ-029. Ajar chat message email still open (kit chat design).
 - Test: db/tests notification_matrix file in each brand (Boook 56, AdRunners 73, Zillions 86, BuyBack 51, TokenRocket 50, PiggyBank 46)
 - Asked: Nov 27 (chat turn 6450)
 - Owner: "I think you need a thorough review of every single notification sent out as many are missing"
@@ -521,8 +521,8 @@ How to use this file:
 - Done when: each portal shows every document and the feed.
 
 ### REQ-049 Self-healing sites
-- Status: in progress
-- Proof: Dec 20 each brand applies the queue.outbox playbook to a test SES 503 failure by itself (Ajar 90, AdRunners 80, Boook 97, BuyBack 66, CleanGuys 84, PiggyBank 60, TokenRocket 80, Zillions 102). Gap: tick errors reach heal by type only (kit platform/tick.ts), so message playbooks for tick errors cannot match yet.
+- Status: done
+- Proof: Checked Dec 23 2026: tick jobs now report their error in masked words (kit platform/error-text), so message playbooks match; each brand applies the queue.outbox fix to a test failure (brand PRs ajar 109, zillions 117, cleanguys 95, boook.ca 107, adrunners 92, tokenrocket.ca 90, buybackprogram.ca 79, piggybank 71, live on the four live brands Dec 23). Earlier: Dec 20 each brand applies the queue.outbox playbook to a test SES 503 failure by itself (Ajar 90, AdRunners 80, Boook 97, BuyBack 66, CleanGuys 84, PiggyBank 60, TokenRocket 80, Zillions 102). Gap: tick errors reach heal by type only (kit platform/tick.ts), so message playbooks for tick errors cannot match yet.
 - Test: db/tests/99_self_heal_known_fix.sql in each brand
 - Asked: Nov 25
 - Owner: (recorded wording) wants his sites to self-heal on their own (a built-in database of fixes the site matches and applies automatically), not Claude fixing problems on a schedule
@@ -543,9 +543,9 @@ How to use this file:
 - Added Done when (Dec 4 audit): the setup is chosen with the owner and a test escalation is handled.
 
 ### REQ-051 One Claude Code project for all businesses; master spec and requirements in every repo
-- Status: in progress
-- Proof: docs/owner/master-spec.md in this repo and every brand repo (branch docs-master-spec, Dec 4)
-- Test: GAP
+- Status: done
+- Proof: Checked Dec 23 2026: docs/owner/master-spec.md and requirements.md are on the main branch of all eight, brought up to date Dec 23. Earlier: docs/owner/master-spec.md in this repo and every brand repo (branch docs-master-spec, Dec 4)
+- Test: GAP (documents)
 - Asked: Dec 2
 - Owner: "A master spec for each business: what it is, offerings, pricing and fees, roles and portals, workflows, integrations and accounts, the rules the owner has given (with his words and dates), what's done, what's open, and known bugs." / "Every instruction from this chat written into each repo's docs/owner/requirements.md ... committed and pushed." / "Nothing lives only in chat."
 - Rule: one Claude Code project holds every business, each with its own repo. Each repo has docs/owner/master-spec.md and docs/owner/requirements.md, kept current; every new instruction is written there in the same turn.
@@ -636,9 +636,9 @@ How to use this file:
 - Done when: each is active on Cloudflare, or listed for the owner to register.
 
 ### REQ-060 Every deployment is tested
-- Status: in progress
-- Proof: every brand ci.yml has `deploy: needs: check` (TokenRocket and AdRunners `needs: [check, native]`); deploy-brand.yml verifies /api/health from the server and from outside and rolls back on failure.
-- Test: GAP (no check yet fails a workflow whose deploy job skips `needs: check`)
+- Status: done
+- Proof: Checked Dec 23 2026: deploy-brand.yml reads the brand's own workflow first and refuses a deploy job that does not need the full checks or can run after a failed one (almash PR 326); the Dec 23 deploys show the check and the live check passing. Earlier: every brand ci.yml has `deploy: needs: check` (TokenRocket and AdRunners `needs: [check, native]`); deploy-brand.yml verifies /api/health from the server and from outside and rolls back on failure.
+- Test: infra/tests/deploy-needs-check.test.sh
 - Asked: Dec 4 16:28
 - Owner: "Make sure that every deployment is being tested."
 - Rule: nothing deploys to an Almash business without the full check job passing (text, lint, types, unit, database suite, build, smoke, contract, SEO, e2e, audit), then a live smoke test after the deploy that rolls back on failure. [skip ci] on work commits is fine; the release run is never skipped.
@@ -654,8 +654,8 @@ How to use this file:
 - Done when: a port record per brand lists every train 2 change as ported or not applicable, and every brand answers /api/health from the server with its schema marker.
 
 ### REQ-062 All email goes through Amazon SES, no Resend
-- Status: in progress
-- Proof: kit 0.3.0 (almash PR 27) removes the Resend sender and fallback; the server-health alert uses SES (PR 25, 26).
+- Status: done
+- Proof: Checked Dec 23 2026: no code reads RESEND_API_KEY and every CLAUDE.md and GO_LIVE says Amazon SES only (brand PRs ajar 109, zillions 117, cleanguys 95, boook.ca 107, adrunners 92, tokenrocket.ca 90, buybackprogram.ca 79, piggybank 71, live on the four live brands Dec 23). Earlier: kit 0.3.0 (almash PR 27) removes the Resend sender and fallback; the server-health alert uses SES (PR 25, 26).
 - Test: kit outbox.test.ts and ses.test.ts, SQL suite 03_email_routing
 - Asked: Dec 5 03:11
 - Owner: "Why are we using resend? Shouldn't everything be through Amazon SES?"
@@ -842,8 +842,8 @@ How to use this file:
 - Done when: each supply-side family exists on its own URL tree, a test fails if a customer-side page links to or names the supply side (CleanGuys, BuyBack, Zillions), and Boook and Ajar show both sides.
 
 ### REQ-083 The public menu: balanced across CarmaCars and every Almash brand
-- Status: in progress
-- Proof: none yet
+- Status: done
+- Proof: Checked Dec 23 2026: all eight menus use the kit menu and pass validateMenu; Ajar and Zillions gained Places and Contact, TokenRocket gained Contact (brand PRs ajar 109, zillions 117, cleanguys 95, boook.ca 107, adrunners 92, tokenrocket.ca 90, buybackprogram.ca 79, piggybank 71, live on the four live brands Dec 23).
 - Test: kit src/site-menu/rules.test.ts, each brand's menu test
 - Asked: Dec 6 06:54
 - Owner: "There are a lot of menu items on Karma Cars' menu, but very few on the rest of the builds. You either have too many menu items on the Karma Cars menu or not enough on the rest of the builds. Figure out which it is and resolve it."
@@ -907,9 +907,9 @@ How to use this file:
 - Done when: every brand's pages, public and portal, fit the window at 375 and 1440, and the check runs in each brand's CI over a page list.
 
 ### REQ-090 The real CleanGuys logo everywhere
-- Status: in progress
-- Proof: CleanGuys public/icon.svg, apple-icon.png, logo-on-light.png and apps/cleanguys-native/assets/icon.png show the house and heart logo (looked at Dec 7); no automated check yet
-- Test: CleanGuys check that the favicon, app icon and header logo are the brand logo file
+- Status: done
+- Proof: Checked Dec 23 2026: CleanGuys shows its logo in the tab, header, phone app icon and shared links. The same check on the others found the site builder's icon on Boook, AdRunners and TokenRocket, another brand's icon in the TokenRocket app, a plain Z in the Zillions app and shared links with no picture on seven sites: all fixed (brand PRs ajar 109, zillions 117, cleanguys 95, boook.ca 107, adrunners 92, tokenrocket.ca 90, buybackprogram.ca 79, piggybank 71, live on the four live brands Dec 23). Earlier: CleanGuys public/icon.svg, apple-icon.png, logo-on-light.png and apps/cleanguys-native/assets/icon.png show the house and heart logo (looked at Dec 7); no automated check yet
+- Test: packages/kit/src/lint/component-rules.test.ts (placeholder-icon), packages/kit/src/seo/seo.test.ts, each brand's smoke check that /og is a PNG
 - Asked: Dec 7 03:43 UTC
 - Owner: "the icon for cleanguys isnt even the actual logo"
 - Rule: the favicon, the app icon, the store icon, the share image and the header use CleanGuys' actual logo, not a placeholder. Other brands are checked the same way.
@@ -952,9 +952,9 @@ How to use this file:
 - Done when: each brand's parity matrix is complete and checked in CI, and a phone walkthrough matches the site page by page.
 
 ### REQ-095 One notification pill replaces every toast on every brand (CarmaCars REQ-842)
-- Status: in progress
-- Proof: packages/kit/src/ui/pill.ts and pill.css (one Dynamic Island style pill: spring morph with CSS linear(), success, error with Retry, loading to done, progress, link; swipe up to dismiss, tap to pin, hover pauses; reduced motion fades only); ui/toast.ts and native/AppShell.tsx (app alerts) show in it
-- Test: packages/kit/src/ui/pill.test.ts (layout and motion: checked by screenshots at 375 and 1440)
+- Status: done
+- Proof: Checked Dec 23 2026: confirmations show in the pill in all eight; codes and links stay on the page; the old toast code is gone (brand PRs ajar 109, zillions 117, cleanguys 95, boook.ca 107, adrunners 92, tokenrocket.ca 90, buybackprogram.ca 79, piggybank 71, live on the four live brands Dec 23). Earlier: packages/kit/src/ui/pill.ts and pill.css (one Dynamic Island style pill: spring morph with CSS linear(), success, error with Retry, loading to done, progress, link; swipe up to dismiss, tap to pin, hover pauses; reduced motion fades only); ui/toast.ts and native/AppShell.tsx (app alerts) show in it
+- Test: packages/kit/src/ui/pill.test.ts, fits-pill.test.ts, the Ajar and Zillions browser tests
 - Asked: Dec 7 02:55 Toronto, an Instagram reel link from the owner (https://www.instagram.com/reel/DfuE3puo50n/, the "dynaura" Dynamic Island style toast demo); coordinator: build our own, no dependency, for the site, portals, kit and apps
 - Owner: (link only, no words)
 - Rule: one pill at the top of the screen, never a stack; a new message morphs it. Build once in the kit, brands only import `@almash/kit/ui/pill.css`.
