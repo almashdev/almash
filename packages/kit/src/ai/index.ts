@@ -1,4 +1,4 @@
-// REQ-087 (Abbas, Dec 7: "figure out what the best option is ... if we have a paid plan then we should disassemble the local
+// REQ-087 (owner, Dec 7: "figure out what the best option is ... if we have a paid plan then we should disassemble the local
 // model"): the one place a brand reaches a language model. A paid API first (Cloudflare Workers AI by default, or any
 // provider that speaks the OpenAI Chat Completions shape, such as Kimi), the server's own Ollama second, only while LLM_URL
 // is still set. Provider and model are settings, never code, so changing provider is a settings change (no lock-in).

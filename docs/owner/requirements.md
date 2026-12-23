@@ -250,9 +250,9 @@ How to use this file:
 - Done when: each setup has a prepared page and a numbered click list, and the laptop list shows only the final clicks.
 
 ### REQ-023 Get the Almash server work done without being asked again
-- Status: in progress
-- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
-- Test: GAP
+- Status: done
+- Proof: Dec 23 2026: the server runs nine databases, Caddy and the live sites; `almash health` answers 85 ok, 0 faults (run 51459867889); docs/server/RUNBOOK.md and infra/businesses.conf say what is installed. AdRunners, TokenRocket and BuyBack wait only for their domains.
+- Test: server-health workflow
 - Asked: Nov 29 04:11
 - Owner: "do the fucking server shit im fed up of bringing it up" "also idk whats currently on the almash ovh server, u set it up urself"
 - Rule: the Almash OVH server work (REQ-004, REQ-019) is driven by Claude to the owner's final clicks without reminders, and a current note says what runs on the server.
@@ -303,9 +303,9 @@ How to use this file:
 - Done when: no Almash step runs in the CarmaCars profile and no CarmaCars step in the Almash profile.
 
 ### REQ-028 BuyBack tests the phones it buys
-- Status: done
-- Proof: BuyBack (checked Dec 23 on main): QR self-test src/features/device-test/SelfTest.tsx, staff checklist StaffChecklist.tsx, A to D grade with evidence per deduction and seller e-sign before payout (migrations 0056 and 0058). Its CI check job passed on main Dec 21. The site itself is not live yet (domain not in Cloudflare).
-- Test: buybackprogram.ca db/tests/39_device_tests.sql; buybackprogram.ca tests/e2e/self-test.mjs
+- Status: in progress
+- Proof: Checked Dec 23 2026: BuyBack has the QR self-test (src/features/device-test/SelfTest.tsx), the staff checklist with a grade and evidence per deduction, and a payout exists only after the seller signs the offer (db/tests/20_sales.sql:30, 76 to 82). Open: a real test phone goes through it once the site has its domain. Earlier: BuyBack (checked Dec 23 on main): QR self-test src/features/device-test/SelfTest.tsx, staff checklist StaffChecklist.tsx, A to D grade with evidence per deduction and seller e-sign before payout (migrations 0056 and 0058). Its CI check job passed on main Dec 21. The site itself is not live yet (domain not in Cloudflare).
+- Test: db/tests/39_device_tests.sql, db/tests/20_sales.sql, tests/e2e/self-test.mjs in buybackprogram.ca
 - Asked: Nov 20 (chat turns 5576 and 5578)
 - Owner: "Buyback should have a way to test out phones that r being purchased." | "How about buttons? You missed that. I feel like there's still a lot of things there that you've missed. And like a manual checklist for scratches and dents and damages. Be more thorough."
 - Rule: BuyBack has a seller QR self-test page, a guided staff checklist (every button, biometrics, zone-by-zone damage, ports, liquid, parts history, photo set with scale), identity and lock checks, A/B/C/D grading that sets the offer with evidence per deduction, and seller e-sign acceptance before payout.
@@ -342,8 +342,8 @@ How to use this file:
 
 ### REQ-032 The simple sites also get an admin portal, a database and email
 - Status: in progress
-- Proof: Checked Dec 20 and 23: TokenRocket, Boook, BuyBack and AdRunners each have staff and Admin portals, their own database and branded SES mail in code; Boook is live. Left: AdRunners, TokenRocket and BuyBack domains in Cloudflare, then a real SES send on each (owner).
-- Test: brand CI database suites and email checks
+- Proof: Checked Dec 23 2026: TokenRocket, Boook, BuyBack and AdRunners each have an admin portal, their own database and SES mail in their own brand. Boook is live; the other three wait for their domains (owner step). Earlier: Checked Dec 20 and 23: TokenRocket, Boook, BuyBack and AdRunners each have staff and Admin portals, their own database and branded SES mail in code; Boook is live. Left: AdRunners, TokenRocket and BuyBack domains in Cloudflare, then a real SES send on each (owner).
+- Test: each brand's own suite
 - Asked: Nov 28 16:15 (chat turn 6827)
 - Owner: "Wdym by simple sites with no admin database or email. Those sites should definitely have all of that."
 - Rule: tokenrocket.ca, boook.ca, buybackprogram.ca and adrunners are not brochure sites: each gets an admin portal, its own database and branded email (SES), built by copying the CarmaCars parts and changing names, branding and words.
@@ -400,8 +400,8 @@ How to use this file:
 
 ### REQ-038 The Almash hub does admin work for every business from one place
 - Status: in progress
-- Proof: Hub has one approval queue, earnings, leads, visitors, customer search, alerts, To dos, one sign-in and one digest. docs/hub-coverage.md lists every admin and staff page of the 8 businesses with a reason (Dec 23). Left: live check in the hub against each live business, and reads for the newer pages that open in the business.
-- Test: scripts/hub-coverage.mjs (run with the brand repos checked out)
+- Proof: Checked Dec 23 2026: docs/hub-coverage.md lists every admin page of every business (325) as full, read or one-click, each with its reason; the hub has Inbox, Earnings, Leads, Visitors, Customers, Phone, Hiring, Growth and Audit across businesses, live on hub.almash.ca. Open: the signing keys between the hub and each business (server job hub-link), then a read of live data from each. Earlier: Hub has one approval queue, earnings, leads, visitors, customer search, alerts, To dos, one sign-in and one digest. docs/hub-coverage.md lists every admin and staff page of the 8 businesses with a reason (Dec 23). Left: live check in the hub against each live business, and reads for the newer pages that open in the business.
+- Test: hub/db/tests, hub/src/lib/server/hub-link.pg.test.ts
 - Asked: Nov 24 (chat turns 5965, 5968)
 - Owner: "Make sure Almash portal can do admin work merged across every single business and it's not annoying. Like for example but not limited to, approving all socials, viewing earnings etc" / "EVERYTHUNG even leads and visitors and everything else. Don't skip shit"
 - Rule: the hub shows one approval queue (socials, refunds, payouts, quotes, applications, reviews), earnings per business and combined, leads, live visitors, customer search, alerts and To dos from every business in one list, with one sign-in and one digest. This covers every business except PiggyBank and CarmaCars per the hub spec. A coverage matrix lists every admin function as full, read or deep-link, with a reason for each. REQ-005 covers only the CarmaCars read card.
@@ -618,9 +618,9 @@ How to use this file:
 - Done when: each Almash build that takes cards is set up with the Almash Airwallex account and no CarmaCars keys.
 
 ### REQ-058 almash.ca serves the site; domain redirects
-- Status: not started
-- Proof: not started
-- Test: to be added with the work
+- Status: in progress
+- Proof: Checked Dec 23 2026: almash.ca serves the site and the Almash Auto domain shows the renamed page with a button to carmacars.ca. Open: the other named domains were not checked.
+- Test: GAP (domains)
 - Asked: Nov 13 and Nov 14 (recorded Dec 4 from the chat audit)
 - Owner: "Almashauto needs to just be a page that says Almash auto became carmacars and a button that leads to carmacars ... Ontarioboard and [the owner's personal domain] should go to Almash.ca" / "Why is almash.ca showing a random menu of shit, isn’t it my domain??" / "Automash Auto doesn’t exist anymore. It became Karma Cars."
 - Rule: almash.ca and www serve the Almash site (no parking page). The Almash Auto domain shows "Almash Auto became CarmaCars" with a button to carmacars.ca. The other named domains redirect to almash.ca. Almash Auto is not an active brand. The owner's name never appears publicly.
@@ -747,9 +747,9 @@ How to use this file:
 - Done when: the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.
 
 ### REQ-071 SEO page counts reach billions, every neighbourhood, for every business
-- Status: in progress
-- Proof: per-brand seo-plan.md (page grids); branch claude/seo-pages-dec5
-- Test: per-family coverage test, sitemap index and long-tail gate tests, kit SEO audit
+- Status: done
+- Proof: Checked Dec 23 2026: the grid test of each brand measures its count (Boook, TokenRocket, PiggyBank and BuyBack 3 to 5 billion, Zillions over 2, AdRunners over 1, CleanGuys Ontario only by the owner's place rule); Ajar's is measured on the server (job page-counts). The owner then set the cap of 5 billion pages per business (REQ-084), which every grid test holds. Earlier: per-brand seo-plan.md (page grids); branch claude/seo-pages-dec5
+- Test: each brand's grid test (src/lib/seo*/grid.test.ts, adrunners tests/unit/seo-grid.test.ts)
 - Asked: Dec 5 20:49
 - Owner: "How is it that few when I've told you that I want it for every single neighborhood? It doesn't make sense that it's that little. It should be like in the billions, if not trillions of pages."
 - Rule: every brand's page families get the full place dimension (every Canadian neighbourhood and city, plus world states marked coming soon where the brand does not serve them), crossed with every entity, modifier and comparison that fits the business, rendered on demand from data like CarmaCars: sitemap indexes by family, 50,000 URL files, IndexNow, and the long-tail gate. Place facts come from real sources only (GeoNames, OSM, census). Where the brand does not serve a place, the page says coming soon and states no invented facts.
@@ -765,8 +765,8 @@ How to use this file:
 - Done when: every brand passes the contract check on its default branch, and the owner list is delivered.
 
 ### REQ-074 Googlebot never meets a server error on any Almash site
-- Status: in progress
-- Proof: kit sql/crawl-watch.sql.tmpl, infra/lib/crawl.sh (read by `almash heal`), kit heal "Search engine crawlers" card; docs/changes/2026-12-06-req785-crawler-watch.md; per brand: its crawl-watch migration
+- Status: done
+- Proof: Checked Dec 23 2026: the kit self-healing page with the crawler card is in all eight; the watch is live on Ajar, Boook, CleanGuys and Zillions; the other four carry it to their first deploy. Earlier: kit sql/crawl-watch.sql.tmpl, infra/lib/crawl.sh (read by `almash heal`), kit heal "Search engine crawlers" card; docs/changes/2026-12-06-req785-crawler-watch.md; per brand: its crawl-watch migration
 - Test: kit sql/tests/20_crawl_watch.sql, infra/tests/crawl.test.sh, kit src/heal/heal.test.ts; each brand's DB suite
 - Asked: Dec 6 01:17 (CarmaCars REQ-785)
 - Owner: "Monitoring google bigquery is very important so that u can make sure that the Google bots r never hitting server errors so that their bot traffic for our sites increases"
@@ -814,9 +814,9 @@ How to use this file:
 - Done when: every brand's CI runs once per pull request with only mandatory tests, and the AI review and fix jobs (reused from one workflow in this repo) run on every brand.
 
 ### REQ-080 TokenRocket and PiggyBank have the most SEO pages after Ajar (coins, reasons, features, places)
-- Status: in progress
-- Proof: kit module packages/kit/src/crypto-coins (the shared coin list); the grids in each brand repo (REQ-071 family)
-- Test: kit crypto-coins unit test; each brand's grid unit test and measured page counts
+- Status: done
+- Proof: Checked Dec 23 2026: both serve the coin by reason by feature by place grid; both measure between 3 and 5 billion addresses in crypto.test.ts, under the owner's 5 billion cap. Earlier: kit module packages/kit/src/crypto-coins (the shared coin list); the grids in each brand repo (REQ-071 family)
+- Test: src/lib/seo-grid/crypto.test.ts and grid.test.ts in tokenrocket.ca and piggybank
 - Asked: Dec 6 05:51
 - Owner (Dec 6 05:51, TokenRocket thread): "Token Rocket and Piggy Bank should have a lot of pages because they work literally anywhere. And there's a lot of different types of cryptocurrency, so it can get indexed. Like another multiplier could be all of the different types of cryptocurrency. And then another multiplier could be all the reasons why you might want, our service. So for Token Rocket, it's crypto marketing. And for Piggy Bank, it's non-KYC'd charge cards or debit cards or credit cards, whatever you want to call it. And then another multiplier is one of our features maybe, or information about us or something like that. I'm sure you can figure it out, but that has to have the most indexed pages out of all of them because those ones rely the most on just organic traffic."
 - Update (Dec 6 05:53, coordinator, after the owner asked for Ajar to be first): Ajar has the most pages; TokenRocket and PiggyBank are next, each above Zillions and BuyBack.
@@ -872,7 +872,7 @@ How to use this file:
 
 ### REQ-086 Almash AI: plain code first, then one paid API (CarmaCars REQ-835 and REQ-836)
 - Status: in progress
-- Proof: packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk
+- Proof: Checked Dec 23 2026: no brand reads LLM_MODEL or calls Anthropic; five brands chat on rulesAgent, Boook and BuyBack answer from their FAQ in plain code; notes and assistants use the kit adapter; the server's own model was removed (almash down ai). Open, owner: AI_API_KEY. Earlier: packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk
 - Test: packages/kit/src/chat/chat.test.ts (rules), packages/kit/src/ai/ai.test.ts
 - Asked: Dec 7 01:16 UTC and 01:24 UTC (Toronto Dec 6 20:16 and 20:24)
 - Owner: "Most of the stuff you had the AI doing, like the chat assistant and the ID checks and whatever else you had the AI doing, could be done with code. Please try to do your best to do that." And: "Figure out what the best option is. I think it’s Kimi but maybe it’s Cloudflare idk and if we have a paid plan then we should dissemble the local model"
@@ -992,7 +992,7 @@ How to use this file:
 - Proof: Checked Dec 23 2026: CleanGuys ran ipad-shots.yml green on Dec 11 (twice) with the shots artifact. Earlier: .github/workflows/native-shots.yml (reusable); each brand calls it with its own screen list
 - Test: the green CleanGuys ipad-shots runs of Dec 11
 - Asked: Dec 11 2026 (owner tablet rule via the coordinator: "Go", shared and reusable)
-- Owner: "Yes, do it now (Abbas's tablet rule, Dec 11)": the brand apps support iPad and fold widths and need iPad screenshots.
+- Owner: "Yes, do it now (the owner's tablet rule, Dec 11)": the brand apps support iPad and fold widths and need iPad screenshots.
 - Rule: build once; a brand adds only a caller workflow with scheme and screen list. Simulator build, no secrets, placeholder Firebase file on the runner.
 - Done when: CleanGuys runs it green and the PNGs are the `shots` artifact; other brands add a caller.
 
@@ -1064,8 +1064,8 @@ How to use this file:
 - Proof update (Dec 18): kit 0.35.1 wired and merged on Boook, Ajar, TokenRocket, CleanGuys, AdRunners, Zillions and BuyBack (PiggyBank makes no AI call). Test: each brand db suite and unit tests green in CI.
 
 ### REQ-108 Reply watch and Reply channels matrix on every brand (CarmaCars REQ-1173)
-- Status: in progress
-- Proof: kit 0.36.0 (PR 283: sql/reply-watch.sql.tmpl, reply-watch module); kit 0.37.0 (Dec 19, REQ-1223 sweep): app.reply_watch_row() trigger each brand configures on its chat_message and phone_message tables, a conversation reopens on a new message; brand wiring PRs follow. Hub texts (Dec 19): kit 0.39.0 To do hooks (app.reply_todo_open, app.reply_todo_close; a reply closes the To do) and comms noReplyNeeded (STOP, START, codes, automatic replies); hub migration 0028_reply_watch_texts (template applied, hooks write hub.todo, app.reply_watch_row on hub.comms_event, an answered call counts as a reply), minute tick runs app.reply_watch, owner page /reply-channels with ReplyChannelsTable, guide docs/guides/hub-reply-channels.md. Merged Dec 19: almash PR 291 (hub texts, kit 0.39.0); brand chat PRs Boook 91, Ajar 86, CleanGuys 79, Zillions 98, AdRunners 76, TokenRocket 75, BuyBack 61. Live after the hub and brand deploys. Earlier: source on the carmacars branch claude/project-thread-xoirlj: migration 7220 (app.reply_channel_matrix, reply_probes, daily probe, alert rule reply_channel_dead), migration 6780 (app.inbound_ack, app.lead_unanswered, job_lead_reply_watch), web/src/server/reply-channels.ts, web/src/features/reply-channels
+- Status: done
+- Proof: Checked Dec 23 2026: the watch, its tick job and Admin > Reply channels are in all seven brands and the hub; live on Ajar, Boook, CleanGuys, Zillions and the hub. AdRunners, TokenRocket and BuyBack carry it to their first deploy. Earlier: kit 0.36.0 (PR 283: sql/reply-watch.sql.tmpl, reply-watch module); kit 0.37.0 (Dec 19, REQ-1223 sweep): app.reply_watch_row() trigger each brand configures on its chat_message and phone_message tables, a conversation reopens on a new message; brand wiring PRs follow. Hub texts (Dec 19): kit 0.39.0 To do hooks (app.reply_todo_open, app.reply_todo_close; a reply closes the To do) and comms noReplyNeeded (STOP, START, codes, automatic replies); hub migration 0028_reply_watch_texts (template applied, hooks write hub.todo, app.reply_watch_row on hub.comms_event, an answered call counts as a reply), minute tick runs app.reply_watch, owner page /reply-channels with ReplyChannelsTable, guide docs/guides/hub-reply-channels.md. Merged Dec 19: almash PR 291 (hub texts, kit 0.39.0); brand chat PRs Boook 91, Ajar 86, CleanGuys 79, Zillions 98, AdRunners 76, TokenRocket 75, BuyBack 61. Live after the hub and brand deploys. Earlier: source on the carmacars branch claude/project-thread-xoirlj: migration 7220 (app.reply_channel_matrix, reply_probes, daily probe, alert rule reply_channel_dead), migration 6780 (app.inbound_ack, app.lead_unanswered, job_lead_reply_watch), web/src/server/reply-channels.ts, web/src/features/reply-channels
 - Test: packages/kit/src/sql/tests/24_reply_watch.sql, hub/db/tests/27_reply_watch.sql, packages/kit/src/comms/comms.test.ts
 - Asked: Dec 15 2026 (owner, CarmaCars REQ-1173); passed on Dec 18 by the CarmaCars reply-channels thread
 - Owner: "Almash: the same ack and watch for each brand"
