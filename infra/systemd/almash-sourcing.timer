@@ -1,0 +1,9 @@
+[Unit]
+Description=Almash: rental shops of the Toronto area from each new Overture Maps release (REQ-105) (timer)
+
+[Timer]
+OnCalendar=Thu *-*-* 14:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

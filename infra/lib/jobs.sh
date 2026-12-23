@@ -23,6 +23,7 @@ cmd_job() {
   dir=$(readlink -f "$dir")
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
+  local overture="echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/sourcing/overture.mjs"
   case "$s:$name" in
     *:tick-check)
       # read only: the brand's tick state files and one live tick answer (the secret is read here and never printed)
@@ -62,7 +63,24 @@ cmd_job() {
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp rank" ;;
     ajar:sourcing-overture)
       # REQ-105: rental businesses of the Toronto area from the newest Overture Maps release; no email leaves; prints counts only; safe to run again
-      job_run_node "$s" "$dir" "echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/sourcing/overture.mjs" ;;
+      job_run_node "$s" "$dir" "$overture" ;;
+    ajar:sourcing-refresh)
+      # REQ-105: the same import by itself (almash-sourcing.timer, once a week): only when Overture has a release not imported
+      # yet. The files come from the installed copy, so they are copied first. Off switch: Ajar's Admin setting sourcing_on.
+      local seen="$STATE/overture-$s.release" last work out rc=0
+      last=$(cat "$seen" 2>/dev/null || true); [[ "$last" =~ ^[0-9.-]*$ ]] || last=""
+      work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"
+      out=$(job_run_node "$s" "$work" "export LAST_RELEASE='$last'; $overture") || rc=$?
+      rm -rf "$work"; out=$(tail -n 1 <<<"$out")
+      if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
+        job_run sourcing-refresh "$s" failed '{}'
+        alert "sourcing-$s" fault "the monthly import of rental shops for $s failed: nothing was changed, it tries again next week"
+        die "sourcing-refresh failed"
+      fi
+      if jq -e 'has("live_now")' <<<"$out" > /dev/null; then jq -r .release <<<"$out" > "$seen"; fi
+      job_run sourcing-refresh "$s" ok "$out"
+      alert "sourcing-$s" clear "recovered: the monthly import of rental shops for $s"
+      echo "$out" ;;
     ajar:page-counts)
       # read only: how many pages the grammar can answer, by family (the kit's counts module is copied beside the job as @almash/kit)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; mkdir -p kitcopy && cp -r packages/kit/src kitcopy/ && echo '{\"type\":\"module\"}' > kitcopy/package.json; sed 's#@almash/kit/src/seo/counts.ts#../../kitcopy/src/seo/counts.ts#' scripts/seo/page-counts.mjs > scripts/seo/page-counts.run.mjs; node --experimental-strip-types --no-warnings scripts/seo/page-counts.run.mjs" ;;
