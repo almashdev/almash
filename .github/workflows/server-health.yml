@@ -54,7 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_SES_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SES_SECRET_ACCESS_KEY }}
-          SES_REGION: ${{ vars.SES_REGION || 'us-east-1' }}
+          SES_REGION: ${{ vars.AWS_SES_REGION || 'ca-central-1' }}
           ALERT_TO: ${{ vars.ALERT_TO || 'info@almash.ca' }}
           ALERT_FROM: ${{ vars.ALERT_FROM || 'Almash Server <alerts@almash.ca>' }}
           FAILED: ${{ steps.check.outputs.failed || 'true' }}

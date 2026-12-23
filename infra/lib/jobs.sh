@@ -35,6 +35,12 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    hub:hub-check)
+      # read only: which businesses are connected to the hub, and how its reads of each are going (no secret is printed)
+      hub_link check "$dir" ;;
+    hub:hub-link)
+      # makes the missing keys between the hub and each business (lib/hub-link.sh) and restarts the sites that got one; safe to run again
+      hub_link link "$dir" ;;
     hub:owner-link)
       # emails the hub owner a one-time set-password link (creates the owner first when no staff exist); prints no secret
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node owner-link.mjs info@almash.ca 'Almash owner' https://hub.almash.ca" ;;
