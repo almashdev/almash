@@ -40,8 +40,9 @@ export function ogUrl(c: SiteSeo, o: { title: string; kicker?: string; route?: s
   return abs(c, `${o.route ?? '/og'}?${q}`);
 }
 
-/** The brand's own logo for the share image: a PNG or SVG file under public/, drawn `width` by `height`. */
-export interface OgLogo { file: string; width: number; height: number }
+/** The brand's own logo for the share image: a PNG or SVG file under public/, drawn `width` by `height`. `name` also
+ * writes the brand's name beside it, for a mark that does not spell it. */
+export interface OgLogo { file: string; width: number; height: number; name?: boolean }
 
 /** The logo file as a data address, or null when it cannot be read (the brand's name is drawn instead). */
 export async function logoData(file: string): Promise<string | null> {
@@ -68,8 +69,9 @@ export function ogHandler(o: { brand: string; style?: Partial<OgStyle>; logo?: O
           { type: 'div', props: { style: { width: 96, height: 8, background: s.accent, marginBottom: 32 } } },
           ...(kicker ? [{ type: 'div', props: { style: { fontSize: 30, color: s.accent, letterSpacing: 2, marginBottom: 24 }, children: kicker.toUpperCase() } }] : []),
           { type: 'div', props: { style: { fontSize: 76, fontWeight: 700, lineHeight: 1.15 }, children: title } }] } },
-        logo ? { type: 'img', props: { src: logo, width: o.logo!.width, height: o.logo!.height, style: { width: o.logo!.width, height: o.logo!.height } } }
-          : { type: 'div', props: { style: { fontSize: 34, opacity: 0.8 }, children: o.brand } }] } };
+        { type: 'div', props: { style: { display: 'flex', alignItems: 'center', fontSize: 34, gap: 20 }, children: [
+          ...(logo ? [{ type: 'img', props: { src: logo, width: o.logo!.width, height: o.logo!.height } }] : []),
+          ...(!logo || o.logo!.name ? [{ type: 'div', props: { style: { opacity: 0.8 }, children: o.brand } }] : [])] } }] } };
       const r = new mod.ImageResponse(el, OG_SIZE);
       for (const [k, v] of Object.entries(cache)) r.headers.set(k, v);
       return r;
