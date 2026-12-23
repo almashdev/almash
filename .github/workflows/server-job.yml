@@ -9,7 +9,7 @@ on:
       slug:
         description: The business
         type: choice
-        options: [adrunners, ajar, boook, cleanguys, hub, zillions]
+        options: [adrunners, ajar, almash, boook, cleanguys, hub, zillions]
       job:
         description: The job (must be listed in infra/server/jobs.conf)
         type: choice
