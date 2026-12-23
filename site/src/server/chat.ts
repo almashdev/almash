@@ -1,7 +1,10 @@
 import 'server-only';
 import { rulesAgent, type BrandChat, type ChatTool } from '@kit/chat/index.ts';
 import type { ChatDb, StaffDb, VisitorDeps } from '@kit/chat/server.ts';
+import { TEMPLATES } from '@/emails/templates';
 import { call } from './db';
+import { asQueued, render } from './email';
+import { env } from './env';
 import { brands, publicSettings } from './settings';
 
 // Live chat on almash.ca (kit chat, migration 0023). The assistant is the server's own model; it answers from the
@@ -23,7 +26,12 @@ export const staffDb: StaffDb = {
   inbox: (by, p) => call<J>('chat_inbox', by, p),
   counts: (by) => call<J>('chat_counts', by),
   thread: (by, p) => call<J>('chat_thread', by, p),
-  act: (by, action, p) => call<J>('chat_staff_do', by, action, p)
+  act: (by, action, p) => call<J>('chat_staff_do', by, action, p),
+  // the visitor has left the page: the answer goes to the email they gave, once per ten minutes (REQ-035)
+  away: async (m) => {
+    if (!(await call<boolean>('rate_check', m.once, 1, '1 hour'))) return;
+    await call('outbox_queue', asQueued(await render(TEMPLATES.enquirer_chat_reply({ name: m.name, message: m.body, url: env.origin() })), 'enquirer_chat_reply', m.email));
+  }
 };
 
 const companies: ChatTool = {

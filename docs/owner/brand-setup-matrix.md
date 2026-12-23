@@ -11,7 +11,7 @@ Cell words: **Done** (evidence named), **Code done** (the site has it; a server 
 | Task | almash.ca | Ajar | Boook | BuyBack | CleanGuys | Zillions | AdRunners | TokenRocket | PiggyBank |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 Search Console property and sitemap | Partly [1a] | Partly [1a] | Partly [1a] | Owner click [1b] | Partly [1a] | Partly [1a] | Owner click [1b] | Owner click [1b] | Check needed [1c] |
-| 2 IndexNow | Gap [2b] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] |
+| 2 IndexNow | Code done [2b] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] | Code done [2a] |
 | 3 Bing Webmaster | Owner click [3] | Owner click [3] | Owner click [3] | Owner click [3] | Owner click [3] | Owner click [3] | Owner click [3] | Owner click [3] | Owner click [3] |
 | 4 Google Business Profile | N/A [4a] | N/A [4a] | Owner click [4b] | Owner click [4b] | Owner click [4b] | Owner click [4b] | Owner click [4b] | N/A [4a] | N/A [4a] |
 | 5 ChatGPT business presence | Owner click [5] | Owner click [5] | Owner click [5] | Owner click [5] | Owner click [5] | Owner click [5] | Owner click [5] | Owner click [5] | Owner click [5] |
@@ -33,7 +33,7 @@ Cell words: **Done** (evidence named), **Code done** (the site has it; a server 
 
 **[2a] IndexNow, code done.** Each brand queues changed pages and posts them on the tick (for example Ajar `src/server/jobs/tick.ts` job `indexnow`, table `app.indexnow_queue`; PiggyBank serves `/indexnow.txt`, docs/KNOWLEDGE_BASE.md). Check needed: the server env has `INDEXNOW_KEY` (without it Ajar's job logs the outcome "no key"); Admin > Health or `app.job_run` shows outcome "sent 200" or "sent 202".
 
-**[2b] almash.ca IndexNow, gap.** `git grep -i indexnow origin/main -- site hub` finds nothing. Build: the kit IndexNow queue and job on the site (task for the next almash.ca release, no owner step).
+**[2b] almash.ca IndexNow, built.** Migration site 0027 makes the site's own public key (served at /indexnow.txt); the hourly tick job `indexnow` announces new and changed sitemap pages (`site/src/server/tick.ts`). No owner step.
 
 **[3] Bing Webmaster.** Every brand serves `BingSiteAuth.xml` from `src/app/api/site-verification/[file]/route.ts` when `BING_SITE_AUTH` is set, but no submission is on record anywhere. Owner click (once per property, after its Search Console property is verified): bing.com/webmasters, sign in with the brand's account (info@almash.ca for Almash brands, PiggyBank's own for PiggyBank) > Add site > Import from Google Search Console > Allow > select the property > Import. Bing then reads the sitemap and accepts IndexNow.
 
@@ -94,7 +94,6 @@ Do these in the Almash Chrome profile (info@almash.ca) unless the line says Pigg
 
 ## Claude's own follow-ups (no owner step)
 
-- almash.ca: add the kit IndexNow queue and job ([2b]).
 - CleanGuys: wire the kit social plan ([11c]).
 - After clicks 1 and 2: run `email-routing` and `dns-txt` for the named domains and update this file with the run ids.
 - Each brand server: confirm `INDEXNOW_KEY` and `BING_SITE_AUTH` are set (server env, never in the repo) and record the first "sent 200" outcome.

@@ -1,6 +1,7 @@
 // Self-healing (kit 0.2.0; reference platform release 50, 4800). The database engine is sql/self-heal.sql.tmpl; this is
 // the minute tick's side: report each job's result, run again the jobs a fix asked for, then run the engine.
 import { tick, type Job, type TickResult } from '../platform/tick.ts';
+import { errorText } from '../platform/error-text.ts';
 
 /** The two database calls the tick makes, through the business's own door. */
 export interface HealDb {
@@ -20,13 +21,13 @@ export async function tickWithHeal(jobs: readonly Job[], db: HealDb, now = new D
     for (const j of jobs.filter((x) => again.includes(x.name))) {
       const t1 = Date.now();
       try { await j.run(now); out.push({ name: j.name, ok: true, ms: Date.now() - t1 }); }
-      catch (e) { out.push({ name: j.name, ok: false, error: e instanceof Error ? e.name : 'error', ms: Date.now() - t1 }); }
+      catch (e) { out.push({ name: j.name, ok: false, error: errorText(e), ms: Date.now() - t1 }); }
     }
     if (again.length) await db.report(out.filter((r) => again.includes(r.name)));
     await db.heal();
     out.push({ name: 'heal', ok: true, ms: Date.now() - t0 });
   } catch (e) {
-    out.push({ name: 'heal', ok: false, error: e instanceof Error ? e.name : 'error', ms: Date.now() - t0 });
+    out.push({ name: 'heal', ok: false, error: errorText(e), ms: Date.now() - t0 });
   }
   return out;
 }

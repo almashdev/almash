@@ -60,6 +60,19 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
 
 export interface StaffDb {
   inbox(by: string, p: J): Promise<J>; counts(by: string): Promise<J>; thread(by: string, p: J): Promise<J>; act(by: string, action: string, p: J): Promise<J>;
+  /** A staff reply the visitor is not there to read, with their email: the brand queues its own template, once per `once`. */
+  away?(m: ChatReplyAway): Promise<unknown>;
+}
+/** `once` changes every 10 minutes, so several quick replies send one email. */
+export interface ChatReplyAway { chat: string; email: string; name: string | null; body: string; once: string }
+
+async function emailAway(db: StaffDb, by: string, id: string, body: string): Promise<void> {
+  if (!db.away) return;
+  try {
+    const t = await db.thread(by, { id, after: Number.MAX_SAFE_INTEGER });
+    if (typeof t.email !== 'string' || !t.email || t.visitor_online !== false) return;
+    await db.away({ chat: id, email: t.email, name: typeof t.name === 'string' && t.name ? t.name : null, body, once: `chat_reply:${id}:${Math.floor(Date.now() / 600_000)}` });
+  } catch (e) { console.error(`chat ${id}: reply email not queued (${e instanceof Error ? e.name : 'error'})`); }
 }
 const ACTIONS = new Set(['reply', 'take', 'release', 'note', 'typing', 'close', 'reopen']);
 /** One staff request (the route has already proved who `by` is): action inbox | counts | thread | reply | take | release | note | typing | close | reopen. */
@@ -69,7 +82,11 @@ export async function staffAction(db: StaffDb, by: string, body: J): Promise<J> 
     if (action === 'inbox') return await db.inbox(by, { status: body.status, limit: body.limit });
     if (action === 'counts') return await db.counts(by);
     if (action === 'thread') return await db.thread(by, { id: body.id, after: body.after });
-    if (ACTIONS.has(action)) return await db.act(by, action, { id: body.id, body: body.body });
+    if (ACTIONS.has(action)) {
+      const r = await db.act(by, action, { id: body.id, body: body.body });
+      if (action === 'reply' && r.ok) await emailAway(db, by, String(body.id), String(body.body ?? '').trim());
+      return r;
+    }
   } catch (e) { return { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : 'server' }; }
   return { ok: false, error: 'action' };
 }

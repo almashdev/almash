@@ -12,6 +12,7 @@ const samples: Record<keyof typeof TEMPLATES, EmailDef> = {
   staff_site_alert: TEMPLATES.staff_site_alert({ title: 'Emails are waiting to send', detail: 'Check the keys.', url: 'https://almash.example.test/staff/outbox' }),
   staff_site_recovered: TEMPLATES.staff_site_recovered({ title: 'Emails are waiting to send', url: 'https://almash.example.test/staff' }),
   staff_job_failed: TEMPLATES.staff_job_failed({ job: 'careers', error: 'unreachable', url: 'https://almash.example.test/staff/health' }),
+  enquirer_chat_reply: TEMPLATES.enquirer_chat_reply({ name: 'Ann', message: 'Yes, call us <b>Example</b> on Monday.', url: 'https://almash.example.test' }),
   applicant_application_received: TEMPLATES.applicant_application_received({ name: 'Ann', role: 'Field Crew', roleUrl: 'https://almash.example.test/careers/field-crew' })
 };
 const OTHER_BRANDS = /CarmaCars|carmacars/;

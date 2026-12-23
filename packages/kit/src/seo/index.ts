@@ -18,3 +18,4 @@ export { gscRow, isOurSitemap, planSitemaps, type GscPlan, type GscSitemap } fro
 export * from './gsc-google.ts';
 export * from './verification.ts';
 export * from './counts.ts';
+export * from './indexnow.ts';
