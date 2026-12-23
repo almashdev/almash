@@ -81,6 +81,14 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
       - uses: actions/checkout@v4
         if: inputs.action == 'deploy'
+      - uses: actions/checkout@v4
+        if: inputs.action == 'deploy'
+        with: { repository: almashdev/almash, ref: main, path: .almash-gate, sparse-checkout: infra/ci }
+      - name: The deploy needs the full checks (REQ-060)
+        if: inputs.action == 'deploy'
+        run: |
+          python3 .almash-gate/infra/ci/deploy-needs-check.py .github/workflows
+          rm -rf .almash-gate
       - uses: actions/download-artifact@v4
         if: inputs.action == 'deploy' && inputs.build == '' && inputs.artifact != ''
         with:
