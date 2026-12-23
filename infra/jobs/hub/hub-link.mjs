@@ -4,7 +4,7 @@
 // plan: [{slug, name, domain, live, in: <the business's key id for calls from the hub, or "">, out: <its key id for calls to the hub, or "">}]
 // check changes nothing. link makes a business row and a key only where the hub does not already hold that id, live.
 import { createCipheriv, randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 /** The hub's sealed layout (hub/src/lib/crypto/enc.ts seal): version 1, 12-byte IV, 16-byte tag, ciphertext. */
 export function seal(key, plain, aad) {
@@ -16,9 +16,8 @@ export function seal(key, plain, aad) {
 }
 const DIRECTIONS = [['in', 'hub_to_biz', (s) => `hub-to-${s}`], ['out', 'biz_to_hub', (s) => `${s}-to-hub`]];
 
-/** Returns the KEY=value lines to add to each business's settings: <slug> <in|out> <key id> <secret>. */
-export async function link(sql, plan, mode, encKey) {
-  const lines = [];
+/** Hands out each new key as it is made, so a run that stops half way loses none: <slug> <in|out> <key id> <secret>. */
+export async function link(sql, plan, mode, encKey, give = () => undefined) {
   for (const b of plan) {
     const [row] = await sql`select status from hub.business where slug = ${b.slug}`;
     const report = { business: b.slug, row: row?.status ?? 'missing' };
@@ -35,14 +34,13 @@ export async function link(sql, plan, mode, encKey) {
       // both sides sign with the text of the secret (kit internal/sign.ts takes a string), so its text is what is sealed
       const secret = randomBytes(32).toString('hex');
       await sql`select app.service_key_add(null, ${b.slug}, ${direction}, ${id}, ${seal(encKey, Buffer.from(secret), `service-key:${id}`)})`;
-      lines.push(`${b.slug} ${side} ${id} ${secret}`);
+      give(`${b.slug} ${side} ${id} ${secret}`);
       report[direction] = 'connected now';
     }
-    const streams = await sql`select stream, last_ok_at, fail_count, left(last_error, 120) as error from hub.sync_state where business = ${b.slug} order by stream`;
-    report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}): ${s.error}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
+    const streams = await sql`select stream, last_ok_at, fail_count, substring(last_error from '[0-9]{3}|unknown_key|bad_signature|unreachable|timeout') as code from hub.sync_state where business = ${b.slug} order by stream`;
+    report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}) ${s.code ?? ''}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
     console.log(JSON.stringify(report));
   }
-  return lines;
 }
 
 if (process.argv[1]?.endsWith('hub-link.mjs')) {
@@ -52,7 +50,6 @@ if (process.argv[1]?.endsWith('hub-link.mjs')) {
   if (mode === 'link' && encKey.length !== 32) throw new Error('HUB_KEY_ENC must be 32 random bytes, base64');
   const sql = (await import('postgres')).default(process.env.DATABASE_URL, { max: 1 });
   try {
-    const lines = await link(sql, JSON.parse(readFileSync(planFile, 'utf8')), mode, encKey);
-    if (mode === 'link') writeFileSync(answer, lines.map((l) => `${l}\n`).join(''), { mode: 0o600 });
+    await link(sql, JSON.parse(readFileSync(planFile, 'utf8')), mode, encKey, (l) => appendFileSync(answer, `${l}\n`, { mode: 0o600 }));
   } finally { await sql.end(); }
 }

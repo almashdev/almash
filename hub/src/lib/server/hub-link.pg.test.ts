@@ -11,7 +11,8 @@ import { verifyRequest } from '../internal/sign.ts';
 // hub's door when the business signs with the kit, the hub's own keys must be readable by the hub, and a second run changes nothing.
 const admin = process.env.HUB_TEST_PGURL;
 test('hub-link: a connected business is let in, and a second run changes nothing', { skip: !admin && 'HUB_TEST_PGURL is not set' }, async () => {
-  const { link } = (await import(new URL('../../../../infra/jobs/hub/hub-link.mjs', import.meta.url).href)) as { link: (sql: unknown, plan: object[], mode: string, key: Buffer) => Promise<string[]> };
+  const { link } = (await import(new URL('../../../../infra/jobs/hub/hub-link.mjs', import.meta.url).href)) as { link: (sql: unknown, plan: object[], mode: string, key: Buffer, give?: (l: string) => void) => Promise<void> };
+  const run = async (sql: unknown, plan: object[], mode: string, key: Buffer) => { const out: string[] = []; await link(sql, plan, mode, key, (l) => out.push(l)); return out; };
   const root = postgres(admin!, { max: 1, onnotice: () => {} });
   const db = `hub_link_${process.pid}`;
   await root.unsafe(`create database ${db}`);
@@ -28,9 +29,9 @@ test('hub-link: a connected business is let in, and a second run changes nothing
       ${cut(base, 'create table hub.business', '\n);')} ${cut(base, 'create table hub.service_key', '\n);')} ${cut(jobs, 'create function app.service_key_add', 'end $$;')}`);
     const key = randomBytes(32);
     const plan = [{ slug: 'ajar', name: 'Ajar', domain: 'example.test', live: true, in: '', out: '' }];
-    assert.deepEqual(await link(sql, plan, 'check', key), []);
+    assert.deepEqual(await run(sql, plan, 'check', key), []);
     assert.equal((await sql`select 1 from hub.business`).length, 0);
-    const lines = (await link(sql, plan, 'link', key)).map((l) => l.split(' ') as [string, string, string, string]);
+    const lines = (await run(sql, plan, 'link', key)).map((l) => l.split(' ') as [string, string, string, string]);
     assert.deepEqual(lines.map((l) => l.slice(0, 2)), [['ajar', 'in'], ['ajar', 'out']]);
     const [, , id, secret] = lines[1]!;
     const lookup = async (k: string) => {
@@ -42,7 +43,7 @@ test('hub-link: a connected business is let in, and a second run changes nothing
     const seen = await verifyRequest({ get: (n) => sent.get(n), method: 'POST', pathAndQuery: '/internal/v1/comms/text', body: '{}', direction: 'biz_to_hub', lookup });
     assert.equal(seen.ok, true);
     const again = [{ ...plan[0]!, in: lines[0]![2], out: id }];
-    assert.deepEqual(await link(sql, again, 'link', key), []);
+    assert.deepEqual(await run(sql, again, 'link', key), []);
     assert.equal((await sql`select 1 from hub.service_key`).length, 2);
   } finally {
     await sql.end();
