@@ -9,6 +9,8 @@
 //                or give a part that is really different its own name. Next route files and tests are not counted.
 //   fixed-width  a width or min-width of 320px or more, in CSS (a rule without a max-width) or an inline style, that breaks a
 //                320px phone. Use max-width, min(), clamp(), % or a grid.
+//   placeholder-icon  the site builder's own logo left in public/ or src/app as the tab, phone or share icon (Almash REQ-090).
+//                Put the brand's real logo there. It has no baseline: it always fails.
 // A line (or the line above it) with "adaptive-allow" and a reason is let through: a table that scrolls in its own box, a drawing.
 import ts from 'typescript';
 import { readFileSync, realpathSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -22,6 +24,14 @@ export const MIN_FIXED_PX = 320;
 const ROUTE = /^(page|layout|loading|error|global-error|not-found|template|default|route|opengraph-image|twitter-image|icon|apple-icon)\.tsx?$/;
 // a game's art is drawn at its own size
 const WIDTH_EXEMPT = /^src\/features\/games\//;
+
+// the site builder's starter icons (sha256): apple-icon, icon-dark-32x32, icon-light-32x32, icon-192, icon-512, icon.svg
+const PLACEHOLDER = new Set(['da678942d4656a903f61000551cc51c09464d7a223faaae304e8210e1ca19257', '8a1570b2955c3748b6844356a7487d88c60f9f1e699e870a3452a3decd1ba03c',
+  '83145e5bb033ace23cd8e7fbb63e7c39733aaf58f8a7280d7800995cced6f7c2', 'e9cf03e22577598197813a9f1122cc0a1f13304ac0fdcdaa7f1538e01a4df20a',
+  'd0e73a69d706c10300a75c5f1bfdceaa897f8eb7a05a4dc4d8925050fc22bd7e', '263f117c0c69a44d3206a5702105c178ebaa164bca325f3c3973a13bd948f1bf']);
+
+/** Is this file one of the site builder's starter icons? Exported for the unit test. */
+export const isPlaceholderIcon = (bytes, known = PLACEHOLDER) => known.has(createHash('sha256').update(bytes).digest('hex'));
 
 function* walk(dir, ext) {
   if (!existsSync(dir)) return;
@@ -84,6 +94,12 @@ export function fixedWidths(src, kind) {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const icons = ['public', 'src/app'].flatMap((d) => (existsSync(join(WEB, d)) ? readdirSync(join(WEB, d)).map((f) => join(d, f)) : []))
+    .filter((f) => /\.(png|svg|ico)$/.test(f) && isPlaceholderIcon(readFileSync(join(WEB, f))));
+  if (icons.length) {
+    console.error(`component-rules: placeholder-icon  ${icons.join(', ')}  the site builder's logo, not the brand's. Put the brand's real logo there.`);
+    process.exit(1);
+  }
   const byName = new Map(); // component name -> files
   const found = new Map(); // key -> [{ where, text }]
   const add = (k, w) => found.set(k, [...(found.get(k) ?? []), w]);

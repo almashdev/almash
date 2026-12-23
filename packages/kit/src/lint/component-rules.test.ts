@@ -27,3 +27,12 @@ test('a component defined twice or a fixed width of 320px fails; a scroll box wi
   put('src/c.tsx', 'export function Card() { return null; }');
   assert.equal(run().status, 1, 'the baseline does not cover a third copy');
 });
+
+test('the site builder icon left in place is recognised, a brand icon is not (REQ-090)', async () => {
+  const { isPlaceholderIcon } = await import(BIN) as { isPlaceholderIcon: (b: Buffer, known?: Set<string>) => boolean };
+  const { createHash } = await import('node:crypto');
+  const starter = Buffer.from('starter');
+  const known = new Set([createHash('sha256').update(starter).digest('hex')]);
+  assert.equal(isPlaceholderIcon(starter, known), true);
+  assert.equal(isPlaceholderIcon(Buffer.from('<svg/>')), false);
+});
