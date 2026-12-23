@@ -20,8 +20,8 @@ test('tick: cadence, daily time with offset, weekdays; one failure does not stop
   assert.equal(due({ every: 5 }, t), true); assert.equal(due({ every: 7 }, t), false); assert.equal(due({ dailyAt: '08:05' }, t, -300), true); assert.equal(due({ dailyAt: '08:05' }, t), false);
   assert.equal(due({ every: 1, weekdays: [1, 2] }, t), false);
   const ran: string[] = [];
-  const r = await tick([{ name: 'a', every: 1, run: async () => { throw new TypeError('secret'); } }, { name: 'b', every: 1, run: async () => { ran.push('b'); } }, { name: 'c', dailyAt: '23:00', run: async () => { ran.push('c'); } }], new Date(t));
-  assert.deepEqual(r.map((x) => [x.name, x.ok, x.error]), [['a', false, 'TypeError'], ['b', true, undefined]]); assert.deepEqual(ran, ['b']);
+  const r = await tick([{ name: 'a', every: 1, run: async () => { throw new TypeError('fetch failed: https://u:hunter2@mail.example.test/v1?key=abc for a@b.test, token=xyz'); } }, { name: 'b', every: 1, run: async () => { ran.push('b'); } }, { name: 'c', dailyAt: '23:00', run: async () => { ran.push('c'); } }], new Date(t));
+  assert.deepEqual(r.map((x) => [x.name, x.ok, x.error]), [['a', false, 'TypeError: fetch failed: [email]/v1?[query] for [email], token=[hidden]'], ['b', true, undefined]]); assert.deepEqual(ran, ['b']);
 });
 test('last good: fresh when it works, stale copy when it fails, nothing after the max age', async () => {
   const l = new LastGood<number>(1000);

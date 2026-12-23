@@ -2,6 +2,7 @@ import 'server-only';
 import { tick, type Job, type TickResult } from '@kit/platform/tick.ts';
 import { TEMPLATES } from '@/emails/templates';
 import { gscSync } from '@/integrations/search';
+import { indexNowSubmit } from '@kit/seo/indexnow.ts';
 import { syncCareers } from './careers';
 import { runNotes } from './notes';
 import { indexablePages } from './pages';
@@ -30,12 +31,23 @@ async function syncSearchConsole(): Promise<void> {
   await gscSync({ begin: async () => call<{ due: boolean }>('gsc_sync_begin', JSON.stringify((await indexablePages()).map((p) => ({ path: p.path })))), finish: (p) => call('gsc_sync_finish', JSON.stringify(p)) });
 }
 
+/** New and changed pages are announced to Bing and the other IndexNow engines (0027). Only the open site on https sends. */
+async function announce(): Promise<void> {
+  if (env.closed() || !env.origin().startsWith('https://')) return;
+  const pages = JSON.stringify((await indexablePages()).map((p) => ({ path: p.path, lastmod: p.lastmod })));
+  const due = await call<string[]>('indexnow_due', pages);
+  if (!due.length) return;
+  await indexNowSubmit(env.origin(), await call<string>('indexnow_key'), due);
+  await call('indexnow_sent', pages, due);
+}
+
 const JOBS: readonly Job[] = [
   { name: 'careers', every: 5, run: () => syncCareers() },
   { name: 'watchdog', every: 5, run: () => watchdog() },
   { name: 'outbox', every: 1, run: () => sendDue() },
   { name: 'chat_close', every: 1, run: () => call('job_chat_auto_close') },
   { name: 'gsc', every: 30, run: syncSearchConsole },
+  { name: 'indexnow', every: 60, run: announce },
   { name: 'notes', every: 60, run: () => runNotes() },
   { name: 'housekeeping', every: 60, run: () => call('housekeeping') }
 ];
