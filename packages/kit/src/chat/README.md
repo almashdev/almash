@@ -21,3 +21,7 @@ Run a chat turn with `rulesAgent(brand, input)` instead of `runAgent(brand, loca
 
 ## Instant reply (kit 0.40.0, REQ-103; CarmaCars REQ-1145)
 A payment or problem question goes to a person and the visitor reads a fixed line at once (`ESCALATION_HOLD`) when they left an email or phone, so the chat never sits silent. A brand answers each topic in its own voice with `BrandChat.hold` (`{ payment, problem, insurance, ... }`), and adds the topics only it has (insurance, a deposit, a missed visit) as patterns in `escalate`. The line is fixed text: no amount, no promise, no contact. Staff are alerted either way. No SQL change (`app.chat_handoff` already takes the message).
+
+## Reply by email when the visitor has left
+
+`StaffDb.away` (optional): `staffAction` calls it after a staff reply when the visitor is off the page and left an email. The brand queues its own `chat_reply` template with `once` as the send key (one email per 10 minutes). Web and app inboxes both go through `staffAction`, so both send it.

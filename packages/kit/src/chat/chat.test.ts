@@ -54,7 +54,7 @@ test('local model parses a step and reports bad JSON', async () => {
   assert.equal(bad.ok, false);
 });
 
-import { visitorAction, staffAction, type ChatDb } from './server.ts';
+import { visitorAction, staffAction, type ChatDb, type ChatReplyAway, type StaffDb } from './server.ts';
 const tok = 'a'.repeat(64);
 const mkdb = (st: Record<string, unknown>) => {
   const calls: string[] = [];
@@ -143,4 +143,21 @@ test('the page a chat was opened on is kept without a private key', async () => 
   let page: unknown;
   await visitorAction({ db: { open: async (p: { page?: unknown }) => { page = p.page; return { ok: true }; } } as never, answer: async () => ({}) as never }, { action: 'open', page: `/pay/${'ab12'.repeat(16)}` });
   assert.equal(page, '/pay/private');
+});
+
+test('a staff reply is emailed only when the visitor has left and gave an email; a failed email never fails the reply (REQ-035)', async () => {
+  const sent: ChatReplyAway[] = [];
+  let state: Record<string, unknown> = {};
+  const db: StaffDb = { inbox: async () => ({}), counts: async () => ({}), thread: async () => state, act: async () => ({ ok: true }), away: async (m) => { sent.push(m); } };
+  const reply = (d = db) => staffAction(d, 'u', { action: 'reply', id: 'c1', body: ' Yes, Saturday works. ' });
+  state = { email: 'ana@example.test', name: 'Ana', visitor_online: true }; await reply();
+  state = { email: null, visitor_online: false }; await reply();
+  assert.equal(sent.length, 0);
+  state = { email: 'ana@example.test', name: 'Ana', visitor_online: false }; await reply();
+  assert.equal(sent.length, 1);
+  assert.deepEqual([sent[0]!.chat, sent[0]!.email, sent[0]!.name, sent[0]!.body], ['c1', 'ana@example.test', 'Ana', 'Yes, Saturday works.']);
+  assert.match(sent[0]!.once, /^chat_reply:c1:\d+$/);
+  assert.equal((await reply({ ...db, away: async () => { throw new Error('down'); } })).ok, true);
+  await staffAction(db, 'u', { action: 'note', id: 'c1', body: 'x' });
+  assert.equal(sent.length, 1);
 });
