@@ -5,7 +5,7 @@ import { canonicalPath, type SiteSeo } from './config.ts';
 import * as ld from './jsonld.ts';
 import { robotsTxt } from './robots.ts';
 import { chunk, locsOf, sitemapIndex, urlset } from './sitemap.ts';
-import { ogSvg, ogUrl, wrapTitle } from './og.ts';
+import { logoData, ogSvg, ogUrl, wrapTitle } from './og.ts';
 import { clickDepth, hubSpokeGaps, orphans, relatedLinks, tooDeep, weakAnchor } from './links.ts';
 import { auditDuplicates, auditHreflang, auditPage, auditRobots, auditSitemap, jsonLdNodes } from './quality.ts';
 import { runAudit } from './audit.ts';
@@ -183,4 +183,15 @@ test('llms.txt and llms-full.txt come from the facts', () => {
   const f = { name: 'Example Shop', url: C.origin, summary: 'Custom <b>merch</b> for teams.', phone: '+14165550142', sections: [{ title: 'Products', links: [{ name: 'Mugs', path: '/products/mugs', note: 'Printed <i>mugs</i>' }] }, { title: 'Empty', links: [] }], faq: [{ question: 'Do you ship?', answer: '<p>Yes.</p>' }] };
   const short = llmsTxt(f); assert.match(short, /^# Example Shop\n\n> Custom merch for teams\./); assert.match(short, /- \[Mugs\]\(https:\/\/shop\.example\.test\/products\/mugs\): Printed mugs/); assert.ok(!short.includes('## Empty'));
   const full = llmsFull(f); assert.match(full, /- Phone: \+14165550142/); assert.match(full, /### Do you ship\?\nYes\./); assert.equal(dashLines(short + full).length, 0);
+});
+
+test('the share image reads the brand logo from public/, and falls back to the name when it is missing (REQ-090)', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'og-')), cwd = process.cwd();
+  mkdirSync(join(dir, 'public')); writeFileSync(join(dir, 'public/logo.svg'), '<svg/>');
+  process.chdir(dir);
+  try {
+    assert.equal(await logoData('logo.svg'), `data:image/svg+xml;base64,${Buffer.from('<svg/>').toString('base64')}`);
+    assert.equal(await logoData('none.png'), null);
+  } finally { process.chdir(cwd); }
 });

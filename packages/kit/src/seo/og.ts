@@ -40,21 +40,36 @@ export function ogUrl(c: SiteSeo, o: { title: string; kicker?: string; route?: s
   return abs(c, `${o.route ?? '/og'}?${q}`);
 }
 
-/** app/og/route.ts:  export const GET = ogHandler({ brand: 'Zillions' }); */
-export function ogHandler(o: { brand: string; style?: Partial<OgStyle> }): (req: Request) => Promise<Response> {
+/** The brand's own logo for the share image: a PNG or SVG file under public/, drawn `width` by `height`. */
+export interface OgLogo { file: string; width: number; height: number }
+
+/** The logo file as a data address, or null when it cannot be read (the brand's name is drawn instead). */
+export async function logoData(file: string): Promise<string | null> {
+  try {
+    // read at request time on the server; the bundler leaves the import alone, so a page that uses this module still builds
+    const { readFile } = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ 'node:fs/promises' as string)) as typeof import('node:fs/promises');
+    const b = await readFile(`${process.cwd()}/public/${file}`);
+    return `data:image/${file.endsWith('.svg') ? 'svg+xml' : 'png'};base64,${b.toString('base64')}`;
+  } catch { return null; }
+}
+
+/** app/og/route.ts:  export const GET = ogHandler({ brand: 'Zillions', logo: { file: 'logo.png', width: 300, height: 100 } }); */
+export function ogHandler(o: { brand: string; style?: Partial<OgStyle>; logo?: OgLogo }): (req: Request) => Promise<Response> {
   return async (req) => {
     const u = new URL(req.url);
     const title = (u.searchParams.get('title') ?? o.brand).slice(0, 120), kicker = u.searchParams.get('kicker')?.slice(0, 40) ?? undefined;
     const s = { ...DEFAULT_OG_STYLE, ...o.style };
     const cache = { 'cache-control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400' };
     try {
+      const logo = o.logo ? await logoData(o.logo.file) : null;
       const mod = (await import(/* webpackIgnore: true */ 'next/og' as string)) as { ImageResponse: new (el: unknown, o: unknown) => Response };
       const el = { type: 'div', props: { style: { width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 72, background: s.background, color: s.foreground, fontFamily: 'sans-serif' }, children: [
         { type: 'div', props: { style: { display: 'flex', flexDirection: 'column' }, children: [
           { type: 'div', props: { style: { width: 96, height: 8, background: s.accent, marginBottom: 32 } } },
           ...(kicker ? [{ type: 'div', props: { style: { fontSize: 30, color: s.accent, letterSpacing: 2, marginBottom: 24 }, children: kicker.toUpperCase() } }] : []),
           { type: 'div', props: { style: { fontSize: 76, fontWeight: 700, lineHeight: 1.15 }, children: title } }] } },
-        { type: 'div', props: { style: { fontSize: 34, opacity: 0.8 }, children: o.brand } }] } };
+        logo ? { type: 'img', props: { src: logo, width: o.logo!.width, height: o.logo!.height, style: { width: o.logo!.width, height: o.logo!.height } } }
+          : { type: 'div', props: { style: { fontSize: 34, opacity: 0.8 }, children: o.brand } }] } };
       const r = new mod.ImageResponse(el, OG_SIZE);
       for (const [k, v] of Object.entries(cache)) r.headers.set(k, v);
       return r;
