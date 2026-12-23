@@ -1,0 +1,12 @@
+[Unit]
+Description=Almash: rental shops of the Toronto area from each new Overture Maps release (REQ-105)
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=30min
+ExecStart=/opt/almash/bin/almash job ajar sourcing-refresh /opt/almash/share/jobs/ajar
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
