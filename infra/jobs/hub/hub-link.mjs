@@ -37,11 +37,14 @@ export async function link(sql, plan, mode, encKey, give = () => undefined) {
       give(`${b.slug} ${side} ${id} ${secret}`);
       report[direction] = 'connected now';
     }
-    const streams = await sql`select stream, last_ok_at, fail_count, substring(last_error from '[0-9]{3}|unknown_key|bad_signature|unreachable|timeout') as code from hub.sync_state where business = ${b.slug} order by stream`;
-    report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}) ${s.code ?? ''}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
+    const streams = await sql`select stream, last_ok_at, fail_count, last_error from hub.sync_state where business = ${b.slug} order by stream`;
+    report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}), last ok ${s.last_ok_at?.toISOString?.() ?? 'never'}: ${reason(s.last_error)}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
     console.log(JSON.stringify(report));
   }
 }
+
+/** The error in words only: anything quoted, an address or a long number could be a person's, and the log is public. */
+export const reason = (e) => String(e ?? '').replace(/"[^"]*"|'[^']*'/g, (q) => (/^.([a-z]+_[a-z_]+|bigint|integer|uuid|boolean|date).$/.test(q) ? q : '[value]')).replace(/\S+@\S+/g, '[value]').replace(/\d[\d ().-]{3,}/g, '[number]').slice(0, 160);
 
 if (process.argv[1]?.endsWith('hub-link.mjs')) {
   const [mode, planFile, answer] = process.argv.slice(2);
