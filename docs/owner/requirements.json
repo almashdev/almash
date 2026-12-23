@@ -555,13 +555,13 @@
     "id": "REQ-047",
     "title": "Growth for every business: Growth operator, backlinks, holiday promos",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 30",
     "owner_quote": "\"This will have to get done across all businesses.\" (backlinks) / Growth operator: \"Roll it out to every Almash business.\"",
     "rule": "every business gets the Growth operator portal, a repeatable backlink and listings tracker, and promos scheduled ahead of every holiday and event. ChatGPT profiles are REQ-025; the content calendar is REQ-008.",
     "done_when": "each business has the role, the tracker and a promo calendar in use.",
-    "proof": "none yet",
-    "test": "GAP"
+    "proof": "hub/db/migrations/0030_growth.sql; hub/src/app/(portal)/(skeleton)/growth/page.tsx; docs/changes/hub-0030.md (built once in the hub for every business it serves; PiggyBank is not on the hub and has none yet)",
+    "test": "hub/db/tests/28_growth.sql"
   },
   {
     "id": "REQ-048",

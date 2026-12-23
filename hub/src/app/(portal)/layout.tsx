@@ -14,12 +14,12 @@ export interface Me { is_owner: boolean; unseen_alerts: number; businesses: Arra
 // pop-up and the browser phone (0011) sit on every page (the shared line, 0007); Guide me and Report a bug (0016) in the header.
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const s = await requireStaff();
-  const [me, counts] = await Promise.all([call<Me>('portal_me', s.staff_id), call<Record<string, number>>('portal_badges', s.staff_id)]);
+  const [me, counts, growth] = await Promise.all([call<Me>('portal_me', s.staff_id), call<Record<string, number>>('portal_badges', s.staff_id), call<boolean>('growth_can', s.staff_id)]);
   const money = me.businesses.some((b) => b.money);
   const admin = me.is_owner || me.businesses.some((b) => b.is_admin);
   const items: Array<[string, string, string?]> = [
     ['/today', 'Today'], ['/inbox', 'Inbox', 'approvals'], ['/unanswered', 'Unanswered'], ['/search', 'Search'], ['/todos', 'To-dos', 'mine'], ['/leads', 'Leads'], ['/visitors', 'Visitors'], ['/phone', 'Phone'], ['/orders', 'Orders'],
-    ...(money ? [['/money', 'Earnings'] as [string, string]] : []), ['/people', 'Customers'], ['/reports', 'Reports'], ['/activity', 'Activity'], ['/whats-new', "What's new"],
+    ...(money ? [['/money', 'Earnings'] as [string, string]] : []), ['/people', 'Customers'], ...(growth ? [['/growth', 'Growth'] as [string, string]] : []), ['/reports', 'Reports'], ['/activity', 'Activity'], ['/whats-new', "What's new"],
     ...(admin ? [['/admin', 'Business admin'], ['/hiring', 'Hiring']] as Array<[string, string]> : []), ['/agents', 'Agents'],
     ['/meeting', 'Staff meeting'], ['/preferences', 'Notifications'], ['/welcome', 'Welcome'], ['/bug-reports', 'Bug reports'],
     ...(me.is_owner ? [['/staff', 'Staff'], ['/businesses', 'Businesses'], ['/cards', 'Cards'], ['/reply-channels', 'Reply channels'], ['/audit', 'Audit']] as Array<[string, string]> : [])

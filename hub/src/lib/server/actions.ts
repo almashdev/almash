@@ -389,6 +389,28 @@ const H: Record<string, Handler> = {
     return ok(null, p.month ? 'Saved. The team sees the day on the meeting slide, never the year.' : 'Removed.');
   },
 
+  // 0030 (REQ-047): each business's listings and links, its promo calendar and its growth operator
+  'growth.target': async (s, raw) => {
+    const https = z.string().trim().max(500).regex(/^https:\/\/\S+$/, 'Start with https://').optional();
+    const p = z.union([
+      z.object({ id: uuid, outcome: z.enum(['live', 'not_live', 'needs_owner', 'declined']), live_url: https, note: z.string().max(500).optional() }),
+      z.object({ business: slug, name: text(120), kind: z.enum(['profile', 'directory', 'backlink']), url: https, steps: z.string().trim().min(10).max(1000), needs_owner: z.boolean().optional() })]).parse(raw);
+    return ok(await call('growth_target_save', s.staff_id, json(p)));
+  },
+  'growth.promo': async (s, raw) => {
+    const day = z.string().date();
+    const p = z.union([
+      z.object({ id: uuid, do: z.literal('plan'), offer: z.string().trim().min(3).max(300), starts_on: day, ends_on: day, channels: z.string().max(300).optional() }),
+      z.object({ id: uuid, do: z.enum(['approve', 'start', 'skip', 'reopen']) }),
+      z.object({ business: slug, name: z.string().trim().min(2).max(80), on_date: day })]).parse(raw);
+    return ok(await call('growth_promo_save', s.staff_id, json(p)));
+  },
+  'growth.operator': async (s, raw) => {
+    const p = z.object({ business: slug, staff: uuid, on: z.boolean() }).parse(raw);
+    await call('growth_operator_set', s.staff_id, p.business, p.staff, p.on);
+    return ok();
+  },
+
   'audit.check': async (s) => {
     const good = await call<boolean>('portal_audit_check', s.staff_id);
     return good ? ok(true, 'The chain is intact.') : { ok: false, message: 'The chain is broken: a row was changed or removed. Treat this as urgent.' };

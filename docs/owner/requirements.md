@@ -499,9 +499,9 @@ How to use this file:
 - Done when: each tool works in each build for a test person in every role it applies to.
 
 ### REQ-047 Growth for every business: Growth operator, backlinks, holiday promos
-- Status: not started
-- Proof: none yet
-- Test: GAP
+- Status: in progress
+- Proof: hub/db/migrations/0030_growth.sql; hub/src/app/(portal)/(skeleton)/growth/page.tsx; docs/changes/hub-0030.md (built once in the hub for every business it serves; PiggyBank is not on the hub and has none yet)
+- Test: hub/db/tests/28_growth.sql
 - Asked: Nov 30
 - Owner: "This will have to get done across all businesses." (backlinks) / Growth operator: "Roll it out to every Almash business."
 - Rule: every business gets the Growth operator portal, a repeatable backlink and listings tracker, and promos scheduled ahead of every holiday and event. ChatGPT profiles are REQ-025; the content calendar is REQ-008.
