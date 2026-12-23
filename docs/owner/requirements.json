@@ -279,13 +279,13 @@
     "id": "REQ-024",
     "title": "One central Almash careers page; Almash hires customer service and operations and sales",
     "area": "1. All businesses",
-    "status": "in progress",
+    "status": "done",
     "asked": "Nov 12 (chat turn 4804)",
     "owner_quote": "\"I want all Almash hiring pages to sync to a central Almash careers page and Almash should be hiring for customer service slash operations and for sales\"",
     "rule": "every Almash business hiring page feeds one central Almash careers page; Almash recruits for customer service and operations, and for sales.",
     "done_when": "the central page lists every open role from every business and the two role types are open.",
-    "proof": "none yet. Recorded by the Nov 29 full chat audit; build state not verified",
-    "test": "GAP"
+    "proof": "live Dec 23: almash.ca/careers lists both open roles (Executive Assistant, Customer Service and Operations; Sales), read from the hub (careers_sync open_roles 2, no error). Every brand keeps its roles in the hub, which has been connected to all eight businesses since Dec 23 (almash PRs 329, 331; server job `hub-check` reads ok for every stream)",
+    "test": "hub/db/tests/10_careers.sql, hub/src/lib/server/hub-link.pg.test.ts"
   },
   {
     "id": "REQ-025",

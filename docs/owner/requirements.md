@@ -259,9 +259,9 @@ How to use this file:
 - Done when: the server is provisioned, each brand is deployed on it, and a note lists what is installed.
 
 ### REQ-024 One central Almash careers page; Almash hires customer service and operations and sales
-- Status: in progress
-- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
-- Test: GAP
+- Status: done
+- Proof: live Dec 23: almash.ca/careers lists both open roles (Executive Assistant, Customer Service and Operations; Sales), read from the hub (careers_sync open_roles 2, no error). Every brand keeps its roles in the hub, which has been connected to all eight businesses since Dec 23 (almash PRs 329, 331; server job `hub-check` reads ok for every stream)
+- Test: hub/db/tests/10_careers.sql, hub/src/lib/server/hub-link.pg.test.ts
 - Asked: Nov 12 (chat turn 4804)
 - Owner: "I want all Almash hiring pages to sync to a central Almash careers page and Almash should be hiring for customer service slash operations and for sales"
 - Rule: every Almash business hiring page feeds one central Almash careers page; Almash recruits for customer service and operations, and for sales.
