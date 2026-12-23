@@ -543,12 +543,12 @@
     "id": "REQ-046",
     "title": "Shared CarmaCars staff tools in every Almash build",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 15, Nov 24, Nov 30, Dec 1",
     "owner_quote": "\"Same inbox in every Almash build.\" (Dec 1) / leads hottest first \"Same for every Almash build.\" (Nov 30) / PDF filler and signing \"Same tool in every Almash build.\" (Nov 30) / tips \"on CarmaCars and across all Almash builds\" (Nov 15) / townhall and interviews in the site, \"the same setup should serve Almash staff\" (Nov 24)",
     "rule": "copied from CarmaCars into every build and the hub: central inbox for every channel, leads sorted by a heat score, the PDF filler and e-sign tool, tips, the call helper pop-up with scripts and signals, prize games, townhall and interviews inside the site.",
     "done_when": "each tool works in each build for a test person in every role it applies to.",
-    "proof": "none yet",
+    "proof": "Dec 23 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). Tips and prize games are in the brands that have them in their plan; the kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket. Open: a row by row check of Boook, BuyBack and PiggyBank against this list.",
     "test": "GAP"
   },
   {
