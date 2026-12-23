@@ -60,9 +60,10 @@ export async function serviceKeyFor(business: string): Promise<{ keyId: string; 
 /** A new secret for one direction (owner, Businesses page). Returned once, base64, for the business's env file. */
 export async function newServiceKey(actor: string, business: string, direction: KeyInfo['direction']): Promise<{ keyId: string; secret: string }> {
   const keyId = `${direction === 'hub_to_biz' ? `hub-to-${business}` : `${business}-to-hub`}-${stamp()}${shortRand()}`;
-  const secret = randomBytes(32);
-  await call('service_key_add', actor, business, direction, keyId, seal(env.keyEnc(), secret, `service-key:${keyId}`), '24 hours');
-  return { keyId, secret: secret.toString('base64') };
+  // the business signs with the text it is given (kit internal/sign.ts), so the text itself is what the hub keeps
+  const secret = randomBytes(32).toString('base64');
+  await call('service_key_add', actor, business, direction, keyId, seal(env.keyEnc(), Buffer.from(secret), `service-key:${keyId}`), '24 hours');
+  return { keyId, secret };
 }
 
 export const sealTotp = (secret: string, staffId: string) => seal(env.keyEnc(), secret, `totp:${staffId}`);

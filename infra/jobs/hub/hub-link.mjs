@@ -1,0 +1,58 @@
+// REQ-024, REQ-038: connects each business to the hub (spec 7.1). The two signing secrets of a business are made here,
+// sealed into hub.service_key and handed to the server in a file only root reads: nobody sees or types them, and none is printed.
+//   node hub-link.mjs check|link <plan.json> [<answer file>]
+// plan: [{slug, name, domain, live, in: <the business's key id for calls from the hub, or "">, out: <its key id for calls to the hub, or "">}]
+// check changes nothing. link makes a business row and a key only where the hub does not already hold that id, live.
+import { createCipheriv, randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+/** The hub's sealed layout (hub/src/lib/crypto/enc.ts seal): version 1, 12-byte IV, 16-byte tag, ciphertext. */
+export function seal(key, plain, aad) {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, iv);
+  c.setAAD(Buffer.from(aad));
+  const body = Buffer.concat([c.update(plain), c.final()]);
+  return Buffer.concat([Buffer.from([1]), iv, c.getAuthTag(), body]);
+}
+const DIRECTIONS = [['in', 'hub_to_biz', (s) => `hub-to-${s}`], ['out', 'biz_to_hub', (s) => `${s}-to-hub`]];
+
+/** Returns the KEY=value lines to add to each business's settings: <slug> <in|out> <key id> <secret>. */
+export async function link(sql, plan, mode, encKey) {
+  const lines = [];
+  for (const b of plan) {
+    const [row] = await sql`select status from hub.business where slug = ${b.slug}`;
+    const report = { business: b.slug, row: row?.status ?? 'missing' };
+    if (mode === 'link') {
+      if (!row) await sql`insert into hub.business (slug, name, internal_url, public_url, sso_redirect, status)
+        values (${b.slug}, ${b.name}, ${`http://${b.slug}-web:3000`}, ${`https://${b.domain}`}, ${`https://${b.domain}/sso/callback`}, ${b.live ? 'live' : 'setup'})`;
+      else if (b.live && row.status === 'setup') await sql`update hub.business set status = 'live' where slug = ${b.slug}`;
+    }
+    for (const [side, direction, name] of DIRECTIONS) {
+      const [known] = b[side] ? await sql`select 1 from hub.service_key where key_id = ${b[side]} and business = ${b.slug} and direction = ${direction} and retired_at is null` : [];
+      report[direction] = known ? 'connected' : 'not connected';
+      if (known || mode !== 'link') continue;
+      const id = `${name(b.slug)}-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}${randomBytes(3).toString('hex')}`;
+      // both sides sign with the text of the secret (kit internal/sign.ts takes a string), so its text is what is sealed
+      const secret = randomBytes(32).toString('hex');
+      await sql`select app.service_key_add(null, ${b.slug}, ${direction}, ${id}, ${seal(encKey, Buffer.from(secret), `service-key:${id}`)})`;
+      lines.push(`${b.slug} ${side} ${id} ${secret}`);
+      report[direction] = 'connected now';
+    }
+    const streams = await sql`select stream, last_ok_at, fail_count, left(last_error, 120) as error from hub.sync_state where business = ${b.slug} order by stream`;
+    report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}): ${s.error}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
+    console.log(JSON.stringify(report));
+  }
+  return lines;
+}
+
+if (process.argv[1]?.endsWith('hub-link.mjs')) {
+  const [mode, planFile, answer] = process.argv.slice(2);
+  if (!['check', 'link'].includes(mode)) throw new Error('usage: hub-link.mjs check|link <plan.json> [<answer file>]');
+  const encKey = Buffer.from((process.env.HUB_KEY_ENC ?? '').trim(), /[-_]/.test(process.env.HUB_KEY_ENC ?? '') ? 'base64url' : 'base64');
+  if (mode === 'link' && encKey.length !== 32) throw new Error('HUB_KEY_ENC must be 32 random bytes, base64');
+  const sql = (await import('postgres')).default(process.env.DATABASE_URL, { max: 1 });
+  try {
+    const lines = await link(sql, JSON.parse(readFileSync(planFile, 'utf8')), mode, encKey);
+    if (mode === 'link') writeFileSync(answer, lines.map((l) => `${l}\n`).join(''), { mode: 0o600 });
+  } finally { await sql.end(); }
+}

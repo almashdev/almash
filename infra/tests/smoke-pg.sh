@@ -122,6 +122,16 @@ step "health"
   fail "certificates are asked only of businesses in server/live"
 ok "a business without its domain here is a note, not a fault"
 
+step "hub link"
+( . "$ROOT/lib/common.sh"; . "$ROOT/lib/hub-link.sh"
+  env_set "$(env_file zillions)" INTERNAL_KEY_ID left-without-its-secret
+  printf 'zillions out zillions-to-hub-1 abc\nadrunners in hub-to-adrunners-1 def\n' > "$W/answer"
+  [ "$(hub_link_store "$W/answer" | tr '\n' ' ')" = "adrunners zillions " ] || exit 1
+  [ "$(env_get "$(env_file zillions)" HUB_CALL_SECRET) $(env_get "$(env_file adrunners)" HUB_KEY_SECRET)" = "abc def" ] || exit 1
+  hub_link_plan | jq -e 'map({(.slug): .}) | add | .zillions.out == "zillions-to-hub-1" and .zillions.in == "" and .zillions.live and .adrunners.in == "hub-to-adrunners-1" and (.adrunners.live | not) and (has("hub") | not)' > /dev/null || exit 1
+  [ "$(hub_link_addresses almash)" = almash ] && [ -z "$(hub_link_addresses almash)" ] ) || fail "hub link settings"
+ok "each business gets its keys under the names it reads, and the hub's address once"
+
 step "backups"
 # the server's image has a role postgres that Supabase's own tables grant to: the restore must know it too
 su_psql -d zillions -c 'create role postgres nologin' -c 'grant select on public.zil_orders to postgres'
