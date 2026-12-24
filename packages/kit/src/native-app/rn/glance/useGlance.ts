@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
+import { watchAlertTaps, type TapFirebase, type TapNotifications } from '../../alert-taps.ts';
 import { quickItems, quickPath, type Glance, type QuickAction } from '../../glance-sync.ts';
 
 /** Reads again when the app opens, comes back to the front, or someone signs in or out (`who` changes). */
@@ -30,4 +31,9 @@ export function useQuickActions(mod: QuickModule | null, byRole: ReadonlyArray<r
     const s = mod.addListener((a) => { const p = quickPath(a); if (p) open(p); });
     return () => s.remove();
   }, [mod, open, ready]);
+}
+
+/** A tap on an alert opens its page. `n`: expo-notifications. `f`: Firebase's two tap calls; both stay the same value between draws. */
+export function useAlertTaps(n: TapNotifications | null, f: TapFirebase | null, open: (path: string) => void, ready = true) {
+  useEffect(() => (ready ? watchAlertTaps(n, f, open) : undefined), [n, f, open, ready]);
 }
