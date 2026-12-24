@@ -591,11 +591,11 @@
     "id": "REQ-050",
     "title": "AI agents for remote staff roles, supervised (after all build work)",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 30",
     "owner_quote": "\"all of the staff types for VAs, such as customer service, fleet, finance, growth, and maybe even sales, can be created into agents. And admin can monitor these agents, or we can hire one full-time VA to monitor these agents. Either across all businesses or just for CarmaCars.\"",
     "rule": "role agents (customer service, operations, finance, growth, maybe remote sales) take escalations for every business, shared across brands or under an Almash master agent (owner to decide); field and in-person staff stay human; money stays a To do for a person. Final priority.",
-    "done_when": "the owner has chosen the setup and the agents run with a monitor view.",
+    "done_when": "the owner has chosen the setup and the agents run with a monitor view. Also: every staff role in all eight brands has a tested agent.",
     "proof": "queue doc sections 11, 14, 15; REQ-017 is the private plan",
     "test": "GAP"
   },
@@ -1318,5 +1318,53 @@
     "done_when": "every request here is done or waits only on an owner step that he has been given, and each brand's website, portals and phone app has been walked as every role with the faults fixed.",
     "proof": "the 64 requests open on Dec 24 are each handed to one thread.",
     "test": "GAP (each request and each new idea carries its own test)"
+  },
+  {
+    "id": "REQ-114",
+    "title": "One shared customer login across the brands",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Dec 24 2026 20:14 UTC (owner)",
+    "owner_quote": "\"And do all of the ideas that I've previously noted, implement them all right now.\" (the shared login of REQ-041)",
+    "rule": "the hub issues the sign-in, one kit module reads it, each brand adds a small hook. Not CarmaCars and not PiggyBank. Marketing consent stays per brand.",
+    "done_when": "a test customer signs in once and opens their account on every live hub brand, and a suspended one is refused on all of them.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-115",
+    "title": "White-label plans, free and paid, from one kit module",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Dec 24 2026 20:14 UTC (owner)",
+    "owner_quote": "\"And do all of the ideas that I've previously noted, implement them all right now.\" (the white-label tiers of REQ-041)",
+    "rule": "one kit module with the plans, plus the shared certificate and host router for partner sites. Prices are settings an Admin edits.",
+    "done_when": "a test partner on each plan gets what the plan says on their own host, and an unpaid plan falls back to the free one.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-116",
+    "title": "Hub tested end to end and improved",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Dec 24 2026 20:14 UTC (owner)",
+    "owner_quote": "\"Brainstorm as many things that would make any of the builds better, and do very thorough testing on every single build, and then implement it.\"",
+    "rule": "the hub half of REQ-113: every hub page walked as every role against live businesses, faults fixed, improvements built.",
+    "done_when": "the list of pages walked and improvements shipped is in docs, each with its test.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-117",
+    "title": "Phone app style check in the kit (the Almash half of CarmaCars REQ-328)",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "not started",
+    "asked": "Dec 24 2026 20:14 UTC (owner)",
+    "owner_quote": "\"do very thorough testing on every single build\"",
+    "rule": "one check in the kit that every brand app runs in CI.",
+    "done_when": "the check runs in the CI of every brand with an app and fails on a seeded fault.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
