@@ -18,12 +18,15 @@ job_run_node() { # job_run_node <slug> <dir> <shell script run in /job>
 }
 
 cmd_job() {
-  local s="${1:-}" name="${2:-}" dir="${3:-}"
-  reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir>"
+  local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
+  reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
+  [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"
   dir=$(readlink -f "$dir")
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
-  local overture="echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/sourcing/overture.mjs"
+  # Ajar's rental shops: the scripts import the kit's supply modules, which ship beside them (infra/jobs/ajar/kit-supply)
+  local supply="export AREAS='$areas'; echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; sed -i 's#@almash/kit/src/supply/#../../kit-supply/#' scripts/sourcing/*.ts scripts/sourcing/*.mjs"
+  local run_ts='node --experimental-strip-types --no-warnings'
   case "$s:$name" in
     *:tick-check)
       # read only: the brand's tick state files and one live tick answer (the secret is read here and never printed)
@@ -68,25 +71,30 @@ cmd_job() {
     ajar:rank)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp rank" ;;
     ajar:sourcing-overture)
-      # REQ-105: rental businesses of the Toronto area from the newest Overture Maps release; no email leaves; prints counts only; safe to run again
-      job_run_node "$s" "$dir" "$overture" ;;
+      # REQ-105, REQ-031: rental businesses of every province from the newest Overture Maps release; a province whose release is in
+      # already is skipped; no email leaves; prints counts only; safe to run again
+      job_run_node "$s" "$dir" "$supply; $run_ts scripts/sourcing/overture.mjs" ;;
+    ajar:sourcing-items)
+      # REQ-031: what those shops rent, from their own websites (robots.txt obeyed); bounded, goes on where it stopped; counts only
+      job_run_node "$s" "$dir" "$supply; MAX_MINUTES=50 HOSTS=24 $run_ts scripts/sourcing/items.mjs" ;;
     ajar:sourcing-refresh)
-      # REQ-105: the same import by itself (almash-sourcing.timer, once a week): only when Overture has a release not imported
-      # yet. The files come from the installed copy, so they are copied first. Off switch: Ajar's Admin setting sourcing_on.
-      local seen="$STATE/overture-$s.release" last work out rc=0
-      last=$(cat "$seen" 2>/dev/null || true); [[ "$last" =~ ^[0-9.-]*$ ]] || last=""
-      work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"
-      out=$(job_run_node "$s" "$work" "export LAST_RELEASE='$last'; $overture") || rc=$?
-      rm -rf "$work"; out=$(tail -n 1 <<<"$out")
-      if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
-        job_run sourcing-refresh "$s" failed '{}'
-        alert "sourcing-$s" fault "the monthly import of rental shops for $s failed: nothing was changed, it tries again next week"
-        die "sourcing-refresh failed"
-      fi
-      if jq -e 'has("live_now")' <<<"$out" > /dev/null; then jq -r .release <<<"$out" > "$seen"; fi
-      job_run sourcing-refresh "$s" ok "$out"
-      alert "sourcing-$s" clear "recovered: the monthly import of rental shops for $s"
-      echo "$out" ;;
+      # REQ-105, REQ-031: both by themselves (almash-sourcing.timer, once a week). The database knows which release is in and which
+      # website was read when. The files come from the installed copy, so they are copied first. Off switches: Ajar's Admin
+      # settings sourcing_on and sourcing_items_on.
+      local work out rc step
+      for step in 'overture.mjs' 'items.mjs'; do
+        rc=0; work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"; cp -R "$dir/kit-supply" "$work/"
+        out=$(job_run_node "$s" "$work" "$supply; MAX_MINUTES=100 HOSTS=16 $run_ts scripts/sourcing/$step") || rc=$?
+        rm -rf "$work"; out=$(tail -n 1 <<<"$out")
+        if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
+          job_run sourcing-refresh "$s" failed '{}'
+          alert "sourcing-$s" fault "the import of rental shops for $s failed at $step: nothing is lost, it tries again next week"
+          die "sourcing-refresh failed at $step"
+        fi
+        job_run sourcing-refresh "$s" ok "$out"
+        echo "$out"
+      done
+      alert "sourcing-$s" clear "recovered: the import of rental shops for $s" ;;
     ajar:page-counts)
       # read only: how many pages the grammar can answer, by family (the kit's counts module is copied beside the job as @almash/kit)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; mkdir -p kitcopy && cp -r packages/kit/src kitcopy/ && echo '{\"type\":\"module\"}' > kitcopy/package.json; sed 's#@almash/kit/src/seo/counts.ts#../../kitcopy/src/seo/counts.ts#' scripts/seo/page-counts.mjs > scripts/seo/page-counts.run.mjs; node --experimental-strip-types --no-warnings scripts/seo/page-counts.run.mjs" ;;
