@@ -22,7 +22,8 @@ const counts = () => call(sql`select app.supply_counts() as v`);
 async function importArea({ box, regions, whole }, release) {
   const { places, kept } = await readPlaces(release, box, pickLocal);
   const rows = dedupe(kept).filter((r) => r.country === 'CA' && regions.includes(r.region));
-  const live = await call(sql`select count(*)::int as v from app.supply_business where source = 'overture' and status = 'listed' and customer_id is null and region in ${sql(regions)}`);
+  const now = await sql`select region, count(*)::int as n from app.supply_business where source = 'overture' and status = 'listed' and customer_id is null and region in ${sql(regions)} group by region`;
+  const live = now.reduce((n, r) => n + r.n, 0);
   const listed = rows.filter((r) => r.listed).length;
   // a business missing from a release is hidden, so a broken release must not empty the site
   if (whole && !looksWhole(listed, live)) throw new Error(`${release}: only ${listed} businesses among ${places} places (${live} are live), nothing imported`);
@@ -31,9 +32,10 @@ async function importArea({ box, regions, whole }, release) {
     const r = await call(sql`select app.supply_import(${sql.json({ release, rows: rows.slice(i, i + 500) })}) as v`);
     for (const k of Object.keys(sum)) sum[k] += r[k];
   }
-  // only a whole province can say that something is gone
-  const gone = whole ? (await call(sql`select app.supply_import_done(${release}, ${regions}) as v`)).hidden_now : 0;
-  return { release, places, found: rows.length, ...sum, gone, live_now: (await counts()).listed };
+  // only a whole province can say that something is gone: one that came in short keeps what it has
+  const full = whole ? now.filter((r) => looksWhole(rows.filter((x) => x.listed && x.region === r.region).length, r.n, 1)).map((r) => r.region) : [];
+  const gone = full.length ? (await call(sql`select app.supply_import_done(${release}, ${full}) as v`)).hidden_now : 0;
+  return { release, places, found: rows.length, ...sum, gone, short: whole ? now.length - full.length : 0, live_now: (await counts()).listed };
 }
 /** Reads each business's own site, politely: robots.txt first, up to three pages, one reader a site. */
 async function sites() {

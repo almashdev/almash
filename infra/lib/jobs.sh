@@ -19,12 +19,13 @@ job_run_node() { # job_run_node <slug> <dir> <shell script run in /job>
 
 # An import that a timer runs from the installed files: only a release not imported yet is imported, a failure alerts and changes nothing.
 monthly_import() { # monthly_import <slug> <job> <alert name> <dir> <script> <what it is> <folders of dir it needs>
-  local s="$1" name="$2" key="$3" dir="$4" script="$5" what="$6" folders="$7" f work out last rc=0
+  local s="$1" name="$2" key="$3" dir="$4" script="$5" what="$6" folders="$7" f work out="" last rc=0
   local seen="$STATE/overture-$s.release"
   last=$(cat "$seen" 2>/dev/null || true); [[ "$last" =~ ^[0-9.-]*$ ]] || last=""
   work=$(mktemp -d)
-  for f in $folders; do mkdir -p "$work/$(dirname "$f")"; cp -R "$dir/$f" "$work/$f"; done
-  out=$(job_run_node "$s" "$work" "export LAST_RELEASE='$last'; $script") || rc=$?
+  # a missing folder is a failure that alerts, like any other
+  for f in $folders; do mkdir -p "$work/$(dirname "$f")"; cp -R "$dir/$f" "$work/$f" || rc=1; done
+  if [ "$rc" = 0 ]; then out=$(job_run_node "$s" "$work" "export LAST_RELEASE='$last'; $script") || rc=$?; fi
   rm -rf "$work"; out=$(tail -n 1 <<<"$out")
   if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
     job_run "$name" "$s" failed '{}'
