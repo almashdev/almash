@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { call } from '@/lib/db/repo';
 import { randomToken, sha256hex } from '@/lib/crypto/enc';
-import { getSession } from '@/lib/server/session';
+import { getAnySession } from '@/lib/server/session';
 import { env } from '@/lib/server/env';
 
 // 6.5 steps 2 to 4. The redirect goes only to the business's registered sso_redirect (from hub.business, never from
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const faQ = Number(q.get('fa'));
   const fa = fresh && Number.isInteger(faQ) && faQ > nowS - 600 && faQ <= nowS + 5 ? faQ : nowS;
   const self = `/sso/authorize?${new URLSearchParams({ biz, state, nonce, ...(fresh ? { fresh: '1', fa: String(fa) } : {}) })}`;
-  const s = await getSession();
+  const s = await getAnySession();
   if (!s) return NextResponse.redirect(`${base}/sign-in?next=${encodeURIComponent(self)}`, 303);
   if (s.aal !== 'aal2') return NextResponse.redirect(`${base}/sign-in/second-factor?next=${encodeURIComponent(self)}`, 303);
   if (fresh && !(await call<boolean>('second_factor_since', s.sid, new Date(fa * 1000)))) {

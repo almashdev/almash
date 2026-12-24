@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { backTo } from '@/lib/ui/links';
 
 // Before every page and route (10.6): a nonce CSP, frame-ancestors none, HSTS, nosniff; the cross-site write guard
 // (a POST, PUT, PATCH or DELETE from another origin is refused; /internal/ is signed and checks its own signature).
@@ -18,18 +19,20 @@ export function proxy(req: NextRequest) {
   // call insights on eventgw, the ringing tones on sdk.twilio.com; the microphone for this origin only. Sign-in and the
   // API keep the closed policy.
   const p = req.nextUrl.pathname;
-  const voice = !(p.startsWith('/sign-in') || p.startsWith('/sso') || p.startsWith('/api/') || p.startsWith('/internal/') || p.startsWith('/no-access'));
+  // the customer's pages under /id (0033) keep it too
+  const voice = !(p === '/id' || p.startsWith('/id/') || p.startsWith('/sign-in') || p.startsWith('/sso') || p.startsWith('/api/') || p.startsWith('/internal/') || p.startsWith('/no-access'));
   // 0017: the in-site call pages (the staff meeting, interviews, a candidate's link) reach the shared Almash LiveKit (its
   // wss address only when configured) and may open the camera and share the screen; every other page keeps them closed.
   const callPage = p.startsWith('/meeting/live') || p.startsWith('/hiring/interview/') || p.startsWith('/meet/i/');
   const lk = callPage && /^wss:\/\/[a-z0-9.-]+(:\d+)?$/i.test(process.env.LIVEKIT_URL ?? '') ? ` ${process.env.LIVEKIT_URL} ${process.env.LIVEKIT_URL!.replace(/^wss:/, 'https:')}` : '';
   const csp = [
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`, `style-src 'self' 'unsafe-inline'`,
-    "img-src 'self' data:", "font-src 'self'", `connect-src 'self'${voice ? ' wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com' : ''}${lk}`,
+    "img-src 'self' data: blob:", "font-src 'self'", `connect-src 'self'${voice ? ' wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com' : ''}${lk}`,
     `media-src 'self'${voice ? ' https://sdk.twilio.com' : ''}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
   ].join('; ');
   const h = new Headers(req.headers);
   h.set('x-nonce', nonce);
+  h.set('x-hub-path', backTo(req.nextUrl.pathname, req.nextUrl.searchParams));   // where sign-in returns to (always set here, never taken from the browser)
   h.set('content-security-policy', csp);
   const res = NextResponse.next({ request: { headers: h } });
   res.headers.set('content-security-policy', csp);

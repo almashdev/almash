@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -27,6 +27,15 @@
       "types": "./src/sso/index.ts",
       "default": "./dist/sso/index.js"
     },
+    "./customer-login": {
+      "types": "./src/customer-login/index.ts",
+      "default": "./dist/customer-login/index.js"
+    },
+    "./customer-login/button": {
+      "types": "./src/customer-login/AlmashSignInButton.tsx",
+      "default": "./dist/customer-login/AlmashSignInButton.js"
+    },
+    "./customer-login/button.css": "./src/customer-login/button.css",
     "./internal": {
       "types": "./src/internal/index.ts",
       "default": "./dist/internal/index.js"
@@ -726,7 +735,33 @@
     "./dictation/hook": {
       "types": "./src/dictation/useDictation.ts",
       "default": "./dist/dictation/useDictation.js"
-    }
+    },
+    "./plans": {
+      "types": "./src/plans/index.ts",
+      "default": "./dist/plans/index.js"
+    },
+    "./plans/model": {
+      "types": "./src/plans/model.ts",
+      "default": "./dist/plans/model.js"
+    },
+    "./plans/run": {
+      "types": "./src/plans/run.ts",
+      "default": "./dist/plans/run.js"
+    },
+    "./plans/plans.css": "./src/plans/plans.css",
+    "./personal-page": {
+      "types": "./src/personal-page/index.ts",
+      "default": "./dist/personal-page/index.js"
+    },
+    "./personal-page/model": {
+      "types": "./src/personal-page/model.ts",
+      "default": "./dist/personal-page/model.js"
+    },
+    "./personal-page/domains": {
+      "types": "./src/personal-page/domains.ts",
+      "default": "./dist/personal-page/domains.js"
+    },
+    "./personal-page/personal-page.css": "./src/personal-page/personal-page.css"
   },
   "bin": {
     "almash-contract-test": "./bin/contract-test.mjs",
@@ -738,6 +773,7 @@
     "almash-seo-overflow": "./bin/seo-overflow.mjs",
     "almash-float-overlap": "./bin/float-overlap.mjs",
     "almash-component-rules": "./bin/component-rules.mjs",
+    "almash-native-style": "./bin/native-style-check.mjs",
     "almash-page-width": "./bin/page-width.mjs",
     "almash-portal-widgets-width": "./bin/portal-widgets-width.mjs",
     "almash-learn": "./bin/learn.mjs",

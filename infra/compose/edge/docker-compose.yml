@@ -1,4 +1,4 @@
-# Project almash-edge: Caddy, the only container with public ports (80, 443 TCP, 443 UDP) (spec 2.1, 2.2, 9).
+# Project almash-edge: Caddy, the only container with public ports (80, 443 TCP, 443 UDP) (spec 2.1, 2.2, 9), and almash-hosts.
 # It joins every network so it can reach each app (<slug>-web) and its slim Supabase services by name.
 # Certificates: Cloudflare Origin CA (caddy/certs/<domain>/) where present, else Let's Encrypt.
 # .env holds CF_RANGES (Cloudflare's published ranges, refreshed by `almash up edge`) and ACME_EMAIL.
@@ -31,6 +31,42 @@ services:
       - caddy-config:/config
     healthcheck:
       test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      net-hub: {}
+      net-almash: {}
+      net-zillions: {}
+      net-cleanguys: {}
+      net-adrunners: {}
+      net-tokenrocket: {}
+      net-ajar: {}
+      net-boook: {}
+      net-buyback: {}
+
+  # which business a customer's host name belongs to (REQ-115, infra/hosts): asked by Caddy, never public
+  almash-hosts:
+    container_name: almash-hosts
+    image: node:22-bookworm-slim
+    command: [node, /almash/hosts/server.mjs]
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
+    # root without any capability: it can read root's own files of share/ and nothing else
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+    environment:
+      # changes with the code, so `almash up edge` starts the new one
+      HOSTS_REV: ${HOSTS_REV:-}
+    volumes:
+      - /opt/almash/share:/almash:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5
