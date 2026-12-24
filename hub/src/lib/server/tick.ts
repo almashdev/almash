@@ -3,12 +3,12 @@ import { syncOnce, type PlanItem, type SyncDeps } from '../sync/worker.ts';
 import { callBusiness } from './bizclient.ts';
 import { rotateSigningKeys } from './keys.ts';
 import { env } from './env.ts';
-import { digests, sendOutbox, sendPush } from './notify.ts';
+import { digests, sendCustomerMail, sendOutbox, sendPush } from './notify.ts';
 import { quoMinute } from './quo.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
-//   every minute      housekeeping, the missing-backup watch, the signing-key rotation check, the one digest per person,
+//   every minute      customer sign-in codes that did not leave at once (0033), housekeeping, the missing-backup watch, the signing-key rotation check, the one digest per person,
 //                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
 //                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
@@ -46,6 +46,8 @@ async function syncTick(s: State) {
 async function minuteTick(s: State) {
   if (s.minute) return;
   s.minute = true;
+  // first and on its own: a waiting sign-in code is not held up by anything below
+  try { await sendCustomerMail(); } catch (e) { console.error('[hub] customer sign-in mail failed', (e as Error).message); }
   try {
     await call('tick_clean');
     await call('voice_clean');

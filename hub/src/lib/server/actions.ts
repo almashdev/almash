@@ -214,6 +214,11 @@ const H: Record<string, Handler> = {
     await call('business_save', s.staff_id, p.slug, p.name, p.internal_url, p.public_url, p.sso_redirect, p.status, p.sort ?? 100);
     return ok();
   },
+  'customer.switch': async (s, raw) => {
+    const p = z.object({ business: slug.optional(), on: z.boolean() }).parse(raw);
+    await call('customer_switch', s.staff_id, p.business ?? null, p.on);
+    return ok();
+  },
   'card.save': async (s, raw) => {
     const p = z.object({ slug, name: text(80), mode: z.enum(['contract', 'bearer']), summary_url: z.string().max(200).optional(), key: z.string().trim().min(16).max(300).optional() }).parse(raw);
     if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
