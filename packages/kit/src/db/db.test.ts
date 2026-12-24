@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { callSql, createRepo, jsonb, sharedRead, clearSharedReads, DbError, type SqlClient } from './repo.ts';
+import { callSql, createRepo, jsonb, sharedRead, sharedVersion, clearSharedReads, DbError, type SqlClient } from './repo.ts';
 import { jsonbSafe } from './postgres.ts';
 import { createDoor, DOOR_CALLS, type RequestCache } from './door.ts';
 import { friendlyDbError, isRawDbError, maskPersonal, registerConstraints, friendlyText } from './friendly.ts';
@@ -68,4 +68,31 @@ test('sharedRead: one load for concurrent callers, fresh for 5 minutes, last goo
   await sharedRead('k', boom, t0 + 6 * 60_000);          // stale: serves the old value and refreshes in the background
   assert.deepEqual(await sharedRead('k', boom, t0 + 7 * 60_000), { n: 1 }, 'last good copy');
   await assert.rejects(() => sharedRead('never', boom, t0));
+});
+
+test('an Admin save clears the shared reads: the next one is fresh, a load begun before it is not kept, an outage serves the last good copy', async () => {
+  let n = 0;
+  const load = async () => ++n, sql = { query: async () => [{ r: null }] } as unknown as SqlClient, door = createDoor(createRepo(sql)), me = { id: 'u1', aal: 'aal2' as const };
+  assert.equal(await sharedRead('s', load), 1);
+  await door(me, 'staff_read', 'leads');
+  assert.equal(await sharedRead('s', load), 1, 'a read clears nothing');
+  const v = sharedVersion();
+  await door(me, 'admin_do', 'setting_set');
+  assert.equal(sharedVersion(), v + 1);
+  assert.equal(await sharedRead('s', load), 2);
+  // a load that began before the save answers its own caller only
+  clearSharedReads();
+  let old!: (x: number) => void;
+  const slow = sharedRead('s', () => new Promise<number>((r) => { old = r; }));
+  clearSharedReads();
+  const fresh = sharedRead('s', load);
+  old(99);
+  assert.deepEqual([await slow, await fresh, await sharedRead('s', load)], [99, 3, 3]);
+  clearSharedReads();
+  assert.equal(await sharedRead('s', async () => { throw new Error('down'); }), 3);
+  assert.equal(await sharedRead('s', load), 3, 'served at once, refreshed behind it');
+  assert.equal(await sharedRead('s', load), 4);
+  const bad = createDoor(createRepo({ query: async () => { throw new Error('no'); } } as unknown as SqlClient)), w = sharedVersion();
+  await assert.rejects(() => bad(me, 'admin_do', 'setting_set'));
+  assert.equal(sharedVersion(), w, 'a refused save clears nothing');
 });

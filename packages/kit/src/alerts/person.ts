@@ -5,6 +5,8 @@ export interface FeedAlert {
   id: string; title: string; url: string; created_at: string; tier?: string; code?: string | null; body?: string | null; read_at?: string | null; seen?: boolean;
   /** who or what it is about, when the brand's query says so; else the record its address opens */
   entity?: string | null; entity_id?: string | null;
+  /** marks of the person behind it (browser, email, phone) from app.alert_who; groupPerson uses them and never passes them on */
+  who?: readonly string[] | null;
 }
 export interface AlertGroup extends FeedAlert { lines: FeedAlert[]; unread: boolean }
 
@@ -19,12 +21,23 @@ export function aboutOf(x: FeedAlert): string | null {
   return /(^|&)(?!(range|page|days?|from|to|sort|limit|tab)=)\w+=[^&]*\d/.test(rest) || path.split('/').some((s) => /\d/.test(s)) ? `url:${path}?${rest}` : null;
 }
 
+/** The person behind each alert: two alerts are one person's when they open the same record or share a mark (the browser, the
+ *  email or the phone), also through a third alert, so a visit, a chat, a form and a booking of one person are together. */
+function personOf(items: readonly FeedAlert[]): (x: FeedAlert) => string | null {
+  const up = new Map<string, string>();
+  const root = (k: string): string => { let r = k; while (up.get(r) !== undefined && up.get(r) !== r) r = up.get(r)!; up.set(k, r); return r; };
+  const keys = (x: FeedAlert) => [aboutOf(x), ...(x.who ?? []).map((w) => `who:${w}`)].filter((k): k is string => !!k);
+  for (const x of items) { const [a, ...more] = keys(x); if (a) for (const b of more) up.set(root(b), root(a)); }
+  return (x) => { const [a] = keys(x); return a ? root(a) : null; };
+}
+
 /** Alerts about the same person (no gap over 30 minutes between two) become one card, lines oldest first. The newest gives the
  *  card its title and address; one unread or urgent line makes the card so. Newest first in, newest first out. */
 export function groupPerson(items: readonly FeedAlert[]): AlertGroup[] {
-  const out: AlertGroup[] = [], open = new Map<string, AlertGroup>();
-  for (const x of items) {
-    const k = aboutOf(x), g = k ? open.get(k) : undefined;
+  const out: AlertGroup[] = [], open = new Map<string, AlertGroup>(), person = personOf(items);
+  for (const full of items) {
+    // the marks stay on the server: a card and its lines never carry them
+    const k = person(full), g = k ? open.get(k) : undefined, { who: _who, ...x } = full;
     if (g && Date.parse(g.lines[g.lines.length - 1]!.created_at) - Date.parse(x.created_at) <= WITHIN_MS) {
       g.lines.push(x);
       g.unread ||= isUnread(x);
