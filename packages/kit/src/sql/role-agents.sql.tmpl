@@ -12,7 +12,7 @@
 --      it only asks a person for it (prepares = true).
 --   3. A role with preview_only (administrators) can never confirm a write.
 --   4. needs: the records a run must have read before a write; a message that states a date, a price or a payment needs them too.
---   5. A message carries no email address and no phone number, none of the business's banned words, and one goes to a person per item.
+--   5. A message needs the conversation read first, carries no email address and no phone number, none of the business's banned words, and one goes to a person per item.
 --   6. Training: an agent is switched on, and gets work, only while it has passed every academy section of its role.
 -- A business whose database keeps the server role out of its helpers revokes app._agent_* from it after this file.
 -- Placeholders: {{STAFF_TABLE}}, {{STAFF_ACTIVE}} and {{STAFF_ADMIN}} as in learn.sql.tmpl.
@@ -32,7 +32,7 @@ create table app.agent_role (
   brief        text not null check (length(brief) between 40 and 12000),
   preview_only boolean not null default false,
   staff_id     uuid unique references {{STAFF_TABLE}} (id) on delete set null,
-  key_hash     text check (key_hash ~ '^[0-9a-f]{64}$'),
+  key_hash     text unique check (key_hash ~ '^[0-9a-f]{64}$'),
   enabled      boolean not null default false,
   note         text check (length(note) <= 2000),
   max_per_hour integer not null default 12 check (max_per_hour between 1 and 120),
@@ -58,7 +58,7 @@ create table app.agent_tool (
   sample     jsonb not null default '{}'::jsonb check (jsonb_typeof(sample) = 'object'),
   primary key (role, tool),
   constraint agent_tool_no_money check (call like '%\_read' or prepares
-    or (name || ' ' || fixed::text) !~* '(refund|payout|payment|charge|deposit|withdraw|transfer|bank|wallet|mark_paid|setting|password|permission|staff_|access|delete|erase|merge)'),
+    or (name || ' ' || fixed::text) !~* '(refund|payout|payment|charge|deposit|withdraw|transfer|bank|wallet|mark_paid|setting|password|permission|staff_|access|delete|erase|merge|sign_?in|(^|[^a-z])(pay|paid|credits?|waive|fees?|rates?|prices?|role|roles|invite|keys?)([^a-z]|$)|(change|set|edit)_.*email)'),
   constraint agent_tool_message check (body_key is null or (call like '%\_do' and target_key is not null and cardinality(needs) > 0))
 );
 create table app.agent_item (
@@ -156,7 +156,7 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
 -- does a message state a date, a time, a price or a payment (CarmaCars REQ-1277)
 create function app._agent_states_facts(p text) returns boolean
 language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select p ~* '(\$\s?\d|\d\s?\$|\m\d+(\.\d+)?\s?(dollars|cad|usd|usdt|bucks|%)|\m\d{1,2}(:\d{2})?\s?(a\.?m\M|p\.?m\M)|\m\d{1,2}:\d{2}\M|\m\d{1,2}(st|nd|rd|th)\M|\m(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}|\m\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{4}-\d{2}-\d{2}|\m(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\M|\m(paid|payment|refund|deposit|e-?transfer|invoice)\M)' $$;
+  select p ~* '(\$\s?\d|\d\s?\$|\m\d+(\.\d+)?\s?(dollars|cad|usd|usdt|bucks|%)|\m\d{1,2}(:\d{2})?\s?(a\.?m\M|p\.?m\M)|\m\d{1,2}:\d{2}\M|\m\d{1,2}(st|nd|rd|th)\M|\m(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}|\m\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{4}-\d{2}-\d{2}|\m\d{1,2}/\d{1,2}\M|\m(cad|usd|usdt)\s?\d|\d\s+(a|per|an)\s+(day|night|week|month|hour|piece)\M|\m(next|this)\s+(week|month|weekend)\M|\m(noon|midnight|today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\M|\m(paid|payment|refund|deposit|e-?transfer|invoice)\M)' $$;
 create function app._agent_enqueue(p_role text, p_source text, p_ref text, p_kind text, p_title text, p_detail text, p_priority integer, p_by uuid default null) returns uuid
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare v uuid;
@@ -180,10 +180,10 @@ begin
   for r in select * from app.agent_role where enabled and staff_id is not null order by role loop
     select count(*) filter (where created_at >= date_trunc('day', p_now at time zone 'America/Toronto') at time zone 'America/Toronto'),
            count(*) filter (where source = 'todo' and status in ('queued', 'running')) into v_today, v_todo from app.agent_item where role = r.role;
-    for w in select x.* from app._agent_work(r.role) x where x.ref is not null order by x.priority nulls last, x.ref limit 200 loop
+    for w in select x.* from app._agent_work(r.role) x where x.ref is not null
+                and not exists (select 1 from app.agent_item i where i.role = r.role and i.source = x.source and i.source_ref = left(x.ref, 200)) order by x.priority nulls last, x.ref limit 200 loop
       exit when v_today >= r.max_per_day;
       continue when w.source = 'todo' and v_todo >= 3;
-      continue when exists (select 1 from app.agent_item i where i.role = r.role and i.source = w.source and i.source_ref = left(w.ref, 200));
       continue when w.source = 'inbox' and exists (select 1 from app.agent_item i where i.source = 'inbox' and split_part(i.source_ref, '@', 1) = split_part(w.ref, '@', 1)
                      and (i.status in ('queued', 'running') or (i.status = 'handed_back' and i.finished_at > p_now - interval '12 hours')));
       continue when w.source = 'todo' and (select count(*) >= 5 and count(*) filter (where i.status = 'done') = 0 from app.agent_item i
@@ -213,26 +213,27 @@ begin
   end loop;
   a := coalesce(p_args, '{}'::jsonb) || t.fixed;
   v_hash := md5(t.tool || a::text);
-  v_target := case when t.target_key is not null then a ->> t.target_key end;
+  v_target := case when t.target_key is not null then regexp_replace(lower(btrim(a ->> t.target_key)), '^0+(?=\d)', '') end;
   if v_err is null and v_write then
     if p_confirm and r.preview_only then v_err := 'This agent can only preview. Hand back with the preview, so a person does it.'; end if;
     if t.body_key is not null then
-      v_body := coalesce(a ->> t.body_key, '');
-      if v_body ~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' or v_body ~ '(^|\D)(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(\D|$)' then
+      -- every word that goes out, not only the body: a subject or a title is checked too
+      select coalesce(string_agg(x.value, E'\n'), '') into v_body from jsonb_each_text(a) x where x.key <> t.target_key and x.value !~* '^[0-9a-f]{8}-[0-9a-f-]{27}$';
+      if v_body ~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' or v_body ~ '(^|\D)(\+?1[\s.-]{0,3})?\(?\d{3}\)?[\s.-]{0,3}\d{3}[\s.-]{0,3}\d{4}(\D|$)' or v_body ~ '\+\d[\d\s().-]{7,}' then
         v_err := coalesce(v_err, 'A message never carries an email address or a phone number. Take it out.');
       end if;
       if v_body ~ '[–—]' then v_err := coalesce(v_err, 'No long dashes: use a comma or two sentences.'); end if;
       if (select s.banned is not null and v_body ~* s.banned from app.agent_setting s) then v_err := coalesce(v_err, 'This business never says that to a customer. Read the rules, then rewrite it.'); end if;
-      if exists (select 1 from app.agent_call c where c.item_id = e.id and c.tool = t.tool and c.state = 'done' and c.target is not distinct from v_target) then
+      if exists (select 1 from app.agent_call c join app.agent_tool m on m.role = r.role and m.tool = c.tool and m.body_key is not null
+                  where c.item_id = e.id and c.state = 'done' and c.target is not distinct from v_target) then
         v_err := coalesce(v_err, 'You already answered this person in this run. One answer per wait: finish now.');
       end if;
     end if;
-    if t.body_key is null or app._agent_states_facts(v_body) then
-      select array_agg(n) into v_missing from unnest(t.needs) n where not exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and c.tag = n);
-      if v_missing is not null then
-        v_err := coalesce(v_err, format('Check our records first: read %s, then say only what they show. A customer''s word is not a record.',
-          (select string_agg(format('%s (%s)', n, coalesce((select string_agg(x.tool, ' or ' order by x.tool) from app.agent_tool x where x.role = r.role and x.tag = n and x.call like '%\_read'), 'no tool: hand back')), ' and ') from unnest(v_missing) n)));
-      end if;
+    -- a message always needs the first record it names (the conversation); one that states a fact, and any other write, needs them all
+    select array_agg(n) into v_missing from unnest(case when t.body_key is null or app._agent_states_facts(v_body) then t.needs else t.needs[1:1] end) n where not exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and c.tag = n);
+    if v_missing is not null then
+      v_err := coalesce(v_err, format('Check our records first: read %s, then say only what they show. A customer''s word is not a record.',
+        (select string_agg(format('%s (%s)', n, coalesce((select string_agg(x.tool, ' or ' order by x.tool) from app.agent_tool x where x.role = r.role and x.tag = n and x.call like '%\_read'), 'no tool: hand back')), ' and ') from unnest(v_missing) n)));
     end if;
     if p_confirm and not exists (select 1 from app.agent_call c where c.item_id = e.id and c.hash = v_hash and c.state = 'preview') then
       v_err := coalesce(v_err, 'Preview it first: send the same call without confirm, read the answer, then confirm it.');
@@ -242,8 +243,8 @@ begin
   if v_err is null then
     begin
       v := case when t.call like 'own\_%' then app._agent_own(r.staff_id, t.name, a) else app._agent_door(r.staff_id, t.call, t.name, a) end;
-      -- a preview runs for real and is then rolled back, so the business's own refusals show before anything changes
-      if v_write and not coalesce(p_confirm, false) then raise exception 'preview' using errcode = 'AGPRE'; end if;
+      -- all but a confirmed write is rolled back: a preview shows the business's own refusals, and a read can never change anything
+      if not (v_write and coalesce(p_confirm, false)) then raise exception 'preview' using errcode = 'AGPRE'; end if;
     exception when sqlstate 'AGPRE' then null;
               when others then v_err := sqlerrm; v := null;
     end;
@@ -263,7 +264,7 @@ begin
   if coalesce(p_key_hash, '') !~ '^[0-9a-f]{64}$' then return jsonb_build_object('ok', false, 'status', 401, 'error', 'No key'); end if;
   if not app.rate_check('agent:' || left(p_key_hash, 16), 600, '1 minute') then return jsonb_build_object('ok', false, 'status', 429, 'error', 'Too many calls'); end if;
   select * into r from app.agent_role where key_hash = p_key_hash;
-  if r.role is null or r.staff_id is null then return jsonb_build_object('ok', false, 'status', 401, 'error', 'Unknown key'); end if;
+  if r.role is null or not exists (select 1 from {{STAFF_TABLE}} s where s.id = r.staff_id and {{STAFF_ACTIVE}}) then return jsonb_build_object('ok', false, 'status', 401, 'error', 'Unknown key'); end if;
   if p_op = 'alive' then
     return jsonb_build_object('ok', true, 'business', (select business from app.agent_setting), 'role', r.role, 'label', r.label, 'enabled', r.enabled, 'academy', app._agent_ready(r.role),
       'tools', (select count(*) from app.agent_tool t where t.role = r.role));
@@ -275,24 +276,27 @@ begin
     begin v := app.learn_attempt(r.staff_id, a ->> 'section', jsonb_build_object('answers', a -> 'answers'));
     exception when others then return jsonb_build_object('ok', false, 'status', 400, 'error', sqlerrm); end;
     return jsonb_build_object('ok', true, 'result', v, 'academy', app._agent_ready(r.role));
-  elsif p_op = 'spend' then
-    if a ->> 'level' in ('warn', 'pause') then
-      v_slug := format('agent_spend:%s:%s', a ->> 'level', left(a ->> 'period', 20));
+  end if;
+  if not r.enabled then return jsonb_build_object('ok', false, 'status', 403, 'error', 'This agent is switched off.'); end if;
+  if p_op = 'spend' then
+    if a ->> 'level' in ('warn', 'pause') and a ->> 'period' ~ '^\d{4}-\d{2}-\d{2}$' then
+      v_slug := format('agent_spend:%s:%s', a ->> 'level', a ->> 'period');
       if not exists (select 1 from app.audit_log where action = 'agent_spend' and subject = v_slug) then
-        insert into app.audit_log (actor, action, subject, detail) values (r.staff_id::text, 'agent_spend', v_slug, a - 'level');
+        insert into app.audit_log (actor, action, subject, detail) values (r.staff_id::text, 'agent_spend', v_slug, jsonb_build_object('spent', left(a ->> 'spent', 20), 'credit', left(a ->> 'credit', 20)));
         perform app._agent_handback(jsonb_populate_record(null::app.agent_item, jsonb_build_object('role', r.role, 'number', 'Agents', 'source', 'routine', 'source_ref', v_slug, 'priority', 1,
           'title', case a ->> 'level' when 'pause' then 'the agents paused, their monthly budget is used' else 'the agents used most of their monthly budget' end)));
       end if;
     end if;
     return jsonb_build_object('ok', true);
   end if;
-  if not r.enabled then return jsonb_build_object('ok', false, 'status', 403, 'error', 'This agent is switched off.'); end if;
   if p_op = 'sweep' then return jsonb_build_object('ok', true) || app._agent_sweep(); end if;
   if p_op = 'next' then
     if not app._agent_trained(r.role) then return jsonb_build_object('ok', true, 'item', null, 'why', 'training out of date: run the academy'); end if;
-    update app.agent_item set status = case when attempts >= 3 then 'failed' else 'queued' end, finished_at = case when attempts >= 3 then now() end,
-           outcome = case when attempts >= 3 then 'The agent stopped three times before it finished.' else outcome end
-     where role = r.role and status = 'running' and claimed_at < now() - interval '30 minutes';
+    for e in update app.agent_item set status = case when attempts >= 3 then 'failed' else 'queued' end, finished_at = case when attempts >= 3 then now() end,
+             outcome = case when attempts >= 3 then 'The agent stopped three times before it finished.' else outcome end
+       where role = r.role and status = 'running' and claimed_at < now() - interval '30 minutes' returning * loop
+      if e.status = 'failed' then perform app._agent_handback(e); end if;
+    end loop;
     select count(*) into v_n from app.agent_item where role = r.role and claimed_at > now() - interval '1 hour';
     if v_n >= r.max_per_hour then return jsonb_build_object('ok', true, 'item', null, 'why', 'hourly cap reached'); end if;
     v_max := case when a ->> 'max_priority' ~ '^[1-5]$' then (a ->> 'max_priority')::integer else 5 end;
@@ -310,6 +314,7 @@ begin
   select * into e from app.agent_item where id::text = lower(coalesce(a ->> 'id', '')) and role = r.role and status = 'running' for update;
   if e.id is null then return jsonb_build_object('ok', false, 'status', 404, 'error', 'That item is not running for this agent.'); end if;
   if p_op = 'call' then
+    if not app._agent_trained(r.role) then return jsonb_build_object('ok', true, 'refused', true, 'message', 'Your training is out of date. Finish now with hand_back.'); end if;
     if (select count(*) from app.agent_call where item_id = e.id) >= 120 then return jsonb_build_object('ok', true, 'refused', true, 'message', 'Too many steps for one item: hand back.'); end if;
     return jsonb_build_object('ok', true) || app._agent_call(r, e, a ->> 'tool', case when jsonb_typeof(a -> 'args') = 'object' then a -> 'args' else '{}'::jsonb end, coalesce(a -> 'confirm' = 'true'::jsonb, false));
   end if;
@@ -332,7 +337,7 @@ begin
         'waiting', case when v_admin then (select count(*) from app._agent_work(r.role) w where w.ref is not null and not exists (select 1 from app.agent_item i where i.role = r.role and i.source = w.source and i.source_ref = left(w.ref, 200))) end,
         'done_7d', (select count(*) from app.agent_item i where i.role = r.role and i.status = 'done' and i.finished_at > now() - interval '7 days'),
         'handed_back_7d', (select count(*) from app.agent_item i where i.role = r.role and i.status = 'handed_back' and i.finished_at > now() - interval '7 days'),
-        'failed_7d', (select count(*) from app.agent_item i where i.role = r.role and i.status = 'failed' and i.finished_at > now() - interval '7 days')) order by r.label), '[]'::jsonb) from app.agent_role r),
+        'failed_7d', (select count(*) from app.agent_item i where i.role = r.role and i.status = 'failed' and i.finished_at > now() - interval '7 days')) order by r.label), '[]'::jsonb) from app.agent_role r where v_admin or r.role = app.learn_role(p_staff)),
     'items', (select coalesce(jsonb_agg(q.x), '[]'::jsonb) from (select jsonb_build_object('id', i.id, 'number', i.number, 'role', i.role, 'source', i.source, 'title', i.title, 'status', i.status, 'outcome', i.outcome,
         'created_at', i.created_at, 'finished_at', i.finished_at, 'asked_by', (select s.name from {{STAFF_TABLE}} s where s.id = i.asked_by),
         'calls', case when v_admin then (select coalesce(jsonb_agg(jsonb_build_object('tool', c.tool, 'state', c.state) order by c.id), '[]'::jsonb) from app.agent_call c where c.item_id = i.id) end) as x
@@ -357,6 +362,8 @@ begin
   case p_action
     when 'ask' then
       if not r.enabled then raise exception 'The % agent is switched off.', r.label using errcode = 'P0001'; end if;
+      -- an agent reads and does what its role may: a person asks the agent of their own role, an Admin any
+      if not v_admin and r.role is distinct from app.learn_role(p_staff) then raise exception 'You can ask the agent of your own role.' using errcode = '42501'; end if;
       if length(btrim(coalesce(p ->> 'title', ''))) < 3 then raise exception 'Say what the agent should do.' using errcode = 'P0001'; end if;
       if (select count(*) from app.agent_item where asked_by = p_staff and status in ('queued', 'running')) >= 10 then raise exception 'You already have 10 requests waiting.' using errcode = 'P0001'; end if;
       v := app._agent_enqueue(r.role, 'staff', null, 'ask', p ->> 'title', p ->> 'detail', 2, p_staff);

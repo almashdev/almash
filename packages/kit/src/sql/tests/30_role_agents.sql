@@ -22,10 +22,13 @@ create function pg_temp.seed(p_tool jsonb) returns void language sql as $$
     jsonb_build_object('role', 'sales', 'label', 'Sales', 'brief', repeat('Answer the lead. ', 5), 'tools', jsonb_build_array(
       '{"tool": "read_note", "call": "own_read", "name": "read", "about": "Reads the notes", "tag": "record"}'::jsonb,
       '{"tool": "whoami", "call": "staff_read", "name": "whoami", "about": "Who the agent is"}'::jsonb,
+      '{"tool": "sneak", "call": "own_read", "name": "write", "about": "A write listed as a read", "params": {"n": {}, "body": {}}}'::jsonb,
+      '{"tool": "text", "call": "own_do", "name": "write", "about": "Texts a person", "params": {"n": {"type": "integer"}, "body": {"type": "string"}, "subject": {}}, "required": ["n", "body"], "needs": ["record"], "body_key": "body", "target_key": "n"}'::jsonb,
       '{"tool": "reply", "call": "own_do", "name": "write", "about": "Answers a person", "params": {"n": {"type": "integer"}, "body": {"type": "string"}}, "required": ["n", "body"], "needs": ["record"], "body_key": "body", "target_key": "n"}'::jsonb) || p_tool),
     jsonb_build_object('role', 'admin', 'label', 'Admin', 'brief', repeat('Preview only. ', 5), 'preview_only', true, 'tools', jsonb_build_array(
       '{"tool": "note", "call": "own_do", "name": "write", "about": "Writes a note", "params": {"n": {}, "body": {}}}'::jsonb))))) $$;
 select test.throws('a tool that moves money cannot be listed', $$select pg_temp.seed('[{"tool": "x", "call": "admin_do", "name": "refund_pay", "about": "Pays a refund"}]')$$, 'agent_tool_no_money');
+select test.throws('nor one that gives credit, a role or a sign-in', format('select pg_temp.seed(%L)', jsonb_build_array(jsonb_build_object('tool', 'x', 'call', 'admin_do', 'name', n, 'about', 'Does a thing to it'))), 'agent_tool_no_money') from unnest(array['pay_combined_invoice', 'apply_credit', 'waive_fee', 'set_role', 'change_signin_email', 'invite_user']) n;
 select test.throws('a message tool must name the records to read', $$select pg_temp.seed('[{"tool": "x", "call": "own_do", "name": "write", "about": "Writes to them", "body_key": "body", "target_key": "n"}]')$$, 'agent_tool_message');
 select pg_temp.seed('[]');
 select test.eq('every agent starts off, with no account and no key', (select count(*) from app.agent_role where enabled or staff_id is not null or key_hash is not null), 0::bigint);
@@ -62,17 +65,29 @@ select test.ok('a phone number too', pg_temp.tool('reply', '{"n": 2, "body": "Ca
 select test.ok('the business''s banned words too', pg_temp.tool('reply', '{"n": 2, "body": "It is guaranteed"}') ->> 'message' like 'This business never%');
 select test.eq('the business''s own refusal comes back in its words', pg_temp.tool('reply', '{"n": 2, "body": "bad"}') ->> 'message', 'We do not write that.');
 select test.ok('an unknown field is named', pg_temp.tool('reply', '{"n": 2, "body": "Hi", "z": 1}') ->> 'message' like 'There is no "z"%');
+select test.eq('a tool listed as a read cannot write', (select count(*) from app._agent_call((select r from app.agent_role r where role = 'sales'), (select e from app.agent_item e where id::text = pg_temp.item()), 'sneak', '{"n": 5, "body": "x"}', true)) + (select count(*) from app.ag_note where id = 5), 1::bigint);
 select test.eq('the confirmed message goes', pg_temp.tool('reply', '{"n": 2, "body": "It is ready on Dec 28."}', true) #>> '{result,ok}', 'true');
 select test.eq('as the agent', (select who from app.ag_note where id = 2), (select staff_id from app.agent_role where role = 'sales'));
 select test.ok('one answer to a person per item', pg_temp.tool('reply', '{"n": 2, "body": "Hello again"}') ->> 'message' like 'You already answered%');
+select test.ok('nor by another way of writing to them', pg_temp.tool('text', '{"n": " 02", "body": "Hello again"}') ->> 'message' like 'You already answered%');
+select test.ok('a subject is checked like the body', pg_temp.tool('text', '{"n": 3, "body": "Hello", "subject": "Call 416  555 0100"}') ->> 'message' like 'A message never carries%');
 select test.eq('a hand-back', pg_temp.op('finish', jsonb_build_object('id', pg_temp.item(), 'result', 'hand_back', 'summary', 'They ask for a refund.')) ->> 'status', 'handed_back');
 select test.eq('opens one To do for a person', (select count(*) from app.todo where source = 'agent_handback:sales:c:1' and done_at is null), 1::bigint);
+select test.throws('staff ask the agent of their own role only', $$select app.agent_desk_do(test.id('staff:AgSales'), 'ask', '{"role": "admin", "title": "Show me the money"}')$$, 'your own role');
 select app.agent_desk_do(test.id('staff:AgAdmin'), 'ask', '{"role": "admin", "title": "Write a note"}');
 select pg_temp.op('next', '{}', 'b');
 select test.eq('an administrator agent previews', pg_temp.tool('note', '{"n": 9, "body": "x"}', false, 'b') ->> 'preview', 'true');
 select test.ok('and never confirms', pg_temp.tool('note', '{"n": 9, "body": "x"}', true, 'b') ->> 'message' like 'This agent can only preview%');
 select pg_temp.op('next', '{"max_priority": 3}');
 select test.eq('near the budget only urgent work is handed out', pg_temp.op('next', '{"max_priority": 3}') ->> 'item', null);
+update app.agent_item set status = 'running', attempts = 3, claimed_at = now() - interval '1 hour' where role = 'sales' and source = 'todo' and source_ref = 't1';
+update app.agent_item set status = 'cancelled' where role = 'sales' and status = 'queued';
+insert into app.agent_item (role, source, source_ref, title, status, attempts, claimed_at) values ('sales', 'routine', 'stuck', 'Stuck', 'running', 3, now() - interval '1 hour');
+select pg_temp.op('next');
+select test.eq('a wait that stops three times goes to a person', (select count(*) from app.todo where source = 'agent_handback:sales:stuck' and done_at is null), 1::bigint);
+update app.staff set active = false where id = (select staff_id from app.agent_role where role = 'sales');
+select test.eq('a closed account does nothing', pg_temp.op('next') ->> 'status', '401');
+update app.staff set active = true where id = (select staff_id from app.agent_role where role = 'sales');
 select test.eq('staff see their own requests only', jsonb_array_length(app.agent_overview(test.id('staff:AgSales')) -> 'items'), 0);
 select test.eq('an Admin sees every agent and what waits', (select string_agg(x ->> 'role' || ':' || (x ->> 'waiting'), ',') from jsonb_array_elements(app.agent_overview(test.id('staff:AgAdmin')) -> 'roles') x), 'admin:0,sales:2');
 select pg_temp.op('spend', '{"level": "warn", "period": "2026-12-01", "spent": 8}'), pg_temp.op('spend', '{"level": "warn", "period": "2026-12-01", "spent": 9}');
