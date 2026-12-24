@@ -32,7 +32,7 @@ export interface GlanceView { at: string; board: Board | null; /** most pressing
 /** The brand's own words. Slots: {ref} a reference number, {n} a count, {time} a clock time or a day, {item} one of `items`. */
 export interface Vocab { phrases: Readonly<Record<string, string>>; items?: readonly string[] }
 
-const REF = '[A-Z]{1,5}-?\\d{1,8}(?:-\\d{1,3})?';
+const REF = '[A-Z]{1,5}(?:-[A-Z]{1,5}){0,2}-?\\d{1,8}(?:-\\d{1,3})?';
 const COUNT = '\\d{1,4}';
 const CLOCK = '(?:1[0-2]|[1-9])(?::[0-5]\\d)? ?[ap]\\.?m\\.?';
 const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow)\\.?(?:,? (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.? \\d{1,2})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.? \\d{1,2}';

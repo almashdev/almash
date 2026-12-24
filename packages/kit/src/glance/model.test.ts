@@ -15,7 +15,7 @@ test('an amount, a name, a phone number, an email or an address never passes, wh
   assert.equal(textProblem('Maria Lopez', V), "not one of the brand's own phrases");
   assert.equal(textProblem('Job for Maria', V), "not one of the brand's own phrases");
   assert.equal(textProblem('Garden shed cleaning at 9:30 a.m.', V), "not one of the brand's own phrases", 'an item off the list');
-  for (const good of ['Your crew is on the way', 'Job CG-10842', '3 jobs today', 'Window cleaning at 9:30 a.m.', 'Power washing at Fri, Jan 2', 'Today', '12', '']) assert.equal(textProblem(good, V), null, good);
+  for (const good of ['Your crew is on the way', 'Job CG-10842', 'Job CG-J-1001', '3 jobs today', 'Window cleaning at 9:30 a.m.', 'Power washing at Fri, Jan 2', 'Today', '12', '']) assert.equal(textProblem(good, V), null, good);
 });
 
 test('safeGlance takes out what may not leave the app and says why without repeating it', () => {

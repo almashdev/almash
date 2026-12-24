@@ -48,6 +48,7 @@ export default createLiveActivity('Live', LiveIos);
 - `useGlance(glance, who, ready)` in the root: `who` is a text that changes when someone signs in or out.
 - `glance.run(true)` after a write that starts or ends the thing in progress (clock in, on my way).
 - `setBackgroundMessageHandler(getMessaging(), () => glance.run(true))` in `index.ts`, and `refresh: true` in the server's `FcmBrand`, so an alert also renews the widget while the app is closed.
+- That alert can start the app behind the Lock Screen: in the root, wait until `AppState` is `active` before asking for Face ID or reading the sign-in, or the app opens locked or stays on its loading screen.
 - `useQuickActions(QuickActions, byRole, roles, open, ready)`: up to four pages for the first of the person's roles.
 - A widget, a card and a quick action open `<scheme>://<path>`: every path must be in the app's links.
 
