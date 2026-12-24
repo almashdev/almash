@@ -15,6 +15,7 @@ type PushDue = Array<{ id: number; title: string; body: string; url: string; tok
 export async function digests(): Promise<void> {
   await call('digest_queue', 'morning');
   await call('digest_queue', 'eod');
+  await call('weekly_queue');   // 0041: Mondays, to the people who asked for it
 }
 
 export async function sendOutbox(env: (k: string) => string | undefined = (k) => process.env[k]): Promise<number> {

@@ -12,6 +12,7 @@ import { quoMinute } from './quo.ts';
 //                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
 //                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
+//                     the health of each business (0041, every 5 minutes; every minute while one is down),
 //                     and growth (0030): once a day per business from 9:00 Toronto, its listings, promos and their To dos
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
@@ -26,13 +27,23 @@ const deps: SyncDeps = {
       const ap = (d as { approvals?: unknown } | null)?.approvals;
       if (Array.isArray(ap)) await call('sync_approvals', b, json(ap));
     },
-    money: (b, rows) => call('sync_money', b, json(rows)),
+    money: (b, rows, c) => call('sync_money', b, json(rows), c),
     meta: (b, m) => call('sync_meta', b, json(m)),
     customers: (b, rows, c) => call('sync_customers', b, json(rows), c)
   },
   failed: (b, s, e) => call('sync_failed', b, s, e),
   today: () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
 };
+
+/** Asks each business that is due whether it is up, and keeps the answer (0041): the health line on Today. */
+async function healthMinute() {
+  const due = await call<string[]>('health_due');
+  await Promise.all(due.map(async (b) => {
+    const r = await callBusiness<{ ok?: boolean; version?: unknown; schema?: unknown; db_schema?: unknown }>(b, 'GET', '/health', { timeoutMs: 5000 });
+    const text = (v: unknown) => (v === undefined || v === null ? undefined : String(v));
+    await call('health_save', b, r.ok && r.data?.ok !== false, json(r.ok ? { version: text(r.data?.version), schema: text(r.data?.schema), db_schema: text(r.data?.db_schema), message: 'It answered, and says it is not well.' } : { message: r.message }));
+  }));
+}
 
 type State = { started: boolean; syncing: boolean; minute: boolean };
 const g = globalThis as unknown as { __hubTick?: State };
@@ -59,6 +70,7 @@ async function minuteTick(s: State) {
     await sendOutbox();
     await sendPush();
   } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); }
+  try { await healthMinute(); } catch (e) { console.error('[hub] health check failed', (e as Error).message); }
   try { await quoMinute(); } catch (e) { console.error('[hub] Quo minute failed', (e as Error).message); } finally { s.minute = false; }
 }
 
