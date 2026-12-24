@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createInternalHandler, ApiFailure, healthPayload, MemoryIdempotency, once, type Route } from './handler.ts';
 import { signRequest, verifySignature, SKEW_S } from './sign.ts';
 import { decodeCursor, encodeCursor, page, parseLimit, plainSentence } from './envelope.ts';
-import { checkShape, ORDER } from './schemas.ts';
+import { checkShape, CUSTOMER, ORDER } from './schemas.ts';
 import { runConformance, report } from './conformance.ts';
 import { FakeHub } from '../sso/fake-hub.ts';
 import { HubKeys } from '../sso/verify.ts';
@@ -42,6 +42,12 @@ test('schemas flag a missing field, a wrong kind and a non-integer cents value',
   assert.ok(checkShape({ ...ok, total_cents: 10.5 }, ORDER).some((p) => /integer/.test(p)));
   assert.ok(checkShape({ ...ok, placed_at: 'yesterday' }, ORDER).length);
   const { id: _id, ...noId } = ok; assert.ok(checkShape(noId, ORDER).some((p) => /id: missing/.test(p)));
+});
+
+test('a customer may carry the company they call for; a business that does not send it still conforms', () => {
+  const c = { id: '1', kind: 'client', name: 'Robin Sample', since: null, orders_count: 0, lifetime_cents: 0, currency: 'CAD', last_order_at: null, open_orders: 0, consent: {}, flags: [], url: null };
+  assert.deepEqual([checkShape(c, CUSTOMER), checkShape({ ...c, company: null }, CUSTOMER), checkShape({ ...c, company: 'Example Property Ltd' }, CUSTOMER)], [[], [], []]);
+  assert.ok(checkShape({ ...c, company: 7 }, CUSTOMER).length);
 });
 
 test('idempotency: the same key runs once', async () => {

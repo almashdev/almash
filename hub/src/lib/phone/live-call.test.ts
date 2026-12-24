@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { routeCaller } from '../../../../packages/kit/src/comms/brand.ts';
-import { greetingFor, scriptTabs } from '../../../../packages/kit/src/comms/calls.ts';
+import { callerTitle, companyBeside, greetingFor, scriptTabs } from '../../../../packages/kit/src/comms/calls.ts';
 import { buildLiveCall, toRecord, type PopupRow } from './live-call.ts';
 
 const brands = [{ id: 'cleanx', name: 'Clean X' }, { id: 'zillx', name: 'Zill X' }, { id: 'ajarx', name: 'Ajar X' }];
@@ -64,4 +64,34 @@ test('0018: a business off the line (not in the brands list) is never a match, e
   const c = buildLiveCall({ ...row, matches: [{ business: 'tokenrocket', customer_id: 't1', source: 'directory' }] }, brands, routeCaller([t], brands, ['tokenrocket']));
   assert.equal(c.match.mode, 'none');
   assert.equal(greetingFor(c, 'Sam'), 'Hello, this is Sam. How can I help?', 'the greeting is the staff member\'s name and no business');
+});
+
+test('0032: the caller\'s company is on the record and beside the name, for the business on screen only', () => {
+  const z = toRecord('zillx', { id: 'z9', name: 'Robin Caller', company: '  Example Property Ltd ', items: [] })!;
+  const a = toRecord('cleanx', { id: 'c4', name: 'Robin Caller' })!;
+  assert.equal(z.company, 'Example Property Ltd');
+  assert.equal(a.company, null, 'a business that sends no company still works');
+  assert.equal(toRecord('zillx', { id: 'z9', company: 'x'.repeat(300) })!.company!.length, 120);
+  const c = buildLiveCall(row, brands, routeCaller([a, z], brands));
+  assert.equal(callerTitle(c), 'Robin Caller');
+  assert.equal(companyBeside(c, z), 'Example Property Ltd');
+  assert.equal(companyBeside(c, a), null);
+  // a company account with no person: the company is the title, said once, and the greeting is not to "Example"
+  const only = buildLiveCall({ ...row, thread: { ...row.thread, name: null } }, brands, routeCaller([toRecord('zillx', { id: 'z9', company: 'Example Property Ltd' })!], brands));
+  assert.equal(callerTitle(only), 'Example Property Ltd');
+  assert.equal(companyBeside(only, only.match.records[0]!), null);
+  const named = buildLiveCall(row, brands, routeCaller([toRecord('zillx', { id: 'z9', name: 'Example Property Ltd', company: 'Example Property Ltd' })!], brands));
+  assert.equal(greetingFor(named, 'Cara'), 'Hello, this is Cara. How can I help?');
+  // a business that does not answer keeps the company it last sent
+  const kept = buildLiveCall({ ...row, matches: [{ business: 'ajarx', customer_id: 'old-7', company: 'Example Property Ltd', source: 'lookup' }] }, brands, routeCaller([], brands, ['ajarx']));
+  assert.equal(companyBeside(kept, kept.match.records[0]!), 'Example Property Ltd');
+});
+
+test('the open work of every business is read: open_items, its own word for an item, and a list of customers', () => {
+  const r = toRecord('zillx', [{ id: 'z9', name: 'Robin', open_items: [
+    { kind: 'order', id: 'o1', label: 'Order 10001, paid', at: '2026-11-12T10:00:00Z', url: '/staff/orders/o1' },
+    { kind: 'rental', number: 'R-100', status: 'accepted', url: '/staff/requests/q1' }, { kind: 'invoice', id: 'x' }] }])!;
+  assert.deepEqual(r.items.map((i) => [i.kind, i.id, i.label, i.status, i.open]), [['job', 'o1', 'Order 10001, paid', '', true], ['booking', '/staff/requests/q1', 'R-100', 'accepted', true]]);
+  assert.equal(r.items[1]!.at, 0, 'an item with no time sorts last');
+  assert.equal(toRecord('zillx', []), null, 'an empty list is an unknown number');
 });
