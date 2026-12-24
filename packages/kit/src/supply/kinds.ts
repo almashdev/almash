@@ -2,7 +2,14 @@
 // is a plain row for the brand's own importer. A place that is clearly something else (a hotel chain, an apartment tower, a
 // drafting office filed under "boats") is left out. A doubtful one comes back with listed false: staff see it, visitors do not.
 // Rental companies for cars are never picked: the cars on Boook and Ajar are the CarmaCars ones (fleet-source).
-import type { OverturePlace } from './overture.ts';
+// declared here, not in overture.ts: a web site that reads the feed must never need the parquet reader, not even for its types
+export interface OverturePlace {
+  id: string; confidence: number | null; operating_status?: string | null;
+  names: { primary?: string | null } | null; taxonomy: { primary?: string | null; hierarchy?: string[] | null } | null;
+  websites?: string[] | null; phones?: string[] | null; emails?: string[] | null;
+  addresses?: Array<{ freeform?: string | null; locality?: string | null; region?: string | null; postcode?: string | null; country?: string | null }> | null;
+  lat: number; lng: number;
+}
 
 export type SupplyKind = 'stay' | 'boat' | 'jet_ski' | 'chauffeur' | 'car';
 export interface LocalBusiness {
