@@ -6,7 +6,7 @@ import { Act } from '@/components/Act';
 import { Badge, Card, Kv, PageHead, ago, when } from '@/components/ui';
 
 export const metadata = { title: 'Businesses' };
-type B = { slug: string; name: string; status: string; contract: string; internal_url: string; public_url: string; sso_redirect: string; sort: number;
+type B = { slug: string; name: string; status: string; contract: string; internal_url: string; public_url: string; sso_redirect: string; customer_login: boolean; customer_redirect: string; sort: number;
   sync: Record<string, { last_ok_at: string | null; fail_count: number; last_error: string | null }>; last_backup: string | null; last_restore_test: string | null;
   urgent_alerts: number; keys: Array<{ key_id: string; direction: string; created_at: string; retired_at: string | null }>; roles: number; members: number };
 type Health = { ok: boolean; version: string; schema: number; db_schema: number; contract: string };
@@ -23,12 +23,14 @@ const fields = (b?: B) => [
 // test, urgent alerts, keys and their rotation.
 export default async function Businesses() {
   const s = await requireOwner('/businesses');
-  const list = await call<B[]>('portal_businesses', s.staff_id);
+  const [list, settings] = await Promise.all([call<B[]>('portal_businesses', s.staff_id), call<Record<string, { on?: boolean } | undefined>>('settings')]);
+  const customers = settings['customer.login']?.on === true;
   const health = await Promise.all(list.map((b) => callBusiness<Health>(b.slug, 'GET', '/health', { timeoutMs: 2000 })));
   return (
     <>
       <PageHead title="Businesses" purpose={`The hub runs schema ${SCHEMA_MARKER}. Each business below as the hub sees it now.`}>
         <Act action="business.save" label="Add a business" variant="primary" fields={fields()} done="Saved." />
+        <Act action="customer.switch" payload={{ on: !customers }} label={customers ? 'Switch off the customer login' : 'Switch on the customer login'} confirm={customers ? 'Customers can no longer use their Almash login on any business. Each business keeps its own sign-in.' : 'Customers can use one Almash login on every business where it is switched on below.'} done="Saved." />
       </PageHead>
       <div className="h-grid">
         {list.map((b, i) => {
@@ -41,12 +43,14 @@ export default async function Businesses() {
                 ['Sync', Object.entries(b.sync).map(([k, v]) => `${k} ${v.last_ok_at ? `${ago(v.last_ok_at)} ago` : 'never'}${v.fail_count ? ` (${v.fail_count} failures)` : ''}`).join(', ') || 'never'],
                 ['Last backup', b.last_backup ? when(b.last_backup) : 'none recorded'], ['Last restore test', b.last_restore_test ? when(b.last_restore_test) : 'none recorded'],
                 ['Roles, members', `${b.roles}, ${b.members}`],
+                ['Customer login', `${!b.customer_login ? 'off' : customers ? 'on' : 'on here, but switched off for the whole hub'}, returns to ${b.customer_redirect}`],
                 ['Keys', b.keys.map((k) => `${k.key_id} (${k.direction === 'hub_to_biz' ? 'hub to business' : 'business to hub'}, ${when(k.created_at, false)}${k.retired_at ? ', retiring' : ''})`).join('; ') || 'none']
               ]} />
               <p className="row">
                 <Act action="business.save" label="Edit" fields={fields(b)} done="Saved." />
                 <Act action="business.key" payload={{ business: b.slug, direction: 'hub_to_biz' }} label="New hub key" confirm="Make a new hub-to-business key? The old one keeps working for 24 hours." done="Made." />
                 <Act action="business.key" payload={{ business: b.slug, direction: 'biz_to_hub' }} label="New business key" confirm="Make a new business-to-hub key? The old one keeps working for 24 hours." done="Made." />
+                <Act action="customer.switch" payload={{ business: b.slug, on: !b.customer_login }} label={b.customer_login ? 'Customer login off' : 'Customer login on'} confirm={b.customer_login ? `Customers can no longer open ${b.name} with their Almash login. Its own sign-in stays.` : `Switch this on only after ${b.name} is live with the return address above (docs/kit/customer-login.md).`} done="Saved." />
               </p>
             </Card>);
         })}

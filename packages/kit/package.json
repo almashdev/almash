@@ -26,6 +26,15 @@
       "types": "./src/sso/index.ts",
       "default": "./dist/sso/index.js"
     },
+    "./customer-login": {
+      "types": "./src/customer-login/index.ts",
+      "default": "./dist/customer-login/index.js"
+    },
+    "./customer-login/button": {
+      "types": "./src/customer-login/AlmashSignInButton.tsx",
+      "default": "./dist/customer-login/AlmashSignInButton.js"
+    },
+    "./customer-login/button.css": "./src/customer-login/button.css",
     "./internal": {
       "types": "./src/internal/index.ts",
       "default": "./dist/internal/index.js"

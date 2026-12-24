@@ -69,16 +69,19 @@ export class HubKeys {
   }
 }
 
-const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 512;
+export const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 512;
 
-export async function verifyAssertion(token: string, o: VerifyOptions): Promise<Verified> {
-  const fail = (reason: Refusal): Verified => ({ ok: false, reason });
+export type TokenRefusal = Exclude<Refusal, 'replayed' | 'no_second_factor' | 'stale_second_factor' | 'unknown_role'>;
+/** The checks every hub token shares, in order: alg and typ, key, signature, issuer, audience, times, nonce. The caller
+ *  then checks its own claims and, last, that the jti is new (staff here, customers in ../customer-login/verify.ts). */
+export async function openHubToken(token: string, typ: string, o: { slug: string; nonce: string; keys: HubKeys; issuer?: string; now?: number }): Promise<{ ok: true; c: Record<string, unknown> & { iss: string; aud: string; nonce: string; iat: number; exp: number } } | { ok: false; reason: TokenRefusal }> {
+  const fail = (reason: TokenRefusal) => ({ ok: false as const, reason });
   const nowS = Math.floor((o.now ?? Date.now()) / 1000);
   const jws = splitJws(token);
   if (!jws) return fail('malformed');
   // 1. alg and typ, before any key lookup
   if (jws.header.alg !== 'EdDSA') return fail('bad_alg');
-  if (jws.header.typ !== SSO_TYP) return fail('bad_typ');
+  if (jws.header.typ !== typ) return fail('bad_typ');
   // 2. kid in the hub's key set
   if (!str(jws.header.kid)) return fail('unknown_kid');
   let key: CryptoKey | null;
@@ -98,6 +101,14 @@ export async function verifyAssertion(token: string, o: VerifyOptions): Promise<
   if (nowS - c.iat > MAX_TOKEN_AGE_S + CLOCK_SKEW_S) return fail('too_old');
   // 6. nonce
   if (!str(c.nonce) || !str(o.nonce) || !constantTimeEqual(c.nonce, o.nonce)) return fail('bad_nonce');
+  return { ok: true, c: c as never };
+}
+
+export async function verifyAssertion(token: string, o: VerifyOptions): Promise<Verified> {
+  const fail = (reason: Refusal): Verified => ({ ok: false, reason });
+  const t = await openHubToken(token, SSO_TYP, o);
+  if (!t.ok) return t;
+  const c = t.c;
   // shape of the rest
   if (!str(c.sub) || !str(c.sid) || !str(c.email) || !str(c.jti) || !str(c.role) || typeof c.sfa !== 'number' || typeof c.mv !== 'number') return fail('bad_claims');
   // 8. second factor (before the replay store: a refused token is not recorded)

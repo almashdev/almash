@@ -726,7 +726,20 @@ Break-glass (D8): each business has one local owner account in `app.local_admin`
 enabled only while env `BREAK_GLASS=1`, set by running that repo's deploy with input `break_glass: on`. Every use
 is audited and raises an alert when the hub is back.
 
-Customer and supplier sign-in is untouched by all of this: each business's own Auth, own users, own tokens.
+Supplier sign-in is untouched by all of this: each business's own Auth, own users, own tokens. Customers keep their
+account and session at each business too; the hub can prove their email address to it (6.5b).
+
+### 6.5b One login for customers (REQ-114, `0033`)
+
+- `/id/authorize?biz&state&nonce` (a native app adds `app=1&code_challenge`, S256). Not signed in: `/id/sign-in` (email, then a
+  6 digit code). First time for a business: `/id/continue` says that the email address is shared. Then back to the
+  registered `<public_url>/account/almash/callback` with a code (60 seconds, once), never to an address in the request.
+- The business's server posts the code (and an app's PKCE verifier) to `/internal/v1/customer/exchange`, signed with its
+  own key, and gets an EdDSA assertion: typ `almash-customer+jwt`; `iss`, `aud`, `sub`, `email`, `email_verified: true`,
+  `nonce`, `iat`, `exp` (5 minutes), `jti`. The staff verifier refuses this typ and the customer one refuses `almash-sso+jwt`.
+- Own tables, functions and cookies (`__Host-almash_id`): no path leads from a customer session to a staff page.
+- The hub says the same for a known and an unknown address. Which account opens is the business's decision.
+- Off until the owner switches a business on (Businesses page).
 
 ### 6.6 Combined portal
 
@@ -1055,6 +1068,7 @@ address itself.
 | Hub sign-in, per address | 20 attempts an hour |
 | TOTP check, per session | 5 failures, then the session ends |
 | SSO authorize, per session | 30 a minute |
+| Almash login codes (0033) | 5 in 15 minutes and 20 a day per email, 20 an hour per address, 300 an hour in all; 5 tries per code |
 | Customer sign-in and sign-up (each business's Auth) | Auth's own limits set to 30 an hour per address for sign-up and 10 per 5 minutes for sign-in, plus Turnstile on the forms |
 | Any visitor-callable function that writes (contact form, quote request, booking request) | 10 an hour per address per function, enforced in SQL; a test fails if a new one lacks the call |
 | Internal API, per key | 600 a minute |
