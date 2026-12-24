@@ -59,7 +59,6 @@ export default async function Businesses() {
                 <Act action="business.key" payload={{ business: b.slug, direction: 'hub_to_biz' }} label="New hub key" confirm="Make a new hub-to-business key? The old one keeps working for 24 hours." done="Made." />
                 <Act action="business.key" payload={{ business: b.slug, direction: 'biz_to_hub' }} label="New business key" confirm="Make a new business-to-hub key? The old one keeps working for 24 hours." done="Made." />
                 <Act action="customer.switch" payload={{ business: b.slug, on: !b.customer_login }} label={b.customer_login ? 'Customer login off' : 'Customer login on'} confirm={b.customer_login ? `Customers can no longer open ${b.name} with their Almash login. Its own sign-in stays.` : `Switch this on only after ${b.name} is live with the return address above (docs/kit/customer-login.md).`} done="Saved." />
-              </p>
               </div>
             </Card>);
         })}

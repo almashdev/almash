@@ -53,7 +53,7 @@ Paths are in the brand repo, under `apps/<brand>-native/`.
 
 ## The kit's own shared phone components
 
-The same rules on `packages/kit/src/native-app/rn`: `ui.tsx` slid its Sheet with Reduce Motion on (fixed in 0.50.0). Still open: colour literals in `Blocks.tsx`, `Marketing.tsx` and `VisitorMap.tsx` (dark hero and map art), and weight 800 in `Marketing.tsx`.
+The same rules on `packages/kit/src/native-app/rn`: `ui.tsx` slid its Sheet with Reduce Motion on (fixed in 0.51.0). Still open: colour literals in `Blocks.tsx`, `Marketing.tsx` and `VisitorMap.tsx` (dark hero and map art), and weight 800 in `Marketing.tsx`.
 
 ## One decision for the owner
 

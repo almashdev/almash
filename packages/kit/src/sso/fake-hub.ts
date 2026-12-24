@@ -78,13 +78,14 @@ export class FakeHub {
         const now = Date.now();
         const a = await this.assertion({ aud: c.slug, nonce: c.nonce, staff: o.staff, now, ...(c.fresh ? { overrides: { sfa: Math.floor(now / 1000) - (o.reuseSecondFactor ? 3600 : 0) } } : {}) });
         sids.set(JSON.parse(Buffer.from(a.split('.')[1]!, 'base64url').toString()).sid, c.slug);
-        return send(200, { assertion: a });
+        return send(200, { data: { assertion: a } });
       }
       if (u.pathname === '/internal/v1/sso/check' && req.method === 'POST') {
         let raw = ''; for await (const c of req) raw += c;
         const { sid } = JSON.parse(raw || '{}') as { sid?: string };
         const active = !!sid && !revoked.has(sid);
-        return send(200, { active, role: o.staff.role, functions: o.staff.functions ?? [], mv: 1, sfa: Math.floor(Date.now() / 1000) });
+        const data = { active, role: o.staff.role, functions: o.staff.functions ?? [], mv: 1, sfa: Math.floor(Date.now() / 1000) };
+        return send(200, { ...data, data });
       }
       if (u.pathname === '/id/authorize') {
         const slug = u.searchParams.get('biz') ?? '', back = o.customerRedirects?.[slug];
