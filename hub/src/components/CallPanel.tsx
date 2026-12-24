@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useAct } from './useAct';
 import { dayClockTo } from '../../../packages/kit/src/time/clock.ts';
 import { tagLabel } from '../../../packages/kit/src/comms/brand.ts';
-import { callState, callTimer, callerTitle, faqSearch, greetingFor, itemsView, notesView, recordTabs, scriptTabs, tagChoice } from '../../../packages/kit/src/comms/calls.ts';
+import { callState, callTimer, callerTitle, companyBeside, faqSearch, greetingFor, itemsView, notesView, recordTabs, scriptTabs, tagChoice } from '../../../packages/kit/src/comms/calls.ts';
 import type { PopupData } from '@/lib/phone/types';
 
 // the kit clock: the same words on the server and in every browser (no hydration mismatch, CarmaCars Release 46)
@@ -26,6 +26,7 @@ export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupDat
   const [noteTag, setNoteTag] = useState<string | null>(tag.suggested);
   const records = recordTabs(c, brands, chosen);
   const active = records.find((r) => r.active)?.record ?? null;
+  const company = companyBeside(c, active);
   const tabs = scriptTabs(brands, scripts, c.match.tagged, tab);
   const shownTab = tabs.find((t) => t.active);
   const items = itemsView(c, brands);
@@ -33,7 +34,7 @@ export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupDat
     <div className="stack">
       <div className="row" {...handle} style={{ justifyContent: 'space-between', ...handle?.style }}>
         <div>
-          <div className="h-call__who">{c.match.mode === 'none' ? callerTitle(c) : <Link href={`/people?q=${encodeURIComponent(c.number)}`} data-testid="caller-profile">{callerTitle(c)}</Link>}</div>
+          <div className="h-call__who">{c.match.mode === 'none' ? callerTitle(c) : <Link href={`/people?q=${encodeURIComponent(c.number)}`} data-testid="caller-profile">{callerTitle(c)}</Link>}{company && <span data-testid="caller-company">, {company}</span>}</div>
           <div className="small"><span className="mono">{c.number}</span> · {callState(c)}{c.live ? ` ${callTimer(c, Date.now())}` : ''} · {c.past.calls} calls, {c.past.texts} texts before</div>
         </div>
         {onClose && <button className="btn btn--ghost btn--sm" type="button" onClick={onClose}>Close</button>}
