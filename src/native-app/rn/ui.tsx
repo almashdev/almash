@@ -1,0 +1,154 @@
+// The shared native component set: every screen in every brand app uses these and nothing else (no one-off styles).
+// Motion matches the site (120, 200, 240 ms ease-in-out, press squash, 40 ms stagger); hit areas are at least 44 pt.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { HIT, motion, radius, space, type, useTheme } from './theme';
+
+const ease = Easing.bezier(0.4, 0, 0.2, 1);
+const tick = () => Haptics.selectionAsync().catch(() => {});
+export const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
+/** Fades and lifts children in, staggered by index. Skipped under reduced motion. */
+export function Reveal({ i = 0, children }: { i?: number; children: ReactNode }) {
+  const { reduce } = useTheme();
+  const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) return;
+    Animated.timing(v, { toValue: 1, duration: motion.t3, delay: Math.min(i, 8) * motion.stagger, easing: ease, useNativeDriver: true }).start();
+  }, [i, reduce, v]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>{children}</Animated.View>;
+}
+
+/** Press squash shared by every tappable thing. */
+export function Pressy({ onPress, children, label, disabled, style, role = 'button' }: { onPress?: () => void | Promise<unknown>; children: ReactNode; label?: string; disabled?: boolean; style?: object; role?: 'button' | 'link' | 'tab' }) {
+  const { reduce } = useTheme();
+  const scale = useRef(new Animated.Value(1)).current;
+  const to = (x: number) => (reduce ? scale.setValue(1) : Animated.timing(scale, { toValue: x, duration: motion.t1, easing: ease, useNativeDriver: true }).start());
+  return (
+    <Animated.View style={[{ transform: [{ scale }] }, style]}>
+      <Pressable accessibilityRole={role} accessibilityLabel={label} disabled={disabled} hitSlop={8} onPressIn={() => to(0.97)} onPressOut={() => to(1)} onPress={async () => { tick(); await onPress?.(); }} style={{ minHeight: HIT, justifyContent: 'center' }}>
+        {children}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+export function Button({ title, onPress, kind = 'primary', busy = false, disabled = false }: { title: string; onPress: () => void | Promise<unknown>; kind?: 'primary' | 'accent' | 'quiet'; busy?: boolean; disabled?: boolean }) {
+  const { c } = useTheme();
+  const bg = kind === 'primary' ? c.ink : kind === 'accent' ? c.accent : 'transparent';
+  const fg = kind === 'primary' ? c.onInk : kind === 'accent' ? c.ink : c.ink;
+  return (
+    <Pressy onPress={onPress} disabled={disabled || busy} label={title}>
+      <View style={[s.btn, { backgroundColor: bg, borderColor: kind === 'quiet' ? c.line : bg, opacity: disabled ? 0.5 : 1 }]}>
+        {busy ? <ActivityIndicator color={fg} /> : <Text numberOfLines={2} style={[s.btnText, { color: fg }]}>{title}</Text>}
+      </View>
+    </Pressy>
+  );
+}
+
+export function Field(p: TextInputProps & { label: string; error?: string }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text style={[s.label, { color: c.text2 }]}>{p.label}</Text>
+      <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...p} style={[s.input, { color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
+      {p.error ? <Text accessibilityLiveRegion="polite" style={{ color: c.bad, fontSize: type.small }}>{p.error}</Text> : null}
+    </View>
+  );
+}
+
+export function Screen({ children, scroll = true, pad = true }: { children: ReactNode; scroll?: boolean; pad?: boolean }) {
+  const { c } = useTheme();
+  const inner = { padding: pad ? space.l : 0, gap: space.m };
+  if (!scroll) return <View style={[{ flex: 1, backgroundColor: c.bg }, inner]}>{children}</View>;
+  return <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
+}
+export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+  const { c } = useTheme();
+  const body = <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>{children}</View>;
+  return onPress ? <Pressy onPress={onPress}>{body}</Pressy> : body;
+}
+export function H1({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h1, fontWeight: '700', color: c.text }}>{children}</Text>; }
+export function H2({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h2, fontWeight: '600', color: c.text }}>{children}</Text>; }
+export function P({ children, quiet }: { children: ReactNode; quiet?: boolean }) { const { c } = useTheme(); return <Text style={{ fontSize: type.body, lineHeight: 22, color: quiet ? c.text2 : c.text }}>{children}</Text>; }
+export function Note({ kind, children }: { kind: 'ok' | 'warn' | 'bad'; children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityLiveRegion="polite" style={{ fontSize: type.body, color: c[kind] }}>{children}</Text>; }
+export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind?: 'accent' | 'ok' | 'warn' | 'bad' }) {
+  const { c } = useTheme();
+  const fg = kind === 'accent' ? c.accentInk : c[kind];
+  return <View style={[s.badge, { borderColor: fg }]}><Text style={{ color: fg, fontSize: type.small, fontWeight: '600' }}>{children}</Text></View>;
+}
+
+/** A row in a list: title, optional detail and trailing text; the whole row is one tap target. */
+export function Row({ title, detail, trailing, onPress }: { title: string; detail?: string; trailing?: string; onPress?: () => void }) {
+  const { c } = useTheme();
+  const body = (
+    <View style={[s.row, { borderColor: c.line }]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text numberOfLines={2} style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{title}</Text>
+        {detail ? <Text numberOfLines={2} style={{ color: c.text2, fontSize: type.small }}>{detail}</Text> : null}
+      </View>
+      {trailing ? <Text style={{ color: c.text2, fontSize: type.small }}>{trailing}</Text> : null}
+    </View>
+  );
+  return onPress ? <Pressy onPress={onPress} role="link">{body}</Pressy> : body;
+}
+
+/** A remote photo with a surface-coloured placeholder and a fade in. `alt` is required. */
+export function Photo({ uri, alt, ratio = 4 / 3 }: { uri: string | null; alt: string; ratio?: number }) {
+  const { c, reduce } = useTheme();
+  const [on, setOn] = useState(reduce);
+  return (
+    <View style={{ aspectRatio: ratio, backgroundColor: c.surface, borderRadius: radius.inner, overflow: 'hidden' }}>
+      {uri ? <Image source={{ uri }} accessibilityLabel={alt} onLoad={() => setOn(true)} style={{ flex: 1, opacity: on ? 1 : 0 }} resizeMode="cover" /> : null}
+    </View>
+  );
+}
+
+export function Skeleton({ lines, rows, height = 16 }: { lines?: number; rows?: number; height?: number }) {
+  const { c, reduce } = useTheme();
+  const n = rows ?? lines ?? 3;
+  const v = useRef(new Animated.Value(0.6)).current;
+  useEffect(() => {
+    if (reduce) return;
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 700, easing: ease, useNativeDriver: true }), Animated.timing(v, { toValue: 0.6, duration: 700, easing: ease, useNativeDriver: true })]));
+    a.start();
+    return () => a.stop();
+  }, [reduce, v]);
+  const tall = height > 24;
+  return <Animated.View accessibilityLabel="Loading" style={{ opacity: v, gap: tall ? space.m : space.s }}>{Array.from({ length: n }, (_, i) => <View key={i} style={{ height, width: !tall && i === n - 1 && n > 1 ? '60%' : '100%', borderRadius: tall ? radius.outer : 6, backgroundColor: c.surface }} />)}</Animated.View>;
+}
+
+/** Staggered entrance for list rows by index (alias of Reveal). */
+export function Enter({ index, children }: { index: number; children: ReactNode }) {
+  return <Reveal i={index}>{children}</Reveal>;
+}
+
+export function Empty({ title, body }: { title: string; body?: string }) {
+  return <View style={{ paddingVertical: space.xxl, gap: space.s, alignItems: 'center' }}><H2>{title}</H2>{body ? <P quiet>{body}</P> : null}</View>;
+}
+
+/** A bottom sheet for pickers, filters and confirmations. */
+export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} />
+      <View style={{ backgroundColor: c.card, padding: space.l, gap: space.m, borderTopLeftRadius: radius.outer, borderTopRightRadius: radius.outer }}>
+        <H2>{title}</H2>
+        {children}
+        <Button title="Close" kind="quiet" onPress={onClose} />
+      </View>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  btn: { minHeight: HIT, paddingHorizontal: space.l, paddingVertical: space.m, borderRadius: radius.outer, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  btnText: { fontSize: type.body, fontWeight: '600', textAlign: 'center' },
+  label: { fontSize: type.small, fontWeight: '600' },
+  input: { minHeight: HIT, fontSize: type.input, paddingHorizontal: space.m, paddingVertical: space.s, borderRadius: radius.inner, borderWidth: 1 },
+  card: { borderRadius: radius.outer, borderWidth: 1, padding: space.l, gap: space.s },
+  badge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: space.s, paddingVertical: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m, borderBottomWidth: StyleSheet.hairlineWidth }
+});

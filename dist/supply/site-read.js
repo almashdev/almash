@@ -1,0 +1,228 @@
+import { guardedFetch } from "./guarded-fetch.js";
+// no answer from robots.txt, told apart from a site that says no
+const CLOSED = 'User-agent: *\nDisallow: /\n# no answer';
+export const SITE_READER_AGENT = 'LocalListingsReader/1.0';
+/** robots.txt: may this agent read the path? The longest matching rule of our group (else of "*") decides. */
+export function robotsAllows(robots, agent, path) {
+    const groups = [];
+    let open = false;
+    for (const raw of robots.slice(0, 100_000).split(/\r?\n/)) {
+        const line = raw.slice(0, 2000).split('#')[0], c = line.indexOf(':'), k = line.slice(0, Math.max(0, c)).trim().toLowerCase(), v = line.slice(c + 1).trim();
+        if (c < 1 || (k !== 'user-agent' && k !== 'allow' && k !== 'disallow'))
+            continue;
+        if (k === 'user-agent') {
+            if (!open)
+                groups.push({ agents: [], rules: [] });
+            groups.at(-1).agents.push(v.toLowerCase());
+            open = true;
+            continue;
+        }
+        open = false;
+        if (groups.length && v)
+            groups.at(-1).rules.push([k === 'allow', v]);
+    }
+    const me = agent.toLowerCase().split('/')[0];
+    const mine = groups.filter((g) => g.agents.some((a) => a !== '*' && a && me.includes(a)));
+    const rules = (mine.length ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
+    let best = [true, -1];
+    for (const [ok, pat] of rules) {
+        // the pattern as pieces between stars, matched in order (no regular expression is built from a stranger's file)
+        const end = pat.endsWith('$'), parts = (end ? pat.slice(0, -1) : pat).split('*');
+        let at = 0, hit = path.startsWith(parts[0]);
+        if (hit) {
+            at = parts[0].length;
+            for (const p of parts.slice(1)) {
+                const i = path.indexOf(p, at);
+                if (i < 0) {
+                    hit = false;
+                    break;
+                }
+                at = i + p.length;
+            }
+        }
+        if (hit && end && at !== path.length && !(parts.length > 1 && path.endsWith(parts.at(-1))))
+            hit = false;
+        if (hit && (pat.length > best[1] || (pat.length === best[1] && ok)))
+            best = [ok, pat.length];
+    }
+    return best[0];
+}
+const ENT = { amp: '&', nbsp: ' ', quot: '"', apos: "'", lt: '<', gt: '>', eacute: 'é', egrave: 'è', agrave: 'à', ecirc: 'ê', ocirc: 'ô', ccedil: 'ç', commat: '@', period: '.' };
+const unent = (s) => s.replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,8}));/gi, (all, d, x, n) => { const c = d ? Number(d) : x ? parseInt(x, 16) : 0; return c ? (c <= 0x10ffff ? String.fromCodePoint(c) : ' ') : ENT[String(n).toLowerCase()] ?? all; });
+/** The page without its scripts, styles and comments. One pass: a hostile page cannot make it slow. An unclosed block ends the page. */
+export function stripBlocks(html) {
+    const low = html.toLowerCase();
+    let out = '', at = 0;
+    const start = /<!--|<(script|style|noscript|svg|template)(?=[\s>/])/g;
+    for (let m = start.exec(low); m; m = start.exec(low)) {
+        out += html.slice(at, m.index) + ' ';
+        const close = m[1] ? low.indexOf(`</${m[1]}`, start.lastIndex) : low.indexOf('-->', start.lastIndex);
+        if (close < 0)
+            return out;
+        const end = m[1] ? low.indexOf('>', close) : close + 2;
+        if (end < 0)
+            return out;
+        at = start.lastIndex = end + 1;
+    }
+    return out + html.slice(at);
+}
+/** A page's visible words on one line. */
+export function pageText(html) {
+    return unent(stripBlocks(html).replace(/<[^<>]{0,3000}>/g, ' ')).replace(/\s+/g, ' ').trim();
+}
+const FREE_MAIL = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|protonmail|proton|bell|sympatico|rogers|shaw|telus|telusplanet|cogeco|videotron|eastlink|sasktel|mts|mymts|xplornet|xplore|tbaytel|vianet|persona|nfld|nl\.rogers|pei\.sympatico|ns\.sympatico|globetrotter|oricom|northwestel|bellnet|bellaliant|execulink|ontera|sogetel|cgocable|kos|nexicom|wightman|hurontel|bmts|tnt21|gbtel|muskoka|citywest|uniserve|island)(\.net)?\.(com|ca|net|org|qc\.ca|on\.ca)$/i;
+const BAD_LOCAL = /^(no-?reply|do-?not-?reply|donotreply|privacy|abuse|postmaster|webmaster|hostmaster|careers?|jobs?|hr|emplois?|press|media|legal|dmca|billing|accounts?payable|accounting|unsubscribe|example|your-?name|your-?email|email|name|user|username|john\.?doe|test|sentry|wix|domain)$/i;
+const BAD_DOMAIN = /(^|\.)(example|sentry|wixpress|sentry-next|godaddy|domain|yourdomain|mysite|email|squarespace|wordpress|shopify|cloudflare|w3|schema|googleapis|gstatic|png|jpg)\.|\.(png|jpe?g|gif|webp|svg|css|js)$/i;
+const GOOD_LOCAL = /^(info|information|contact|hello|bonjour|reservations?|booking|bookings|book|reserve|stay|office|bureau|sales|charters?|rentals?|location|frontdesk|reception|dispatch|limo|admin|inquir\w+|enquir\w+|accueil|auberge|motel|hotel|resort|lodge|cottages?)/i;
+const siteOf = (h) => { const p = h.toLowerCase().replace(/^www\./, '').split('.'); return p.slice(/^(qc|on|bc|ab|mb|sk|ns|nb|pe|nf|nl|yk|nt|nu|co|com|gc)$/.test(p.at(-2) ?? '') && p.length > 2 ? -3 : -2).join('.'); };
+const credited = (before) => /\b(web ?site|site|design\w*|develop\w*|powered|built|created|hosted|hosting|maintained|photos?|photography|theme|conception|r[eé]alis\w+)\b[^.!?]{0,40}$/i.test(before);
+/** The address the business publishes for itself: on its own domain, or a personal mailbox service. A web designer's or a
+ * partner's address on the page is on another domain and is never taken. */
+export function publishedEmail(html, text, host) {
+    const found = new Set();
+    // a personal mailbox counts only as a link to write to, or right after words such as "email" or "contact"; never after "website by"
+    const live = stripBlocks(html);
+    for (const m of live.matchAll(/mailto:([^"'?\s<>]{5,120})/gi)) {
+        let a = m[1];
+        try {
+            a = decodeURIComponent(a);
+        }
+        catch { /* as written */ }
+        a = unent(a);
+        if (!credited(pageText(live.slice(Math.max(0, m.index - 200), m.index).replace(/<[^<>]*$/, ''))))
+            found.add(a);
+    }
+    for (const m of text.matchAll(/(?<![\p{L}\p{N}._%+-])[a-z0-9][a-z0-9._%+-]{0,60}@[a-z0-9-]{1,60}(?:\.[a-z0-9-]{2,30}){1,3}/giu)) {
+        const before = text.slice(Math.max(0, m.index - 60), m.index);
+        if (!credited(before) && (siteOf(m[0].split('@')[1]) === siteOf(host) || /e-?mail|courriel|contact|write|[eé]cri|reach|reserv|r[eé]serv|book|info|call|phone|t[eé]l/i.test(before)))
+            found.add(m[0]);
+    }
+    const ok = [...found].map((e) => e.toLowerCase().replace(/^[.\-_]+|[.\-_,;:]+$/g, '')).filter((e) => {
+        const m = /^([a-z0-9._%+-]{1,64})@([a-z0-9.-]{3,100}\.[a-z]{2,12})$/.exec(e);
+        return !!m && !BAD_LOCAL.test(m[1]) && !BAD_DOMAIN.test(m[2]) && !/^[0-9a-f]{20,}$/.test(m[1]) && (siteOf(m[2]) === siteOf(host) || FREE_MAIL.test(m[2]));
+    });
+    const score = (e) => (siteOf(e.split('@')[1]) === siteOf(host) ? 2 : 0) + (GOOD_LOCAL.test(e) ? 1 : 0);
+    return ok.sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+const NO_SOLICIT = /\bno (?:unsolicited|soliciting|solicitations?|solicitors?|spam|sales (?:calls|e-?mails?)|marketing (?:e-?mails?|calls)|commercial (?:e-?mails?|messages?|electronic))|\bunsolicited (?:commercial |marketing |electronic |bulk |sales )*(?:e-?mails?|messages?|offers?|communications?|solicitations?|inquiries)|\b(?:do not|don'?t|please refrain from|must not)\b.{0,50}\b(?:solicit\w*|marketing (?:e-?mails?|messages?)|commercial (?:electronic )?(?:e-?mails?|messages?)|promotional (?:e-?mails?|messages?))|(?:aucune?|pas de|sans) (?:sollicitations?|publicit[ée]s? non|courriels? (?:commercia\w+|publicitaires?|non sollicit\w+))|courriels? non sollicit/i;
+export const asksNoMail = (text) => NO_SOLICIT.test(text);
+// each fact the reader can name, by the kind of business: the brand owns the words shown for each key
+const OFFERS = {
+    stay: [['wifi', /\bwi-?fi\b|wireless internet|internet sans fil/i], ['pool', /\b(swimming|indoor|outdoor|heated|saltwater) pools?\b|\bpool\b(?! table)|\bpiscine/i], ['hot_tub', /hot ?tub|jacuzzi|whirlpool|bain tourbillon|\bspa ext[eé]rieur/i],
+        ['kitchen', /\b(full|equipped|kitchenette|private|fully[- ]equipped|own) kitchens?\b|kitchenettes?|cuisinette|cuisine (compl[eè]te|[eé]quip[eé]e)/i], ['parking', /free (on-?site )?parking|parking included|stationnement gratuit|on-?site parking/i], ['breakfast', /breakfast (is )?(included|provided|served)|(continental|hot|full|homemade|complimentary|free) breakfast|petit-?d[eé]jeuner|d[eé]jeuner (inclus|compris)/i],
+        ['pets', /pet[- ]friendly|pets? (are )?(welcome|allowed)|dog[- ]friendly|animaux (accept[eé]s|bienvenus|admis)/i], ['waterfront', /\b(waterfront|lakefront|lakeside|oceanfront|beachfront|riverfront|lakeshore|bord de (l'eau|la mer|lac|rivi[eè]re)|bord du (lac|fleuve))\b/i], ['beach', /\b(private|sandy) beach\b|plage priv[eé]e/i], ['air_conditioning', /air[- ]condition(ing|ed)|climatis[eé]/i],
+        ['fireplace', /fireplaces?|wood ?stove|foyer (au bois|au gaz)|po[eê]le [aà] bois/i], ['bbq', /\bbbqs?\b|barbecues?/i], ['sauna', /\bsaunas?\b/i], ['restaurant', /\b(on-?site|our|licensed) (restaurant|dining)|salle [aà] manger|notre restaurant/i], ['ev_charging', /\bev charg|electric vehicle charg|tesla charg|bornes? (de recharge|[eé]lectrique)/i], ['boat_dock', /\b(boat launch|docking|boat dock|private dock)\b|quai priv[eé]/i], ['fishing', /\bfishing\b|\bp[eê]che\b/i], ['snowmobiling', /snowmobil|motoneige/i], ['skiing', /\bski(ing)?[- ](in|out|hill|resort|trails?)|cross[- ]country ski|ski alpin|pistes? de ski/i], ['accessible', /wheelchair[- ]accessible|accessible rooms?|fauteuil roulant/i]],
+    boat: [['pontoon', /pontoons?|ponton/i], ['jet_ski', /jet[- ]?skis?|sea-?doos?|motomarines?|waverunners?/i], ['fishing_boat', /fishing boats?|aluminum boats?|chaloupes?/i], ['speedboat', /\b(ski|speed|bow ?rider|wake|surf|power) ?boats?\b|bowriders?/i], ['yacht', /\byachts?\b/i], ['sailboat', /\bsail(ing|boats?)\b|\bvoiliers?\b/i], ['houseboat', /houseboats?|bateaux?[- ]maisons?/i],
+        ['kayak', /\bkayaks?\b/i], ['canoe', /\bcanoes?\b|\bcanots?\b/i], ['paddleboard', /paddle ?boards?|\bsups?\b|planches? [aà] (pagaie|rame)/i], ['tubing', /\btubing\b|water ?ski|wake ?(board|surf)/i], ['captain', /\b(with|includes?|licensed|experienced|our) (a )?captains?\b|capitaine/i], ['guided_tour', /guided (tours?|trips?)|tours? guid[eé]s?|excursions? guid[eé]es?/i], ['fishing_trip', /fishing (charters?|trips?|guides?)|excursions? de p[eê]che/i], ['sunset_cruise', /sunset (cruise|tour)s?|coucher de soleil/i], ['whale_watching', /whale[- ]?watch|observation (des|de) baleines/i], ['rafting', /\braft(ing|s)\b/i], ['life_jackets', /life ?jackets?|\bpfds?\b|gilets? de sauvetage/i], ['delivery', /we deliver|delivery (is )?available|livraison/i]],
+    chauffeur: [['sedan', /\bsedans?\b|berline/i], ['suv', /\bsuvs?\b|\bvus\b|escalade|suburban|navigator/i], ['stretch', /stretch|super ?stretch|limousines? allong/i], ['sprinter', /sprinters?|passenger vans?|minibus|mini ?bus|fourgonnette/i], ['party_bus', /party bus(es)?|limo bus/i], ['coach', /\b(motor ?coach(es)?|charter bus(es)?|autocars?)\b/i],
+        ['airport', /airport|a[eé]roport|pearson|\byyz\b|\byvr\b|\byul\b/i], ['wedding', /weddings?|mariages?/i], ['corporate', /corporate|business travel|roadshow|entreprises?/i], ['prom', /\bproms?\b|graduation|bal de finissants/i], ['wine_tour', /wine tours?|winer(y|ies)|vignobles?|route des vins/i], ['hourly', /hourly|by the hour|[aà] l'heure/i], ['round_the_clock', /24 ?\/ ?7|24 hours/i], ['child_seats', /child seats?|car seats?|si[eè]ges? (d'enfant|pour enfant)/i]]
+};
+export const OFFER_KEYS = { stay: OFFERS.stay.map((x) => x[0]), boat: OFFERS.boat.map((x) => x[0]), chauffeur: OFFERS.chauffeur.map((x) => x[0]) };
+const group = (k) => (k === 'jet_ski' ? 'boat' : k === 'car' ? 'chauffeur' : k);
+export const offersIn = (text, kind) => OFFERS[group(kind)].filter(([, re]) => re.test(text)).map(([k]) => k);
+const UNIT = [[/^(nights?|nightly|nuits?|nuit[eé]e)$/i, 'night'], [/^(hours?|hourly|hr|heures?|h)$/i, 'hour'], [/^(days?|daily|jours?|journ[eé]e)$/i, 'day'], [/^(weeks?|weekly|semaines?)$/i, 'week']];
+const SANE = { stay: { night: [45, 2500], week: [300, 15000] }, boat: { hour: [15, 1500], day: [30, 6000] }, chauffeur: { hour: [45, 600] } };
+const NOT_BASE = /pets?|dogs?|animal|chien|extra|additional|suppl|each|per (person|guest|adult|child)|\/ ?person|par personne|p\.?p\.?\b|cleaning|m[eé]nage|deposit|d[eé]p[oô]t|cot|rollaway|parking|stationnement|fee|frais|tax|save|off\b|rabais|fuel|gas|essence|firewood|discount|children|kids|minimum charge|late|wait/i;
+// the words beside a price, inside its own sentence
+const around = (t, from, to) => `${t.slice(Math.max(0, from - 30), from).split(/[.!?;|](?:\s|$)/).at(-1)} ${t.slice(to, to + 18).split(/[.!?;|](?:\s|$)/)[0]}`;
+/** The lowest price the page states per night, hour, day or week. Prices beside a pet, person or cleaning fee do not count. */
+export function lowestPrice(text, kind) {
+    const sane = SANE[group(kind)], best = {};
+    const re = /(?:\$\s?(\d{1,3}(?:[, ]\d{3})|\d{2,5})(?:\.\d{2})?|(\d{2,4})(?:,\d{2})?\s?\$)(?:\s?(?:cad|cdn|\+ ?(?:tax|hst|gst|tx)|plus tax))?\s?(?:\/|-|per|an?|par|la|each)?\s?(nights?|nightly|nuits?|nuit[eé]e|hours?|hourly|hr|heures?|h|days?|daily|jours?|journ[eé]e|weeks?|weekly|semaines?)\b/gi;
+    for (const m of text.matchAll(re)) {
+        const n = Number((m[1] ?? m[2]).replace(/[, ]/g, '')), unit = UNIT.find(([u]) => u.test(m[3]))?.[1];
+        const range = unit && sane[unit];
+        if (!range || n < range[0] || n > range[1] || NOT_BASE.test(around(text, m.index, m.index + m[0].length)))
+            continue;
+        if (!(best[unit] <= n))
+            best[unit] = n;
+    }
+    for (const unit of ['night', 'hour', 'day', 'week'])
+        if (best[unit])
+            return { cents: best[unit] * 100, unit };
+    return null;
+}
+const PARKED = /(this|the) domain (name )?(is|may be) (for sale|available)|buy this domain|domain (is )?parked|parked (free|domain)|website coming soon|account (has been )?suspended|site (is )?(currently )?unavailable|ce domaine est [aà] vendre|hugedomains|sedo domain/i;
+const LINK = /<a\s[^<>]{0,800}?href\s?=\s?["']([^"'#<>]{1,300})["'][^<>]{0,800}>((?:[^<]|<(?!\/?a\b)){0,300})<\/a/gi;
+const CONTACT = /contact|nous[- ]?joindre|joindre|get[- ]in[- ]touch|coordonn/i, PRICES = /\brates?\b|pricing|prices|tarifs?|prix|rentals?\b|location|fleet|flotte|rooms?\b|chambres?/i;
+/** Reads up to three pages of the business's own site. `fetchPage` is injected so tests need no network. */
+export async function readSite(url, kind, o = {}) {
+    const agent = o.agent ?? SITE_READER_AGENT, get = o.fetchPage ?? guardedFetch;
+    const out = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0 };
+    // every request, each redirect included, first asks the robots.txt of the site it goes to. No answer means: do not read.
+    const rules = new Map();
+    const robotsOf = (origin) => {
+        const seen = rules.get(origin);
+        if (seen)
+            return seen;
+        const read = get(`${origin}/robots.txt`, { userAgent: agent, maxBytes: 100_000, accept: 'text/plain', anyType: true })
+            .then((r) => (r.status === 200 ? (/^\s*</.test(r.body) ? '' : r.body) : r.status >= 400 && r.status < 500 && r.status !== 429 ? '' : CLOSED), () => CLOSED);
+        rules.set(origin, read);
+        return read;
+    };
+    let refused = false;
+    const allow = async (u) => { const ok = robotsAllows(await robotsOf(u.origin), agent, u.pathname + u.search); if (!ok)
+        refused = true; return ok; };
+    const read = async (u) => { if (!(await allow(new URL(u))))
+        throw new Error('refused: robots.txt'); return get(u, { userAgent: agent, allow }); };
+    let front, home;
+    const first = new URL(url);
+    try {
+        front = await read(url);
+        home = new URL(front.url);
+    }
+    catch {
+        return refused && (await robotsOf(first.origin)) !== CLOSED ? { ...out, state: 'robots' } : out;
+    }
+    // the address now shows another company (a booking site, a new owner of the name): nothing there is this business's word
+    if (siteOf(home.hostname) !== siteOf(first.hostname))
+        return { ...out, state: 'moved' };
+    if (front.status !== 200 || !front.body)
+        return front.status === 401 || front.status === 403 || front.status === 429 ? { ...out, state: 'robots' } : out;
+    const text = pageText(front.body);
+    if (PARKED.test(text.slice(0, 3000)) && text.length < 6000)
+        return { ...out, state: 'parked', pages: 1 };
+    const pages = [{ url: front.url, html: front.body, text }];
+    const links = [...stripBlocks(front.body).matchAll(LINK)].slice(0, 400);
+    const pick = async (re) => {
+        for (const m of links) {
+            if (!re.test(m[1]) && !re.test(pageText(m[2])))
+                continue;
+            try {
+                const u = new URL(unent(m[1]), home);
+                u.hash = '';
+                if (u.origin === home.origin && !/\.(pdf|jpe?g|png|docx?)$/i.test(u.pathname) && !pages.some((p) => p.url === u.href) && (await allow(u)))
+                    return u.href;
+            }
+            catch { /* not an address */ }
+        }
+        return null;
+    };
+    for (const re of [CONTACT, PRICES]) {
+        const next = await pick(re);
+        if (!next)
+            continue;
+        await new Promise((ok) => setTimeout(ok, o.pauseMs ?? 500));
+        try {
+            const p = await read(next);
+            if (p.status === 200 && p.body && new URL(p.url).origin === home.origin)
+                pages.push({ url: p.url, html: p.body, text: pageText(p.body) });
+        }
+        catch { /* the front page is enough */ }
+    }
+    const all = pages.map((p) => p.text).join(' \n ');
+    for (const p of pages) {
+        const e = publishedEmail(p.html, p.text, home.hostname);
+        if (e) {
+            out.email = e;
+            out.emailUrl = p.url.slice(0, 300);
+            break;
+        }
+    }
+    for (const p of pages) {
+        const f = lowestPrice(p.text, kind);
+        if (f && (!out.price || (f.unit === out.price.unit && f.cents < out.price.cents)))
+            out.price = { ...f, url: p.url.slice(0, 300) };
+    }
+    return { ...out, state: 'ok', noSolicit: asksNoMail(all), offers: offersIn(all, kind), pages: pages.length };
+}
