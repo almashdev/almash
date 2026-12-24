@@ -70,5 +70,28 @@ select app.payout_hold('00000000-0000-4000-8000-0000000000e1', '00000000-0000-40
 select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5');
 create temp table again as select app.payout_awx_claim('00000000-0000-4000-8000-0000000003a5') v;
 select test.ok('a failed transfer is sent again under a new request id', (select v ->> 'request_id' = 'payout_000000000000400080000000000003a5_1' and v ->> 'recover' = 'false' from again));
+-- the answer is lost and the switch goes off: never asked for by hand, told once
+select app.payout_awx_result('00000000-0000-4000-8000-0000000003a5', '{"error":"fetch failed","final":false}');
+update app.payout set eligible_at = now() - interval '1 minute' where id = '00000000-0000-4000-8000-0000000003a5';
+update app.todo set done_at = now() - interval '2 days' where source like 'payout_failed:%';
+create function pg_temp.open_todos() returns text language sql as $$ select coalesce(string_agg(split_part(source, ':', 1) || ':' || split_part(source, ':', 3), ',' order by source), '') from app.todo where source like '%:00000000-0000-4000-8000-0000000003a5%' and done_at is null $$;
+select app.payout_switch_set('00000000-0000-4000-8000-0000000000e1', false);
+select app.payouts_manual_todos(); select app.payouts_manual_todos();
+select test.eq('a tried payout with the switch off: one To do, never pay by hand', pg_temp.open_todos(), 'payout_failed:unsure');
+select app.payout_switch_set('00000000-0000-4000-8000-0000000000e1', true);
+-- a run that died on the last try
+update app.todo set done_at = now() - interval '2 days' where source like 'payout_failed:%';
+update app.payout set status = 'sending', attempts = 5, claimed_at = now() - interval '2 hours' where id = '00000000-0000-4000-8000-0000000003a5';
+select app.payouts_manual_todos(); select app.payouts_manual_todos();
+select test.eq('a run that died on its last try fails and is told once, with no approval To do', (select status from app.payout where id = '00000000-0000-4000-8000-0000000003a5') || ' ' || pg_temp.open_todos(), 'failed payout_failed:unsure');
+-- sent, and never paid
+update app.todo set done_at = now() - interval '2 days' where source like 'payout_failed:%';
+update app.payout set status = 'sent', transfer_id = 'tr_proven_6', sent_at = now() - interval '1 day', awx_status = 'APPROVAL_REJECTED' where id = '00000000-0000-4000-8000-0000000003a5';
+select app.payouts_manual_todos();
+select test.eq('a transfer Airwallex did not approve is told', pg_temp.open_todos(), 'payout_failed:unpaid');
+update app.payout set awx_status = 'PROCESSING', checked_at = null, sent_at = now() - interval '11 days' where id = '00000000-0000-4000-8000-0000000003a5';
+select test.ok('an unpaid one is still looked up after ten days', app.payout_awx_due() -> 'check' @> '[{"transfer_id":"tr_proven_6"}]');
+select app.payout_awx_result('00000000-0000-4000-8000-0000000003a5', '{"status":"PAID"}');
+select test.eq('paid: nothing is open', pg_temp.open_todos(), '');
 delete from app.payout where party_id = '00000000-0000-4000-8000-0000000003a9';
 delete from app.todo where source = 'payout_wallet' or source like 'payout_failed:%';

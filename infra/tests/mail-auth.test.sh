@@ -6,7 +6,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL $*"; exit 1; }
 export MAIL_AUTH_WAIT=0 GITHUB_STEP_SUMMARY="$T/sum"
 echo 'console.log("ASKED " + process.argv.slice(2).join(" "));' > "$T/ok.mjs"
-echo 'console.error("FAIL no SPF record on mail.x\nFAIL no DMARC"); process.exit(1);' > "$T/bad.mjs"
+printf '%s\n' 'console.error("FAIL no SPF record on mail.x\nFAIL no DMARC"); process.exit(1);' > "$T/bad.mjs"
 n=0
 for slug in $(awk '!/^#/ && NF { print $1 }' infra/businesses.conf); do
   out=$(MAIL_AUTH_BIN="$T/ok.mjs" bash infra/ci/mail-auth.sh "$slug")

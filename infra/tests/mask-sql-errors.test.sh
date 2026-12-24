@@ -30,7 +30,7 @@ err=$(cat /tmp/mask-err.$$); rm -f /tmp/mask-err.$$
 if echo x | mask_run both 1 > /dev/null 2>&1; then fail 'a failed command passed'; fi
 if ( set +o pipefail; echo x | mask_run both 1 > /dev/null 2>&1 ); then fail 'a failed command passed without pipefail'; fi
 echo x | mask_run both 0 > /dev/null 2>&1 || fail 'a good command failed'
-rc=0; err=$(SHARE=/nowhere; echo x | mask_run both 0 2>&1 > /dev/null) || rc=$?
+rc=0; err=$(export SHARE=/nowhere; echo x | mask_run both 0 2>&1 > /dev/null) || rc=$?
 [ "$rc" = 0 ] && [[ "$err" != *Ann* ]] || fail "without the mask file: rc=$rc $err"
 if grep -nE '\| *(pg_super|pg_as|scratch_psql) |^ *(pg_super|pg_as|scratch_psql) ' "$ROOT/lib/migrate.sh"; then fail 'migrate.sh calls psql without the mask'; fi
 echo 'mask test passed'
