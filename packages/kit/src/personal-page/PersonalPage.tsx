@@ -1,4 +1,4 @@
-// The public page of a sales staff member or an owner (REQ-114), at /p/<handle> or on its own domain. Server component: the brand looks
+// The public page of a sales staff member or an owner (REQ-115), at /p/<handle> or on its own domain. Server component: the brand looks
 // the page up (app.page_public), turns the item ids into cards and passes the action of its form, which calls app.page_lead. Everything
 // is plain text. Styles: @almash/kit/personal-page/personal-page.css.
 import type { ReactNode } from 'react';

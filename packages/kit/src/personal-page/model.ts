@@ -1,4 +1,4 @@
-// A person's own page (REQ-114): the shapes sql/personal-page.sql.tmpl answers, and the small rules both sides share.
+// A person's own page (REQ-115): the shapes sql/personal-page.sql.tmpl answers, and the small rules both sides share.
 /** app.page_public: the live page of a handle or an own domain. */
 export interface PersonalPageData { handle: string; kind: 'staff' | 'owner'; name: string; headline: string | null; bio: string | null; photo_key: string | null; items: string[]; badge: boolean; domain: string | null; updated_at: string }
 /** app.page_get: the editor's view. `page` is null before the first save. */

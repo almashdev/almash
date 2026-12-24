@@ -1,6 +1,6 @@
 # @almash/kit/personal-page
 
-One public page for a sales staff member or a self-managed owner (REQ-041, REQ-114), at `/p/<handle>`: name, headline, photo, a few lines
+One public page for a sales staff member or a self-managed owner (REQ-041, REQ-115), at `/p/<handle>`: name, headline, photo, a few lines
 of plain text, the items they show and a contact form. Free: on the brand's address with the "Powered by" line, items up to the plan's
 limit. Paid (kit/plans): also on the person's own domain, no such line, no limit.
 

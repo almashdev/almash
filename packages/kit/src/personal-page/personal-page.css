@@ -1,4 +1,4 @@
-/* REQ-114: a person's own page and its editor. Its own variables (--pp-*), which fall back to the kit tokens; a brand sets --pp-*. The
+/* REQ-115: a person's own page and its editor. Its own variables (--pp-*), which fall back to the kit tokens; a brand sets --pp-*. The
    "Powered by" line needs @almash/kit/plans/plans.css. */
 .akpp { display: grid; gap: 2.5rem; width: 100%; max-width: 64rem; margin: 0 auto; padding: 2rem 1rem 3rem; box-sizing: border-box; color: var(--pp-text, var(--text, #111)); line-height: 1.55; overflow-wrap: anywhere; }
 .akpp h1, .akpp h2, .akpp p, .akpp ul, .akpp dl, .akpp dd { margin: 0; }

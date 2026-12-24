@@ -2,7 +2,7 @@ import { chargeCardOnFile, ensureCustomer, type PaymentsDb } from '../payments/f
 import { linkTokenHash, newLinkToken } from '../payments/paylink.ts';
 import type { PaymentsAdapter } from '../payments/adapter.ts';
 
-// The money side of plans (REQ-114), server only: the first payment by a pay link, and the renewals of the tick. The rules (one
+// The money side of plans (REQ-115), server only: the first payment by a pay link, and the renewals of the tick. The rules (one
 // charge a period, the retry days, the grace) are in sql/plans.sql.tmpl; this file only carries answers between it and the provider.
 
 /** One renewal claimed for this tick (app.plan_renew_claim). */

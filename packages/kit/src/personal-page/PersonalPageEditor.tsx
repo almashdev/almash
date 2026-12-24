@@ -1,4 +1,4 @@
-// The editor of a person's own page (REQ-114). Server component: one action gets `do` (save, publish, unpublish, domain) and the fields;
+// The editor of a person's own page (REQ-115). Server component: one action gets `do` (save, publish, unpublish, domain) and the fields;
 // the brand stores the photo itself (kit storage) and passes the key on, and shows a refusal of the database in `message`.
 import { pagePath, suggestHandle, type PageItem, type PersonalPageMine } from './model.ts';
 import { verifyName } from './domains.ts';

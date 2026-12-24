@@ -432,7 +432,7 @@ How to use this file:
 
 ### REQ-041 Platform plan: apply the CarmaCars build to every business, three new sites, shared login, supplier logins, white-label
 - Status: in progress
-- Proof: The free and paid tiers are REQ-114 (shared part built Dec 24). One line per site in docs/owner/master-spec.md, Platform status (Dec 23). Left: a standalone boat rental site, one shared customer login, and paid white-label tiers (they wait on the owner's insurance, payment and partner agreement choices).
+- Proof: One line per site in docs/owner/master-spec.md, Platform status (Dec 23). Left: a standalone boat rental site, one shared customer login, and paid white-label tiers (they wait on the owner's insurance, payment and partner agreement choices).
 - Test: GAP
 - Asked: Nov 5 (CarmaCars chat turns 2929 to 2944; date inferred)
 - Owner: "Once this is all done, we're going to apply everything you've built here for my other businesses' websites and also start up 3 new websites, boat rental, property rental, and p2p everything rental (ajar.rent). I'm just telling u this to prepare u for it" (turn 2929, exact). The later asks come from the audit file, not re-pulled word for word: rebuild zillions.ink and cleanguys.ca; update the Almash site to connect every backend for shared staff, admin and customers; supplier logins and white-labelling for Zillions and CleanGuys; white-label for CarmaCars sales staff and self-managed owners (a free tier with a paid upgrade, like brand.zillions); each build separate with its own database but sharing the Cloudflare and database-server accounts; Piggybank.cards separate and lowest priority; reuse the GitHub code of the other sites.
@@ -1108,12 +1108,3 @@ How to use this file:
 - Proof: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.
 - Test: each brand's db/tests/99_lead_dashboard.sql and page-field.test.ts, ajar db/tests/99_still_out.sql, boook.ca db/tests/57_still_in.sql, packages/kit/src/lens/recorder.test.ts, packages/kit/src/lint/component-rules.test.ts
 - Done when: each gap above ships in the kit and every brand it touches is on that kit tag, or is recorded as not applicable with the reason.
-
-### REQ-114 White-label tiers: free with a "Powered by" line, paid with an own domain, for owners and sales staff
-- Status: in progress
-- Asked: Nov 5 (part of REQ-041); taken up Dec 24 2026
-- Owner: "white-label for sales staff and self-managed owners (a free tier with a paid upgrade, like brand.zillions)" (from REQ-041)
-- Rule: built once in the kit, each brand configures. Free: a name or page on the brand's address, a "Powered by" line, the standard platform fee, a limited number of items. Pro, CA$15 a month: own domain with its certificate, no such line, no item limit, own logo in emails. Price, limits and grace days are settings. A brand offers only what it enforces. One router on the server decides which business serves a customer's domain.
-- Proof: shared part built Dec 24 2026: packages/kit/src/plans, packages/kit/src/personal-page (kit 0.50.0), infra/hosts and infra/caddy/Caddyfile, docs/kit/plans.md. Left: the infra deploy, the DNS names, and each brand's adoption.
-- Test: packages/kit/src/sql/tests/30_plans.sql, packages/kit/src/sql/tests/31_personal_page.sql, packages/kit/src/plans/plans.pg.test.ts, infra/hosts/server.test.mjs, infra/tests/white-label.sh
-- Done when: a white-label free tier and a paid tier exist on Zillions and CleanGuys, sales staff have a personal page, and a customer's own domain of each brand loads with a valid certificate.

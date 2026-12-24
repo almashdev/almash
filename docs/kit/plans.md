@@ -1,4 +1,4 @@
-# Free and paid white-label tiers (REQ-041, REQ-114)
+# Free and paid white-label tiers (REQ-041, REQ-115)
 
 Three parts, each used alone or together:
 

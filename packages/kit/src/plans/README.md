@@ -1,6 +1,6 @@
 # @almash/kit/plans
 
-A free tier and a paid tier for white-label owners and sales staff (REQ-041, REQ-114). Default: Free (the brand's address, a
+A free tier and a paid tier for white-label owners and sales staff (REQ-041, REQ-115). Default: Free (the brand's address, a
 "Powered by" line, 10 items, the brand's standard platform fee) and Pro at CA$15 a month (own domain with its certificate, no such
 line, no item limit, own logo in emails). All of it is one settings row an Admin edits: `app.plan_setting`.
 

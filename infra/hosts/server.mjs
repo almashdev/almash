@@ -1,4 +1,4 @@
-// almash-hosts (REQ-114): says which business a host name belongs to, for Caddy (infra/caddy/Caddyfile). No dependencies, no state on disk.
+// almash-hosts (REQ-115): says which business a host name belongs to, for Caddy (infra/caddy/Caddyfile). No dependencies, no state on disk.
 //
 //   GET /ask?domain=<host>   Caddy's on-demand TLS question: 200 when exactly one business claims the host, else 403 (or 503: not known now)
 //   GET /route               Caddy's forward_auth with the host in X-Almash-Host: 200 and X-Almash-Slug, else 404 or 503

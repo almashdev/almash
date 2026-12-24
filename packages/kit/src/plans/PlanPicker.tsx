@@ -1,4 +1,4 @@
-// The plans side by side (REQ-114): what each one gives, its price from the settings, the one you are on, and the one thing you can do.
+// The plans side by side (REQ-115): what each one gives, its price from the settings, the one you are on, and the one thing you can do.
 // Server component. The brand passes app.plan_view, its words and its own server action, which gets `do` and `plan` and shows a refusal
 // in `message`. Styles: @almash/kit/plans/plans.css (colours: --pl-*).
 import { PLAN_WORDS, planAction, planDay, planLines, planMoney, planNotice, type PlanData, type PlanDo, type PlanWords } from './model.ts';

@@ -1,4 +1,4 @@
-/* REQ-114: plans side by side, and the free page's "Powered by" line. Its own variables (--pl-*), which fall back to the kit tokens;
+/* REQ-115: plans side by side, and the free page's "Powered by" line. Its own variables (--pl-*), which fall back to the kit tokens;
    a brand sets --pl-* to restyle it. */
 .akpl { display: grid; gap: 1rem; color: var(--pl-text, var(--text, #111)); }
 .akpl ul { list-style: none; margin: 0; padding: 0; }

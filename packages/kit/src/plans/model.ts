@@ -1,4 +1,4 @@
-// Free and paid plans (REQ-114): the shapes sql/plans.sql.tmpl answers and what the screens say about them. No server code here.
+// Free and paid plans (REQ-115): the shapes sql/plans.sql.tmpl answers and what the screens say about them. No server code here.
 export type PlanPeriod = 'month' | 'year';
 /** One plan of the settings row (app.plan_setting). `limits`: null means no limit. */
 export interface Plan { key: string; family: string; name: string; blurb: string; price_cents: number; period: PlanPeriod; active: boolean; features: string[]; limits: Record<string, number | null> }

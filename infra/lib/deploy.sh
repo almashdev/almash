@@ -55,7 +55,7 @@ caddy_lock() { install -d -m 700 "$STATE"; exec 8> "$STATE/caddy.lock"; flock -w
 # the error lines of the last validate or reload, not the last lines: those are often unrelated info logs of other sites
 caddy_errors() { { grep -iE '"level":"(error|fatal)"|^Error|error:' "$STATE/caddy-validate.log" || tail -n 3 "$STATE/caddy-validate.log"; } | tail -n 5 | tr '\n' ' '; }
 
-# owns_catch_all <Caddyfile>: does this global file serve every other host name itself (REQ-114)?
+# owns_catch_all <Caddyfile>: does this global file serve every other host name itself (REQ-115)?
 owns_catch_all() { grep -qE '^https://[[:space:]]*\{' "$1" 2>/dev/null; }
 
 # strip_catch_all <site file>: an app's own `https://` or `:443` block goes, because the server owns the one catch-all and Caddy
@@ -63,7 +63,7 @@ owns_catch_all() { grep -qE '^https://[[:space:]]*\{' "$1" 2>/dev/null; }
 strip_catch_all() {
   awk '
     skip { if ($0 ~ /^}/) skip = 0; next }
-    /^(https:\/\/|:443|https:\/\/:443)[[:space:]]*\{[[:space:]]*$/ { skip = 1; print "# (the app'"'"'s own catch-all is left out: the server owns it, REQ-114)"; next }
+    /^(https:\/\/|:443|https:\/\/:443)[[:space:]]*\{[[:space:]]*$/ { skip = 1; print "# (the app'"'"'s own catch-all is left out: the server owns it, REQ-115)"; next }
     { print }
   ' "$1" > "$1.strip" && cat "$1.strip" > "$1" && rm -f "$1.strip"
 }

@@ -45,7 +45,7 @@ services:
       net-boook: {}
       net-buyback: {}
 
-  # which business a customer's host name belongs to (REQ-114, infra/hosts): asked by Caddy, never public
+  # which business a customer's host name belongs to (REQ-115, infra/hosts): asked by Caddy, never public
   almash-hosts:
     container_name: almash-hosts
     image: node:22-bookworm-slim

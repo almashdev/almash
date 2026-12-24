@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# White label end to end (REQ-114): the real Caddyfile, the real almash-hosts and the real deploy functions with two made-up businesses,
+# White label end to end (REQ-115): the real Caddyfile, the real almash-hosts and the real deploy functions with two made-up businesses,
 # in a network of its own (ports 80 and 443, names in its own /etc/hosts, Caddy's own test certificates instead of Let's Encrypt).
 #   sudo CADDY=/path/to/caddy bash infra/tests/white-label.sh      (the caddy version of compose/edge)
 # Starts with the server as it was before: a Caddyfile that asks one business, whose site file owns the `https://` block.
@@ -62,7 +62,7 @@ sed 's/^\temail .*/\tlocal_certs\n\tskip_install_trust/' caddy/Caddyfile > "$SHA
 openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj /CN=origin-test -addext 'subjectAltName=DNS:two.test,DNS:*.two.test' -keyout "$A/caddy/certs/two.test/key.pem" -out "$A/caddy/certs/two.test/cert.pem" 2>/dev/null
 
 # ---- before: the global file asks business one, whose own site file has the catch-all
-awk '/^# White label \(REQ-114\): the business/ {skip = 1} /^import sites/ {skip = 0} /^# Every other name/ {exit} !skip {print}' "$SHARE/caddy/Caddyfile" |
+awk '/^# White label \(REQ-115\): the business/ {skip = 1} /^import sites/ {skip = 0} /^# Every other name/ {exit} !skip {print}' "$SHARE/caddy/Caddyfile" |
   sed 's#http://almash-hosts:3000/ask#http://one-web:3000/internal/tls-allowed#' > "$A/caddy/Caddyfile"
 printf 'one.test {\n\timport almash_common\n\timport almash_app one-web:3000\n}\n# own domains\nhttps:// {\n\ttls {\n\t\ton_demand\n\t}\n\timport almash_common\n\timport almash_app one-web:3000\n}\n' > "$A/one.site"
 printf 'two.test {\n\timport almash_common\n\timport almash_app two-web:3000\n}\n' > "$A/two.site"
