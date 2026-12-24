@@ -55,6 +55,12 @@ cmd_job() {
     hub:hub-link)
       # makes the missing keys between the hub and each business (lib/hub-link.sh) and restarts the sites that got one; safe to run again
       hub_link link "$dir" ;;
+    hub:live-map-tiles)
+      # REQ-112: builds the live map's two street files now (lib/tiles.sh); the first build, or a rebuild asked for by hand
+      map_tiles first "$dir" ;;
+    hub:live-map-refresh)
+      # REQ-112: almash-map-tiles.timer: refreshes files that exist and are old; never makes the first ones
+      map_tiles refresh "$dir" ;;
     hub:owner-link)
       # emails the hub owner a one-time set-password link (creates the owner first when no staff exist); prints no secret
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node owner-link.mjs info@almash.ca 'Almash owner' https://hub.almash.ca" ;;

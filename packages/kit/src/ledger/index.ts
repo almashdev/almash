@@ -53,6 +53,6 @@ export function ledgerTables(d: R, plain = false, words: Partial<LedgerWords> = 
 /** A CSV with every table, one after another (quoted, so commas in names are safe). */
 export function ledgerCsv(tables: LedgerTable[]): string {
   // quoted, and a cell that a spreadsheet would run as a formula is opened with an apostrophe (CSV injection)
-  const q = (v0: string) => { const v = /^[=+@\t\r]|^-(?!\d)/.test(v0) ? `'${v0}` : v0; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const q = (v0: string) => { const v = /^[=+@\t\r]|^-(?!\$?[\d,]+(\.\d+)?$)/.test(v0) ? `'${v0}` : v0; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   return tables.map((x) => [x.title, x.head.map(q).join(','), ...x.rows.map((r) => r.map(q).join(','))].join('\n')).join('\n\n') + '\n';
 }

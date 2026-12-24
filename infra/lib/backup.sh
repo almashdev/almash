@@ -40,6 +40,12 @@ rcl() {
     "$RCLONE_IMAGE" "$@"
 }
 
+# bk_work <name>: BK_WORK is a new private folder under $B, the only part of this server rclone's container sees besides the
+# rest of $A (a folder in /tmp does not exist for it). Never call it in $(...): the exit cleanup must know the folder.
+bk_work() {
+  install -d -m 700 "$B/work" && BK_WORK=$(mktemp -d "$B/work/$1.XXXXXX") && CLEANUP_DIRS+=("$BK_WORK")
+}
+
 # ---------------------------------------------------------------- retention (7 nights, 4 Sundays, 3 firsts)
 # dump_keep <stamp YYYY-MM-DDTHHMMZ> <now epoch>: exit 0 to keep. A name that is not a stamp is never deleted.
 dump_keep() {
@@ -193,11 +199,17 @@ backup_prune() {
 backup_config() {
   local stamp w
   backup_configured || { say "config backup skipped: no bucket configured"; return 0; }
-  stamp=$(now_stamp); w=$(work_dir config)
-  tar -C "$A" -czf "$w/config.tar.gz" env caddy compose 2>/dev/null || tar -C "$A" -czf "$w/config.tar.gz" env
-  age -R "$AGE_RECIPIENT" -o "$w/$stamp.tar.gz.age" "$w/config.tar.gz"
-  rcl copy "$w/$stamp.tar.gz.age" "$(bk _server/config/)" --s3-no-check-bucket -q
-  say "config backup $stamp uploaded"
+  stamp=$(now_stamp); bk_work config || return 1; w="$BK_WORK"
+  # every step is checked here: the callers' own `||` turns errexit off
+  if { tar -C "$A" -czf "$w/config.tar.gz" env caddy compose 2>/dev/null || tar -C "$A" -czf "$w/config.tar.gz" env; } &&
+    age -R "$AGE_RECIPIENT" -o "$w/$stamp.tar.gz.age" "$w/config.tar.gz" &&
+    rcl copy "$w/$stamp.tar.gz.age" "$(bk _server/config/)" --s3-no-check-bucket -q; then
+    rm -rf "$w"; alert backup-config clear "the server config backup works again"
+    say "config backup $stamp uploaded"
+  else
+    rm -rf "$w"; alert backup-config fault "the server config backup was not uploaded"
+    return 1
+  fi
 }
 
 # ---------------------------------------------------------------- uploaded files (nightly 08:00 UTC)
@@ -384,7 +396,7 @@ backup_restore() {
   reg_check "$s"; [[ "$stamp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{4}Z$ ]] || die "usage: almash backup restore <slug> <stamp> --identity <file> --yes"
   [ -f "$ident" ] || die "--identity: the age private key file (paste it into a 0600 file; delete it afterwards)"
   db=$(reg_get "$s" db); code=$(reg_get "$s" code)
-  w=$(work_dir restore)
+  bk_work restore; w="$BK_WORK"
   rcl copy "$(bk "$s/dumps/$stamp")" "$w" -q
   [ "$(sha256sum "$w/dump.age" | cut -d' ' -f1)" = "$(jq -r .encrypted.sha256 "$w/manifest.json")" ] || die "dump.age does not match its manifest"
   age -d -i "$ident" -o "$w/dump.pgc" "$w/dump.age"

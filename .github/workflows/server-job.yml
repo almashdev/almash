@@ -13,7 +13,7 @@ on:
       job:
         description: The job (must be listed in infra/server/jobs.conf)
         type: choice
-        options: [app-stats, owner-link, hub-check, hub-link, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-refresh, notes-check, outbox-check, tick-check, ses-test, health-check, ai-test]
+        options: [app-stats, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-refresh, notes-check, outbox-check, tick-check, ses-test, health-check, ai-test]
 
 permissions:
   contents: read
