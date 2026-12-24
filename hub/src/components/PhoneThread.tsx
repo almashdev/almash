@@ -1,3 +1,4 @@
+import { phoneText } from '@/lib/ui/format';
 import { Act } from './Act';
 import { PhoneReply } from './PhoneReply';
 import { when } from './ui';
@@ -23,7 +24,7 @@ export function PhoneThread({ t, businesses, signer }: { t: ThreadDetail; busine
   return (
     <div className="stack" data-testid="phone-thread">
       <div>
-        <p className="small"><span className="mono">{t.number}</span>{t.marketing_opt_out && <span className="h-chip"> STOP</span>}{t.quo_contact && <span className="h-chip"> Quo contact</span>}</p>
+        <p className="small"><span className="mono">{phoneText(t.number)}</span>{t.marketing_opt_out && <span className="h-chip"> STOP</span>}{t.quo_contact && <span className="h-chip"> Quo contact</span>}</p>
         <p className="small">{t.matches.length ? <>Filed under {t.matches.map((m) => `${name.get(m.business) ?? m.business}${m.source === 'staff' ? ' (filed by staff)' : ''}`).join(', ')}</>
           : <span className="h-chip h-chip--amber">Unassigned lead</span>}</p>
         <div className="row">

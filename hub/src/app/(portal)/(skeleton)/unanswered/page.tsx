@@ -1,3 +1,4 @@
+import { phoneText } from '@/lib/ui/format';
 import Link from 'next/link';
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
@@ -24,7 +25,7 @@ export default async function Unanswered() {
     { key: 'minutes', label: 'Waiting', render: (x) => wait(x.minutes) }
   ];
   const lineCols: Array<Col<Line>> = [
-    { key: 'name', label: 'Who', className: 'h-cardtitle', render: (t) => <Link href={`/phone?thread=${t.id}`}>{t.name ?? t.number}</Link> },
+    { key: 'name', label: 'Who', className: 'h-cardtitle', render: (t) => <Link href={`/phone?thread=${t.id}`}>{t.name ?? phoneText(t.number)}</Link> },
     { key: 'channel', label: 'What', render: (t) => (t.channel === 'call' ? 'Missed call' : 'Text') },
     { key: 'minutes', label: 'Waiting', render: (t) => wait(t.minutes) }
   ];

@@ -46,6 +46,14 @@ export async function inspect(page, width) {
       if (['hidden', 'clip'].includes(c.overflowX) && e.scrollWidth > e.clientWidth + 2 && c.textOverflow !== 'ellipsis' && !e.closest('.vh, .sr-only, svg')) out.push(`clipped: ${name(e)}`);
     }
     for (const e of document.querySelectorAll('main .h-card, main .h-tile, main td, main dd, main dialog[open]')) if (vis(e) && e.scrollWidth > e.clientWidth + 2) { out.push(`content wider than its box: ${name(e)}`); break; }
+    // a word broken over two lines: a column or a button too narrow for its text
+    const walk = document.createTreeWalker(de.querySelector('main') ?? de, NodeFilter.SHOW_TEXT), range = document.createRange();
+    for (let n = walk.nextNode(), left = 4000; n && left > 0; n = walk.nextNode()) {
+      if (!n.data.trim() || !vis(n.parentElement) || n.parentElement.closest('.vh, .mono')) continue;
+      const m = [...n.data.matchAll(/[A-Za-z]{2,14}/g)].slice(0, 12); left -= m.length;
+      const cut = m.find((x) => { range.setStart(n, x.index); range.setEnd(n, x.index + x[0].length); return new Set([...range.getClientRects()].map((b) => Math.round(b.top))).size > 1; });
+      if (cut) { out.push(`word broken over two lines: "${cut[0]}" in ${name(n.parentElement)}`); break; }
+    }
     if (w === 375) for (const e of document.querySelectorAll('button, a.btn, .h-nav a, .h-tabs a, .h-filters a, select, input:not([type=hidden]):not([type=checkbox])')) {
       if (vis(e) && !e.closest('.vh')) { const r = e.getBoundingClientRect(); if (r.height < 43.5) out.push(`small tap target ${Math.round(r.height)}px: ${name(e)}`); }
     }

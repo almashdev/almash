@@ -1,3 +1,4 @@
+import { phoneText } from '@/lib/ui/format';
 import Link from 'next/link';
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
@@ -36,7 +37,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
   const href = (o: Record<string, string>) => `/phone?${new URLSearchParams(Object.entries({ ...sp, ...o }).filter(([, v]) => v) as Array<[string, string]>)}`;
   const cols: Array<Col<Thread>> = [
     { key: 'last_at', label: 'Last', className: 'h-cardtitle', render: (t) => <Link href={href({ thread: t.id })}>{when(t.last_at)}</Link> },
-    { key: 'name', label: 'Who', render: (t) => <>{t.name ?? <span className="mono">{t.number}</span>}{t.marketing_opt_out && <span className="h-chip">STOP</span>}</> },
+    { key: 'name', label: 'Who', render: (t) => <>{t.name ?? <span className="mono">{phoneText(t.number)}</span>}{t.marketing_opt_out && <span className="h-chip">STOP</span>}</> },
     { key: 'businesses', label: 'Filed under', render: (t) => (t.businesses.length ? t.businesses.map((b) => name.get(b) ?? b).join(', ') : <span className="h-chip h-chip--amber">Unassigned</span>) },
     { key: 'last', label: 'What', render: (t) => (t.last ? <>{t.last.channel} {t.last.direction === 'in' ? 'in' : 'out'}, {t.last.status}{t.last.body ? <div className="small muted">{t.last.body}</div> : null}</> : '') },
     { key: 'waiting', label: 'Waiting', num: true, render: (t) => (t.waiting ? <Badge s="warn">{String(t.waiting)}</Badge> : '') },
@@ -50,7 +51,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
         ...lineBiz.map((b) => [b.slug, `${b.name}${counts[b.slug] ? ` (${counts[b.slug]})` : ''}`] as [string, string]), ['none', 'Unassigned']]} />
       <Filters base="/phone" name="channel" value={sp.channel ?? ''} sp={sp} options={[['', 'Calls and texts'], ['call', 'Calls'], ['text', 'Texts']]} />
       {thread && (
-        <Card title={thread.name ?? thread.number} aside={<><CallButton number={thread.number} name={thread.name} /> <Link className="btn btn--ghost btn--sm" href={href({ thread: '' })}>Close</Link></>}>
+        <Card title={thread.name ?? phoneText(thread.number)} aside={<><CallButton number={thread.number} name={thread.name} /> <Link className="btn btn--ghost btn--sm" href={href({ thread: '' })}>Close</Link></>}>
           {lastCall ? <CallView id={lastCall.id} /> : <>
             {/* a thread with a call shows its notes with the call; one with only texts shows them here */}
             {thread.notes.length > 0 && <ul className="h-list small" aria-label="Notes" data-testid="thread-notes">{thread.notes.map((n) => <li key={n.id}><span>{n.text}</span><span className="muted">{n.author}{n.business ? `, ${name.get(n.business) ?? n.business}` : ''}, {when(n.at)}</span></li>)}</ul>}

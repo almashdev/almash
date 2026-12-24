@@ -1,12 +1,12 @@
 # One Almash login for customers: how a brand turns it on (REQ-114)
 
-The hub proves that a customer owns an email address. The brand decides what that address opens and starts its own session, in its own database. Nothing else is shared. Kit 0.51.0 or later, hub 0033 or later.
+The hub proves that a customer owns an email address. The brand decides what that address opens and starts its own session, in its own database. Nothing else is shared. Kit 0.52.0 or later, hub 0033 or later.
 
 Checked against each brand's code on Dec 24 2026. Line numbers move: read the function named, not the number.
 
 ## The same for every brand
 
-1. **Kit.** Set `@almash/kit` to `kit-v0.51.0`.
+1. **Kit.** Set `@almash/kit` to `kit-v0.52.0`.
 2. **Settings.** Nothing new: `HUB_PUBLIC_URL`, `HUB_INTERNAL_URL`, the brand-to-hub key and secret (the ones its staff code exchange signs with) and the `JtiStore` over `app.sso_jti_remember` are there for staff sign-in.
 3. **One file for the rule**, `src/server/almash-login.ts`:
 

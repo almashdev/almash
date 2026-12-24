@@ -14,11 +14,11 @@ export function ReplyChannelsTable({ rows, now = new Date() }: { rows: ReplyChan
             return (
               <tr key={r.channel} className={`rw__row rw__row--${h}`}>
                 <th scope="row">{r.label}</th>
-                <td>{HEALTH_WORDS[h]}{r.missing && !r.connected ? <span className="rw__missing"> ({r.missing})</span> : null}</td>
-                <td>{ago(r.last_in, now)}</td>
-                <td>{ago(r.last_reply, now)}</td>
-                <td>{r.code_7d} by code, {r.assistant_7d} by the assistant, {r.person_7d} by a person</td>
-                <td>{r.unanswered} (over {r.window_minutes} min)</td>
+                <td data-label="State">{HEALTH_WORDS[h]}{r.missing && !r.connected ? <span className="rw__missing"> ({r.missing})</span> : null}</td>
+                <td data-label="Last message in">{ago(r.last_in, now)}</td>
+                <td data-label="Last reply">{ago(r.last_reply, now)}</td>
+                <td data-label="Answered this week by">{r.code_7d} by code, {r.assistant_7d} by the assistant, {r.person_7d} by a person</td>
+                <td data-label="Waiting over the limit">{r.unanswered} (over {r.window_minutes} min)</td>
               </tr>
             );
           })}

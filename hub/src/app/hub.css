@@ -283,3 +283,6 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
   .h-bulk { top: 60px; }
 }
 @media (prefers-reduced-motion: reduce) { .h-more > summary::after { transition: none; } }
+
+/* a date stays on one line in a wide table */
+@media (min-width: 1101px) { .h-table td:is([data-label="Due"], [data-label="Came in"], [data-label="Last contact"], [data-label="Raised"], [data-label="When"]) { white-space: nowrap; } }

@@ -1,3 +1,4 @@
+import { phoneText } from '@/lib/ui/format';
 import Link from 'next/link';
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
@@ -49,7 +50,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {r && r.people.length > 0 && (
         <Card title="Customers"><ul className="h-list">{r.people.map((p) => <li key={p.id}><Link href={`/people?id=${p.id}`}>{p.name ?? 'No name'}</Link> <span className="muted small">{p.keys.map((k) => k.value).join(', ')}</span></li>)}</ul></Card>)}
       {r && r.threads.length > 0 && (
-        <Card title="Phone threads"><ul className="h-list">{r.threads.map((t) => <li key={t.id}><Link href={`/phone?thread=${t.id}`}>{t.name ?? t.number}</Link></li>)}</ul></Card>)}
+        <Card title="Phone threads"><ul className="h-list">{r.threads.map((t) => <li key={t.id}><Link href={`/phone?thread=${t.id}`}>{t.name ?? phoneText(t.number)}</Link></li>)}</ul></Card>)}
       {list('Leads and orders', live, (h) => h.status)}
       {r && list('To-dos', r.todos, (h) => h.status)}
       {r && list('Alerts', r.alerts, (h) => h.severity)}

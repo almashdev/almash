@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { sortFields, sortOptions, valuesOf, type SortKey } from '@/lib/ui/sort';
 import { SortedBody, SortSelect } from './SortTable';
+import { ActiveFilter } from './ActiveFilter';
 import { ago, cents, when } from '@/lib/ui/format';
 
 // The portal's server-rendered pieces: dense tables (cards on a phone), tabs, tiles, badges, page heads. The shared
@@ -129,6 +130,7 @@ export function Filters({ base, name, value, options, sp }: { base: string; name
   return (
     <nav className="h-filters" aria-label={`Filter by ${name.replace(/_/g, ' ')}`}>
       {options.map(([v, l]) => <Link prefetch={false} scroll={false} key={v || 'all'} href={href(v)} aria-current={value === v ? 'page' : undefined}>{l}</Link>)}
+      <Suspense fallback={null}><ActiveFilter /></Suspense>
     </nav>
   );
 }
