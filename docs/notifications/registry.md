@@ -12,6 +12,7 @@ Source: this repo's email catalogue plus the kit investor emails. Reference: the
 | Code | Goes to | Category | Moment | Wired in code |
 | --- | --- | --- | --- | --- |
 | `enquirer_request_received` | enquirer | transactional | To the person who sent the contact form, at once. | yes |
+| `customer_sign_in_code` | customer | transactional | A customer asks to sign in with the Almash login (6 digit code, 10 minutes) | yes (hub/db/migrations/0033_customer_login.sql) |
 | `staff_enquiry_new` | staff | staff | To Admins and the extra addresses in Settings, at once. | yes |
 | `staff_site_alert` | staff | staff | To Admins when a watchdog raises an alert. | yes |
 | `staff_site_recovered` | staff | staff | To Admins when the alert clears. | yes |

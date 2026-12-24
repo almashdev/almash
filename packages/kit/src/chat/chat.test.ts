@@ -161,3 +161,19 @@ test('a staff reply is emailed only when the visitor has left and gave an email;
   await staffAction(db, 'u', { action: 'note', id: 'c1', body: 'x' });
   assert.equal(sent.length, 1);
 });
+
+import { knownAnswer } from './agent.ts';
+import { WAITING_TAIL } from './server.ts';
+test('a chat that waits for a person still gets the known answer, and only that (REQ-1145)', async () => {
+  const b: BrandChat = { brand: 'X', about: 'x', facts: () => '', allowed: () => ({ cents: [], percents: [] }), tools: {}, lead: async () => { throw new Error('must not run'); },
+    faqs: [{ topic: 'pay', test: /debit|deposit|pay/, reply: () => 'You can pay by card or e-Transfer.' }] };
+  const known = (st: { history: import('./agent.ts').Turn[] }, text: string) => knownAnswer(b, { history: st.history, text });
+  const answer = async () => { throw new Error('must not run'); };
+  const say = async (st: Record<string, unknown>, text: string, deps: Record<string, unknown> = { known }) => { const { db, calls } = mkdb({ ok: true, ai: false, status: 'waiting', history: [], ...st }); await visitorAction({ db, answer, ...deps }, { action: 'send', token: tok, text }); return calls; };
+  assert.deepEqual(await say({ facts_only: true }, 'can I pay with debit?'), [`aiReply:You can pay by card or e-Transfer. ${WAITING_TAIL}`]);
+  assert.deepEqual(await say({ facts_only: true }, 'where is he'), []);
+  for (const own of ['why was my deposit kept', 'you charged my debit card', 'I want to pay, talk to a person']) assert.deepEqual(await say({ facts_only: true }, own), [], own);
+  assert.deepEqual(await say({ facts_only: false }, 'can I pay with debit?'), [], 'a person took it');
+  assert.deepEqual(await say({ facts_only: true }, 'can I pay with debit?', {}), [], 'a brand without known stays as it was');
+  assert.deepEqual(await say({ facts_only: true }, 'can I pay with debit?', { known: () => { throw new Error('x'); } }), []);
+});

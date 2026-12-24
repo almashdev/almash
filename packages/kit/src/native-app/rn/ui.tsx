@@ -130,9 +130,9 @@ export function Empty({ title, body }: { title: string; body?: string }) {
 
 /** A bottom sheet for pickers, filters and confirmations. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const { c } = useTheme();
+  const { c, reduce } = useTheme();
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={open} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} />
       <View style={{ backgroundColor: c.card, padding: space.l, gap: space.m, borderTopLeftRadius: radius.outer, borderTopRightRadius: radius.outer }}>
         <H2>{title}</H2>

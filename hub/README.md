@@ -9,6 +9,7 @@ section 6 (with 0, 4, 7 and 10).
 |---|---|
 | `db/migrations/0001` to `0009` | Schema `hub` (tables) and `app` (functions). RLS on, no policies; `hub_app` has no table privileges and calls an asserted allow-list of `app.*` functions. 0001 foundation, audit chain, rate limits, keys · 0002 staff, memberships, hiring · 0003 sessions, TOTP, SSO codes · 0004 customer directory · 0005 portal copies and sync · 0006 jobs, settings, owner pages · 0007 the shared phone line: one thread per number, matches from each business's records, business as a tag on notes · 0008 careers roles, the open-roles feed and public applications · 0009 texts from the businesses through the shared line · 0018 Quo in full: every call and text with what was said, recordings, transcripts, summaries and voicemails; routing by the directory; staff filing and replies; Quo contacts; TokenRocket off the line |
 | `db/tests/*.sql` | SQL tests (`test.suite/eq/ok/throws`), run by `scripts/test-db.sh` against a throwaway Postgres |
+| `db/migrations/0033`, `src/app/id`, `src/lib/{auth,server}/customer.ts` | The customers' Almash login (spec 6.5b): code by email, sessions, first share per brand, `/internal/v1/customer/exchange`. Kept apart from everything staff; a test fails when either side imports the other |
 | `src/lib/sso` | EdDSA assertions (6.4), `verifyAssertion()` for business apps (6.5), business-side session rules (grace, step-up) |
 | `src/lib/internal/sign.ts` | HMAC request signing for `/internal/v1` in both directions (7.1) |
 | `src/lib/server` | Sessions, keys (sealed with `HUB_KEY_ENC`), business client, pushes, live reads, the 30 s sync and minute tick |
@@ -33,6 +34,20 @@ npm run test:db                   # scripts/test-db.sh: migrations as hub_owner 
 
 `test-db.sh` needs PostgreSQL 15+ binaries (`initdb`, `pg_ctl`, `psql`); set `HUB_TEST_PGURL` to use a running server,
 `HUB_TEST_TMP` to choose the scratch directory, `HUB_TEST_KEEP=1` to leave it running.
+
+## Run the hub in a browser (REQ-116)
+
+`scripts/e2e` starts the built hub on port 3103 with a throwaway Postgres (54403), eight fake businesses and staff for every role. Made-up people only.
+
+```
+npm run build && node --experimental-strip-types scripts/e2e/rig.mjs     # leave it running
+node --experimental-strip-types scripts/e2e/crawl.mjs <pictures> [role,role]   # every page, every role, 375 and 1440 px
+node --experimental-strip-types scripts/e2e/access.mjs                   # what each role may do, asked directly
+node --experimental-strip-types scripts/e2e/modes.mjs                    # businesses down, slow, wrong, empty, full
+node --experimental-strip-types scripts/e2e/buttons.mjs                  # presses the buttons; needs a fresh rig, it changes the data
+```
+
+They need Playwright and axe-core, which are not dependencies of the hub: set `HUB_E2E_MODULES` to a folder that has them.
 
 ## Env (`/opt/almash/env/hub.env`)
 
@@ -66,7 +81,9 @@ overlaps. Service keys are made on the Businesses page (shown once).
 - The database never sees `HUB_KEY_ENC`; scrypt and TOTP run in Node, every other rule (lockout, code reuse, rate
   limits, visibility, membership) is decided in SQL.
 - Businesses answer `GET /internal/v1/customers/lookup?phone=` with the 7.3 fields plus an additive `items` list
-  (`{kind: lead|job|booking, id, label, status, at, open}`); 404 means the number is not theirs. Text bodies are read
+  (`{kind: lead|job|booking, id, label, status, at, open}`); 404 means the number is not theirs. An optional `company`
+  (at most 120 characters) names the business client the caller works for: the pop-up shows it beside the name and the Quo contact
+  reads "Example Property Ltd (CleanGuys)". Text bodies are read
   only for STOP/START and their length; STOP opts the number out of marketing from every business.
 - The kit is compiled from source (`packages/kit`, `experimental.externalDir`); the hub reuses its comms types and logic.
 - jsonb arguments are passed as objects (`json()` in `src/lib/db/repo.ts`); the driver serialises by the parameter type.

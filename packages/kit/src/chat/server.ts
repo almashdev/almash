@@ -15,9 +15,14 @@ export interface VisitorDeps {
   db: ChatDb;
   /** Runs the assistant for one message: facts, tools and model are the business's (BrandChat + localModel). */
   answer(st: { history: Turn[]; page?: string | null; item?: string | null; name?: string | null; email?: string | null; phone?: string | null }, text: string): Promise<AgentResult>;
+  /** The brand's known answer (knownAnswer(brandChat, { history, text })), sent while the chat waits for a person, or null.
+   *  Without it a waiting chat stays silent until a person replies. */
+  known?(st: { history: Turn[] }, text: string): { topic: string; reply: string } | null | Promise<{ topic: string; reply: string } | null>;
   /** The business's greeting text for a page, or null. */
   greeting?(page: string | null): string | null;
 }
+/** Ends the site's own answer in a chat that still waits for a person. */
+export const WAITING_TAIL = 'A team member will still get back to you.';
 const TOKEN = /^[0-9a-f]{64}$/;
 
 /** One visitor request: action open | poll | typing | send | contact | person. Never throws: a failure is `{ok:false}`. */
@@ -34,6 +39,13 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
     if (action === 'send') {
       const text = String(body.text ?? '').trim().slice(0, 2000);
       const st = await d.db.visitorMessage(token, text);
+      if (st.ok && !st.ai && st.facts_only && d.known) {
+        // a failure here leaves the chat as it was: waiting for a person
+        const k = await Promise.resolve().then(() => d.known!({ history: (st.history as Turn[]) ?? [] }, text)).catch(() => null);
+        if (!k) return st;
+        await d.db.aiReply(token, { body: `${k.reply} ${WAITING_TAIL}`, meta: { tools: [], faq: k.topic }, ok: true, facts_only: true }).catch(() => undefined);
+        return await d.db.poll(token, Number(body.after) || 0);
+      }
       if (!st.ok || !st.ai) return st;
       let result: AgentResult;
       try { result = await d.answer({ history: (st.history as Turn[]) ?? [], page: st.page as string | null, item: st.item as string | null, name: st.name as string | null, email: st.email as string | null, phone: st.phone as string | null }, text); }

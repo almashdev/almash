@@ -1,54 +1,103 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
-import { Badge, Card, Freshness, PageHead, Tiles, cents, portalLink } from '@/components/ui';
+import { liveList } from '@/lib/server/live';
+import { Act } from '@/components/Act';
+import { LiveRefresh } from '@/components/LiveRefresh';
+import { Badge, Biz, Card, Freshness, More, PageHead, Tiles, ago, cents, label, portalLink, when } from '@/components/ui';
+import type { Approval } from '@/components/ApprovalQueue';
+import { isCold, needsNow } from '@/lib/ui/needs';
 
 export const metadata = { title: 'Today' };
+type Money = Array<{ currency: string; net_cents: number; orders: number }>;
 interface Col {
   slug: string; name: string; role: string; status: string; public_url: string; synced_at: string | null; not_updating: boolean; never_synced: boolean;
   counts: Record<string, number>; open_todos: number;
   todos: Array<{ id: string; title: string; priority: number; due_at: string | null; url: string; mine: boolean }>;
   alerts: Array<{ id: string; severity: string; title: string; url: string }>;
-  money: { today: Array<{ currency: string; net_cents: number; orders: number }>; week: Array<{ currency: string; net_cents: number; orders: number }> } | null;
+  money: { today: Money; week: Money } | null;
 }
-const METRIC: Record<string, string> = { open_leads: 'Open leads', open_orders: 'Open orders', unanswered: 'Unanswered', open_todos: 'Open to-dos' };
+type Health = { business: string; up: boolean | null; since: string | null; checked_at: string | null; version: string | null; version_at: string | null; schema: string | null; db_schema: string | null; message: string | null;
+  last_paid_day: string | null; failing: Array<{ job: string; at: string; note: string | null }> };
+type Lead = { id: string; created_at: string; status: string; last_contact_at: string | null };
+const sum = (m: Money) => m.map((x) => cents(x.net_cents, x.currency)).join(' + ') || cents(0);
+const METRIC: Record<string, string> = { open_leads: 'Open leads', open_orders: 'Open orders' };
 
-// Today (6.6): one column per business this person has a membership in, read only from the hub's copies (D6), so a
-// stopped business shows an amber "not updating" chip and its last numbers, never an error page.
+// The newest lead of each brand and the ones going cold: read live, so it arrives after the rest of the page.
+async function Leads({ sid, staff, cols }: { sid: string; staff: string; cols: Col[] }) {
+  const [parts, set] = await Promise.all([liveList<Lead>(sid, staff, cols, '/leads?limit=200'), call<Record<string, unknown>>('settings')]);
+  const hours = Number(set['leads.cold_hours']) || 48, now = Date.now();
+  const got = parts.filter((p) => p.rows.length);
+  if (!got.length) return null;
+  const cold = got.reduce((n, p) => n + p.rows.filter((l) => isCold(l, hours, now)).length, 0);
+  const newest = got.map((p) => ({ slug: p.business, name: p.name, at: p.rows.reduce((m, l) => (l.created_at > m ? l.created_at : m), '') })).filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <Card title="Leads" testId="today-leads" aside={<Link className="small" href="/leads">All leads</Link>}>
+      {cold > 0 && <p><Link href="/leads?who=cold"><b>{cold} going cold</b></Link>: no contact for {hours} hours or more.</p>}
+      <More label="The newest of each brand"><p className="h-dots small">{newest.map((x) => <Link key={x.slug} href={`/leads?business=${x.slug}`}><Biz slug={x.slug} name={x.name} /> {ago(x.at)} ago</Link>)}</p></More>
+    </Card>);
+}
+
+// Today (6.6): first what needs this person now, across every business, with the button right there; then one short card per
+// business. Read only from the hub's copies (D6), so a stopped business shows its last numbers, never an error page.
 export default async function Today() {
   const s = await requireStaff('/today');
-  const [cols, b] = await Promise.all([call<Col[]>('portal_today', s.staff_id), call<{ approvals: number; work: number; unseen_alerts: number }>('portal_badges', s.staff_id)]);
+  const [cols, b, work, q, health] = await Promise.all([call<Col[]>('portal_today', s.staff_id), call<{ approvals: number; work: number; mine: number; unseen_alerts: number }>('portal_badges', s.staff_id),
+    call<Parameters<typeof needsNow>[0]>('portal_work', s.staff_id, null), call<{ rows: Approval[]; by_business: Record<string, number> }>('portal_approvals', s.staff_id, null, null, 'pending'), call<Health[]>('brand_health', s.staff_id)]);
+  const needs = needsNow(work, q.rows, Date.now());
+  const h = new Map(health.map((x) => [x.business, x]));
   return (
     <>
-      <PageHead title={`Today, ${s.name.split(' ')[0]}`} purpose="Every business you work in, side by side. Numbers refresh every 30 seconds." />
-      <Tiles items={[
-        { k: 'To approve', v: b.approvals, href: '/inbox', warn: b.approvals > 0, sub: 'every business, one queue' },
-        { k: 'Open to dos', v: b.work, href: '/inbox?tab=work' },
-        { k: 'Unseen alerts', v: b.unseen_alerts, href: '/inbox?tab=work', warn: b.unseen_alerts > 0 }
-      ]} />
-      {!cols.length && <p className="h-empty">You have no role in any business yet. Ask the owner.</p>}
+      <LiveRefresh />
+      <PageHead title={`Today, ${s.name.split(' ')[0]}`} purpose={cols.length > 1 ? 'What needs you now, then each business in short. It updates by itself every 30 seconds.' : undefined} />
+      {!cols.length && <p className="h-empty">You have no role in any business yet. Ask the owner to give you one on the Staff page.</p>}
+      {cols.length > 0 && <Tiles items={[
+        { k: 'To approve', v: b.approvals, href: '/inbox', warn: b.approvals > 0 }, { k: 'Open To dos', v: b.work, href: '/todos', sub: b.mine ? `${b.mine} yours` : undefined },
+        { k: 'New alerts', v: b.unseen_alerts, href: '/alerts', warn: b.unseen_alerts > 0 }]} />}
+      {cols.length > 0 && (
+        <Card title="Needs you now" testId="needs-now">
+          {needs.length ? (
+            <ul className="h-needs">{needs.map((n) => (
+              <li key={`${n.type}:${n.business}:${n.id}`}>
+                <div><a href={n.url} target="_blank" rel="noreferrer">{n.title}</a><p className="small muted"><Biz slug={n.business} name={n.business_name} /> {n.why}</p></div>
+                {n.type === 'approval'
+                  ? n.can_approve ? <Act action="approval.decide" payload={{ business: n.business, id: n.id, approve: true }} label="Approve" confirm={`Approve "${n.title}" for ${n.business_name}? To read it first, open it.`} /> : <Link className="btn btn--ghost btn--sm" href="/inbox">Decide</Link>
+                  : n.type === 'alert' ? <Act action="alerts.seen" payload={{ business: n.business, id: n.id }} label="Seen" />
+                  : n.mine ? <Act action="todo.close" payload={{ business: n.business, id: n.id }} label="Close" fields={[{ name: 'note', label: 'Note (optional)', type: 'textarea' }]} />
+                  : <Act action="todo.assign" payload={{ business: n.business, id: n.id, staff_id: s.staff_id }} label="Take it" />}
+              </li>))}</ul>
+          ) : <p className="h-empty">Nothing presses right now. The rest is in To-dos.</p>}
+        </Card>
+      )}
+      {cols.length > 0 && <Suspense fallback={null}><Leads sid={s.sid} staff={s.staff_id} cols={cols} /></Suspense>}
       <div className="h-grid">
-        {cols.map((c) => (
-          <Card key={c.slug} title={c.name} testId={`today-${c.slug}`} tone={c.not_updating ? 'warn' : undefined}
-            aside={<span className="row"><Freshness syncedAt={c.synced_at} notUpdating={c.not_updating} never={c.never_synced} />{c.status !== 'live' && <Badge s={c.status} />}</span>}>
-            <Tiles items={[
-              { k: 'To-dos', v: c.open_todos, href: `/todos?business=${c.slug}`, warn: c.todos.some((t) => t.priority === 1) },
-              ...Object.entries(c.counts).filter(([k]) => k !== 'open_todos').slice(0, 5).map(([k, v]) => ({ k: METRIC[k] ?? k.replace(/_/g, ' '), v }))
-            ]} />
-            {c.money && (
-              <p className="small">Net today {c.money.today.map((m) => cents(m.net_cents, m.currency)).join(' + ') || cents(0)}
-                {c.money.week.length ? `, last 7 days ${c.money.week.map((m) => cents(m.net_cents, m.currency)).join(' + ')}` : ''}</p>
-            )}
-            {c.alerts.length > 0 && (
-              <ul className="h-list">{c.alerts.map((a) => <li key={a.id}><span><Badge s={a.severity} /> {a.title}</span><a href={a.url} target="_blank" rel="noreferrer">Open</a></li>)}</ul>
-            )}
-            <ul className="h-list">
-              {c.todos.map((t) => <li key={t.id}><span>{t.priority === 1 && <Badge s="urgent">Urgent</Badge>} {t.title}{t.mine ? <span className="muted small"> (yours)</span> : null}</span><a href={t.url} target="_blank" rel="noreferrer">Open</a></li>)}
-              {!c.todos.length && <li className="muted">Nothing open.</li>}
-            </ul>
-            <p className="row small"><Link href={`/todos?business=${c.slug}`}>All to-dos</Link><a href={portalLink(c.public_url)} target="_blank" rel="noreferrer">Open {c.name} as {c.role}</a></p>
-          </Card>
-        ))}
+        {cols.map((c) => {
+          const x = h.get(c.slug); const down = x?.up === false; const failing = x?.failing ?? [];
+          return (
+            <Card key={c.slug} title={<Biz slug={c.slug} name={c.name} />} id={`t-${c.slug}`} testId={`today-${c.slug}`} tone={c.not_updating || down ? 'warn' : undefined}
+              aside={<span className="row">{down ? <span className="h-chip h-chip--amber">Not answering for {ago(x!.since)}</span> : <Freshness syncedAt={c.synced_at} notUpdating={c.not_updating} never={c.never_synced} />}{c.status !== 'live' && <Badge s={c.status} />}</span>}>
+              {c.money && <p className="h-net"><b>{sum(c.money.today)}</b> net today <span className="muted">{sum(c.money.week)} in 7 days</span></p>}
+              <p className="h-dots">
+                <Link href={`/todos?business=${c.slug}`}><b>{c.open_todos}</b> To dos</Link>
+                {(q.by_business[c.slug] ?? 0) > 0 && <Link href="/inbox"><b>{q.by_business[c.slug]}</b> to approve</Link>}
+                {['open_leads', 'open_orders'].filter((k) => c.counts[k] !== undefined).map((k) => <Link key={k} href={`/${k === 'open_leads' ? 'leads' : 'orders'}?business=${c.slug}`}><b>{c.counts[k]}</b> {METRIC[k]!.toLowerCase()}</Link>)}
+                {(c.counts.unanswered ?? 0) > 0 && <span><b>{c.counts.unanswered}</b> unanswered</span>}
+              </p>
+              {failing.length > 0 && <p className="small"><Badge s="warn">{failing.length === 1 ? '1 job failing' : `${failing.length} jobs failing`}</Badge></p>}
+              <More label="More" testId={`more-${c.slug}`}>
+                {c.alerts.length > 0 && <ul className="h-list">{c.alerts.map((a) => <li key={a.id}><span><Badge s={a.severity} /> {a.title}</span><a href={a.url} target="_blank" rel="noreferrer">Open</a></li>)}</ul>}
+                {x && <ul className="h-list small">
+                  <li><span>Site</span><span>{x.up === null ? 'not checked yet' : x.up ? `answering${x.checked_at ? `, checked ${ago(x.checked_at)} ago` : ''}` : x.message}</span></li>
+                  {x.version_at && <li><span>Last deploy seen</span><span>{when(x.version_at)}{x.version ? `, ${x.version.slice(0, 12)}` : ''}</span></li>}
+                  {x.schema && <li><span>Database</span><span>{x.schema === x.db_schema ? `up to date (${x.schema})` : `${x.db_schema}, the site expects ${x.schema}`}</span></li>}
+                  <li><span>Last day with a payment</span><span>{x.last_paid_day ? when(x.last_paid_day, false) : 'none yet'}</span></li>
+                  {failing.map((f) => <li key={f.job}><span>{label(f.job).replace(/-/g, ' ')} failed</span><span>{ago(f.at)} ago{f.note ? `: ${f.note}` : ''}</span></li>)}
+                </ul>}
+                <p><a href={portalLink(c.public_url)} target="_blank" rel="noreferrer">Open {c.name} as {label(c.role)}</a></p>
+              </More>
+            </Card>);
+        })}
       </div>
     </>
   );

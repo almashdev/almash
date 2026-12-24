@@ -23,7 +23,8 @@ export function agentRoute(op: (keyHash: string, op: string, args: Record<string
     const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args as Record<string, unknown> : {};
     const out = await op(createHash('sha256').update(key).digest('hex'), body.op, args).catch(() => null) as Out | null;
     if (!out) return say({ ok: false, error: 'The site could not answer' }, 503);
-    const { status, ...rest } = out;
+    // a refusal's status is the HTTP status; the status of a finished item is part of the answer
+    const { status, ...refused } = out, rest: Out = out.ok ? { ...out } : refused as Out;
     if (body.op === 'call') for (const k of ['result', 'would_answer']) {
       const text = rest[k] === undefined ? '' : JSON.stringify(rest[k]) ?? '';
       if (text.length > MAX_ANSWER) { rest[k] = text.slice(0, MAX_ANSWER); rest.cut = `Only the first ${MAX_ANSWER} characters. Ask for less.`; }

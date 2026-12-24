@@ -13,7 +13,7 @@ export interface Brand {
 export interface OpenItem { kind: 'lead' | 'job' | 'booking'; id: string; label: string; brand: string | null; status: string; at: number; open: boolean }
 
 /** One business's record of the caller, found by looking the number up in that business's customer records. */
-export interface BusinessRecord { brand: string; customerId: string; name: string; items: OpenItem[] }
+export interface BusinessRecord { brand: string; customerId: string; name: string; /** the company this person calls for (a business client) */ company?: string | null; items: OpenItem[] }
 export interface Match { mode: 'one' | 'several' | 'none'; /** businesses that know this number, default first */ records: BusinessRecord[]; /** the business the pop-up opens (auto-tag); null for a new caller */ tagged: string | null; unreachable: string[] }
 
 const latest = (r: BusinessRecord, open: boolean) => Math.max(0, ...r.items.filter((i) => !open || i.open).map((i) => i.at));

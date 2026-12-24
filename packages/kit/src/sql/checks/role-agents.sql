@@ -12,7 +12,7 @@ select test.eq('every agent has an academy path to pass', (select string_agg(rol
 select test.eq('every record a write needs can be read', (select string_agg(t.role || '.' || t.tool || ':' || n, ', ') from app.agent_tool t, unnest(t.needs) n where not exists (select 1 from app.agent_tool x where x.role = t.role and x.tag = n and x.call like '%\_read')), null);
 select test.eq('every required field and message field is listed', (select string_agg(t.role || '.' || t.tool, ', ') from app.agent_tool t where not t.params ?& t.required or (t.body_key is not null and not (t.params ? t.body_key and (t.params ? t.target_key or t.fixed ? t.target_key)))), null);
 select test.eq('the administrators'' agent only previews', (select string_agg(role, ',') from app.agent_role where role in ('admin', 'super_admin') and not preview_only), null);
-select test.eq('the rules and briefs have no long dash, email address or phone number', (select string_agg(x, ',') from (select 'rules' x, rules b from app.agent_setting union all select role, brief from app.agent_role) q where b ~ '[–—]' or b ~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' or b ~ '\d{3}[ .-]\d{3}[ .-]\d{4}'), null);
+select test.eq('the rules and briefs have no long dash, email address or phone number', (select string_agg(x, ',') from (select 'rules' x, rules b from app.agent_setting union all select role, brief from app.agent_role) q where b ~ ('[' || chr(8211) || chr(8212) || ']') or b ~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' or b ~ '\d{3}[ .-]\d{3}[ .-]\d{4}'), null);
 select app._agent_setup_make((select jsonb_object_agg(role, md5(role) || md5(role)) from app.agent_role));
 create function pg_temp.agent_tools() returns setof text language plpgsql as $$
 declare r app.agent_role; t app.agent_tool; e app.agent_item; v jsonb; m text;
@@ -22,7 +22,7 @@ begin
     -- the records first, so a write is judged on its own
     for t in select * from app.agent_tool x where x.role = r.role order by (x.call like '%\_do'), x.tool loop
       if t.call like '%\_do' then
-        insert into app.agent_call (item_id, tool, tag, hash, state) select e.id, 'check', n, 'x', 'read' from unnest(t.needs) n;
+        insert into app.agent_call (item_id, tool, tag, hash, state, answer) select e.id, 'check', n, 'x', 'read', t.sample::text from unnest(t.needs) n;
       end if;
       v := app._agent_call(r, e, t.tool, t.sample, false); m := v ->> 'message';
       if t.call like '%\_read' and v ? 'refused' then return next format('%s.%s: %s', r.role, t.tool, m);

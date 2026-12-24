@@ -34,3 +34,19 @@ export function spark(values: number[], w: number, h: number): string | null {
   const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
   return values.map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * w).toFixed(1)} ${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(' ');
 }
+
+/** How a month stands against its goal: what is done, and whether the pace so far reaches it. Null without a goal. */
+export function pace(g: { net_cents: number; goal_cents: number | null; pace_cents: number }): { percent: number; text: string } | null {
+  if (!g.goal_cents) return null;
+  const percent = Math.max(0, Math.round((g.net_cents / g.goal_cents) * 100));
+  return { percent, text: percent >= 100 ? 'reached' : g.pace_cents >= g.goal_cents ? 'on pace' : 'behind' };
+}
+
+export interface CsvRow { business_name: string; currency: string; series: Array<[string, number]> }
+/** The earnings of a range as a spreadsheet: one line per day, business and currency, newest first. Amounts only, no
+ *  person in it. A name that starts like a formula is kept as text. */
+export function earningsSheet(rows: CsvRow[]): string {
+  const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+  const lines = rows.flatMap((r) => r.series.map(([day, net]) => ({ day, line: `${day},${cell(r.business_name)},${r.currency.trim()},${(net / 100).toFixed(2)}` })));
+  return ['Day,Business,Currency,Net', ...lines.sort((a, b) => b.day.localeCompare(a.day)).map((l) => l.line)].join('\r\n') + '\r\n';
+}

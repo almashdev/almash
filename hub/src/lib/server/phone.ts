@@ -19,13 +19,13 @@ export async function popupFor(s: Session, eventId: string): Promise<PopupData |
   const me = { businesses: all.businesses.filter((b) => row.line_businesses.includes(b.slug)) };
   const brands: Brand[] = me.businesses.map((b) => ({ id: b.slug, name: b.name }));
   const lookups: Record<string, Lookup> = Object.fromEntries(me.businesses.map((b) => [b.slug, async (phone: string) => {
-    const r = await liveOne<LookupAnswer | null>(s.sid, b.slug, `/customers/lookup?phone=${encodeURIComponent(phone)}`);
+    const r = await liveOne<LookupAnswer | LookupAnswer[] | null>(s.sid, b.slug, `/customers/lookup?phone=${encodeURIComponent(phone)}`);
     if (!r.ok) { if (r.status === 404) return null; throw new Error(r.message); }
     return toRecord(b.slug, r.data);
   }]));
   const match = await lookupAll(row.thread.number, lookups, brands);
   const checked = brands.map((b) => b.id).filter((id) => !match.unreachable.includes(id));
-  await call('comms_match_save', s.staff_id, row.thread.id, checked, json(match.records.map((r) => ({ business: r.brand, customer_id: r.customerId }))));
+  await call('comms_match_save', s.staff_id, row.thread.id, checked, json(match.records.map((r) => ({ business: r.brand, customer_id: r.customerId, company: r.company ?? null }))));
   const scripts = await call<Record<string, BrandScripts>>('comms_scripts', s.staff_id);
   return { call: buildLiveCall(row, brands, match), brands, scripts, recent: row.recent, filed: row.matches.filter((m) => m.source === 'staff').map((m) => m.business), staff: s.name.split(' ')[0] ?? s.name, links: Object.fromEntries(me.businesses.map((b) => [b.slug, b.public_url])) };
 }

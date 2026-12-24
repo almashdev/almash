@@ -1,6 +1,7 @@
 import type { Repo } from '../db/repo.ts';
 import { StripeError, type Intent, type PaymentsAdapter } from './adapter.ts';
 import { isLinkToken, linkTokenHash, newLinkToken } from './paylink.ts';
+import { withoutIds } from './refusal.ts';
 import { autoHoldStep, cardAccepted, intentFacts, payCardStep, splitCharge, type OpenPart } from './steps.ts';
 
 // The payment flows a business calls: the processor on one side (a PaymentsAdapter: Stripe, or the fake in tests) and
@@ -27,11 +28,13 @@ export async function captureChecked(p: PaymentsAdapter, intentId: string, key: 
   }
 }
 
-/** The person's processor customer: read from the database, made at the processor once. */
+/** The person's processor customer: read from the database, made at the processor once. On Airwallex the id on file is
+ *  never used: one of an older processor or environment is refused with every payment that carries it, so the person's own
+ *  customer is asked for each time (createCustomer finds it, or makes it). */
 export async function ensureCustomer(p: PaymentsAdapter, db: PaymentsDb, party: Party, known?: string | null): Promise<string> {
-  if (known) return known;
+  if (known && p.name !== 'airwallex') return known;
   const c = await p.createCustomer({ email: party.email, name: party.name, partyId: party.id, idempotencyKey: `customer:${party.id}` });
-  await db.rpc('payment_customer_set', { p_party: party.id, p_customer: c.id });
+  if (c.id !== known) await db.rpc('payment_customer_set', { p_party: party.id, p_customer: c.id });
   return c.id;
 }
 
@@ -90,6 +93,26 @@ export async function settlePayLink(p: PaymentsAdapter, db: PaymentsDb, f: Pick<
   }
   if (res.ok) return { ok: true, paymentId: res.payment_id ?? null };
   return { ok: false, reason: res.reason ?? 'not_settled', message: res.reason === 'declined' ? (i.lastError ?? 'The card was declined.') : res.reason === 'pending' ? 'The bank has not confirmed yet.' : 'This payment could not be recorded.' };
+}
+
+// ---- the webhook
+/** One webhook event, applied once: claimed first, marked done only when `apply` finished, and let go when it failed, so
+ *  the processor's next try applies it again (sql/payments-webhook-guards.sql.tmpl). Answer the processor with what it
+ *  returns. `apply` runs the event's database calls and settles the link, and must let a failure through: a caught one
+ *  marks the event done with the payment not settled. Running it again is safe: every step is keyed by the processor's ids. */
+export async function applyEventOnce(db: PaymentsDb, e: { id: string; type: string }, apply: () => Promise<unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
+  const claim = await db.rpc<'apply' | 'done' | 'busy'>('payment_event_claim', { p_id: e.id, p_type: e.type });
+  if (claim === 'done') return { status: 200, body: { ok: true, repeat: true } };
+  if (claim !== 'apply') return { status: 409, body: { error: 'in progress, retry' } };
+  try {
+    await apply();
+    await db.rpc('payment_event_done', { p_id: e.id });
+    return { status: 200, body: { ok: true } };
+  } catch (err) {
+    console.error(`payment event ${e.id} was not applied and will be tried again: ${withoutIds(words(err))}`);
+    await db.rpc('payment_event_release', { p_id: e.id }).catch(() => undefined);   // not let go: the claim lapses by itself
+    return { status: 500, body: { error: 'not applied, retry' } };
+  }
 }
 
 // ---- the card on file

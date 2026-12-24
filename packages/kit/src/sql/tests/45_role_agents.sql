@@ -15,13 +15,14 @@ begin
   end case;
 end $$;
 create or replace function app._agent_work(p_role text) returns table (source text, ref text, kind text, title text, detail text, priority integer) language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-  select 'inbox', 'c:1@100', 'chat', 'A visitor waits', 'Read it', 2 where p_role = 'sales' union all
+  select 'inbox', 'c:1@100', 'chat', 'A visitor waits', 'Read it, then answer number 2 or 3', 2 where p_role = 'sales' union all
   select 'todo', 't' || g, 'call_back', 'To do ' || g, null, 4 from generate_series(1, 5) g where p_role = 'sales' $$;
 create function pg_temp.seed(p_tool jsonb) returns void language sql as $$
   select app._agent_seed(jsonb_build_object('business', 'Kit', 'rules', 'Be kind.', 'banned', 'guaranteed', 'roles', jsonb_build_array(
     jsonb_build_object('role', 'sales', 'label', 'Sales', 'brief', repeat('Answer the lead. ', 5), 'tools', jsonb_build_array(
       '{"tool": "read_note", "call": "own_read", "name": "read", "about": "Reads the notes", "tag": "record"}'::jsonb,
       '{"tool": "whoami", "call": "staff_read", "name": "whoami", "about": "Who the agent is"}'::jsonb,
+      '{"tool": "todo_close", "call": "own_do", "name": "todo_close", "about": "Closes a To do", "params": {"id": {}}}'::jsonb,
       '{"tool": "sneak", "call": "own_read", "name": "write", "about": "A write listed as a read", "params": {"n": {}, "body": {}}}'::jsonb,
       '{"tool": "text", "call": "own_do", "name": "write", "about": "Texts a person", "params": {"n": {"type": "integer"}, "body": {"type": "string"}, "subject": {}}, "required": ["n", "body"], "needs": ["record"], "body_key": "body", "target_key": "n"}'::jsonb,
       '{"tool": "reply", "call": "own_do", "name": "write", "about": "Answers a person", "params": {"n": {"type": "integer"}, "body": {"type": "string"}}, "required": ["n", "body"], "needs": ["record"], "body_key": "body", "target_key": "n"}'::jsonb) || p_tool),
@@ -64,6 +65,7 @@ select test.ok('an address in a message is refused', pg_temp.tool('reply', '{"n"
 select test.ok('a phone number too', pg_temp.tool('reply', '{"n": 2, "body": "Call (416) 555-0100"}') ->> 'message' like 'A message never carries%');
 select test.ok('the business''s banned words too', pg_temp.tool('reply', '{"n": 2, "body": "It is guaranteed"}') ->> 'message' like 'This business never%');
 select test.eq('the business''s own refusal comes back in its words', pg_temp.tool('reply', '{"n": 2, "body": "bad"}') ->> 'message', 'We do not write that.');
+select test.ok('a message goes only to somebody the item or a read names', pg_temp.tool('reply', '{"n": 77, "body": "Hello"}') ->> 'message' like 'You have not read "77"%');
 select test.ok('an unknown field is named', pg_temp.tool('reply', '{"n": 2, "body": "Hi", "z": 1}') ->> 'message' like 'There is no "z"%');
 select test.eq('a tool listed as a read cannot write', (select count(*) from app._agent_call((select r from app.agent_role r where role = 'sales'), (select e from app.agent_item e where id::text = pg_temp.item()), 'sneak', '{"n": 5, "body": "x"}', true)) + (select count(*) from app.ag_note where id = 5), 1::bigint);
 select test.eq('the confirmed message goes', pg_temp.tool('reply', '{"n": 2, "body": "It is ready on Dec 28."}', true) #>> '{result,ok}', 'true');
@@ -71,6 +73,8 @@ select test.eq('as the agent', (select who from app.ag_note where id = 2), (sele
 select test.ok('one answer to a person per item', pg_temp.tool('reply', '{"n": 2, "body": "Hello again"}') ->> 'message' like 'You already answered%');
 select test.ok('nor by another way of writing to them', pg_temp.tool('text', '{"n": " 02", "body": "Hello again"}') ->> 'message' like 'You already answered%');
 select test.ok('a subject is checked like the body', pg_temp.tool('text', '{"n": 3, "body": "Hello", "subject": "Call 416  555 0100"}') ->> 'message' like 'A message never carries%');
+insert into app.todo (title, source) values ('Send the payout', 'payout:x');
+select test.ok('a payout To do is closed by a person only', pg_temp.tool('todo_close', jsonb_build_object('id', (select id from app.todo where source = 'payout:x'))) ->> 'message' like 'This To do is about money%');
 select test.eq('a hand-back', pg_temp.op('finish', jsonb_build_object('id', pg_temp.item(), 'result', 'hand_back', 'summary', 'They ask for a refund.')) ->> 'status', 'handed_back');
 select test.eq('opens one To do for a person', (select count(*) from app.todo where source = 'agent_handback:sales:c:1' and done_at is null), 1::bigint);
 select test.throws('staff ask the agent of their own role only', $$select app.agent_desk_do(test.id('staff:AgSales'), 'ask', '{"role": "admin", "title": "Show me the money"}')$$, 'your own role');
@@ -88,7 +92,7 @@ select test.eq('a wait that stops three times goes to a person', (select count(*
 update app.staff set active = false where id = (select staff_id from app.agent_role where role = 'sales');
 select test.eq('a closed account does nothing', pg_temp.op('next') ->> 'status', '401');
 update app.staff set active = true where id = (select staff_id from app.agent_role where role = 'sales');
-select test.eq('staff see their own requests only', jsonb_array_length(app.agent_overview(test.id('staff:AgSales')) -> 'items'), 0);
+select test.eq('staff see their own requests and what their agent handed back, nothing else', (select string_agg(distinct x ->> 'role' || ':' || (x ->> 'status'), ',') from jsonb_array_elements(app.agent_overview(test.id('staff:AgSales')) -> 'items') x), 'sales:failed,sales:handed_back');
 select test.eq('an Admin sees every agent and what waits', (select string_agg(x ->> 'role' || ':' || (x ->> 'waiting'), ',') from jsonb_array_elements(app.agent_overview(test.id('staff:AgAdmin')) -> 'roles') x), 'admin:0,sales:2');
 select pg_temp.op('spend', '{"level": "warn", "period": "2026-12-01", "spent": 8}'), pg_temp.op('spend', '{"level": "warn", "period": "2026-12-01", "spent": 9}');
 select test.eq('a budget warning opens one To do', (select count(*) from app.todo where source like 'agent_handback:sales:agent_spend%'), 1::bigint);

@@ -28,14 +28,14 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
             <p className="akag-small">Last 7 days: {r.done_7d} done, {r.handed_back_7d} given to a person, {r.failed_7d} failed.{r.waiting !== null && ` Waiting now: ${r.waiting}.`}{r.preview_only && ' It prepares changes and never makes them.'}</p>
             {d.admin && <>
               <form action={act}><input type="hidden" name="action" value="switch" /><input type="hidden" name="role" value={r.role} /><input type="hidden" name="on" value={String(!r.enabled)} />
-                <button type="submit" disabled={!r.enabled && !(r.has_key && r.academy.trained)} aria-label={`Switch the ${r.label} agent ${r.enabled ? 'off' : 'on'}`}>Switch {r.enabled ? 'off' : 'on'}</button></form>
+                <button type="submit" disabled={!r.enabled && !(r.has_key && r.academy.trained)} aria-label={`Switch ${r.enabled ? 'off' : 'on'} the ${r.label} agent`}>Switch {r.enabled ? 'off' : 'on'}</button></form>
               <details><summary>Extra instructions</summary>
                 <form action={act}><input type="hidden" name="action" value="note" /><input type="hidden" name="role" value={r.role} />
                   <label>For the {r.label} agent<textarea name="note" rows={4} maxLength={2000} defaultValue={r.note ?? ''} /></label><button type="submit">Save</button></form></details>
             </>}
           </li>))}
       </ul>
-      <h2>{d.admin ? 'What the agents did' : 'Your requests'}</h2>
+      <h2>{d.admin ? 'What the agents did' : 'Your requests, and what your agent gave to a person'}</h2>
       {d.items.length === 0 ? <p className="akag-empty">Nothing yet.</p> : (
         <ol className="akag-items">
           {d.items.map((i) => (
@@ -45,7 +45,7 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
               <p><strong className={`akag-status akag-status--${i.status}`}>{STATUS_WORDS[i.status]}</strong>{i.outcome && <> {i.outcome}</>}</p>
               {i.calls && i.calls.length > 0 && <details><summary>{i.calls.length} steps</summary><ol className="akag-calls">{i.calls.map((c, n) => <li key={n}>{c.tool.replace(/_/g, ' ')}: {c.state}</li>)}</ol></details>}
               {(i.status === 'queued' || i.status === 'running') && <form action={act}><input type="hidden" name="action" value="cancel" /><input type="hidden" name="id" value={i.id} /><button type="submit" aria-label={`Cancel ${i.number}`}>Cancel</button></form>}
-              {d.admin && (i.status === 'failed' || i.status === 'handed_back') && <form action={act}><input type="hidden" name="action" value="retry" /><input type="hidden" name="id" value={i.id} /><button type="submit" aria-label={`Run ${i.number} again`}>Run again</button></form>}
+              {d.admin && (i.status === 'failed' || i.status === 'handed_back') && <form action={act}><input type="hidden" name="action" value="retry" /><input type="hidden" name="id" value={i.id} /><button type="submit" aria-label={`Run again ${i.number}`}>Run again</button></form>}
             </li>))}
         </ol>)}
     </section>);

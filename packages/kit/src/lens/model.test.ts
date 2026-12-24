@@ -33,7 +33,7 @@ test('Lens rage click is three fast clicks close together', () => {
 test('Lens copy is a picture: no script, no event attribute, no script address', () => {
   const out = sanitizeCopy('<p onclick="x()">Hi</p><script>alert(1)</script><a href="javascript:alert(1)">go</a><iframe src="//e"></iframe>');
   assert.ok(!/<script|onclick|javascript:|<iframe/i.test(out));
-  assert.equal(openCopy(gzipSync('<p>a@example.test</p><script>1</script>').toString('base64')), `<meta http-equiv="Content-Security-Policy" content="${COPY_CSP}"><p>••••@••••</p>`);
+  assert.equal(openCopy(gzipSync('<p>a@example.test</p><script>1</script>').toString('base64')), `<!doctype html><head><meta http-equiv="Content-Security-Policy" content="${COPY_CSP}"><p>••••@••••</p>`);
   assert.equal(openCopy('bm90IGd6aXA='), null);
 });
 
@@ -163,4 +163,62 @@ test('the staff route sends the second step to the database and opens copies for
   assert.ok(out.html.includes('https://site.example.test/a.png') && !out.html.includes('evil.example.test'));
   await POST(new Request('https://site.example.test/api/staff/lens', { method: 'POST', body: JSON.stringify({ action: 'lens_unwatch', session: SID }) }));
   assert.equal(calls[1]![1].p_aal, 'aal2');
+});
+
+test('the page itself stays: a copy as the recorder makes it, with a base first, keeps its text and its stylesheet (REQ-103, REQ-112)', () => {
+  const css = '.a > .b{width:33.3333333333%;opacity:.0000000001}';
+  const path = 'd="M10 20 30 40 50 60 70 80 90 416 555 0100"';
+  const out = sanitizeCopy(`<!doctype html><html><head><base href="https://site.example.test/"><meta charset="utf-8"><style>${css}</style><embed src="/x"><link rel="preload" href="/f.woff2"></head>`
+    + `<body><h1>Pricing</h1><svg><path ${path}></path></svg><p style="width:33.3333333333%">Call 416-555-0100</p><p aria-label="a@example.test">x</p></body></html>`, 'https://site.example.test');
+  assert.ok(out.includes('<h1>Pricing</h1>') && out.includes('</body></html>'), out);
+  assert.ok(out.includes(css) && out.includes(path) && out.includes('style="width:33.3333333333%"'), out);
+  assert.ok(!/<base|<embed|preload|charset|416-555|a@example/.test(out), out);
+});
+
+test('the copy cleaner removes everything that could run, load or send, however it is written', () => {
+  const bad = [
+    '<script>alert(1)</script>', '<SCRIPT src=//e>', '<scr<script>x</script>ipt>alert(1)</script>', '<scr<base>ipt>alert(1)</script>', '<ba<meta>se href="//e">',
+    '<img src=x onerror=alert(1)>', '<img/onerror=alert(1) src=x>', '<img src="x"onerror=alert(1)>', "<img src='x'onerror='alert(1)'>", '<svg/onload=alert(1)>', '<img a"b/onerror=alert(1) c">', '<body\nonload = "alert(1)">',
+    '<a href="javascript:alert(1)">x</a>', '<a/href="javascript:alert(1)">x</a>', '<a href=" JaVaScRiPt:alert(1)">x</a>', '<svg><a xlink:href="javascript:alert(1)">x</a></svg>',
+    '<form action="javascript:alert(1)">x</form>', '<button formaction="&#106;avascript:alert(1)">x</button>',
+    '<meta http-equiv="refresh" content="0;url=//evil.test">', '<meta http-equiv=refresh content="0;url=//evil.test"', '<base href="//evil.test/">', '<iframe src="//evil.test"></iframe>', '<iframe srcdoc="<b>x</b>">',
+    '<frameset><frame src="//evil.test"></frameset>', '<frame src="//evil.test">', '<embed src="//evil.test">', '<object data="//evil.test"></object>', '<template><b>evil.test</b></template>'
+  ];
+  for (const b of bad) {
+    const out = sanitizeCopy(`<html><head></head><body><p>before</p>${b}`).replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
+    assert.ok(out.includes('<p>before</p>'), b);
+    assert.ok(!/<script|<iframe|<frame|<embed|<object|<base|<meta|<template|[\s/"']on[a-z]+\s*=|javascript:|avascript|evil\.test|srcdoc/i.test(out), `${b} -> ${out}`);
+  }
+});
+
+test('the ingest route keeps a short batch with clicks or a copy and drops an empty one', async () => {
+  const sent: Array<Record<string, unknown>> = [];
+  const rpc = async <T,>(fn: string, a: Record<string, unknown>): Promise<T> => {
+    if (fn === 'lens_ingest') sent.push(a.p as Record<string, unknown>);
+    return (fn === 'lens_state' ? { on: true, sample: 100, live: true, watching: [] } : { on: true, watch: false }) as T;
+  };
+  const { POST } = createLensIngest({ rpc, visitor: async () => 'vkey-aaaa-0001', signedIn: () => false });
+  const post = (b: Record<string, unknown>) => POST(new Request('https://example.test/api/lens', { method: 'POST', headers: { 'user-agent': UA }, body: JSON.stringify({ sid: SID.replace(/^1/, '0'), pv: PV, path: '/pricing', ...b }) }));
+  await post({ depth: 10 });
+  await post({ depth: 11 });
+  assert.equal(sent.length, 1, 'nothing in it: the pace holds');
+  await post({ clicks: [{ k: 'c', x: 1, y: 1, sel: 'a' }] });
+  await post({ z: gzipSync('<p>page</p>').toString('base64') });
+  assert.equal(sent.length, 3);
+  assert.ok(sent[2]!.z);
+});
+
+test('a forged copy cannot move the policy, rebuild a tag or a handler, or hold up the server', () => {
+  for (const h of ['<!-- <head> --><p>x', '<head-x><p>x', '<body><p>x<head>', '<!doctype html><html><head><title>t</title></head><body><p>x']) {
+    assert.ok(sanitizeCopy(h).startsWith('<!doctype html><head><meta http-equiv="Content-Security-Policy"'), h);
+  }
+  const joined = sanitizeCopy('<scr title=""ipt>alert(1)</script><img src=x o title=""nerror=alert(1)><if data-a=""rame src="/x"><me alt=""ta http-equiv=refresh content="0;url=/x">').slice(60);
+  assert.ok(!/<script|\sonerror|<iframe|<meta http-equiv=refresh/i.test(joined), joined);
+  for (const bit of ['url(', ' ', '<style', '<link ', '<a "', '<!doctype', '<ba<base>se>', ' src= ', "' "]) {
+    for (const pre of ['', 'url(', ' src=', ' style="']) {
+      const t = performance.now();
+      sanitizeCopy(pre + bit.repeat(Math.ceil(300_000 / bit.length)), 'https://site.example.test');
+      assert.ok(performance.now() - t < 1500, `${pre}${bit} repeated took too long`);
+    }
+  }
 });

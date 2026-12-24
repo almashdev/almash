@@ -116,8 +116,9 @@ export interface AirwallexApi {
 
 export interface AirwallexCredentials { clientId: string; apiKey: string; env?: AirwallexEnv }
 
-/** The signed-in HTTP caller, shared by the payments API and the payouts API (airwallex-payout.ts). */
-export function airwallexHttp(c: AirwallexCredentials, f: typeof fetch = fetch, now: () => number = Date.now) {
+/** The signed-in HTTP caller, shared by the payments API and the payouts API (airwallex-payout.ts). version: the API version
+ *  every call names (x-api-version); none given, the account's own default answers. */
+export function airwallexHttp(c: AirwallexCredentials, f: typeof fetch = fetch, now: () => number = Date.now, version?: string) {
   const base = AIRWALLEX_HOSTS[c.env ?? 'prod'];
   let token: { value: string; until: number } | null = null;
   let signingIn: Promise<string> | null = null;
@@ -142,14 +143,15 @@ export function airwallexHttp(c: AirwallexCredentials, f: typeof fetch = fetch, 
   async function call<T>(method: 'GET' | 'POST', path: string, body?: Json, query?: Record<string, unknown>, retried = false): Promise<T> {
     const qs = query ? Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&') : '';
     const r = await f(`${base}${path}${qs ? `?${qs}` : ''}`, {
-      method, headers: { authorization: `Bearer ${await bearer()}`, 'content-type': 'application/json', accept: 'application/json' },
+      method, headers: { authorization: `Bearer ${await bearer()}`, 'content-type': 'application/json', accept: 'application/json', ...(version ? { 'x-api-version': version } : {}) },
       ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {})
     });
     if (r.status === 401 && !retried) { token = null; return call<T>(method, path, body, query, true); }
     const b = await read(r);
     if (!r.ok) {
-      const e = (b ?? {}) as { code?: string; message?: string };
-      throw new AirwallexError(r.status, e.code ?? null, e.message ?? `Airwallex answered ${r.status}`);
+      const e = (b ?? {}) as { code?: string; message?: string; source?: string };
+      // the field Airwallex names goes with the message: "This field is required" alone tells nobody what to fix
+      throw new AirwallexError(r.status, e.code ?? null, `${e.message ?? `Airwallex answered ${r.status}`}${e.source ? ` (field: ${e.source})` : ''}`);
     }
     return b as T;
   }

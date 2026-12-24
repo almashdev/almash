@@ -16,6 +16,12 @@ test('each report gets its kind; only a crash of the site\'s own code is a crash
   assert.equal(clientErrorKind({ message: "Cannot read properties of undefined (reading 'id')", stack: `at g (${origin}/_next/static/b.js:3:4)`, origin }), 'crash');
 });
 
+test('REQ-112: a card form that failed always counts; an app error is judged by its message, not its stack', () => {
+  assert.equal(clientErrorKind({ message: 'card form: did not load: Failed to fetch', origin }), 'crash');
+  assert.equal(clientErrorKind({ message: 'App 1.0.3 android: x is not a function', stack: 'at f (address at index.android.bundle:1:2)', origin }), 'crash');
+  assert.equal(clientErrorKind({ message: 'App 1.0.3 ios: Failed to fetch', origin }), 'network');
+});
+
 test('the DOM guard forgives a node that moved, once installed', () => {
   class Node { parentNode: Node | null = null; kids: Node[] = [];
     removeChild(c: Node) { if (c.parentNode !== this) throw new Error('NotFoundError'); this.kids = this.kids.filter((k) => k !== c); c.parentNode = null; return c; }

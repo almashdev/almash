@@ -12,6 +12,8 @@ import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
 import { quoSendText } from './quo-send.ts';
 import { connectQuo } from './quo.ts';
 import { composeText } from '../../../../packages/kit/src/comms/messages.ts';
+import { picked, plainIssue } from '../ui/choices.ts';
+import { SNOOZES, snoozeUntil } from '../ui/snooze.ts';
 import type { Session } from './session.ts';
 
 // Every button in the portal runs one named action here (the Act control, ui/Act.tsx). Each validates its payload, the
@@ -28,14 +30,21 @@ const ok = (data?: unknown, show?: string): ActResult => ({ ok: true, data, show
 
 const BIZ_ACTIONS = ['todo.close', 'todo.assign', 'todo.snooze', 'lead.assign', 'lead.note', 'lead.status', 'order.note'] as const;
 const bizSchema = z.object({ business: slug, id, staff_id: uuid.optional(), until: z.string().datetime({ offset: true }).optional(), text: z.string().max(2000).optional(),
-  status: z.string().max(40).optional(), note: z.string().max(2000).optional(), reason: z.string().max(500).optional() });
+  for: z.enum(SNOOZES).optional(), status: z.string().max(40).optional(), note: z.string().max(2000).optional(), reason: z.string().max(500).optional() });
 
 function bizAction(action: (typeof BIZ_ACTIONS)[number]): Handler {
   return async (s, raw) => {
     const p = bizSchema.parse(raw);
+    if (action === 'todo.snooze' && p.for) p.until = snoozeUntil(p.for, new Date());
     if (action === 'todo.snooze' && p.until && Date.parse(p.until) - Date.now() > 7 * 86_400_000) return { ok: false, message: 'Snooze for at most 7 days.' };
     const actor = await actorFor(s.sid, p.business);
     if (!actor) return { ok: false, message: 'You have no access to that business.' };
+    // asked before anything is sent: may this person see that To do, and give work to someone else (0034, 0035)
+    if (action.startsWith('todo.')) await call('todo_check', s.staff_id, p.business, p.id);
+    if (p.staff_id && p.staff_id !== s.staff_id) {
+      const team = await call<Record<string, Array<[string, string]>>>('portal_team', s.staff_id);
+      if (!team[p.business]?.some(([who]) => who === p.staff_id)) return { ok: false, message: 'Only an admin of that business can give this to someone who works there.' };
+    }
     const params: Record<string, unknown> = {};
     if (p.staff_id) params.staff_id = p.staff_id;
     if (p.until) params.until = p.until;
@@ -63,11 +72,10 @@ function bizAction(action: (typeof BIZ_ACTIONS)[number]): Handler {
 type Decided = { business: string; id: string; ok: boolean; message?: string };
 async function decideOne(s: Session, business: string, id: string, approve: boolean, reason: string | null): Promise<Decided> {
   try {
-    if (id.startsWith('application:')) {
+    if ((await call<string>('approval_check', s.staff_id, business, id)) === 'hire') {
       await call('application_decide', s.staff_id, id.slice('application:'.length), approve, reason);
       return { business, id, ok: true };
     }
-    await call('approval_check', s.staff_id, business, id);
     const actor = await actorFor(s.sid, business);
     if (!actor) return { business, id, ok: false, message: 'You have no access to that business.' };
     const requestId = randomUUID();
@@ -112,6 +120,19 @@ const pushNote = (failed: string[]) => (failed.length ? ` Not yet told: ${failed
 const H: Record<string, Handler> = {
   ...Object.fromEntries(BIZ_ACTIONS.map((a) => [a, bizAction(a)])),
 
+  // several To dos at once: each is checked, sent and answered on its own
+  'todo.bulk': async (s, raw) => {
+    const p = z.object({ items: z.array(z.object({ business: slug, id })).min(1).max(100), do: z.enum(['close', 'assign', 'snooze']), for: z.enum(SNOOZES).optional() }).parse(raw);
+    const one = bizAction(`todo.${p.do}`), queue = [...p.items], failed: string[] = [];
+    await Promise.all(Array.from({ length: Math.min(8, queue.length) }, async () => {
+      for (let x = queue.shift(); x; x = queue.shift()) {
+        const r = await one(s, { ...x, ...(p.do === 'assign' ? { staff_id: s.staff_id } : {}), ...(p.for ? { for: p.for } : {}) }).catch((e): ActResult => ({ ok: false, message: dbMessage(e) }));
+        if (!r.ok) failed.push(r.message);
+      }
+    }));
+    return failed.length ? { ok: false, message: `${p.items.length - failed.length} done, ${failed.length} not done: ${failed[0]}` } : ok();
+  },
+
   // Report a bug (0016): an Admin triages a hub bug report (status, notes, the release that fixed it)
   'bug.update': async (s, raw) => {
     const p = z.object({ id: uuid, status: z.enum(['new', 'triaged', 'fixed', 'wont_fix']).optional(), note: z.string().max(8000).optional(), fixed_in: z.string().max(40).optional() }).parse(raw);
@@ -148,11 +169,8 @@ const H: Record<string, Handler> = {
     return ok(null, `Setup password for ${p.email}: ${pw} (shown once; they set up their authenticator at first sign-in)`);
   },
   'staff.grant': async (s, raw) => {
-    // the Staff page sends one "business:role" pick
-    const r0 = (raw ?? {}) as Record<string, unknown>;
-    const [pb, pr] = typeof r0.pick === 'string' ? r0.pick.split(':') : [];
     const p = z.object({ staff: uuid, business: slug, role: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/), functions: z.array(z.string().max(40)).max(20).optional() })
-      .parse({ ...r0, business: r0.business ?? pb, role: r0.role ?? pr });
+      .parse(picked(raw));
     const payload = await call('membership_grant', s.staff_id, p.staff, p.business, p.role, arr(p.functions ?? []));
     return ok(null, `Granted.${pushNote(await pushAll(payload))}`);
   },
@@ -214,6 +232,11 @@ const H: Record<string, Handler> = {
     await call('business_save', s.staff_id, p.slug, p.name, p.internal_url, p.public_url, p.sso_redirect, p.status, p.sort ?? 100);
     return ok();
   },
+  'customer.switch': async (s, raw) => {
+    const p = z.object({ business: slug.optional(), on: z.boolean() }).parse(raw);
+    await call('customer_switch', s.staff_id, p.business ?? null, p.on);
+    return ok();
+  },
   'card.save': async (s, raw) => {
     const p = z.object({ slug, name: text(80), mode: z.enum(['contract', 'bearer']), summary_url: z.string().max(200).optional(), key: z.string().trim().min(16).max(300).optional() }).parse(raw);
     if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
@@ -223,8 +246,30 @@ const H: Record<string, Handler> = {
     return ok();
   },
   'notify.save': async (s, raw) => {
-    const p = z.object({ digest_morning: z.boolean().optional(), digest_eod: z.boolean().optional() }).parse(raw);
-    await call('notify_set', s.staff_id, json({ digest_morning: Boolean(p.digest_morning), digest_eod: Boolean(p.digest_eod) }));
+    const p = z.object({ digest_morning: z.boolean().optional(), digest_eod: z.boolean().optional(), digest_weekly: z.boolean().optional() }).parse(raw);
+    await call('notify_set', s.staff_id, json({ digest_morning: Boolean(p.digest_morning), digest_eod: Boolean(p.digest_eod), digest_weekly: Boolean(p.digest_weekly) }));
+    return ok();
+  },
+  // 0035: a month's goal, saved views, and signing out one of your own devices
+  'goal.save': async (s, raw) => {
+    const p = z.object({ business: slug, currency: z.string().regex(/^[A-Za-z]{3}$/), amount: z.coerce.number().min(0).max(1_000_000_000).optional() }).parse(raw);
+    await call('goal_save', s.staff_id, p.business, p.currency, Math.round((p.amount ?? 0) * 100));
+    return ok();
+  },
+  'view.save': async (s, raw) => {
+    const p = z.object({ path: z.string().max(40), query: z.string().max(300), name: text(40) }).parse(raw);
+    await call('view_save', s.staff_id, p.path, p.name, p.query);
+    return ok();
+  },
+  'view.drop': async (s, raw) => {
+    const p = z.object({ id: uuid }).parse(raw);
+    await call('view_drop', s.staff_id, p.id);
+    return ok();
+  },
+  'device.end': async (s, raw) => {
+    const p = z.object({ session: uuid }).parse(raw);
+    const r = await call<{ businesses: string[] }>('my_session_end', s.staff_id, p.session);
+    await pushRevoke(r.businesses, { sid: p.session });
     return ok();
   },
   'business.key': async (s, raw) => {
@@ -239,8 +284,8 @@ const H: Record<string, Handler> = {
     const lines = z.string().max(2000).optional().transform((v) => (v ?? '').split(/\n/).map((x) => x.trim()).filter(Boolean));
     const codes = z.string().max(400).optional().transform((v) => (v ?? '').split(/[\s,]+/).map((x) => x.trim()).filter(Boolean));
     const p = z.object({ slug: z.string().regex(/^[a-z0-9][a-z0-9-]{1,60}$/, 'Lower-case letters, numbers and hyphens.'), business: slug, grant_role: z.string().min(1).max(31), title: text(80), summary: z.string().trim().min(20).max(300),
-      duties: lines, requirements: lines, work_mode: z.enum(['remote', 'in_person', 'hybrid', 'remote_or_in_person']), employment: z.string().max(40).optional(), hours: z.string().max(120).optional(),
-      schedule: z.string().max(120).optional(), pay: z.string().max(160).optional(), applicant_countries: codes, brands: codes, sort: z.coerce.number().int().min(0).max(999).optional() }).parse(raw);
+      duties: lines, requirements: lines, work_mode: z.enum(['remote', 'in_person', 'hybrid', 'remote_or_in_person']).default('remote'), employment: z.string().max(40).optional(), hours: z.string().max(120).optional(),
+      schedule: z.string().max(120).optional(), pay: z.string().max(160).optional(), applicant_countries: codes, brands: codes, sort: z.coerce.number().int().min(0).max(999).optional() }).parse(picked(raw, 'grant_role'));
     return ok(await call('hire_role_save', s.staff_id, json(p)));
   },
   // 0019 (REQ-067): the role agents
@@ -269,7 +314,7 @@ const H: Record<string, Handler> = {
     return ok();
   },
   'hire.add': async (s, raw) => {
-    const p = z.object({ business: slug, role: z.string().max(31), name: text(120), email: z.string().email().max(200), phone: z.string().regex(/^\+[1-9]\d{6,14}$/).optional().or(z.literal('')).nullable(), source: z.string().max(60).optional().nullable() }).parse(raw);
+    const p = z.object({ business: slug, role: z.string().max(31), name: text(120), email: z.string().email().max(200), phone: z.string().regex(/^\+[1-9]\d{6,14}$/).optional().or(z.literal('')).nullable(), source: z.string().max(60).optional().nullable() }).parse(picked(raw));
     return ok(await call('hire_add', s.staff_id, p.business, p.role, p.name, p.email, p.phone || null, p.source ?? null));
   },
   'hire.move': async (s, raw) => {
@@ -425,7 +470,7 @@ export async function runAction(s: Session, action: string, payload: unknown): P
   } catch (e) {
     if (e instanceof z.ZodError) {
       const fieldErrors: Record<string, string> = {};
-      for (const i of e.issues) fieldErrors[String(i.path[0] ?? 'form')] = i.message;
+      for (const i of e.issues) fieldErrors[String(i.path[0] ?? 'form')] = plainIssue(i.code, i.message);
       return { ok: false, message: 'Check the highlighted fields.', fieldErrors };
     }
     return { ok: false, message: dbMessage(e) };

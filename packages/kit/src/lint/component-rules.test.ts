@@ -36,3 +36,26 @@ test('the site builder icon left in place is recognised, a brand icon is not (RE
   assert.equal(isPlaceholderIcon(starter, known), true);
   assert.equal(isPlaceholderIcon(Buffer.from('<svg/>')), false);
 });
+
+test('a class name an ad blocker hides is refused; ids, test ids, slugs and other words that start with ad are not (REQ-112, REQ-1126)', async () => {
+  const { adNames } = await import(BIN) as { adNames: (s: string, kind: 'css' | 'tsx' | 'ts') => Array<{ line: number; text: string }> };
+  const names = (s: string, k: 'css' | 'tsx' | 'ts' = 'tsx') => adNames(s, k).map((x) => x.text);
+  assert.deepEqual(names('/* .ad-old */\n.adm-a, .x .ad-card:hover { background: url(/x.ad-b.png) } .admin {} .read-more {}', 'css'), ['ad-card']);
+  assert.deepEqual(names('const a = <p className="lead ad-empty" />; const b = <p className={`x ad-tile${w ? " is-warn" : ""} ${on ? "ad-on" : ""}`} />;'), ['ad-empty', 'ad-tile', 'ad-on']);
+  assert.deepEqual(names("export const TONE = { paid: 'ad-b--dark' };", 'ts'), ['ad-b--dark']);
+  assert.deepEqual(names('const a = <ul className="stats" data-testid="ad-balance"><select id="ad-c" name="ad-k" className={kind === "ad-slot" ? "adm-b" : "pi"} /></ul>;'), []);
+  assert.deepEqual(names("export const D = { slug: 'ad-channels', path: '/x/ad-1.png' };", 'ts'), []);
+  const app = mkdtempSync(join(tmpdir(), 'rules-'));
+  mkdirSync(join(app, 'src'));
+  writeFileSync(join(app, 'src/a.tsx'), 'export const A = () => <p className="ad-empty" />;');
+  const r = spawnSync('node', [BIN], { cwd: app, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /src\/a\.tsx:1 {2}ad-name {2}ad-empty/);
+});
+
+test('no kit class name starts with ad-', async () => {
+  const { adNames } = await import(BIN) as { adNames: (s: string, kind: string) => unknown[] };
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const src = fileURLToPath(new URL('..', import.meta.url));
+  for (const f of readdirSync(src, { recursive: true }) as string[]) if (/\.(css|tsx|ts)$/.test(f) && !/\.test\.ts$/.test(f)) assert.deepEqual(adNames(readFileSync(join(src, f), 'utf8'), f.split('.').pop()!), [], f);
+});
