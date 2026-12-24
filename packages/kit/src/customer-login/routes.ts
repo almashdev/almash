@@ -3,7 +3,7 @@ import { HubKeys, type JtiStore } from '../sso/verify.ts';
 import { APP_CODE, beginCustomerSignIn, challengeOf, clearCustomerFlowCookie, customerFlowCookieName, exchangeCustomerCode, readCustomerFlowCookie } from './flow.ts';
 import { verifyCustomerAssertion } from './verify.ts';
 
-// The whole customer login for one brand (REQ-113), so its route files only hand over the settings and one function that
+// The whole customer login for one brand (REQ-114), so its route files only hand over the settings and one function that
 // opens the brand's own session. Adoption steps per brand: docs/kit/customer-login.md.
 
 export interface CustomerLoginEnv { hubPublicUrl?: string; hubInternalUrl?: string; hubIssuer?: string; keyId?: string; keySecret?: string }

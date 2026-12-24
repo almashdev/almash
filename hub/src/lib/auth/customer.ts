@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { hmacHex } from '../crypto/enc.ts';
 
-// The pure half of the customer login (0033, REQ-113): cookie names, the code, and the checks on what a brand or a
+// The pure half of the customer login (0033, REQ-114): cookie names, the code, and the checks on what a brand or a
 // browser sends. Kept apart from the staff sign-in (cookie.ts): other cookies, other tables, other functions.
 
 /** The customer session and the browser that asked for a code. `dev`: local http only, where browsers refuse __Host-. */

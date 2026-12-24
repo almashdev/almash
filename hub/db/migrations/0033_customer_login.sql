@@ -1,4 +1,4 @@
--- 0033 one customer login across the Almash brands (REQ-113, REQ-041).
+-- 0033 one customer login across the Almash brands (REQ-114, REQ-041).
 -- A customer proves an email address once at the hub (a 6 digit code) and can then open their account on any brand that
 -- has switched this on. Each brand keeps its own database and its own session: the hub only says "this browser belongs to
 -- the person who owns this address". Nothing here touches the staff tables, functions or cookies (0002, 0003), and no

@@ -729,7 +729,7 @@ is audited and raises an alert when the hub is back.
 Supplier sign-in is untouched by all of this: each business's own Auth, own users, own tokens. Customers keep their
 account and session at each business too; the hub can prove their email address to it (6.5b).
 
-### 6.5b One login for customers (REQ-113, `0033`)
+### 6.5b One login for customers (REQ-114, `0033`)
 
 - `/id/authorize?biz&state&nonce` (a native app adds `app=1&code_challenge`, S256). Not signed in: `/id/sign-in` (email, then a
   6 digit code). First time for a business: `/id/continue` says that the email address is shared. Then back to the

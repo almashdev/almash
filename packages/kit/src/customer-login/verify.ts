@@ -1,6 +1,6 @@
 import { openHubToken, str, type HubKeys, type JtiStore, type TokenRefusal } from '../sso/verify.ts';
 
-// The hub's proof that a customer owns an email address (REQ-113). The same signature, issuer, audience, time and nonce
+// The hub's proof that a customer owns an email address (REQ-114). The same signature, issuer, audience, time and nonce
 // checks as a staff assertion, with a type of its own: a staff token is refused here and this one is refused there.
 export const CUSTOMER_TYP = 'almash-customer+jwt';
 

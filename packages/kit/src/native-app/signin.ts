@@ -1,7 +1,7 @@
 // Staff sign-in through the phone's browser with PKCE (shared by every brand app; first built in the AdRunners app).
 // The flow: make a verifier, open <site>/sso/start?app=1&challenge=<S256>, the hub signs the person in with two steps,
 // the site sends the browser to https://<domain>/app/staff-callback?code=... (a universal link), and the app trades
-// code and verifier for a staff token. A customer's Almash login (REQ-113) is the same with /account/almash/start and
+// code and verifier for a staff token. A customer's Almash login (REQ-114) is the same with /account/almash/start and
 // /app/account-callback (docs/kit/customer-login.md). Pure TypeScript, tested in signin.test.ts.
 
 /** base64 to base64url without padding. */

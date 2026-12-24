@@ -1,4 +1,4 @@
-/* The Almash login button (REQ-113), quiet beside the brand's own sign-in. A brand restyles it with --ak-almash-*. */
+/* The Almash login button (REQ-114), quiet beside the brand's own sign-in. A brand restyles it with --ak-almash-*. */
 .ak-almash { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; min-height: 48px; padding: 10px 16px; text-align: center; text-decoration: none; font: inherit; font-weight: 600;
   color: var(--ak-almash-text, var(--text, #111111)); background: var(--ak-almash-bg, transparent); border: 1px solid var(--ak-almash-line, currentColor); border-radius: var(--ak-almash-radius, var(--radius, 10px)); }
 .ak-almash:hover { text-decoration: underline; }

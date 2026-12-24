@@ -1,4 +1,4 @@
-# One Almash login for customers: how a brand turns it on (REQ-113)
+# One Almash login for customers: how a brand turns it on (REQ-114)
 
 The hub proves that a customer owns an email address. The brand decides what that address opens and starts its own session, in its own database. Nothing else is shared. Kit 0.50.0 or later, hub 0033 or later.
 

@@ -1,4 +1,4 @@
--- 33: one customer login across the brands (0033, REQ-113): the emailed code (expiry, tries, reuse, other browser, rate
+-- 33: one customer login across the brands (0033, REQ-114): the emailed code (expiry, tries, reuse, other browser, rate
 -- limits), sessions, the first share per brand, the one-time brand code (audience, reuse, expiry, PKCE), the switches,
 -- closing, the outbox kept apart from staff mail, housekeeping, and the wall between customers and staff.
 select test.suite('33 customer login');

@@ -3,7 +3,7 @@ import { rand, STATE_COOKIE_MAX_AGE_S } from '../sso/flow.ts';
 import { b64uToText, bytesToB64u } from '../sso/jwt.ts';
 import { constantTimeEqual } from '../sso/verify.ts';
 
-// The customer's way to the hub and back (REQ-113): a state and a nonce in a short cookie of its own, never the staff one.
+// The customer's way to the hub and back (REQ-114): a state and a nonce in a short cookie of its own, never the staff one.
 export const APP_CODE = /^[A-Za-z0-9_-]{43}$/;
 export const customerFlowCookieName = (slug: string) => `__Host-${slug.replace(/[^a-z0-9]/gi, '')}_almash`;
 export const clearCustomerFlowCookie = (slug: string) => `${customerFlowCookieName(slug)}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;

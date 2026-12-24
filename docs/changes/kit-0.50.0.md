@@ -1,4 +1,4 @@
-# Kit 0.50.0: one Almash login for customers (REQ-113)
+# Kit 0.50.0: one Almash login for customers (REQ-114)
 
 - New `@almash/kit/customer-login`: `customerLoginRoutes` (start, callback and the native app's finish), the button `@almash/kit/customer-login/button`, the words for a refusal. Steps per brand: docs/kit/customer-login.md.
 - `sso/verify`: the checks every hub token shares are now one function (`openHubToken`), used by the staff and the customer verifier. Staff behaviour is the same; each refuses the other's token by its type.
