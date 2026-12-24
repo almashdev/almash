@@ -152,9 +152,9 @@ How to use this file:
 - Done when: Each brand with staff has the hiring flow ported.
 
 ### REQ-014 Evidence per fee and dispute kit in every brand with fees
-- Status: in progress
-- Proof: branch/PR: port PRs
-- Test: to be added with the work
+- Status: done
+- Proof: checked Dec 24 in all six brands that charge fees: the database refuses the fee until its evidence is attached (or an Admin gives a reason, which is logged), gathers photos and times by itself, and opens a To do naming what is missing. Ajar 0073_rental_charges, Zillions r48 port (zil.fee_evidence), CleanGuys 0050_r48_port, Boook 0041_stay_set, AdRunners 0035_r48b_every_brand, BuyBack 0054_r48_port. TokenRocket and PiggyBank charge no such fee
+- Test: ajar 99_r48_charges.sql, zillions 26_r48_port.sql, cleanguys 27_r48_port.sql, boook 18_stay_set.sql, adrunners 24_r48b.sql, buyback 38_r48_port.sql (each repo's db/tests)
 - Asked: Nov 20 10:47
 - Owner: "EVERY fee instance needs evidence attached"
 - Rule: Each brand that charges fees gathers evidence automatically, asks staff when it cannot, blocks the fee without it, and feeds a dispute kit (CleanGuys and Zillions: before and after photos, damage claims, no-show; BuyBack: device grading, IMEI and lock checks; Boook: check in and out photos and cleaner checklist).
@@ -194,7 +194,7 @@ How to use this file:
 
 ### REQ-018 Separate accounts per business
 - Status: in progress
-- Proof: not yet verified; CarmaCars Quo connected Oct 21, Almash accounts kept apart
+- Proof: Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm.
 - Test: to be added with the work
 - Asked: Oct 21
 - Owner: "i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash"
@@ -203,7 +203,7 @@ How to use this file:
 
 ### REQ-019 One infrastructure for every business, same as CarmaCars
 - Status: in progress
-- Proof: to be added with the work
+- Proof: Dec 24 2026: no vercel.json, wrangler file, @vercel package, Vercel variable or Supabase cloud address is left on main in any of the nine repos. Five sites answer from the server. Open, owner: the domains of AdRunners, TokenRocket and BuyBack, the PiggyBank server, and closing the old Vercel and Supabase cloud projects.
 - Test: GAP
 - Asked: Nov 28 19:33
 - Owner: "I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel"
@@ -597,8 +597,8 @@ How to use this file:
 
 ### REQ-056 Rewards, photo editor and other CarmaCars changes go to every site
 - Status: in progress
-- Proof: not started
-- Test: to be added with the work
+- Proof: Dec 24 2026. Rewards: CleanGuys 0096 (tiers, birthday code, promo codes; PR 100), Zillions 0050, Ajar 0069, BuyBack 0045. Photo editor: Boook 0096 (PR 111), BuyBack; Ajar has photo renders. Open: no photo editor in Zillions, AdRunners, CleanGuys; no tier rewards in Boook and AdRunners; TokenRocket has referral rewards only; PiggyBank not checked.
+- Test: cleanguys db/tests/34_client_rewards.sql, boook.ca db/tests/58_photo_edit.sql
 - Asked: Nov 15 (recorded Dec 4 from the chat audit)
 - Owner: "make sure these changes go across all of the websites too and all of those sites are ready to deploy" / "And did you build this photo editing stuff for all of the websites as well?"
 - Rule: Rewards (tiers, birthday and holiday discounts) and the photo editor are ported to every site that sells to the public or shows products; every site stays deploy-ready.
