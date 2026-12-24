@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -120,4 +121,10 @@ test('a whole feed is read page by page; a failed page fails the read', async ()
   assert.deepEqual(two.map((x) => x.id), ['a1', 'b2']);
   await assert.rejects(readFeed('boook', { fetcher: answer({ '': { v: 1, items: [item], next: 'gone' } }) }), /answered 500/);
   await assert.rejects(readFeed('boook', { fetcher: answer({ '': { v: 1, items: [], next: 'a' }, a: { v: 1, items: [], next: 'a' } }) }), /repeats/);
+});
+
+test('the web half never reaches the parquet reader, not even through a type', () => {
+  const seen = new Set<string>(), walk = (f: string) => { if (seen.has(f)) return; seen.add(f); for (const m of readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/from '(\.\/[^']+)'/g)) walk(m[1]!); };
+  walk('./index.ts');
+  assert.deepEqual([...seen].sort(), ['./feed.ts', './index.ts', './kinds.ts']);
 });
