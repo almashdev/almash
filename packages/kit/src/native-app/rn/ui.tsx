@@ -84,11 +84,12 @@ export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind
 /** A row in a list: title, optional detail and trailing text; the whole row is one tap target. */
 export function Row({ title, detail, trailing, onPress }: { title: string; detail?: string; trailing?: string; onPress?: () => void }) {
   const { c } = useTheme();
+  const lines = onPress ? 2 : undefined;   // a row that opens nothing is the only place its text can be read
   const body = (
     <View style={[s.row, { borderColor: c.line }]}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={2} style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{title}</Text>
-        {detail ? <Text numberOfLines={2} style={{ color: c.text2, fontSize: type.small }}>{detail}</Text> : null}
+        <Text numberOfLines={lines} style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{title}</Text>
+        {detail ? <Text numberOfLines={lines} style={{ color: c.text2, fontSize: type.small }}>{detail}</Text> : null}
       </View>
       {trailing ? <Text style={{ color: c.text2, fontSize: type.small }}>{trailing}</Text> : null}
     </View>
