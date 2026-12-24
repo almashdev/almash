@@ -49,6 +49,7 @@ jobs:
           bash tests/mask-sql-errors.test.sh
           bash tests/config-backup.test.sh
           bash tests/mail-auth.test.sh
+          bash tests/public-logs.test.sh
           node --test 'hosts/*.test.mjs'
       - name: White label end to end (the real Caddyfile and Caddy, almash-hosts, two made-up businesses)
         run: |
@@ -89,9 +90,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Send infra/ and bootstrap the server
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}
+          DEPLOY_HOST: ${{ secrets.SERVER_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_INFRA_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS || vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
           UP: ${{ inputs.up && '--up' || '' }}
         run: |
           sha=$(git rev-parse --short=12 HEAD)
