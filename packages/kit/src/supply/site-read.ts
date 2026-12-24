@@ -12,7 +12,8 @@ export interface SiteFacts {
   offers: string[]; price: { cents: number; unit: PriceUnit; url: string } | null; pages: number;
 }
 export type PriceUnit = 'night' | 'hour' | 'day' | 'week' | 'trip';
-const CLOSED = 'User-agent: *\nDisallow: /';
+// no answer from robots.txt, told apart from a site that says no
+const CLOSED = 'User-agent: *\nDisallow: /\n# no answer';
 export const SITE_READER_AGENT = 'LocalListingsReader/1.0';
 
 /** robots.txt: may this agent read the path? The longest matching rule of our group (else of "*") decides. */
