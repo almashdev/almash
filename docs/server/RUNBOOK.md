@@ -27,16 +27,16 @@ WAL ──> spool ──> wal-g ──> R2 almash/_cluster/walg     nightly + pr
   `infra/`), `compose/{pg,edge,ai,hub,biz/<slug>}`, `env/*.env` (secrets, root only), `caddy/sites/<slug>.caddy`,
   `caddy/certs/<domain>/`, `data/`, `backup/`, `state/` and `log/`.
 
-## Memory (32 GB)
+## Memory (64 GB)
 
 | Container | Cap | Note |
 |---|---|---|
 | postgres | 11 GiB, 8 CPUs | `shared_buffers` 8 GB, `effective_cache_size` 16 GB, 300 connections (`infra/compose/pg/.env`) |
-| 9 web apps (hub, almash, 7 brands) | 512 MiB each, 4.5 GiB total | Node heap 384 MB. During a deploy one app briefly runs two |
+| 8 web apps (almash, 7 brands) | 1.5 GiB each, 12 GiB total | Node heap 1152 MB. During a deploy one app briefly runs two. Raised from 512 MiB on Dec 24: Boook stood at its cap under a crawl while 57 GB of the machine was free |
+| hub web app | 512 MiB | Node heap 384 MB |
 | 7 Supabase sets | Auth 64, REST 192, Storage 192 MiB: 3.1 GiB total | |
-| almash-llm | 6 GiB, no swap, 6 CPUs at a quarter of the CPU weight | `oom_score_adj` 1000: the first thing the kernel stops, never the database |
 | caddy | 256 MiB | |
-| **Total caps** | **24.8 GiB** | about 6.5 GiB left for the kernel, page cache, wal-g and backups. 4 GB swap |
+| **Total caps** | **about 27 GiB** | the rest is left for the kernel, page cache, wal-g and backups. 4 GB swap |
 
 `sudo almash report` shows real use per container and per database, and a "split" signal when memory stays above 75%.
 

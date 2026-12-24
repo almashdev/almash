@@ -24,15 +24,15 @@ x-web: &web
     HOSTNAME: 0.0.0.0
     ALMASH_BIZ: ${SLUG}
     NEXT_TELEMETRY_DISABLED: "1"
-    # the heap stays inside the 512 MB cap (docs/server/RUNBOOK.md, "Memory")
-    NODE_OPTIONS: --max-old-space-size=384
+    # the heap stays inside the 1.5 GB cap (docs/server/RUNBOOK.md, "Memory")
+    NODE_OPTIONS: --max-old-space-size=1152
   expose:
     - "3000"
   volumes:
     # the last good copies of public pages (kit/platform)
     - /opt/almash/data/copies/${SLUG}:/data/copies
-  mem_limit: 512m
-  memswap_limit: 768m
+  mem_limit: 1536m
+  memswap_limit: 2g
   cpus: 1.5
   pids_limit: 512
   security_opt:
