@@ -1,0 +1,29 @@
+# @almash/kit/payments
+Stripe over fetch, no SDK. Integer cents only; every write carries an idempotency key built from the business's own ids.
+
+- `stripe.ts`: hosted Checkout, refunds, webhook verification on the raw body (`readWebhook`).
+- `adapter.ts`: `PaymentsAdapter` and `stripeAdapter`: card on file (SetupIntent), charges and deposit holds (manual capture) with an extended authorization "if available" and the fall back to a standard hold, off-session charges and holds, capture in part, release, refunds, and Connect Express (accounts, onboarding and dashboard links, transfers, reversals).
+- `fake.ts`: `fakePayments()`, a provider in memory with Stripe's test cards, for tests and local work. Nothing leaves the process.
+- `provider.ts`: `paymentsFromEnv(process.env)` picks the provider once and fails closed: production (`ALMASH_ENV=production`) takes only `PAYMENTS_PROVIDER=stripe` with a live key and `STRIPE_WEBHOOK_SECRET`; the fake provider and test keys are refused there, and a live key is refused everywhere else. Call it at start-up so a wrong setting stops the deploy, not a customer's payment.
+- `paylink.ts`: link tokens (the database keeps only the SHA-256).
+- `steps.ts`: the decisions, pure: which cards a link takes, hold steps and expiry, the split of one charge across parts, manual payment limits, and `paymentEventCalls` (a Stripe event to the database calls it makes).
+- `flows.ts`: the flows over sql/payments.sql.tmpl: `createPayLink`, `settlePayLink`, `chargeCardOnFile`, `holdCardOnFile`, `captureHold`, `releaseHold`, `connectOnboarding`, `connectRefresh`, `payoutSplit`, `runPayouts`.
+- `airwallex-payout.ts` (0.15.0): payouts through Airwallex over sql/airwallex-payout.sql.tmpl. A payee gives a bank account (`app.payout_bank_submit`, the number encrypted by the brand), an Admin verifies it (`payout_bank_verify`) and approves a payout (`payout_approve`); `runAirwallexPayouts(api, db, { decrypt })` from the tick claims each approved payout under a lock, makes the beneficiary once, makes the transfer with the payout's own request id and records the answer. `fakePayoutsApi()` for tests. Payees with no verified account keep `queueManualPayouts`.
+
+Wire up:
+- Copy sql/payments.sql.tmpl as a migration (after platform.sql.tmpl), then sql/payments-webhook-guards.sql.tmpl. The server role reads the tables and writes only through the functions.
+- Env: `PAYMENTS_PROVIDER`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ALMASH_ENV`.
+- `/api/webhooks/stripe`: `readWebhook` (Airwallex: `airwallexWebhook`), then `applyEventOnce(db, { id, type }, apply)`, where `apply` runs each of `paymentEventCalls(event)` through `repo.rpc(call.fn, call.args)` and then `settlePayLink`, with no `catch`: a failure is answered 500 and tried again. Never `app.payment_event_once` first: it marks the event done before the payment is settled. Subscribe to `STRIPE_EVENTS`.
+- The pay page `/pay/[token]`: `payLinkFacts`, Stripe's Payment Element with the intent's client secret, then `settlePayLink`.
+- Staff record cash and e-transfers with `app.manual_payment_record`; set each role's limit with `app.manual_payment_limit_set` (no limit set: the role cannot record payments).
+- The Admin list of processor payments the site does not know: `app.payment_unlinked_list`, `app.payment_unlinked_resolve`.
+- Payouts: queue with `app.payout_queue` when the money is earned (a hold window, 3 days by default), and call `runPayouts` from the tick. A payout is sent once, only when the account can be paid, and never for a payment refunded in full or disputed. Onboarding: `connectOnboarding`, and `connectRefresh` on the return page.
+
+Tests: `npm test` (fake provider and a mocked fetch), and `npm run test:sql`, which also runs the flows on the fake provider against the database it builds.
+
+## When a card payment will not open (Airwallex, REQ-112)
+
+- Pass `onRefused: cardRefusedAlert(() => db, { url, email })` to `airwallexAdapter`. With `sql/card-refused.sql.tmpl` in the database, the Admins and Finance get one urgent alert and one To do with the reference and the reason, at most once every 30 minutes a reference; `email` gets `{ title, detail, url, to }` for the brand's own template. A bank's decline is not told. Without the function only the server log has it.
+- Put `reference` (or `order_number`) in the payment's metadata: it is the name staff see. A payment in the kit's `app.payment` with the same reference closes the To do; a business that records payments elsewhere calls `app.card_refused_done(key)`.
+- The adapter keeps one payment open for each idempotency key: a cancelled one, another amount or an expired window is followed by one new payment whose id is made from the old one (cancelled first), so every caller gets the same one; one that was paid or authorized is always the answer. It never uses a customer id on file. A saved-card charge never goes out under a second id.
+- `payWithAirwallex` posts a form that failed to `/api/client-error` (`reportPath` for another route) as `card form: ...`. `cspHeader({ airwallex: true })` allows what the form needs; a site with its own policy adds `https://o11y.airwallex.com https://bluewhale.airwallex.com` to connect-src and `https://applepay.cdn-apple.com` to script-src.
