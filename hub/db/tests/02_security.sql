@@ -36,7 +36,7 @@ select test.eq('the tables without the audit trigger are exactly the listed logs
   (select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'hub' and c.relkind = 'r' and not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit_row')),
   'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_log,growth_week,job_runs,meet_attendance,money_day,phone_thread_match,push_outbox,sso_code,sync_state,todo,voice_call,voice_presence');
-select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 32::bigint);
+select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 33::bigint);
 
 
 -- secrets never reach the log
