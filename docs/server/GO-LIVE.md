@@ -15,7 +15,7 @@ Owner clicks are marked **(the owner)**. Everything else runs from GitHub Action
 | 2 | **the owner** | GitHub, `almashdev/almash`, Settings, Actions, General, **Access**: choose "Accessible from repositories in the almashdev organization". This lets the brands call `deploy-brand.yml` |
 | 3 | **the owner** | GitHub, your settings, Developer settings, Fine-grained tokens, **Generate**. Resource owner `almashdev`; repositories: almash, zillions, cleanguys, adrunners, ajar, boook.ca, buybackprogram.ca, tokenrocket.ca. Permissions: Environments, Secrets and Variables, each **Read and write**. Expiry 30 days. Paste it as the secret `ALMASH_ADMIN_TOKEN` of `almashdev/almash` |
 | 4 | **the owner** | Actions, **server-key**, Run workflow. Copy the `ssh-ed25519 ...` line from the run summary. In the OVH Control Panel, Bare Metal Cloud, SSH keys: add it as `almash-install` |
-| 5 | Claude, then **the owner** | Cloudflare: one API token for the 8 zones with Zone DNS Edit, Zone Settings Edit and SSL and Certificates Edit. Create the R2 bucket and an R2 token limited to it. Claude generates the wal-g key and the age key pair on request; the owner saves both in the password manager and pastes the secrets below |
+| 5 | Claude, then **the owner** | Cloudflare: one API token for the 8 zones with Zone DNS Edit, Zone Settings Edit, Transform Rules Edit and SSL and Certificates Edit. Create the R2 bucket and an R2 token limited to it. Claude generates the wal-g key and the age key pair on request; the owner saves both in the password manager and pastes the secrets below |
 
 ### Secrets and variables by repository
 
@@ -26,7 +26,7 @@ Owner clicks are marked **(the owner)**. Everything else runs from GitHub Action
 |---|---|---|
 | `ALMASH_ADMIN_TOKEN` | the token of step 3 | the owner |
 | `ALMASH_SSH_KEY` | private half of the install key (environment `production`) | made by `server-key` |
-| `CLOUDFLARE_API_TOKEN` | DNS Edit, Zone Settings Edit, SSL and Certificates Edit on the 8 zones. Used only on the runner | step 5 |
+| `CLOUDFLARE_API_TOKEN` | DNS Edit, Zone Settings Edit, Transform Rules Edit, SSL and Certificates Edit on the 8 zones. Used only on the runner | step 5 |
 | `CLOUDFLARE_API_TOKEN_2` | Optional. Same permissions, for zones that live in a second Cloudflare account (adrunners.ca, boook.ca, buybackprogram.ca, tokenrocket.ca). Each zone uses whichever token can see it | step 5 |
 | `BACKUP_S3_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` | step 5 |
 | `BACKUP_S3_BUCKET` | the R2 bucket. Everything goes under `almash/<slug>/` | step 5 |

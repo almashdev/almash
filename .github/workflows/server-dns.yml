@@ -6,6 +6,8 @@ name: server-dns
 #   apply     check, save the current records (artifact dns-records), one proxied A record per name to the server,
 #             SSL "Full (strict)", then /api/health through Cloudflare; a failure there restores the saved records
 #   rollback  the records saved by an apply run (its run id) back, this server's records removed
+#   location  Cloudflare adds the visitor's city and position to each request (the live map, REQ-112); app `all` means every
+#             app in infra/server/live. Prints yes or no per domain; changes nothing else
 # The apps on the server are listed in infra/server/live (committed here), which server-health watches.
 on:
   workflow_dispatch:
@@ -15,9 +17,9 @@ on:
         type: choice
         options: [all, almash, hub, zillions, cleanguys, adrunners, tokenrocket, ajar, boook, buyback]
       action:
-        description: check, apply or rollback
+        description: check, location, apply or rollback
         type: choice
-        options: [check, apply, rollback]
+        options: [check, location, apply, rollback]
         default: check
       apply_run:
         description: For rollback, the run id of the apply run whose saved records to restore
@@ -62,6 +64,10 @@ jobs:
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::the CLOUDFLARE_API_TOKEN secret is missing"; exit 1; }
           mkdir -p "$OUT"
           if [ "$APP" = all ]; then apps=$(grep -vE '^[[:space:]]*(#|$)' infra/server/dns.conf | awk '{print $1}'); else apps="$APP"; fi
+          if [ "$ACTION" = location ]; then
+            [ "$APP" = all ] && APP=live
+            infra/server/dns.sh location "$APP"; exit
+          fi
           fails=()
           for a in $apps; do
             case "$ACTION" in
@@ -84,7 +90,7 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
       - name: Commit infra/server/live
-        if: always() && inputs.action != 'check'
+        if: always() && (inputs.action == 'apply' || inputs.action == 'rollback')
         env:
           BRANCH: ${{ github.ref_name }}
         run: |

@@ -120,7 +120,7 @@ cmd_up() {
       db_hba ;;
     edge)
       cmd_net
-      install -d -m 755 "$A/caddy" "$A/caddy/sites" "$A/data/caddy"
+      install -d -m 755 "$A/caddy" "$A/caddy/sites" "$A/data/caddy" "$A/tiles"
       edge_cloudflare_ranges
       [ -f "$A/caddy/Caddyfile" ] || install -m 644 "$SHARE/caddy/Caddyfile" "$A/caddy/Caddyfile"
       env_set "$A/compose/edge/.env" HOSTS_REV "$(sha256sum "$SHARE/hosts/server.mjs" | cut -c1-12)"; chmod 644 "$A/compose/edge/.env"
