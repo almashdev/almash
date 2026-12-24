@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
-import { Badge, Card, PageHead, Table, Tiles, type Col } from '@/components/ui';
+import { Badge, Biz, Card, PageHead, Table, Tiles, type Col } from '@/components/ui';
 import { LiveRefresh } from '@/components/LiveRefresh';
 
 export const metadata = { title: 'Unanswered' };
@@ -19,16 +19,16 @@ export default async function Unanswered() {
   const s = await requireStaff('/unanswered');
   const r = await call<R>('portal_unanswered', s.staff_id);
   const item = (kind: string): Array<Col<Row>> => [
-    { key: 'business_name', label: 'Business' },
-    { key: 'title', label: kind, render: (x) => <a href={x.url} target="_blank" rel="noreferrer">{x.title}</a> },
+    { key: 'title', label: kind, className: 'h-cardtitle', render: (x) => <a href={x.url} target="_blank" rel="noreferrer">{x.title}</a> },
+    { key: 'business_name', label: 'Business', render: (x) => <Biz slug={x.business} name={x.business_name} /> },
     { key: 'minutes', label: 'Waiting', render: (x) => wait(x.minutes) }
   ];
   const lineCols: Array<Col<Line>> = [
-    { key: 'name', label: 'Who', render: (t) => <Link href={`/phone?thread=${t.id}`}>{t.name ?? t.number}</Link> },
+    { key: 'name', label: 'Who', className: 'h-cardtitle', render: (t) => <Link href={`/phone?thread=${t.id}`}>{t.name ?? t.number}</Link> },
     { key: 'channel', label: 'What', render: (t) => (t.channel === 'call' ? 'Missed call' : 'Text') },
     { key: 'minutes', label: 'Waiting', render: (t) => wait(t.minutes) }
   ];
-  const alertCols: Array<Col<Row>> = [{ key: 'severity', label: 'Level', render: (x) => <Badge s={x.severity ?? 'info'} /> }, ...item('Alert')];
+  const alertCols: Array<Col<Row>> = [...item('Alert'), { key: 'severity', label: 'Level', render: (x) => <Badge s={x.severity ?? 'info'} /> }];
   const total = r.line.length + r.approvals.length + r.alerts.length + r.todos.length;
   return (
     <>

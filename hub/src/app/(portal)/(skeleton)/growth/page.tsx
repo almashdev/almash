@@ -1,7 +1,7 @@
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
-import { Badge, Card, Filters, PageHead, Table, Tabs, type Col } from '@/components/ui';
+import { Badge, Card, Filters, More, PageHead, Table, Tabs, type Col } from '@/components/ui';
 
 export const metadata = { title: 'Growth' };
 type Person = { id: string; name: string };
@@ -32,8 +32,8 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const targets = mine(v.targets), promos = mine(v.promos);
 
   const sites: Array<Col<Target>> = [
-    { key: 'name', label: 'Site', render: (t) => <>{t.url ? out(t.url, t.name) : t.name}<div className="small muted">{t.business_name}, {KIND[t.kind].toLowerCase()}</div></> },
-    { key: 'steps', label: 'Steps', render: (t) => <span className="small">{t.steps}</span> },
+    { key: 'name', label: 'Site', className: 'h-cardtitle', render: (t) => <>{t.url ? out(t.url, t.name) : t.name}<div className="small muted">{t.business_name}, {KIND[t.kind].toLowerCase()}</div></> },
+    { key: 'steps', label: 'Steps', render: (t) => <More label="How to do it"><span className="small">{t.steps}</span></More> },
     { key: 'status', label: 'Status', render: (t) => t.status === 'live' ? <><Badge s="live" />{t.live_url && <div className="small">{out(t.live_url, 'Open the page')}</div>}</>
       : t.status === 'declined' ? <Badge s="declined" /> : <Badge s={t.needs_owner ? 'warn' : 'open'}>{t.needs_owner ? 'Needs the owner' : 'To do'}</Badge> },
     { key: 'id', label: '', render: (t) => <Act action="growth.target" payload={{ id: t.id }} label="Record" title={`Record: ${t.name}`} fields={[
@@ -42,7 +42,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   ];
   const calendar: Array<Col<Promo>> = [
     { key: 'on_date', label: 'Day', render: (p) => day(p.on_date) },
-    { key: 'name', label: 'Promo', render: (p) => <>{p.name}<div className="small muted">{p.business_name}</div></> },
+    { key: 'name', label: 'Promo', className: 'h-cardtitle', render: (p) => <>{p.name}<div className="small muted">{p.business_name}</div></> },
     { key: 'offer', label: 'Offer', render: (p) => p.offer ? <>{p.offer}<div className="small muted">{day(p.starts_on!)} to {day(p.ends_on!)}{p.channels ? `, ${p.channels}` : ''}</div></> : <span className="muted">Not set</span> },
     { key: 'status', label: 'Status', render: (p) => <Badge s={PROMO[p.status][0]}>{PROMO[p.status][1]}</Badge> },
     { key: 'id', label: '', render: (p) => <span className="row">

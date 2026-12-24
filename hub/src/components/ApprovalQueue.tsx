@@ -1,14 +1,16 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { act } from '@/app/actions';
 import { reloadIfStale } from '@/lib/client-error/recover.ts';
 import { cents, when } from '@/lib/ui/format';
+import { chunks } from '@/lib/ui/needs';
 
 // One queue of everything waiting for an Admin decision, from every business (0015). Each item carries its business
 // badge. Desktop: j/k or the arrows move, a approves, d declines, x selects, o opens it in the business, shift+a
 // approves every selected item (or every item shown when none is selected), / goes to the search. Phone: swipe right to
-// approve, left to decline, tap to open the detail. A money item is never decided here: it opens in its business (D7).
+// approve, left to decline, tap to open the detail. A decision waits 6 seconds with an Undo before it is sent; leaving
+// the page or deciding the next item sends it at once. A money item is never decided here: it opens in its business (D7).
 export interface Approval {
   business: string; business_name: string; id: string; kind: string; title: string; detail: string | null; amount_cents: number | null; currency: string | null;
   money: boolean; decide: 'hub' | 'portal'; can_decide: boolean; requested_by: string | null; url: string; raised_at: string; due_at: string | null; status: string;
@@ -17,17 +19,15 @@ const KIND: Record<string, string> = { social_post: 'Social post', content: 'Con
   hire: 'Hire', listing: 'Listing', change: 'Change request', claim: 'Claim', id_check: 'ID check', refund: 'Refund', payout: 'Payout', commission: 'Commission',
   charge: 'Charge', expense: 'Expense', reimbursement: 'Pay back staff', booking_request: 'Booking request', bug_report: 'Bug report', other: 'Other' };
 export const kindLabel = (k: string) => KIND[k] ?? k.replace(/_/g, ' ');
-const SWIPE = 80;
+const SWIPE = 80, UNDO_MS = 6000;
+type Decision = { items: Approval[]; approve: boolean; why: string | null };
 // Kinds whose "approve" needs words of its own: a review is answered with a public reply, or hidden with a reason.
 const WORDS: Record<string, { approve: string; decline: string; prompt: string; min: number }> = {
   review_reply: { approve: 'Reply', decline: 'Hide', prompt: 'Your reply (everyone can read it)', min: 10 }
 };
 
-function badges() { window.dispatchEvent(new Event('hub:badges')); }
-
 export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record<string, string> }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [biz, setBiz] = useState('');
@@ -40,44 +40,65 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
   const [reason, setReason] = useState('');
   const dlg = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const moved = useRef(false);   // only a key moves the page: it must not jump when it opens
 
   const key = (r: Approval) => `${r.business}|${r.id}`;
   const shown = useMemo(() => rows.filter((r) => !gone.has(key(r)) && (!biz || r.business === biz) && (!kind || r.kind === kind)), [rows, gone, biz, kind]);
-  const decidable = shown.filter((r) => r.can_decide && !WORDS[r.kind]);
+  // only what one press can decide is ever ticked: not a money item, not a review that needs a reply of its own
+  const bulk = (r: Approval) => r.can_decide && !WORDS[r.kind];
+  const decidable = shown.filter(bulk), chosen = decidable.filter((r) => sel.has(key(r)));
   const kinds = useMemo(() => [...new Set(rows.filter((r) => !gone.has(key(r))).map((r) => r.kind))], [rows, gone]);
-  const bizCounts = useMemo(() => { const m: Record<string, number> = {}; for (const r of rows) if (!gone.has(key(r))) m[r.business] = (m[r.business] ?? 0) + 1; return m; }, [rows, gone]);
+  const bizCounts = useMemo(() => { const m: Record<string, number> = {}; for (const b of Object.keys(names)) if (rows.some((r) => r.business === b && !gone.has(key(r)))) m[b] = 0; for (const r of rows) if (!gone.has(key(r))) m[r.business] = (m[r.business] ?? 0) + 1; return m; }, [rows, gone, names]);
 
+  const back = (keys: string[]) => setGone((g) => { const n = new Set(g); for (const k of keys) n.delete(k); return n; });
+  const send = async ({ items, approve, why }: Decision) => {
+    const left = new Set(items.map(key)); let done = 0; let refused = '';
+    try {
+      // 50 at a time, so a queue of hundreds is a few short calls, not one that runs out of time
+      for (const part of chunks(items, 50)) {
+        const r = part.length === 1
+          ? await act('approval.decide', { business: part[0]!.business, id: part[0]!.id, approve, reason: why })
+          : await act('approval.bulk', { items: part.map((x) => ({ business: x.business, id: x.id })), approve, reason: why });
+        if (!r.ok) { refused = r.message; if (part.length > 1) break; continue; }
+        const res = (r.data as { results?: Array<{ business: string; id: string; ok: boolean; message?: string }> } | undefined)?.results ?? part.map((x) => ({ business: x.business, id: x.id, ok: true, message: undefined }));
+        for (const x of res) if (x.ok) { left.delete(`${x.business}|${x.id}`); done++; } else refused = x.message ?? 'refused';
+      }
+    } catch (e) {
+      if (reloadIfStale(e)) return;
+      refused = 'the connection failed. Try again.';
+    }
+    back([...left]);
+    setMsg(left.size ? { ok: false, text: items.length === 1 ? `Not done: ${refused}` : `${done} done. ${left.size} not done: ${refused}` } : { ok: true, text: `${done} ${approve ? 'approved' : 'declined'}.` });
+    window.dispatchEvent(new Event('hub:badges'));
+    router.refresh();
+  };
+  // the decision that can still be taken back
+  const held = useRef<(Decision & { timer: ReturnType<typeof setTimeout> }) | null>(null);
+  const [undo, setUndo] = useState<{ n: number; approve: boolean; title: string } | null>(null);
+  const flush = () => { const h = held.current; if (!h) return; clearTimeout(h.timer); held.current = null; setUndo(null); void send(h); };
+  const latest = useRef(flush);
+  useEffect(() => { latest.current = flush; });
   const run = (items: Approval[], approve: boolean, why: string | null) => {
     const hubItems = items.filter((r) => r.can_decide);
     if (!hubItems.length) return;
+    flush();
     setGone((g) => new Set([...g, ...hubItems.map(key)]));
-    setSel(new Set());
-    start(async () => {
-      try {
-        const r = hubItems.length === 1
-          ? await act('approval.decide', { business: hubItems[0]!.business, id: hubItems[0]!.id, approve, reason: why })
-          : await act('approval.bulk', { items: hubItems.map((x) => ({ business: x.business, id: x.id })), approve, reason: why });
-        if (!r.ok) { setGone((g) => { const n = new Set(g); for (const x of hubItems) n.delete(key(x)); return n; }); setMsg({ ok: false, text: r.message }); return; }
-        const res = (r.data as { results?: Array<{ business: string; id: string; ok: boolean; message?: string }> } | undefined)?.results;
-        const failed = res?.filter((x) => !x.ok) ?? [];
-        if (failed.length) {
-          setGone((g) => { const n = new Set(g); for (const f of failed) n.delete(`${f.business}|${f.id}`); return n; });
-          setMsg({ ok: false, text: `${hubItems.length - failed.length} done. ${failed.length} not done: ${failed[0]!.message ?? 'refused'}` });
-        } else setMsg({ ok: true, text: `${hubItems.length} ${approve ? 'approved' : 'declined'}.` });
-        badges();
-        router.refresh();
-      } catch (e) {
-        setGone((g) => { const n = new Set(g); for (const x of hubItems) n.delete(key(x)); return n; });
-        if (!reloadIfStale(e)) setMsg({ ok: false, text: 'That did not go through. Try again.' });
-      }
-    });
+    setSel(new Set()); setMsg(null);
+    held.current = { items: hubItems, approve, why, timer: setTimeout(() => latest.current(), UNDO_MS) };
+    setUndo({ n: hubItems.length, approve, title: hubItems[0]!.title });
   };
+  const takeBack = () => { const h = held.current; if (!h) return; clearTimeout(h.timer); held.current = null; setUndo(null); back(h.items.map(key)); setMsg({ ok: true, text: 'Taken back. Nothing was sent.' }); };
+  useEffect(() => {
+    const leaving = (e: BeforeUnloadEvent) => { if (held.current) { e.preventDefault(); latest.current(); } };
+    window.addEventListener('beforeunload', leaving);
+    return () => { window.removeEventListener('beforeunload', leaving); latest.current(); };
+  }, []);
   const decline = (items: Approval[]) => { const d = items.filter((r) => r.can_decide); if (!d.length) return; setAnswering(false); setDeclining(d); setReason(''); dlg.current?.showModal(); };
   const approveOne = (r: Approval) => { if (WORDS[r.kind]) { setAnswering(true); setDeclining([r]); setReason(''); dlg.current?.showModal(); } else run([r], true, null); };
   const words = declining?.length === 1 ? WORDS[declining[0]!.kind] : undefined;
   const min = answering ? words?.min ?? 3 : 3;
   const approveAll = () => {
-    const items = sel.size ? decidable.filter((r) => sel.has(key(r))) : decidable;
+    const items = chosen.length ? chosen : decidable;
     if (items.length > 1 && !window.confirm(`Approve ${items.length} items across ${new Set(items.map((r) => r.business)).size} businesses?`)) return;
     run(items, true, null);
   };
@@ -87,20 +108,21 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select, dialog') || e.metaKey || e.ctrlKey || e.altKey) return;
       const cur = shown[Math.min(focus, shown.length - 1)];
-      if (e.key === 'j' || e.key === 'ArrowDown') { setFocus((f) => Math.min(f + 1, shown.length - 1)); e.preventDefault(); }
-      else if (e.key === 'k' || e.key === 'ArrowUp') { setFocus((f) => Math.max(f - 1, 0)); e.preventDefault(); }
+      if (e.key === 'j' || e.key === 'ArrowDown') { moved.current = true; setFocus((f) => Math.min(f + 1, shown.length - 1)); e.preventDefault(); }
+      else if (e.key === 'k' || e.key === 'ArrowUp') { moved.current = true; setFocus((f) => Math.max(f - 1, 0)); e.preventDefault(); }
       else if (e.key === 'A') { approveAll(); e.preventDefault(); }
       else if (e.key === 'a' && cur) { approveOne(cur); e.preventDefault(); }
       else if (e.key === 'd' && cur) { decline([cur]); e.preventDefault(); }
-      else if (e.key === 'x' && cur) { setSel((s) => { const n = new Set(s); if (n.has(key(cur))) n.delete(key(cur)); else n.add(key(cur)); return n; }); e.preventDefault(); }
+      else if (e.key === 'x' && cur) { if (bulk(cur)) setSel((s) => { const n = new Set(s); if (n.has(key(cur))) n.delete(key(cur)); else n.add(key(cur)); return n; }); e.preventDefault(); }
       else if (e.key === 'o' && cur) { window.open(cur.url, '_blank', 'noopener'); e.preventDefault(); }
       else if (e.key === 'Enter' && cur) { setOpen((o) => (o === key(cur) ? null : key(cur))); e.preventDefault(); }
+      else if (e.key === 'u') { takeBack(); e.preventDefault(); }
       else if (e.key === '/') { (document.getElementById('h-q') as HTMLInputElement | null)?.focus(); e.preventDefault(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  useEffect(() => { (list.current?.querySelectorAll<HTMLElement>('[data-row]')[focus])?.focus({ preventScroll: false }); }, [focus]);
+  useEffect(() => { if (moved.current) (list.current?.querySelectorAll<HTMLElement>('[data-row]')[focus])?.focus({ preventScroll: false }); }, [focus]);
 
   return (
     <div className="h-aq">
@@ -116,19 +138,25 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
           </nav>
         )}
         <div className="row h-aq__bulk">
-          <button className="btn btn--primary btn--sm" type="button" disabled={pending || !decidable.length} title={pending ? 'Saving the last decision' : !decidable.length ? 'Nothing here can be approved from the hub' : undefined} onClick={approveAll} data-testid="approve-all">
-            {sel.size ? `Approve ${sel.size} selected` : `Approve all ${decidable.length}`}
-          </button>
-          {sel.size > 0 && <button className="btn btn--ghost btn--sm" type="button" onClick={() => decline(decidable.filter((r) => sel.has(key(r))))}>Decline selected</button>}
-          <span className="small muted h-aq__keys">Keys: j k move, a approve, d decline, x select, o open, shift+a approve all</span>
+          {decidable.length > 0 && <button className="btn btn--primary btn--sm" type="button" onClick={approveAll} data-testid="approve-all">
+            {chosen.length ? `Approve ${chosen.length} selected` : `Approve all ${decidable.length}`}
+          </button>}
+          {chosen.length > 0 && <button className="btn btn--ghost btn--sm" type="button" onClick={() => decline(chosen)}>Decline selected</button>}
+          <span className="small muted h-aq__keys">Keys: j k move, a approve, d decline, x select, o open, shift+a approve all, u undo</span>
         </div>
       </div>
+      {undo && (
+        <div className="h-undo" role="status" data-testid="undo">
+          <span>{undo.approve ? 'Approving' : 'Declining'} {undo.n === 1 ? `"${undo.title.slice(0, 60)}"` : `${undo.n} items`}</span>
+          <button type="button" className="btn btn--sm" onClick={takeBack}>Undo</button>
+        </div>
+      )}
       {msg && <p className={msg.ok ? 'ok-note' : 'alert'} role="status">{msg.text}</p>}
       {!shown.length ? <p className="h-empty" data-testid="approvals-empty">Nothing waits for you. New items arrive within 30 seconds.</p> : (
         <ul className="h-aq__list" ref={list} data-testid="approvals" data-guide="approval-list">
           {shown.map((r, i) => <Row key={key(r)} r={r} focused={i === focus} selected={sel.has(key(r))} expanded={open === key(r)}
             onFocus={() => setFocus(i)} onToggle={() => setSel((s) => { const n = new Set(s); if (n.has(key(r))) n.delete(key(r)); else n.add(key(r)); return n; })}
-            onExpand={() => setOpen((o) => (o === key(r) ? null : key(r)))} onApprove={() => approveOne(r)} onDecline={() => decline([r])} busy={pending} />)}
+            onExpand={() => setOpen((o) => (o === key(r) ? null : key(r)))} onApprove={() => approveOne(r)} onDecline={() => decline([r])} />)}
         </ul>
       )}
       <dialog ref={dlg} className="h-dialog" aria-labelledby="aq-d" onClose={() => setDeclining(null)}>
@@ -145,8 +173,8 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
   );
 }
 
-function Row({ r, focused, selected, expanded, onFocus, onToggle, onExpand, onApprove, onDecline, busy }: {
-  r: Approval; focused: boolean; selected: boolean; expanded: boolean; busy: boolean;
+function Row({ r, focused, selected, expanded, onFocus, onToggle, onExpand, onApprove, onDecline }: {
+  r: Approval; focused: boolean; selected: boolean; expanded: boolean;
   onFocus: () => void; onToggle: () => void; onExpand: () => void; onApprove: () => void; onDecline: () => void;
 }) {
   const [dx, setDx] = useState(0);
@@ -159,7 +187,7 @@ function Row({ r, focused, selected, expanded, onFocus, onToggle, onExpand, onAp
       onTouchMove={(e) => { if (!start.current || !swipe) return; const t = e.touches[0]!; const x = t.clientX - start.current.x; if (Math.abs(t.clientY - start.current.y) > Math.abs(x)) return; setDx(Math.max(-140, Math.min(140, x))); }}
       onTouchEnd={() => { const x = dx; setDx(0); start.current = null; if (x > SWIPE) onApprove(); else if (x < -SWIPE) onDecline(); }}>
       <div className="h-aq__main">
-        {r.can_decide && <input type="checkbox" className="h-aq__check" checked={selected} onChange={onToggle} aria-label={`Select ${r.title}`} />}
+        {r.can_decide && !WORDS[r.kind] && <input type="checkbox" className="h-aq__check" checked={selected} onChange={onToggle} aria-label={`Select ${r.title}`} />}
         <button type="button" className="h-aq__open" onClick={onExpand} aria-expanded={expanded} data-guide="approval-open">
           <span className="h-aq__tags"><span className="h-b b-dark">{r.business_name}</span><span className="h-b">{kindLabel(r.kind)}</span>{r.money && <span className="h-b b-amber">Money</span>}</span>
           <span className="h-aq__title">{r.title}</span>
@@ -170,8 +198,8 @@ function Row({ r, focused, selected, expanded, onFocus, onToggle, onExpand, onAp
       <div className="h-aq__acts">
         {r.can_decide ? (
           <>
-            <button className="btn btn--primary btn--sm" type="button" disabled={busy} title={busy ? 'Saving the last decision' : undefined} onClick={onApprove} data-guide="approval-approve">{WORDS[r.kind]?.approve ?? 'Approve'}</button>
-            <button className="btn btn--ghost btn--sm" type="button" disabled={busy} title={busy ? 'Saving the last decision' : undefined} onClick={onDecline} data-guide="approval-decline">{WORDS[r.kind]?.decline ?? 'Decline'}</button>
+            <button className="btn btn--primary btn--sm" type="button" onClick={onApprove} data-guide="approval-approve">{WORDS[r.kind]?.approve ?? 'Approve'}</button>
+            <button className="btn btn--ghost btn--sm" type="button" onClick={onDecline} data-guide="approval-decline">{WORDS[r.kind]?.decline ?? 'Decline'}</button>
           </>
         ) : <span className="small muted">Decided in {r.business_name}: {r.money ? 'it moves money.' : 'it needs the document, picture or choices there.'}</span>}
         <a className="btn btn--ghost btn--sm" href={r.url} target="_blank" rel="noreferrer">Open in {r.business_name}</a>

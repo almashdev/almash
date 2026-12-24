@@ -17,7 +17,14 @@ export default async function BizView({ params, searchParams }: { params: Promis
   const me = await call<Me>('portal_me', s.staff_id);
   const b = me.businesses.find((x) => x.slug === p.business);
   if (!b || !/^[a-z]+_read$/.test(p.call)) notFound();
-  const entry = ((await doorCatalog(s.sid, s.staff_id, b.slug)) ?? []).find((c) => c.call === p.call && c.name === p.name);
+  const cat = await doorCatalog(s.sid, s.staff_id, b.slug);
+  const entry = (cat.rows ?? []).find((c) => c.call === p.call && c.name === p.name);
+  // no list at all is a business that did not answer, not a page that does not exist
+  if (!entry && !cat.rows) return (
+    <>
+      <PageHead title={`${b.name} admin`}><Link className="btn btn--ghost btn--sm" href="/admin">Back</Link><a className="btn btn--ghost btn--sm" href={`${b.public_url}/staff`} target="_blank" rel="noreferrer">Open {b.name} portal</a></PageHead>
+      <p className="alert" role="status">{cat.message} Try again in a minute.</p>
+    </>);
   if (!entry) notFound();
   const id = sp.id && /^[A-Za-z0-9_-]{1,64}$/.test(sp.id) ? sp.id : undefined;
   const r = await doorCall(s.sid, s.staff_id, b.slug, entry.call, entry.name, id ? { id } : {});
