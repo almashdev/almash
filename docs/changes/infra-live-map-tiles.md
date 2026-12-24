@@ -6,3 +6,4 @@
 - `almash_common` also drops the postal code, metro code, time zone and continent headers from callers that skip Cloudflare.
 - `server-dns` has a new action, `location`. The Cloudflare tokens need Zone > Transform Rules > Edit.
 - Caddy's container gets a new read only folder, so the infra deploy runs with `up: true`. Caddy restarts once, for a few seconds.
+- The server config backup (before each deploy and nightly) reaches the bucket: its archive was made in `/tmp`, which the upload container cannot see, and the log said "uploaded" anyway. A failure now alerts. A real restore downloads into the same folder, so it works too. Test: `infra/tests/config-backup.test.sh`.

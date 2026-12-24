@@ -47,6 +47,7 @@ jobs:
           docker cp -q "$c:/usr/bin/caddy" "$RUNNER_TEMP/caddy" && docker rm "$c" > /dev/null
           CADDY="$RUNNER_TEMP/caddy" bash tests/map-tiles.test.sh
           bash tests/mask-sql-errors.test.sh
+          bash tests/config-backup.test.sh
           bash tests/mail-auth.test.sh
           node --test 'hosts/*.test.mjs'
       - name: White label end to end (the real Caddyfile and Caddy, almash-hosts, two made-up businesses)

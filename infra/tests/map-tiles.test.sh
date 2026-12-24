@@ -70,10 +70,10 @@ is "a refusal names the permission" "$(grep -c 'zillions.ink: .*Zone > Transform
 is "a zone that is on is only read" "$(grep -c 'PATCH.*ajar' "$CF_LOG" || true)" "0"
 is "no token is printed" "$(cat "$W/out" "$W/err" "$W/sum" | grep -c secret-token || true)" "0"
 
-# ---- Caddy: the real Caddyfile with a small site
+# ---- Caddy: the real Caddyfile with a small site (high ports: this runs without root)
 [ -n "${CADDY:-}" ] || { echo "skipped: Caddy's answers (set CADDY)"; exit 0; }
 C="$W/caddy"; mkdir -p "$C/sites"
-sed -e "s#root \* /srv/live-map-tiles#root * $T#" -e 's#admin 127.0.0.1:2019#admin off\n\tauto_https off#' "$ROOT/caddy/Caddyfile" > "$C/Caddyfile"
+sed -e "s#root \* /srv/live-map-tiles#root * $T#" -e 's#admin 127.0.0.1:2019#admin off\n\tauto_https off\n\thttp_port 18479\n\thttps_port 18478#' "$ROOT/caddy/Caddyfile" > "$C/Caddyfile"
 cat > "$C/sites/t.caddy" <<'F'
 http://127.0.0.1:18480 {
 	import almash_common
@@ -88,6 +88,7 @@ export CF_RANGES='173.245.48.0/20' ACME_EMAIL=x@example.test XDG_DATA_HOME="$W/d
 "$CADDY" run --config "$C/Caddyfile" --adapter caddyfile > "$W/caddy.log" 2>&1 & PIDS+=("$!")
 U=http://127.0.0.1:18480; unset -f curl
 for _ in $(seq 50); do curl -s --noproxy '*' -o /dev/null "$U/" && break; sleep 0.1; done
+curl -s --noproxy '*' -o /dev/null "$U/" || { echo "FAILED: Caddy did not start"; cat "$W/caddy.log"; exit 1; }
 get() { curl -s --noproxy '*' -D "$W/h" -o "$W/b" -w '%{http_code}' "$@"; }
 h() { tr -d '\r' < "$W/h" | sed -n "s/^$1: //Ip"; }
 is "a byte range" "$(get -H 'Range: bytes=0-6' -H 'Accept-Encoding: gzip, zstd' "$U/live-map/tiles/world.pmtiles") $(cat "$W/b") $(h content-type) $(h content-encoding)" "206 PMTiles application/vnd.pmtiles "
