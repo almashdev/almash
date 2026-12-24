@@ -46,6 +46,15 @@ test('payments and payouts end to end on the fake provider', { skip: !url && 'KI
     assert.equal(card.card_last4, '4242');
     const onFile = { customerId: card.customer_id, paymentMethodId: card.method_id };
 
+    // a link that closed while the card form was open: the authorization is let go, nothing is charged or recorded
+    const old = await createPayLink(p, db, { staffId: staff, reference: ref('closed'), party, kind: 'charge', amountCents: 5100 });
+    await p.confirm(old.intentId, { number: '4242424242424242', name: 'Pat Lee' });
+    await sql.query(`update app.payment_request set status = 'canceled' where id = $1`, [old.id]);
+    const gone = await settlePayLink(p, db, { id: old.id, kind: 'charge', intent_id: old.intentId });
+    assert.deepEqual([gone.ok, (gone as { reason: string }).reason], [false, 'closed']);
+    assert.equal((await p.retrieveIntent(old.intentId)).status, 'canceled', 'the card was never charged');
+    assert.equal((await one<{ n: string }>(`select count(*)::text as n from app.payment where reference = $1`, [ref('closed')])).n, '0');
+
     // one charge of the card on file for the balance and the fees; the same key again charges nothing more
     const c1 = await chargeCardOnFile(p, db, { reference: ref('1'), partyId: party.id, card: onFile, parts: [{ part: 'balance', openCents: 4000 }, { part: 'fees', openCents: 1000 }], description: 'Balance and fees', chargeKey: `${ref('1')}:balance` });
     const c2 = await chargeCardOnFile(p, db, { reference: ref('1'), partyId: party.id, card: onFile, parts: [{ part: 'balance', openCents: 4000 }, { part: 'fees', openCents: 1000 }], description: 'Balance and fees', chargeKey: `${ref('1')}:balance` });

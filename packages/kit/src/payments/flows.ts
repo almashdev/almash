@@ -71,7 +71,16 @@ export async function settlePayLink(p: PaymentsAdapter, db: PaymentsDb, f: Pick<
     await db.rpc('payreq_attach', { p_id: f.id, p_intent: fresh.id });
     return { ok: false, reason: 'card_not_accepted', message: 'That kind of card is not accepted here. Nothing was charged: please use another card.' };
   }
-  if (step === 'capture') i = await captureChecked(p, i.id, `capture:${i.id}`);
+  if (step === 'capture') {
+    // the link may have closed while the card form was open (a new link, a new price, a cancelled order): asked before the
+    // money moves, so an authorization on a closed link is let go, never captured
+    const now = await db.rpc<{ ok: boolean; reason?: string }>('payreq_settle', { p_id: f.id, p_intent: { ...intentFacts(i), error: null } });
+    if (!now.ok && ['canceled', 'expired', 'amount', 'other_intent'].includes(now.reason ?? '')) {
+      await p.cancelIntent(i.id, `void:${i.id}`);
+      return { ok: false, reason: 'closed', message: 'This payment link was replaced, so nothing was charged. Please open the payment page again.' };
+    }
+    i = await captureChecked(p, i.id, `capture:${i.id}`);
+  }
   let res: { ok: boolean; reason?: string; payment_id?: string | null };
   try { res = await db.rpc('payreq_settle', { p_id: f.id, p_intent: intentFacts(i) }); }
   catch (e) {
