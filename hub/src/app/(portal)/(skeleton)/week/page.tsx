@@ -9,7 +9,7 @@ type Row = { slug: string; name: string; money: Array<{ currency: string; net_ce
   approved: number; waiting: number; alerts: number; counts: Array<{ metric: string; first: number; last: number }> };
 type Week = { from: string; to: string; businesses: Row[] };
 
-// The week (0041): one short card per business, Monday to Sunday, against the week before. Admins and the owner. The
+// The week (0035): one short card per business, Monday to Sunday, against the week before. Admins and the owner. The
 // same counts go by email on Monday to a person who switches it on in My settings.
 export default async function WeekPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

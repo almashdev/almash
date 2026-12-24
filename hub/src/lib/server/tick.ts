@@ -12,7 +12,7 @@ import { quoMinute } from './quo.ts';
 //                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
 //                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
-//                     the health of each business (0041, every 5 minutes; every minute while one is down),
+//                     the health of each business (0035, every 5 minutes; every minute while one is down),
 //                     and growth (0030): once a day per business from 9:00 Toronto, its listings, promos and their To dos
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
@@ -35,7 +35,7 @@ const deps: SyncDeps = {
   today: () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
 };
 
-/** Asks each business that is due whether it is up, and keeps the answer (0041): the health line on Today. */
+/** Asks each business that is due whether it is up, and keeps the answer (0035): the health line on Today. */
 async function healthMinute() {
   const due = await call<string[]>('health_due');
   await Promise.all(due.map(async (b) => {

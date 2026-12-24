@@ -177,7 +177,7 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 .h-msg--in > div { border-left: 3px solid var(--line); padding-left: var(--s2); }
 .h-msg--out > div { border-left: 3px solid var(--accent); padding-left: var(--s2); }
 
-/* ---- 0041 (REQ-116): nav, menu, short cards, bulk bar. ---- */
+/* ---- 0035 (REQ-116): nav, menu, short cards, bulk bar. ---- */
 .h-nav__menu { display: none; }
 .h-help { flex-wrap: nowrap; } .h-help .btn { gap: 6px; white-space: nowrap; } .h-help .btn svg { width: 18px; height: 18px; flex: none; }
 .h-nav kbd { margin-left: var(--s2); font: inherit; font-size: .7rem; font-weight: 500; padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; }

@@ -39,7 +39,7 @@ function bizAction(action: (typeof BIZ_ACTIONS)[number]): Handler {
     if (action === 'todo.snooze' && p.until && Date.parse(p.until) - Date.now() > 7 * 86_400_000) return { ok: false, message: 'Snooze for at most 7 days.' };
     const actor = await actorFor(s.sid, p.business);
     if (!actor) return { ok: false, message: 'You have no access to that business.' };
-    // asked before anything is sent: may this person see that To do, and give work to someone else (0040, 0041)
+    // asked before anything is sent: may this person see that To do, and give work to someone else (0034, 0035)
     if (action.startsWith('todo.')) await call('todo_check', s.staff_id, p.business, p.id);
     if (p.staff_id && p.staff_id !== s.staff_id) {
       const team = await call<Record<string, Array<[string, string]>>>('portal_team', s.staff_id);
@@ -245,7 +245,7 @@ const H: Record<string, Handler> = {
     await call('notify_set', s.staff_id, json({ digest_morning: Boolean(p.digest_morning), digest_eod: Boolean(p.digest_eod), digest_weekly: Boolean(p.digest_weekly) }));
     return ok();
   },
-  // 0041: a month's goal, saved views, and signing out one of your own devices
+  // 0035: a month's goal, saved views, and signing out one of your own devices
   'goal.save': async (s, raw) => {
     const p = z.object({ business: slug, currency: z.string().regex(/^[A-Za-z]{3}$/), amount: z.coerce.number().min(0).max(1_000_000_000).optional() }).parse(raw);
     await call('goal_save', s.staff_id, p.business, p.currency, Math.round((p.amount ?? 0) * 100));

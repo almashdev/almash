@@ -29,7 +29,7 @@ for (const who of ROLES.filter((r) => r !== 'owner')) {
     check(`${who} does not see an admin's approval in Unanswered or Search`, !/Instagram post/.test(un) && !/Instagram post/.test(se));
   }
   if (!['admin', 'finance'].includes(who)) { const t = await (await ctx.request.get(`${BASE}/money`)).text(); check(`${who} sees no earnings`, !/data-testid="earnings"/.test(t)); }
-  // the parts added in 0041: the earnings file, other people's devices and views, work for a colleague
+  // the parts added in 0035: the earnings file, other people's devices and views, work for a colleague
   const file = await ctx.request.get(`${BASE}/api/earnings`); check(`${who} may not download the earnings`, file.status() === 403, String(file.status()));
   check(`${who} may not sign out the owner's device`, !(await actAs(ctx, 'device.end', { session: (await sql(`select id from hub.session where staff_id = '${accounts.owner.id}' and revoked_at is null limit 1`))[0].id })).ok);
   if (!['admin', 'nobody'].includes(who)) { const r = await actAs(ctx, 'todo.assign', { business: 'cleanguys', id: 'T20', staff_id: accounts.owner.id }); check(`${who} may not give work to someone else`, !r.ok, JSON.stringify(r)); }

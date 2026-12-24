@@ -26,7 +26,7 @@ test('CASL rule 3: directory reads only through the capped functions, and no rou
   assert.deepEqual(users, ['app/(portal)/(skeleton)/people/page.tsx']);
   const routes = all.filter((f) => f.p.endsWith('route.ts') && /person_key|people_search|person_get|customers\/changes/.test(f.s)).map((f) => f.p);
   assert.deepEqual(routes, []);
-  // no export of people. The one download is the owner's earnings (0041): totals per day, never read with a person's data
+  // no export of people. The one download is the owner's earnings (0035): totals per day, never read with a person's data
   assert.deepEqual(all.filter((f) => /export.*csv|text\/csv/i.test(f.s) && f.p !== 'lib/ui/earnings.ts').map((f) => f.p), ['app/api/earnings/route.ts']);
   assert.doesNotMatch(all.find((f) => f.p === 'app/api/earnings/route.ts')!.s, /person|people|customer|portal_search|liveList|callBusiness/i);
 });
