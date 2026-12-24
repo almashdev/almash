@@ -133,10 +133,10 @@ export function Empty({ title, body }: { title: string; body?: string }) {
 /** A bottom sheet for pickers, filters and confirmations. It scrolls when it is taller than the window (a half open iPhone Duo,
  *  large text), keeps clear of the keyboard and the phone's edges, and stays a readable width on a wide screen. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const { c } = useTheme();
+  const { c, reduce } = useTheme();
   usePullHold(open);
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
+    <Modal visible={open} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1, minHeight: HIT }} onPress={onClose} />
         <View style={{ flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: radius.outer, borderTopRightRadius: radius.outer }}>

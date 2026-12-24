@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { doorCatalog } from '@/lib/server/door';
-import { Card, PageHead } from '@/components/ui';
+import { Biz, Card, PageHead } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 import { AREAS } from '@/lib/ui/areas';
 
@@ -18,11 +18,14 @@ export default async function Admin() {
       <PageHead title="Business admin" purpose="Each business's admin views in one place. What the hub does not do opens in the business with one click." />
       <div className="h-grid">
         {cats.map(({ b, cat }) => (
-          <Card key={b.slug} title={b.name} aside={<a className="small" href={`${b.public_url}/staff`} target="_blank" rel="noreferrer">Open portal</a>}>
-            {!cat ? <p className="small muted">Not connected to the hub bridge yet. Open the portal.</p> : (
+          <Card key={b.slug} id={`a-${b.slug}`} title={<Biz slug={b.slug} name={b.name} />} aside={<a className="small" href={`${b.public_url}/staff`} target="_blank" rel="noreferrer">Open portal</a>}>
+            {!cat.rows ? <p className="small muted">{cat.message} Open the portal.</p> : (
+              <>
+              {cat.message && <p className="small muted">{cat.message} This is its last known list.</p>}
               <ul className="h-list">
-                {AREAS.map(([a, l]) => { const n = cat.filter((c) => c.area === a && c.call.endsWith('_read')).length; return n ? <li key={a}><Link href={`/admin/${b.slug}?area=${a}`}>{l}</Link><span className="small muted">{n}</span></li> : null; })}
+                {AREAS.map(([a, l]) => { const n = cat.rows!.filter((c) => c.area === a && c.call.endsWith('_read')).length; return n ? <li key={a}><Link href={`/admin/${b.slug}?area=${a}`}>{l}</Link><span className="small muted">{n}</span></li> : null; })}
               </ul>
+              </>
             )}
           </Card>
         ))}

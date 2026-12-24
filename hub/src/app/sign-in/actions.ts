@@ -8,7 +8,7 @@ import { burnPasswordCheck, verifyPassword } from '@/lib/auth/password';
 import { matchStep, newSecret, otpauthUri } from '@/lib/auth/totp';
 import { hashRecovery, newRecoveryCodes } from '@/lib/auth/recovery';
 import { openTotp, sealTotp } from '@/lib/server/keys';
-import { clearSessionCookie, getSession, ipHash, safeNext, setSessionCookie, userAgent } from '@/lib/server/session';
+import { clearSessionCookie, getAnySession, ipHash, safeNext, setSessionCookie, userAgent } from '@/lib/server/session';
 import { pushRevoke } from '@/lib/server/push';
 
 // Sign-in at the hub (6.3): password, then the second factor, always. Messages never say whether an email exists.
@@ -33,7 +33,7 @@ export async function signInAction(_: FormState, fd: FormData): Promise<FormStat
 
 /** Enrolment step 1: a new secret, shown as a QR code and as text. */
 export async function startEnrolAction(_: FormState, fd: FormData): Promise<FormState> {
-  const s = await getSession();
+  const s = await getAnySession();
   if (!s) redirect('/sign-in');
   if (s.enrolled) return { error: 'Your authenticator is already set up.' };
   const secret = newSecret();
@@ -43,7 +43,7 @@ export async function startEnrolAction(_: FormState, fd: FormData): Promise<Form
 }
 
 async function checkCode(code: string): Promise<{ ok: boolean; error?: string; sid?: string; step?: number }> {
-  const s = await getSession();
+  const s = await getAnySession();
   if (!s) return { ok: false, error: 'Your sign-in has ended. Start again.' };
   const m = await call<{ secret_enc: string | null; last_step: number | null; enrolled: boolean } | null>('totp_material', s.sid);
   if (!m?.secret_enc) return { ok: false, error: 'Set up your authenticator first.' };
@@ -68,7 +68,7 @@ export async function confirmEnrolAction(prev: FormState, fd: FormData): Promise
 export async function verifyCodeAction(_: FormState, fd: FormData): Promise<FormState> {
   const next = safeNext(fd.get('next'));
   const raw = String(fd.get('code') ?? '').trim();
-  const s = await getSession();
+  const s = await getAnySession();
   if (!s) return { error: 'Your sign-in has ended. Start again.' };
   if (/[a-z]/i.test(raw)) {
     const r = await call<{ ok: boolean }>('recovery_use', s.sid, hashRecovery(raw));
@@ -102,7 +102,7 @@ export async function verifyCodeAction(_: FormState, fd: FormData): Promise<Form
 
 /** Sign-out at the hub ends every business session too (push). */
 export async function signOutAction(): Promise<void> {
-  const s = await getSession();
+  const s = await getAnySession();
   if (s) {
     const r = await call<{ businesses: string[] }>('signout', s.sid);
     await pushRevoke(r.businesses, { sid: s.sid });

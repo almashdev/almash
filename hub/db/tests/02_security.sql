@@ -5,16 +5,22 @@ select test.suite('02 security');
 select test.eq('the functions hub_app may execute, exactly',
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and has_function_privilege('hub_app', p.oid, 'execute')),
-    'academy_progress,actor_claims,agent_ask,agent_cancel,agent_key_make,agent_op,agent_overview,agent_set_role,agreement_sign,agreement_terms,alert_mark_seen,application_decide,approval_after_action,approval_check,audit_chain_ok,bootstrap_owner,bug_report_create,bug_report_shot_add,bug_report_shot_get,bug_report_update,bug_reports_read,business_save,business_script_save,call_popup,card_key,'
-  'card_list,card_save,careers_apply,careers_feed,comms_assign,comms_brand,comms_contact_done,comms_contact_name,comms_contacts_due,comms_contacts_found,comms_contacts_run,comms_counts,comms_history,comms_inbox,comms_line_businesses,comms_line_save,comms_lines,comms_match_save,comms_note_add,comms_note_tag,comms_record,'
-  'comms_reply_request,comms_ringing,comms_scripts,comms_text_done,comms_text_request,comms_thread,db_schema,demo_code_try,demo_second_factor,digest_approvals,digest_due,digest_queue,email_suppress,growth_can,growth_operator_set,growth_promo_save,growth_target_save,growth_tick,growth_view,guide_me_do,guide_me_report,guide_me_state,hire_add,hire_list,hire_make_staff,hire_move,'
-  'hire_role_save,hire_role_status,hire_roles,job_run_record,jobs_watch,jwks,meet_event,meet_guest,meet_join,meet_live,meeting_cancel,meeting_deck_edit,meeting_save,meeting_state,meeting_sweep,membership_end,membership_grant,notify_get,notify_set,onboarding_kind_set,onboarding_links_save,'
-  'onboarding_nudges,onboarding_roster,onboarding_state,outbox_due,outbox_purge,outbox_queue,outbox_result,people_search,person_get,person_merge,person_unlink,'
-  'portal_activity,portal_alerts,portal_approvals,portal_audit,portal_audit_check,portal_badges,portal_businesses,portal_earnings,portal_me,portal_money,portal_reports,portal_roles,portal_search,portal_sessions,portal_staff,portal_today,portal_todos,portal_unanswered,portal_whats_new,portal_work,push_device_drop,push_device_save,push_due,push_result,quo_state,quo_status,quo_webhook_save,'
-  'rate_check,recovery_use,reply_channel_matrix,reply_watch,second_factor_reset,second_factor_since,service_key_add,service_key_for,service_key_lookup,session_get,session_revoke,setting_save,settings,setup_link_use,signin_finish,signin_start,'
-  'signing_key_add,signing_key_current,signing_key_retire,signing_key_status,signout,sso_authorize,sso_check,sso_exchange,staff_birthday_set,staff_invite,staff_set_status,suggestion_decide,'
-  'suggestions_open,sync_approvals,sync_changes,sync_customers,sync_failed,sync_meta,sync_money,sync_plan,tick_clean,todo_after_action,totp_enrol_secret,totp_fail,totp_material,totp_pass,'
-  'voice_call_event,voice_call_get,voice_call_start,voice_clean,voice_intent_create,voice_intent_get,voice_presence,voice_ring,voice_settings,whatsapp_joined,whatsapp_tag');
+    'academy_progress,actor_claims,agent_ask,agent_cancel,agent_key_make,agent_op,agent_overview,agent_set_role,agreement_sign,agreement_terms,alert_mark_seen,application_decide,approval_after_action,approval_check,'
+    'audit_chain_ok,bootstrap_owner,brand_health,bug_report_create,bug_report_shot_add,bug_report_shot_get,bug_report_update,bug_reports_read,business_save,business_script_save,call_popup,card_key,card_list,'
+    'card_save,careers_apply,careers_feed,comms_assign,comms_brand,comms_contact_done,comms_contact_name,comms_contacts_due,comms_contacts_found,comms_contacts_run,comms_counts,comms_history,comms_inbox,comms_line_businesses,'
+    'comms_line_save,comms_lines,comms_match_save,comms_note_add,comms_note_tag,comms_record,comms_reply_request,comms_ringing,comms_scripts,comms_text_done,comms_text_request,comms_thread,customer_authorize,'
+    'customer_brand,customer_close,customer_code_request,customer_code_state,customer_code_use,customer_exchange,customer_home,customer_mail_take,customer_session_get,customer_signout,customer_switch,db_schema,'
+    'demo_code_try,demo_second_factor,digest_approvals,digest_due,digest_queue,email_suppress,goal_save,growth_can,growth_operator_set,growth_promo_save,growth_target_save,growth_tick,growth_view,guide_me_do,'
+    'guide_me_report,guide_me_state,health_due,health_save,hire_add,hire_list,hire_make_staff,hire_move,hire_role_options,hire_role_save,hire_role_status,hire_roles,job_run_record,jobs_watch,jwks,meet_event,'
+    'meet_guest,meet_join,meet_live,meeting_cancel,meeting_deck_edit,meeting_save,meeting_state,meeting_sweep,membership_end,membership_grant,my_session_end,my_sessions,notify_get,notify_set,onboarding_kind_set,'
+    'onboarding_links_save,onboarding_nudges,onboarding_roster,onboarding_state,outbox_due,outbox_purge,outbox_queue,outbox_result,people_search,person_calls,person_get,person_merge,person_unlink,portal_activity,'
+    'portal_alerts,portal_approvals,portal_audit,portal_audit_check,portal_badges,portal_businesses,portal_earnings,portal_goals,portal_me,portal_money,portal_reports,portal_roles,portal_search,portal_sessions,'
+    'portal_staff,portal_team,portal_today,portal_todos,portal_unanswered,portal_whats_new,portal_work,push_device_drop,push_device_save,push_due,push_result,quo_state,quo_status,quo_webhook_save,rate_check,'
+    'recovery_use,reply_channel_matrix,reply_watch,second_factor_reset,second_factor_since,service_key_add,service_key_for,service_key_lookup,session_get,session_revoke,setting_save,settings,setup_link_use,'
+    'signin_finish,signin_start,signing_key_add,signing_key_current,signing_key_retire,signing_key_status,signout,sso_authorize,sso_check,sso_exchange,staff_birthday_set,staff_invite,staff_set_status,suggestion_decide,'
+    'suggestions_open,sync_approvals,sync_changes,sync_customers,sync_failed,sync_meta,sync_money,sync_plan,tick_clean,todo_after_action,todo_check,totp_enrol_secret,totp_fail,totp_material,totp_pass,view_drop,'
+    'view_save,views_mine,voice_call_event,voice_call_get,voice_call_start,voice_clean,voice_intent_create,voice_intent_get,voice_presence,voice_ring,voice_settings,week_summary,weekly_queue,whatsapp_joined,'
+    'whatsapp_tag');
 select test.eq('no function is executable by PUBLIC in app',
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')), 0::bigint);
@@ -29,8 +35,8 @@ select test.eq('the internal helpers (_*) are not callable by the server',
 select test.eq('the tables without the audit trigger are exactly the listed logs and copies',
   (select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'hub' and c.relkind = 'r' and not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit_row')),
-  'activity,alert,alert_seen,approval,audit_log,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,email_outbox,growth_log,growth_week,job_runs,meet_attendance,money_day,phone_thread_match,push_outbox,sso_code,sync_state,todo,voice_call,voice_presence');
-select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 27::bigint);
+  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_log,growth_week,job_runs,meet_attendance,money_day,phone_thread_match,push_outbox,sso_code,sync_state,todo,voice_call,voice_presence');
+select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 33::bigint);
 
 
 -- secrets never reach the log

@@ -3,7 +3,10 @@ import { requireStaff } from '@/lib/server/session';
 import { liveList } from '@/lib/server/live';
 import { Act } from '@/components/Act';
 import { LiveStatus } from '@/components/LiveParts';
-import { Badge, Filters, PageHead, Table, cents, when, type Col } from '@/components/ui';
+import { LiveRefresh } from '@/components/LiveRefresh';
+import { SavedViews } from '@/components/SavedViews';
+import { isCold } from '@/lib/ui/needs';
+import { Badge, Biz, Filters, PageHead, Table, ago, cents, when, type Col } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 import { LEAD_STATUSES } from '../../../../../../packages/kit/src/track/leads.ts';
 
@@ -16,37 +19,41 @@ type Row = Lead & { business: string; business_name: string };
 export default async function Leads({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireStaff('/leads');
-  const me = await call<Me>('portal_me', s.staff_id);
+  const [me, team, set] = await Promise.all([call<Me>('portal_me', s.staff_id), call<Record<string, Array<[string, string]>>>('portal_team', s.staff_id), call<Record<string, unknown>>('settings')]);
+  const hours = Number(set['leads.cold_hours']) || 48, now = Date.now();
   const biz = me.businesses.filter((b) => !sp.business || b.slug === sp.business);
-  const q = new URLSearchParams(Object.entries({ status: sp.status, q: sp.q }).filter(([, v]) => v) as Array<[string, string]>).toString();
+  const q = new URLSearchParams(Object.entries({ status: sp.status, q: sp.q, limit: '200' }).filter(([, v]) => v) as Array<[string, string]>).toString();
   const parts = await liveList<Lead>(s.sid, s.staff_id, biz, `/leads${q ? `?${q}` : ''}`);
   const all: Row[] = parts.flatMap((p) => p.rows.map((r) => ({ ...r, business: p.business, business_name: p.name })));
   const open = (r: Row) => !['won', 'lost', 'spam'].includes(r.status);
-  const rows = all.filter((r) => sp.who === 'mine' ? r.assignee_staff_id === s.staff_id : sp.who === 'none' ? !r.assignee_staff_id && open(r) : sp.who === 'follow' ? open(r) && !!r.next_step : true);
+  const rows = all.filter((r) => sp.who === 'mine' ? r.assignee_staff_id === s.staff_id : sp.who === 'none' ? !r.assignee_staff_id && open(r) : sp.who === 'follow' ? open(r) && !!r.next_step : sp.who === 'cold' ? isCold(r, hours, now) : true);
   const cols: Array<Col<Row>> = [
-    { key: 'business_name', label: 'Brand' },
-    { key: 'name', label: 'Lead', render: (r) => <a href={r.url} target="_blank" rel="noreferrer">{r.name}</a> },
+    { key: 'name', label: 'Lead', className: 'h-cardtitle', render: (r) => <><a href={r.url} target="_blank" rel="noreferrer">{r.name || 'No name'}</a>{r.source && <div className="small muted">From {r.source}</div>}</> },
+    { key: 'business_name', label: 'Brand', render: (r) => <Biz slug={r.business} name={r.business_name} /> },
     { key: 'status', label: 'Status', render: (r) => <Badge s={r.status} /> },
-    { key: 'source', label: 'Source' },
     { key: 'created_at', label: 'Came in', render: (r) => when(r.created_at) },
-    { key: 'last_contact_at', label: 'Last contact', render: (r) => when(r.last_contact_at) },
+    { key: 'last_contact_at', label: 'Last contact', render: (r) => <>{r.last_contact_at ? when(r.last_contact_at) : 'never'}{isCold(r, hours, now) && <div><Badge s="warn">{`Cold, ${ago(r.last_contact_at ?? r.created_at)}`}</Badge></div>}</> },
     { key: 'next_step', label: 'Follow-up' },
+    { key: 'assignee_staff_id', label: 'With', render: (r) => (r.assignee_staff_id === s.staff_id ? <b>You</b> : r.assignee_staff_id ? team[r.business]?.find(([who]) => who === r.assignee_staff_id)?.[1] ?? 'a colleague' : null) },
     { key: 'value_cents', label: 'Value', num: true, render: (r) => cents(r.value_cents, r.currency ?? 'CAD') },
     { key: 'actions', label: '', render: (r) => (
       <span className="row">
-        <Act action="lead.assign" payload={{ business: r.business, id: r.id, staff_id: s.staff_id }} label="Take it" done="Assigned to you." />
+        {r.assignee_staff_id !== s.staff_id && <Act action="lead.assign" payload={{ business: r.business, id: r.id, staff_id: s.staff_id }} label="Take it" done="Assigned to you." />}
         <Act action="lead.note" payload={{ business: r.business, id: r.id }} label="Note" fields={[{ name: 'text', label: 'Note', type: 'textarea', required: true }]} done="Noted." />
         <Act action="lead.status" payload={{ business: r.business, id: r.id }} label="Status" fields={[{ name: 'status', label: 'Status', type: 'select', required: true, value: r.status,
           options: LEAD_STATUSES.map((x) => [x, x.charAt(0).toUpperCase() + x.slice(1)] as [string, string]) }]} done="Saved." />
+        {(team[r.business]?.length ?? 0) > 1 && <Act action="lead.assign" payload={{ business: r.business, id: r.id }} label="Give" title={`Give ${r.name || 'this lead'} to`} fields={[{ name: 'staff_id', label: 'Who follows it up', type: 'select', required: true, value: r.assignee_staff_id ?? team[r.business]![0]![0], options: team[r.business] }]} done="Given." />}
       </span>) }
   ];
   return (
     <>
-      <PageHead title="Leads" purpose="Live from each business, refreshed at most every 30 seconds." />
+      <LiveRefresh />
+      <PageHead title="Leads" purpose={`Live from each business. Cold means open with no contact for ${hours} hours.`} />
+      <SavedViews staff={s.staff_id} path="/leads" sp={sp} />
       <Filters base="/leads" name="business" value={sp.business ?? ''} sp={sp} options={[['', 'All brands'], ...me.businesses.map((b) => [b.slug, b.name] as [string, string])]} />
-      <Filters base="/leads" name="who" value={sp.who ?? ''} sp={sp} options={[['', 'Everyone'], ['none', 'Unassigned'], ['mine', 'Mine'], ['follow', 'With a follow-up']]} />
+      <Filters base="/leads" name="who" value={sp.who ?? ''} sp={sp} options={[['', 'Everyone'], ['cold', 'Going cold'], ['none', 'Unassigned'], ['mine', 'Mine'], ['follow', 'With a follow-up']]} />
       <LiveStatus parts={parts} />
-      <Table cols={cols} rows={rows} rowKey={(r) => `${r.business}:${r.id}`} defaultSort="newest" empty="No leads." testId="leads" />
+      <Table cols={cols} rows={rows} rowKey={(r) => `${r.business}:${r.id}`} defaultSort="newest" empty={sp.who === 'cold' ? 'No lead is going cold. Well done.' : 'No leads here. Change the filters, or wait: new ones arrive by themselves.'} testId="leads" />
     </>
   );
 }

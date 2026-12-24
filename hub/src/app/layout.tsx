@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { StaleGuard } from '@/lib/client-error/StaleGuard.tsx';
 import './hub.css';
 
-export const metadata: Metadata = { title: { default: 'Almash hub', template: '%s · Almash hub' }, robots: { index: false, follow: false } };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const metadata: Metadata = { title: { default: 'Almash hub', template: '%s · Almash hub' }, robots: { index: false, follow: false },
+  icons: { icon: '/icon-192.png', apple: '/icon-192.png' }, appleWebApp: { capable: true, title: 'Almash', statusBarStyle: 'default' } };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#0f1215' }] };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return <html lang="en"><body><StaleGuard />{children}</body></html>;

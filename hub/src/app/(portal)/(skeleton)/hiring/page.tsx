@@ -23,7 +23,8 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
   const s = await requireStaff('/hiring');
   const me = await call<Me>('portal_me', s.staff_id);
   const can = me.businesses.filter((b) => b.is_admin);
-  const roles = me.is_owner ? await call<Array<{ business: string; role: string; label: string }>>('portal_roles', s.staff_id) : [];
+  const names = new Map(me.businesses.map((b) => [b.slug, b.name]));
+  const roles = (await call<Array<{ business: string; role: string; label: string }>>('hire_role_options', s.staff_id)).map((r) => [`${r.business}:${r.role}`, `${names.get(r.business) ?? r.business}: ${r.label}`] as [string, string]);
   const all = await call<Cand[]>('hire_list', s.staff_id);
   const openRoles = await call<Role[]>('hire_roles', s.staff_id);
   const rows = all.filter((c) => !sp.business || c.business === sp.business);
@@ -33,8 +34,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
     <>
       <PageHead title="Hiring" purpose="Candidates for every business, one stage each, in order.">
         <Act action="hire.add" label="Add a candidate" variant="primary" fields={[
-          { name: 'business', label: 'Business', type: 'select', required: true, options: can.map((b) => [b.slug, b.name]) },
-          { name: 'role', label: 'Role', required: true, type: roles.length ? 'select' : 'text', options: roles.map((r) => [r.role, `${r.label} (${r.business})`]), hint: 'A role of that business.' },
+          { name: 'pick', label: 'Business and role', type: 'select', required: true, options: roles },
           { name: 'name', label: 'Name', required: true }, { name: 'email', label: 'Email', type: 'email', required: true },
           { name: 'phone', label: 'Phone (+1...)', type: 'tel' }, { name: 'source', label: 'Where they came from' }
         ]} done="Added." />
@@ -46,7 +46,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
           const fields = [
             { name: 'title', label: 'Title', required: true, value: r.title }, { name: 'summary', label: 'One or two sentences', type: 'textarea' as const, required: true, value: r.summary },
             { name: 'duties', label: 'What they will do (one per line)', type: 'textarea' as const, value: r.duties.join('\n') }, { name: 'requirements', label: 'What we look for (one per line)', type: 'textarea' as const, value: r.requirements.join('\n') },
-            { name: 'work_mode', label: 'Work mode', type: 'select' as const, options: MODES, value: r.work_mode }, { name: 'employment', label: 'Type (for example Full time)', value: r.employment ?? '' },
+            { name: 'work_mode', label: 'Work mode', type: 'select' as const, required: true, options: MODES, value: r.work_mode }, { name: 'employment', label: 'Type (for example Full time)', value: r.employment ?? '' },
             { name: 'hours', label: 'Hours', value: r.hours ?? '' }, { name: 'schedule', label: 'Schedule', value: r.schedule ?? '' }, { name: 'pay', label: 'Pay (shown publicly when filled in)', value: r.pay ?? '' },
             { name: 'applicant_countries', label: 'Countries people may apply from (codes: CA, PH)', value: r.applicant_countries.join(', ') }, { name: 'brands', label: 'Works for (business slugs)', value: r.brands.join(', ') },
             { name: 'sort', label: 'Order on the page', type: 'number' as const, value: String(r.sort) }];
@@ -63,11 +63,10 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
             </li>);
         })}</ul>
         <Act action="hire.role.save" label="Add a role" fields={[
-          { name: 'business', label: 'Business', type: 'select', required: true, options: can.map((b) => [b.slug, b.name]) },
-          { name: 'grant_role', label: 'Staff role a hire gets', required: true, type: roles.length ? 'select' : 'text', options: roles.map((r) => [r.role, `${r.label} (${r.business})`]) },
+          { name: 'pick', label: 'Business, and the staff role a hire gets', type: 'select', required: true, options: roles },
           { name: 'slug', label: 'Address (lower case, hyphens): almash.ca/careers/...', required: true }, { name: 'title', label: 'Title', required: true },
           { name: 'summary', label: 'One or two sentences', type: 'textarea', required: true }, { name: 'duties', label: 'What they will do (one per line)', type: 'textarea' },
-          { name: 'requirements', label: 'What we look for (one per line)', type: 'textarea' }, { name: 'work_mode', label: 'Work mode', type: 'select', options: MODES },
+          { name: 'requirements', label: 'What we look for (one per line)', type: 'textarea' }, { name: 'work_mode', label: 'Work mode', type: 'select', required: true, value: 'remote', options: MODES },
           { name: 'employment', label: 'Type (for example Full time)' }, { name: 'hours', label: 'Hours' }, { name: 'schedule', label: 'Schedule' }, { name: 'pay', label: 'Pay (shown publicly when filled in)' },
           { name: 'applicant_countries', label: 'Countries people may apply from (codes: CA, PH)' }, { name: 'brands', label: 'Works for (business slugs)' }
         ]} done="Role added. It is open now." />

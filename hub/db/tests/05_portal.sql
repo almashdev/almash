@@ -21,7 +21,7 @@ select test.eq('first sync applies to-dos, alerts and activity', app.sync_change
   'alerts', jsonb_build_array(jsonb_build_object('id', 'a1', 'severity', 'urgent', 'title', 'Payment failed', 'url', '/admin/money', 'raised_at', '2026-11-02T10:00:00Z'),
                               jsonb_build_object('id', 'hub:sync:changes', 'severity', 'info', 'title', 'forged', 'url', '/', 'raised_at', '2026-11-02T10:00:00Z')),
   'activity', jsonb_build_array(jsonb_build_object('id', 'x1', 'at', '2026-11-02T09:00:00Z', 'actor_label', 'Sam', 'verb', 'closed', 'object_kind', 'order', 'object_id', '17', 'summary', 'Closed order 17')),
-  'counts', jsonb_build_object('open_leads', 4, 'open_orders', 2, 'Bad Key', 9)), 'cursor-1'), '{"todos": 3, "alerts": 1, "activity": 1}'::jsonb);
+  'counts', jsonb_build_object('open_leads', 4, 'open_orders', 2, 'Bad Key', 9)), 'cursor-1'), '{"todos": 3, "alerts": 1, "activity": 1, "left_out": 0}'::jsonb);
 reset role;
 
 select test.eq('emails and phone numbers are removed from titles', (select title from hub.todo where business = 'alpha' and ext_id = 't1'), 'Call back [email] at [phone]');

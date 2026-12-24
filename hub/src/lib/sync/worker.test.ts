@@ -56,3 +56,18 @@ test('an error while applying is recorded as a failure of that stream, the next 
   assert.deepEqual(s, [{ business: 'ajar', ok: ['meta'], failed: ['money'] }]);
   assert.ok(log.includes('failed ajar money apply: invalid input syntax for type date'));
 });
+
+test('earnings: the first read of a day asks for the whole range, the next ones for the last days (REQ-116)', async () => {
+  const item = { business: 'ajar', streams: ['money' as const], cursor: null, customers_cursor: null };
+  const run = async (money_cursor: string | null, longFails = false) => {
+    const asked: string[] = [], kept: Array<string | null> = [];
+    await syncOnce({ plan: async () => [{ ...item, money_cursor }], today: () => '2026-11-12', failed: async (_b, s) => { kept.push(`failed ${s}`); },
+      get: async (_b, p) => { asked.push(p); return longFails && p.includes('from=2025') ? { ok: false, code: 'timeout', message: 'slow' } : { ok: true, data: [], next_cursor: null }; },
+      apply: { changes: async () => 0, meta: async () => 0, customers: async () => 0, money: async (_b, _r, c) => { kept.push(c); } } });
+    return { asked, kept };
+  };
+  assert.deepEqual(await run(null), { asked: ['/money/days?from=2025-10-10&to=2026-11-12'], kept: ['2026-11-12'] });
+  assert.deepEqual(await run('2026-11-12'), { asked: ['/money/days?from=2026-11-09&to=2026-11-12'], kept: [null] });
+  // a business too slow for a year still gives its last days, and is asked for the year again next time
+  assert.deepEqual(await run('2026-11-11', true), { asked: ['/money/days?from=2025-10-10&to=2026-11-12', '/money/days?from=2026-11-09&to=2026-11-12'], kept: [null] });
+});

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSession, safeNext } from '@/lib/server/session';
+import { getAnySession, safeNext } from '@/lib/server/session';
 import { SignInForm } from './forms';
 
 export const metadata = { title: 'Sign in' };
@@ -7,7 +7,7 @@ export const metadata = { title: 'Sign in' };
 export default async function SignIn({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
-  const s = await getSession();
+  const s = await getAnySession();
   if (s?.aal === 'aal2') redirect(next);
   if (s) redirect(`/sign-in/second-factor?next=${encodeURIComponent(next)}`);
   return (

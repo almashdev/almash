@@ -43,6 +43,8 @@ export interface ExchangeReply { assertion: string }
  *  (internal/sign.ts signRequest) and returns the parsed JSON. */
 export async function exchangeCode(post: (path: string, body: unknown) => Promise<unknown>, code: string): Promise<string | null> {
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(code)) return null;
-  const r = (await post('/internal/v1/sso/exchange', { code }).catch(() => null)) as Partial<ExchangeReply> | null;
-  return r && typeof r.assertion === 'string' ? r.assertion : null;
+  const r = (await post('/internal/v1/sso/exchange', { code }).catch(() => null)) as (Partial<ExchangeReply> & { data?: Partial<ExchangeReply> }) | null;
+  // the hub answers { data: { assertion } }; a brand's caller may have opened the envelope already
+  const a = r?.data?.assertion ?? r?.assertion;
+  return typeof a === 'string' ? a : null;
 }
