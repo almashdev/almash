@@ -47,7 +47,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      # REQ-116: the phone app follows the brand's design rules and web colours (passes when there is no apps/*-native)
+      # REQ-117: the phone app follows the brand's design rules and web colours (passes when there is no apps/*-native)
       - name: Phone app design rules
         run: npx almash-native-style
       # 3. migrations are history; the schema marker matches the newest one

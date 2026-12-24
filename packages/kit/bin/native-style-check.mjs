@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The phone app's design rules (Almash REQ-116). Run from a brand repo root; it reads apps/*-native (App.tsx, index.ts, src):
+// The phone app's design rules (Almash REQ-117). Run from a brand repo root; it reads apps/*-native (App.tsx, index.ts, src):
 //
 //   almash-native-style            fails on any breach that is not in scripts/native-style.baseline.json
 //   almash-native-style --report   counts by rule, never fails

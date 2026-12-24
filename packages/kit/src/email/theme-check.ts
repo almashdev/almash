@@ -1,4 +1,4 @@
-// REQ-116, the email surface: a rendered email carries its own brand and no other (the owner's email branding rule).
+// REQ-117, the email surface: a rendered email carries its own brand and no other (the owner's email branding rule).
 // Each brand calls it over every template in its email preview test.
 import { BRAND_NAMES } from '../../data/brand-names.mjs';
 

@@ -1,4 +1,4 @@
-# Phone app style findings, Dec 24 (REQ-116)
+# Phone app style findings, Dec 24 (REQ-117)
 
 `node packages/kit/bin/native-style-check.mjs --report --list`, run in each brand's checkout (read only). No baseline: these are all current findings. Nothing in the brand repos changed.
 

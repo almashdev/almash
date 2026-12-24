@@ -1,4 +1,4 @@
-# A rule per surface (REQ-116)
+# A rule per surface (REQ-117)
 
 Each brand's colours, type and voice apply on five surfaces. State on Dec 24, from the brand repos' `package.json`, workflows and tests.
 

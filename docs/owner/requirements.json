@@ -1306,17 +1306,5 @@
     "done_when": "each gap above ships in the kit and every brand it touches is on that kit tag, or is recorded as not applicable with the reason.",
     "proof": "docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.",
     "test": "each brand's db/tests/99_lead_dashboard.sql and page-field.test.ts, ajar db/tests/99_still_out.sql, boook.ca db/tests/57_still_in.sql, packages/kit/src/lens/recorder.test.ts, packages/kit/src/lint/component-rules.test.ts"
-  },
-  {
-    "id": "REQ-116",
-    "title": "The reels and design language hold everywhere, per business (Almash half of CarmaCars REQ-328)",
-    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "in progress",
-    "asked": "Dec 24 2026 (owner)",
-    "owner_quote": "\"make sure every one of those reels I've sent and the design language we've discussed for the website is accurate EVERYWHERE and the same goes for the design language for each business\"",
-    "rule": "each brand has a rule per surface (web, email, app, portal, share image) and a check shows each surface matches.",
-    "done_when": "each brand has a rule per surface, and a check shows each surface matches.",
-    "proof": "docs/almash-port/design-surfaces.md, docs/almash-port/native-style-dec24.md, kit 0.50.0 `almash-native-style` and `themeProblems`. Open: brands adopt the kit tag, run the check in CI and fix the findings; share images and brand web colours have no check yet.",
-    "test": "packages/kit/src/lint/native-style.test.ts, packages/kit/src/email/theme-check.test.ts"
   }
 ]
