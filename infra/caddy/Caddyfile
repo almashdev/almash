@@ -64,6 +64,8 @@
 	request_header @not_cloudflare -CF-Postal-Code
 	request_header @not_cloudflare -CF-Metro-Code
 	request_header @not_cloudflare -CF-Ray
+	# every service behind a site, the api ones too, gets the visitor's address as this server knows it
+	request_header CF-Connecting-IP {client_ip}
 	import almash_map_tiles
 }
 
