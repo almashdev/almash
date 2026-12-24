@@ -14,7 +14,7 @@ name: native-shots
 #
 # `path` is opened as <scheme>://<path>, so each screen needs a deep link the app already handles. What each device goes
 # through is in scripts/native-shots.mjs: folded, opened with a screen up, open wide and tall, half open, dark, large text.
-# No secrets: the build is for the Simulator (no signing) and the Firebase file is a placeholder written on the runner only.
+# No secrets: the build is for the Simulator (signed for this Mac only, so the keychain works) and the Firebase file is a placeholder written on the runner only.
 # Pictures: the `shots-<device>` artifacts, and <brand repo>/app-shots/<run id>/<device>/. Never point it at private data.
 # Macs with the label `xcode-27` are short and a job that waits about 15 minutes is dropped: run it again. `macos-26` starts
 # at once but has Xcode 26 and no iPhone Duo, so call this file twice: iphone and ipad there, duo on `xcode-27`.
@@ -42,13 +42,14 @@ jobs:
       - name: Newest Xcode on the Mac
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
       - run: npm ci --no-audit --no-fund
+      # Firebase closes the app at start when the key does not look like one: 39 characters, the first an A.
       - name: Placeholder Firebase file (simulator only, never a real key)
         run: |
           cat > GoogleService-Info.plist <<'P'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-          <key>API_KEY</key><string>placeholder-simulator-only</string>
+          <key>API_KEY</key><string>A00000000000000000000000000000000000000</string>
           <key>GCM_SENDER_ID</key><string>000000000000</string>
           <key>BUNDLE_ID</key><string>placeholder.simulator</string>
           <key>PROJECT_ID</key><string>placeholder</string>
@@ -65,7 +66,7 @@ jobs:
           cd ios
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES=YES CLANG_ENABLE_EXPLICIT_MODULES=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO > build.log 2>&1 || { grep -E "error:|\*\* BUILD" build.log | sort -u | head -40; exit 1; }
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES=YES CLANG_ENABLE_EXPLICIT_MODULES=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO > build.log 2>&1 || { grep -E "error:|\*\* BUILD" build.log | sort -u | head -40; exit 1; }
           APP=$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -1)
           test -d "$APP" || { echo "no .app built"; exit 1; }
           mkdir -p "$RUNNER_TEMP/sim-app"
@@ -102,7 +103,12 @@ jobs:
           node tools/scripts/native-shots.mjs --kind "${{ matrix.device }}" --app "$(ls -d app/*.app | head -1)" --bundle "$(cat app/bundle.txt)" --scheme "$SCHEME" --settle "$SETTLE" --out shots
       - name: Crash reports
         if: failure()
-        run: for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -3); do echo "== $f"; head -c 3000 "$f"; done
+        run: |
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -2); do echo "== $f"; node -e '
+            const t = require("fs").readFileSync(process.argv[1], "utf8"), r = JSON.parse(t.slice(t.indexOf("\n") + 1)), im = r.usedImages ?? [];
+            const say = (n, fs) => console.log(n + "\n" + (fs ?? []).slice(0, 25).map((x) => "  " + (im[x.imageIndex]?.name ?? "?") + "  " + (x.symbol ?? "+" + x.imageOffset)).join("\n"));
+            console.log(JSON.stringify({ exception: r.exception, asi: r.asi }));
+            say("thrown at", r.lastExceptionBacktrace); say("stopped at", r.threads?.[r.faultingThread]?.frames);' "$f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'shots-${{ matrix.device }}', path: shots, if-no-files-found: warn }

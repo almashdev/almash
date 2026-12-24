@@ -69,6 +69,8 @@ sim('install', id, app);
 spawnSync('xcrun', ['simctl', 'spawn', id, 'defaults', 'write', 'com.apple.launchservices.schemeapproval', `com.apple.CoreSimulator.CoreSimulatorBridge-->${scheme}`, bundle]);
 sim('status_bar', id, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100');
 await launch();
+if (!running()) await launch(); // a first start on a busy Mac can be cut off once
+if (!running()) { fault('the app closes as soon as it starts: see the crash report below'); process.exit(1); }
 const few = screens.slice(0, 4);
 const look = async (dark) => { sim('ui', id, 'appearance', dark ? 'dark' : 'light'); await sleep(1500); };
 const text = async (size) => { sim('ui', id, 'content_size', size); await sleep(1500); };
