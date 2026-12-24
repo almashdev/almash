@@ -16,7 +16,8 @@ name: native-shots
 # through is in scripts/native-shots.mjs: folded, opened with a screen up, open wide and tall, half open, dark, large text.
 # No secrets: the build is for the Simulator (no signing) and the Firebase file is a placeholder written on the runner only.
 # Pictures: the `shots-<device>` artifacts, and <brand repo>/app-shots/<run id>/<device>/. Never point it at private data.
-# Macs with the label `xcode-27` are short and a job that waits 15 minutes is dropped: run it again.
+# Macs with the label `xcode-27` are short and a job that waits about 15 minutes is dropped: run it again. `macos-26` starts
+# at once but has Xcode 26 and no iPhone Duo, so call this file twice: iphone and ipad there, duo on `xcode-27`.
 on:
   workflow_call:
     inputs:
@@ -71,7 +72,7 @@ jobs:
           tar -czf "$RUNNER_TEMP/sim-app/app.tgz" -C "$(dirname "$APP")" "$(basename "$APP")"
           node -p 'require("../app.json").expo.ios.bundleIdentifier' > "$RUNNER_TEMP/sim-app/bundle.txt"
       - uses: actions/upload-artifact@v4
-        with: { name: simulator-app, path: '${{ runner.temp }}/sim-app', retention-days: 1, if-no-files-found: error }
+        with: { name: 'simulator-app-${{ inputs.runner }}', path: '${{ runner.temp }}/sim-app', retention-days: 1, if-no-files-found: error }
 
   # On another Mac than the build: these have 7 GB, and a build beside a Simulator's first start stands still.
   look:
@@ -92,7 +93,7 @@ jobs:
       - name: Newest Xcode on the Mac
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
       - uses: actions/download-artifact@v4
-        with: { name: simulator-app, path: app }
+        with: { name: 'simulator-app-${{ inputs.runner }}', path: app }
       - name: Every screen in every shape
         env: { SCREENS: '${{ inputs.screens }}', SCHEME: '${{ inputs.scheme }}', SETTLE: '${{ inputs.settle }}', DUOCTL: '${{ github.workspace }}/duoctl/bin/duoctl' }
         run: |
@@ -114,7 +115,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: 'shots-*', path: all }
+        with: { pattern: 'shots-{duo,iphone,ipad}', path: all }
       - name: Small pictures to the app-shots branch
         env: { REPO: 'https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}' }
         run: |
@@ -122,4 +123,5 @@ jobs:
           for d in all/shots-*; do t="out/${{ github.run_id }}/${d#all/shots-}"; mkdir -p "$t"; cp "$d"/*.jpg "$d"/result.json "$t"/ 2>/dev/null || true; done
           cd out; git add -A
           git -c user.name=app-shots -c user.email=app-shots@example.test commit -qm "Simulator pictures, run ${{ github.run_id }} [skip ci]"
-          git push -q origin app-shots || echo "::warning::The pictures are only in the artifacts: the calling workflow gives no contents: write"
+          for i in 1 2 3; do git push -q origin app-shots && exit 0; git pull -q --rebase origin app-shots || true; sleep $((i * 5)); done
+          echo "::warning::The pictures are only in the artifacts: does the calling workflow give contents: write?"
