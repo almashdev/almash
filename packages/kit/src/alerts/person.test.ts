@@ -24,3 +24,10 @@ test('a list page with a number in its query is about nobody', () => {
   const at = (n: number) => new Date(Date.UTC(2026, 11, 1, 10, n)).toISOString();
   assert.equal(groupPerson([{ id: '2', title: 'b', url: '/staff/leads?range=30', created_at: at(5) }, { id: '1', title: 'a', url: '/staff/leads?range=30', created_at: at(1) }]).length, 2);
 });
+
+test('a visit, a chat, a form and a booking of one person are one card, also through a third alert; the marks never leave', () => {
+  const g = groupPerson([a('book', 20, { url: '/staff/requests/9', who: ['e1'] }), a('form', 15, { url: '/staff/leads/7', who: ['v1', 'e1', 'p1'] }), a('other', 12, { url: '/staff/leads/8', who: ['v2'] }),
+    a('chat', 10, { url: '/staff/chat?c=3', who: ['v1'] }), a('visit', 5, { url: '/staff/visitors?v=1', who: ['v1'] }), a('none', 4, { url: '/staff/leads', who: null })]);
+  assert.deepEqual(g.map((c) => c.lines.map((l) => l.id)), [['visit', 'chat', 'form', 'book'], ['other'], ['none']]);
+  assert.equal(JSON.stringify(g).includes('who'), false);
+});

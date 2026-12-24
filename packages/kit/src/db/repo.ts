@@ -64,21 +64,41 @@ export function createRepo(sql: SqlClient, defaults: { schema?: string } = {}): 
 // day when the database errors or is busy. A crawl then cannot make the database fall over.
 export const SHARED_TTL_MS = 5 * 60_000;
 export const SHARED_STALE_MS = 24 * 3600_000;
-const shared = new Map<string, { at: number; value?: unknown; pending?: Promise<unknown> }>();
+interface Shared { at: number; must?: boolean; value?: unknown; pending?: Promise<unknown> }
+// on globalThis: a Next build can hold this module more than once, and a save in one copy must reach the reads of the others
+const held = ((globalThis as Record<symbol, unknown>)[Symbol.for('almash.kit.shared')] ??= { reads: new Map<string, Shared>(), version: 0 }) as { reads: Map<string, Shared>; version: number };
+const shared = held.reads;
 export async function sharedRead<T = unknown>(key: string, load: () => Promise<T>, now = Date.now()): Promise<T> {
   const e = shared.get(key);
-  const has = e !== undefined && 'value' in e;
-  if (has && now - e.at < SHARED_TTL_MS) return e.value as T;
-  if (e?.pending) return (has ? e.value : e.pending) as T;
-  const entry = e ?? { at: 0 };
-  const p = load().then(
-    (v) => { entry.at = Date.now(); entry.value = v; entry.pending = undefined; return v; },
-    (err) => { entry.pending = undefined; if ('value' in entry && Date.now() - entry.at < SHARED_STALE_MS) return entry.value as T; if (!('value' in entry)) shared.delete(key); throw err; }
+  const has = e !== undefined && 'value' in e, ready = has && !e.must;
+  if (ready && now - e.at < SHARED_TTL_MS) return e.value as T;
+  if (e?.pending) return (ready ? e.value : e.pending) as T;
+  const entry: Shared = e ?? { at: 0 };
+  const p: Promise<T> = load().then(
+    // a save came in while this was loading: its answer goes to who asked, and the next read loads again
+    (v) => { if (entry.pending === p) { entry.at = Date.now(); entry.value = v; entry.must = false; entry.pending = undefined; } return v; },
+    (err) => {
+      if (entry.pending === p) {
+        entry.pending = undefined;
+        // the database is down right after a save: the last good answer serves everyone while each read tries again behind it
+        if (entry.must && 'value' in entry) { entry.must = false; entry.at = Math.min(entry.at, Date.now() - SHARED_TTL_MS); }
+      }
+      if ('value' in entry && Date.now() - entry.at < SHARED_STALE_MS) return entry.value as T;
+      if (!('value' in entry) && !entry.pending) shared.delete(key);
+      throw err;
+    }
   );
   entry.pending = p;
-  if (has) p.catch(() => {});
+  if (ready) p.catch(() => {});
   shared.set(key, entry);
   if (shared.size > 2000) shared.delete(shared.keys().next().value as string);
-  return (has ? entry.value : p) as T;
+  return (ready ? entry.value : p) as T;
 }
-export function clearSharedReads() { shared.clear(); }
+/** An Admin saved something: every shared read asks the database again the next time (the last good answer still covers an
+ *  error). createDoor calls it after each write; a business with its own door function calls it there. */
+export function clearSharedReads(): void {
+  held.version++;
+  for (const e of shared.values()) { e.must = true; e.pending = undefined; }
+}
+/** Goes up with each clearSharedReads: a business's own cache keeps the number it loaded at and loads again when it changed. */
+export const sharedVersion = (): number => held.version;

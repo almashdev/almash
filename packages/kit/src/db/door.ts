@@ -1,4 +1,4 @@
-import type { Repo } from './repo.ts';
+import { clearSharedReads, type Repo } from './repo.ts';
 
 // The one door for staff (spec 3.4): `app.door(p_staff uuid, p_aal text, p_call text, p_name text, p jsonb)` sets the
 // acting staff member, refuses without the second factor, checks the role and dispatches to an allow-listed function.
@@ -23,7 +23,10 @@ export function createDoor(repo: Repo, o: { cache?: RequestCache; schema?: strin
     if (!DOOR_CALLS.includes(call)) throw new Error(`Unknown door call ${call}`);
     const args = { p_staff: user.id, p_aal: user.aal ?? '', p_call: call, p_name: name ?? '', p: params };
     if (cached && isRead(call)) return (await cached(JSON.stringify(args))) as T;
-    return await repo.rpc<T>('door', args, { schema: o.schema, context: { call, name } });
+    const r = await repo.rpc<T>('door', args, { schema: o.schema, context: { call, name } });
+    // what the site shows from its shared reads is fresh right after a save
+    if (!isRead(call)) clearSharedReads();
+    return r;
   };
 }
 
