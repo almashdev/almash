@@ -2,7 +2,7 @@
 // message in, one reply (or a hand-over to a person) out. The model never computes a price: it calls the brand's
 // tools (quote, search, availability, anything the brand registers), which read the database, and its reply may only
 // repeat amounts those tools returned (guardrails.ts). Dependencies are passed in, so tests run it with a stub model.
-import { centsIn, checkReply, escalationFor, ESCALATION_HOLD, ESCALATION_WORDS, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
+import { centsIn, checkReply, escalationFor, ESCALATION_HOLD, ESCALATION_WORDS, isOwnCase, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
 
 export interface Usage { inputTokens: number; outputTokens: number }
 export interface Step {
@@ -99,6 +99,15 @@ export function faqReply(b: BrandChat, text: string): { topic: string; reply: st
   if (t.length > 160 || /\d{4}-\d{2}-\d{2}|\b(today|tomorrow|tonight|weekend|next week)\b/.test(t)) return null;
   const hits = (b.faqs ?? []).filter((f) => f.test.test(t));
   return hits.length === 1 ? { topic: hits[0]!.topic, reply: hits[0]!.reply() } : null;
+}
+
+/** The answer the site already has in words (an FAQ entry of the brand), or null. Used while a chat waits for a person, so a known
+ *  question is answered at once. Never a model, a tool or a request; never for the visitor's own case or an escalation word. */
+export function knownAnswer(b: BrandChat, input: Pick<AgentInput, 'text' | 'history'>): { topic: string; reply: string } | null {
+  if (escalationFor(input.text, b.escalate) || isOwnCase(input.text)) return null;
+  const faq = faqReply(b, input.text);
+  const c = faq && checkReply(faq.reply, replyContext(b, [], input.history));
+  return faq && c && c.ok ? { topic: faq.topic, reply: c.text } : null;
 }
 
 export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput): Promise<AgentResult> {

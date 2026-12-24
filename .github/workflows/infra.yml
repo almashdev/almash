@@ -43,6 +43,8 @@ jobs:
           shellcheck -x "${files[@]}"
           bash tests/sourcing-refresh.test.sh
           bash tests/deploy-needs-check.test.sh
+          bash tests/mask-sql-errors.test.sh
+          bash tests/mail-auth.test.sh
       - name: Workflows (actionlint, with shellcheck on every run block)
         run: |
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7 "$RUNNER_TEMP" > /dev/null

@@ -27,6 +27,11 @@ export const ESCALATION_HOLD: Partial<Record<Escalation, string>> = {
   payment: 'We will check the payment on our side. A team member will reply here shortly.'
 };
 
+/** The visitor's own case (a charge, a deposit, an order they have), not a question about how it works here. While a chat waits
+ *  for a person the site's general words would read as an answer to it, so they are not sent (kit chat/agent.ts knownAnswer). */
+const OWN_CASE = /\b(why|where|when|how come)\b[^.?!]*\b(my|our)\b|\b(you|they|u)( guys| have|'ve| had)? (just )?(charged|took|billed|kept|held|deducted|debited|sent)\b|\b(was|were|been|got|get|getting) (taken|charged|billed|held|deducted|debited|fined)\b|\btwice\b|\bi('ve| have| just)? ?(got|get|received|paid|sent)\b[^.?!]*\b(fine|bill|charge|invoice|deposit|payment|e-?transfer)\b|\b(still|never|haven'?t|hasn'?t|didn'?t) (waiting|got|gotten|get|received|receive|been|come|came|back)\b[^.?!]*\b(deposit|money|payment|refund|order)\b|\bmy (booking|rental|trip|order|job|quote|project|refund|invoice|agreement|payment|charge)\b/i;
+export const isOwnCase = (text: string) => OWN_CASE.test(text);
+
 /** Why a visitor's message goes to a person straight away (no model call), or null. */
 export function escalationFor(text: string, extra: Array<[Escalation, RegExp]> = []): Escalation | null {
   for (const [why, re] of [...ESCALATE, ...extra]) if (re.test(text)) return why;

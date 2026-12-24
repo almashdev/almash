@@ -4,7 +4,7 @@ import { LENS_ACTIONS, LENS_READS, MAX_LENS_BYTES, cleanLens, lensChannel, lensS
 
 // Lens, the server's side: the recorder's route and the staff route, built once here so a brand only wires them.
 // The recorder's route checks size (MAX_LENS_BYTES), shape (cleanLens), bots and pace (one write per 1.5 seconds per tab
-// here, 900 an hour per visitor in app.lens_ingest). The body is read as a stream and stopped at the cap. A page copy is
+// here unless it carries clicks or a page copy, 900 an hour per visitor in app.lens_ingest). The body is read as a stream and stopped at the cap. A page copy is
 // kept only when the server asked for it or a rage or dead click came with it; the database caps copies per visitor, per
 // hour and in all. The start of a page and the poll answer from a 3 second memory of the settings, so they cost no database
 // read. A signed-in person (the brand's `signedIn`) keeps clicks and scrolling only: no page copy and no live view.
@@ -115,7 +115,8 @@ export function createLensIngest(d: LensIngestDeps): { POST: (req: Request) => P
     }
     if (b.live && !watch) return json({ on: true, rec, watch: false });
     const now = Date.now();
-    if (!b.fin && !b.live && !b.start && now - (lastWrite.get(b.sid) ?? 0) < 1500) return none();
+    // one that carries clicks or the page's copy is always kept: the browser has already let go of them (REQ-103)
+    if (!b.fin && !b.live && !b.start && !b.z && !b.clicks.length && now - (lastWrite.get(b.sid) ?? 0) < 1500) return none();
     if (lastWrite.size > 5000) lastWrite.clear();
     lastWrite.set(b.sid, now);
     const ch = b.start ? lensChannel(b.ref, b.utm) : null;

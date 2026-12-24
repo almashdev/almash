@@ -15,7 +15,7 @@ name: deploy-brand
 # whose key may only run the server's gate for its own slug. The server then: loads the image, takes a dump of this
 # business's database, checks for drift, applies its migrations, starts the new container beside the old one, switches
 # when it is healthy, installs the Caddy site file, verifies /api/health (version and schema) and rolls back by itself
-# when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside; a failure rolls back. Then the `overflow` job checks the live pages for text off the screen; it never rolls back, it opens an issue.
+# when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside; a failure rolls back. Then the `overflow` job checks the live pages for text off the screen; it never rolls back, it opens an issue. The `mail-auth` job checks the domain's mail records in DNS; it only warns.
 #
 # From the caller repository's environment `production` (set by server-provision): secrets DEPLOY_HOST,
 # DEPLOY_KNOWN_HOSTS (the pinned host key: no trust on first use) and PUBLIC_HOST; secret DEPLOY_SSH_KEY; optional
@@ -160,6 +160,23 @@ jobs:
         run: rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/image.tar.zst" "$RUNNER_TEMP/bundle"
   # No SEO page runs off the side of the screen (REQ-081, the owner, Dec 6). Runs on the live site after a deploy. It never
   # rolls the release back: a failure opens an issue in the app's repository (labelled seo-overflow) and fails this job.
+  # Mail records (SPF on mail.<domain>, DMARC, the three DKIM names in infra/server/ses-dns.conf). A missing one is a DNS
+  # matter, not a fault of this release: a warning on the run page, never a rollback and never a failed deploy (REQ-112).
+  mail-auth:
+    needs: deploy
+    if: inputs.action == 'deploy'
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    timeout-minutes: 5
+    env:
+      SLUG: ${{ inputs.slug }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: almashdev/almash, ref: main, sparse-checkout: "infra\npackages/kit/bin" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Mail records of the domain
+        run: bash infra/ci/mail-auth.sh "$SLUG"
   overflow:
     needs: deploy
     if: inputs.action == 'deploy'
