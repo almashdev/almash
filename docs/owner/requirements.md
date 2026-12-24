@@ -530,7 +530,9 @@ How to use this file:
 - Done when: each build applies a known fix to a matching test error by itself.
 
 ### REQ-050 AI agents for remote staff roles, supervised (after all build work)
-- Status: not started
+- Status: in progress
+- Owner, Dec 24 2026 20:15 UTC: "Make sure you build the agents for every single type of staff, for every single build, and then also make sure that the apps and websites are all built for every single business."
+- Design, Dec 24: one shared agent module in the kit, one migration per brand, one runner on the Almash server. An agent works through its brand's own portal rules and stays off until the owner sets the budget.
 - Proof: queue doc sections 11, 14, 15; REQ-017 is the private plan
 - Test: GAP
 - Asked: Nov 30
@@ -539,7 +541,7 @@ How to use this file:
 - Asked (added, recorded Dec 4 from the chat audit): Nov 30
 - Owner (Dec 4 audit): "they should exist for every business. But for the Almash businesses, they can probably be shared, or they could be supervised by a Almash master agent maybe, or something."
 - Added Rule (Dec 4 audit): AI agents per VA role, supervised. After the builds, VA-role agents exist for the Almash businesses, shared or under an Almash master agent, supervised by an Admin or a full-time VA.
-- Done when: the owner has chosen the setup and the agents run with a monitor view.
+- Done when: the owner has chosen the setup and the agents run with a monitor view. Also: every staff role in all eight brands has a tested agent.
 - Added Done when (Dec 4 audit): the setup is chosen with the owner and a test escalation is handled.
 
 ### REQ-051 One Claude Code project for all businesses; master spec and requirements in every repo
@@ -1117,3 +1119,39 @@ How to use this file:
 - Proof: the 64 requests open on Dec 24 are each handed to one thread.
 - Test: GAP (each request and each new idea carries its own test)
 - Done when: every request here is done or waits only on an owner step that he has been given, and each brand's website, portals and phone app has been walked as every role with the faults fixed.
+
+### REQ-114 One shared customer login across the brands
+- Status: not started
+- Asked: Dec 24 2026 20:14 UTC (owner)
+- Owner: "And do all of the ideas that I've previously noted, implement them all right now." (the shared login of REQ-041)
+- Rule: the hub issues the sign-in, one kit module reads it, each brand adds a small hook. Not CarmaCars and not PiggyBank. Marketing consent stays per brand.
+- Proof: none yet
+- Test: GAP
+- Done when: a test customer signs in once and opens their account on every live hub brand, and a suspended one is refused on all of them.
+
+### REQ-115 White-label plans, free and paid, from one kit module
+- Status: not started
+- Asked: Dec 24 2026 20:14 UTC (owner)
+- Owner: "And do all of the ideas that I've previously noted, implement them all right now." (the white-label tiers of REQ-041)
+- Rule: one kit module with the plans, plus the shared certificate and host router for partner sites. Prices are settings an Admin edits.
+- Proof: none yet
+- Test: GAP
+- Done when: a test partner on each plan gets what the plan says on their own host, and an unpaid plan falls back to the free one.
+
+### REQ-116 Hub tested end to end and improved
+- Status: not started
+- Asked: Dec 24 2026 20:14 UTC (owner)
+- Owner: "Brainstorm as many things that would make any of the builds better, and do very thorough testing on every single build, and then implement it."
+- Rule: the hub half of REQ-113: every hub page walked as every role against live businesses, faults fixed, improvements built.
+- Proof: none yet
+- Test: GAP
+- Done when: the list of pages walked and improvements shipped is in docs, each with its test.
+
+### REQ-117 Phone app style check in the kit (the Almash half of CarmaCars REQ-328)
+- Status: not started
+- Asked: Dec 24 2026 20:14 UTC (owner)
+- Owner: "do very thorough testing on every single build"
+- Rule: one check in the kit that every brand app runs in CI.
+- Proof: none yet
+- Test: GAP
+- Done when: the check runs in the CI of every brand with an app and fails on a seeded fault.
