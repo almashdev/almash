@@ -33,14 +33,15 @@ jobs:
               curl -sS -o /dev/null --max-time 60 -w "$p try $i: http %{http_code} dns %{time_namelookup}s connect %{time_connect}s tls %{time_appconnect}s first-byte %{time_starttransfer}s total %{time_total}s size %{size_download}\n" "https://$HOST$p" || echo "$p try $i: curl failed ($?)"
             done
           done
-      # one small request a second for 70 seconds, each on its own: a gap in every one at once means the web process stands still,
-      # a few slow ones among quick ones means single connections are held up
-      - name: Watch /healthz for 70 seconds
+      # one small request a second for 40 seconds, each on its own, with the version that answered: slow for all at once means the web
+      # process stands still; two versions in turns means an old container still answers beside the new one
+      - name: Watch /api/health for 40 seconds
         env:
           HOST: ${{ inputs.host }}
         run: |
-          for i in $(seq 1 70); do
-            ( t=$(date -u +%T); curl -sS -o /dev/null --max-time 60 -w "$t %{http_code} %{time_total}\n" "https://$HOST/healthz" >> times.txt 2>&1 || echo "$t failed" >> times.txt ) &
+          for i in $(seq 1 40); do
+            ( t=$(date -u +%T); o=$(curl -sS --max-time 60 -w ' %{http_code} %{time_total}' "https://$HOST/api/health" 2>&1 || true)
+              v=$(grep -oE '"version":"[^"]{1,12}' <<< "$o" | cut -d'"' -f4); echo "$t version ${v:-none} $(tail -c 14 <<< "$o" | tr -d '\n}')" >> times.txt ) &
             sleep 1
           done
           wait; sort times.txt
