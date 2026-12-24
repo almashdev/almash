@@ -49,10 +49,73 @@ web_start() {
   say "$p: $(web_image "$p"):$tag serving as $p-web-$new"
 }
 
+# one writer at a time for the files Caddy reads (a deploy of one business, `almash up edge` and a new certificate can meet)
+caddy_lock() { install -d -m 700 "$STATE"; exec 8> "$STATE/caddy.lock"; flock -w 300 8 || die "another change of Caddy's files is running"; }
+
+# the error lines of the last validate or reload, not the last lines: those are often unrelated info logs of other sites
+caddy_errors() { { grep -iE '"level":"(error|fatal)"|^Error|error:' "$STATE/caddy-validate.log" || tail -n 3 "$STATE/caddy-validate.log"; } | tail -n 5 | tr '\n' ' '; }
+
+# owns_catch_all <Caddyfile>: does this global file serve every other host name itself (REQ-115)?
+owns_catch_all() { grep -qE '^https://[[:space:]]*\{' "$1" 2>/dev/null; }
+
+# strip_catch_all <site file>: an app's own `https://` or `:443` block goes, because the server owns the one catch-all and Caddy
+# refuses two. Everything else stays as it is.
+strip_catch_all() {
+  awk '
+    skip { if ($0 ~ /^}/) skip = 0; next }
+    /^(https:\/\/|:443|https:\/\/:443)[[:space:]]*\{[[:space:]]*$/ { skip = 1; print "# (the app'"'"'s own catch-all is left out: the server owns it, REQ-115)"; next }
+    { print }
+  ' "$1" > "$1.strip" && cat "$1.strip" > "$1" && rm -f "$1.strip"
+}
+
+# caddy_apply_global: this release's Caddyfile (share/) becomes the live one, with the installed site files made to fit it. The whole
+# set is checked by the running Caddy in a staging folder first; a refused set changes nothing, a failed reload puts everything back.
+# Between two runs the files on disk always fit each other, so a restart of Caddy at any moment starts.
+caddy_apply_global() {
+  local src="$SHARE/caddy/Caddyfile" dst="$A/caddy/Caddyfile" sites="$A/caddy/sites" st="$A/caddy/sites/.staged" old f ok=""
+  caddy_lock
+  if [ ! -f "$dst" ]; then install -m 644 "$src" "$dst"; return 0; fi
+  docker inspect -f '{{.State.Running}}' caddy 2>/dev/null | grep -q true || { say "Caddy is not running: its Caddyfile is left as it is"; return 1; }
+  cmp -s "$src" "$dst" && docker exec caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - "$dst" && return 0
+  # staged inside sites/, which the container already sees; `import sites/*.caddy` does not match a folder
+  rm -rf "$st"; install -d -m 755 "$st" "$st/sites"
+  install -m 644 "$src" "$st/Caddyfile"
+  for f in "$sites"/*.caddy; do
+    [ -f "$f" ] || continue
+    install -m 644 "$f" "$st/sites/"
+    if owns_catch_all "$src"; then strip_catch_all "$st/sites/$(basename "$f")"; fi
+  done
+  if ! docker exec caddy caddy validate --config /etc/caddy/sites/.staged/Caddyfile --adapter caddyfile > "$STATE/caddy-validate.log" 2>&1; then
+    rm -rf "$st"; say "Caddy refused the new Caddyfile, nothing was changed: $(caddy_errors)"; return 1
+  fi
+  old=$(work_dir caddy); install -d -m 700 "$old/sites"; cp -p "$dst" "$old/Caddyfile"
+  for f in "$sites"/*.caddy; do [ -f "$f" ] && cp -p "$f" "$old/sites/"; done
+  # written into the same files: the container holds the Caddyfile itself, not its folder
+  cat "$st/Caddyfile" > "$dst"; for f in "$st"/sites/*.caddy; do [ -f "$f" ] && cat "$f" > "$sites/$(basename "$f")"; done
+  rm -rf "$st"
+  if caddy_take; then ok=1; fi
+  if [ -z "$ok" ]; then
+    say "Caddy did not take the new Caddyfile, the previous files are back: $(caddy_errors)"
+    cat "$old/Caddyfile" > "$dst"; for f in "$old"/sites/*.caddy; do [ -f "$f" ] && cat "$f" > "$sites/$(basename "$f")"; done
+    caddy_take || say "WARNING: Caddy did not reload the previous files either; look at docker logs caddy"
+    return 1
+  fi
+  say "Caddy runs the new Caddyfile"
+}
+# caddy_take: the running Caddy loads the files on disk. A container that still holds a replaced Caddyfile is restarted to see it.
+caddy_take() {
+  if docker exec caddy cat /etc/caddy/Caddyfile 2>/dev/null | cmp -s - "$A/caddy/Caddyfile"; then
+    docker exec caddy caddy reload --force --config /etc/caddy/Caddyfile --adapter caddyfile > "$STATE/caddy-validate.log" 2>&1
+  else
+    docker restart caddy > "$STATE/caddy-validate.log" 2>&1 && sleep 3 && docker exec caddy wget -q -T 3 -O /dev/null http://127.0.0.1:2019/config/ >> "$STATE/caddy-validate.log" 2>&1
+  fi
+}
+
 # caddy_install_site <slug> <file>: validated by the running Caddy before it is kept; a refused file is put back
 caddy_install_site() {
   local s="$1" src="$2" dst="$A/caddy/sites/$1.caddy" prev=""
   install -d -m 755 "$A/caddy/sites"
+  caddy_lock
   [ -f "$dst" ] && { prev=$(mktemp); cp -p "$dst" "$prev"; }
   install -m 644 "$src" "$dst"
   if docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile > "$STATE/caddy-validate.log" 2>&1 &&
@@ -60,8 +123,7 @@ caddy_install_site() {
     [ -n "$prev" ] && rm -f "$prev"; say "Caddy serves sites/$s.caddy"; return 0
   fi
   if [ -n "$prev" ]; then mv "$prev" "$dst"; else rm -f "$dst"; fi
-  # the error lines (validate or reload), not the last lines: those are often unrelated info logs of other sites
-  say "Caddy refused sites/$s.caddy: $( { grep -iE '"level":"(error|fatal)"|^Error|error:' "$STATE/caddy-validate.log" || tail -n 3 "$STATE/caddy-validate.log"; } | tail -n 5 | tr '\n' ' ')"; return 1
+  say "Caddy refused sites/$s.caddy: $(caddy_errors)"; return 1
 }
 
 # site_domain <slug>: the domain the site file is written for (the business's compose .env, else the registry)
@@ -73,7 +135,7 @@ site_domain() {
 }
 
 # site_render <slug> <out> [source]: the repository's own site file (source) or the template, with __SLUG__ and
-# __DOMAIN__ filled in, the api block left out for a business without Auth, REST or Storage, and a `tls` line for
+# __DOMAIN__ filled in, the app's own catch-all left out when the server has one, the api block left out for a business without Auth, REST or Storage, and a `tls` line for
 # every site an installed Cloudflare Origin CA certificate covers (lib/tls.sh)
 site_render() {
   local s="$1" out="$2" src="${3:-}" domain tmpl=biz
@@ -85,6 +147,7 @@ site_render() {
     # no Supabase services: the api.<domain> block is left out
     sed -i '/^# api-begin/,/^# api-end/d' "$out"
   fi
+  if owns_catch_all "$A/caddy/Caddyfile"; then strip_catch_all "$out"; fi
   site_tls "$out"
 }
 

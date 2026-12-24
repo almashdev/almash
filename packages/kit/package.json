@@ -689,7 +689,33 @@
     "./dictation/hook": {
       "types": "./src/dictation/useDictation.ts",
       "default": "./dist/dictation/useDictation.js"
-    }
+    },
+    "./plans": {
+      "types": "./src/plans/index.ts",
+      "default": "./dist/plans/index.js"
+    },
+    "./plans/model": {
+      "types": "./src/plans/model.ts",
+      "default": "./dist/plans/model.js"
+    },
+    "./plans/run": {
+      "types": "./src/plans/run.ts",
+      "default": "./dist/plans/run.js"
+    },
+    "./plans/plans.css": "./src/plans/plans.css",
+    "./personal-page": {
+      "types": "./src/personal-page/index.ts",
+      "default": "./dist/personal-page/index.js"
+    },
+    "./personal-page/model": {
+      "types": "./src/personal-page/model.ts",
+      "default": "./dist/personal-page/model.js"
+    },
+    "./personal-page/domains": {
+      "types": "./src/personal-page/domains.ts",
+      "default": "./dist/personal-page/domains.js"
+    },
+    "./personal-page/personal-page.css": "./src/personal-page/personal-page.css"
   },
   "bin": {
     "almash-contract-test": "./bin/contract-test.mjs",

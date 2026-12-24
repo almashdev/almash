@@ -1009,7 +1009,7 @@ self-hosted runner in a CPU-limited container on a separate small machine, not o
 | Security | `kit/security` | Nonce CSP, HSTS, frame rules, cross-site write guard, `safeNext`, rate check, `maskPersonal` | |
 | Platform | `kit/platform` | Node entry (headers, minute tick, last good copy of public pages), schema marker, health route, deploy scripts, migration tools | |
 | Cloudflare | `infra/cloudflare` | One free account, one zone per domain: proxied A records, SSL mode Full (strict), "Always Use HTTPS" off (Caddy redirects), visitor location headers on, Turnstile widgets per site, one rate limiting rule on sign-in paths. Scripted through the API with one token. | Caddy trusts Cloudflare's headers only from Cloudflare's published ranges (read at deploy time) |
-| White label (Zillions) | `infra/caddy` | Customer domains get certificates by Caddy's on-demand TLS, allowed only when `GET http://zillions-web:3000/internal/tls-allowed?domain=` answers 200 | A domain not registered to a Zillions account never gets a certificate |
+| White label | `infra/caddy`, `infra/hosts` | Customer domains get certificates by Caddy's on-demand TLS, allowed only when exactly one business answers 200 to `GET http://<slug>-web:3000/internal/tls-allowed?domain=` (asked by `almash-hosts`, REQ-115) | A domain no business claims, or two claim, never gets a certificate |
 
 Each outside service has an interface, a real adapter, a fake adapter and an env selector. Fakes load only by dynamic
 `import()` and never ship in a production path.

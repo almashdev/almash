@@ -12,9 +12,9 @@
 		# only Cloudflare's own header: X-Forwarded-For can carry anything a caller wrote before Cloudflare appended to it
 		client_ip_headers CF-Connecting-IP
 	}
-	# White label (Zillions): a customer domain gets a certificate only when Zillions says it is registered
+	# White label (REQ-115): a customer's domain gets a certificate only when exactly one business says it is its own (infra/hosts)
 	on_demand_tls {
-		ask http://zillions-web:3000/internal/tls-allowed
+		ask http://almash-hosts:3000/ask
 	}
 }
 
@@ -50,4 +50,43 @@
 	}
 }
 
+# White label (REQ-115): the business that claims the host serves it. almash-hosts (infra/hosts) answers which one, or 404. A business
+# whose free pages are names under its own domain adds this to its infra/site.caddy (the deploy adds the certificate line):
+#   *.example.com {
+#   	import almash_white_label
+#   }
+(almash_white_label) {
+	import almash_common
+	request_body {
+		max_size 20MB
+	}
+	request_header X-Real-IP {client_ip}
+	# in this order: a caller's own X-Almash-Slug never reaches the proxy line
+	route {
+		@white_label_internal path /internal /internal/*
+		respond @white_label_internal 404
+		request_header -X-Almash-Slug
+		forward_auth almash-hosts:3000 {
+			uri /route
+			header_up X-Almash-Host {host}
+			header_up -Cookie
+			header_up -Authorization
+			copy_headers X-Almash-Slug
+		}
+		import almash_app {header.X-Almash-Slug}-web:3000
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
 import sites/*.caddy
+
+# Every other name: a customer's own domain. The server owns this block (one per server); a deploy leaves an app's own `https://` out.
+https:// {
+	tls {
+		on_demand
+	}
+	import almash_white_label
+}
