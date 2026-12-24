@@ -57,13 +57,16 @@ select pg_temp.patch_fn('app.payout_awx_claim(uuid)'::regprocedure,
   $new$    perform app.payout_awx_blocked(r.id);
     return jsonb_build_object('ok', false, 'reason', 'The payment behind it$new$);
 
-create function app.payout_todos_over() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+create function app.payout_todos_close(p_id uuid) returns void language sql security definer set search_path = pg_catalog, pg_temp as $$
+  update app.todo set done_at = now() where done_at is null and (source = 'payout_approve:' || p_id::text or source like 'payout_failed:' || p_id::text || ':%')
+$$;
+create function app.payout_todos_over() returns trigger language plpgsql set search_path = pg_catalog, pg_temp as $$
 begin
-  update app.todo set done_at = now() where done_at is null and (source = 'payout_approve:' || new.id::text or source like 'payout_failed:' || new.id::text || ':%');
+  perform app.payout_todos_close(new.id);
   return new;
 end $$;
 create trigger payout_todos_over after update of status, awx_status, transfer_id on app.payout for each row
   when (new.status in ('held', 'canceled', 'reversed') or (new.status = 'sent' and (new.awx_status = 'PAID' or new.transfer_id like 'manual:%'))) execute function app.payout_todos_over();
 
-revoke all on function app.payout_awx_fit(jsonb), app.payout_awx_blocked(uuid), app.payout_todos_over() from public, anon, authenticated;
-grant execute on function app.payout_awx_fit(jsonb) to service_role;
+revoke all on function app.payout_awx_fit(jsonb), app.payout_awx_blocked(uuid), app.payout_todos_close(uuid), app.payout_todos_over() from public, anon, authenticated;
+grant execute on function app.payout_awx_fit(jsonb), app.payout_awx_blocked(uuid), app.payout_todos_close(uuid) to service_role;
