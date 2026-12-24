@@ -17,6 +17,27 @@ job_run_node() { # job_run_node <slug> <dir> <shell script run in /job>
     node:22-bookworm-slim sh -ec "$script"
 }
 
+# An import that a timer runs from the installed files: only a release not imported yet is imported, a failure alerts and changes nothing.
+monthly_import() { # monthly_import <slug> <job> <alert name> <dir> <script> <what it is> <folders of dir it needs>
+  local s="$1" name="$2" key="$3" dir="$4" script="$5" what="$6" folders="$7" f work out="" last rc=0
+  local seen="$STATE/overture-$s.release"
+  last=$(cat "$seen" 2>/dev/null || true); [[ "$last" =~ ^[0-9.-]*$ ]] || last=""
+  work=$(mktemp -d)
+  # a missing folder is a failure that alerts, like any other
+  for f in $folders; do mkdir -p "$work/$(dirname "$f")"; cp -R "$dir/$f" "$work/$f" || rc=1; done
+  if [ "$rc" = 0 ]; then out=$(job_run_node "$s" "$work" "export LAST_RELEASE='$last'; $script") || rc=$?; fi
+  rm -rf "$work"; out=$(tail -n 1 <<<"$out")
+  if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
+    job_run "$name" "$s" failed '{}'
+    alert "$key-$s" fault "$what failed: nothing was changed, it tries again next week"
+    die "$name failed"
+  fi
+  if jq -e 'has("live_now")' <<<"$out" > /dev/null; then jq -r .release <<<"$out" > "$seen"; fi
+  job_run "$name" "$s" ok "$out"
+  alert "$key-$s" clear "recovered: $what"
+  echo "$out"
+}
+
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir>"
@@ -24,6 +45,7 @@ cmd_job() {
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
   local overture="echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/sourcing/overture.mjs"
+  local supply="echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/supply/run.mjs"
   case "$s:$name" in
     *:tick-check)
       # read only: the brand's tick state files and one live tick answer (the secret is read here and never printed)
@@ -93,20 +115,15 @@ cmd_job() {
     ajar:sourcing-refresh)
       # REQ-105: the same import by itself (almash-sourcing.timer, once a week): only when Overture has a release not imported
       # yet. The files come from the installed copy, so they are copied first. Off switch: Ajar's Admin setting sourcing_on.
-      local seen="$STATE/overture-$s.release" last work out rc=0
-      last=$(cat "$seen" 2>/dev/null || true); [[ "$last" =~ ^[0-9.-]*$ ]] || last=""
-      work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"
-      out=$(job_run_node "$s" "$work" "export LAST_RELEASE='$last'; $overture") || rc=$?
-      rm -rf "$work"; out=$(tail -n 1 <<<"$out")
-      if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
-        job_run sourcing-refresh "$s" failed '{}'
-        alert "sourcing-$s" fault "the monthly import of rental shops for $s failed: nothing was changed, it tries again next week"
-        die "sourcing-refresh failed"
-      fi
-      if jq -e 'has("live_now")' <<<"$out" > /dev/null; then jq -r .release <<<"$out" > "$seen"; fi
-      job_run sourcing-refresh "$s" ok "$out"
-      alert "sourcing-$s" clear "recovered: the monthly import of rental shops for $s"
-      echo "$out" ;;
+      monthly_import "$s" sourcing-refresh sourcing "$dir" "$overture" "the monthly import of rental shops for $s" "scripts/sourcing" ;;
+    boook:supply-gta | boook:supply-on | boook:supply-ca | boook:supply-sites | boook:supply-counts)
+      # REQ-119: local businesses of Boook from the newest Overture Maps release (the Toronto area, Ontario, Canada), or their own
+      # websites; no email leaves; prints counts only; safe to run again. Off switch: Boook's Admin setting supply_on.
+      job_run_node "$s" "$dir" "$supply ${name#supply-}" ;;
+    boook:supply-refresh)
+      # REQ-119: the same by itself (almash-supply.timer, once a week): the provinces already on the site when Overture has a new
+      # release, then the websites that are due.
+      monthly_import "$s" supply-refresh supply "$dir" "$supply refresh" "the weekly import of local businesses for $s" "scripts/supply packages/kit/src/supply" ;;
     ajar:page-counts)
       # read only: how many pages the grammar can answer, by family (the kit's counts module is copied beside the job as @almash/kit)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; mkdir -p kitcopy && cp -r packages/kit/src kitcopy/ && echo '{\"type\":\"module\"}' > kitcopy/package.json; sed 's#@almash/kit/src/seo/counts.ts#../../kitcopy/src/seo/counts.ts#' scripts/seo/page-counts.mjs > scripts/seo/page-counts.run.mjs; node --experimental-strip-types --no-warnings scripts/seo/page-counts.run.mjs" ;;

@@ -27,6 +27,13 @@ test('chains, towers, drafting offices and car rental firms are not', () => {
   assert.equal(kinds('Pine Inn', 'inn', { operating_status: 'permanently_closed' }), null);
   assert.equal(kinds('Pine Inn', 'inn', { addresses: [{ region: 'NY', country: 'US' }] }), null);
 });
+test('a stay with no website of its own is listed only when its name says that it is one', () => {
+  assert.match(kinds('Club des Pistes', 'hotel', { websites: [] })!, /held/);
+  assert.match(kinds('Pine Lake Motel', 'motel', { websites: [] })!, /listed/);
+  assert.match(kinds('Ryan Mansion', 'hotel')!, /listed/);
+  for (const n of ['Dufferin Concrete', 'Centre de Ski Mont Blanc', 'Resort Owners Group']) assert.doesNotMatch(kinds(n, 'hotel') ?? '', /listed/, n);
+  assert.equal(ownSite(['https://abnb.me/abc']), null);
+});
 test('a doubtful place is held, not listed', () => {
   assert.equal(kinds('Pine Inn', 'inn', { confidence: 0.4 }), 'stay:inn:held');
   assert.equal(kinds('Alex Sample', 'holiday_rental_home'), 'stay:vacation_rental:held');

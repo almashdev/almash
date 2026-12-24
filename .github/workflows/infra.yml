@@ -42,6 +42,7 @@ jobs:
           for f in "${files[@]}"; do bash -n "$f"; done
           shellcheck -x "${files[@]}"
           bash tests/sourcing-refresh.test.sh
+          bash tests/supply-refresh.test.sh
           bash tests/deploy-needs-check.test.sh
           c=$(docker create "$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' compose/edge/docker-compose.yml)")   # the server's own Caddy
           docker cp -q "$c:/usr/bin/caddy" "$RUNNER_TEMP/caddy" && docker rm "$c" > /dev/null
@@ -102,6 +103,7 @@ jobs:
           gate() { ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
             -o StrictHostKeyChecking=yes "deploy-infra@$DEPLOY_HOST" "$@"; }
           git rev-parse HEAD > infra/REVISION
+          bash infra/pack.sh
           tar -cf - infra | gate "upload infra-$sha.tar"
           gate "bootstrap infra-$sha.tar $UP"
           gate health || echo "::warning::almash health reports faults (expected before backups are configured)"
