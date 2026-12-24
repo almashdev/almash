@@ -2,6 +2,7 @@ import type { Intent, IntentCard, IntentStatus, PaymentsAdapter, Refund } from '
 import { AirwallexError, cents, dollars, requestId, type AirwallexApi, type AwxCard, type AwxIntent, type AwxRefund } from './airwallex-api.ts';
 import { holdWindowDays } from './provider.ts';
 import { dropInToken, type CaptureMode } from './airwallex-token.ts';
+import { payRefusal, type CardRefusal } from './refusal.ts';
 export { dropInToken, readDropInToken, type CaptureMode, type DropInToken } from './airwallex-token.ts';
 
 // REQ-064: the Airwallex adapter for every Almash business, behind the same PaymentsAdapter as Stripe, so
@@ -21,6 +22,8 @@ export { dropInToken, readDropInToken, type CaptureMode, type DropInToken } from
 
 const DAY = 86_400_000;
 const SECRET_LIFE_MS = 50 * 60_000;
+/** the longest a customer's answer waits for the staff alert of a refused payment */
+const TELL_WAIT_MS = 2000;
 
 const STATUS: Record<string, IntentStatus> = {
   REQUIRES_PAYMENT_METHOD: 'requires_payment_method', REQUIRES_CUSTOMER_ACTION: 'requires_action', REQUIRES_CAPTURE: 'requires_capture',
@@ -98,6 +101,9 @@ export interface AirwallexOptions {
   brand: string;
   /** Prefix of the merchant customer id, so two brands never share a customer. */
   customerPrefix: string;
+  /** Airwallex refused to open a payment a customer is making: the business tells its staff (refusal.ts cardRefusedAlert).
+   *  Never called for a saved-card charge: its caller has the answer. */
+  onRefused?: (r: CardRefusal) => Promise<void>;
 }
 
 export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): AirwallexAdapter {
@@ -105,21 +111,73 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
   const now = o.now ?? (() => Date.now());
   const view = (i: AwxIntent) => toIntent(i, env, now());
 
+  async function tell(r: CardRefusal): Promise<void> {
+    if (!o.onRefused) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([o.onRefused(r).catch(() => undefined), new Promise((ok) => { t = setTimeout(ok, TELL_WAIT_MS); })]);
+    clearTimeout(t);
+  }
+
   /** a new intent (request_id: our key); one whose client secret is past its life gets a fresh one under a new key */
   async function create(key: string, amountCents: number, customerId: string | null, description: string, metadata: Record<string, string>, mode: CaptureMode, save: boolean, renew = true, currency = 'CAD'): Promise<Intent> {
     const md = str({ ...metadata, processor: 'airwallex', capture: mode === 'auto' ? 'automatic' : mode, ...(save ? { save_card: 'true' } : {}) });
-    const body = (rid: string) => ({ request_id: rid, amount: dollars(amountCents), currency: currency.toUpperCase(), merchant_order_id: orderId(md, key), descriptor: o.descriptor,
+    const order = orderId(md, key);
+    const body = (rid: string) => ({ request_id: rid, amount: dollars(amountCents), currency: currency.toUpperCase(), merchant_order_id: order, descriptor: o.descriptor,
       metadata: { ...md, description: description.slice(0, 500) }, ...(customerId ? { customer_id: customerId } : {}) });
-    let i = await api.createIntent(body(await requestId(key)));
+    // A request_id Airwallex refused once stays used (400 duplicate_request ever after). The payment first made under it is
+    // handed back when there is one; with none, a payment page (renew) goes on under the next id. A saved-card charge never does.
+    const duplicate = (e: unknown) => (e as { code?: string | null } | null)?.code === 'duplicate_request';
+    const made = async (rid: string): Promise<AwxIntent | null> => {
+      for (let n = 0; n < 2; n++) {
+        const i = (await api.intents({ merchant_order_id: order, page_size: 100 })).items.find((x) => x.request_id === rid);
+        if (i) return i;
+        // the same page opened twice at once: the other one's payment can take a moment to be listed
+        if (!n) await new Promise((ok) => setTimeout(ok, 700));
+      }
+      return null;
+    };
+    const open = async (k: string): Promise<AwxIntent> => {
+      try {
+        for (let n = 0; ; n++) {
+          const rid = await requestId(n ? `${k}:again:${n}` : k);
+          try { return await api.createIntent(body(rid)); } catch (e) {
+            const first = duplicate(e) ? await made(rid) : null;
+            if (first) return first;
+            if (!renew || n >= 5 || !duplicate(e)) throw e;
+          }
+        }
+      } catch (e) {
+        if (renew) { const reference = md.reference ?? md.order_number ?? md.booking_number ?? null; await tell({ key: reference ?? md.order_id ?? md.payment_id ?? md.payment_request_id ?? key, reference, what: description, reason: payRefusal(e) }); }
+        throw e;
+      }
+    };
+    // an old payment is cancelled before a new one is opened, so a page still open on it can never pay it as well; when it
+    // was paid meanwhile, it is the answer
+    const replaced = async (old: AwxIntent, why: string): Promise<AwxIntent | null> => {
+      try { await api.cancel(old.id, { request_id: await requestId(`cancel:renew:${old.id}`), cancellation_reason: why }); } catch {
+        const again = await api.intent(old.id);
+        if (statusOf(again.status) !== 'requires_payment_method' && statusOf(again.status) !== 'canceled') return again;
+      }
+      return null;
+    };
+    let k = key;
+    let i = await open(k);
+    // Airwallex answers a repeated request_id with the first payment: a changed amount is a new payment, never the old one
+    if (cents(i.amount) !== amountCents) {
+      if (!renew) throw new Error('This charge was already made for another amount.');
+      if (statusOf(i.status) !== 'canceled') {
+        if (statusOf(i.status) !== 'requires_payment_method' && statusOf(i.status) !== 'requires_action') return view(i);
+        const paid = await replaced(i, 'Replaced: the amount changed');
+        if (paid) return view(paid);
+      }
+      k = `${key}:a${amountCents}`;
+      i = await open(k);
+    }
     const stale = statusOf(i.status) === 'requires_payment_method' && Date.parse(String(i.created_at ?? '')) <= now() - SECRET_LIFE_MS;
     if (stale && renew) {
-      // the old one is cancelled first, so a page still open on it can never pay it as well as the new one
-      const old = i;
-      try { await api.cancel(old.id, { request_id: await requestId(`cancel:renew:${old.id}`), cancellation_reason: 'Renewed: the payment window expired' }); } catch {
-        const again = await api.intent(old.id);
-        if (statusOf(again.status) !== 'requires_payment_method' && statusOf(again.status) !== 'canceled') return view(again);
-      }
-      i = await api.createIntent(body(await requestId(`${key}~${Math.floor(now() / (40 * 60_000))}`)));
+      const paid = await replaced(i, 'Renewed: the payment window expired');
+      if (paid) return view(paid);
+      i = await open(`${k}~${Math.floor(now() / (40 * 60_000))}`);
     }
     return view(i);
   }
@@ -141,6 +199,7 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
       } catch (e) {
         const again = await api.findCustomer(merchantId).catch(() => null);
         if (again) return { id: again.id };
+        await tell({ key: r.partyId, reference: null, what: 'A customer', reason: payRefusal(e) });
         throw e;
       }
     },
@@ -176,7 +235,9 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
       if (i0.status !== 'requires_payment_method') return i0;
       if (!r.paymentMethodId) return { ...i0, clientSecret: null, lastError: 'No card is saved: send a pay link', lastErrorCode: 'no_saved_card' };
       try {
-        return view(await api.confirm(i0.id, { request_id: await requestId(`confirm:${r.idempotencyKey}`), payment_consent_id: r.paymentMethodId,
+        // an account on an API version before 2024-02-22 reads the saved card from payment_consent_reference only and ignores
+        // payment_consent_id (it then asks for the card number and every saved-card charge is refused): both are sent
+        return view(await api.confirm(i0.id, { request_id: await requestId(`confirm:${r.idempotencyKey}`), payment_consent_id: r.paymentMethodId, payment_consent_reference: { id: r.paymentMethodId },
           payment_method_options: { card: { auto_capture: mode === 'auto', ...(mode === 'preauth' ? { authorization_type: 'pre_auth' } : {}) } } }));
       } catch (e) {
         if (!(e instanceof AirwallexError) || e.status >= 500 || e.status === 401 || e.status === 429) throw e;

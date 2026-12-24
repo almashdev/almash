@@ -14,6 +14,10 @@ const TURNSTILE = 'https://challenges.cloudflare.com';
 // Drop-in (card, Apple Pay, Google Pay) in frames from checkout.airwallex.com; the demo hosts serve a sandbox key. The browser
 // never calls api.airwallex.com with our key (our server does). Only when `airwallex` is on.
 const AIRWALLEX = ['https://static.airwallex.com', 'https://checkout.airwallex.com', 'https://static-demo.airwallex.com', 'https://checkout-demo.airwallex.com'];
+// Airwallex.js also posts its logs to o11y and its device risk check to bluewhale from our page (connect only), and loads the
+// Apple Pay script from Apple; blocked, the check fails and the Drop-in turns Apple Pay off (reference platform REQ-1271).
+const AIRWALLEX_CONNECT = ['https://o11y.airwallex.com', 'https://bluewhale.airwallex.com'];
+const APPLE_PAY_JS = 'https://applepay.cdn-apple.com';
 
 export interface CspOptions {
   /** Turnstile widget on public forms. */
@@ -41,14 +45,14 @@ export interface CspOptions {
  *  the per-response nonce; styles may be inline. */
 export function cspHeader(nonce: string, o: CspOptions = {}): string {
   const t = o.turnstile ? ` ${TURNSTILE}` : '';
-  const stripe = `${o.airwallex ? ` ${AIRWALLEX.join(' ')}` : ''}`;
+  const cards = o.airwallex ? ` ${[...AIRWALLEX, APPLE_PAY_JS].join(' ')}` : '';
   const img = ['\'self\'', 'data:', 'blob:', ...(o.imgOrigins ?? [])].join(' ');
-  const connect = ['\'self\'', ...(o.connectOrigins ?? []), ...(o.airwallex ? AIRWALLEX : [])].join(' ');
+  const connect = ['\'self\'', ...(o.connectOrigins ?? []), ...(o.airwallex ? [...AIRWALLEX, ...AIRWALLEX_CONNECT] : [])].join(' ');
   const media = ['\'self\'', 'blob:', ...(o.mediaOrigins ?? o.connectOrigins ?? [])].join(' ');
   const frames = [...(o.turnstile ? [TURNSTILE] : []), ...(o.airwallex ? AIRWALLEX : [])].join(' ');
   return [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${nonce}'${o.wasm ? " 'wasm-unsafe-eval'" : ''}${t}${stripe}`,
+    `script-src 'self' 'nonce-${nonce}'${o.wasm ? " 'wasm-unsafe-eval'" : ''}${t}${cards}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src ${img} https:`,
     `font-src 'self'`,

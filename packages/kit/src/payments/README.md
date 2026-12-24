@@ -20,3 +20,10 @@ Wire up:
 - Payouts: queue with `app.payout_queue` when the money is earned (a hold window, 3 days by default), and call `runPayouts` from the tick. A payout is sent once, only when the account can be paid, and never for a payment refunded in full or disputed. Onboarding: `connectOnboarding`, and `connectRefresh` on the return page.
 
 Tests: `npm test` (fake provider and a mocked fetch), and `npm run test:sql`, which also runs the flows on the fake provider against the database it builds.
+
+## When a card payment will not open (Airwallex, REQ-112)
+
+- Pass `onRefused: cardRefusedAlert(() => db, { url, email })` to `airwallexAdapter`. With `sql/card-refused.sql.tmpl` in the database, the Admins and Finance get one urgent alert and one To do with the reference and the reason, at most once every 30 minutes a reference; `email` gets `{ title, detail, url, to }` for the brand's own template. A bank's decline is not told. Without the function only the server log has it.
+- Put `reference` (or `order_number`) in the payment's metadata: it is the name staff see. A payment in the kit's `app.payment` with the same reference closes the To do; a business that records payments elsewhere calls `app.card_refused_done(key)`.
+- The adapter recovers a used request id, opens a new payment when the amount changed (the old one is cancelled first), and never uses a customer id on file. A saved-card charge never goes out under a second id.
+- `payWithAirwallex` posts a form that failed to `/api/client-error` (`reportPath` for another route) as `card form: ...`. `cspHeader({ airwallex: true })` allows what the form needs; a site with its own policy adds `https://o11y.airwallex.com https://bluewhale.airwallex.com` to connect-src and `https://applepay.cdn-apple.com` to script-src.

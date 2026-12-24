@@ -27,11 +27,13 @@ export async function captureChecked(p: PaymentsAdapter, intentId: string, key: 
   }
 }
 
-/** The person's processor customer: read from the database, made at the processor once. */
+/** The person's processor customer: read from the database, made at the processor once. On Airwallex the id on file is
+ *  never used: one of an older processor or environment is refused with every payment that carries it, so the person's own
+ *  customer is asked for each time (createCustomer finds it, or makes it). */
 export async function ensureCustomer(p: PaymentsAdapter, db: PaymentsDb, party: Party, known?: string | null): Promise<string> {
-  if (known) return known;
+  if (known && p.name !== 'airwallex') return known;
   const c = await p.createCustomer({ email: party.email, name: party.name, partyId: party.id, idempotencyKey: `customer:${party.id}` });
-  await db.rpc('payment_customer_set', { p_party: party.id, p_customer: c.id });
+  if (c.id !== known) await db.rpc('payment_customer_set', { p_party: party.id, p_customer: c.id });
   return c.id;
 }
 
