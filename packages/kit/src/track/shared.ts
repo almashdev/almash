@@ -34,7 +34,7 @@ export const DEFAULT_DETAIL: readonly string[] = ['step', 'topic', 'via', 'n', '
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
 
 /** Pages one person opens by a link that needs no sign-in: the part after these words is the key to the page. */
-const PRIVATE_LINK = /^((?:\/[a-z]{2}(?:-[a-z]{2})?)?\/(?:pay(?:\/(?:invoice|card|test))?|sign|review|invoice|tip|sale|claim|answer|proposal|order|po|cal|notifications|my-[a-z]+|account-link|account\/link|investor\/(?:in|sign)|owner\/agreements|shop\/agreement|subcontractor\/sign-in|partners\/(?:portal\/)?[^/]+))\/[^/]+/i;
+const PRIVATE_LINK = /^((?:\/[a-z]{2}(?:-[a-z]{2})?)?\/(?:pay(?:\/(?:invoice|card|test))?|sign|review|invoice|tip|sale|claim|answer|proposal|order|po|cal|notifications|reset(?:-password)?|verify|invite|token|unsubscribe|magic(?:-link)?|my-[a-z]+|account-link|account\/link|investor\/(?:in|sign)|owner\/agreements|shop\/agreement|subcontractor\/sign-in|partners\/(?:portal\/)?[^/]+))\/[^/]+/i;
 /** A part no person would type: a record's uuid, or a long random key (with or without a file ending). A slug of words
  *  joined by three or more hyphens is not one. */
 const KEY_SHAPED = /^(?:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}.*|[0-9a-f]{24,}(?:\.[a-z0-9]{2,5})?)$/i;

@@ -19,7 +19,8 @@ HITS=0
 report() { while IFS= read -r line; do echo "$1:$line"; HITS=$((HITS + 1)); done <<< "$2"; }
 
 while IFS= read -r -d '' f; do
-  case "$f" in docs/source/*|*.lock|*package-lock.json|*.png|*.jpg|*.woff2) continue ;; esac
+  # MapLibre as its makers publish it: not our words
+  case "$f" in packages/kit/assets/live-map/maplibre-gl-csp*.js|docs/source/*|*.lock|*package-lock.json|*.png|*.jpg|*.woff2) continue ;; esac
   [ -f "$f" ] || continue
   if out="$(LC_ALL=C grep -n -I -e "$EM" -e "$EN_SPACED" -- "$f")"; then report "$f" "$out"; fi
   case "$f" in
