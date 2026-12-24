@@ -58,7 +58,7 @@
 (almash_white_label) {
 	import almash_common
 	request_body {
-		max_size 20MB
+		max_size 55MB   # a print shop's artwork is up to 50MB
 	}
 	request_header X-Real-IP {client_ip}
 	# in this order: a caller's own X-Almash-Slug never reaches the proxy line

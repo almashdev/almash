@@ -14,8 +14,10 @@ Caddy allows one certificate question and one `https://` block per server. Both 
 
 - `almash-hosts` (infra/hosts/server.mjs, one small container beside Caddy, never public) asks every business
   `http://<slug>-web:3000/internal/tls-allowed?domain=<host>`. A yes is status 200 with the body `ok`.
+- Two businesses claim the same name: the one that already had it keeps it. A business proves its customer's domain by a TXT record with the
+  tenant's own token, not only by where the name points: every customer domain points at the same server, whichever business it is for.
 - A name under a business's own domain is asked of that business alone.
-- Nobody claims it: no certificate, and 404 on a name that already has one. Two claim it: refused, and a `host_conflict` line in
+- Nobody claims it: no certificate, and 404 on a name that already has one. Two claim a new one: refused, and a `host_conflict` line in
   `docker logs almash-hosts`.
 - A business that is down never blocks another. Its own known domains keep their answer for 10 minutes, then get 503.
 - A yes is kept 60 seconds and a no 20 seconds, so a domain that was just switched on works within half a minute.
@@ -30,7 +32,7 @@ What a business adds:
 
 ## Order of the switch
 
-1. Merge. Run the `infra` workflow with `deploy` and `up`. `almash up edge` starts almash-hosts, checks the new Caddyfile with
+1. Merge. On the server, keep a copy: `cp -a /opt/almash/caddy /root/caddy.before`. Run the `infra` workflow with `deploy` and `up`. `almash up edge` starts almash-hosts, checks the new Caddyfile with
    the installed site files in a staging folder, leaves out the `https://` block of an app's own site file, then reloads. A refused set changes
    nothing. Without `up` the live Caddyfile stays as it is, and the run says so.
 2. Zillions deploys as before. Its old site.caddy keeps working: each deploy leaves its `https://` block out. Remove the block from the

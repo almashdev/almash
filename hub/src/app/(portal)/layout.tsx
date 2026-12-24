@@ -21,7 +21,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   const groups = navGroups({ owner: me.is_owner, admin, money, growth });
   // five pages in the row: what this person does all day (money for those who see it, else orders)
   const main = ['/today', '/inbox', '/todos', '/leads', money ? '/money' : '/orders'];
-  const out = <form action={signOutAction}><button className="btn btn--ghost btn--sm" type="submit" title={s.email}>Sign out</button></form>;
+  const out = <form action={signOutAction} data-signout><button className="btn btn--ghost btn--sm" type="submit" title={s.email}>Sign out</button></form>;
   return (
     <>
       <header className="h-top">

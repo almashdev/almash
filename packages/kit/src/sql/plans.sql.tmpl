@@ -11,6 +11,7 @@
 --   (app.payment) shows or the bank names; an answer nobody saw (a crash, a time-out) is asked again with the SAME key.
 --   A tick claims a subscription under a row lock with a 10 minute lease; before it charges, the ledger is read: money already
 --   taken for that period settles it. A pay link open for the period is closed first.
+--   A claim older than the lease holds nobody up: the owner can still stop the plan, and money that comes in after that goes back.
 --   Money that arrives for a period that is already paid, or for a plan that ended, opens one staff To do to refund it.
 --
 -- Placeholders: {{STAFF_TABLE}}, {{STAFF_ACTIVE}}, {{STAFF_ADMIN}} (as admin-email-quiet.sql.tmpl), {{TIMEZONE}}.
@@ -119,7 +120,7 @@ create function app.plan_free(p_family text) returns jsonb language sql stable s
 create function app.plan_config_check(v jsonb) returns void language plpgsql stable set search_path = app, pg_temp as $$
 declare x jsonb; f text; keys text[]; n integer;
 begin
-  if jsonb_typeof(v -> 'on') is distinct from 'boolean' or coalesce(v ->> 'currency', '') !~ '^[a-z]{3}$' then raise exception 'Say if plans are on, and the currency (cad).' using errcode = '22023'; end if;
+  if jsonb_typeof(v -> 'on') is distinct from 'boolean' or coalesce(v ->> 'currency', '') <> 'cad' then raise exception 'Say if plans are on. The currency is cad: the card charge knows no other yet.' using errcode = '22023'; end if;
   if coalesce(v ->> 'grace_days', '') !~ '^[0-9]{1,2}$' or coalesce(v ->> 'warn_days', '') !~ '^[0-9]{1,2}$' then raise exception 'The grace days and the reminder days are whole numbers from 0 to 99.' using errcode = '22023'; end if;
   if jsonb_typeof(v -> 'retry_hours') is distinct from 'array' or jsonb_array_length(v -> 'retry_hours') > 10
      or exists (select 1 from jsonb_array_elements_text(v -> 'retry_hours') h where h !~ '^[1-9][0-9]{0,2}$') then raise exception 'The retry hours are a list of whole hours, like 24, 72, 120.' using errcode = '22023'; end if;
@@ -235,8 +236,13 @@ end $$;
 
 -- ---------------------------------------------------------------- the money
 create function app.plan_end(p_id uuid, p_reason text) returns app.plan_subscription language plpgsql security definer set search_path = app, pg_temp as $$
-declare s app.plan_subscription;
+declare s app.plan_subscription; v_open app.plan_charge;
 begin
+  select * into s from app.plan_subscription where id = p_id;
+  -- a charge whose answer nobody saw: staff look it up with the provider, because no tick asks again
+  for v_open in select * from app.plan_charge where subscription_id = p_id and status = 'open' and (doubt_since is not null or s.claimed_at is not null) loop
+    perform app.plan_log(s, 'in_doubt', 'doubt:' || v_open.id, jsonb_build_object('number', v_open.number));
+  end loop;
   update app.payment_request r set status = 'canceled' from app.plan_charge c where c.subscription_id = p_id and c.status = 'open' and r.reference = c.number and r.status = 'open';
   update app.plan_charge set status = 'void' where subscription_id = p_id and status = 'open';
   update app.plan_subscription set status = 'ended', ended_at = now(), end_reason = p_reason, claimed_at = null, next_try_at = null, updated_at = now() where id = p_id and status <> 'ended' returning * into s;
@@ -295,7 +301,7 @@ begin
   if v_plan is null or (v_plan ->> 'price_cents')::bigint = 0 then raise exception 'Choose a paid plan.' using errcode = 'P0001'; end if;
   perform pg_advisory_xact_lock(hashtextextended('plan:' || v_subject || ':' || (v_plan ->> 'family'), 0));
   select * into s from app.plan_subscription where subject = v_subject and family = v_plan ->> 'family' and status in ('active', 'past_due') for update;
-  if s.claimed_at is not null then raise exception 'A payment for your plan is being taken right now. Try again in a few minutes.' using errcode = 'P0001'; end if;
+  if s.claimed_at > now() - interval '10 minutes' then raise exception 'A payment for your plan is being taken right now. Try again in a few minutes.' using errcode = 'P0001'; end if;
   if s.status = 'past_due' and s.plan = v_plan ->> 'key' then
     select * into c from app.plan_charge where subscription_id = s.id and status = 'open' for update;
     update app.plan_subscription set party_id = v_party, email = coalesce(v_email, email), name = coalesce(nullif(btrim(p ->> 'name'), ''), name), updated_at = now() where id = s.id;
@@ -342,9 +348,14 @@ end $$;
 create function app.plan_renew_claim(p_limit integer default 50) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare s app.plan_subscription; c app.plan_charge; k app.payment_customer; v jsonb := '[]'::jsonb;
 begin
-  for s in select * from app.plan_subscription where status in ('active', 'past_due') and source = 'card' and not cancel_at_period_end and period_end <= now()
+  -- one row at a time until enough are claimed: a row that settles or is refused here moves on and never ends the run for the ones behind it
+  while jsonb_array_length(v) < greatest(1, least(coalesce(p_limit, 50), 500)) loop
+    select * into s from app.plan_subscription u where status in ('active', 'past_due') and source = 'card' and not cancel_at_period_end and period_end <= now()
              and (next_try_at is null or next_try_at <= now()) and (claimed_at is null or claimed_at < now() - interval '10 minutes')
-           order by period_end limit greatest(1, least(coalesce(p_limit, 50), 500)) for update skip locked loop
+             -- not while the person is paying this period on a link
+             and not exists (select 1 from app.plan_charge pc where pc.subscription_id = u.id and pc.status = 'open' and pc.link_until > now())
+           order by period_end limit 1 for update skip locked;
+    exit when not found;
     -- the tick was away for longer than the grace days, so the plan was off: the new period starts today, missed months are never charged
     if s.status = 'active' and not app.plan_is_live(s) and not exists (select 1 from app.plan_charge where subscription_id = s.id and period_no = s.periods + 1) then
       update app.plan_subscription set anchor = now(), anchor_no = periods, period_end = now() where id = s.id returning * into s;
@@ -353,7 +364,6 @@ begin
     values (s.id, s.periods + 1, s.price_cents, s.period_end, s.anchor + (s.periods + 1 - s.anchor_no) * case s.period when 'year' then interval '1 year' else interval '1 month' end)
     on conflict (subscription_id, period_no) do nothing;
     select * into c from app.plan_charge where subscription_id = s.id and period_no = s.periods + 1 for update;
-    continue when c.link_until > now();   -- the person is paying this period on a link
     continue when (app.plan_settle(c.number) ->> 'paid')::boolean;
     update app.payment_request set status = 'canceled' where reference = c.number and status = 'open';
     select * into k from app.payment_customer where party_id = s.party_id and method_id is not null;
@@ -393,13 +403,16 @@ begin
             where c.created_at > now() - interval '90 days' and y.id is distinct from c.payment_id and not exists (select 1 from app.plan_event e where e.dedupe = 'refund:' || y.id) order by c.number loop
     if (app.plan_settle(r.number) ->> 'paid')::boolean then v_settled := v_settled + 1; end if;
   end loop;
-  for s in select * from app.plan_subscription where status = 'past_due' and claimed_at is null and grace_until > now() and grace_until <= now() + make_interval(days => (app.plan_config() ->> 'warn_days')::integer) for update skip locked loop
+  for s in select * from app.plan_subscription where status = 'past_due' and (claimed_at is null or claimed_at < now() - interval '10 minutes') and grace_until > now() and grace_until <= now() + make_interval(days => (app.plan_config() ->> 'warn_days')::integer) for update skip locked loop
     perform app.plan_log(s, 'last_days', 'last:' || s.id || ':' || s.periods);
   end loop;
-  for s in select * from app.plan_subscription where claimed_at is null and ((status = 'active' and period_end <= now() and (cancel_at_period_end or source = 'granted')) or (status = 'past_due' and grace_until <= now())) for update skip locked loop
-    -- somebody is on the pay page for the overdue month: the link closes within 30 minutes
-    continue when exists (select 1 from app.plan_charge where subscription_id = s.id and status = 'open' and link_until > now());
-    s := app.plan_end(s.id, case when s.source = 'granted' then 'grant_over' when s.status = 'past_due' then 'unpaid' else 'cancelled' end);
+  for s in select * from app.plan_subscription u where (claimed_at is null or claimed_at < now() - interval '10 minutes')
+             and ((status = 'active' and period_end <= now() and (cancel_at_period_end or source = 'granted')) or (status = 'past_due' and grace_until <= now())
+               -- the provider never answered about this charge in all the grace days: it is not asked again
+               or (status = 'active' and source = 'card' and not app.plan_is_live(u) and exists (select 1 from app.plan_charge pc where pc.subscription_id = u.id and pc.status = 'open' and pc.doubt_since < now() - interval '1 day'))) for update skip locked loop
+    -- somebody is on the pay page for the overdue month: they get an hour, however often the page is opened
+    continue when s.grace_until > now() - interval '1 hour' and exists (select 1 from app.plan_charge where subscription_id = s.id and status = 'open' and link_until > now());
+    s := app.plan_end(s.id, case when s.source = 'granted' then 'grant_over' when s.status = 'past_due' or not s.cancel_at_period_end then 'unpaid' else 'cancelled' end);
     perform app.plan_log(s, 'ended', 'ended:' || s.id, jsonb_build_object('reason', s.end_reason));
     v_ended := v_ended + 1;
   end loop;
@@ -420,7 +433,7 @@ begin
   select * into s from app.plan_subscription where subject = p_subject and family = p_family and status in ('active', 'past_due') for update;
   if s.id is null and p_now then return jsonb_build_object('ok', true, 'status', 'ended'); end if;
   if s.id is null then raise exception 'There is no paid plan to stop.' using errcode = 'P0001'; end if;
-  if s.claimed_at is not null then raise exception 'A payment for your plan is being taken right now. Try again in a few minutes.' using errcode = 'P0001'; end if;
+  if s.claimed_at > now() - interval '10 minutes' then raise exception 'A payment for your plan is being taken right now. Try again in a few minutes.' using errcode = 'P0001'; end if;
   if s.source = 'granted' and not p_now then raise exception 'This plan was included for you, so there is nothing to stop.' using errcode = 'P0001'; end if;
   if s.status = 'past_due' or p_now then
     s := app.plan_end(s.id, case when p_now then 'closed' else 'cancelled' end);
@@ -452,7 +465,9 @@ begin
   if v_until <= now() then raise exception 'Choose an end date from today on, or leave it empty.' using errcode = '22023'; end if;
   perform pg_advisory_xact_lock(hashtextextended('plan:' || v_subject || ':' || (v_plan ->> 'family'), 0));
   select * into s from app.plan_subscription where subject = v_subject and family = v_plan ->> 'family' and status in ('active', 'past_due') for update;
-  if s.claimed_at is not null then raise exception 'A payment for this plan is being taken right now. Try again in a few minutes.' using errcode = '22023'; end if;
+  if s.claimed_at > now() - interval '10 minutes' then raise exception 'A payment for this plan is being taken right now. Try again in a few minutes.' using errcode = '22023'; end if;
+  -- a pay link still open for this owner closes: paid after all, the money goes back
+  perform app.plan_end(u.id, 'replaced') from app.plan_subscription u where u.subject = v_subject and u.family = v_plan ->> 'family' and u.status = 'pending';
   if s.id is not null then perform app.plan_end(s.id, 'replaced'); end if;
   insert into app.plan_subscription (subject, family, plan, source, status, email, name, price_cents, currency, period, anchor, period_end, granted_by, note)
   values (v_subject, v_plan ->> 'family', v_plan ->> 'key', 'granted', 'active', coalesce(lower(nullif(btrim(p ->> 'email'), '')), s.email), coalesce(nullif(btrim(p ->> 'name'), ''), s.name), 0, app.plan_config() ->> 'currency', v_plan ->> 'period',
@@ -480,7 +495,7 @@ create function app.plan_view(p_subject uuid, p_family text default 'site') retu
                where x ->> 'family' = p_family and ((x ->> 'active')::boolean or x ->> 'key' = (select s.plan from app.plan_subscription s where s.subject = p_subject and s.family = p_family and s.status in ('active', 'past_due')))),
     'current', app.plan_of(p_subject, p_family) ->> 'key',
     'subscription', (select jsonb_build_object('plan', plan, 'status', status, 'source', source, 'price_cents', price_cents, 'period', period, 'period_end', period_end, 'cancel_at_period_end', cancel_at_period_end,
-        'grace_until', grace_until, 'paying', claimed_at is not null, 'live', app.plan_is_live(s)) from app.plan_subscription s where s.subject = p_subject and s.family = p_family and s.status in ('active', 'past_due')),
+        'grace_until', grace_until, 'paying', coalesce(claimed_at > now() - interval '10 minutes', false), 'live', app.plan_is_live(s)) from app.plan_subscription s where s.subject = p_subject and s.family = p_family and s.status in ('active', 'past_due')),
     'card', (select jsonb_build_object('brand', k.card_brand, 'last4', k.card_last4) from app.plan_subscription s join app.payment_customer k on k.party_id = s.party_id
               where s.subject = p_subject and s.family = p_family and s.status in ('active', 'past_due') and k.method_id is not null),
     'receipts', (select coalesce(jsonb_agg(jsonb_build_object('number', q.number, 'amount_cents', q.amount_cents, 'paid_at', q.paid_at, 'period_start', q.period_start, 'period_end', q.period_end) order by q.paid_at desc), '[]'::jsonb)

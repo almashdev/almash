@@ -64,7 +64,7 @@ cmd_check() {
 zone_id() { cf GET "/zones?name=$1" | jq -r '.result[0].id // empty'; }
 
 cmd_apply() {
-  local slug="$1" out="$2" ip domain zone h recs prev_ssl body i ok=""
+  local slug="$1" out="$2" ip domain zone h recs prev_ssl body i a now want ok=""
   [ "${FORCE:-false}" = true ] || cmd_check "$slug" || die "$slug: the server is not ready for these names; nothing was changed"
   ip=$(server_ip); domain=$(reg_field "$slug" 8)
   CF_TOKEN=$(cf_token_for "$domain") || CF_TOKEN=""
@@ -77,13 +77,21 @@ cmd_apply() {
   done
   jq -n --arg slug "$slug" --arg zone "$zone" --arg domain "$domain" --arg ip "$ip" --arg ssl "$prev_ssl" --argjson records "$recs" \
     '{slug: $slug, domain: $domain, zone: $zone, server: $ip, ssl: $ssl, records: $records, at: (now | todate)}' > "$out"
-  # 2. the switch: each name's A/AAAA/CNAME records out, one proxied A record to the server in
+  # 2. the switch: each name gets one A record to the server. An A record is changed in place and a right one is left alone,
+  # so a live name never answers "not found" for a moment
   for h in $(hosts "$slug"); do
-    for i in $(cf GET "/zones/$zone/dns_records?name=$h&per_page=100" | jq -r '.result[] | select(.type == "A" or .type == "AAAA" or .type == "CNAME") | .id'); do
+    now=$(cf GET "/zones/$zone/dns_records?name=$h&per_page=100" | jq -c '[.result[] | select(.type == "A" or .type == "AAAA" or .type == "CNAME")]')
+    want=$(proxied "$slug" "$h")
+    if jq -e --arg ip "$ip" --argjson p "$want" 'length == 1 and .[0].type == "A" and .[0].content == $ip and .[0].proxied == $p' <<<"$now" > /dev/null; then continue; fi
+    body=$(jq -nc --arg n "$h" --arg ip "$ip" --argjson p "$want" '{type: "A", name: $n, content: $ip, proxied: $p, ttl: 1, comment: "Almash server (infra/server/dns.sh)"}')
+    a=$(jq -r '[.[] | select(.type == "A")][0].id // empty' <<<"$now")
+    if [ -n "$a" ]; then
+      cf PATCH "/zones/$zone/dns_records/$a" "$body" > /dev/null || { say "$h could not be changed: restoring"; cmd_rollback "$slug" "$out"; die "$slug: DNS switch failed and was undone"; }
+    fi
+    for i in $(jq -r --arg a "$a" '.[] | select(.id != $a) | .id' <<<"$now"); do
       cf DELETE "/zones/$zone/dns_records/$i" > /dev/null
     done
-    body=$(jq -nc --arg n "$h" --arg ip "$ip" --argjson p "$(proxied "$slug" "$h")" '{type: "A", name: $n, content: $ip, proxied: $p, ttl: 1, comment: "Almash server (infra/server/dns.sh)"}')
-    cf POST "/zones/$zone/dns_records" "$body" > /dev/null || { say "$h could not be created: restoring"; cmd_rollback "$slug" "$out"; die "$slug: DNS switch failed and was undone"; }
+    [ -n "$a" ] || cf POST "/zones/$zone/dns_records" "$body" > /dev/null || { say "$h could not be created: restoring"; cmd_rollback "$slug" "$out"; die "$slug: DNS switch failed and was undone"; }
   done
   [ "$prev_ssl" = strict ] || cf PATCH "/zones/$zone/settings/ssl" '{"value":"strict"}' > /dev/null || say "SSL mode not set to strict (the token needs Zone Settings Edit)"
   # 3. through Cloudflare now (its resolver, so the runner's DNS cache does not matter)

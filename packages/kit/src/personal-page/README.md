@@ -7,7 +7,7 @@ limit. Paid (kit/plans): also on the person's own domain, no such line, no limit
 ## Wire it up
 
 1. Migration: `sql/personal-page.sql.tmpl` after `plans.sql.tmpl` and `signals.sql.tmpl`. Replace the hooks the brand needs, same signatures:
-   `app.page_owner_ok(uuid)` (which owners may have a page: the default lets every owner id in, so a brand with owners must replace it),
+   `app.page_owner_ok(uuid)` (which owners may have a page: the default says none, so a brand with owners must replace it),
    `app.page_items_ok(uuid, text[])` (these items are this person's own live listings, or services the brand sells),
    `app.page_lead_new(app.personal_page, jsonb)` (the brand's lead table). Put the brand's own handles and names in `app.plan_setting`
    `page.reserved` and `page.blocked_words`.
@@ -19,11 +19,12 @@ limit. Paid (kit/plans): also on the person's own domain, no such line, no limit
 4. Bookings and signups made after a visit: `app.page_ref(readPageRef(cookie))` says whose page it was. Give that to the brand's present
    referral or commission function; this module pays nothing by itself.
 5. Editor in the staff or owner portal: `app.page_get(subject)`, `<PersonalPageEditor />`. Its action checks that the session is `subject`,
-   then `do`: `save` is `app.page_save`, `publish` and `unpublish` are `app.page_publish`, `domain` is `app.page_domain_set`. The photo goes through
-   kit storage; save the key the server made.
+   then `do`: `save` is `app.page_save`, `publish` and `unpublish` are `app.page_publish`, `domain` is `app.page_domain_set`. `kind` comes from the portal the
+   person is signed in to, never from the form. The photo goes through kit storage as `pages/<subject>/<name>`; pass `photo_key` only when a new
+   photo was stored (left out, the present one stays; `app.page_photo_ok` refuses any other folder).
 6. Own domains: the tick calls `checkPageDomains(db, resolveTxt)`. The middleware shows the page when `app.page_public({host})` answers.
    `/internal/tls-allowed` answers 200 with the body `ok` for `app.page_host_allowed(host)` as well. The server needs docs/kit/plans.md.
-7. Admin: `app.page_list()` and `app.page_takedown(staff, {subject, reason})`. Suspending a staff member hides the page at once.
+7. Admin: `app.page_list()` and `app.page_takedown(staff, {handle, reason})` (or `subject`). Suspending a staff member hides the page at once.
 
 ## Brands
 

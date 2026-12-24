@@ -78,6 +78,37 @@ select test.pay((select d ->> 'reference' from t_two), test.id('two:payer'), 'tw
 select app.plan_sweep(); select app.plan_sweep();
 select test.eq('money for a paid month: one To do to refund it', (select count(*)::int from app.todo where title like 'Refund $15.00 CAD%' || (select d ->> 'reference' from t_two) || '%'), 1);
 
+-- ---- one that is on the pay page, or has no card, holds nobody up
+select test.due('front'), test.due('nocard'), test.due('behind');
+update app.plan_subscription set period_end = period_end - interval '1 hour' where subject in (test.id('front'), test.id('nocard'));
+insert into app.plan_charge (subscription_id, period_no, amount_cents, link_until) select id, 2, 1500, now() + interval '30 minutes' from app.plan_subscription where subject = test.id('front');
+update app.payment_customer set method_id = null where party_id = test.id('nocard:payer');
+select test.eq('the renewal behind them is claimed', (app.plan_renew_claim(1) -> 0) ->> 'party_id', test.id('behind:payer')::text);
+delete from app.plan_subscription where subject in (test.id('front'), test.id('nocard'));
+-- a charge nobody ever answered about: the owner can still stop, and is not charged again
+select app.plan_renew_result(jsonb_build_object('charge_id', c.id, 'attempt', 1, 'reason', 'error', 'error', '400')) from app.plan_charge c where c.subscription_id = (test.subs('behind')).id and c.status = 'open';
+update app.plan_subscription set claimed_at = now() - interval '11 minutes' where subject = test.id('behind');
+select test.eq('a claim that ran out does not stop a cancel', app.plan_cancel(test.id('behind')) ->> 'ok', 'true');
+select test.eq('and is not claimed again', jsonb_array_length(app.plan_renew_claim()), 0);
+select app.plan_sweep();
+select test.eq('the plan ends and staff are asked to look the payment up', (test.subs('behind')).end_reason || (select count(*) from app.plan_event where subscription_id = (test.subs('behind')).id and kind = 'in_doubt'), 'cancelled1');
+select test.pay((select number from app.plan_charge where subscription_id = (test.subs('behind')).id and period_no = 2), test.id('behind:payer'), 'behind_late', 'succeeded');
+select app.plan_sweep();
+select test.eq('money that came in after all goes back', (select count(*)::int from app.plan_event where subscription_id = (test.subs('behind')).id and kind = 'refund_due'), 1);
+select test.due('doubt');
+select count(*) from (select app.plan_renew_claim()) q;
+update app.plan_charge set doubt_since = now() - interval '9 days' where subscription_id = (test.subs('doubt')).id and status = 'open';
+update app.plan_subscription set period_end = now() - interval '9 days', claimed_at = now() - interval '11 minutes' where subject = test.id('doubt');
+select app.plan_sweep();
+select test.eq('after the grace days a charge without an answer is not asked again', (test.subs('doubt')).end_reason, 'unpaid');
+-- included while a pay link is open: paying the link gives the money back and keeps the included plan
+create temp table t_gift as select test.start('gift') as r;
+select app.plan_grant(test.id('staff:plans-admin'), jsonb_build_object('subject', test.id('gift'), 'plan', 'pro'));
+select test.pay((select r ->> 'reference' from t_gift), test.id('gift:payer'), 'gift_1', 'succeeded');
+select test.eq('the late payment goes back', app.plan_settle((select r ->> 'reference' from t_gift)) ->> 'refund', 'true');
+select test.eq('and the included plan stays', (select string_agg(source, ',') from app.plan_subscription where subject = test.id('gift') and status = 'active'), 'granted');
+delete from app.plan_subscription where subject in (test.id('gift'), test.id('doubt'), test.id('behind'));
+
 -- ---- the 31st stays the 31st
 select test.due('month');
 update app.plan_subscription set anchor = '2026-01-31 15:00+00', anchor_no = 0, periods = 1, period_end = '2026-02-28 15:00+00' where subject = test.id('month');
@@ -164,7 +195,7 @@ select test.eq('and closed', (test.subs('six')).end_reason, 'grant_over');
 select app.plan_grant(test.id('staff:plans-admin'), jsonb_build_object('subject', test.id('six'), 'plan', 'pro'));
 select app.plan_grant_end(test.id('staff:plans-admin'), jsonb_build_object('subject', test.id('six')));
 select test.eq('or taken back', app.plan_of(test.id('six')) ->> 'key', 'free');
-select test.eq('each one is in the audit log', (select count(*)::int from app.audit_log where actor = test.id('staff:plans-admin')::text and action like 'plan.grant%'), 4);
+select test.eq('each one is in the audit log', (select count(*)::int from app.audit_log where actor = test.id('staff:plans-admin')::text and action like 'plan.grant%'), 5);
 
 -- ---- a second paid plan replaces the first; two families side by side (Ajar's store and lister plans)
 select app.plan_settings_set(test.id('staff:plans-admin'), jsonb_set(app.plan_config(), '{plans}', (app.plan_config() -> 'plans') || $j$[

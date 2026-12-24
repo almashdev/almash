@@ -73,7 +73,8 @@ The same shape with other names: `app.sub_site.domain_sub_*`, `app.wl_domain_liv
    Admin the missing "include it" button.
 2. The pay page and the webhook exist: add the `planPaid` call to both.
 3. The domain check looks for the free address `<slug>.cleanguys.ca`. That name is proxied, and Cloudflare refuses a CNAME to it from
-   another account (error 1014). Ask for a CNAME to `sites.cleanguys.ca` (DNS only, infra/server/dns.conf) and check for that.
+   another account (error 1014). Ask for a CNAME to `sites.cleanguys.ca` (DNS only, infra/server/dns.conf) and a TXT record with the
+   company's own token, and check the TXT record: that address is the same server as every other brand's, so an A record proves nothing.
 4. infra/site.caddy: add `*.cleanguys.ca { import almash_white_label }` (docs/kit/plans.md, order of the steps).
 
 ## Ajar: later, without losing anything

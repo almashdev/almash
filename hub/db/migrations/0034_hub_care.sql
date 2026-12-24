@@ -80,6 +80,17 @@ end $$;
 create function app._feed_list(p jsonb) returns jsonb language sql immutable set search_path = pg_catalog, pg_temp as $$
   select case when jsonb_typeof(p) = 'array' then p else '[]'::jsonb end;
 $$;
+-- A date nobody can read is no date: the row still arrives.
+create function app._feed_time(p text) returns timestamptz language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+begin return nullif(p, '')::timestamptz; exception when data_exception then return null; end $$;
+-- A To do or an alert that could not be taken in is itself an alert, for 7 days.
+create function app._feed_left_out(p_business text, p_kind text, r jsonb, p_error text) returns void language sql security definer set search_path = pg_catalog, public, pg_temp as $$
+  insert into hub.alert (business, ext_id, severity, title, detail, url, raised_at)
+  select b.slug, 'hub:feed:' || p_kind || ':' || left(coalesce(r ->> 'id', '?'), 128), 'warn', 'The hub could not read ' || case when p_kind = 'todo' then 'a To do' else 'an alert' end || ' of ' || b.name,
+         app._plain(coalesce(r ->> 'title', 'It has no title') || '. Open it in the business. Reason: ' || p_error, 500), b.public_url || '/', now()
+    from hub.business b where b.slug = p_business
+  on conflict (business, ext_id) do update set cleared_at = null, raised_at = now(), detail = excluded.detail;
+$$;
 create or replace function app.sync_changes(p_business text, p jsonb, p_next_cursor text) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare r jsonb; n_t int := 0; n_a int := 0; n_x int := 0; n_bad int := 0; v_err text;
 begin
@@ -89,15 +100,15 @@ begin
     begin
       insert into hub.todo as t (business, ext_id, kind, title, detail, priority, due_at, role, assignee, status, url, opened_at, closed_at, synced_at)
       values (p_business, r ->> 'id', left(coalesce(r ->> 'kind', 'todo'), 40), app._plain(r ->> 'title', 200), nullif(app._plain(r ->> 'detail', 500), ''),
-              app._feed_priority(r ->> 'priority'), (r ->> 'due_at')::timestamptz, nullif(r ->> 'role', ''),
+              app._feed_priority(r ->> 'priority'), app._feed_time(r ->> 'due_at'), nullif(r ->> 'role', ''),
               app._staff_ref(r ->> 'assignee_staff_id'),
               case when r ->> 'status' in ('open','snoozed','done') then r ->> 'status' else 'open' end,
-              app._biz_url(p_business, r ->> 'url'), coalesce((r ->> 'opened_at')::timestamptz, now()), (r ->> 'closed_at')::timestamptz, now())
+              app._biz_url(p_business, r ->> 'url'), coalesce(app._feed_time(r ->> 'opened_at'), now()), app._feed_time(r ->> 'closed_at'), now())
       on conflict (business, ext_id) do update set kind = excluded.kind, title = excluded.title, detail = excluded.detail, priority = excluded.priority,
          due_at = excluded.due_at, role = excluded.role, assignee = excluded.assignee, status = excluded.status, url = excluded.url,
          opened_at = excluded.opened_at, closed_at = excluded.closed_at, synced_at = now();
       n_t := n_t + 1;
-    exception when data_exception or integrity_constraint_violation then n_bad := n_bad + 1; v_err := 'a To do: ' || sqlerrm;
+    exception when data_exception or integrity_constraint_violation then n_bad := n_bad + 1; v_err := 'a To do: ' || sqlerrm; perform app._feed_left_out(p_business, 'todo', r, sqlerrm);
     end;
   end loop;
   for r in select * from jsonb_array_elements(app._feed_list(p -> 'alerts')) loop
@@ -106,17 +117,17 @@ begin
       insert into hub.alert (business, ext_id, severity, title, detail, role, url, raised_at, cleared_at, synced_at)
       values (p_business, r ->> 'id', app._feed_severity(r ->> 'severity'),
               app._plain(r ->> 'title', 200), nullif(app._plain(r ->> 'detail', 500), ''), nullif(r ->> 'role', ''), app._biz_url(p_business, r ->> 'url'),
-              coalesce((r ->> 'raised_at')::timestamptz, now()), (r ->> 'cleared_at')::timestamptz, now())
+              coalesce(app._feed_time(r ->> 'raised_at'), now()), app._feed_time(r ->> 'cleared_at'), now())
       on conflict (business, ext_id) do update set severity = excluded.severity, title = excluded.title, detail = excluded.detail, role = excluded.role,
          url = excluded.url, raised_at = excluded.raised_at, cleared_at = excluded.cleared_at, synced_at = now();
       n_a := n_a + 1;
-    exception when data_exception or integrity_constraint_violation then n_bad := n_bad + 1; v_err := 'an alert: ' || sqlerrm;
+    exception when data_exception or integrity_constraint_violation then n_bad := n_bad + 1; v_err := 'an alert: ' || sqlerrm; perform app._feed_left_out(p_business, 'alert', r, sqlerrm);
     end;
   end loop;
   for r in select * from jsonb_array_elements(app._feed_list(p -> 'activity')) loop
     begin
       insert into hub.activity (business, ext_id, at, actor_staff, actor_label, verb, object_kind, object_id, summary, url)
-      values (p_business, r ->> 'id', coalesce((r ->> 'at')::timestamptz, now()), app._staff_ref(r ->> 'actor_staff_id'),
+      values (p_business, r ->> 'id', coalesce(app._feed_time(r ->> 'at'), now()), app._staff_ref(r ->> 'actor_staff_id'),
               app._plain(coalesce(r ->> 'actor_label', 'system'), 80), left(coalesce(r ->> 'verb', 'changed'), 40), left(coalesce(r ->> 'object_kind', 'item'), 40),
               left(coalesce(r ->> 'object_id', ''), 128), app._plain(r ->> 'summary', 300), case when r ? 'url' then app._biz_url(p_business, r ->> 'url') end)
       on conflict (business, ext_id) do nothing;
@@ -130,6 +141,7 @@ begin
      where k ~ '^[a-z][a-z0-9_]{1,40}$' and jsonb_typeof(v) = 'number'
     on conflict (business, metric) do update set value = excluded.value, synced_at = now();
   end if;
+  update hub.alert set cleared_at = now() where business = p_business and ext_id like 'hub:feed:%' and cleared_at is null and raised_at < now() - interval '7 days';
   perform app._sync_ok(p_business, 'changes', p_next_cursor);
   if n_bad > 0 then update hub.sync_state set last_error = left(n_bad || ' rows left out, the last one ' || v_err, 300) where business = p_business and stream = 'changes'; end if;
   return jsonb_build_object('todos', n_t, 'alerts', n_a, 'activity', n_x, 'left_out', n_bad);
@@ -141,6 +153,6 @@ select pg_temp.patch_fn('app.portal_activity(uuid,text,uuid,bigint)'::regprocedu
 
 select app._lock_tables();
 select app.attach_audit();
-revoke all on function app.todo_check(uuid,text,text), app.sync_money(text,jsonb,text), app._feed_list(jsonb) from public;
+revoke all on function app.todo_check(uuid,text,text), app.sync_money(text,jsonb,text), app._feed_list(jsonb), app._feed_time(text), app._feed_left_out(text,text,jsonb,text) from public;
 -- by name, as in 0030: app._grant_server() would also open the reply watch's hooks
 grant execute on function app.todo_check(uuid,text,text), app.sync_money(text,jsonb,text) to hub_app;

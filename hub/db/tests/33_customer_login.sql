@@ -79,14 +79,16 @@ end $$;
 do $$
 declare r jsonb;
 begin
-  for i in 1..5 loop r := app.customer_code_request('busy@example.test', pg_temp.h('busy' || i), pg_temp.h('x'), '555555', 'ip-busy' || i); end loop;
+  for i in 1..5 loop r := app.customer_code_request('busy@example.test', pg_temp.h('busy' || i), pg_temp.h('x'), '555555', 'ip-busy'); end loop;
   perform test.eq('five codes in 15 minutes for one address pass', r ->> 'ok', 'true');
-  perform test.eq('the sixth is refused, from any browser or connection', app.customer_code_request('BUSY@example.test', pg_temp.h('busy6'), pg_temp.h('x'), '555555', 'ip-busy6') ->> 'error', 'rate_limited');
+  perform test.eq('the sixth is refused, from any browser', app.customer_code_request('BUSY@example.test', pg_temp.h('busy6'), pg_temp.h('x'), '555555', 'ip-busy') ->> 'error', 'rate_limited');
+  perform test.eq('the person themselves, on another connection, still gets a code', app.customer_code_request('busy@example.test', pg_temp.h('busy7'), pg_temp.h('x'), '555555', 'ip-home') ->> 'ok', 'true');
   for i in 1..20 loop r := app.customer_code_request('many' || i || '@example.test', pg_temp.h('many' || i), pg_temp.h('x'), '555555', 'ip-many'); end loop;
   perform test.eq('twenty codes an hour from one connection pass', r ->> 'ok', 'true');
   perform test.eq('the next is refused', app.customer_code_request('many21@example.test', pg_temp.h('many21'), pg_temp.h('x'), '555555', 'ip-many') ->> 'error', 'rate_limited');
   update hub.setting set value = value || '{"codes_per_hour": 1}' where key = 'customer.login';
   perform test.eq('the hub-wide limit holds', app.customer_code_request('all@example.test', pg_temp.h('all'), pg_temp.h('x'), '555555', 'ip-all') ->> 'error', 'rate_limited');
+  perform test.eq('and the owner is told', (select count(*)::int from hub.alert where ext_id = 'hub:customer-codes' and cleared_at is null), 1);
   update hub.setting set value = value || '{"codes_per_hour": 100000}' where key = 'customer.login';
 end $$;
 

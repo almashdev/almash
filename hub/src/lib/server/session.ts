@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { call } from '../db/repo.ts';
 import { readSid, signSid, cookieOptions } from '../auth/cookie.ts';
 import { sha256hex } from '../crypto/enc.ts';
+import { connection } from '../auth/connection.ts';
 import { env } from './env.ts';
 
 export interface Session { sid: string; staff_id: string; email: string; name: string; is_owner: boolean; aal: 'aal1' | 'aal2'; sfa: string | null; enrolled: boolean; is_demo?: boolean; expires_at: string }
@@ -50,11 +51,11 @@ export async function clearSessionCookie() {
   (await cookies()).set(env.cookieName(), '', { ...cookieOptions, secure: env.secureCookie(), maxAge: 0 });
 }
 
-/** A salted hash of the caller's address (10.4: keys never hold the address itself). Only Cloudflare's CF-Connecting-IP is trusted; X-Forwarded-For can be forged. */
+/** A salted hash of the caller's connection (10.4: keys never hold the address itself). Only Cloudflare's CF-Connecting-IP is trusted; X-Forwarded-For can be forged. */
 export async function ipHash(): Promise<string> {
   const h = await headers();
   const ip = h.get('cf-connecting-ip')?.trim() || 'unknown';
-  return sha256hex(`${env.ipSalt()}:${ip}`).slice(0, 32);
+  return sha256hex(`${env.ipSalt()}:${connection(ip)}`).slice(0, 32);
 }
 export async function userAgent(): Promise<string> {
   return ((await headers()).get('user-agent') ?? '').slice(0, 300);

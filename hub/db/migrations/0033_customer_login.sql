@@ -123,8 +123,9 @@ begin
 end $$;
 
 -- A code for any address. The answer never says whether the address has a login (a first sign-in makes one), or that mail
--- to it bounces. Limits: 20 codes an hour per connection, 5 in 15 minutes and 20 a day per address, and the hub-wide limit
--- of the setting. With 5 tries per code that is at most 100 guesses a day at one address, of a million codes.
+-- to it bounces. Limits: 20 codes an hour per connection; per address 5 in 15 minutes and 20 a day from one connection (so nobody
+-- uses up another person's codes from their own), 60 a day from all of them; and the hub-wide limit of the setting, which tells the
+-- owner. With 5 tries per code that is at most 300 guesses a day at one address, of a million codes.
 create function app.customer_code_request(p_email text, p_browser_hash text, p_code_hash text, p_code text, p_ip_hash text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare v_email citext := lower(trim(p_email)); v_wait int; v_key text := encode(public.digest(lower(trim(p_email)), 'sha256'), 'hex');
@@ -137,9 +138,18 @@ begin
    where c.browser_hash = p_browser_hash and c.email = v_email and c.used_at is null and c.created_at > now() - interval '30 seconds';
   if v_wait > 0 then return jsonb_build_object('ok', false, 'error', 'wait', 'seconds', v_wait); end if;
   if not app.rate_check('customer-ip:' || coalesce(p_ip_hash, '-'), 20, interval '1 hour')
-     or not app.rate_check('customer-email:' || v_key, 5, interval '15 minutes')
-     or not app.rate_check('customer-email-day:' || v_key, 20, interval '1 day')
-     or not app.rate_check('customer-all', (app._customer_cfg() ->> 'codes_per_hour')::int, interval '1 hour') then
+     or not app.rate_check('customer-email:' || v_key || ':' || coalesce(p_ip_hash, '-'), 5, interval '15 minutes')
+     or not app.rate_check('customer-email-day:' || v_key || ':' || coalesce(p_ip_hash, '-'), 20, interval '1 day')
+     or not app.rate_check('customer-email-all:' || v_key, 60, interval '1 day')
+  then
+    return jsonb_build_object('ok', false, 'error', 'rate_limited');
+  end if;
+  if not app.rate_check('customer-all', (app._customer_cfg() ->> 'codes_per_hour')::int, interval '1 hour') then
+    insert into hub.alert (business, ext_id, severity, title, detail, url, raised_at)
+    select b.slug, 'hub:customer-codes', 'urgent', 'Customer sign-in codes stopped: the hourly limit is used up',
+           'More codes were asked for in one hour than the limit allows, so nobody gets a code until the next hour. Many at once can be somebody abusing the form.', '/businesses', now()
+      from hub.business b order by (b.slug = 'almash') desc, b.sort, b.slug limit 1
+    on conflict (business, ext_id) do update set cleared_at = null, raised_at = now();
     return jsonb_build_object('ok', false, 'error', 'rate_limited');
   end if;
   insert into hub.customer_code (browser_hash, email, code_hash, expires_at) values (p_browser_hash, v_email, p_code_hash, now() + interval '10 minutes')

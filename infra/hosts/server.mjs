@@ -42,12 +42,15 @@ export function createResolver({ registry, ask, log = () => {}, now = Date.now }
       return { slug: b.slug, a: a ?? (was?.slug === b.slug && now() - was.at < STALE_MS ? 'stale' : null) };
     }));
     const yes = answers.filter((x) => x.a);
+    // who had it keeps it: a second claim never knocks out a site that works
+    const had = was?.slug && yes.find((x) => x.slug === was.slug);
     if (yes.length > 1) {
-      log({ level: 'error', event: 'host_conflict', host, claimed_by: yes.map((x) => x.slug) });
-      return keep(host, { slug: null, why: 'conflict', at: now(), until: now() + NO_MS });
+      log({ level: 'error', event: 'host_conflict', host, claimed_by: yes.map((x) => x.slug), kept_for: had?.slug });
+      if (!had) return keep(host, { slug: null, why: 'conflict', at: now(), until: now() + NO_MS });
     }
     // `at` is the last time the business itself said yes: a stale answer does not extend itself
-    if (yes[0]) return keep(host, { slug: yes[0].slug, at: yes[0].a === true ? now() : was.at, until: now() + (yes[0].a === true ? YES_MS : 5_000) });
+    const one = had ?? yes[0];
+    if (one) return keep(host, { slug: one.slug, at: one.a === true ? now() : was.at, until: now() + (one.a === true ? YES_MS : 5_000) });
     // nobody said yes and somebody did not answer: not a no. Not kept, so it is right again as soon as the business is.
     if (answers.some((x) => x.a === null)) return { slug: null, why: 'unsure' };
     return keep(host, { slug: null, why: 'unknown', at: now(), until: now() + NO_MS });

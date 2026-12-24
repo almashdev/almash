@@ -41,6 +41,10 @@ await part('inbox', async () => {
   const sent = await log((x) => x.path === '/actions'); check('then the business is told, as this person', sent.length === 1 && sent[0].actor === accounts.owner.id, JSON.stringify(sent));
   await plain.first().getByRole('button', { name: 'Decline', exact: true }).click(); await page.locator('#aq-r').fill('Wrong picture'); await page.locator('dialog[open]').getByRole('button', { name: 'Decline' }).click();
   await page.getByText('1 declined.').waitFor({ timeout: 15_000 }); check('a decline carries its reason', /Wrong picture/.test(JSON.stringify((await log((x) => x.path === '/actions')).at(-1))));
+  // left during the Undo time: closing the tab still sends the decision
+  { const was = (await log((x) => x.path === '/actions')).length; const p2 = await page.context().newPage(); await p2.goto(page.url());
+    await p2.getByTestId('approval').filter({ has: p2.getByRole('button', { name: 'Approve', exact: true }) }).first().getByRole('button', { name: 'Approve', exact: true }).click(); await p2.getByTestId('undo').waitFor();
+    await p2.close({ runBeforeUnload: true }); await page.waitForTimeout(1500); check('closing the tab sends the held approval', (await log((x) => x.path === '/actions')).length === was + 1); await page.reload(); await items.first().waitFor(); }
   const rev = items.filter({ has: page.getByRole('button', { name: 'Reply', exact: true }) });
   if (await rev.count()) { await rev.first().getByRole('button', { name: 'Reply', exact: true }).click(); await page.locator('#aq-r').fill('Thank you for your kind words.'); await page.locator('dialog[open]').getByRole('button', { name: 'Reply' }).click(); await page.getByText('1 approved.').waitFor({ timeout: 15_000 }); check('a review gets its reply', /kind words/.test(JSON.stringify((await log((x) => x.path === '/actions')).at(-1)))); }
   const before = (await log((x) => x.path === '/actions')).length; await page.locator('body').click({ position: { x: 5, y: 400 } });

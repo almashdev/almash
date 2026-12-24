@@ -10,14 +10,20 @@ select test.throws('no HTML', $$select test.page(test.id('staff:page-rep'), '{"b
 select test.throws('a length limit', $$select test.page(test.id('staff:page-rep'), jsonb_build_object('headline', repeat('a', 101)))$$, 'at most 100');
 select test.throws('a photo key is a stored file, not an address', $$select test.page(test.id('staff:page-rep'), '{"photo_key":"https://example.test/a.png"}')$$, 'photo');
 select test.throws('nor a path that climbs', $$select test.page(test.id('staff:page-rep'), '{"photo_key":"a/../b.png"}')$$, 'photo');
+select test.throws('nor a file of somebody else', $$select test.page(test.id('staff:page-rep'), '{"photo_key":"documents/other/passport.jpg"}')$$, 'photo');
 select test.throws('someone who is not staff has no staff page', $$select test.page(gen_random_uuid(), '{}')$$, 'cannot have a page');
 select test.throws('free shows ten', $$select test.page(test.id('staff:page-rep'), jsonb_build_object('items', (select jsonb_agg('i' || n) from generate_series(1, 11) n)))$$, 'Your plan shows 10');
-select test.lives('a page is saved', $$select test.page(test.id('staff:page-rep'), '{"headline":"Homes in the east end","bio":"Line one.\r\n\r\n\r\n\r\nLine two.","items":["a","b","a"],"photo_key":"pages/1/photo.jpg"}')$$);
+select test.lives('a page is saved', $$select test.page(test.id('staff:page-rep'), '{"headline":"Homes in the east end","bio":"Line one.\r\n\r\n\r\n\r\nLine two.","items":["a","b","a"]}'::jsonb || jsonb_build_object('photo_key', 'pages/' || test.id('staff:page-rep') || '/photo.jpg'))$$);
 select test.eq('blank lines close up, items once and in order', (select replace(v #>> '{page,bio}', E'\n', '/') || (v #>> '{page,items}') from app.page_get(test.id('staff:page-rep')) v), 'Line one.//Line two.["a", "b"]');
+select test.lives('saved again without a photo', $$select test.page(test.id('staff:page-rep'), '{"headline":"Homes in the east end","bio":"Line one.\n\nLine two.","items":["a","b"]}')$$);
+select test.ok('keeps the photo it had', app.page_get(test.id('staff:page-rep')) #>> '{page,photo_key}' like 'pages/%/photo.jpg');
 select test.ok('a draft is not public', app.page_public('{"handle":"jordan-lee"}') is null);
 select app.page_publish(test.id('staff:page-rep'), true);
 select test.eq('live, with the badge', (app.page_public('{"handle":"JORDAN-LEE"}') ->> 'name') || (app.page_public('{"handle":"jordan-lee"}') ->> 'badge'), 'Jordan Leetrue');
 select test.throws('a live page keeps its address', $$select test.page(test.id('staff:page-rep'), '{"handle":"jordan"}')$$, 'Unpublish');
+select test.throws('no owner has a page until the brand allows owners', $$select app.page_save(test.id('page-owner'), '{"kind":"owner","handle":"casey","name":"Casey"}')$$, 'cannot have a page');
+create or replace function app.page_owner_ok(p_subject uuid) returns boolean language sql stable security definer set search_path = app, pg_temp as $$ select true $$;
+select test.throws('a staff member cannot call themselves an owner', $$select app.page_save(test.id('staff:page-admin'), '{"kind":"owner","handle":"casey","name":"Casey"}')$$, 'cannot have a page');
 select test.throws('a handle has one owner', $$select app.page_save(test.id('page-owner'), '{"kind":"owner","handle":"jordan-lee","name":"Other"}')$$, 'taken');
 
 -- leads
@@ -52,8 +58,12 @@ select test.eq('one that lapsed is free again', app.page_domain_set(test.id('pag
 -- Admin, and a person who leaves
 select test.throws('a takedown needs a reason', $$select app.page_takedown(test.id('staff:page-admin'), '{"handle":"jordan-lee"}')$$, 'reason');
 select test.throws('and an administrator', $$select app.page_takedown(test.id('staff:page-rep'), '{"handle":"jordan-lee","reason":"test"}')$$, 'administrators');
-select app.page_takedown(test.id('staff:page-admin'), '{"handle":"jordan-lee","reason":"Wrong photo"}');
+select app.page_takedown(test.id('staff:page-admin'), jsonb_build_object('subject', test.id('staff:page-rep'), 'reason', 'Wrong photo'));
 select test.ok('down at once', app.page_public('{"handle":"jordan-lee"}') is null);
+create temp table t_plans as select value from app.plan_setting;
+update app.plan_setting set value = replace(replace(value::text, '"items"', '"products"'), '"no_badge", ', '')::jsonb;
+select test.eq('plans that name no page feature do not break the page', (select concat_ws(' ', coalesce(v ->> 'item_limit', 'none'), v ->> 'badge') from app.page_get(test.id('staff:page-rep')) v), 'none true');
+update app.plan_setting set value = (select value from t_plans);
 select test.throws('its owner cannot publish it again', $$select app.page_publish(test.id('staff:page-rep'), true)$$, 'Wrong photo');
 select app.page_takedown(test.id('staff:page-admin'), '{"handle":"jordan-lee","on":false}');
 select app.page_publish(test.id('staff:page-rep'), true);

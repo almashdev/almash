@@ -1,8 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { act } from '@/app/actions';
-import { reloadIfStale } from '@/lib/client-error/recover.ts';
 import { cents, when } from '@/lib/ui/format';
 import { chunks } from '@/lib/ui/needs';
 
@@ -10,7 +8,7 @@ import { chunks } from '@/lib/ui/needs';
 // badge. Desktop: j/k or the arrows move, a approves, d declines, x selects, o opens it in the business, shift+a
 // approves every selected item (or every item shown when none is selected), / goes to the search. Phone: swipe right to
 // approve, left to decline, tap to open the detail. A decision waits 6 seconds with an Undo before it is sent; leaving
-// the page or deciding the next item sends it at once. A money item is never decided here: it opens in its business (D7).
+// the page, switching app, signing out or deciding the next item sends it at once. A money item is never decided here: it opens in its business (D7).
 export interface Approval {
   business: string; business_name: string; id: string; kind: string; title: string; detail: string | null; amount_cents: number | null; currency: string | null;
   money: boolean; decide: 'hub' | 'portal'; can_decide: boolean; requested_by: string | null; url: string; raised_at: string; due_at: string | null; status: string;
@@ -51,20 +49,22 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
   const bizCounts = useMemo(() => { const m: Record<string, number> = {}; for (const b of Object.keys(names)) if (rows.some((r) => r.business === b && !gone.has(key(r)))) m[b] = 0; for (const r of rows) if (!gone.has(key(r))) m[r.business] = (m[r.business] ?? 0) + 1; return m; }, [rows, gone, names]);
 
   const back = (keys: string[]) => setGone((g) => { const n = new Set(g); for (const k of keys) n.delete(k); return n; });
-  const send = async ({ items, approve, why }: Decision) => {
+  const post = async (part: Approval[], approve: boolean, why: string | null) =>
+    (await (await fetch('/api/approvals', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ items: part.map((x) => ({ business: x.business, id: x.id })), approve, reason: why }) })).json()) as { ok: true; data?: unknown } | { ok: false; message: string };
+  // leaving: the page may be gone before an answer comes, so every part goes out at once
+  const send = async ({ items, approve, why }: Decision, leaving = false) => {
     const left = new Set(items.map(key)); let done = 0; let refused = '';
     try {
       // 50 at a time, so a queue of hundreds is a few short calls, not one that runs out of time
-      for (const part of chunks(items, 50)) {
-        const r = part.length === 1
-          ? await act('approval.decide', { business: part[0]!.business, id: part[0]!.id, approve, reason: why })
-          : await act('approval.bulk', { items: part.map((x) => ({ business: x.business, id: x.id })), approve, reason: why });
+      const parts = chunks(items, 50), all = leaving ? parts.map((part) => post(part, approve, why)) : null;
+      for (const [i, part] of parts.entries()) {
+        const r = await (all ? all[i]! : post(part, approve, why));
         if (!r.ok) { refused = r.message; if (part.length > 1) break; continue; }
         const res = (r.data as { results?: Array<{ business: string; id: string; ok: boolean; message?: string }> } | undefined)?.results ?? part.map((x) => ({ business: x.business, id: x.id, ok: true, message: undefined }));
         for (const x of res) if (x.ok) { left.delete(`${x.business}|${x.id}`); done++; } else refused = x.message ?? 'refused';
       }
-    } catch (e) {
-      if (reloadIfStale(e)) return;
+    } catch {
       refused = 'the connection failed. Try again.';
     }
     back([...left]);
@@ -75,23 +75,31 @@ export function ApprovalQueue({ rows, names }: { rows: Approval[]; names: Record
   // the decision that can still be taken back
   const held = useRef<(Decision & { timer: ReturnType<typeof setTimeout> }) | null>(null);
   const [undo, setUndo] = useState<{ n: number; approve: boolean; title: string } | null>(null);
-  const flush = () => { const h = held.current; if (!h) return; clearTimeout(h.timer); held.current = null; setUndo(null); void send(h); };
+  const flush = async (leaving = false) => { const h = held.current; if (!h) return; clearTimeout(h.timer); held.current = null; setUndo(null); await send(h, leaving); };
   const latest = useRef(flush);
   useEffect(() => { latest.current = flush; });
   const run = (items: Approval[], approve: boolean, why: string | null) => {
     const hubItems = items.filter((r) => r.can_decide);
     if (!hubItems.length) return;
-    flush();
+    void flush();
     setGone((g) => new Set([...g, ...hubItems.map(key)]));
     setSel(new Set()); setMsg(null);
-    held.current = { items: hubItems, approve, why, timer: setTimeout(() => latest.current(), UNDO_MS) };
+    held.current = { items: hubItems, approve, why, timer: setTimeout(() => void latest.current(), UNDO_MS) };
     setUndo({ n: hubItems.length, approve, title: hubItems[0]!.title });
   };
   const takeBack = () => { const h = held.current; if (!h) return; clearTimeout(h.timer); held.current = null; setUndo(null); back(h.items.map(key)); setMsg({ ok: true, text: 'Taken back. Nothing was sent.' }); };
   useEffect(() => {
-    const leaving = (e: BeforeUnloadEvent) => { if (held.current) { e.preventDefault(); latest.current(); } };
-    window.addEventListener('beforeunload', leaving);
-    return () => { window.removeEventListener('beforeunload', leaving); latest.current(); };
+    const leaving = () => void latest.current(true);
+    const hidden = () => { if (document.visibilityState === 'hidden') leaving(); };   // a phone never says that a page closes
+    // the session ends with Sign out, so the decision goes first
+    const out = (e: SubmitEvent) => {
+      const f = e.target as HTMLFormElement;
+      if (!held.current || !f.matches('[data-signout]')) return;
+      e.preventDefault(); e.stopPropagation();
+      void latest.current(true).finally(() => f.requestSubmit());
+    };
+    window.addEventListener('pagehide', leaving); document.addEventListener('visibilitychange', hidden); window.addEventListener('submit', out, true);
+    return () => { window.removeEventListener('pagehide', leaving); document.removeEventListener('visibilitychange', hidden); window.removeEventListener('submit', out, true); leaving(); };
   }, []);
   const decline = (items: Approval[]) => { const d = items.filter((r) => r.can_decide); if (!d.length) return; setAnswering(false); setDeclining(d); setReason(''); dlg.current?.showModal(); };
   const approveOne = (r: Approval) => { if (WORDS[r.kind]) { setAnswering(true); setDeclining([r]); setReason(''); dlg.current?.showModal(); } else run([r], true, null); };

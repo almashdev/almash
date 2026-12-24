@@ -30,7 +30,7 @@ export function PersonalPageEditor({ mine, origin, name, choices, itemsTitle, ac
           {g.taken_down ? null : <form action={action}><input type="hidden" name="do" value={g.status === 'live' ? 'unpublish' : 'publish'} /><button type="submit" className={`akpp-btn${g.status === 'live' ? ' akpp-btn--quiet' : ''}`}>{g.status === 'live' ? 'Unpublish' : 'Publish'}</button></form>}
         </div>) : null}
       <form action={action} className="akpp-form">
-        <input type="hidden" name="do" value="save" /><input type="hidden" name="photo_key" value={g?.photo_key ?? ''} />
+        <input type="hidden" name="do" value="save" />
         <label>Name<input name="name" required minLength={2} maxLength={60} defaultValue={g?.name ?? name} /></label>
         <label>Page address<span className="akpp-addr"><span>{host}/p/</span><input name="handle" required minLength={3} maxLength={30} pattern="[a-z0-9](-?[a-z0-9]){2,29}" autoCapitalize="none" spellCheck={false} readOnly={g?.status === 'live'} defaultValue={g?.handle ?? suggestHandle(name)} /></span></label>
         {g?.status === 'live' ? <p className="akpp-hint">Unpublish the page to change its address.</p> : null}

@@ -9,7 +9,8 @@
 -- blocked_words (names a page may not use, for instance the platform's own).
 --
 -- Placeholders: {{STAFF_TABLE}}, {{STAFF_ACTIVE}} (as admin-email-quiet.sql.tmpl).
--- Hooks a brand replaces with the same signature: app.page_owner_ok(uuid) (is this owner allowed a page), app.page_items_ok(uuid, text[])
+-- Hooks a brand replaces with the same signature: app.page_owner_ok(uuid) (is this owner allowed a page; the default says no),
+-- app.page_photo_ok(uuid, text) (is this stored photo the person's own), app.page_items_ok(uuid, text[])
 -- (are these the owner's own live listings, or services the brand sells), app.page_lead_new(app.personal_page, jsonb) (its own lead table).
 
 create table app.personal_page (
@@ -35,7 +36,10 @@ create table app.personal_page (
 );
 
 -- ---------------------------------------------------------------- hooks
-create function app.page_owner_ok(p_subject uuid) returns boolean language sql stable security definer set search_path = app, pg_temp as $$ select true $$;
+-- No owner has a page until the brand says which ones may: replace it where owners have pages.
+create function app.page_owner_ok(p_subject uuid) returns boolean language sql stable security definer set search_path = app, pg_temp as $$ select false $$;
+-- The stored photo a person may show: one the server put in their own folder, pages/<subject>/.
+create function app.page_photo_ok(p_subject uuid, p_key text) returns boolean language sql stable security definer set search_path = app, pg_temp as $$ select starts_with(p_key, 'pages/' || p_subject || '/') $$;
 create function app.page_items_ok(p_subject uuid, p_items text[]) returns boolean language sql stable security definer set search_path = app, pg_temp as $$ select true $$;
 -- Default: the lead lands in app.lead, given to the staff member at once; an owner's lead is for the brand to pass on.
 create function app.page_lead_new(g app.personal_page, p jsonb) returns uuid language plpgsql security definer set search_path = app, pg_temp as $$
@@ -47,8 +51,14 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- rules
+-- What the plan gives a page. A brand whose plans do not name a page feature gives it to nobody, and has no item limit of its own.
+create function app.page_allows(p_subject uuid, p_feature text) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select case when exists (select 1 from jsonb_array_elements(app.plan_config() -> 'plans') x where x -> 'features' ? p_feature) then app.plan_allows(p_subject, p_feature) else false end $$;
+create function app.page_item_limit(p_subject uuid) returns integer language sql stable security definer set search_path = app, pg_temp as $$
+  select case when exists (select 1 from jsonb_array_elements(app.plan_config() -> 'plans') x where x -> 'limits' ? 'items') then app.plan_limit(p_subject, 'items') end $$;
 create function app.page_subject_ok(p_kind text, p_subject uuid) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
-  select case p_kind when 'staff' then exists (select 1 from {{STAFF_TABLE}} s where s.id = p_subject and {{STAFF_ACTIVE}}) else app.page_owner_ok(p_subject) end $$;
+  select case p_kind when 'staff' then exists (select 1 from {{STAFF_TABLE}} s where s.id = p_subject and {{STAFF_ACTIVE}}) 
+    else app.page_owner_ok(p_subject) and not exists (select 1 from {{STAFF_TABLE}} s where s.id = p_subject) end $$;   -- a staff member's page is a staff page: it goes when they do
 create function app.page_handle_reserved(p_handle text) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
   select p_handle = any (array['about', 'account', 'accounts', 'admin', 'administrator', 'api', 'app', 'apps', 'assets', 'auth', 'billing', 'blog', 'book', 'booking', 'bookings', 'careers', 'cdn', 'checkout', 'contact', 'dashboard',
       'dev', 'edit', 'email', 'faq', 'finance', 'ftp', 'guide', 'guides', 'help', 'home', 'hub', 'info', 'internal', 'invoice', 'legal', 'login', 'logout', 'mail', 'me', 'my', 'new', 'news', 'null', 'official', 'owner', 'owners', 'page', 'pages',
@@ -69,19 +79,20 @@ end $$;
 create function app.page_is_live(g app.personal_page) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
   select coalesce(g.status = 'live' and g.taken_down_at is null and coalesce((app.plan_config() #>> '{page,on}')::boolean, true) and app.page_subject_ok(g.kind, g.subject), false) $$;
 create function app.page_domain_live(g app.personal_page) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
-  select coalesce(g.custom_domain is not null and g.domain_verified_at is not null and app.page_is_live(g) and app.plan_allows(g.subject, 'own_domain'), false) $$;
+  select coalesce(g.custom_domain is not null and g.domain_verified_at is not null and app.page_is_live(g) and app.page_allows(g.subject, 'own_domain'), false) $$;
 
 -- ---------------------------------------------------------------- the editor
 create function app.page_get(p_subject uuid) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
-  select jsonb_build_object('on', coalesce((app.plan_config() #>> '{page,on}')::boolean, true), 'item_limit', app.plan_limit(p_subject, 'items'), 'own_domain', app.plan_allows(p_subject, 'own_domain'),
-    'badge', not app.plan_allows(p_subject, 'no_badge'),
+  select jsonb_build_object('on', coalesce((app.plan_config() #>> '{page,on}')::boolean, true), 'item_limit', app.page_item_limit(p_subject), 'own_domain', app.page_allows(p_subject, 'own_domain'),
+    'badge', not app.page_allows(p_subject, 'no_badge'),
     'page', (select jsonb_build_object('handle', g.handle, 'name', g.name, 'headline', g.headline, 'bio', g.bio, 'photo_key', g.photo_key, 'items', to_jsonb(g.items), 'status', g.status, 'live', app.page_is_live(g),
         'taken_down', g.taken_down_at is not null, 'taken_down_reason', g.taken_down_reason, 'domain', case when g.custom_domain is not null then jsonb_build_object('name', g.custom_domain, 'token', g.domain_token,
           'verified', g.domain_verified_at is not null, 'checked_at', g.domain_checked_at, 'live', app.page_domain_live(g)) end) from app.personal_page g where g.subject = p_subject)) $$;
 
--- p: kind (first save only), handle, name, headline, bio, photo_key, items. The caller has checked that the session is this subject.
+-- p: kind (first save only, from the portal the person is signed in to, never from the form), handle, name, headline, bio, items, and
+-- photo_key only when a new photo was stored (null takes the photo away). The caller has checked that the session is this subject.
 create function app.page_save(p_subject uuid, p jsonb) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
-declare g app.personal_page; v_handle text := lower(btrim(coalesce(p ->> 'handle', ''))); v_name text; v_items text[]; v_limit integer := app.plan_limit(p_subject, 'items');
+declare g app.personal_page; v_handle text := lower(btrim(coalesce(p ->> 'handle', ''))); v_name text; v_items text[]; v_limit integer := app.page_item_limit(p_subject);
 begin
   if not coalesce((app.plan_config() #>> '{page,on}')::boolean, true) then raise exception 'Personal pages are switched off right now.' using errcode = 'P0001'; end if;
   select * into g from app.personal_page where subject = p_subject for update;
@@ -97,8 +108,9 @@ begin
   select coalesce(array_agg(i order by n), '{}') into v_items from (select i, min(n) as n from jsonb_array_elements_text(coalesce(p -> 'items', '[]'::jsonb)) with ordinality as t(i, n) where btrim(i) <> '' group by i) q;
   if cardinality(v_items) > coalesce(v_limit, 200) then raise exception 'Your plan shows % on your page. Choose fewer, or upgrade.', coalesce(v_limit, 200) using errcode = 'P0001'; end if;
   if exists (select 1 from unnest(v_items) i where length(i) > 120) or not app.page_items_ok(p_subject, v_items) then raise exception 'Choose from your own list.' using errcode = 'P0001'; end if;
+  if not app.page_photo_ok(p_subject, p ->> 'photo_key') then raise exception 'Upload the photo again as a JPG, PNG or WebP.' using errcode = 'P0001'; end if;
   insert into app.personal_page as t (subject, kind, handle, name, headline, bio, photo_key, items)
-  values (p_subject, p ->> 'kind', v_handle, v_name, app.page_text(p ->> 'headline', 'Headline', 100), app.page_text(p ->> 'bio', 'About', 800), nullif(p ->> 'photo_key', ''), v_items)
+  values (p_subject, p ->> 'kind', v_handle, v_name, app.page_text(p ->> 'headline', 'Headline', 100), app.page_text(p ->> 'bio', 'About', 800), case when p ? 'photo_key' then p ->> 'photo_key' else g.photo_key end, v_items)
   on conflict (subject) do update set handle = excluded.handle, name = excluded.name, headline = excluded.headline, bio = excluded.bio, photo_key = excluded.photo_key, items = excluded.items, updated_at = now();
   perform app.live_bump(array['pages']);
   return app.page_get(p_subject);
@@ -119,13 +131,13 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- Admin
--- p: handle, on (true takes it down, false lifts it), reason
+-- p: handle or subject, on (true takes it down, false lifts it), reason
 create function app.page_takedown(p_staff uuid, p jsonb) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare v_on boolean := coalesce((p ->> 'on')::boolean, true); g app.personal_page;
 begin
   perform app.plan_need_admin(p_staff);
   if v_on and length(btrim(coalesce(p ->> 'reason', ''))) < 3 then raise exception 'Write the reason: the person sees it.' using errcode = '22023'; end if;
-  update app.personal_page set taken_down_at = case when v_on then now() end, taken_down_reason = case when v_on then left(btrim(p ->> 'reason'), 300) end, status = 'draft', updated_at = now() where handle = p ->> 'handle' returning * into g;
+  update app.personal_page set taken_down_at = case when v_on then now() end, taken_down_reason = case when v_on then left(btrim(p ->> 'reason'), 300) end, status = 'draft', updated_at = now() where handle = p ->> 'handle' or subject = (p ->> 'subject')::uuid returning * into g;
   if g.id is null then raise exception 'That page was not found.' using errcode = '22023'; end if;
   insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, case when v_on then 'page.takedown' else 'page.lift' end, g.subject::text, jsonb_build_object('handle', g.handle, 'reason', g.taken_down_reason));
   perform app.live_bump(array['pages']);
@@ -139,8 +151,8 @@ create function app.page_list() returns jsonb language sql stable security defin
 -- ---------------------------------------------------------------- the public page
 -- The live page of a handle, or of a host that is somebody's own domain. Null: answer 404.
 create function app.page_public(p jsonb) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
-  select jsonb_build_object('handle', g.handle, 'kind', g.kind, 'name', g.name, 'headline', g.headline, 'bio', g.bio, 'photo_key', g.photo_key, 'items', to_jsonb(g.items[1:coalesce(app.plan_limit(g.subject, 'items'), 200)]),
-      'badge', not app.plan_allows(g.subject, 'no_badge'), 'domain', case when app.page_domain_live(g) then g.custom_domain end, 'updated_at', g.updated_at)
+  select jsonb_build_object('handle', g.handle, 'kind', g.kind, 'name', g.name, 'headline', g.headline, 'bio', g.bio, 'photo_key', g.photo_key, 'items', to_jsonb(g.items[1:coalesce(app.page_item_limit(g.subject), 200)]),
+      'badge', not app.page_allows(g.subject, 'no_badge'), 'domain', case when app.page_domain_live(g) then g.custom_domain end, 'updated_at', g.updated_at)
     from app.personal_page g
    where app.page_is_live(g) and (g.handle = lower(p ->> 'handle') or (g.custom_domain = lower(p ->> 'host') and app.page_domain_live(g))) limit 1 $$;
 -- Caddy's question before it gets a certificate or passes a visitor on (the brand's /internal/tls-allowed).
@@ -173,7 +185,7 @@ declare g app.personal_page; v text := nullif(regexp_replace(regexp_replace(lowe
 begin
   select * into g from app.personal_page where subject = p_subject for update;
   if g.id is null then raise exception 'Save your page first.' using errcode = 'P0001'; end if;
-  if v is not null and not app.plan_allows(p_subject, 'own_domain') then raise exception 'Your own web address comes with the paid plan.' using errcode = 'P0001'; end if;
+  if v is not null and not app.page_allows(p_subject, 'own_domain') then raise exception 'Your own web address comes with the paid plan.' using errcode = 'P0001'; end if;
   if v is not null and v !~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$' then raise exception 'Write your domain like www.example.com.' using errcode = 'P0001'; end if;
   if v is not null then perform app.page_text(v, 'Domain', 253); end if;
   if v is distinct from g.custom_domain then
@@ -206,7 +218,7 @@ do $$
 declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'app' and p.proname = any (array['page_owner_ok', 'page_items_ok', 'page_lead_new', 'page_subject_ok', 'page_handle_reserved', 'page_text', 'page_is_live', 'page_domain_live', 'page_get', 'page_save', 'page_publish',
+            where n.nspname = 'app' and p.proname = any (array['page_owner_ok', 'page_photo_ok', 'page_allows', 'page_item_limit', 'page_items_ok', 'page_lead_new', 'page_subject_ok', 'page_handle_reserved', 'page_text', 'page_is_live', 'page_domain_live', 'page_get', 'page_save', 'page_publish',
               'page_takedown', 'page_list', 'page_public', 'page_host_allowed', 'page_ref', 'page_lead', 'page_domain_set', 'page_domains_due', 'page_domain_result']) loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);

@@ -19,8 +19,11 @@ select test.eq('an admin still sees all three', jsonb_array_length(app.portal_se
 select test.eq('a feed with bad rows brings the good ones', app.sync_changes('kilo', jsonb_build_object(
   'todos', jsonb_build_array(jsonb_build_object('id', null, 'title', 'no id', 'url', '/'), jsonb_build_object('id', 'kt1', 'title', 'For an admin', 'role', 'admin', 'url', '/t'),
                              jsonb_build_object('id', 'kt2', 'title', 'Bad date', 'due_at', 'soon', 'url', '/t'), jsonb_build_object('id', 'kt3', 'title', 'For support', 'role', 'support', 'url', '/t')),
-  'alerts', 'none', 'counts', jsonb_build_object('open_leads', 4)), 'c1'), '{"todos": 2, "alerts": 0, "activity": 0, "left_out": 2}'::jsonb);
-select test.ok('the stream counts as working and says what was left out', (select fail_count = 0 and cursor = 'c1' and last_error like '2 rows left out%' from hub.sync_state where business = 'kilo' and stream = 'changes'));
+  'alerts', 'none', 'counts', jsonb_build_object('open_leads', 4)), 'c1'), '{"todos": 3, "alerts": 0, "activity": 0, "left_out": 1}'::jsonb);
+select test.ok('the stream counts as working and says what was left out', (select fail_count = 0 and cursor = 'c1' and last_error like '1 rows left out%' from hub.sync_state where business = 'kilo' and stream = 'changes'));
+select test.ok('a date nobody can read is left empty', (select due_at is null from hub.todo where business = 'kilo' and ext_id = 'kt2'));
+select app.sync_changes('kilo', '{}', 'c1');
+select test.eq('what was left out stays an alert after the next good feed', (select string_agg(ext_id, ',') from hub.alert where business = 'kilo' and ext_id like 'hub:feed:%' and cleared_at is null), 'hub:feed:todo:?');
 
 select test.throws('a member may not change a To do their role does not see', format('select app.todo_check(%L, ''kilo'', ''kt1'')', test.id('staff:kc_sam')), 'do not have access');
 select test.throws('nor record a change to it', format('select app.todo_after_action(%L, ''kilo'', ''kt1'', ''todo.close'', ''{}'', '''', ''r'')', test.id('staff:kc_sam')), 'do not have access');
