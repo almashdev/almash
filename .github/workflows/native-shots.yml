@@ -1,8 +1,9 @@
 name: native-shots
 
-# iPad (or iPhone) screenshots of a brand's native app, from the real app in the iOS simulator (REQ-100). One file for
-# every brand: the brand's own repository calls it with its screen list and keeps no copy:
+# A brand's real app on the iPhone Duo, iPhone and iPad Simulator, with a picture of every screen in every shape (REQ-100,
+# REQ-120). One file for every brand: the brand's own repository calls it with its screen list and keeps no copy:
 #
+#   permissions: { contents: write }     # the pictures go to the brand's app-shots branch; without it they stay an artifact
 #   jobs:
 #     shots:
 #       uses: almashdev/almash/.github/workflows/native-shots.yml@main
@@ -11,31 +12,34 @@ name: native-shots
 #         scheme: cleanguys
 #         screens: '[{"name":"home","path":""},{"name":"services","path":"services"}]'
 #
-# `path` is opened as <scheme>://<path>, so each screen needs a deep link the app already handles. No secrets: the
-# build is for the simulator (no signing), and the Firebase file is a placeholder written on the runner only.
-# The pictures are the `shots` artifact (PNG, one per screen and orientation). Runs on the runner label `xcode-27`.
+# `path` is opened as <scheme>://<path>, so each screen needs a deep link the app already handles. What each device goes
+# through is in scripts/native-shots.mjs: folded, opened with a screen up, open wide and tall, half open, dark, large text.
+# No secrets: the build is for the Simulator (no signing) and the Firebase file is a placeholder written on the runner only.
+# Pictures: the `shots-<device>` artifacts, and <brand repo>/app-shots/<run id>/<device>/. Never point it at private data.
+# Macs with the label `xcode-27` are short and a job that waits 15 minutes is dropped: run it again.
 on:
   workflow_call:
     inputs:
       app_dir: { description: The Expo app folder, type: string, required: true }
       scheme: { description: The app's URL scheme, type: string, required: true }
       screens: { description: 'JSON list of {name, path}', type: string, required: true }
-      device: { description: Simulator device name, type: string, default: 'iPad Pro 13-inch (M5)' }
+      devices: { description: 'JSON list of duo, iphone, ipad', type: string, default: '["duo","iphone","ipad"]' }
       runner: { description: Runner label, type: string, default: xcode-27 }
-      settle: { description: Seconds to wait after opening a screen, type: number, default: 6 }
-
-permissions:
-  contents: read
+      settle: { description: Seconds to wait after opening a screen, type: number, default: 5 }
+      tools_ref: { description: The almash branch or commit the script comes from, type: string, default: main }
 
 jobs:
-  shots:
+  build:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
+    permissions: { contents: read }
     defaults: { run: { working-directory: '${{ inputs.app_dir }}' } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Newest Xcode on the Mac
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
       - run: npm ci --no-audit --no-fund
       - name: Placeholder Firebase file (simulator only, never a real key)
         run: |
@@ -55,38 +59,67 @@ jobs:
       - name: Build for the simulator
         run: |
           set -o pipefail
+          xcodebuild -version
           npx expo prebuild --platform ios
           cd ios
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES=YES CLANG_ENABLE_EXPLICIT_MODULES=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO > build.log 2>&1 || { grep -E "error:|\*\* BUILD" build.log | sort -u | head -40; exit 1; }
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES=YES CLANG_ENABLE_EXPLICIT_MODULES=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO > build.log 2>&1 || { grep -E "error:|\*\* BUILD" build.log | sort -u | head -40; exit 1; }
           APP=$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -1)
           test -d "$APP" || { echo "no .app built"; exit 1; }
-          echo "APP=$APP" >> "$GITHUB_ENV"
-      - name: Boot the simulator and install
-        run: |
-          UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const n=process.argv[1];for(const k in d.devices)for(const x of d.devices[k])if(x.name===n){console.log(x.udid);process.exit()}console.error("no device "+n);process.exit(1)' "${{ inputs.device }}")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" "$APP"
-      - name: Take the pictures
-        env: { SCREENS: '${{ inputs.screens }}', SCHEME: '${{ inputs.scheme }}', SETTLE: '${{ inputs.settle }}' }
-        run: |
-          mkdir -p shots
-          BID=$(node -p 'require("./app.json").expo.ios.bundleIdentifier')
-          xcrun simctl launch "$UDID" "$BID"; sleep 15
-          echo "$SCREENS" | node -e 'for(const s of JSON.parse(require("fs").readFileSync(0)))console.log(s.name+" "+s.path)' | while read -r NAME P; do
-            xcrun simctl openurl "$UDID" "$SCHEME://$P"; sleep "$SETTLE"
-            xcrun simctl io "$UDID" screenshot "shots/$NAME-portrait.png"
-          done
-          # Landscape: rotate the Simulator window (Cmd+Right) and take each screen again. Best effort: simctl has no rotate
-          # command, so on a runner without a desktop session the rotation does not happen; the sizes in the log tell which.
-          osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to key code 124 using command down' || echo "rotation not possible here"
-          sleep 3
-          echo "$SCREENS" | node -e 'for(const s of JSON.parse(require("fs").readFileSync(0)))console.log(s.name+" "+s.path)' | while read -r NAME P; do
-            xcrun simctl openurl "$UDID" "$SCHEME://$P"; sleep "$SETTLE"
-            xcrun simctl io "$UDID" screenshot "shots/$NAME-landscape.png"
-          done
-          for f in shots/*.png; do echo "$f $(sips -g pixelWidth -g pixelHeight "$f" | tail -2 | awk '{print $2}' | tr '\n' 'x')"; done
+          mkdir -p "$RUNNER_TEMP/sim-app"
+          tar -czf "$RUNNER_TEMP/sim-app/app.tgz" -C "$(dirname "$APP")" "$(basename "$APP")"
+          node -p 'require("../app.json").expo.ios.bundleIdentifier' > "$RUNNER_TEMP/sim-app/bundle.txt"
       - uses: actions/upload-artifact@v4
-        with: { name: shots, path: '${{ inputs.app_dir }}/shots/*.png', if-no-files-found: error }
+        with: { name: simulator-app, path: '${{ runner.temp }}/sim-app', retention-days: 1, if-no-files-found: error }
+
+  # On another Mac than the build: these have 7 GB, and a build beside a Simulator's first start stands still.
+  look:
+    needs: build
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 75
+    permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      matrix: { device: '${{ fromJSON(inputs.devices) }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: almashdev/almash, ref: '${{ inputs.tools_ref }}', path: tools, sparse-checkout: scripts, persist-credentials: false }
+      # Someone else's tool (MIT), read before use and pinned. It runs here, in a job without secrets, and nowhere else.
+      - uses: actions/checkout@v4
+        if: matrix.device == 'duo'
+        with: { repository: skarol/duoctl, ref: c6ff3e961a9858fb061907448e702d7d1617dc4a, path: duoctl, persist-credentials: false }
+      - name: Newest Xcode on the Mac
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
+      - uses: actions/download-artifact@v4
+        with: { name: simulator-app, path: app }
+      - name: Every screen in every shape
+        env: { SCREENS: '${{ inputs.screens }}', SCHEME: '${{ inputs.scheme }}', SETTLE: '${{ inputs.settle }}', DUOCTL: '${{ github.workspace }}/duoctl/bin/duoctl' }
+        run: |
+          tar -xzf app/app.tgz -C app
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
+          node tools/scripts/native-shots.mjs --kind "${{ matrix.device }}" --app "$(ls -d app/*.app | head -1)" --bundle "$(cat app/bundle.txt)" --scheme "$SCHEME" --settle "$SETTLE" --out shots
+      - name: Crash reports
+        if: failure()
+        run: for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -3); do echo "== $f"; head -c 3000 "$f"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shots-${{ matrix.device }}', path: shots, if-no-files-found: warn }
+
+  # No `permissions` here on purpose: it takes the caller's, so a caller that gives only read still runs and keeps the artifacts.
+  publish:
+    needs: look
+    if: always() && needs.look.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'shots-*', path: all }
+      - name: Small pictures to the app-shots branch
+        env: { REPO: 'https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}' }
+        run: |
+          git clone -q --depth 1 --branch app-shots "$REPO" out 2>/dev/null || { git init -q -b app-shots out; git -C out remote add origin "$REPO"; }
+          for d in all/shots-*; do t="out/${{ github.run_id }}/${d#all/shots-}"; mkdir -p "$t"; cp "$d"/*.jpg "$d"/result.json "$t"/ 2>/dev/null || true; done
+          cd out; git add -A
+          git -c user.name=app-shots -c user.email=app-shots@example.test commit -qm "Simulator pictures, run ${{ github.run_id }} [skip ci]"
+          git push -q origin app-shots || echo "::warning::The pictures are only in the artifacts: the calling workflow gives no contents: write"
