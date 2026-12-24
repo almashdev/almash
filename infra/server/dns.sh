@@ -5,7 +5,7 @@
 #   dns.sh check <slug>            the server answers for each host of dns.conf, asked directly (curl --resolve):
 #                                  /api/health ok on the site with schema = database schema, www redirects, Auth on api
 #   dns.sh apply <slug> <out.json> check, then the records saved to out.json (A, AAAA, CNAME of each host and the
-#                                  zone's SSL mode), replaced by one proxied A record to the server, SSL "Full (strict)",
+#                                  zone's SSL mode), replaced by one A record to the server (proxied, unless dns.conf says :dns-only), SSL "Full (strict)",
 #                                  then /api/health through Cloudflare; a failure there restores out.json by itself
 #   dns.sh rollback <slug> <file>  the records of <file> back (and the SSL mode), this server's records removed
 #
@@ -23,10 +23,14 @@ cf() { # cf <method> <path> [json]
 }
 summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat >> "$GITHUB_STEP_SUMMARY" || cat >&2; }
 
+conf_names() { grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/dns.conf" | awk -v s="$1" '$1 == s {for (i = 2; i <= NF; i++) print $i}'; }
+# proxied <slug> <full name>: false for a name dns.conf marks :dns-only
+proxied() { if conf_names "$1" | grep -qxF "${2%".$(reg_field "$1" 8)"}:dns-only"; then echo false; else echo true; fi; }
 hosts() { # hosts <slug>: the full names of dns.conf
   local slug="$1" domain h
   domain=$(reg_field "$slug" 8); [ -n "$domain" ] || die "unknown slug $slug"
-  for h in $(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/dns.conf" | awk -v s="$slug" '$1 == s {for (i = 2; i <= NF; i++) print $i}'); do
+  for h in $(conf_names "$slug"); do
+    h=${h%:dns-only}
     if [ "$h" = @ ]; then echo "$domain"; else echo "$h.$domain"; fi
   done
 }
@@ -41,6 +45,8 @@ cmd_check() {
   local slug="$1" ip h code body problems=()
   ip=$(server_ip)
   for h in $(hosts "$slug"); do
+    # the target of customers' domains is no site of its own
+    [ "$(proxied "$slug" "$h")" = true ] || continue
     case "$h" in
       \*.*) continue ;;
       www.*) code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 --resolve "$h:443:$ip" "https://$h/")
@@ -76,7 +82,7 @@ cmd_apply() {
     for i in $(cf GET "/zones/$zone/dns_records?name=$h&per_page=100" | jq -r '.result[] | select(.type == "A" or .type == "AAAA" or .type == "CNAME") | .id'); do
       cf DELETE "/zones/$zone/dns_records/$i" > /dev/null
     done
-    body=$(jq -nc --arg n "$h" --arg ip "$ip" '{type: "A", name: $n, content: $ip, proxied: true, ttl: 1, comment: "Almash server (infra/server/dns.sh)"}')
+    body=$(jq -nc --arg n "$h" --arg ip "$ip" --argjson p "$(proxied "$slug" "$h")" '{type: "A", name: $n, content: $ip, proxied: $p, ttl: 1, comment: "Almash server (infra/server/dns.sh)"}')
     cf POST "/zones/$zone/dns_records" "$body" > /dev/null || { say "$h could not be created: restoring"; cmd_rollback "$slug" "$out"; die "$slug: DNS switch failed and was undone"; }
   done
   [ "$prev_ssl" = strict ] || cf PATCH "/zones/$zone/settings/ssl" '{"value":"strict"}' > /dev/null || say "SSL mode not set to strict (the token needs Zone Settings Edit)"
@@ -91,7 +97,7 @@ cmd_apply() {
     say "https://$h/api/health did not pass through Cloudflare within 2 minutes (${body:0:200}): rolling back"
     cmd_rollback "$slug" "$out"; die "$slug: switched and rolled back (see the step above)"
   fi
-  { echo "### DNS: $slug is live on the server"; echo; hosts "$slug" | sed "s/^/- /; s/\$/ -> $ip (proxied)/"
+  { echo "### DNS: $slug is live on the server"; echo; for h in $(hosts "$slug"); do echo "- $h -> $ip ($([ "$(proxied "$slug" "$h")" = true ] && echo proxied || echo DNS only))"; done
     echo "- SSL mode: strict (was $prev_ssl). Previous records kept in the run's artifact \`dns-$slug\` for a rollback"; echo; } | summary
 }
 

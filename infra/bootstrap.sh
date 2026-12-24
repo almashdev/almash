@@ -243,7 +243,9 @@ merge_env() { # committed defaults into the server's .env, keeping keys the help
 }
 merge_env "$SRC/compose/pg/.env" "$A/compose/pg/.env"
 [ -f "$A/compose/edge/.env" ] || put - "$A/compose/edge/.env" 644 <<< "ACME_EMAIL='info@almash.ca'" || true
-put "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile" 644 || true
+# a Caddyfile in use is changed only by `almash up edge`, together with the site files that must fit it (REQ-114)
+if [ ! -f "$A/caddy/Caddyfile" ]; then put "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile" 644 || true
+elif ! cmp -s "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile"; then say "NOTE: the new Caddyfile is live after: almash up edge"; fi
 # systemd units (spec 5.1, 11)
 units_changed=""
 for u in "$SRC"/systemd/*; do put "$u" "/etc/systemd/system/$(basename "$u")" 644 && units_changed=1; done

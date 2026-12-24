@@ -1,0 +1,33 @@
+/* REQ-114: plans side by side, and the free page's "Powered by" line. Its own variables (--pl-*), which fall back to the kit tokens;
+   a brand sets --pl-* to restyle it. */
+.akpl { display: grid; gap: 1rem; color: var(--pl-text, var(--text, #111)); }
+.akpl ul { list-style: none; margin: 0; padding: 0; }
+.akpl p { margin: 0; }
+.akpl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; max-width: 60rem; }
+.akpl-card { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; padding: 1.25rem; border: 1px solid var(--pl-line, #d4d4d4); border-radius: 0.875rem; background: var(--pl-surface, #fff); }
+.akpl-card--paid { border: 2px solid var(--pl-accent, var(--accent, #1f2937)); padding: calc(1.25rem - 1px); }
+.akpl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.akpl-head h3 { margin: 0; font-size: 1.25rem; line-height: 1.2; }
+.akpl-now { padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--pl-chip, #ececec); color: var(--pl-chip-text, #262626); font-size: 0.8125rem; font-weight: 600; }
+.akpl-price strong { font-size: 2rem; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.akpl-price span, .akpl-blurb, .akpl-small { color: var(--pl-muted, #525252); }
+.akpl-small { font-size: 0.875rem; }
+.akpl-lines { display: grid; gap: 0.5rem; }
+.akpl-lines li { display: grid; grid-template-columns: 1.25rem 1fr; gap: 0.35rem; line-height: 1.4; overflow-wrap: anywhere; }
+.akpl-lines li > span:first-child { color: var(--pl-good, #166534); font-weight: 700; }
+.akpl-lines .akpl-no, .akpl-lines .akpl-no > span:first-child { color: var(--pl-muted, #525252); font-weight: 400; }
+.akpl-card > form, .akpl-stop { margin-top: auto; padding-top: 0.5rem; }
+.akpl-btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 0.6rem 1rem; border: 1px solid transparent; border-radius: 0.625rem; background: var(--pl-accent, var(--accent, #1f2937)); color: var(--pl-on-accent, #fff); font: inherit; font-weight: 600; cursor: pointer; }
+.akpl-btn:hover { filter: brightness(0.92); }
+.akpl-btn--quiet { margin-top: 0.75rem; background: transparent; border-color: var(--pl-line-strong, #737373); color: inherit; }
+.akpl-btn:focus-visible, .akpl summary:focus-visible, .akpl-badge a:focus-visible { outline: 3px solid var(--pl-focus, var(--focus, #2563eb)); outline-offset: 2px; }
+.akpl summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.akpl-note { max-width: 60rem; padding: 0.75rem 1rem; border-radius: 0.625rem; background: var(--pl-info-bg, #eef2f7); }
+.akpl-note--warn { background: var(--pl-warn-bg, #fef3c7); color: var(--pl-warn-text, #713f12); }
+.akpl-note--ok { background: var(--pl-good-bg, #dcfce7); color: var(--pl-good-text, #14532d); }
+.akpl-note--bad { background: var(--pl-bad-bg, #fee2e2); color: var(--pl-bad-text, #7f1d1d); }
+.akpl-receipts li { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.5rem 0; border-top: 1px solid var(--pl-line, #d4d4d4); font-variant-numeric: tabular-nums; }
+.akpl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.akpl-badge { margin: 0; text-align: center; font-size: 0.875rem; }
+.akpl-badge a { display: inline-flex; gap: 0.3em; align-items: center; min-height: 44px; padding: 0 0.75rem; color: var(--pl-muted, #525252); text-decoration: none; }
+.akpl-badge a:hover { text-decoration: underline; }

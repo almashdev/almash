@@ -43,6 +43,12 @@ jobs:
           shellcheck -x "${files[@]}"
           bash tests/sourcing-refresh.test.sh
           bash tests/deploy-needs-check.test.sh
+          node --test 'hosts/*.test.mjs'
+      - name: White label end to end (the real Caddyfile and Caddy, almash-hosts, two made-up businesses)
+        run: |
+          image=$(sed -n 's/^    image: \(caddy:.*\)/\1/p' infra/compose/edge/docker-compose.yml)
+          docker cp "$(docker create "$image")":/usr/bin/caddy "$RUNNER_TEMP/caddy"
+          sudo CADDY="$RUNNER_TEMP/caddy" bash infra/tests/white-label.sh
       - name: Workflows (actionlint, with shellcheck on every run block)
         run: |
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7 "$RUNNER_TEMP" > /dev/null
