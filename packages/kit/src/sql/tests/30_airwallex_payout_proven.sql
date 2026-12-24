@@ -29,7 +29,7 @@ insert into app.payment (id, reference, kind, status, amount_cents, captured_cen
 insert into app.payout (id, party_id, reference, amount_cents, eligible_at, source_payment) values ('00000000-0000-4000-8000-0000000003a4', '00000000-0000-4000-8000-0000000003a9', 'FIT-4', 500, now() - interval '1 hour', '00000000-0000-4000-8000-0000000003b1');
 select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a4');
 select app.payout_awx_claim('00000000-0000-4000-8000-0000000003a4');
-select test.like('a refund behind it stops the send', app.payout_awx_claim('00000000-0000-4000-8000-0000000003a4') ->> 'reason', 'The payment behind it%');
+select test.ok('a refund behind it stops the send', app.payout_awx_claim('00000000-0000-4000-8000-0000000003a4') ->> 'reason' like 'The payment behind it%');
 select test.eq('and tells the Admins once', (select count(*)::int from app.todo where source = 'payout_failed:00000000-0000-4000-8000-0000000003a4:payment' and done_at is null), 1);
 update app.payout set status = 'canceled' where id = '00000000-0000-4000-8000-0000000003a4';
 select test.ok('canceled: its To do closes', not exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a4:%' and done_at is null));

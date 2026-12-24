@@ -22,6 +22,14 @@ test('csp: nonce on scripts, no unsafe-eval, frames none, optional Stripe and Tu
   assert.notEqual(newNonce(), newNonce());
 });
 
+test('csp: a site with Airwallex allows its log, device check and Apple Pay hosts; a site without names none of them (REQ-112)', () => {
+  const line = (csp: string, d: string) => csp.split(';').find((x) => x.trim().startsWith(d))!;
+  const on = cspHeader(newNonce(), { airwallex: true });
+  for (const h of ['o11y.airwallex.com', 'bluewhale.airwallex.com']) assert.ok(line(on, 'connect-src').includes(`https://${h}`) && !line(on, 'script-src').includes(h));
+  assert.ok(line(on, 'script-src').includes('https://applepay.cdn-apple.com'));
+  assert.doesNotMatch(cspHeader(newNonce()), /airwallex|apple/);
+});
+
 test('applySecurity sets the full header set once per response', () => {
   const h = new Headers();
   const { nonce } = applySecurity(h);

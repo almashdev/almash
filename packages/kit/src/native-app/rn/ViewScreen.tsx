@@ -10,6 +10,7 @@ import type { Answer, createClient } from '../api-core';
 import { hasFile } from '../files-logic';
 import { saveAndShare } from './files';
 import { Frame } from './layout';
+import { Part, setHere } from './problem';
 import { anchorIndex, localAnchor, splitHash } from '../anchors';
 
 type Views = ReturnType<typeof createClient>;
@@ -54,7 +55,7 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
     else if (r.doc && typeof r.doc === 'object' && Array.isArray((r.doc as ViewDoc).blocks)) { setDoc(r.doc as ViewDoc); setErr(null); } // the server's own error page (a 404)
     else setErr({ text: r.error, offline: r.code === 'offline' });
   }, [p, extra, views]);
-  useEffect(() => { Promise.resolve().then(load); }, [load]);
+  useEffect(() => { setHere(p); Promise.resolve().then(load); }, [load, p]);
   useEffect(() => { if (!doc?.live) return; const t = setInterval(load, doc.live * 1000); return () => clearInterval(t); }, [doc?.live, load]);
 
   const run: Run = async (a: Act, values = {}) => {
@@ -89,7 +90,7 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
         data={[...(doc.title ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks]}
         keyExtractor={(_, i) => String(i)}
-        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} /></View>}
+        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} /></Part></View>}
         actions={(doc.pull ?? []).map((a) => ({ id: a.id, label: a.label }))}
         onAction={onAction}
         onRefresh={load}
