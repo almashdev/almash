@@ -1,0 +1,47 @@
+-- kit airwallex-payout-proven.sql.tmpl: the wallet pays what fits, a stuck payout is told, To dos close themselves.
+select test.suite('kit airwallex payout proven');
+update app.payout_switch set on_ = true where one;
+select app.payout_bank_submit('00000000-0000-4000-8000-0000000003a9', '{"account_holder":"Lee Park","institution_no":"002","transit_no":"11111","account_no":"enc:1111111","account_last4":"1111"}');
+select app.payout_bank_verify('00000000-0000-4000-8000-0000000000e1', (select id from app.payout_bank where party_id = '00000000-0000-4000-8000-0000000003a9' and is_current));
+insert into app.payout (id, party_id, reference, amount_cents, eligible_at) values
+  ('00000000-0000-4000-8000-0000000003a1', '00000000-0000-4000-8000-0000000003a9', 'FIT-1', 1300000, now() - interval '1 hour'),
+  ('00000000-0000-4000-8000-0000000003a2', '00000000-0000-4000-8000-0000000003a9', 'FIT-2', 36600, now() - interval '1 hour'),
+  ('00000000-0000-4000-8000-0000000003a3', '00000000-0000-4000-8000-0000000003a9', 'FIT-3', 20000, now() - interval '1 hour');
+create temp table fit (k text, v jsonb); grant all on fit to service_role;
+set role service_role;
+insert into fit values ('short', app.payout_awx_fit('{"available_cents":40000,"ids":["00000000-0000-4000-8000-0000000003a1","00000000-0000-4000-8000-0000000003a2","00000000-0000-4000-8000-0000000003a3"]}'));
+insert into fit values ('again', app.payout_awx_fit('{"available_cents":3400,"ids":["00000000-0000-4000-8000-0000000003a1","00000000-0000-4000-8000-0000000003a3"]}'));
+reset role;
+select test.eq('only what fits goes, in order', (select v -> 'send' from fit where k = 'short'), '["00000000-0000-4000-8000-0000000003a2"]'::jsonb);
+select test.eq('the rest waits', (select v ->> 'waiting_cents' from fit where k = 'short'), '1320000');
+select test.eq('one To do, with the amount still missing', (select string_agg(title, '|') from app.todo where source = 'payout_wallet' and done_at is null),
+  'Add $13166.00 CAD to the Airwallex wallet: 2 approved payouts wait. Then they go by themselves.');
+update app.payout set request_id = 'tried_before' where id = '00000000-0000-4000-8000-0000000003a3';
+select test.eq('one that may already be at Airwallex always goes on', app.payout_awx_fit('{"available_cents":0,"ids":["00000000-0000-4000-8000-0000000003a3"]}') ->> 'waiting', '0');
+select test.ok('nothing waits: the wallet To do is over', not exists (select 1 from app.todo where source = 'payout_wallet' and done_at is null));
+select app.payout_awx_fit('{"available_cents":0,"ids":["00000000-0000-4000-8000-0000000003a1"]}');
+select test.eq('at most one new wallet To do a day', (select count(*)::int from app.todo where source = 'payout_wallet'), 1);
+select app.payout_awx_fit('{"ids":[]}');
+select test.throws('no wallet amount sends nothing', $$select app.payout_awx_fit('{"ids":["00000000-0000-4000-8000-0000000003a1"]}')$$, 'No wallet amount');
+
+-- a payout whose payment was refunded after the approval
+insert into app.payment (id, reference, kind, status, amount_cents, captured_cents, refunded_cents) values ('00000000-0000-4000-8000-0000000003b1', 'FIT-4', 'charge', 'succeeded', 500, 500, 500);
+insert into app.payout (id, party_id, reference, amount_cents, eligible_at, source_payment) values ('00000000-0000-4000-8000-0000000003a4', '00000000-0000-4000-8000-0000000003a9', 'FIT-4', 500, now() - interval '1 hour', '00000000-0000-4000-8000-0000000003b1');
+select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a4');
+select app.payout_awx_claim('00000000-0000-4000-8000-0000000003a4');
+select test.like('a refund behind it stops the send', app.payout_awx_claim('00000000-0000-4000-8000-0000000003a4') ->> 'reason', 'The payment behind it%');
+select test.eq('and tells the Admins once', (select count(*)::int from app.todo where source = 'payout_failed:00000000-0000-4000-8000-0000000003a4:payment' and done_at is null), 1);
+update app.payout set status = 'canceled' where id = '00000000-0000-4000-8000-0000000003a4';
+select test.ok('canceled: its To do closes', not exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a4:%' and done_at is null));
+
+-- refused, fixed, sent: the To do stays until Airwallex says PAID
+select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a2');
+select app.payout_awx_claim('00000000-0000-4000-8000-0000000003a2');
+select app.payout_awx_result('00000000-0000-4000-8000-0000000003a2', '{"error":"This field is required (field: beneficiary.address.country_code)","final":true}');
+select test.ok('a refusal is told with the field Airwallex names', exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a2:%' and title like '%country_code%' and done_at is null));
+update app.payout set status = 'sent', transfer_id = 'tr_proven_2', sent_at = now() where id = '00000000-0000-4000-8000-0000000003a2';
+select test.ok('sent is not paid: the To do stays', exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a2:%' and done_at is null));
+select app.payout_awx_result('00000000-0000-4000-8000-0000000003a2', '{"status":"PAID"}');
+select test.ok('paid: the To do closes', not exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a2:%' and done_at is null));
+delete from app.payout where party_id = '00000000-0000-4000-8000-0000000003a9';
+delete from app.todo where source = 'payout_wallet' or source like 'payout_failed:%';

@@ -1,0 +1,69 @@
+-- What the first real payouts of the reference platform taught (kit 0.50.0, REQ-112). Apply right after
+-- airwallex-payout-guards.sql.tmpl in a new business; a business that already has payouts takes this as its next migration.
+--   1. app.payout_awx_fit(p): the server job tells the money in the wallet and gets back the payouts that fit, in the order
+--      given (oldest approval first). One large payout never holds up the small ones, nothing is sent into an empty wallet,
+--      what does not fit stays approved for the next run, and the Admins get one To do a day that closes itself.
+--   2. An approved payout whose payment was refunded or is disputed raised no word to anyone: now one To do.
+--   3. A payout To do closes itself once the payout is paid, held, canceled or reversed.
+-- Money still moves only for a payout an Admin approved.
+
+create or replace function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+declare d text := pg_get_functiondef(p_sig);
+begin
+  if position(p_old in d) = 0 then raise exception 'the text to change was not found in %: %', p_sig, left(p_old, 120); end if;
+  execute replace(d, p_old, p_new);
+end $$;
+
+-- p: {ids: [the due payouts in order], available_cents}. No ids: nothing waits, so an open wallet To do is over.
+create function app.payout_awx_fit(p jsonb) returns jsonb language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  r record;
+  v_left bigint := greatest((p ->> 'available_cents')::bigint, 0);
+  v_send uuid[] := '{}';
+  v_n integer := 0;
+  v_wait bigint := 0;
+  v_title text;
+begin
+  if jsonb_array_length(coalesce(p -> 'ids', '[]')) > 0 and p ->> 'available_cents' is null then raise exception 'No wallet amount' using errcode = '22023'; end if;
+  for r in select o.id, o.amount_cents, o.request_id from jsonb_array_elements_text(coalesce(p -> 'ids', '[]')) with ordinality x (id, n)
+             join app.payout o on o.id = x.id::uuid order by x.n loop
+    -- one that was tried before may already be at Airwallex: it always goes on, so its answer is looked up
+    if r.amount_cents <= v_left or r.request_id is not null then
+      v_send := v_send || r.id; v_left := greatest(v_left - r.amount_cents, 0);
+    else
+      v_n := v_n + 1; v_wait := v_wait + r.amount_cents;
+    end if;
+  end loop;
+  if v_n = 0 then
+    update app.todo set done_at = now() where source = 'payout_wallet' and done_at is null;
+  else
+    v_title := format('Add $%s CAD to the Airwallex wallet: %s approved payout%s wait%s. Then %s by %s.', to_char((v_wait - v_left) / 100.0, 'FM999999990.00'), v_n,
+      case when v_n = 1 then '' else 's' end, case when v_n = 1 then 's' else '' end, case when v_n = 1 then 'it goes' else 'they go' end, case when v_n = 1 then 'itself' else 'themselves' end);
+    update app.todo set title = v_title where source = 'payout_wallet' and done_at is null and title <> v_title;
+    if not exists (select 1 from app.todo t where t.source = 'payout_wallet' and (t.done_at is null or t.created_at > now() - interval '1 day')) then
+      insert into app.todo (title, due, priority, source) values (v_title, current_date, 1, 'payout_wallet');
+    end if;
+  end if;
+  return jsonb_build_object('send', to_jsonb(v_send), 'waiting', v_n, 'waiting_cents', v_wait);
+end $$;
+
+create function app.payout_awx_blocked(p_id uuid) returns void language sql security definer set search_path = pg_catalog, pg_temp as $$
+  insert into app.todo (title, due, priority, source)
+  select format('The approved payout for %s is not sent: the payment behind it was refunded or is disputed. Hold it or cancel it on Payouts.', o.reference), current_date, 1, 'payout_failed:' || o.id::text || ':payment'
+    from app.payout o where o.id = p_id and not exists (select 1 from app.todo t where t.source = 'payout_failed:' || p_id::text || ':payment')
+$$;
+select pg_temp.patch_fn('app.payout_awx_claim(uuid)'::regprocedure,
+  $old$    return jsonb_build_object('ok', false, 'reason', 'The payment behind it$old$,
+  $new$    perform app.payout_awx_blocked(r.id);
+    return jsonb_build_object('ok', false, 'reason', 'The payment behind it$new$);
+
+create function app.payout_todos_over() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  update app.todo set done_at = now() where done_at is null and (source = 'payout_approve:' || new.id::text or source like 'payout_failed:' || new.id::text || ':%');
+  return new;
+end $$;
+create trigger payout_todos_over after update of status, awx_status, transfer_id on app.payout for each row
+  when (new.status in ('held', 'canceled', 'reversed') or (new.status = 'sent' and (new.awx_status = 'PAID' or new.transfer_id like 'manual:%'))) execute function app.payout_todos_over();
+
+revoke all on function app.payout_awx_fit(jsonb), app.payout_awx_blocked(uuid), app.payout_todos_over() from public, anon, authenticated;
+grant execute on function app.payout_awx_fit(jsonb) to service_role;
