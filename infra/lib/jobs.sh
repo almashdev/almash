@@ -35,6 +35,20 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    *:app-stats)
+      # read only: why is a site slow or unhealthy? Its containers, the machine, and 15 minutes of requests. Counts only: no
+      # address, no query and no log line of the app is printed (the workflow's log is public)
+      local c dom keys; dom=$(reg_get "$s" domain); [ "$s" != hub ] || dom="hub.$dom"
+      for c in $(docker ps -a --format '{{.Names}}' | grep -E "^$s-" | sort); do
+        echo "$c: $(docker inspect -f 'state {{.State.Status}}{{if .State.Health}} health {{.State.Health.Status}} failing {{.State.Health.FailingStreak}}{{end}} restarts {{.RestartCount}} oom {{.State.OOMKilled}} started {{.State.StartedAt}}' "$c")"
+      done
+      docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} memory {{.MemUsage}} pids {{.PIDs}}' | sort
+      # the names of outside services this site has a key for; a missing key is an owner step (docs/handoff/OWNER_STEPS.md)
+      if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
+        echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET_KEY|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
+      else echo "keys set: unknown, the web container does not answer"; fi
+      echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
+      docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
     hub:hub-check)
       # read only: which businesses are connected to the hub, and how its reads of each are going (no secret is printed)
       hub_link check "$dir" ;;
