@@ -32,7 +32,7 @@ What a business adds:
 
 ## Order of the switch
 
-1. Merge. On the server, keep a copy: `cp -a /opt/almash/caddy /root/caddy.before`. Run the `infra` workflow with `deploy` and `up`. `almash up edge` starts almash-hosts, checks the new Caddyfile with
+1. Merge. The server keeps the files that worked before in `/opt/almash/caddy-before`. Run the `infra` workflow with `deploy` and `up`. `almash up edge` starts almash-hosts, checks the new Caddyfile with
    the installed site files in a staging folder, leaves out the `https://` block of an app's own site file, then reloads. A refused set changes
    nothing. Without `up` the live Caddyfile stays as it is, and the run says so.
 2. Zillions deploys as before. Its old site.caddy keeps working: each deploy leaves its `https://` block out. Remove the block from the

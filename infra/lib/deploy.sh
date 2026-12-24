@@ -100,6 +100,8 @@ caddy_apply_global() {
     caddy_take || say "WARNING: Caddy did not reload the previous files either; look at docker logs caddy"
     return 1
   fi
+  # the set that worked before stays on the server, for going back by hand (docs/kit/plans.md)
+  install -d -m 700 "$A/caddy-before/sites"; cp -p "$old/Caddyfile" "$A/caddy-before/"; cp -p "$old"/sites/*.caddy "$A/caddy-before/sites/" 2>/dev/null || true
   say "Caddy runs the new Caddyfile"
 }
 # caddy_take: the running Caddy loads the files on disk. A container that still holds a replaced Caddyfile is restarted to see it.
