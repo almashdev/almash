@@ -118,68 +118,95 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
     clearTimeout(t);
   }
 
-  /** a new intent (request_id: our key); one whose client secret is past its life gets a fresh one under a new key */
+  /** a new intent (request_id: our key); one cancelled, for another amount or past its client secret's life is followed by a fresh one */
   async function create(key: string, amountCents: number, customerId: string | null, description: string, metadata: Record<string, string>, mode: CaptureMode, save: boolean, renew = true, currency = 'CAD'): Promise<Intent> {
     const md = str({ ...metadata, processor: 'airwallex', capture: mode === 'auto' ? 'automatic' : mode, ...(save ? { save_card: 'true' } : {}) });
     const order = orderId(md, key);
     const body = (rid: string) => ({ request_id: rid, amount: dollars(amountCents), currency: currency.toUpperCase(), merchant_order_id: order, descriptor: o.descriptor,
       metadata: { ...md, description: description.slice(0, 500) }, ...(customerId ? { customer_id: customerId } : {}) });
-    // A request_id Airwallex refused once stays used (400 duplicate_request ever after). The payment first made under it is
-    // handed back when there is one; with none, a payment page (renew) goes on under the next id. A saved-card charge never does.
-    const duplicate = (e: unknown) => (e as { code?: string | null } | null)?.code === 'duplicate_request';
-    const made = async (rid: string): Promise<AwxIntent | null> => {
-      for (let n = 0; n < 2; n++) {
-        const i = (await api.intents({ merchant_order_id: order, page_size: 100 })).items.find((x) => x.request_id === rid);
-        if (i) return i;
-        // the same page opened twice at once: the other one's payment can take a moment to be listed
-        if (!n) await new Promise((ok) => setTimeout(ok, 700));
+    const payable = (i: AwxIntent) => ['requires_payment_method', 'requires_action'].includes(statusOf(i.status));
+    const ended = (i: AwxIntent) => statusOf(i.status) === 'canceled';
+    // A used request_id gives the payment first made under it, or 400 duplicate_request (one Airwallex refused stays used). The
+    // payment is then found in the order's list. With none there, a payment page (renew) goes on under the next `again` id; a
+    // saved-card charge never does.
+    let listed: AwxIntent[] = [];
+    const list = async () => {
+      listed = [];
+      for (let page = 0; page < 10; page++) {
+        const r = await api.intents({ merchant_order_id: order, page_size: 100, ...(page ? { page_num: page } : {}) });
+        listed.push(...r.items);
+        if (!r.has_more) return;
       }
-      return null;
     };
-    const open = async (k: string): Promise<AwxIntent> => {
+    /** the listed payment of one step: read again (a list can be behind), and never two open when a late list made two */
+    const kept = async (rids: string[]): Promise<AwxIntent | null> => {
+      const found = rids.flatMap((rid) => listed.find((x) => x.request_id === rid) ?? []);
+      if (!found.length) return null;
+      const all = await Promise.all(found.map((x) => (ended(x) ? x : api.intent(x.id))));
+      let keep = all.find((x) => !payable(x) && !ended(x)) ?? all[all.length - 1]!;
+      for (const x of all) if (x !== keep && payable(x)) keep = (await replaced(x, 'Replaced: opened twice')) ?? keep;
+      return keep;
+    };
+    const step = async (k: string): Promise<AwxIntent> => {
+      const rids = await Promise.all(Array.from({ length: renew ? 6 : 1 }, (_, n) => requestId(n ? `${k}:again:${n}` : k)));
       try {
-        for (let n = 0; ; n++) {
-          const rid = await requestId(n ? `${k}:again:${n}` : k);
-          try { return await api.createIntent(body(rid)); } catch (e) {
-            const first = duplicate(e) ? await made(rid) : null;
-            if (first) return first;
-            if (!renew || n >= 5 || !duplicate(e)) throw e;
+        const known = await kept(rids);
+        if (known) return known;
+        for (const rid of rids) {
+          try {
+            const i = await api.createIntent(body(rid));
+            // an answer that is not brand new is the first payment as it was then: what became of it is read
+            return Date.parse(String(i.created_at ?? '')) > now() - 5000 ? i : await api.intent(i.id);
+          } catch (e) {
+            if ((e as { code?: string | null } | null)?.code !== 'duplicate_request') throw e;
+            // the same page opened twice at once: the other one's payment can take a moment to be listed
+            for (const wait of [0, 700, 1500]) {
+              if (wait) await new Promise((ok) => setTimeout(ok, wait));
+              await list();
+              const first = await kept(rids);
+              if (first) return first;
+            }
+            if (rid === rids[rids.length - 1]) throw e;
           }
         }
+        throw new Error('The payment could not be opened.');
       } catch (e) {
         if (renew) { const reference = md.reference ?? md.order_number ?? md.booking_number ?? null; await tell({ key: reference ?? md.order_id ?? md.payment_id ?? md.payment_request_id ?? key, reference, what: description, reason: payRefusal(e) }); }
         throw e;
       }
     };
     // an old payment is cancelled before a new one is opened, so a page still open on it can never pay it as well; when it
-    // was paid meanwhile, it is the answer
+    // was paid or authorized meanwhile, it is the answer. One that could not be cancelled stops here: never two open.
     const replaced = async (old: AwxIntent, why: string): Promise<AwxIntent | null> => {
-      try { await api.cancel(old.id, { request_id: await requestId(`cancel:renew:${old.id}`), cancellation_reason: why }); } catch {
+      const is = await api.intent(old.id);
+      if (ended(is)) return null;
+      if (!payable(is)) return is;
+      try { await api.cancel(old.id, { request_id: await requestId(`cancel:renew:${old.id}:${now()}`), cancellation_reason: why }); return null; } catch (e) {
         const again = await api.intent(old.id);
-        if (statusOf(again.status) !== 'requires_payment_method' && statusOf(again.status) !== 'canceled') return again;
+        if (ended(again)) return null;
+        if (statusOf(again.status) === 'requires_payment_method') throw e;
+        return again;
       }
-      return null;
     };
-    let k = key;
-    let i = await open(k);
-    // Airwallex answers a repeated request_id with the first payment: a changed amount is a new payment, never the old one
-    if (cents(i.amount) !== amountCents) {
-      if (!renew) throw new Error('This charge was already made for another amount.');
-      if (statusOf(i.status) !== 'canceled') {
-        if (statusOf(i.status) !== 'requires_payment_method' && statusOf(i.status) !== 'requires_action') return view(i);
-        const paid = await replaced(i, 'Replaced: the amount changed');
+    let i = await step(key);
+    if (!renew) {
+      if (cents(i.amount) !== amountCents) throw new Error('This charge was already made for another amount.');
+      return view(i);
+    }
+    // One payment is open at a time for a key. A cancelled one is never handed to a form: the next one's id is made from it,
+    // so every caller, at any time, walks to the same payment. A changed amount or an expired window cancels and goes on.
+    for (let n = 0; n < 500; n++) {
+      if (!ended(i)) {
+        if (!payable(i)) return view(i);
+        const changed = cents(i.amount) !== amountCents;
+        const stale = statusOf(i.status) === 'requires_payment_method' && Date.parse(String(i.created_at ?? '')) <= now() - SECRET_LIFE_MS;
+        if (!changed && !stale) return view(i);
+        const paid = await replaced(i, changed ? 'Replaced: the amount changed' : 'Renewed: the payment window expired');
         if (paid) return view(paid);
-      }
-      k = `${key}:a${amountCents}`;
-      i = await open(k);
+      } else if (!listed.length) await list();   // a payment renewed many times is walked in the list, not call by call
+      i = await step(`${key}:after:${i.id}`);
     }
-    const stale = statusOf(i.status) === 'requires_payment_method' && Date.parse(String(i.created_at ?? '')) <= now() - SECRET_LIFE_MS;
-    if (stale && renew) {
-      const paid = await replaced(i, 'Renewed: the payment window expired');
-      if (paid) return view(paid);
-      i = await open(`${k}~${Math.floor(now() / (40 * 60_000))}`);
-    }
-    return view(i);
+    throw new Error('The payment could not be opened.');
   }
   async function must(id: string): Promise<AwxIntent> {
     if (/^(pi|seti|ch)_/.test(id)) throw new Error(`${id} is a Stripe payment: Stripe closed the account. Look it up in the Stripe records`);
@@ -241,6 +268,9 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
           payment_method_options: { card: { auto_capture: mode === 'auto', ...(mode === 'preauth' ? { authorization_type: 'pre_auth' } : {}) } } }));
       } catch (e) {
         if (!(e instanceof AirwallexError) || e.status >= 500 || e.status === 401 || e.status === 429) throw e;
+        // a repeat of a charge that went through is refused too: the payment itself says whether the card was charged
+        const is = await api.intent(i0.id);
+        if (['succeeded', 'requires_capture', 'processing'].includes(statusOf(is.status))) return view(is);
         return { ...i0, clientSecret: null, lastError: e.message || 'Your card was declined.', lastErrorCode: e.code };
       }
     },

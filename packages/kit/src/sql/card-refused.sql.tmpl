@@ -88,6 +88,7 @@ begin
      and exists (select 1 from pg_attribute where attrelid = to_regclass('app.payment') and attname = 'kind' and not attisdropped) then
     create function app.card_refused_paid() returns trigger language plpgsql set search_path = app, pg_temp as $$
     begin
+      if tg_op = 'UPDATE' and old.status = new.status then return null; end if;   -- an old payment recorded again pays nothing new
       perform app.card_refused_done(new.reference);
       return null;
     exception when others then
@@ -95,8 +96,11 @@ begin
       return null;
     end $$;
     revoke all on function app.card_refused_paid() from public, anon, authenticated;
+    -- money taken, or a hold the customer placed. Not: a card only saved, a charge authorized and not taken yet, a hold
+    -- placed on the saved card, or a hold captured later (it was placed before the refusal)
     create trigger payment_card_refused_done after insert or update of status on app.payment for each row
-      when (new.status in ('succeeded', 'authorized') and new.kind <> 'refund') execute function app.card_refused_paid();
+      when ((new.status = 'succeeded' and new.kind in ('charge', 'manual')) or (new.status = 'authorized' and new.kind = 'hold' and not new.off_session))
+      execute function app.card_refused_paid();
   end if;
 end $do$;
 

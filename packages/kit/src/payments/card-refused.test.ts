@@ -14,20 +14,21 @@ function fake() {
   const intents: AwxIntent[] = [];
   const used = new Set<string>(); // refused once: Airwallex answers duplicate_request ever after
   const confirms: Record<string, unknown>[] = [];
-  const f = { intents, used, confirms, refuse: null as Error | null, opens: 0,
+  const f = { intents, used, confirms, refuse: null as Error | null, opens: 0, answer: 'first' as 'first' | 'duplicate', cancelFails: false, confirmLost: false,
+    /** how many of the oldest payments the list does not show yet */ hide: 0,
     api: {
       async createIntent(r: Record<string, unknown>) {
         f.opens++;
         if (f.refuse) throw f.refuse;
         if (used.has(String(r.request_id))) throw dup();
-        const first = intents.find((x) => x.request_id === r.request_id); if (first) return first;
+        const first = intents.find((x) => x.request_id === r.request_id); if (first && f.answer === 'duplicate') throw dup(); if (first) return { ...first, status: 'REQUIRES_PAYMENT_METHOD' };
         const i = { id: `int_${intents.length + 1}`, request_id: String(r.request_id), status: 'REQUIRES_PAYMENT_METHOD', amount: Number(r.amount), currency: 'CAD', client_secret: 's', metadata: r.metadata as Record<string, string>, created_at: new Date().toISOString() } as AwxIntent;
         intents.push(i); return i;
       },
-      async intents() { return { items: intents, has_more: false }; },
-      async intent(id: string) { return intents.find((x) => x.id === id)!; },
-      async cancel(id: string) { const i = intents.find((x) => x.id === id)!; if (i.status === 'SUCCEEDED') throw new AirwallexError(400, 'invalid_status_for_operation', 'paid'); i.status = 'CANCELLED'; return i; },
-      async confirm(id: string, r: Record<string, unknown>) { confirms.push(r); const i = intents.find((x) => x.id === id)!; i.status = 'SUCCEEDED'; i.captured_amount = i.amount; return i; },
+      async intents() { return { items: intents.slice(f.hide), has_more: false }; },
+      async intent(id: string) { return { ...intents.find((x) => x.id === id)! }; },
+      async cancel(id: string) { if (f.cancelFails) throw new AirwallexError(503, null, 'try later'); const i = intents.find((x) => x.id === id)!; if (i.status === 'SUCCEEDED') throw new AirwallexError(400, 'invalid_status_for_operation', 'paid'); i.status = 'CANCELLED'; return i; },
+      async confirm(id: string, r: Record<string, unknown>) { confirms.push(r); const i = intents.find((x) => x.id === id)!; i.status = 'SUCCEEDED'; i.captured_amount = i.amount; if (f.confirmLost) throw dup(); return i; },
       async findCustomer() { return null; },
       async createCustomer() { if (f.refuse) throw f.refuse; return { id: 'cus_1' }; }
     } as unknown as AirwallexApi };
@@ -61,6 +62,64 @@ test('a used request id: its payment is handed back; with none, a page payment o
   f.used.add(await requestId('c1')); const n = f.intents.length;
   await assert.rejects(a.chargeOffSession({ ...saved, amountCents: 5000 }), /used/);
   assert.equal(f.intents.length, n); assert.equal(f.confirms.length, 0);
+});
+
+test('a cancelled payment is never handed to a form: one new payment follows it, the same for every caller at any time', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-03-02T10:00:00Z') });
+  // both answers Airwallex gives to a used request id: the first payment as it was then, and duplicate_request
+  for (const answer of ['first', 'duplicate'] as const) {
+    const f = fake(); f.answer = answer; const a = airwallexAdapter(f.api, opts);
+    const ask = (amountCents = 5000) => a.createIntent({ ...pay, amountCents });
+    const live = () => f.intents.filter((x) => x.status === 'REQUIRES_PAYMENT_METHOD').length;
+    const first = await ask();
+    t.mock.timers.tick(55 * 60_000);
+    const second = await ask();
+    assert.notEqual(second.id, first.id); assert.ok(second.clientSecret); assert.equal(live(), 1);
+    t.mock.timers.tick(45 * 60_000);
+    assert.equal((await ask()).id, second.id, 'still open later: the same payment, not another');
+    t.mock.timers.tick(10 * 60_000);
+    const [x, y] = await Promise.all([ask(), ask()]);
+    assert.equal(x.id, y.id); assert.notEqual(x.id, second.id); assert.ok(x.clientSecret); assert.equal(live(), 1);
+    // the amount goes up and back: one open payment each time, never the cancelled one of that amount
+    assert.equal((await ask(6000)).amountCents, 6000); assert.equal(live(), 1);
+    const back = await ask(); assert.equal(back.amountCents, 5000); assert.ok(back.clientSecret); assert.equal(live(), 1);
+    // paid on the renewed payment: every later ask answers with it
+    f.intents.find((i) => i.id === back.id)!.status = 'SUCCEEDED';
+    t.mock.timers.tick(24 * 3_600_000);
+    assert.deepEqual([(await ask()).id, (await ask(7000)).id, live()], [back.id, back.id, 0]);
+  }
+});
+
+test('an old payment that was authorized meanwhile is kept, and one that cannot be cancelled stops the new one', async () => {
+  const f = fake(); const a = airwallexAdapter(f.api, opts);
+  const hold = await a.createIntent({ ...pay, amountCents: 5000, capture: 'manual' });
+  f.intents[0]!.status = 'REQUIRES_CAPTURE';
+  const kept = await a.createIntent({ ...pay, amountCents: 6000, capture: 'manual' });
+  assert.deepEqual([kept.id, kept.status, f.intents.length], [hold.id, 'requires_capture', 1]);
+  await a.createIntent({ ...pay, amountCents: 5000, idempotencyKey: 'k9' });
+  f.cancelFails = true;
+  await assert.rejects(a.createIntent({ ...pay, amountCents: 6000, idempotencyKey: 'k9' }), /try later/);
+  assert.equal(f.intents.length, 2);
+  f.cancelFails = false;
+  assert.equal((await a.createIntent({ ...pay, amountCents: 6000, idempotencyKey: 'k9' })).amountCents, 6000, 'the next try cancels it');
+});
+
+test('two payments a late list let through: one is closed and the other is the answer', async () => {
+  const f = fake(); f.answer = 'duplicate'; const a = airwallexAdapter(f.api, opts);
+  await a.createIntent({ ...pay, amountCents: 5000 });
+  f.hide = 1;
+  const other = await a.createIntent({ ...pay, amountCents: 5000 });
+  assert.equal(f.intents.length, 2);
+  f.hide = 0;
+  assert.equal((await a.createIntent({ ...pay, amountCents: 5000 })).id, other.id);
+  assert.deepEqual(f.intents.map((i) => i.status), ['CANCELLED', 'REQUIRES_PAYMENT_METHOD']);
+});
+
+test('a saved-card charge that went through and is asked again reads as paid, not as declined', async () => {
+  const f = fake(); const a = airwallexAdapter(f.api, opts);
+  f.confirmLost = true;
+  assert.equal((await a.chargeOffSession({ ...saved, amountCents: 5000 })).status, 'succeeded');
+  assert.equal(f.confirms.length, 1);
 });
 
 test('a changed amount is a new payment with the old one cancelled; one paid meanwhile is the answer; a saved-card charge refuses', async () => {
