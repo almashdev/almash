@@ -727,6 +727,7 @@
     "almash-seo-overflow": "./bin/seo-overflow.mjs",
     "almash-float-overlap": "./bin/float-overlap.mjs",
     "almash-component-rules": "./bin/component-rules.mjs",
+    "almash-native-style": "./bin/native-style-check.mjs",
     "almash-page-width": "./bin/page-width.mjs",
     "almash-portal-widgets-width": "./bin/portal-widgets-width.mjs",
     "almash-learn": "./bin/learn.mjs",
