@@ -35,6 +35,20 @@ npm run test:db                   # scripts/test-db.sh: migrations as hub_owner 
 `test-db.sh` needs PostgreSQL 15+ binaries (`initdb`, `pg_ctl`, `psql`); set `HUB_TEST_PGURL` to use a running server,
 `HUB_TEST_TMP` to choose the scratch directory, `HUB_TEST_KEEP=1` to leave it running.
 
+## Run the hub in a browser (REQ-116)
+
+`scripts/e2e` starts the built hub on port 3103 with a throwaway Postgres (54403), eight fake businesses and staff for every role. Made-up people only.
+
+```
+npm run build && node --experimental-strip-types scripts/e2e/rig.mjs     # leave it running
+node --experimental-strip-types scripts/e2e/crawl.mjs <pictures> [role,role]   # every page, every role, 375 and 1440 px
+node --experimental-strip-types scripts/e2e/access.mjs                   # what each role may do, asked directly
+node --experimental-strip-types scripts/e2e/modes.mjs                    # businesses down, slow, wrong, empty, full
+node --experimental-strip-types scripts/e2e/buttons.mjs                  # presses the buttons; needs a fresh rig, it changes the data
+```
+
+They need Playwright and axe-core, which are not dependencies of the hub: set `HUB_E2E_MODULES` to a folder that has them.
+
 ## Env (`/opt/almash/env/hub.env`)
 
 | Name | What |

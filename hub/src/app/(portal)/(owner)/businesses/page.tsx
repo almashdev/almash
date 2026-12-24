@@ -3,7 +3,7 @@ import { requireOwner } from '@/lib/server/session';
 import { callBusiness } from '@/lib/server/bizclient';
 import { SCHEMA_MARKER } from '@/lib/schema-marker';
 import { Act } from '@/components/Act';
-import { Badge, Card, Kv, PageHead, ago, when } from '@/components/ui';
+import { Badge, Biz, Card, Kv, More, PageHead, ago, when } from '@/components/ui';
 
 export const metadata = { title: 'Businesses' };
 type B = { slug: string; name: string; status: string; contract: string; internal_url: string; public_url: string; sso_redirect: string; customer_login: boolean; customer_redirect: string; sort: number;
@@ -25,10 +25,11 @@ export default async function Businesses() {
   const s = await requireOwner('/businesses');
   const [list, settings] = await Promise.all([call<B[]>('portal_businesses', s.staff_id), call<Record<string, { on?: boolean } | undefined>>('settings')]);
   const customers = settings['customer.login']?.on === true;
+  const failing = new Map((await call<Array<{ business: string; failing: Array<{ job: string; at: string }> }>>('brand_health', s.staff_id)).map((x) => [x.business, x.failing]));
   const health = await Promise.all(list.map((b) => callBusiness<Health>(b.slug, 'GET', '/health', { timeoutMs: 2000 })));
   return (
     <>
-      <PageHead title="Businesses" purpose={`The hub runs schema ${SCHEMA_MARKER}. Each business below as the hub sees it now.`}>
+      <PageHead title="Businesses" purpose={`Each business as the hub sees it now. The hub itself is on database version ${SCHEMA_MARKER}.`}>
         <Act action="business.save" label="Add a business" variant="primary" fields={fields()} done="Saved." />
         <Act action="customer.switch" payload={{ on: !customers }} label={customers ? 'Switch off the customer login' : 'Switch on the customer login'} confirm={customers ? 'Customers can no longer use their Almash login on any business. Each business keeps its own sign-in.' : 'Customers can use one Almash login on every business where it is switched on below.'} done="Saved." />
       </PageHead>
@@ -36,22 +37,30 @@ export default async function Businesses() {
         {list.map((b, i) => {
           const h = health[i]!;
           return (
-            <Card key={b.slug} title={b.name} aside={<span className="row"><Badge s={b.status} />{b.urgent_alerts > 0 && <Badge s="urgent">{`${b.urgent_alerts} urgent`}</Badge>}</span>} tone={!h.ok ? 'warn' : undefined}>
+            <Card key={b.slug} id={`b-${b.slug}`} title={<Biz slug={b.slug} name={b.name} />} aside={<span className="row"><Badge s={b.status} />{b.urgent_alerts > 0 && <Badge s="urgent">{`${b.urgent_alerts} urgent`}</Badge>}</span>} tone={!h.ok ? 'warn' : undefined}>
               <Kv rows={[
-                ['Health', h.ok ? `ok, version ${h.data.version}, schema ${h.data.schema} / database ${h.data.db_schema}${h.data.schema < h.data.db_schema ? ' (waiting for its deploy)' : ''}` : h.message],
+                ['Site', h.ok ? `answering${h.data.schema < h.data.db_schema ? ', waiting for its deploy' : ''}` : h.message],
+                ['Last sync', b.sync.changes?.last_ok_at ? `${ago(b.sync.changes.last_ok_at)} ago` : 'never'],
+                ['Last backup', b.last_backup ? when(b.last_backup) : 'none recorded'],
+                ['Failing', [...(failing.get(b.slug) ?? []).map((f) => `${f.job} (${ago(f.at)} ago)`)].join(', ') || null],
+                ['Left out', Object.values(b.sync).filter((v) => !v.fail_count && v.last_error).map((v) => v.last_error).join('; ') || null]
+              ]} />
+              <More label="Technical details"><Kv rows={[
+                ['Version', h.ok ? `${h.data.version}, schema ${h.data.schema}, database ${h.data.db_schema}` : 'unknown'],
                 ['Contract', b.contract], ['Public', b.public_url],
                 ['Sync', Object.entries(b.sync).map(([k, v]) => `${k} ${v.last_ok_at ? `${ago(v.last_ok_at)} ago` : 'never'}${v.fail_count ? ` (${v.fail_count} failures)` : ''}`).join(', ') || 'never'],
-                ['Last backup', b.last_backup ? when(b.last_backup) : 'none recorded'], ['Last restore test', b.last_restore_test ? when(b.last_restore_test) : 'none recorded'],
+                ['Last restore test', b.last_restore_test ? when(b.last_restore_test) : 'none recorded'],
                 ['Roles, members', `${b.roles}, ${b.members}`],
                 ['Customer login', `${!b.customer_login ? 'off' : customers ? 'on' : 'on here, but switched off for the whole hub'}, returns to ${b.customer_redirect}`],
                 ['Keys', b.keys.map((k) => `${k.key_id} (${k.direction === 'hub_to_biz' ? 'hub to business' : 'business to hub'}, ${when(k.created_at, false)}${k.retired_at ? ', retiring' : ''})`).join('; ') || 'none']
-              ]} />
-              <p className="row">
+              ]} /></More>
+              <div className="row h-after">
                 <Act action="business.save" label="Edit" fields={fields(b)} done="Saved." />
                 <Act action="business.key" payload={{ business: b.slug, direction: 'hub_to_biz' }} label="New hub key" confirm="Make a new hub-to-business key? The old one keeps working for 24 hours." done="Made." />
                 <Act action="business.key" payload={{ business: b.slug, direction: 'biz_to_hub' }} label="New business key" confirm="Make a new business-to-hub key? The old one keeps working for 24 hours." done="Made." />
                 <Act action="customer.switch" payload={{ business: b.slug, on: !b.customer_login }} label={b.customer_login ? 'Customer login off' : 'Customer login on'} confirm={b.customer_login ? `Customers can no longer open ${b.name} with their Almash login. Its own sign-in stays.` : `Switch this on only after ${b.name} is live with the return address above (docs/kit/customer-login.md).`} done="Saved." />
               </p>
+              </div>
             </Card>);
         })}
       </div>

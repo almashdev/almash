@@ -10,7 +10,7 @@ export function parseSort(v: string | null | undefined): SortKey | null {
 }
 
 /** The first field of a row that names when it began / when it was last active / what it is called. */
-export const CREATED_KEYS = ['created_at', 'joined_at', 'applied_at', 'submitted_at', 'requested_at', 'first_seen_at', 'added_at', 'invited_at', 'started_at', 'asked_at', 'sent_at', 'signed_at', 'since'] as const;
+export const CREATED_KEYS = ['created_at', 'joined_at', 'applied_at', 'submitted_at', 'requested_at', 'first_seen_at', 'added_at', 'invited_at', 'started_at', 'asked_at', 'sent_at', 'signed_at', 'placed_at', 'opened_at', 'raised_at', 'since'] as const;
 export const ACTIVE_KEYS = ['last_active_at', 'last_activity_at', 'last_sign_in_at', 'last_seen_at', 'last_contact_at', 'last_message_at', 'updated_at', 'last_at'] as const;
 export const NAME_KEYS = ['full_name', 'legal_name', 'name', 'title', 'label', 'company', 'email'] as const;
 

@@ -2,7 +2,9 @@ import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { liveList } from '@/lib/server/live';
 import { LiveStatus } from '@/components/LiveParts';
-import { Badge, Filters, PageHead, Table, cents, when, type Col } from '@/components/ui';
+import { LiveRefresh } from '@/components/LiveRefresh';
+import { SavedViews } from '@/components/SavedViews';
+import { Badge, Biz, Filters, PageHead, Table, cents, label, when, type Col } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Orders and bookings' };
@@ -16,14 +18,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   const s = await requireStaff('/orders');
   const me = await call<Me>('portal_me', s.staff_id);
   const biz = me.businesses.filter((b) => !sp.business || b.slug === sp.business);
-  const parts = await liveList<Order>(s.sid, s.staff_id, biz, `/orders${sp.status ? `?status=${encodeURIComponent(sp.status)}` : ''}`);
+  const parts = await liveList<Order>(s.sid, s.staff_id, biz, `/orders?limit=200${sp.status ? `&status=${encodeURIComponent(sp.status)}` : ''}`);
   const rows: Row[] = parts.flatMap((p) => p.rows.map((r) => ({ ...r, business: p.business, business_name: p.name })))
     .filter((r) => !sp.group || r.status_group === sp.group);
   const cols: Array<Col<Row>> = [
-    { key: 'business_name', label: 'Brand' },
-    { key: 'number', label: 'Number', render: (r) => <a href={r.url} target="_blank" rel="noreferrer">{r.number}</a> },
-    { key: 'kind', label: 'Kind' },
-    { key: 'status', label: 'Status', render: (r) => <Badge s={r.status_group}>{r.status.replace(/_/g, ' ')}</Badge> },
+    { key: 'number', label: 'Number', className: 'h-cardtitle', render: (r) => <a href={r.url} target="_blank" rel="noreferrer">{r.number}</a> },
+    { key: 'business_name', label: 'Brand', render: (r) => <Biz slug={r.business} name={r.business_name} /> },
+    { key: 'kind', label: 'Kind', render: (r) => label(r.kind) },
+    { key: 'status', label: 'Status', render: (r) => <Badge s={r.status_group}>{label(r.status)}</Badge> },
     { key: 'customer_name', label: 'Customer' },
     { key: 'placed_at', label: 'Placed', render: (r) => when(r.placed_at) },
     { key: 'total_cents', label: 'Total', num: true, render: (r) => cents(r.total_cents, r.currency) },
@@ -31,11 +33,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   ];
   return (
     <>
+      <LiveRefresh />
       <PageHead title="Orders and bookings" purpose="Each business's main work item. Changes happen in the business's own portal." />
+      <SavedViews staff={s.staff_id} path="/orders" sp={sp} />
       <Filters base="/orders" name="business" value={sp.business ?? ''} sp={sp} options={[['', 'All brands'], ...me.businesses.map((b) => [b.slug, b.name] as [string, string])]} />
       <Filters base="/orders" name="group" value={sp.group ?? ''} sp={sp} options={[['', 'Any'], ['new', 'New'], ['active', 'Active'], ['waiting', 'Waiting'], ['done', 'Done'], ['cancelled', 'Cancelled']]} />
       <LiveStatus parts={parts} />
-      <Table cols={cols} rows={rows} rowKey={(r) => `${r.business}:${r.id}`} defaultSort="newest" empty="No orders." testId="orders" />
+      <Table cols={cols} rows={rows} rowKey={(r) => `${r.business}:${r.id}`} defaultSort="newest" empty="No orders here. Change the filters, or wait: new ones arrive by themselves." testId="orders" />
     </>
   );
 }
