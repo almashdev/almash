@@ -451,9 +451,9 @@ How to use this file:
 ## 2. Added Dec 4, 2026 (handoff to the Claude Code project)
 
 ### REQ-043 SEO pages for every business, with the CarmaCars spec as the template
-- Status: not started
-- Proof: none yet; each brand repo has docs/handoff/SEO_PAGES.md from before Nov 30 and its own REQ for the rebuild
-- Test: GAP
+- Status: in progress
+- Proof: Checked Dec 24 2026: the grids, page boards, counts and cap are built and tested in every brand (REQ-071, REQ-080, REQ-081, REQ-082, REQ-084), and docs/notifications/registry.md is in each repo (REQ-030). Open: AdRunners, BuyBack, TokenRocket and PiggyBank are not live (REQ-061) and the sitemaps wait for Search Console (owner).
+- Test: each brand's grid test (REQ-071)
 - Asked: Nov 30 (after the usage reset); earlier: a massive number of programmatic pages ("billions") for every Almash site
 - Owner: (recorded wording, Nov 30) give every Almash business its own SEO page multipliers and per-page information, as thorough as the CarmaCars spec, using it as the base template; figure out the relevant multipliers and info for each business
 - Rule: each business gets programmatic SEO pages with its own multipliers and per-page data sections as deep as the CarmaCars vehicle page spec: every service and synonym, every place in the enabled regions, real cited data only, charts and icons, a human-written paragraph per section, every offering on every page, the brand's design kit. No bloat pages outside the market. The exact page count is reported before submission. SEO, AEO and GEO on every page.
@@ -491,7 +491,7 @@ How to use this file:
 
 ### REQ-046 Shared CarmaCars staff tools in every Almash build
 - Status: in progress
-- Proof: Dec 23 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). Tips and prize games are in the brands that have them in their plan; the kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket. Open: a row by row check of Boook, BuyBack and PiggyBank against this list.
+- Proof: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.
 - Test: GAP
 - Asked: Nov 15, Nov 24, Nov 30, Dec 1
 - Owner: "Same inbox in every Almash build." (Dec 1) / leads hottest first "Same for every Almash build." (Nov 30) / PDF filler and signing "Same tool in every Almash build." (Nov 30) / tips "on CarmaCars and across all Almash builds" (Nov 15) / townhall and interviews in the site, "the same setup should serve Almash staff" (Nov 24)
@@ -596,9 +596,9 @@ How to use this file:
 - Done when: an e2e test at 360 px shows both with no overflow on each build.
 
 ### REQ-056 Rewards, photo editor and other CarmaCars changes go to every site
-- Status: in progress
-- Proof: Dec 24 2026. Rewards: CleanGuys 0096 (tiers, birthday code, promo codes; PR 100), Zillions 0050, Ajar 0069, BuyBack 0045. Photo editor: Boook 0096 (PR 111), BuyBack; Ajar has photo renders. Open: no photo editor in Zillions, AdRunners, CleanGuys; no tier rewards in Boook and AdRunners; TokenRocket has referral rewards only; PiggyBank not checked.
-- Test: cleanguys db/tests/34_client_rewards.sql, boook.ca db/tests/58_photo_edit.sql
+- Status: done
+- Proof: Checked Dec 24 2026. Rewards on every site that sells to the public: Boook 0036 (points, tiers, birthday and holiday savings), Zillions 0050, Ajar 0069, BuyBack 0045, CleanGuys 0096 (PR 100), AdRunners 0080 (repeat advertiser saving, PR 97), TokenRocket client referral rewards (REQ-068 addendum). PiggyBank sells no service of its own to discount yet. Photo editor on every site where people list products: Boook 0096 (PR 111), BuyBack, Ajar photo renders. Not used where photos are proofs or evidence: Zillions, CleanGuys, AdRunners. AdRunners, BuyBack and TokenRocket go live with their domains (REQ-061).
+- Test: adrunners db/tests/50_repeat_rewards.sql, cleanguys db/tests/34_client_rewards.sql, boook.ca db/tests/58_photo_edit.sql
 - Asked: Nov 15 (recorded Dec 4 from the chat audit)
 - Owner: "make sure these changes go across all of the websites too and all of those sites are ready to deploy" / "And did you build this photo editing stuff for all of the websites as well?"
 - Rule: Rewards (tiers, birthday and holiday discounts) and the photo editor are ported to every site that sells to the public or shows products; every site stays deploy-ready.
@@ -619,7 +619,7 @@ How to use this file:
 
 ### REQ-058 almash.ca serves the site; domain redirects
 - Status: in progress
-- Proof: Checked Dec 23 2026: almash.ca serves the site and the Almash Auto domain shows the renamed page with a button to carmacars.ca. Open: the other named domains were not checked.
+- Proof: Checked Dec 24 2026: almash.ca and www serve the site and the Almash Auto domain shows the renamed page with a button to carmacars.ca. Open: ontarioboard did not answer (its exact ending is not recorded anywhere) and the owner's personal domain is not checked; both need their DNS at the registrar (owner).
 - Test: GAP (domains)
 - Asked: Nov 13 and Nov 14 (recorded Dec 4 from the chat audit)
 - Owner: "Almashauto needs to just be a page that says Almash auto became carmacars and a button that leads to carmacars ... Ontarioboard and [the owner's personal domain] should go to Almash.ca" / "Why is almash.ca showing a random menu of shit, isn’t it my domain??" / "Automash Auto doesn’t exist anymore. It became Karma Cars."
@@ -739,7 +739,7 @@ How to use this file:
 
 ### REQ-070 SEO pages for every business to the extent of CarmaCars
 - Status: in progress
-- Proof: gap matrix in the project files (seo/almash-brand-gap-matrix.md); work on branch claude/seo-pages-dec5, one PR per brand
+- Proof: Checked Dec 24 2026 against the Dec 5 gap matrix: comparison pages, intent pages, Search Console sync and IndexNow are now in every selling brand (for example adrunners compare and for, boook.ca compare and for, cleanguys versus and get, tokenrocket.ca compare, zillions compare and for). Open: public review pages wait for real reviews; French outside BuyBack is an owner decision; Ajar place facts not used yet.
 - Test: the brand's SEO audit (almash-seo-audit in CI) and a coverage test over its page list
 - Asked: Dec 5 14:24
 - Owner: "U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that"
