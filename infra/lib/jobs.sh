@@ -17,6 +17,27 @@ job_run_node() { # job_run_node <slug> <dir> <shell script run in /job>
     node:22-bookworm-slim sh -ec "$script"
 }
 
+# An import that a timer runs from the installed files: only a release not imported yet is imported, a failure alerts and changes nothing.
+monthly_import() { # monthly_import <slug> <job> <alert name> <dir> <script> <what it is> <folders of dir it needs>
+  local s="$1" name="$2" key="$3" dir="$4" script="$5" what="$6" folders="$7" f work out="" last rc=0
+  local seen="$STATE/overture-$s.release"
+  last=$(cat "$seen" 2>/dev/null || true); [[ "$last" =~ ^[0-9.-]*$ ]] || last=""
+  work=$(mktemp -d)
+  # a missing folder is a failure that alerts, like any other
+  for f in $folders; do mkdir -p "$work/$(dirname "$f")"; cp -R "$dir/$f" "$work/$f" || rc=1; done
+  if [ "$rc" = 0 ]; then out=$(job_run_node "$s" "$work" "export LAST_RELEASE='$last'; $script") || rc=$?; fi
+  rm -rf "$work"; out=$(tail -n 1 <<<"$out")
+  if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
+    job_run "$name" "$s" failed '{}'
+    alert "$key-$s" fault "$what failed: nothing was changed, it tries again next week"
+    die "$name failed"
+  fi
+  if jq -e 'has("live_now")' <<<"$out" > /dev/null; then jq -r .release <<<"$out" > "$seen"; fi
+  job_run "$name" "$s" ok "$out"
+  alert "$key-$s" clear "recovered: $what"
+  echo "$out"
+}
+
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
@@ -25,8 +46,9 @@ cmd_job() {
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
   # Ajar's rental shops: the scripts import the kit's supply modules, which ship beside them (infra/jobs/ajar/kit-supply)
-  local supply="export AREAS='$areas'; echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; sed -i 's#@almash/kit/src/supply/#../../kit-supply/#' scripts/sourcing/*.ts scripts/sourcing/*.mjs"
+  local shops="export AREAS='$areas'; echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; sed -i 's#@almash/kit/src/supply/#../../kit-supply/#' scripts/sourcing/*.ts scripts/sourcing/*.mjs"
   local run_ts='node --experimental-strip-types --no-warnings'
+  local supply="echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/supply/run.mjs"
   case "$s:$name" in
     *:tick-check)
       # read only: the brand's tick state files and one live tick answer (the secret is read here and never printed)
@@ -38,12 +60,32 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    *:app-stats)
+      # read only: why is a site slow or unhealthy? Its containers, the machine, and 15 minutes of requests. Counts only: no
+      # address, no query and no log line of the app is printed (the workflow's log is public)
+      local c dom keys; dom=$(reg_get "$s" domain); [ "$s" != hub ] || dom="hub.$dom"
+      for c in $(docker ps -a --format '{{.Names}}' | grep -E "^$s-" | sort); do
+        echo "$c: $(docker inspect -f 'state {{.State.Status}}{{if .State.Health}} health {{.State.Health.Status}} failing {{.State.Health.FailingStreak}}{{end}} restarts {{.RestartCount}} oom {{.State.OOMKilled}} started {{.State.StartedAt}}' "$c")"
+      done
+      docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} memory {{.MemUsage}} pids {{.PIDs}}' | sort
+      # the names of outside services this site has a key for; a missing key is an owner step (docs/handoff/OWNER_STEPS.md)
+      if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
+        echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET_KEY|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
+      else echo "keys set: unknown, the web container does not answer"; fi
+      echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
+      docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
     hub:hub-check)
       # read only: which businesses are connected to the hub, and how its reads of each are going (no secret is printed)
       hub_link check "$dir" ;;
     hub:hub-link)
       # makes the missing keys between the hub and each business (lib/hub-link.sh) and restarts the sites that got one; safe to run again
       hub_link link "$dir" ;;
+    hub:live-map-tiles)
+      # REQ-112: builds the live map's two street files now (lib/tiles.sh); the first build, or a rebuild asked for by hand
+      map_tiles first "$dir" ;;
+    hub:live-map-refresh)
+      # REQ-112: almash-map-tiles.timer: refreshes files that exist and are old; never makes the first ones
+      map_tiles refresh "$dir" ;;
     hub:owner-link)
       # emails the hub owner a one-time set-password link (creates the owner first when no staff exist); prints no secret
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node owner-link.mjs info@almash.ca 'Almash owner' https://hub.almash.ca" ;;
@@ -73,10 +115,10 @@ cmd_job() {
     ajar:sourcing-overture)
       # REQ-105, REQ-031: rental businesses of every province from the newest Overture Maps release; a province whose release is in
       # already is skipped; no email leaves; prints counts only; safe to run again
-      job_run_node "$s" "$dir" "$supply; $run_ts scripts/sourcing/overture.mjs" ;;
+      job_run_node "$s" "$dir" "$shops; $run_ts scripts/sourcing/overture.mjs" ;;
     ajar:sourcing-items)
       # REQ-031: what those shops rent, from their own websites (robots.txt obeyed); bounded, goes on where it stopped; counts only
-      job_run_node "$s" "$dir" "$supply; MAX_MINUTES=50 HOSTS=24 $run_ts scripts/sourcing/items.mjs" ;;
+      job_run_node "$s" "$dir" "$shops; MAX_MINUTES=50 HOSTS=24 $run_ts scripts/sourcing/items.mjs" ;;
     ajar:sourcing-refresh)
       # REQ-105, REQ-031: both by themselves (almash-sourcing.timer, once a week). The database knows which release is in and which
       # website was read when. The files come from the installed copy, so they are copied first. Off switches: Ajar's Admin
@@ -84,7 +126,7 @@ cmd_job() {
       local work out rc step
       for step in 'overture.mjs' 'items.mjs'; do
         rc=0; work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"; cp -R "$dir/kit-supply" "$work/"
-        out=$(job_run_node "$s" "$work" "$supply; MAX_MINUTES=100 HOSTS=16 $run_ts scripts/sourcing/$step") || rc=$?
+        out=$(job_run_node "$s" "$work" "$shops; MAX_MINUTES=100 HOSTS=16 $run_ts scripts/sourcing/$step") || rc=$?
         rm -rf "$work"; out=$(tail -n 1 <<<"$out")
         if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
           job_run sourcing-refresh "$s" failed '{}'
@@ -95,6 +137,14 @@ cmd_job() {
         echo "$out"
       done
       alert "sourcing-$s" clear "recovered: the import of rental shops for $s" ;;
+    boook:supply-gta | boook:supply-on | boook:supply-ca | boook:supply-sites | boook:supply-counts)
+      # REQ-119: local businesses of Boook from the newest Overture Maps release (the Toronto area, Ontario, Canada), or their own
+      # websites; no email leaves; prints counts only; safe to run again. Off switch: Boook's Admin setting supply_on.
+      job_run_node "$s" "$dir" "$supply ${name#supply-}" ;;
+    boook:supply-refresh)
+      # REQ-119: the same by itself (almash-supply.timer, once a week): the provinces already on the site when Overture has a new
+      # release, then the websites that are due.
+      monthly_import "$s" supply-refresh supply "$dir" "$supply refresh" "the weekly import of local businesses for $s" "scripts/supply packages/kit/src/supply" ;;
     ajar:page-counts)
       # read only: how many pages the grammar can answer, by family (the kit's counts module is copied beside the job as @almash/kit)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; mkdir -p kitcopy && cp -r packages/kit/src kitcopy/ && echo '{\"type\":\"module\"}' > kitcopy/package.json; sed 's#@almash/kit/src/seo/counts.ts#../../kitcopy/src/seo/counts.ts#' scripts/seo/page-counts.mjs > scripts/seo/page-counts.run.mjs; node --experimental-strip-types --no-warnings scripts/seo/page-counts.run.mjs" ;;

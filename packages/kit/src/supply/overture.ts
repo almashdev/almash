@@ -1,5 +1,6 @@
 import { zstdDecompressSync } from 'node:zlib';
 import type { AsyncBuffer, FileMetaData } from 'hyparquet';
+import type { OverturePlace } from './kinds.ts';
 
 // Overture Maps places: free open data, a new release each month, read from its public bucket with no account. The files are
 // sorted by position, so an area is read from each file's index and then only the parts that touch it (all of Canada: 590 of
@@ -11,13 +12,7 @@ export interface Box { west: number; south: number; east: number; north: number 
 export const CANADA_BOX: Box = { west: -141, south: 41.6, east: -52, north: 72 };
 export const ONTARIO_BOX: Box = { west: -95.2, south: 41.6, east: -74.3, north: 56.9 };
 
-export interface OverturePlace {
-  id: string; confidence: number | null; operating_status?: string | null;
-  names: { primary?: string | null } | null; taxonomy: { primary?: string | null; hierarchy?: string[] | null } | null;
-  websites?: string[] | null; phones?: string[] | null; emails?: string[] | null;
-  addresses?: Array<{ freeform?: string | null; locality?: string | null; region?: string | null; postcode?: string | null; country?: string | null }> | null;
-  lat: number; lng: number;
-}
+export type { OverturePlace };
 const COLUMNS = ['id', 'confidence', 'operating_status', 'names', 'taxonomy', 'websites', 'phones', 'emails', 'addresses', 'bbox'];
 
 async function get(url: string, headers: Record<string, string> = {}): Promise<Response> {

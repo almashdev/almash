@@ -23,10 +23,11 @@ test('a business chooses its own words and money format', () => {
 });
 
 test('the CSV quotes commas and defuses spreadsheet formulas', () => {
-  const csv = ledgerCsv([{ title: 'General ledger', head: ['What', 'Amount'], rows: [['Refund, partial', '-12.50'], ['=HYPERLINK("http://x")', '1.00'], ['+1 555 0100', '2.00'], ['-not a number', '3.00']] }]);
+  const csv = ledgerCsv([{ title: 'General ledger', head: ['What', 'Amount'], rows: [['Refund, partial', '-12.50'], ['=HYPERLINK("http://x")', '1.00'], ['+1 555 0100', '2.00'], ['-not a number', '3.00'], ['-2+3', '-$1,234.50']] }]);
   assert.ok(csv.includes('"Refund, partial",-12.50'));
   assert.ok(csv.includes(`"'=HYPERLINK(""http://x"")",1.00`));
   assert.ok(csv.includes("'+1 555 0100,2.00") && csv.includes("'-not a number,3.00"));
+  assert.ok(csv.includes(`'-2+3,"-$1,234.50"`), 'a sum is not a number; an amount is');
 });
 
 test('the PDF is a PDF with every table, long cells cut to fit', async () => {

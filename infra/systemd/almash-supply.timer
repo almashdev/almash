@@ -1,0 +1,9 @@
+[Unit]
+Description=Almash: local businesses of Boook from each new Overture Maps release and their own websites (REQ-119) (timer)
+
+[Timer]
+OnCalendar=Fri *-*-* 07:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -9,11 +9,11 @@ on:
       slug:
         description: The business
         type: choice
-        options: [adrunners, ajar, almash, boook, cleanguys, hub, zillions]
+        options: [adrunners, ajar, almash, boook, buyback, cleanguys, hub, tokenrocket, zillions]
       job:
         description: The job (must be listed in infra/server/jobs.conf)
         type: choice
-        options: [owner-link, hub-check, hub-link, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-items, sourcing-refresh, notes-check, outbox-check, tick-check, ses-test, health-check, ai-test]
+        options: [app-stats, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-items, sourcing-refresh, supply-gta, supply-on, supply-ca, supply-sites, supply-counts, notes-check, outbox-check, tick-check, ses-test, health-check, ai-test]
       areas:
         description: "Ajar sourcing jobs only: province codes (ON,QC or all). Empty means the Admin setting"
         type: string

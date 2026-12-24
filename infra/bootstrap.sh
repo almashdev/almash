@@ -215,7 +215,7 @@ fi
 
 # ---------------------------------------------------------------- 8. /opt/almash (spec 2.1)
 dir 755 root:root "$A/lib" "$A/share" "$A/compose" "$A/compose/pg" "$A/compose/edge" "$A/compose/hub" "$A/compose/biz" \
-  "$A/caddy" "$A/caddy/sites" "$A/data" "$A/data/storage" "$A/data/copies" "$A/data/pg-conf" "$A/run" "$A/images"
+  "$A/caddy" "$A/caddy/sites" "$A/data" "$A/data/storage" "$A/data/copies" "$A/data/pg-conf" "$A/run" "$A/images" "$A/tiles"
 # Cloudflare Origin CA certificates (almash cert install): root only; Caddy (root in its container) reads them
 dir 700 root:root "$A/caddy/certs"
 dir 700 root:root "$A/env" "$A/backup" "$A/backup/work" "$A/state" "$A/log"
@@ -243,12 +243,14 @@ merge_env() { # committed defaults into the server's .env, keeping keys the help
 }
 merge_env "$SRC/compose/pg/.env" "$A/compose/pg/.env"
 [ -f "$A/compose/edge/.env" ] || put - "$A/compose/edge/.env" 644 <<< "ACME_EMAIL='info@almash.ca'" || true
-put "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile" 644 || true
+# a Caddyfile in use is changed only by `almash up edge`, together with the site files that must fit it (REQ-115)
+if [ ! -f "$A/caddy/Caddyfile" ]; then put "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile" 644 || true
+elif ! cmp -s "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile"; then say "NOTE: the new Caddyfile is live after: almash up edge"; fi
 # systemd units (spec 5.1, 11)
 units_changed=""
 for u in "$SRC"/systemd/*; do put "$u" "/etc/systemd/system/$(basename "$u")" 644 && units_changed=1; done
 [ -n "$units_changed" ] && systemctl daemon-reload
-for t in almash-health almash-heal almash-tick almash-backup almash-files-backup almash-wal-push almash-walg-base almash-report almash-sourcing; do
+for t in almash-health almash-heal almash-tick almash-backup almash-files-backup almash-wal-push almash-walg-base almash-report almash-sourcing almash-supply almash-map-tiles; do
   if ! systemctl is-enabled "$t.timer" > /dev/null 2>&1; then
     if systemctl enable --now "$t.timer" > /dev/null 2>&1; then changed "$t.timer"; else say "WARNING: $t.timer could not be enabled"; fi
   fi

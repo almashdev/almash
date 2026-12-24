@@ -1,4 +1,5 @@
 'use client';
+import { phoneText } from '@/lib/ui/format';
 import { useState, type HTMLAttributes } from 'react';
 import Link from 'next/link';
 import { useAct } from './useAct';
@@ -35,7 +36,7 @@ export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupDat
       <div className="row" {...handle} style={{ justifyContent: 'space-between', ...handle?.style }}>
         <div>
           <div className="h-call__who">{c.match.mode === 'none' ? callerTitle(c) : <Link href={`/people?q=${encodeURIComponent(c.number)}`} data-testid="caller-profile">{callerTitle(c)}</Link>}{company && <span data-testid="caller-company">, {company}</span>}</div>
-          <div className="small"><span className="mono">{c.number}</span> · {callState(c)}{c.live ? ` ${callTimer(c, Date.now())}` : ''} · {c.past.calls} calls, {c.past.texts} texts before</div>
+          <div className="small"><span className="mono">{phoneText(c.number)}</span> · {callState(c)}{c.live ? ` ${callTimer(c, Date.now())}` : ''} · {c.past.calls} calls, {c.past.texts} texts before</div>
         </div>
         {onClose && <button className="btn btn--ghost btn--sm" type="button" onClick={onClose}>Close</button>}
       </div>

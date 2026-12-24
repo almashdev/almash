@@ -1,41 +1,48 @@
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
-import { Card, Filters, PageHead, Table, Tiles, label, when, type Col } from '@/components/ui';
+import { SavedViews } from '@/components/SavedViews';
+import { Biz, Filters, PageHead, Table, label, type Col } from '@/components/ui';
+import { spark } from '@/lib/ui/earnings';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Reports' };
 type R = { now: Array<{ business: string; business_name: string; metric: string; value: number; synced_at: string }>;
   days: Array<{ business: string; metric: string; day: string; value: number }>; names: Record<string, string> };
 const RANGES: Array<[string, string, number]> = [['', 'Last 7 days', 7], ['30', 'Last 30 days', 30], ['90', 'Last 90 days', 90]];
 
-// Reports: every business's counts (the same ones the Today page and the weekly staff meeting use), now and by day.
+const rank = (m: string) => { const i = ['open_leads', 'open_orders', 'unanswered', 'open_todos'].indexOf(m); return i < 0 ? 9 : i; };
+
+// Reports: every business's counts (the same ones the Today page and the weekly staff meeting use), now and by day: one row per business.
 export default async function Reports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireStaff('/reports');
   const days = RANGES.find(([k]) => k === (sp.range ?? ''))?.[2] ?? 7;
-  const to = new Date();
-  const from = new Date(to.getTime() - (days - 1) * 86_400_000);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const r = await call<R>('portal_reports', s.staff_id, iso(from), iso(to));
-  const biz = sp.business && r.names[sp.business] ? sp.business : '';
-  const now = r.now.filter((n) => !biz || n.business === biz);
-  const series = new Map<string, { business: string; metric: string; total: number; last: number; first: number; n: number }>();
-  for (const d of r.days.filter((x) => !biz || x.business === biz)) {
-    const k = `${d.business}:${d.metric}`;
-    const e = series.get(k) ?? { business: d.business, metric: d.metric, total: 0, last: 0, first: d.value, n: 0 };
-    e.total += d.value; e.last = d.value; e.n += 1; series.set(k, e);
-  }
-  const rows = [...series.values()].map((e) => ({ ...e, name: r.names[e.business] ?? e.business, avg: Math.round(e.total / e.n) }));
+  // the last N days in Toronto, the businesses' own days
+  const toDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+  const from = new Date(Date.parse(`${toDay}T12:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const [r, me] = await Promise.all([call<R>('portal_reports', s.staff_id, from, toDay), call<Me>('portal_me', s.staff_id)]);
+  const order = me.businesses.filter((b) => r.names[b.slug]);
+  const biz = order.some((b) => b.slug === sp.business) ? sp.business! : '';
+  const metrics = [...new Set([...r.now, ...r.days].map((x) => x.metric))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const cell = (slug: string, metric: string) => {
+    const line = r.days.filter((d) => d.business === slug && d.metric === metric).sort((a, b) => a.day.localeCompare(b.day)).map((d) => d.value);
+    return { now: r.now.find((n) => n.business === slug && n.metric === metric)?.value ?? line.at(-1) ?? null, first: line[0] ?? null, line };
+  };
+  const rows = order.filter((b) => !biz || b.slug === biz).map((b) => ({ slug: b.slug, name: b.name, m: Object.fromEntries(metrics.map((m) => [m, cell(b.slug, m)])) }));
   const cols: Array<Col<(typeof rows)[number]>> = [
-    { key: 'name', label: 'Business' }, { key: 'metric', label: 'Count', render: (e) => label(e.metric) },
-    { key: 'first', label: 'First day', num: true }, { key: 'last', label: 'Latest day', num: true }, { key: 'avg', label: 'Daily average', num: true }
+    { key: 'name', label: 'Business', className: 'h-cardtitle', render: (b) => <Biz slug={b.slug} name={b.name} /> },
+    ...metrics.map((m) => ({ key: m, label: label(m).replace(/^./, (c) => c.toUpperCase()), num: true, render: (b: (typeof rows)[number]) => {
+      const c = b.m[m]!; const d = spark(c.line, 80, 20);
+      return c.now === null ? null : <span className="h-stat"><b>{c.now}</b>{c.first !== null && c.first !== c.now && <span className="small muted">{c.now > c.first ? 'up' : 'down'} from {c.first}</span>}{d && <svg className="h-spark h-spark--s" viewBox="0 0 80 20" aria-hidden="true" preserveAspectRatio="none"><path d={d} /></svg>}</span>;
+    } }))
   ];
   return (
     <>
-      <PageHead title="Reports" purpose="Each business's counts, as of the last sync and by day." />
+      <PageHead title="Reports" purpose="Each business's counts now, and how they moved in the days you choose." />
+      <SavedViews staff={s.staff_id} path="/reports" sp={sp} />
       <Filters base="/reports" name="range" value={sp.range ?? ''} sp={sp} options={RANGES.map(([k, t]) => [k, t] as [string, string])} />
-      <Filters base="/reports" name="business" value={biz} sp={sp} options={[['', 'All'], ...Object.entries(r.names).map(([k, v]) => [k, v] as [string, string])]} />
-      {now.length > 0 && <Tiles items={now.slice(0, 12).map((n) => ({ k: `${n.business_name}: ${label(n.metric)}`, v: n.value, sub: when(n.synced_at) }))} />}
-      <Card title="By day"><Table cols={cols} rows={rows} rowKey={(e) => `${e.business}:${e.metric}`} empty="No daily counts yet." testId="reports" /></Card>
+      <Filters base="/reports" name="business" value={biz} sp={sp} options={[['', 'All'], ...order.map((b) => [b.slug, b.name] as [string, string])]} />
+      <Table cols={cols} rows={metrics.length ? rows : []} rowKey={(b) => b.slug} sort={false} caption="Counts per business" empty="No counts yet. They arrive with the first sync of a business." testId="reports" />
     </>
   );
 }

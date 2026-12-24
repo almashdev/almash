@@ -9,19 +9,26 @@ export interface CatalogRow { call: string; name: string; area: string; label: s
 export type DoorResult<T = unknown> = { ok: true; data: T; audit_id?: string | null } | { ok: false; status: number; code: string; message: string };
 
 const reads = new Map<string, { at: number; v: DoorResult }>();
-const catalogs = new Map<string, { at: number; v: CatalogRow[] | null }>();
+const catalogs = new Map<string, { at: number; v: CatalogRow[] }>();
 const trim = <K, V>(m: Map<K, V>) => { if (m.size > 2000) m.clear(); };
 
-export async function doorCatalog(sid: string, staff: string, business: string): Promise<CatalogRow[] | null> {
+/** What a business offers. When it does not answer, the last list it gave stays (a view must not vanish because the
+ *  business is slow), and `message` says so; `rows` is null only when the hub never had one. */
+export interface Catalog { rows: CatalogRow[] | null; message: string | null }
+export async function doorCatalog(sid: string, staff: string, business: string): Promise<Catalog> {
   const key = `${staff}|${business}`;
   const hit = catalogs.get(key);
-  if (hit && Date.now() - hit.at < 300_000) return hit.v;
+  if (hit && Date.now() - hit.at < 300_000) return { rows: hit.v, message: null };
   const actor = await actorFor(sid, business);
-  if (!actor) return null;
+  if (!actor) return { rows: null, message: 'You have no access to that business.' };
   const r = await callBusiness<CatalogRow[]>(business, 'GET', '/door/catalog', { actor });
-  const v = r.ok && Array.isArray(r.data) ? r.data : null;
-  if (v) { catalogs.set(key, { at: Date.now(), v }); trim(catalogs); }
-  return v;
+  if (r.ok && Array.isArray(r.data)) {
+    const v = r.data.filter((c) => c && typeof c.call === 'string' && typeof c.name === 'string');
+    trim(catalogs); catalogs.set(key, { at: Date.now(), v });
+    return { rows: v, message: null };
+  }
+  if (!r.ok && r.status === 404) return { rows: null, message: 'It has not added the hub bridge yet.' };
+  return { rows: hit?.v ?? null, message: r.ok ? 'Its answer could not be read.' : r.message };
 }
 
 export async function doorCall<T = unknown>(sid: string, staff: string, business: string, call: string, name: string, params: Record<string, unknown> = {},

@@ -12,9 +12,36 @@
 		# only Cloudflare's own header: X-Forwarded-For can carry anything a caller wrote before Cloudflare appended to it
 		client_ip_headers CF-Connecting-IP
 	}
-	# White label (Zillions): a customer domain gets a certificate only when Zillions says it is registered
+	# White label (REQ-115): a customer's domain gets a certificate only when exactly one business says it is its own (infra/hosts)
 	on_demand_tls {
-		ask http://zillions-web:3000/internal/tls-allowed
+		ask http://almash-hosts:3000/ask
+	}
+}
+
+# The live map's street files (REQ-112), the same on every site host: /opt/almash/tiles, read only, made by lib/tiles.sh.
+# Only the three known names; byte ranges and ETag are file_server's own. A missing file is a plain 404 here, never the
+# app's page (the map then draws its built-in outline). The browser keeps a file a day, then asks if it changed.
+(almash_map_tiles) {
+	handle_path /live-map/tiles/* {
+		root * /srv/live-map-tiles
+		@map {
+			path /ontario.pmtiles /world.pmtiles
+			file
+		}
+		header @map {
+			Content-Type application/vnd.pmtiles
+			Cache-Control "public, max-age=86400, must-revalidate"
+		}
+		@status {
+			path /status.json
+			file
+		}
+		header @status Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		header X-Robots-Tag noindex
+		@other not path /ontario.pmtiles /world.pmtiles /status.json
+		respond @other 404
+		file_server
 	}
 }
 
@@ -32,7 +59,14 @@
 	request_header @not_cloudflare -CF-Region-Code
 	request_header @not_cloudflare -CF-IPLatitude
 	request_header @not_cloudflare -CF-IPLongitude
+	request_header @not_cloudflare -CF-IPContinent
+	request_header @not_cloudflare -CF-Timezone
+	request_header @not_cloudflare -CF-Postal-Code
+	request_header @not_cloudflare -CF-Metro-Code
 	request_header @not_cloudflare -CF-Ray
+	# every service behind a site, the api ones too, gets the visitor's address as this server knows it
+	request_header CF-Connecting-IP {client_ip}
+	import almash_map_tiles
 }
 
 # The app behind a site, with the waiting that makes a deploy or a restart invisible to visitors (spec 8.2).
@@ -50,4 +84,43 @@
 	}
 }
 
+# White label (REQ-115): the business that claims the host serves it. almash-hosts (infra/hosts) answers which one, or 404. A business
+# whose free pages are names under its own domain adds this to its infra/site.caddy (the deploy adds the certificate line):
+#   *.example.com {
+#   	import almash_white_label
+#   }
+(almash_white_label) {
+	import almash_common
+	request_body {
+		max_size 55MB   # a print shop's artwork is up to 50MB
+	}
+	request_header X-Real-IP {client_ip}
+	# in this order: a caller's own X-Almash-Slug never reaches the proxy line
+	route {
+		@white_label_internal path /internal /internal/*
+		respond @white_label_internal 404
+		request_header -X-Almash-Slug
+		forward_auth almash-hosts:3000 {
+			uri /route
+			header_up X-Almash-Host {host}
+			header_up -Cookie
+			header_up -Authorization
+			copy_headers X-Almash-Slug
+		}
+		import almash_app {header.X-Almash-Slug}-web:3000
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
 import sites/*.caddy
+
+# Every other name: a customer's own domain. The server owns this block (one per server); a deploy leaves an app's own `https://` out.
+https:// {
+	tls {
+		on_demand
+	}
+	import almash_white_label
+}

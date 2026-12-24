@@ -51,6 +51,7 @@ cmd_pin() {
 cmd_bootstrap() {
   local t admin_pub; t=$(mktemp -d)
   git -C "$REPO_ROOT" rev-parse HEAD > "$REPO_ROOT/infra/REVISION" 2>/dev/null || true
+  bash "$REPO_ROOT/infra/pack.sh"
   tar -C "$REPO_ROOT" -czf "$t/infra.tgz" infra
   srv 'cat > /tmp/almash-infra.tgz' < "$t/infra.tgz"
   ssh_setup

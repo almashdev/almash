@@ -1019,7 +1019,7 @@ How to use this file:
 
 ### REQ-103 Port every CarmaCars change to the Almash builds (CarmaCars REQ-1177)
 - Status: in progress
-- Proof: docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A). Dec 19 ports: kit 0.40.0 (PR 293: upsell, AppleRelayNote Hide My Email note, mail-auth check, chat hold lines; CarmaCars 1065, 1142, 1145) merged on Ajar 88, Boook 93, CleanGuys 81, Zillions 100, AdRunners 78, TokenRocket 77, BuyBack 64, PiggyBank 58; Lens kit 0.41.0/0.41.1 (PR 294, 295; CarmaCars 1096, 1097) on Boook 94, CleanGuys 82, TokenRocket 78. Lens waits for a cookie consent notice on Ajar, Zillions, BuyBack and AdRunners; not on PiggyBank. Open: CarmaCars 6780 inbound_ack, mail-auth check in brand CI, Zillions quantity upsell. Live after the brand deploys
+- Proof: docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A). Dec 19 ports: kit 0.40.0 (PR 293: upsell, AppleRelayNote Hide My Email note, mail-auth check, chat hold lines; CarmaCars 1065, 1142, 1145) merged on Ajar 88, Boook 93, CleanGuys 81, Zillions 100, AdRunners 78, TokenRocket 77, BuyBack 64, PiggyBank 58; Lens kit 0.41.0/0.41.1 (PR 294, 295; CarmaCars 1096, 1097) on Boook 94, CleanGuys 82, TokenRocket 78. Lens waits for a cookie consent notice on Ajar, Zillions, BuyBack and AdRunners; not on PiggyBank. The Zillions quantity upsell is built (zillions src/lib/pricing/engine.ts, src/features/editor/CanvasEditor.tsx, src/server/mobile/commerce.ts). Open: the automatic first reply (CarmaCars 6780), the mail-auth check in the CI of seven brands
 - Test: GAP (a matrix is a document; each KIT build adds its own test)
 - Lens (CarmaCars REQ-1096, REQ-1097, Dec 19): kit 0.41.0 `lens` and `sql/lens.sql.tmpl` (recordings, heat maps, rage and dead clicks, AI-channel visits, Watch page on a live visitor). Test: packages/kit/src/lens/model.test.ts, packages/kit/src/sql/tests/25_lens.sql. Brand wiring PRs follow.
 - Asked: Dec 15 2026 08:08 UTC (owner, relayed by the coordinator)
@@ -1115,43 +1115,74 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 24 2026 20:13 UTC (owner)
 - Owner: "Forget every single rule I've told you about conserving usage. Spawn as many agents as you want and get every single task done that I've ever told you to get done. Finish it all ASAP. I want everything completed and urgently." and "Brainstorm as many things that would make any of the builds better, and do very thorough testing on every single build, and then implement it. And do all of the ideas that I've previously noted, implement them all right now."
+- Owner (Dec 24 21:20 UTC): "Make sure every single agent is live and working for every single business, and it's properly set up. And make sure every single website and app is all live and working." and "make sure the SEO is done properly for every single business".
 - Rule: the usage limits (number of helpers, held work) are lifted. The safety rules stay: money out, deletions, purchases and sign-ins are the owner's. Each brand has one thread that owns its repo; one thread owns the hub, the kit and the shared platform. This list is edited by one thread, from the states the others report.
 - Proof: the 64 requests open on Dec 24 are each handed to one thread.
 - Test: GAP (each request and each new idea carries its own test)
 - Done when: every request here is done or waits only on an owner step that he has been given, and each brand's website, portals and phone app has been walked as every role with the faults fixed.
 
 ### REQ-114 One shared customer login across the brands
-- Status: not started
+- Status: in progress
 - Asked: Dec 24 2026 20:14 UTC (owner)
 - Owner: "And do all of the ideas that I've previously noted, implement them all right now." (the shared login of REQ-041)
 - Rule: the hub issues the sign-in, one kit module reads it, each brand adds a small hook. Not CarmaCars and not PiggyBank. Marketing consent stays per brand.
-- Proof: none yet
-- Test: GAP
+- Proof: almash PR 343 (hub 0033_customer_login, kit 0.52.0 customer-login); each brand adopts it from docs/kit/customer-login.md
+- Test: hub/db/tests, packages/kit/src/customer-login, hub/scripts/e2e/buttons.mjs
 - Done when: a test customer signs in once and opens their account on every live hub brand, and a suspended one is refused on all of them.
 
 ### REQ-115 White-label plans, free and paid, from one kit module
-- Status: not started
+- Status: in progress
 - Asked: Dec 24 2026 20:14 UTC (owner)
 - Owner: "And do all of the ideas that I've previously noted, implement them all right now." (the white-label tiers of REQ-041)
 - Rule: one kit module with the plans, plus the shared certificate and host router for partner sites. Prices are settings an Admin edits.
-- Proof: none yet
-- Test: GAP
+- Proof: almash PR 343 (kit 0.52.0 plans and personal-page, infra/hosts); each brand adopts it from docs/kit/plans.md
+- Test: packages/kit/src/sql/tests/30_plans.sql, 31_personal_page.sql, packages/kit/src/plans/plans.pg.test.ts, infra/hosts/server.test.mjs, infra/tests/white-label.sh
 - Done when: a test partner on each plan gets what the plan says on their own host, and an unpaid plan falls back to the free one.
 
 ### REQ-116 Hub tested end to end and improved
-- Status: not started
+- Status: in progress
 - Asked: Dec 24 2026 20:14 UTC (owner)
 - Owner: "Brainstorm as many things that would make any of the builds better, and do very thorough testing on every single build, and then implement it."
 - Rule: the hub half of REQ-113: every hub page walked as every role against live businesses, faults fixed, improvements built.
-- Proof: none yet
-- Test: GAP
+- Proof: almash PR 343 (faults fixed and improvements built) and PR 340 (staff sign-in for five brands)
+- Test: hub/scripts/e2e/crawl.mjs, buttons.mjs, access.mjs, modes.mjs and the hub database and unit suites
 - Done when: the list of pages walked and improvements shipped is in docs, each with its test.
 
 ### REQ-117 Phone app style check in the kit (the Almash half of CarmaCars REQ-328)
-- Status: not started
+- Status: in progress
 - Asked: Dec 24 2026 20:14 UTC (owner)
 - Owner: "do very thorough testing on every single build"
 - Rule: one check in the kit that every brand app runs in CI.
+- Proof: almash PR 343 (kit 0.52.0 native-style-check); findings per brand in docs/almash-port/native-style-dec24.md; brands add it to their CI
+- Test: packages/kit native-style-check tests
+- Done when: the check runs in the CI of every brand with an app and fails on a seeded fault.
+
+### REQ-118 Every nearby rental business on ajar.rent
+- Status: in progress
+- Asked: Dec 24 2026 20:30 UTC (owner)
+- Owner: "The stuff for ajar.rent of you scraping every single nearby rental business and onboarding an inventory to our website and then sending over their account invitation to them and letting them know every time they get a booking. But then every time they don't claim a booking, when it comes in, it gets moved on to the next rental company, should be implemented right now"
+- Owner (Dec 24 21:43 UTC): "a big emphasis on doing the ajar.rent stuff on every single rental company nearby, and implementing all of their inventory onto the website directly, and then sending them an account link to invite them to make an account." and "I want you to have extremely high goals as to how many you're doing for all of this."
+- Owner (Dec 24 21:44 UTC): "Ajar.rent can do every category of rentals, including event rentals, tool rentals, everything."
+- Rule: only sources we may lawfully store and use. Invitations and booking notices follow CASL and CAN-SPAM, from a warmed sending subdomain, with who we are, a mailing address and one-click unsubscribe. Nothing is sent before that check is recorded. Vehicles come only from CarmaCars or from owners who post them.
 - Proof: none yet
 - Test: GAP
-- Done when: the check runs in the CI of every brand with an app and fails on a seeded fault.
+- Done when: every nearby rental business we can lawfully source is on ajar.rent with its inventory, has been invited to claim its account, is told of each booking request, and an unclaimed request moves on to the next business.
+
+### REQ-119 Small stays, boats, jet skis and chauffeurs on boook.ca
+- Status: in progress
+- Asked: Dec 24 2026 21:43 UTC (owner)
+- Owner: "you can do the same thing with any of the local short-term rental Airbnbs and properties, and like small local motels / resorts / hotels that are very small or boutique, and putting them onto book.ca. And then setting them an account link. And feel free to do the same thing for boat and jet ski companies as well as black truck rental companies or chauffeur companies."
+- Owner (Dec 24 21:44 UTC): "Book.ca can only do boat, jet ski, vehicles, chauffeur, and small stays." and "for Ajar and Book, make sure that the only vehicles you put are the CarmaCars ones."
+- Owner (Dec 24 21:47 UTC): "allow people to post cards onto a book and a jar directly, and then the stuff added there goes to karma cards or to a book through there, and do the same thing for jet skis, vehicles, chauffeur, boats, and small cities as well. So don't force people to go through the respective business, just allow it to be connected." (dictated: cards = cars, a book = Boook, a jar = Ajar, small cities = small stays)
+- Rule: the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit.
+- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 16,000 to list. Not live yet
+- Test: Boook db/tests/58_supply.sql and its smoke run; packages/kit/src/supply/supply.test.ts; infra/tests/supply-refresh.test.sh
+- Done when: small stays, boat, jet ski and chauffeur businesses across Canada (Ontario first) are on boook.ca with what they offer; each with a published email has been invited to claim its account, with an unsubscribe link; cars come only from CarmaCars or from owners who post them; owners can post directly on Boook or Ajar and it shows on the other sites, with no double booking.
+
+### REQ-120 iPhone features in every business app
+- Status: in progress
+- Asked: Dec 24 2026 21:43 UTC (owner)
+- Owner: "make sure the app builds for each of the businesses is thoroughly done, including the widgets, the lock screen widget as well, the notifications, the dynamic island, and any other iPhone touches."
+- Proof: none yet
+- Test: GAP
+- Done when: each brand app has home and Lock Screen widgets, Live Activities with the Dynamic Island where the brand has something in progress to follow, and every event mapped per role to what it sends, where it shows and what a tap opens, with tests. Store release waits on the Almash Apple and Google accounts.

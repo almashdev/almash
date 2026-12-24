@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { sortFields, sortOptions, valuesOf, type SortKey } from '@/lib/ui/sort';
 import { SortedBody, SortSelect } from './SortTable';
+import { ActiveFilter } from './ActiveFilter';
 import { ago, cents, when } from '@/lib/ui/format';
 
 // The portal's server-rendered pieces: dense tables (cards on a phone), tabs, tiles, badges, page heads. The shared
@@ -18,7 +19,11 @@ export function Table<T extends Record<string, unknown>>({ cols, rows, empty = '
   if (!rows.length) return <p className="h-empty" data-testid={testId ? `${testId}-empty` : undefined}>{empty}</p>;
   const fields = sort && rows.length > 1 ? sortFields(rows) : null;
   const options = fields ? sortOptions(fields) : [];
-  const cells = (r: T) => cols.map((c) => <td key={c.key} data-label={c.label} className={[c.num ? 'num' : '', c.className ?? ''].join(' ').trim() || undefined}>{c.render ? c.render(r) : fmt(r[c.key])}</td>);
+  // a cell with nothing in it leaves the phone card (is-empty); on a wide table the column keeps it
+  const cells = (r: T) => cols.map((c) => {
+    const v = c.render ? c.render(r) : blank(r[c.key]) ? null : fmt(r[c.key]);
+    return <td key={c.key} data-label={c.label} className={[c.num ? 'num' : '', blank(v) ? 'is-empty' : '', c.className ?? ''].filter(Boolean).join(' ') || undefined}>{v}</td>;
+  });
   const items = options.length && fields ? rows.map((r, i) => ({ k: rowKey ? rowKey(r, i) : String(r.id ?? i), v: valuesOf(r, fields), node: <tr>{cells(r)}</tr> })) : null;
   return (
     <>
@@ -33,6 +38,8 @@ export function Table<T extends Record<string, unknown>>({ cols, rows, empty = '
     </>
   );
 }
+
+const blank = (v: unknown) => v === null || v === undefined || v === '' || v === false;
 
 export function fmt(v: unknown): ReactNode {
   if (v === null || v === undefined || v === '') return <span className="muted">none</span>;
@@ -67,7 +74,7 @@ export function Tabs({ items, current, label: aria = 'Sections' }: { items: Arra
 
 export function Tiles({ items }: { items: Array<{ k: string; v: ReactNode; sub?: ReactNode; href?: string; warn?: boolean }> }) {
   return (
-    <div className="h-tiles">
+    <div className={`h-tiles${items.length === 3 ? ' h-tiles--3' : ''}`}>
       {items.map((i) => {
         const body = <><span className="h-tile__k">{i.k}</span><b className="h-tile__v">{i.v}</b>{i.sub ? <span className="h-tile__s">{i.sub}</span> : null}</>;
         return i.href
@@ -102,6 +109,16 @@ export function Kv({ rows }: { rows: Array<[string, ReactNode]> }) {
   return <dl className="h-kv">{rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 
+/** Details behind a tap: the page stays short, everything is still one tap away. */
+export function More({ label: text, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+  return <details className="h-more" data-testid={testId}><summary>{text}</summary><div className="h-more__body">{children}</div></details>;
+}
+
+/** A business's name with its own colour dot, so a mixed list reads at a glance (the name always stays: colour is never alone). */
+export function Biz({ slug, name }: { slug: string; name: string }) {
+  return <span className="h-biz" data-biz={slug}>{name}</span>;
+}
+
 /** Filter links that keep the rest of the query string. */
 export function Filters({ base, name, value, options, sp }: { base: string; name: string; value: string; options: Array<[string, string]>; sp?: Record<string, string | undefined> }) {
   const href = (v: string) => {
@@ -113,6 +130,7 @@ export function Filters({ base, name, value, options, sp }: { base: string; name
   return (
     <nav className="h-filters" aria-label={`Filter by ${name.replace(/_/g, ' ')}`}>
       {options.map(([v, l]) => <Link prefetch={false} scroll={false} key={v || 'all'} href={href(v)} aria-current={value === v ? 'page' : undefined}>{l}</Link>)}
+      <Suspense fallback={null}><ActiveFilter /></Suspense>
     </nav>
   );
 }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -25,6 +26,13 @@ test('chains, towers, drafting offices and car rental firms are not', () => {
   assert.equal(kinds('Pine Inn', 'inn', { websites: ['https://www.marriott.com/x'] }), null, 'a chain by its website');
   assert.equal(kinds('Pine Inn', 'inn', { operating_status: 'permanently_closed' }), null);
   assert.equal(kinds('Pine Inn', 'inn', { addresses: [{ region: 'NY', country: 'US' }] }), null);
+});
+test('a stay with no website of its own is listed only when its name says that it is one', () => {
+  assert.match(kinds('Club des Pistes', 'hotel', { websites: [] })!, /held/);
+  assert.match(kinds('Pine Lake Motel', 'motel', { websites: [] })!, /listed/);
+  assert.match(kinds('Ryan Mansion', 'hotel')!, /listed/);
+  for (const n of ['Dufferin Concrete', 'Centre de Ski Mont Blanc', 'Resort Owners Group']) assert.doesNotMatch(kinds(n, 'hotel') ?? '', /listed/, n);
+  assert.equal(ownSite(['https://abnb.me/abc']), null);
 });
 test('a doubtful place is held, not listed', () => {
   assert.equal(kinds('Pine Inn', 'inn', { confidence: 0.4 }), 'stay:inn:held');
@@ -120,4 +128,10 @@ test('a whole feed is read page by page; a failed page fails the read', async ()
   assert.deepEqual(two.map((x) => x.id), ['a1', 'b2']);
   await assert.rejects(readFeed('boook', { fetcher: answer({ '': { v: 1, items: [item], next: 'gone' } }) }), /answered 500/);
   await assert.rejects(readFeed('boook', { fetcher: answer({ '': { v: 1, items: [], next: 'a' }, a: { v: 1, items: [], next: 'a' } }) }), /repeats/);
+});
+
+test('the web half never reaches the parquet reader, not even through a type', () => {
+  const seen = new Set<string>(), walk = (f: string) => { if (seen.has(f)) return; seen.add(f); for (const m of readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/from '(\.\/[^']+)'/g)) walk(m[1]!); };
+  walk('./index.ts');
+  assert.deepEqual([...seen].sort(), ['./feed.ts', './index.ts', './kinds.ts']);
 });

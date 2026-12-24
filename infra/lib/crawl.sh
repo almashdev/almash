@@ -14,6 +14,29 @@ crawl_collect() {
   docker logs -t --since "$since" "$CRAWL_LOG_NAME" 2>&1 | grep -iE 'googlebot|google-inspectiontool|bingbot' || true
 }
 
+# app_requests <domain>: what a site was asked, from Caddy's log lines on stdin, as counts (job app-stats). Paths are cut to
+# their first part; one that is not a plain word (it could be a name, a number or a token) is counted as "(other)".
+# Of the visitors themselves it says only how many there were and what share the busiest made.
+app_requests() {
+  jq -R -c --arg dom "$1" '
+    try (capture("handled request\\s+(?<j>\\{.*\\})\\s*$") | (.j | fromjson)
+      | select(((.request.host // "") | ascii_downcase) == $dom)
+      | ((.request.headers["User-Agent"] // [""])[0]) as $ua
+      | { v: (.request.client_ip // .request.remote_ip // ""),
+          a: (if ($ua | test("googlebot|google-inspection"; "i")) then "google" elif ($ua | test("bingbot"; "i")) then "bing"
+              elif ($ua | test("bot|crawl|spider|gpt|claude|perplexity|bytes|ahrefs|semrush"; "i")) then "other-bot"
+              elif ($ua | test("mozilla"; "i")) then "browser" else "program" end),
+          s: (.status // 0), ms: ((.duration // 0) * 1000 | round),
+          p: (((.request.uri // "/") | split("?")[0] | split("/")[1] // "") as $f
+              | if $f == "" or ($f | test("^[a-z][a-z-]{0,20}$")) then "/" + $f else "/(other)" end) }) catch empty' |
+    jq -s -r '
+      def line: "\(length) requests, \(map(select(.s >= 500)) | length) failed, slowest \(map(.ms) | max // 0) ms, middle \(map(.ms) | sort | .[length / 2 | floor] // 0) ms";
+      "last 15 minutes: \(line)",
+      (group_by(.v) | map(length) | sort | reverse | "  from \(length) visitors; the busiest made \(.[0] // 0), the ten busiest \(.[0:10] | add // 0)"),
+      (group_by(.a)[] | "  by \(.[0].a): \(line)"),
+      (group_by(.p) | sort_by(-(map(.ms) | add)) | .[0:12][] | "  \(.[0].p): \(line)")'
+}
+
 # crawl_events <domain>: the crawler requests of one site as one JSON object a line, from docker log lines on stdin
 crawl_events() {
   jq -R -c --arg dom "$1" '

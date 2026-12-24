@@ -17,6 +17,7 @@ cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/" 2>/dev/null || true
 [ -d "$REPO_ROOT/infra/jobs/_shared" ] && cp -r "$REPO_ROOT/infra/jobs/_shared/." "$t/st/"
 [ -d "$REPO_ROOT/packages/kit/data" ] && cp -r "$REPO_ROOT/packages/kit/data" "$t/st/packages/kit/data"
 [ -d "$REPO_ROOT/packages/kit/src/seo" ] && { mkdir -p "$t/st/packages/kit/src"; cp -r "$REPO_ROOT/packages/kit/src/seo" "$t/st/packages/kit/src/seo"; }
+[ -d "$REPO_ROOT/packages/kit/src/supply" ] && { mkdir -p "$t/st/packages/kit/src"; cp -r "$REPO_ROOT/packages/kit/src/supply" "$t/st/packages/kit/src/supply"; }
 # shellcheck disable=SC2086 # the file list splits on purpose
 tar -C "$t/st" -czf "$t/job.tgz" $files
 srv 'sudo rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"
