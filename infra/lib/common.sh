@@ -19,6 +19,11 @@ PG_CONTAINER="${ALMASH_PG_CONTAINER:-postgres}"
 PG_SUPERUSER="${ALMASH_PG_SUPERUSER:-supabase_admin}"
 
 say() { echo "[almash] $*" >&2; }
+# mask_sql_errors: stdin to stdout with the values in a database error hidden (infra/mask-sql-errors.sed): the deploy log is
+# public. When the mask itself cannot run, nothing of the error is shown.
+mask_sql_errors() { sed -u -E -f "$SHARE/mask-sql-errors.sed" 2> /dev/null || { cat > /dev/null; echo "[almash] a database message was hidden (no $SHARE/mask-sql-errors.sed)"; }; }
+# mask_run <command> [args]: runs it with its stderr masked; stdin, stdout and its exit status stay as they are
+mask_run() { ( set -o pipefail; { "$@" 2>&1 >&3 3>&- | mask_sql_errors >&2; } 3>&1 ); }
 die() { echo "[almash] ERROR: $*" >&2; exit 1; }
 need() { local c; for c in "$@"; do command -v "$c" > /dev/null || die "missing command: $c"; done; }
 now_stamp() { date -u +%Y-%m-%dT%H%MZ; }

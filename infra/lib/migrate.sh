@@ -5,7 +5,8 @@
 # itself. Files: NNNN_lower_snake.sql, applied in number order, each in one transaction as <code>_migrator after
 # `set role <code>_owner`, recorded in app.schema_migrations with its SHA-256. An applied file whose hash differs
 # from the repository's, an applied file missing from the repository, or a pending file numbered below an applied
-# one stops the run before anything is changed.
+# one stops the run before anything is changed. What psql says about an error reaches a public deploy log: every call here goes
+# through mask_run (common.sh), which hides the values and keeps the kind of error and the exit status.
 
 MIG_NAME_RE='^([0-9]{4})_([a-z0-9]+(_[a-z0-9]+)*)\.sql$'
 
@@ -70,7 +71,7 @@ mig_rehash_ok() {
 mig_applied() {
   local code; code=$(reg_get "$1" code)
   printf 'set role %s_owner;\nselect number, name, sha256 from app.schema_migrations order by number;\n' "$code" |
-    pg_as "$1" migrator psql -At -F'|'
+    mask_run pg_as "$1" migrator psql -At -F'|'
 }
 
 # mig_extensions <slug>: creates what db/extensions.txt asks for, when the allow-list has it
@@ -78,7 +79,7 @@ mig_applied() {
 mig_grant_backup() {
   local s="$1" code
   code=$(reg_get "$s" code)
-  cat <<SQL | pg_super "$(reg_get "$s" db)" > /dev/null
+  cat <<SQL | mask_run pg_super "$(reg_get "$s" db)" > /dev/null
 do \$g\$ declare n text; begin
   for n in select nspname from pg_namespace
     where nspname not in ('pg_catalog','information_schema','extensions','pg_toast','auth','storage','realtime','_realtime','graphql','graphql_public','vault','pgsodium','pgsodium_masks','supabase_functions','supabase_migrations','net','cron','pgbouncer')
@@ -105,7 +106,7 @@ SQL
 }
 mig_grant_auth() {
   local s="$1"
-  mig_grant_auth_sql "$(reg_get "$s" code)" | pg_super "$(reg_get "$s" db)" > /dev/null
+  mig_grant_auth_sql "$(reg_get "$s" code)" | mask_run pg_super "$(reg_get "$s" db)" > /dev/null
 }
 
 mig_extensions() {
@@ -119,7 +120,7 @@ mig_extensions() {
     [ -n "$sql" ] || sql="set client_min_messages = warning;"$'\n'
     sql="${sql}create extension if not exists \"$name\" schema extensions;"$'\n'
   done < "$EXT_FILE"
-  [ -n "$sql" ] && printf '%s' "$sql" | pg_super "$(reg_get "$s" db)" > /dev/null
+  [ -n "$sql" ] && printf '%s' "$sql" | mask_run pg_super "$(reg_get "$s" db)" > /dev/null
   return 0
 }
 
@@ -168,7 +169,7 @@ cmd_migrate() {
       # An owner-approved record fix (rehash.conf in the migrations folder: `NNNN old_sha new_sha`): only this exact pair, and
       # only after the deploy's drift check has shown the live schema equals the one these files build.
       mig_rehash_ok "$num" "$sha" "${MIG_SHA[$num]}" || die "$base was edited after it was applied (database $sha, file ${MIG_SHA[$num]}); write a new migration instead"
-      printf "update app.schema_migrations set sha256 = '%s' where number = %d and sha256 = '%s';\n" "${MIG_SHA[$num]}" "$num" "$sha" | pg_super "$(reg_get "$s" db)" > /dev/null
+      printf "update app.schema_migrations set sha256 = '%s' where number = %d and sha256 = '%s';\n" "${MIG_SHA[$num]}" "$num" "$sha" | mask_run pg_super "$(reg_get "$s" db)" > /dev/null
       say "$s: recorded hash of $base corrected (rehash.conf)"
     fi
   done < <(mig_applied "$s")
@@ -188,7 +189,7 @@ cmd_migrate() {
   for f in "${pending[@]}"; do
     base=$(basename "$f"); n=$((10#${base:0:4})); name="${base:5}"; name="${name%.sql}"
     t0=$(date +%s)
-    mig_prep_sql "$f" "$maxa" | pg_super "$(reg_get "$s" db)" > /dev/null
+    mig_prep_sql "$f" "$maxa" | mask_run pg_super "$(reg_get "$s" db)" > /dev/null
     if ! {
       printf 'set client_min_messages = warning;\nbegin;\nset role %s_owner;\n' "$code"
       cat "$f"
@@ -196,7 +197,7 @@ cmd_migrate() {
       printf "insert into app.schema_migrations (number, name, sha256, applied_by) values (%d, '%s', '%s', session_user || ' via %s');\n" \
         "$n" "$name" "${MIG_SHA[$n]}" "$actor"
       printf 'commit;\n'
-    } | pg_as "$s" migrator psql > /dev/null; then
+    } | mask_run pg_as "$s" migrator psql > /dev/null; then
       job_run migrate "$s" failed "{\"number\":$n}"
       die "$base failed; it was rolled back and nothing after it ran"
     fi
@@ -225,32 +226,32 @@ cmd_db_drift() {
   w=$(mktemp -d "${TMPDIR:-/tmp}/almash-drift.XXXXXX"); CLEANUP_DIRS+=("$w")
   # as the superuser: a table made by hand may not be readable by any business role
   # the server's own public.digest wrapper is part of the live database before its first migration needs it
-  mig_prep_sql /dev/null 1 | pg_super "$db" > /dev/null
+  mig_prep_sql /dev/null 1 | mask_run pg_super "$db" > /dev/null
   pg_super_tool pg_dump "$db" --schema-only "${DRIFT_EXCLUDE[@]}" | drift_normalise > "$w/live.sql"
   scratch_start "drift-$s"
   for r in $(db_role_suffixes "$s"); do vars+=(-v "pw_$r=$(rand_hex 8)"); done
-  db_render "$s" | scratch_psql postgres "${vars[@]}" > /dev/null
+  db_render "$s" | mask_run scratch_psql postgres "${vars[@]}" > /dev/null
   if [ -f "$EXT_FILE" ]; then
     grep -vE '^[[:space:]]*(#|$)' "$EXT_FILE" | tr -d '[:space:]' | while IFS= read -r name; do
       [ -n "$name" ] && echo "create extension if not exists \"$name\" schema extensions;"
-    done | scratch_psql "$db" > /dev/null
+    done | mask_run scratch_psql "$db" > /dev/null
   fi
-  mig_prep_sql /dev/null 1 | scratch_psql "$db" > /dev/null
+  mig_prep_sql /dev/null 1 | mask_run scratch_psql "$db" > /dev/null
   # the scratch database has no Auth service: stand-ins for the helpers its policies call (the auth schema is not compared)
-  cat <<'SQL' | scratch_psql "$db" > /dev/null
+  cat <<'SQL' | mask_run scratch_psql "$db" > /dev/null
 create schema if not exists auth;
 create or replace function auth.jwt() returns jsonb language sql stable as $f$ select '{}'::jsonb $f$;
 create or replace function auth.uid() returns uuid language sql stable as $f$ select null::uuid $f$;
 create or replace function auth.role() returns text language sql stable as $f$ select 'anon'::text $f$;
 create or replace function auth.email() returns text language sql stable as $f$ select null::text $f$;
 SQL
-  mig_grant_auth_sql "$code" | scratch_psql "$db" > /dev/null
+  mig_grant_auth_sql "$code" | mask_run scratch_psql "$db" > /dev/null
   while IFS='|' read -r num name sha; do
     [ -n "$num" ] || continue
     f="$MIG_DIR/${MIG_BASE[$num]}"
-    mig_prep_sql "$f" "$prev" | scratch_psql "$db" > /dev/null
+    mig_prep_sql "$f" "$prev" | mask_run scratch_psql "$db" > /dev/null
     prev=$num
-    { printf 'begin;\nset role %s_owner;\n' "$code"; cat "$f"; printf '\n;\ncommit;\n'; } | scratch_psql "$db" > /dev/null ||
+    { printf 'begin;\nset role %s_owner;\n' "$code"; cat "$f"; printf '\n;\ncommit;\n'; } | mask_run scratch_psql "$db" > /dev/null ||
       die "drift: ${MIG_BASE[$num]} does not apply to an empty database"
   done < <(mig_applied "$s")
   scratch_tool pg_dump --schema-only "${DRIFT_EXCLUDE[@]}" -d "$db" | drift_normalise > "$w/expected.sql"

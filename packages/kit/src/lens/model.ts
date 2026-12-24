@@ -186,16 +186,31 @@ function ownUrl(raw: string, origin?: string): boolean {
 const ownSrcset = (v: string, origin?: string) => v.split(',').every((c) => ownUrl(c.trim().split(/\s+/)[0] ?? '', origin));
 const noQuery = (u: string) => u.replace(/[?#].*$/s, '');
 
+/** Emails, phone and long numbers in the text and the attributes of a copy become dots; the numbers of a stylesheet, of an inline
+ *  style and of a drawing (a path, its points) are the page's look and stay (REQ-112). */
+const maskMarkup = (html: string) => html.split(/(<style\b[^>]*>[\s\S]*?(?:<\/style\s*>|$))/i).map((part, i) => (i % 2 ? part
+  : part.replace(/(^|>)([^<>]+)/g, (_m, a: string, t: string) => a + maskText(t))
+    .split(/(\s(?:style|d|points|viewBox|transform)\s*=\s*(?:"[^"]*"|'[^']*'))/i).map((x, j) => (j % 2 ? x : maskText(x))).join(''))).join('');
+
 /** What a staff screen draws, whatever was stored: no script, no event attribute, no script address, no meta refresh, no
  *  frames, no forms to submit, no address of another site (src, srcset, poster, CSS url() and @import), no query string on a
  *  link, no data-*, title, alt or placeholder text, and a Content-Security-Policy that blocks any other fetch. The viewer is
  *  also a sandbox without scripts; this keeps a forged copy a picture. `origin` is the site's own origin. */
 export function sanitizeCopy(html: string, origin?: string): string {
   let s = html;
-  s = s.replace(/<(script|noscript|iframe|object|embed|frame|frameset|applet|base|meta|template)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, '');
-  s = s.replace(/<(script|iframe|object|embed|frame|base|meta|link\b[^>]*rel=["']?(?:preload|modulepreload|prefetch|dns-prefetch|preconnect))[^>]*>/gi, '');
-  s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-  s = s.replace(/\s(href|src|action|formaction|xlink:href|data|srcdoc)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'>\s]*\2/gi, ' $1="#"');
+  // Only elements that have an end tag go up to it (or to the end of the text). base, meta, embed and frame have none: that rule
+  // took the whole page with them, and the recorder puts a base first in every copy, so every replay, heat map and live screen
+  // was blank (REQ-103). Again until nothing changes: a removed tag can leave the halves of another one side by side.
+  for (let was = ''; was !== s;) {
+    was = s;
+    s = s.replace(/<(script|noscript|iframe|object|frameset|applet|template)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, '');
+    s = s.replace(/<(?:script|iframe|object|embed|frame|base|meta|link\b[^>]*rel=["']?(?:preload|modulepreload|prefetch|dns-prefetch|preconnect))[^>]*(?:>|$)/gi, '');
+  }
+  // an attribute may follow a slash or a quote with no space (<img/onerror=, src="a"onerror=): the rules below look for a space
+  s = s.replace(/([/"'])(?=(?:on[a-z]+|(?:xlink:)?href|src|srcset|srcdoc|action|formaction|style|poster|data|ping)\s*=)/gi, '$1 ');
+  s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+)?/gi, '');
+  s = s.replace(/\s(?:action|formaction|srcdoc|ping)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>"']+)/gi, '');
+  s = s.replace(/\s(href|src|xlink:href|data)\s*=\s*(["']?)\s*(?:javascript|vbscript|data:text\/html)[^"'>\s]*\2/gi, ' $1="#"');
   // link addresses go: one can hold a private key (copies stored before the recorder dropped them)
   s = s.replace(/<(?:a|area)\b(?:"[^"]*"|'[^']*'|[^<>"'])*>/gi, (m) => m.replace(/\s((?:xlink:)?href|ping)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, ' $1="#"'));
   s = s.replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (m) => (/expression\s*\(|javascript:|url\(\s*["']?\s*javascript/i.test(m) ? '' : m));
@@ -208,7 +223,7 @@ export function sanitizeCopy(html: string, origin?: string): string {
   s = s.replace(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (_m, a?: string, b?: string) => ` href="${noQuery(a ?? b ?? '') || '#'}"`);
   s = s.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"]*))\s*\)/gi, (m, a?: string, b?: string, c?: string) => (ownUrl(a ?? b ?? c ?? '', origin) ? m : 'url()'));
   s = s.replace(/@import\s+(?:"([^"]*)"|'([^']*)')[^;]*;?/gi, (m, a?: string, b?: string) => (ownUrl(a ?? b ?? '', origin) ? m : ''));
-  s = maskText(s.replace(/>([^<]+)</g, (_m, t: string) => `>${maskText(t)}<`).replace(/^([^<]+)</, (_m, t: string) => `${maskText(t)}<`));
+  s = maskMarkup(s);
   return /<head\b[^>]*>/i.test(s) ? s.replace(/<head\b[^>]*>/i, (h) => h + CSP_META) : CSP_META + s;
 }
 

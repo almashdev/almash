@@ -88,6 +88,10 @@ printf 'commit;\n' > "$M/migrations/0003_x.sql"; expect_fail "transaction contro
 printf 'create extension hstore;\n' > "$M/migrations/0003_x.sql"; expect_fail "create extension in a migration" "$AL" migrate zillions "$M"
 printf 'create table public.half (id int);\nselect 1/0;\n' > "$M/migrations/0003_x.sql"
 expect_fail "a failing migration" "$AL" migrate zillions "$M"
+printf "create table public.zil_people (email text primary key);\ninsert into public.zil_people values ('ann@example.test');\ninsert into public.zil_people values ('ann@example.test');\n" > "$M/migrations/0003_x.sql"
+expect_fail "a migration that fails on a value" "$AL" migrate zillions "$M"
+if grep -q 'duplicate key value violates unique constraint "zil_people_pkey"' "$W/out" && ! grep -q 'ann@' "$W/out"; then ok "the value in a database error is hidden, its kind stays"
+else cat "$W/out"; fail "the error shows its kind and never the value"; fi
 [ "$(su_psql -d zillions -c "select to_regclass('public.half') is null")" = t ] || fail "the failed migration was not rolled back"
 ok "the failed migration left nothing behind"; rm "$M/migrations/0003_x.sql"
 mv "$M/migrations/0002_status.sql" "$W/"; expect_fail "a removed applied migration" "$AL" migrate zillions "$M"; mv "$W/0002_status.sql" "$M/migrations/"
