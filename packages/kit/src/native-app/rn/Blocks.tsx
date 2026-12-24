@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Clipboard, Image, Linking, Switch, Text, View } from 'react-native';
 import type { Act, Block, Field as F, Tone } from '../view';
-import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row } from './ui';
+import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row, Sheet } from './ui';
 import { radius, space, type, useTheme } from './theme';
 import { isPicked, sizeText } from '../files-logic';
 import { pickFile } from './files';
@@ -46,6 +46,20 @@ function FileField({ f, value, set }: { f: Extract<F, { kind: 'file' }>; value: 
       {problem ? <Note kind="bad">{problem}</Note> : null}
     </View>);
 }
+/** More options than this are one button that opens a list: 48 half hours as buttons fill three screens. */
+export const LONG_SELECT = 8;
+function LongSelect({ f, value, set }: { f: Extract<F, { kind: 'select' }>; value: unknown; set: (v: string) => void }) {
+  const { c } = useTheme();
+  const [open, setOpen] = useState(false);
+  const chosen = f.options.find((o) => o.value === value);
+  return (
+    <View style={{ gap: space.xs }}><Text style={{ color: c.text2, fontSize: type.small, fontWeight: '600' }}>{f.label}</Text>
+      <Button kind="quiet" title={chosen?.label ?? 'Choose'} onPress={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} title={f.label}>
+        {f.options.map((o) => <Button key={o.value} kind={o.value === value ? 'primary' : 'quiet'} title={o.label} onPress={() => { set(o.value); setOpen(false); }} />)}
+      </Sheet>
+    </View>);
+}
 const tone = (t?: Tone): 'accent' | 'ok' | 'warn' | 'bad' => t ?? 'accent';
 
 function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Run; busy: boolean }) {
@@ -62,6 +76,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   const one = (f: F) => {
     if (f.kind === 'file') return <FileField key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
     if (f.kind === 'switch') return <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}><Text style={{ flex: 1, color: c.text, fontSize: type.body }}>{f.label}</Text><Switch value={!!v[f.id]} onValueChange={(x) => setV({ ...v, [f.id]: x })} accessibilityLabel={f.label} /></View>;
+    if (f.kind === 'select' && f.options.length > LONG_SELECT) return <LongSelect key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
     if (f.kind === 'select') return (
       <View key={f.id} style={{ gap: space.xs }}><Text style={{ color: c.text2, fontSize: type.small, fontWeight: '600' }}>{f.label}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{f.options.map((o) => <Button key={o.value} kind={v[f.id] === o.value ? 'primary' : 'quiet'} title={o.label} onPress={() => setV({ ...v, [f.id]: o.value })} />)}</View></View>);
