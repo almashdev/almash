@@ -156,11 +156,16 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
           try {
             const i = await api.createIntent(body(rid));
             // an answer that is not brand new is the first payment as it was then: what became of it is read
-            return Date.parse(String(i.created_at ?? '')) > now() - 5000 ? i : await api.intent(i.id);
+            const made = Date.parse(String(i.created_at ?? '')) > now() - 5000 ? i : await api.intent(i.id);
+            if (rid === rids[0]) return made;
+            // opened beside a used id: when the earlier payment shows up in the list after all, that one stays and this one goes
+            await list();
+            const first = await kept(rids.filter((x) => x !== rid));
+            return first && !ended(first) ? (await replaced(made, 'Replaced: opened twice')) ?? first : made;
           } catch (e) {
             if ((e as { code?: string | null } | null)?.code !== 'duplicate_request') throw e;
             // the same page opened twice at once: the other one's payment can take a moment to be listed
-            for (const wait of [0, 700, 1500]) {
+            for (const wait of [0, 700, 1500, 4000]) {
               if (wait) await new Promise((ok) => setTimeout(ok, wait));
               await list();
               const first = await kept(rids);
@@ -184,7 +189,7 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
       try { await api.cancel(old.id, { request_id: await requestId(`cancel:renew:${old.id}:${now()}`), cancellation_reason: why }); return null; } catch (e) {
         const again = await api.intent(old.id);
         if (ended(again)) return null;
-        if (statusOf(again.status) === 'requires_payment_method') throw e;
+        if (payable(again)) throw e;
         return again;
       }
     };

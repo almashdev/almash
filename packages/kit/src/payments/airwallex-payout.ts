@@ -39,7 +39,7 @@ export function airwallexPayoutsApi(c: AirwallexCredentials, f: typeof fetch = f
       const b = (await call<{ items?: AwxTransfer[] }>('GET', '/api/v1/transfers', undefined, { request_id: requestId })) ?? {};
       return (Array.isArray(b.items) ? b.items : []).find((t) => t.request_id === requestId) ?? null;
     },
-    async balances() { const b = await call<unknown>('GET', '/api/v1/balances/current'); return Array.isArray(b) ? (b as AwxBalance[]) : []; }
+    async balances() { const b = await call<unknown>('GET', '/api/v1/balances/current'); if (!Array.isArray(b)) throw new Error('Airwallex gave no balances'); return b as AwxBalance[]; }
   };
 }
 
@@ -143,11 +143,14 @@ export function transferBody(c: PayoutClaim, beneficiaryId: string): Record<stri
     source_currency: 'CAD', transfer_method: 'LOCAL', reason: 'professional_business_services', reference: c.reference };
 }
 
+/** The request id was used before: the transfer may exist (both words Airwallex uses for it). */
+const isDuplicate = (e: unknown): boolean => ['request_id_duplicate', 'duplicate_request'].includes(String((e as { code?: string })?.code ?? ''));
+
 /** Final: the request itself is wrong (the payout fails). Not final: a lost connection, Airwallex down, the key refused, too
  *  many calls (another try on the next tick). A duplicate request id is never final: the transfer exists. */
 export function refusalIsFinal(e: unknown): boolean {
   const status = Number((e as { status?: number })?.status ?? 0);
-  if (String((e as { code?: string })?.code ?? '') === 'request_id_duplicate') return false;
+  if (isDuplicate(e)) return false;
   return status >= 400 && status < 500 && ![401, 403, 404, 408, 409, 429].includes(status);
 }
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 300);
@@ -179,7 +182,7 @@ export async function sendAirwallexPayout(api: AirwallexPayoutsApi, db: Payments
     await result({ transfer_id: t.id, status: t.status });
     return `sent ${t.status}`;
   } catch (e) {
-    if ((e as { code?: string }).code === 'request_id_duplicate') {
+    if (isDuplicate(e)) {
       const t = await api.transferByRequest(c.request_id).catch(() => null);
       if (t) { await result({ transfer_id: t.id, status: t.status }); return `recovered ${t.status}`; }
       await result({ error: errorText(e), final: false });
@@ -203,7 +206,8 @@ export async function runAirwallexPayouts(api: AirwallexPayoutsApi | null, db: P
   // never into an empty wallet: the database picks what fits, oldest approval first; the rest waits (still approved) and the
   // Admins get one To do. A wallet that cannot be read stops nothing: Airwallex refuses what it cannot pay.
   let send = due.send ?? [];
-  const cad = send.length ? await api.balances().then(cadWallet).catch(() => undefined) : undefined;
+  // One that was read and has no CAD row has no CAD in it.
+  const cad = send.length ? await api.balances().then((b) => cadWallet(b) ?? { available_amount: 0 }).catch(() => undefined) : undefined;
   const cents = send.length ? Math.floor(Number(cad?.available_amount ?? NaN) * 100 + 1e-6) : 0;
   if (Number.isFinite(cents)) send = (await db.rpc<{ send: string[] }>('payout_awx_fit', { p: { ids: send, available_cents: cents } })).send;
   for (const id of send) {

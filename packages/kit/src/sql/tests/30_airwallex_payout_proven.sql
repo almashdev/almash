@@ -7,6 +7,7 @@ insert into app.payout (id, party_id, reference, amount_cents, eligible_at) valu
   ('00000000-0000-4000-8000-0000000003a1', '00000000-0000-4000-8000-0000000003a9', 'FIT-1', 1300000, now() - interval '1 hour'),
   ('00000000-0000-4000-8000-0000000003a2', '00000000-0000-4000-8000-0000000003a9', 'FIT-2', 36600, now() - interval '1 hour'),
   ('00000000-0000-4000-8000-0000000003a3', '00000000-0000-4000-8000-0000000003a9', 'FIT-3', 20000, now() - interval '1 hour');
+update app.payout set approved_by = '00000000-0000-4000-8000-0000000000e1', approved_at = now(), bank_id = app.payout_bank_of(party_id) where party_id = '00000000-0000-4000-8000-0000000003a9' and reference like 'FIT-%';
 create temp table fit (k text, v jsonb); grant all on fit to service_role;
 set role service_role;
 insert into fit values ('short', app.payout_awx_fit('{"available_cents":40000,"ids":["00000000-0000-4000-8000-0000000003a1","00000000-0000-4000-8000-0000000003a2","00000000-0000-4000-8000-0000000003a3"]}'));
@@ -24,6 +25,16 @@ select test.eq('at most one new wallet To do a day', (select count(*)::int from 
 select app.payout_awx_fit('{"ids":[]}');
 select test.throws('no wallet amount sends nothing', $$select app.payout_awx_fit('{"ids":["00000000-0000-4000-8000-0000000003a1"]}')$$, 'No wallet amount');
 
+insert into app.payout (id, party_id, reference, amount_cents, eligible_at) values ('00000000-0000-4000-8000-0000000003a5', '00000000-0000-4000-8000-0000000003a9', 'FIT-5', 500, now() - interval '1 hour');
+-- held before anyone approved it, then released: asked again
+select app.payouts_manual_todos();
+select app.payout_hold('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5', true, 'check');
+select test.ok('held: no To do asks for an approval', not exists (select 1 from app.todo where source = 'payout_approve:00000000-0000-4000-8000-0000000003a5' and done_at is null));
+select app.payout_hold('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5', false);
+select app.payouts_manual_todos();
+select test.eq('released: it asks for an approval again', (select count(*)::int from app.todo where source = 'payout_approve:00000000-0000-4000-8000-0000000003a5' and done_at is null), 1);
+select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5');
+
 -- a payout whose payment was refunded after the approval
 insert into app.payment (id, reference, kind, status, amount_cents, captured_cents, refunded_cents) values ('00000000-0000-4000-8000-0000000003b1', 'FIT-4', 'charge', 'succeeded', 500, 500, 500);
 insert into app.payout (id, party_id, reference, amount_cents, eligible_at, source_payment) values ('00000000-0000-4000-8000-0000000003a4', '00000000-0000-4000-8000-0000000003a9', 'FIT-4', 500, now() - interval '1 hour', '00000000-0000-4000-8000-0000000003b1');
@@ -31,6 +42,7 @@ select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000
 select app.payout_awx_claim('00000000-0000-4000-8000-0000000003a4');
 select test.ok('a refund behind it stops the send', app.payout_awx_claim('00000000-0000-4000-8000-0000000003a4') ->> 'reason' like 'The payment behind it%');
 select test.eq('and tells the Admins once', (select count(*)::int from app.todo where source = 'payout_failed:00000000-0000-4000-8000-0000000003a4:payment' and done_at is null), 1);
+select test.eq('a payout the claim refuses reserves no money: the next one still goes', app.payout_awx_fit('{"available_cents":500,"ids":["00000000-0000-4000-8000-0000000003a4","00000000-0000-4000-8000-0000000003a5"]}') ->> 'waiting', '0');
 update app.payout set status = 'canceled' where id = '00000000-0000-4000-8000-0000000003a4';
 select test.ok('canceled: its To do closes', not exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a4:%' and done_at is null));
 
@@ -43,5 +55,20 @@ update app.payout set status = 'sent', transfer_id = 'tr_proven_2', sent_at = no
 select test.ok('sent is not paid: the To do stays', exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a2:%' and done_at is null));
 select app.payout_awx_result('00000000-0000-4000-8000-0000000003a2', '{"status":"PAID"}');
 select test.ok('paid: the To do closes', not exists (select 1 from app.todo where source like 'payout_failed:00000000-0000-4000-8000-0000000003a2:%' and done_at is null));
+-- tried, the answer lost, held, released: Airwallex is asked first
+select test.eq('a first try looks nothing up', app.payout_awx_claim('00000000-0000-4000-8000-0000000003a5') ->> 'recover', 'false');
+select app.payout_awx_result('00000000-0000-4000-8000-0000000003a5', '{"error":"fetch failed","final":false}');
+select app.payout_hold('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5', true, 'check');
+select app.payout_hold('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5', false);
+select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5');
+update app.payout set eligible_at = now() - interval '1 minute' where id = '00000000-0000-4000-8000-0000000003a5';
+select test.eq('after a release the tried payout is looked up', app.payout_awx_claim('00000000-0000-4000-8000-0000000003a5') ->> 'recover', 'true');
+-- the transfer failed at Airwallex: the next one has its own request id
+select app.payout_awx_result('00000000-0000-4000-8000-0000000003a5', '{"transfer_id":"tr_proven_5","status":"PROCESSING"}');
+select app.payout_awx_result('00000000-0000-4000-8000-0000000003a5', '{"status":"FAILED"}');
+select app.payout_hold('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5', false);
+select app.payout_approve('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000003a5');
+create temp table again as select app.payout_awx_claim('00000000-0000-4000-8000-0000000003a5') v;
+select test.ok('a failed transfer is sent again under a new request id', (select v ->> 'request_id' = 'payout_000000000000400080000000000003a5_1' and v ->> 'recover' = 'false' from again));
 delete from app.payout where party_id = '00000000-0000-4000-8000-0000000003a9';
 delete from app.todo where source = 'payout_wallet' or source like 'payout_failed:%';

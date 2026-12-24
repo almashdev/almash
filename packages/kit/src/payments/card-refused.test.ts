@@ -115,6 +115,16 @@ test('two payments a late list let through: one is closed and the other is the a
   assert.deepEqual(f.intents.map((i) => i.status), ['CANCELLED', 'REQUIRES_PAYMENT_METHOD']);
 });
 
+test('an earlier payment that shows up while the next one opens is kept, and the next one is closed', async () => {
+  const f = fake(); f.answer = 'duplicate'; const a = airwallexAdapter(f.api, opts);
+  const first = await a.createIntent({ ...pay, amountCents: 5000 });
+  f.hide = 1;
+  const open = f.api.createIntent.bind(f.api);
+  f.api.createIntent = async (r) => { const i = await open(r); f.hide = 0; return i; };
+  assert.equal((await a.createIntent({ ...pay, amountCents: 5000 })).id, first.id);
+  assert.deepEqual(f.intents.map((i) => i.status), ['REQUIRES_PAYMENT_METHOD', 'CANCELLED']);
+});
+
 test('a saved-card charge that went through and is asked again reads as paid, not as declined', async () => {
   const f = fake(); const a = airwallexAdapter(f.api, opts);
   f.confirmLost = true;

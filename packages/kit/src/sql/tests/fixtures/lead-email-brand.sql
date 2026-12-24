@@ -2,6 +2,8 @@
 create function app.lead_email_to(p_staff uuid, p_id text) returns text language plpgsql stable security definer set search_path = app, pg_temp as $$
 declare v text;
 begin
+  -- a brand names the roles that may write to a lead here
+  if not exists (select 1 from app.staff s where s.id = p_staff and s.active and (s.owner or s.role in ('admin', 'sales'))) then raise exception 'This is for sales staff.' using errcode = '42501'; end if;
   select email into v from app.lead where id::text = p_id;
   if not found then raise exception 'That lead was not found.' using errcode = 'P0001'; end if;
   return v;

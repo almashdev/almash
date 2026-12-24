@@ -15,6 +15,11 @@ select test.eq('a second, other email is not the first reply', pg_temp.send('11'
 select test.eq('no address', pg_temp.send('12', 'Hi', 'Hello'), 'This lead left no email address.');
 select test.eq('an address that bounced', pg_temp.send('13', 'Hi', 'Hello'), 'Email to this address does not arrive. Reach them another way.');
 select test.eq('a lead this person may not see', pg_temp.send('99', 'Hi', 'Hello'), 'That lead was not found.');
+insert into app.staff (id, email, name, role) values ('00000000-0000-4000-8000-0000000e0002', 'money@example.test', 'Fin One', 'finance') on conflict do nothing;
+do $$ begin
+  perform app.lead_email_send('00000000-0000-4000-8000-0000000e0002', '{"id":"00000000-0000-4000-8000-0000000e0011","subject":"Hi","body":"Hello","html":"<p>x</p>","text":"Hello"}');
+  perform test.ok('a role that does not work leads is refused', false);
+exception when insufficient_privilege then perform test.ok('a role that does not work leads is refused', true); end $$;
 select test.eq('an empty message or subject', pg_temp.send('11', 'Hi', E' \n ') || pg_temp.send('11', ' ', 'Hello'), 'Write a message of 2 to 20,000 characters.Write a subject of up to 200 characters.');
 select count(pg_temp.send('11', 'n', 'Message ' || n)) from generate_series(1, 60) n;
 select test.eq('at most 60 an hour', pg_temp.send('11', 'n', 'One too many'), 'That is a lot of emails in one hour. Wait a little, then send the next one.');

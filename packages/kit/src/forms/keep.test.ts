@@ -34,3 +34,8 @@ test('kept for a day, then gone; a sent form leaves nothing; a broken entry or a
   writeKept('a', f, no); assert.equal(readKept('a', no), null);
   assert.equal(readKept('a'), null);
 });
+
+test('bank, identity and wallet fields are never kept; ordinary ones that look a little like them are', () => {
+  for (const name of ['account_number', 'accountNo', 'bank_account', 'transit_number', 'routingNumber', 'swift', 'licence_number', 'license', 'passport', 'date_of_birth', 'dob', 'tax_id', 'seedPhrase', 'private_key', 'mnemonic', 'mfa', 'totp']) assert.equal(neverKept({ name }), true, name);
+  for (const name of ['account_type', 'name', 'date', 'pickup_date', 'postal_code', 'message', 'quantity']) assert.equal(neverKept({ name }), false, name);
+});

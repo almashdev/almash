@@ -33,7 +33,7 @@ test('Lens rage click is three fast clicks close together', () => {
 test('Lens copy is a picture: no script, no event attribute, no script address', () => {
   const out = sanitizeCopy('<p onclick="x()">Hi</p><script>alert(1)</script><a href="javascript:alert(1)">go</a><iframe src="//e"></iframe>');
   assert.ok(!/<script|onclick|javascript:|<iframe/i.test(out));
-  assert.equal(openCopy(gzipSync('<p>a@example.test</p><script>1</script>').toString('base64')), `<meta http-equiv="Content-Security-Policy" content="${COPY_CSP}"><p>••••@••••</p>`);
+  assert.equal(openCopy(gzipSync('<p>a@example.test</p><script>1</script>').toString('base64')), `<!doctype html><head><meta http-equiv="Content-Security-Policy" content="${COPY_CSP}"><p>••••@••••</p>`);
   assert.equal(openCopy('bm90IGd6aXA='), null);
 });
 
@@ -206,4 +206,19 @@ test('the ingest route keeps a short batch with clicks or a copy and drops an em
   await post({ z: gzipSync('<p>page</p>').toString('base64') });
   assert.equal(sent.length, 3);
   assert.ok(sent[2]!.z);
+});
+
+test('a forged copy cannot move the policy, rebuild a tag or a handler, or hold up the server', () => {
+  for (const h of ['<!-- <head> --><p>x', '<head-x><p>x', '<body><p>x<head>', '<!doctype html><html><head><title>t</title></head><body><p>x']) {
+    assert.ok(sanitizeCopy(h).startsWith('<!doctype html><head><meta http-equiv="Content-Security-Policy"'), h);
+  }
+  const joined = sanitizeCopy('<scr title=""ipt>alert(1)</script><img src=x o title=""nerror=alert(1)><if data-a=""rame src="/x"><me alt=""ta http-equiv=refresh content="0;url=/x">').slice(60);
+  assert.ok(!/<script|\sonerror|<iframe|<meta http-equiv=refresh/i.test(joined), joined);
+  for (const bit of ['url(', ' ', '<style', '<link ', '<a "', '<!doctype', '<ba<base>se>', ' src= ', "' "]) {
+    for (const pre of ['', 'url(', ' src=', ' style="']) {
+      const t = performance.now();
+      sanitizeCopy(pre + bit.repeat(Math.ceil(300_000 / bit.length)), 'https://site.example.test');
+      assert.ok(performance.now() - t < 1500, `${pre}${bit} repeated took too long`);
+    }
+  }
 });

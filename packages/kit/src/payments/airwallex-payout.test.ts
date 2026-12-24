@@ -21,6 +21,7 @@ test('the beneficiary and the transfer bodies', () => {
 test('which refusals are final', () => {
   assert.equal(payoutRefusalIsFinal({ status: 400 }), true);
   assert.equal(payoutRefusalIsFinal({ status: 400, code: 'request_id_duplicate' }), false);
+  assert.equal(payoutRefusalIsFinal({ status: 400, code: 'duplicate_request' }), false);
   assert.equal(payoutRefusalIsFinal({ status: 401 }), false);
   assert.equal(payoutRefusalIsFinal({ status: 429 }), false);
   assert.equal(payoutRefusalIsFinal({ status: 500 }), false);
@@ -114,6 +115,10 @@ test('the wallet: the CAD cash row in cents goes to the database, only what it r
   assert.deepEqual((await runAirwallexPayouts(api, none, { decrypt: async () => '1234567' })).sent, []);
   assert.deepEqual(calls.find((c) => c.fn === 'payout_awx_fit')!.args, { p: { ids: ['p1'], available_cents: 1999 } });
   assert.equal(api.transfers.size, 0);
+  api.balances = async () => [{ currency: 'USD', available_amount: 50 }];
+  const usd = scripted(claim());
+  await runAirwallexPayouts(api, { async rpc(fn, args) { const r = await usd.db.rpc(fn, args); return (fn === 'payout_awx_fit' ? { send: [] } : r) as never; } }, { decrypt: async () => '1234567' });
+  assert.equal((usd.calls.find((c) => c.fn === 'payout_awx_fit')!.args.p as { available_cents: number }).available_cents, 0, 'a wallet with no CAD row holds no CAD');
   api.balances = async () => { throw new Error('down'); };
   const s = scripted(claim());
   await runAirwallexPayouts(api, s.db, { decrypt: async () => '1234567' });

@@ -6,7 +6,7 @@ export const KEEP_PREFIX = 'kit.kept.';
 export interface Kept { at: number; f: Record<string, { v: unknown; b: unknown }> }
 
 const NEVER_TYPE = new Set(['password', 'file', 'hidden', 'submit', 'button', 'image', 'reset']);
-const NEVER_NAME = /(^|_)(otp|pin|passcode|password|passwd|pwd|secret|token|turnstile|captcha|recaptcha|hcaptcha|cvv|cvc|card|cc|iban|sin|ssn|honeypot|honey|hp|trap|bot|signature|company_website|one_time|(verification|verify|sign_?in|login|security|auth|sms|email)_code)(_|$)/;
+const NEVER_NAME = /(^|_)(otp|pin|passcode|password|passwd|pwd|secret|token|turnstile|captcha|recaptcha|hcaptcha|cvv|cvc|card|cc|iban|bic|swift|transit|institution|routing|account_(no|num|number)|bank|licen[cs]e(_(no|num|number))?|passport|date_of_birth|birth_?date|dob|tax_id|seed|seed_phrase|mnemonic|private_key|mfa|totp|sin|ssn|honeypot|honey|hp|trap|bot|signature|company_website|one_time|(verification|verify|sign_?in|login|security|auth|sms|email)_code)(_|$)/;
 const NEVER_FILL = /(^|\s)(cc-[a-z-]+|one-time-code|current-password|new-password)(\s|$)/;
 const snake = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[^A-Za-z0-9]+/g, '_').toLowerCase();
 
