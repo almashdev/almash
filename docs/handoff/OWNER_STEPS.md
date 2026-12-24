@@ -1,33 +1,41 @@
-# Owner steps for Almash (almash.ca and the hub)
+# Owner steps for the Almash businesses
 
-Only the steps a person must do. Everything else is done by Claude once these are in place. Nothing here has been clicked yet: no accounts, DNS or GitHub settings were touched during the build.
+The one list of what only the owner can do (REQ-022). Written Dec 24 2026; the `server-job` workflow with the job `app-stats` shows which keys a site already has. Everything before each click is done by Claude: ask for a step by its number and the page is opened at the right place. Paste secrets only on the page named, never in a chat.
 
-| # | Where | Exact step | Needs your browser |
+## Opens the most
+
+| # | Where | What to press | What it opens |
 |---|---|---|---|
-| 1 | GitHub | Connect the `almashdev/almash` repository (accept the organisation invite and install the Claude GitHub app on it) | yes |
-| 2 | Domain registrar | If almash.ca is not on Cloudflare yet: change the two nameservers to the ones Claude gives you | yes, 2 minutes |
-| 3 | AWS | Paste the Almash AWS admin key once (or create the account), then submit the SES production access form | yes, one form |
-| 4 | Amazon SES | Paste the SES IAM access key as AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY (server-health alerts) | no |
-| 5 | Quo | Paste the Quo API key of the Almash workspace (never the CarmaCars one) and tick (647) 575-3377 as the shared line (no new numbers; every brand uses it). Then in Quo (Almash workspace) > Settings > Webhooks add one webhook to https://hub.almash.ca/api/webhooks/quo for call and message events and put its signing secret in the hub env as `QUO_WEBHOOK_SECRET` | no |
-| 6 | Hub | Open hub.almash.ca, set the break-glass password and its second factor, approve your own Admin membership | yes |
-| 7 | Hub > Businesses | Press "New key" for Almash in each direction (Claude stores both; they are shown once) and set Almash to live | yes |
-| 8 | Hub > Hiring > Roles | Open each of the two roles, press Edit, type Pay, Hours and Schedule, and confirm the countries people may apply from | yes |
-| 9 | Almash site > Staff > Settings | Type the legal entity name and mailing address (marketing email stays off until both are set), the shared phone number to show, and the public contact email | yes |
-| 10 | Google | Sign in when Claude asks, then press Connect Google Search Console | yes |
-| 11 | Legal | Approve the privacy and terms wording once the lawyer has reviewed it (both pages are drafts) | no |
-| 12 | Old site | After the new site is live: confirm the old Supabase scheduler and the sign-up trigger are switched off (Claude does it; you confirm the date), and that the Vercel project can be deleted | no |
+| 1 | The registrar of tokenrocket.ca, then of buybackprogram.ca | Domain, Nameservers, paste the two names Cloudflare shows for that domain, Save | TokenRocket and BuyBack go live |
+| 2 | Any registrar | Pick and buy AdRunners' domain | AdRunners goes live |
+| 3 | Quo, the Almash workspace, Billing | Top up, switch on auto-recharge | Texts sent by the Almash sites |
+| 4 | Quo, the Almash workspace, Settings, API | Make a key; paste it, and the signing secret of the webhook, in the almash repository secrets | Calls and texts in the hub's inbox |
+| 5 | Airwallex, the Almash account | Finish the business check | Card payments on Zillions, CleanGuys, Boook, Ajar, AdRunners and BuyBack, and the paid plans |
+| 6 | Cloudflare Turnstile | Add widget for the four live sites, paste the two keys in `APP_SECRETS` of each repository | The bot check on public forms |
+| 7 | Cloudflare, Workers AI | Make a token; paste `AI_API_KEY` and `CLOUDFLARE_ACCOUNT_ID` in the almash repository secrets, run the `ai-env` workflow | The parts of the sites that need a model |
 
-Decisions waiting on you (the build used the default shown):
+## App stores
 
-1. Applicant countries for the two Almash roles: Philippines for the assistant role; Canada and Philippines for Sales. Change in hub Hiring.
-2. PiggyBank is listed on almash.ca with the other companies, as on the old site. Say if it should be hidden (one switch).
-3. The brand name and address for the rental marketplace: shown as Ajar at ajar.rent.
-
-## Added by the R48 port (2026-11-20)
-
-| # | Where | Exact step | Needs your browser |
+| # | Where | What to press | What it opens |
 |---|---|---|---|
-| 20 | Hub > Cards | CarmaCars card: ask CarmaCars Admin for a read-only API key, paste it once under Cards (stored sealed; shown never again) and set the CarmaCars summary address. This is an owner step; nothing reads CarmaCars until you do it | yes |
-| 21 | Hub > Cards | PiggyBank card: say go and Claude makes the read key; its SHA-256 goes on the PiggyBank server as `HUB_READ_KEY_SHA256` and the key itself under Cards. TokenRocket needs no key (signed hub contract) | no |
-| 22 | Cloudflare Turnstile | Put `TURNSTILE_SITE_KEY` (read at run time, no longer `NEXT_PUBLIC_`) and `TURNSTILE_SECRET_KEY` in the hub and almash.ca server env. In production a form without the secret is refused | no |
-| 23 | Mail | Publish SPF, DKIM, DMARC for almash.ca (Claude does it by API once the Cloudflare sign-in exists). BIMI needs a Verified Mark Certificate and a registered trademark; until then publish the BIMI record without `a=` | yes |
+| 8 | ServiceOntario | Finish the company name change that the store accounts wait for | Steps 9 and 10 |
+| 9 | Apple Developer | Enrol the company, pay the yearly fee | iPhone apps of every brand |
+| 10 | Google Play Console | Confirm the company, pay the one-time fee | Android apps of every brand |
+
+## When you have a minute
+
+| # | Where | What to press | What it opens |
+|---|---|---|---|
+| 11 | Cloudflare, Email Routing, for the domains of AdRunners, TokenRocket and BuyBack (after 1 and 2) | Enable, then the link in the confirmation email | Mail to those addresses |
+| 12 | CarmaCars Admin, then hub.almash.ca, Cards | Make a read-only key, paste it on the CarmaCars card | The CarmaCars card in the hub (REQ-005) |
+| 13 | Google Search Console | Sign in when Claude asks, press Connect for each site | Keyword reports (REQ-012) and index checks |
+| 14 | ChatGPT, business profiles | Claim each business, finish the check | REQ-025 |
+| 15 | Twilio | Make the Almash account, pay the first top-up | Staff extensions on the shared line (REQ-065) |
+| 16 | The old Vercel and Supabase accounts | Say yes to deleting the projects: Claude lists them first, you press Delete | No more emails and bills from them (REQ-019) |
+| 17 | Shopify admin | Revoke the old access token of the first Zillions shop | Closes the last open point of REQ-010 |
+
+## Decisions, with what is used until you answer
+
+1. PiggyBank's server and card partner (REQ-007): nothing is bought; the site stays off.
+2. The company named in the terms: Almash Corp today. After step 8 one constant per brand changes.
+3. Plan prices: Free, and Pro at CA$15 a month. An Admin can change both.
