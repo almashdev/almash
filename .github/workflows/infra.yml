@@ -42,6 +42,7 @@ jobs:
           for f in "${files[@]}"; do bash -n "$f"; done
           shellcheck -x "${files[@]}"
           bash tests/sourcing-refresh.test.sh
+          bash tests/supply-refresh.test.sh
           bash tests/deploy-needs-check.test.sh
           bash tests/mask-sql-errors.test.sh
           bash tests/mail-auth.test.sh
@@ -97,6 +98,8 @@ jobs:
           gate() { ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
             -o StrictHostKeyChecking=yes "deploy-infra@$DEPLOY_HOST" "$@"; }
           git rev-parse HEAD > infra/REVISION
+          # the weekly import of local businesses runs on the server from these files, with the kit's reader beside it (REQ-119)
+          mkdir -p infra/jobs/boook/packages/kit/src && cp -r packages/kit/src/supply infra/jobs/boook/packages/kit/src/supply
           tar -cf - infra | gate "upload infra-$sha.tar"
           gate "bootstrap infra-$sha.tar $UP"
           gate health || echo "::warning::almash health reports faults (expected before backups are configured)"

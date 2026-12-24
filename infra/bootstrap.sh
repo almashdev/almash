@@ -250,7 +250,7 @@ elif ! cmp -s "$SRC/caddy/Caddyfile" "$A/caddy/Caddyfile"; then say "NOTE: the n
 units_changed=""
 for u in "$SRC"/systemd/*; do put "$u" "/etc/systemd/system/$(basename "$u")" 644 && units_changed=1; done
 [ -n "$units_changed" ] && systemctl daemon-reload
-for t in almash-health almash-heal almash-tick almash-backup almash-files-backup almash-wal-push almash-walg-base almash-report almash-sourcing; do
+for t in almash-health almash-heal almash-tick almash-backup almash-files-backup almash-wal-push almash-walg-base almash-report almash-sourcing almash-supply; do
   if ! systemctl is-enabled "$t.timer" > /dev/null 2>&1; then
     if systemctl enable --now "$t.timer" > /dev/null 2>&1; then changed "$t.timer"; else say "WARNING: $t.timer could not be enabled"; fi
   fi

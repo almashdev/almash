@@ -1175,8 +1175,8 @@ How to use this file:
 - Owner (Dec 24 21:44 UTC): "Book.ca can only do boat, jet ski, vehicles, chauffeur, and small stays." and "for Ajar and Book, make sure that the only vehicles you put are the CarmaCars ones."
 - Owner (Dec 24 21:47 UTC): "allow people to post cards onto a book and a jar directly, and then the stuff added there goes to karma cards or to a book through there, and do the same thing for jet skis, vehicles, chauffeur, boats, and small cities as well. So don't force people to go through the respective business, just allow it to be connected." (dictated: cards = cars, a book = Boook, a jar = Ajar, small cities = small stays)
 - Rule: the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit.
-- Proof: kit supply module (almash PR 341, 342); not live on a brand yet
-- Test: GAP
+- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 16,000 to list. Not live yet
+- Test: Boook db/tests/58_supply.sql and its smoke run; packages/kit/src/supply/supply.test.ts; infra/tests/supply-refresh.test.sh
 - Done when: small stays, boat, jet ski and chauffeur businesses across Canada (Ontario first) are on boook.ca with what they offer; each with a published email has been invited to claim its account, with an unsubscribe link; cars come only from CarmaCars or from owners who post them; owners can post directly on Boook or Ajar and it shows on the other sites, with no double booking.
 
 ### REQ-120 iPhone features in every business app

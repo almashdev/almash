@@ -1388,8 +1388,8 @@
     "owner_quote": "\"you can do the same thing with any of the local short-term rental Airbnbs and properties, and like small local motels / resorts / hotels that are very small or boutique, and putting them onto book.ca. And then setting them an account link. And feel free to do the same thing for boat and jet ski companies as well as black truck rental companies or chauffeur companies.\"",
     "rule": "the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit.",
     "done_when": "small stays, boat, jet ski and chauffeur businesses across Canada (Ontario first) are on boook.ca with what they offer; each with a published email has been invited to claim its account, with an unsubscribe link; cars come only from CarmaCars or from owners who post them; owners can post directly on Boook or Ajar and it shows on the other sites, with no double booking.",
-    "proof": "kit supply module (almash PR 341, 342); not live on a brand yet",
-    "test": "GAP"
+    "proof": "kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 16,000 to list. Not live yet",
+    "test": "Boook db/tests/58_supply.sql and its smoke run; packages/kit/src/supply/supply.test.ts; infra/tests/supply-refresh.test.sh"
   },
   {
     "id": "REQ-120",
