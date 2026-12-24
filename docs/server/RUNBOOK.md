@@ -68,7 +68,7 @@ Use the `server-dns` workflow, which runs `infra/server/dns.sh` with the Cloudfl
 - `apply` saves the current A, AAAA and CNAME records and the SSL mode to the run's artifact `dns-records`, kept 90 days. It then sets one proxied A record per name and SSL Full (strict), and checks `/api/health` through Cloudflare. A failure restores the saved records.
 - `rollback`, with `apply_run` = the apply's run id, puts the old records back.
 
-Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. MX and TXT records are never touched.
+Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. The one exception is a name marked `:dns-only` in `dns.conf`, the target of customers' own domains. MX and TXT records are never touched.
 
 ## Certificates
 
@@ -78,7 +78,8 @@ matches and covers the names. Every site file then gets its `tls` line.
 
 - `sudo almash cert status` lists them.
 - Re-running the `certs` step replaces any certificate within 30 days of its end.
-- A host no certificate covers keeps Let's Encrypt. Zillions' on-demand storefront domains work this way: Caddy asks `zillions-web/internal/tls-allowed` first.
+- A host no certificate covers keeps Let's Encrypt. Customers' own domains work this way: Caddy asks `almash-hosts`, which asks every business (docs/kit/plans.md).
+- A new `infra/caddy/Caddyfile` goes live with `almash up edge`, never by copying it: that command checks it with every installed site file first.
 
 ## Backups and restore
 

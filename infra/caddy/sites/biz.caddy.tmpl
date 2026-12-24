@@ -44,12 +44,7 @@ api.__DOMAIN__ {
 }
 # api-end
 
-# White label (Zillions only; uncomment in its infra/site.caddy): any other name gets a certificate on demand
-# when http://zillions-web:3000/internal/tls-allowed?domain= answers 200 (the Caddyfile's on_demand_tls).
-# https:// {
-# 	tls {
-# 		on_demand
-# 	}
-# 	import almash_common
-# 	import almash_app zillions-web:3000
+# White label (REQ-115): free pages at <name>.__DOMAIN__. Customers' own domains need nothing here: the server's Caddyfile serves them.
+# *.__DOMAIN__ {
+# 	import almash_white_label
 # }

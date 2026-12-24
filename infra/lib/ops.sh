@@ -122,7 +122,11 @@ cmd_up() {
       cmd_net
       install -d -m 755 "$A/caddy" "$A/caddy/sites" "$A/data/caddy"
       edge_cloudflare_ranges
-      compose_project edge up -d --wait --wait-timeout 120 ;;
+      [ -f "$A/caddy/Caddyfile" ] || install -m 644 "$SHARE/caddy/Caddyfile" "$A/caddy/Caddyfile"
+      env_set "$A/compose/edge/.env" HOSTS_REV "$(sha256sum "$SHARE/hosts/server.mjs" | cut -c1-12)"; chmod 644 "$A/compose/edge/.env"
+      # almash-hosts answers before the Caddyfile that asks it is live
+      compose_project edge up -d --wait --wait-timeout 120
+      caddy_apply_global || die "edge: Caddy keeps its previous Caddyfile" ;;
     hub)
       cmd_net
       color=$(web_color hub); [ -n "$color" ] && svc=("web-$color")
@@ -221,6 +225,7 @@ cmd_health() {
 
   # containers: what should run, from the registry and the deploy state
   want=("$PG_CONTAINER" caddy)
+  if grep -q almash-hosts "$A/caddy/Caddyfile" 2>/dev/null; then want+=(almash-hosts); fi
   for s in $(reg_slugs); do
     [ -n "$(web_color "$s")" ] && want+=("$s-web-$(web_color "$s")")
     [ -f "$(compose_dir "$s")/docker-compose.yml" ] || continue

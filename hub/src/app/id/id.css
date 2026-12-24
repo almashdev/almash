@@ -1,0 +1,31 @@
+/* The customer login (0033): Almash's own colours (red, black, cream), one narrow column, phone first. */
+.id { --accent: #A93226; --accent-ink: #ffffff; --bg: #ffffff; --surface: #F5F0EB; --text: #0B0B0B; --text-2: #5E5A55; --line: #D9D1C7; --red: #A3231A; --red-bg: #FBE9E6; --green: #1d6b3a; --green-bg: #e6f4ea;
+  color-scheme: light; min-height: 100dvh; display: flex; flex-direction: column; background: var(--surface); color: var(--text); font-size: 16px; }
+.id-head { background: #0B0B0B; padding: 16px max(20px, env(safe-area-inset-left, 0px)); }
+.id-head a { display: inline-flex; align-items: center; min-height: 44px; color: #E8604F; font-weight: 800; font-size: 1.5rem; letter-spacing: -0.02em; text-decoration: none; }
+.id-main { flex: 1; width: 100%; max-width: 520px; margin: 0 auto; padding: 28px 16px 40px; }
+.id-foot { padding: 20px 16px 28px; text-align: center; color: var(--text-2); font-size: .875rem; }
+.id .id-foot p { margin: 0 0 4px; }
+.id-foot a { color: inherit; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+.id-card { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 24px 20px; }
+.id-card + .id-card { margin-top: 16px; }
+.id h1 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.id h2 { font-size: 1.1rem; }
+.id p { margin-bottom: 0; overflow-wrap: anywhere; }
+.id .input { min-height: 48px; font-size: 16px; border-color: #8C847A; }
+.id .btn { min-height: 48px; border-color: #8C847A; }
+.id .btn--primary { width: 100%; border-color: var(--accent); }
+.id .btn--sm { min-height: 44px; }
+.id .btn--danger { background: var(--red); border-color: var(--red); }
+.id .id-code { font-size: 1.6rem; min-height: 60px; font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: .3em; text-align: center; }
+.id-link { background: none; border: 0; padding: 0; font: inherit; display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.id-link:disabled { color: var(--text-2); text-decoration: none; cursor: default; }
+.id-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.id-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.id-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.id-list .btn { flex: none; white-space: nowrap; }
+.id-close summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; font-weight: 600; list-style: none; }
+.id-close summary::-webkit-details-marker { display: none; }
+.id-close summary::after { content: '+'; font-size: 1.4rem; line-height: 1; color: var(--accent); }
+.id-close[open] summary::after { content: '\2212'; }
+@media (min-width: 720px) { .id-main { padding-top: 56px; } .id-card { padding: 32px; } }

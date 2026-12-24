@@ -4,7 +4,7 @@
 // client come in as functions, so the unit test runs it with fakes.
 
 export type Stream = 'changes' | 'money' | 'meta' | 'customers';
-export interface PlanItem { business: string; streams: Stream[]; cursor: string | null; customers_cursor: string | null }
+export interface PlanItem { business: string; streams: Stream[]; cursor: string | null; customers_cursor: string | null; money_cursor?: string | null }
 export type Got = { ok: true; data: unknown; next_cursor: string | null } | { ok: false; code: string; message: string };
 
 export interface SyncDeps {
@@ -12,7 +12,7 @@ export interface SyncDeps {
   get: (business: string, pathAndQuery: string) => Promise<Got>;
   apply: {
     changes: (business: string, data: unknown, cursor: string | null) => Promise<unknown>;
-    money: (business: string, rows: unknown) => Promise<unknown>;
+    money: (business: string, rows: unknown, cursor: string | null) => Promise<unknown>;
     meta: (business: string, meta: unknown) => Promise<unknown>;
     customers: (business: string, rows: unknown, cursor: string | null) => Promise<unknown>;
   };
@@ -29,10 +29,12 @@ const q = (o: Record<string, string | null | undefined>) => {
 };
 export const minusDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
-export function pathFor(stream: Stream, item: PlanItem, today: string): string {
+// Earnings: every 10 minutes the last days (a payment can still change), and once a day the whole range the pages offer.
+const RECENT = 3, FULL = 398;
+export function pathFor(stream: Stream, item: PlanItem, today: string, full = false): string {
   switch (stream) {
     case 'changes': return `/changes${q({ cursor: item.cursor })}`;
-    case 'money': return `/money/days${q({ from: minusDays(today, 3), to: today })}`;
+    case 'money': return `/money/days${q({ from: minusDays(today, full ? FULL : RECENT), to: today })}`;
     case 'meta': return '/meta';
     case 'customers': return `/customers/changes${q({ cursor: item.customers_cursor, limit: '200' })}`;
   }
@@ -42,10 +44,13 @@ async function one(d: SyncDeps, item: PlanItem, today: string): Promise<SyncSumm
   const out: SyncSummary = { business: item.business, ok: [], failed: [] };
   for (const stream of item.streams) {
     try {
-      const r = await d.get(item.business, pathFor(stream, item, today));
+      let full = stream === 'money' && item.money_cursor !== today;
+      let r = await d.get(item.business, pathFor(stream, item, today, full));
+      // a year may be too much for a busy business: the last days still arrive, the year is asked for again next time
+      if (!r.ok && full) { full = false; r = await d.get(item.business, pathFor(stream, item, today)); }
       if (!r.ok) { await d.failed(item.business, stream, `${r.code}: ${r.message}`); out.failed.push(stream); continue; }
       if (stream === 'changes') await d.apply.changes(item.business, r.data, r.next_cursor);
-      else if (stream === 'money') await d.apply.money(item.business, r.data);
+      else if (stream === 'money') await d.apply.money(item.business, r.data, full ? today : null);
       else if (stream === 'meta') await d.apply.meta(item.business, r.data);
       else await d.apply.customers(item.business, r.data, r.next_cursor);
       out.ok.push(stream);

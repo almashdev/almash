@@ -1,7 +1,9 @@
 'use client';
-import { useId, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { act } from '@/app/actions';
+import { choices } from '@/lib/ui/choices';
+import { reloadIfStale } from '@/lib/client-error/recover.ts';
 
 // The portal's action control (the shared admin-shell pattern): one button, optionally a dialog with typed fields or a
 // confirmation; the server and the database decide, and a refusal is shown as written. A result the person must copy
@@ -38,8 +40,7 @@ function Input({ f, value, set, err, idp }: { f: Field; value: string | boolean;
       <label className="label" htmlFor={id}>{f.label}</label>
       {f.type === 'select' ? (
         <select className="input" {...common} onChange={(e) => set(e.target.value)}>
-          {!f.required && <option value="">None</option>}
-          {f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {choices(f.options ?? [], !!f.required, String(value)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       ) : f.type === 'textarea' ? (
         <textarea className="input" rows={3} {...common} onChange={(e) => set(e.target.value)} />
@@ -62,10 +63,14 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
   const [pending, start] = useTransition();
   const [res, setRes] = useState<Result | null>(null);
   const [shown, setShown] = useState<string | null>(null);
-  const [vals, setVals] = useState<Record<string, string | boolean>>(() => Object.fromEntries(fields.map((f) => [f.name, initial(f)])));
+  const fresh = () => Object.fromEntries(fields.map((f) => [f.name, initial(f)]));
+  const [vals, setVals] = useState<Record<string, string | boolean>>(fresh);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const dlg = useRef<HTMLDialogElement>(null);
   const needsDialog = !inline && (fields.length > 0 || !!confirm);
+  // the pop-up is made when it is opened (a list of 500 rows has three of these each) and starts from today's values
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (open && !dlg.current?.open) dlg.current?.showModal(); }, [open]);
 
   const run = () => {
     const out: Record<string, unknown> = {}; const e: Record<string, string> = {};
@@ -73,7 +78,9 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
     setErrs(e);
     if (Object.keys(e).length) return;
     start(async () => {
-      const r = (await act(action, { ...payload, ...out })) as Result;
+      let r: Result;
+      try { r = (await act(action, { ...payload, ...out })) as Result; }
+      catch (x) { if (!reloadIfStale(x)) setRes({ ok: false, message: 'That did not go through. Check your connection and try again.' }); return; }
       setRes(r);
       if (!r.ok && r.fieldErrors) setErrs(r.fieldErrors);
       if (r.ok) {
@@ -105,12 +112,12 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
   return (
     <>
       <button className={cls} type="button" disabled={pending} title={pending ? 'One moment: this is still working.' : undefined} data-testid={testId} data-guide={guide} aria-haspopup={needsDialog ? 'dialog' : undefined}
-        onClick={() => { setRes(null); if (needsDialog) dlg.current?.showModal(); else run(); }}>{pending ? 'Working' : label}</button>
+        onClick={() => { setRes(null); if (needsDialog) { setVals(fresh()); setErrs({}); setOpen(true); } else run(); }}>{pending ? 'Working' : label}</button>
       {!needsDialog && res && !res.ok && <span className="h-err" role="alert">{res.message}</span>}
       {!needsDialog && res?.ok && !shown && <span className="vh" role="status">{done}</span>}
       {show}
-      {needsDialog && (
-        <dialog ref={dlg} className="h-dialog" aria-labelledby={`${idp}-t`} onClose={() => setRes(null)}>
+      {needsDialog && open && (
+        <dialog ref={dlg} className="h-dialog" aria-labelledby={`${idp}-t`} onClose={() => { setRes(null); setOpen(false); }}>
           <h2 id={`${idp}-t`}>{title ?? label}</h2>
           {form}
         </dialog>

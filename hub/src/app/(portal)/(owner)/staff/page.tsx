@@ -1,7 +1,11 @@
 import { call } from '@/lib/db/repo';
 import { requireOwner } from '@/lib/server/session';
 import { Act } from '@/components/Act';
-import { Badge, Card, PageHead, Table, ago, when, type Col } from '@/components/ui';
+import { Badge, Card, More, PageHead, Table, ago, label, when, type Col } from '@/components/ui';
+
+import Link from 'next/link';
+import type { Me } from '@/app/(portal)/layout';
+import { deviceName } from '@/lib/ui/device';
 
 export const metadata = { title: 'Staff' };
 type M = { business: string; role: string; role_label: string; functions: string[]; status: string; version: number };
@@ -17,26 +21,26 @@ export default async function Staff({ searchParams }: { searchParams: Promise<Re
   const [staff, roles] = await Promise.all([call<S[]>('portal_staff', s.staff_id), call<Array<{ business: string; role: string; label: string; functions: string[] }>>('portal_roles', s.staff_id)]);
   const who = /^[0-9a-f-]{36}$/.test(sp.sessions ?? '') ? staff.find((x) => x.id === sp.sessions) : undefined;
   const sessions = who ? await call<Sess[]>('portal_sessions', s.staff_id, who.id) : [];
-  const roleOptions = roles.map((r) => [`${r.business}:${r.role}`, `${r.business}: ${r.label}`] as [string, string]);
+  const names = new Map((await call<Me>('portal_me', s.staff_id)).businesses.map((b) => [b.slug, b.name]));
+  const name = (slug: string) => names.get(slug) ?? slug, active = (x: S) => x.memberships.filter((m) => m.status === 'active');
+  const roleOptions = roles.map((r) => [`${r.business}:${r.role}`, `${name(r.business)}: ${r.label}`] as [string, string]);
   const cols: Array<Col<S>> = [
-    { key: 'name', label: 'Name', render: (x) => <><b>{x.name}</b>{x.is_owner && <> <Badge s="live">Owner</Badge></>}<div className="small muted">{x.email}</div></> },
+    { key: 'name', label: 'Name', className: 'h-cardtitle', render: (x) => <><b>{x.name}</b>{x.is_owner && <> <Badge s="live">Owner</Badge></>}<div className="small muted">{x.email}</div></> },
     { key: 'status', label: 'Status', render: (x) => <><Badge s={x.status} />{!x.enrolled && <div className="small muted">No authenticator yet</div>}{x.locked && <div className="small">Locked (wrong passwords)</div>}</> },
     { key: 'memberships', label: 'Roles', render: (x) => (
-      <ul className="h-list small">{x.memberships.filter((m) => m.status === 'active').map((m) => (
-        <li key={m.business}><span>{m.business}: {m.role_label}{m.functions.length ? ` (${m.functions.join(', ')})` : ''}</span>
-          {!x.is_owner && <Act action="staff.end" payload={{ staff: x.id, business: m.business }} label="End" confirm={`End ${x.name}'s access to ${m.business}? Their session there ends now.`} variant="danger" done="Ended." />}</li>))}
-        {!x.memberships.some((m) => m.status === 'active') && <li className="muted">{x.is_owner ? 'Every business' : 'None'}</li>}</ul>) },
+      <span>{active(x).map((m) => `${name(m.business)}: ${m.role_label}${m.functions.length ? ` (${m.functions.join(', ')})` : ''}`).join('. ') || (x.is_owner ? 'Every business' : <span className="muted">None yet: they can sign in and see nothing</span>)}</span>) },
     { key: 'last_seen_at', label: 'Last active', render: (x) => (x.last_seen_at ? `${ago(x.last_seen_at)} ago` : 'never') },
     { key: 'actions', label: '', render: (x) => x.is_owner ? null : (
-      <span className="row">
+      <More label="Manage" testId={`manage-${x.email}`}><span className="row">
         <Act action="staff.grant" payload={{ staff: x.id }} label="Give a role" fields={[{ name: 'pick', label: 'Business and role', type: 'select', required: true, options: roleOptions },
           { name: 'functions', label: 'Functions inside the role (optional, comma separated)', type: 'list' }]} done="Granted." />
         {x.status === 'suspended' || x.status === 'ended'
           ? <Act action="staff.status" payload={{ staff: x.id, status: 'active' }} label="Reactivate" done="Reactivated." />
           : <Act action="staff.status" payload={{ staff: x.id, status: 'suspended' }} label="Suspend" variant="danger" confirm={`Suspend ${x.name}? Every session in every business ends now.`} done="Suspended." />}
         {x.enrolled && <Act action="staff.reset2fa" payload={{ staff: x.id }} label="Reset authenticator" confirm={`Reset ${x.name}'s authenticator? Their sessions end; they set it up again at next sign-in.`} done="Reset." />}
-        <a className="btn btn--ghost btn--sm" href={`/staff?sessions=${x.id}`}>Sessions ({x.open_sessions})</a>
-      </span>) }
+        <Link className="btn btn--ghost btn--sm" href={`/staff?sessions=${x.id}#sessions`}>Signed in on {x.open_sessions}</Link>
+        {active(x).map((m) => <Act key={m.business} action="staff.end" payload={{ staff: x.id, business: m.business }} label={`End ${name(m.business)}`} confirm={`End ${x.name}'s access to ${name(m.business)}? Their session there ends now.`} variant="danger" done="Ended." />)}
+      </span></More>) }
   ];
   return (
     <>
@@ -45,8 +49,8 @@ export default async function Staff({ searchParams }: { searchParams: Promise<Re
       </PageHead>
       <Table cols={cols} rows={staff} defaultSort="az" testId="staff" />
       {who && (
-        <Card title={`Sessions of ${who.name}`}>
-          <ul className="h-list small">{sessions.map((x) => <li key={x.id}><span>{when(x.created_at)}, {x.aal}, {x.user_agent?.slice(0, 60) ?? ''}{x.revoked_at ? `, ended ${when(x.revoked_at)} (${x.revoke_reason})` : `, last seen ${ago(x.last_seen_at)} ago`}</span>
+        <Card id="sessions" title={`Where ${who.name} is signed in`}>
+          <ul className="h-list small">{sessions.map((x) => <li key={x.id}><span>{deviceName(x.user_agent)}, since {when(x.created_at)}{x.aal === 'aal2' ? '' : ', waiting for the second step'}{x.revoked_at ? `, ended ${when(x.revoked_at)} (${label(x.revoke_reason)})` : `, last seen ${ago(x.last_seen_at)} ago`}</span>
             {!x.revoked_at && <Act action="session.revoke" payload={{ session: x.id }} label="End session" variant="danger" done="Ended." />}</li>)}</ul>
         </Card>
       )}

@@ -15,6 +15,7 @@ type PushDue = Array<{ id: number; title: string; body: string; url: string; tok
 export async function digests(): Promise<void> {
   await call('digest_queue', 'morning');
   await call('digest_queue', 'eod');
+  await call('weekly_queue');   // 0035: Mondays, to the people who asked for it
 }
 
 export async function sendOutbox(env: (k: string) => string | undefined = (k) => process.env[k]): Promise<number> {
@@ -37,6 +38,22 @@ export async function sendOutbox(env: (k: string) => string | undefined = (k) =>
     else await call('outbox_result', m.id, { status: m.attempts >= 5 ? 'failed' : 'retry', error: r.error });
   }
   return sent;
+}
+
+/** Whether the hub can send mail at all. */
+export const mailReady = (): boolean => sesConfig((k) => process.env[k]) !== null;
+/** Sends customer sign-in codes (0033): the one just asked for (`id`, right after the answer went out), or every one still
+ *  waiting (the minute tick's retry). Outside the staff mail's daily cap; the database limits how many codes are made. */
+export async function sendCustomerMail(id: string | null = null): Promise<number> {
+  const cfg = sesConfig((k) => process.env[k]);
+  if (!cfg) return 0;
+  const due = await call<{ rows: Array<{ id: string; to: string; subject: string; html: string; text: string }>; from: string }>('customer_mail_take', id);
+  const sent = await Promise.all(due.rows.map(async (m) => {
+    const r = await sesSend(cfg, { from: due.from, to: m.to, subject: m.subject, html: m.html, text: m.text });
+    await call('outbox_result', m.id, 'id' in r ? { status: 'sent', message_id: r.id } : { status: r.kind === 'email' ? 'failed' : 'retry', error: r.error, retry_at: new Date().toISOString() });
+    return 'id' in r;
+  }));
+  return sent.filter(Boolean).length;
 }
 
 /** The stored invite as the kit's event, organized by the outbox's sender address. */

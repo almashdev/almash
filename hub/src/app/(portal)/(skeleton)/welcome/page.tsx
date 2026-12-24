@@ -27,17 +27,17 @@ export default async function Welcome() {
           {st.current === 'agreement' && st.terms ? (
             <>
               <ul>{st.terms.clauses.map((c) => <li key={c}>{c}</li>)}</ul>
-              <p className="row"><Act action="onboarding.sign" label="Sign the agreement" variant="primary" done="Signed." fields={[
-                { name: 'name', label: 'Type your full name to sign', type: 'text', required: true }, { name: 'version', label: 'Version', type: 'text', value: st.agreement_version }]} /></p>
+              <div className="row h-after"><Act action="onboarding.sign" payload={{ version: st.agreement_version }} label="Sign the agreement" variant="primary" done="Signed." fields={[
+                { name: 'name', label: 'Type your full name to sign', type: 'text', required: true }]} /></div>
             </>
           ) : null}
           {st.current === 'academy' ? (
-            <p className="row"><Act action="onboarding.academy" label="I finished the academy" variant="primary" done="Saved." fields={[{ name: 'done', label: 'Yes, I finished it', type: 'bool', value: true }]} /></p>
+            <div className="row h-after"><Act action="onboarding.academy" label="I finished the academy" variant="primary" done="Saved." fields={[{ name: 'done', label: 'Yes, I finished it', type: 'bool', value: true }]} /></div>
           ) : null}
           {st.current === 'whatsapp' && st.links ? (
             <>
               <p>{st.links.team ? <a href={st.links.team} rel="noopener">Join the team group</a> : 'The team group link is not set yet.'}{st.links.sales ? <> {' '}<a href={st.links.sales} rel="noopener">Join the sales group</a></> : null}</p>
-              <p className="row"><Act action="onboarding.joined" label="I joined the group" variant="primary" done="Saved." fields={[]} /></p>
+              <div className="row h-after"><Act action="onboarding.joined" label="I joined the group" variant="primary" done="Saved." fields={[]} /></div>
             </>
           ) : null}
         </Card>
@@ -47,15 +47,15 @@ export default async function Welcome() {
           {roster.map((r) => (
             <div key={r.staff_id} className="row">
               <span>{r.name} ({r.kind}): agreement {r.agreement ? 'signed' : 'open'}, academy {r.academy ? 'done' : 'open'}, group {r.tagged ? 'tagged' : r.joined ? 'joined, to tag' : 'open'}</span>
-              {r.joined && !r.tagged ? <Act action="onboarding.tag" label="Tag as member" done="Tagged." fields={[{ name: 'staff', label: 'Person', type: 'text', value: r.staff_id }]} /> : null}
+              {r.joined && !r.tagged ? <Act action="onboarding.tag" payload={{ staff: r.staff_id }} label="Tag as member" confirm={`Is ${r.name} in the team group? This marks it.`} done="Tagged." /> : null}
             </div>
           ))}
         </Card>
       ) : null}
       {me.is_owner ? (
         <Card title="Group links">
-          <p className="row"><Act action="onboarding.links" label="Set the group links" done="Saved." fields={[
-            { name: 'team', label: 'Team group link', type: 'text', placeholder: 'https://chat.whatsapp.com/...' }, { name: 'sales', label: 'Sales group link', type: 'text', placeholder: 'https://chat.whatsapp.com/...' }]} /></p>
+          <div className="row h-after"><Act action="onboarding.links" label="Set the group links" done="Saved." fields={[
+            { name: 'team', label: 'Team group link', type: 'text', placeholder: 'https://chat.whatsapp.com/...' }, { name: 'sales', label: 'Sales group link', type: 'text', placeholder: 'https://chat.whatsapp.com/...' }]} /></div>
         </Card>
       ) : null}
     </>

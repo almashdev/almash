@@ -1,0 +1,46 @@
+// "What needs me now" across every business (Today): one short list, the most pressing first, from the same copies the
+// Inbox shows. Pure, so the unit test reads the order.
+export interface Need { type: 'todo' | 'alert' | 'approval'; business: string; business_name: string; id: string; title: string; url: string; why: string; score: number; can_approve?: boolean; mine?: boolean }
+interface Work { type: 'todo' | 'alert'; business: string; business_name: string; id: string; title: string; rank: number; due_at: string | null; url: string; at: string; mine: boolean; assignee_name: string | null; seen: boolean | null }
+interface Approve { business: string; business_name: string; id: string; kind: string; title: string; url: string; raised_at: string; due_at: string | null; can_decide: boolean; money: boolean }
+
+const H = 3_600_000;
+const due = (at: string | null, now: number): [number, string | null] => {
+  if (!at) return [0, null];
+  const h = (Date.parse(at) - now) / H;
+  if (Number.isNaN(h)) return [0, null];
+  if (h < 0) return [40, h > -48 ? `${Math.max(1, Math.round(-h))} h late` : `${Math.round(-h / 24)} days late`];
+  return h <= 24 ? [20, 'due today'] : [0, null];
+};
+const age = (at: string, now: number) => Math.min(20, Math.max(0, ((now - Date.parse(at)) / (24 * H)) * 5) || 0);
+const days = (at: string, now: number) => { const h = (now - Date.parse(at)) / H; return h < 48 ? `${Math.max(1, Math.round(h))} h` : `${Math.round(h / 24)} days`; };
+
+export function needsNow(work: Work[], approvals: Approve[], now: number, max = 8): Need[] {
+  const out: Need[] = [];
+  for (const w of work) {
+    const [d, late] = due(w.due_at, now);
+    if (w.type === 'alert' && (w.rank === 3 || w.seen)) continue;             // for information, or already seen
+    if (w.type === 'todo' && w.rank === 3 && d < 40 && !w.mine) continue;     // can wait
+    if (w.type === 'todo' && w.assignee_name && !w.mine) continue;            // a colleague has it
+    const base = w.type === 'alert' ? (w.rank === 1 ? 110 : 45) : w.rank === 1 ? 100 : w.rank === 2 ? 50 : 20;
+    out.push({ type: w.type, business: w.business, business_name: w.business_name, id: w.id, title: w.title, url: w.url, mine: w.mine,
+      why: [w.type === 'alert' ? (w.rank === 1 ? 'Urgent alert' : 'Alert') : w.rank === 1 ? 'Urgent To do' : 'To do', late, w.mine ? 'yours' : null].filter(Boolean).join(', '), score: base + d + (w.mine ? 10 : 0) + age(w.at, now) });
+  }
+  for (const a of approvals) {
+    const [d, late] = due(a.due_at, now);
+    out.push({ type: 'approval', business: a.business, business_name: a.business_name, id: a.id, title: a.title, url: a.url, can_approve: a.can_decide && a.kind !== 'review_reply',
+      why: [a.money ? 'Money to approve' : 'To approve', late ?? `waiting ${days(a.raised_at, now)}`].join(', '), score: 60 + d + age(a.raised_at, now) });
+  }
+  return out.sort((x, y) => y.score - x.score).slice(0, max);
+}
+
+/** An open lead nobody spoke to for `hours` (since the last contact, or since it came in). */
+export function isCold(l: { status: string; created_at: string; last_contact_at: string | null }, hours: number, now: number): boolean {
+  if (['won', 'lost', 'spam'].includes(l.status)) return false;
+  const at = Date.parse(l.last_contact_at ?? l.created_at);
+  return !Number.isNaN(at) && now - at > hours * H;
+}
+
+export function chunks<T>(xs: readonly T[], n: number): T[][] {
+  return Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+}
