@@ -674,6 +674,22 @@
       "default": "./dist/fleet-source/source.js"
     },
     "./fleet-source/fleet-source.css": "./src/fleet-source/fleet-source.css",
+    "./supply": {
+      "types": "./src/supply/index.ts",
+      "default": "./dist/supply/index.js"
+    },
+    "./supply/kinds": {
+      "types": "./src/supply/kinds.ts",
+      "default": "./dist/supply/kinds.js"
+    },
+    "./supply/overture": {
+      "types": "./src/supply/overture.ts",
+      "default": "./dist/supply/overture.js"
+    },
+    "./supply/site-read": {
+      "types": "./src/supply/site-read.ts",
+      "default": "./dist/supply/site-read.js"
+    },
     "./ai/spend": {
       "types": "./src/ai/spend.ts",
       "default": "./dist/ai/spend.js"
@@ -757,7 +773,8 @@
     "expo-secure-store": ">=15",
     "react-native-svg": ">=15",
     "@expo/app-integrity": ">=0.1.0",
-    "expo-crypto": ">=15"
+    "expo-crypto": ">=15",
+    "hyparquet": ">=1.35"
   },
   "peerDependenciesMeta": {
     "postgres": {
@@ -795,6 +812,9 @@
     },
     "expo-crypto": {
       "optional": true
+    },
+    "hyparquet": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -802,6 +822,7 @@
     "pdf-lib": "^1.17.1",
     "postgres": "^3.4.9",
     "@types/react": "^19",
-    "typescript": "^5"
+    "typescript": "^5",
+    "hyparquet": "^1.35.3"
   }
 }
