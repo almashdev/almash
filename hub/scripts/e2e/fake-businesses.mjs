@@ -1,4 +1,4 @@
-// Eight fake businesses on the hub contract (packages/kit/src/internal), for the hub's browser tests (REQ-115).
+// Eight fake businesses on the hub contract (packages/kit/src/internal), for the hub's browser tests (REQ-116).
 // Each answers every read the hub makes, checks the hub's signature, asks for the actor token where the contract does,
 // changes its own data on an action, and keeps a log of what it was asked to do. Made-up names, example.test addresses.
 //   import { startFakes } from './fake-businesses.mjs'     (node --experimental-strip-types)

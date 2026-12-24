@@ -1,4 +1,4 @@
--- 30: the improvements (0041, REQ-115): health, goals, saved views, the week, a person's calls, teammates, own devices.
+-- 30: the improvements (0041, REQ-116): health, goals, saved views, the week, a person's calls, teammates, own devices.
 select test.suite('30 hub better');
 select test.mk_business('lima'); select test.mk_business('mike');
 select test.mk_staff('hb_own', true); select test.mk_staff('hb_ann'); select test.mk_staff('hb_sam');

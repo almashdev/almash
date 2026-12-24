@@ -1,4 +1,4 @@
-# Hub: test run, bugs and ideas (Dec 24 2026, REQ-115, REQ-038)
+# Hub: test run, bugs and ideas (Dec 24 2026, REQ-116, REQ-038)
 
 ## What was run
 The built hub, its own Postgres, eight fake businesses that answer every internal read, and staff for owner, admin, Sales, Service, Finance, Field, a person with no role, the demo reviewer and a new invite. Chromium at 375 and 1440 px.

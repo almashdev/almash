@@ -34,7 +34,7 @@ npm run test:db                   # scripts/test-db.sh: migrations as hub_owner 
 `test-db.sh` needs PostgreSQL 15+ binaries (`initdb`, `pg_ctl`, `psql`); set `HUB_TEST_PGURL` to use a running server,
 `HUB_TEST_TMP` to choose the scratch directory, `HUB_TEST_KEEP=1` to leave it running.
 
-## Run the hub in a browser (REQ-115)
+## Run the hub in a browser (REQ-116)
 
 `scripts/e2e` starts the built hub on port 3103 with a throwaway Postgres (54403), eight fake businesses and staff for every role. Made-up people only.
 

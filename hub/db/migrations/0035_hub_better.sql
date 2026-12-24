@@ -1,4 +1,4 @@
--- 0041: the improvements built from the REQ-115 ideas list (docs/almash-port/hub-improvements-dec24.md): health per business,
+-- 0041: the improvements built from the REQ-116 ideas list (docs/almash-port/hub-improvements-dec24.md): health per business,
 -- monthly goals, saved views, the weekly summary, a person's calls and texts, teammates, and each person's own devices.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare d text := pg_get_functiondef(p_sig);

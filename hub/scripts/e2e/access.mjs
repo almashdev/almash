@@ -1,4 +1,4 @@
-// What each role may do, asked straight of the server action and the APIs, not through the buttons (REQ-115). Start rig.mjs first.
+// What each role may do, asked straight of the server action and the APIs, not through the buttons (REQ-116). Start rig.mjs first.
 //   node --experimental-strip-types scripts/e2e/access.mjs
 import { randomUUID } from 'node:crypto';
 import { BASE, ROLES, accounts, actAs, chromium, control, learnAction, signIn, sql } from './lib.mjs';

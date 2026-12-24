@@ -1,4 +1,4 @@
-// Presses the hub's buttons the way a person does and checks what changed in the hub and in the fake business (REQ-115).
+// Presses the hub's buttons the way a person does and checks what changed in the hub and in the fake business (REQ-116).
 // Start a fresh rig.mjs first: this changes its data.
 //   node --experimental-strip-types scripts/e2e/buttons.mjs
 import { BASE, accounts, chromium, control, inspect, signIn, sql, watch } from './lib.mjs';

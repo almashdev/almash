@@ -1,4 +1,4 @@
-// Opens every hub page as every role at 375 and 1440 px (REQ-115). Start rig.mjs first.
+// Opens every hub page as every role at 375 and 1440 px (REQ-116). Start rig.mjs first.
 //   node --experimental-strip-types scripts/e2e/crawl.mjs [folder for the pictures] [role,role]
 // Fails (exit 1) on: a server error, a console error, sideways scroll, clipped text, a small tap target on a phone, a serious axe
 // issue, a dead link inside the hub, or a page a role may not open that opens.

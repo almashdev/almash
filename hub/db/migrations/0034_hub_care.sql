@@ -1,4 +1,4 @@
--- 0040: what running the hub as every role found (REQ-115, REQ-038). Numbers 0032 to 0039 are kept for work in progress
+-- 0040: what running the hub as every role found (REQ-116, REQ-038). Numbers 0032 to 0039 are kept for work in progress
 -- on other branches. Changes to what people may see and do, and to what the feed survives; no table is removed.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare d text := pg_get_functiondef(p_sig);

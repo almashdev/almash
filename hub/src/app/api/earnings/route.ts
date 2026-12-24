@@ -3,7 +3,7 @@ import { call, dbMessage } from '@/lib/db/repo';
 import { getSession } from '@/lib/server/session';
 import { earningsRange, earningsSheet, type CsvRow } from '@/lib/ui/earnings';
 
-// The owner's earnings as a spreadsheet file (0041, REQ-115): net per day, business and currency for the range on the
+// The owner's earnings as a spreadsheet file (0041, REQ-116): net per day, business and currency for the range on the
 // Earnings page. Money totals only: this is the one download the hub has (rules.test.ts holds that).
 export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {

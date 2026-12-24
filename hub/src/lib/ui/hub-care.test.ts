@@ -11,7 +11,7 @@ import { earningsSheet, pace } from './earnings.ts';
 import { deviceName } from './device.ts';
 import { cleanRows } from '../server/live.ts';
 
-// REQ-115: what running the hub as every role found, and the pure parts of what was built from it.
+// REQ-116: what running the hub as every role found, and the pure parts of what was built from it.
 const APP = new URL('../../', import.meta.url).pathname;
 const files = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? files(p) : p.endsWith('.tsx') ? [p] : []; });
 const read = (p: string) => readFileSync(join(APP, p), 'utf8');

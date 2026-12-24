@@ -57,7 +57,7 @@ test('an error while applying is recorded as a failure of that stream, the next 
   assert.ok(log.includes('failed ajar money apply: invalid input syntax for type date'));
 });
 
-test('earnings: the first read of a day asks for the whole range, the next ones for the last days (REQ-115)', async () => {
+test('earnings: the first read of a day asks for the whole range, the next ones for the last days (REQ-116)', async () => {
   const item = { business: 'ajar', streams: ['money' as const], cursor: null, customers_cursor: null };
   const run = async (money_cursor: string | null, longFails = false) => {
     const asked: string[] = [], kept: Array<string | null> = [];

@@ -1,4 +1,4 @@
-// Opens the owner's pages while the businesses fail (REQ-115): one down, slow (10 s), answering 500, answering nonsense, then
+// Opens the owner's pages while the businesses fail (REQ-116): one down, slow (10 s), answering 500, answering nonsense, then
 // all of them empty and all of them with 500 rows. Start rig.mjs first.
 //   node --experimental-strip-types scripts/e2e/modes.mjs [down,slow,error,bad,empty,many]
 // Fails on: a page that errors, keeps loading, takes over 10 seconds, or has a problem of its own.
