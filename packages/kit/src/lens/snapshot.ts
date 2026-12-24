@@ -57,7 +57,8 @@ export function snapshotHtml(doc: Document = document): string | null {
     }
   }
   const w = doc.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
-  for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue && n.nodeValue.length > 5) n.nodeValue = maskText(n.nodeValue);
+  // not the site's own stylesheet: it holds no visitor text, masking it broke long numbers in it and held a slow phone for 100 ms
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue && n.nodeValue.length > 5 && n.parentNode?.nodeName.toUpperCase() !== 'STYLE') n.nodeValue = maskText(n.nodeValue);
   // everything resolves against the site
   const head = copy.querySelector('head');
   if (head) {

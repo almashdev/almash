@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { HIT, space, type, useTheme } from './theme';
 import { Pressy } from './ui';
+import { ScreenGuard } from './problem';
 import { resolveOpen, type OpenTarget } from '../portal-open';
 
 export type PortalTab = { id: string; label: string; badge?: number; render: () => ReactNode };
@@ -13,6 +14,9 @@ export type Portal = { id: string; label: string; role: string; tabs: PortalTab[
 export function visiblePortals(all: Portal[], roles: string[]): Portal[] {
   return all.filter((p) => p.role === 'public' || roles.includes(p.role) || (roles.includes('admin') && p.role !== 'public'));
 }
+
+/** A tab draws as its own component: its hooks are its own (called in the shell, another tab's hooks would close the app), and an error stays in the tab. */
+const TabBody = ({ render }: { render: () => ReactNode }) => render();
 
 /** `open` switches to a portal and tab from outside (a tapped push alert): set a new `n` each time. */
 export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles: string[]; open?: OpenTarget }) {
@@ -39,7 +43,7 @@ export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles
           ))}
         </View>
       ) : null}
-      <View style={{ flex: 1 }}>{tab?.render()}</View>
+      <View style={{ flex: 1 }}>{tab ? <ScreenGuard key={`${portal.id}:${tab.id}`}><TabBody render={tab.render} /></ScreenGuard> : null}</View>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
         {portal.tabs.map((t) => (
           <Pressy key={t.id} role="tab" label={t.label} onPress={() => setTid(t.id)} style={{ flex: 1 }}>

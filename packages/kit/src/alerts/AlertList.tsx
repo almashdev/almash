@@ -4,7 +4,8 @@ import { TIER_LABEL, ago, type AlertTier } from './types.ts';
 import { TONE_WORDS, groupPerson, hotOf, type AlertGroup, type FeedAlert } from './person.ts';
 
 // The staff alerts list (REQ-112): one card a person, a line for each alert, and the score, colour band and reasons of a hot
-// visitor. Works in a server or a client page; colours come from the tokens in alert-list.css. `acts` adds the brand's own
+// visitor. For a server page only: the rows carry the marks of `who`, which must not reach the browser (a client page gets
+// the cards of `groupPerson`, made on the server); colours come from the tokens in alert-list.css. `acts` adds the brand's own
 // buttons to a card (Mark read).
 const clockOf = (iso: string, tz: string) => new Date(iso).toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz });
 

@@ -66,7 +66,9 @@ overlaps. Service keys are made on the Businesses page (shown once).
 - The database never sees `HUB_KEY_ENC`; scrypt and TOTP run in Node, every other rule (lockout, code reuse, rate
   limits, visibility, membership) is decided in SQL.
 - Businesses answer `GET /internal/v1/customers/lookup?phone=` with the 7.3 fields plus an additive `items` list
-  (`{kind: lead|job|booking, id, label, status, at, open}`); 404 means the number is not theirs. Text bodies are read
+  (`{kind: lead|job|booking, id, label, status, at, open}`); 404 means the number is not theirs. An optional `company`
+  (at most 120 characters) names the business client the caller works for: the pop-up shows it beside the name and the Quo contact
+  reads "Example Property Ltd (CleanGuys)". Text bodies are read
   only for STOP/START and their length; STOP opts the number out of marketing from every business.
 - The kit is compiled from source (`packages/kit`, `experimental.externalDir`); the hub reuses its comms types and logic.
 - jsonb arguments are passed as objects (`json()` in `src/lib/db/repo.ts`); the driver serialises by the parameter type.

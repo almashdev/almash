@@ -16,7 +16,8 @@ export const ORDER: Shape = { id: 's', kind: 's', number: 's', status: 's', stat
 export const MONEY_DAY: Shape = { day: 's', currency: 's', gross_cents: 'i', refunds_cents: 'i', fees_cents: 'i', net_cents: 'i', payouts_cents: 'i', outstanding_cents: 'i', orders_count: 'i', average_order_cents: 'i', by_method: 'o' };
 export const MONEY_SUMMARY: Shape = { currency: 's', gross_cents: 'i', refunds_cents: 'i', fees_cents: 'i', net_cents: 'i', payouts_cents: 'i', outstanding_cents: 'i', orders_count: 'i', average_order_cents: 'i', by_method: 'o' };
 export const CUSTOMER_CHANGE: Shape = { id: 's', kind: 's', name: 's?', email: 's?', email_verified: 'b', phone: 's?', phone_verified: 'b', updated_at: 't', deleted: 'b' };
-export const CUSTOMER: Shape = { id: 's', kind: 's', name: 's?', since: 't?', orders_count: 'i', lifetime_cents: 'i', currency: 's', last_order_at: 't?', open_orders: 'i', consent: 'o', flags: 'a', url: 's?' };
+/** GET /customers/lookup. `company` (optional, at most 120 characters): the business client this person calls for, when the business stores one. */
+export const CUSTOMER: Shape = { id: 's', kind: 's', name: 's?', company: 's?', since: 't?', orders_count: 'i', lifetime_cents: 'i', currency: 's', last_order_at: 't?', open_orders: 'i', consent: 'o', flags: 'a', url: 's?' };
 export const STAFF: Shape = { staff_id: 's', role: 's', functions: 'a', last_active_at: 't?', open_todos: 'i', on_shift: 'b' };
 
 export const STATUS_GROUPS = ['new', 'active', 'waiting', 'done', 'cancelled'] as const;

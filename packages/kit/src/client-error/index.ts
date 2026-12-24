@@ -20,7 +20,12 @@ export function foreignError(origin: string, filename: string | null | undefined
 
 /** The kind of a browser error report. Only `crash` is worth an alert; the others are kept on record. */
 export function clientErrorKind(o: { message?: string | null; stack?: string | null; filename?: string | null; origin?: string }): ClientErrorKind {
-  const m = (o.message ?? '').trim();
+  let m = (o.message ?? '').trim();
+  // a card form that failed always counts: a customer could not pay (payments/airwallex-browser.ts sends only real failures)
+  if (m.startsWith('card form:')) return 'crash';
+  // a phone app's report ("App 1.0.3 ios: ...", native-app/report-error.ts): its stack never names the site
+  const app = /^App \S+ (ios|android): /.exec(m);
+  if (app) { m = m.slice(app[0].length); o = { message: m }; }
   if (NETWORK.test(m)) return 'network';
   if (TRANSITION.test(m)) return 'transition';
   if (STALE.test(m)) return 'stale_build';

@@ -9,6 +9,8 @@
 //                or give a part that is really different its own name. Next route files and tests are not counted.
 //   fixed-width  a width or min-width of 320px or more, in CSS (a rule without a max-width) or an inline style, that breaks a
 //                320px phone. Use max-width, min(), clamp(), % or a grid.
+//   ad-name      a class name that starts with "ad-". Ad blockers hide such names (.ad-card, .ad-head, .ad-table...), so the page looks
+//                empty although its data loaded. Portal pages use "adm-". Ids, test ids, slugs and other text are not looked at.
 //   placeholder-icon  the site builder's own logo left in public/ or src/app as the tab, phone or share icon (Almash REQ-090).
 //                Put the brand's real logo there. It has no baseline: it always fails.
 // A line (or the line above it) with "adaptive-allow" and a reason is let through: a table that scrolls in its own box, a drawing.
@@ -93,6 +95,31 @@ export function fixedWidths(src, kind) {
   return out;
 }
 
+/** Class names an ad blocker hides ("ad-..."), in a stylesheet (css) or a component or class map (tsx, ts): [{ line, text }]. In code: any
+ *  such name inside a className, and elsewhere only a name no plain word has the form of (ad-b--red, ad-tile__v). Exported for the unit test. */
+export function adNames(src, kind) {
+  const out = [];
+  if (kind === 'css') {
+    const plain = src.replace(/\/\*[\s\S]*?\*\/|url\([^)]*\)/g, (m) => m.replace(/[^\n]/g, ' '));
+    for (const m of plain.matchAll(/\.(ad-[\w-]+)/g)) out.push({ line: plain.slice(0, m.index).split('\n').length, text: m[1] });
+    return out;
+  }
+  const sf = ts.createSourceFile('x.tsx', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const visit = (n, inClass) => {
+    if (ts.isJsxAttribute(n)) {
+      const name = n.name.getText(sf);
+      if (!/^(className|class)$/.test(name) && /^(id|htmlFor|data-.*|aria-.*|href|src|name)$/.test(name)) return;
+      inClass = /^(className|class)$/.test(name);
+    } else if (inClass && ts.isBinaryExpression(n) && /^[!=]==?$/.test(n.operatorToken.getText(sf))) return;
+    if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) for (const t of n.text.split(/\s+/)) {
+      if (/^ad-[\w-]*$/.test(t) && (inClass || /^ad-\w+(--|__)\w/.test(t))) out.push({ line: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, text: t });
+    }
+    ts.forEachChild(n, (c) => visit(c, inClass));
+  };
+  visit(sf, false);
+  return out;
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const icons = ['public', 'src/app'].flatMap((d) => (existsSync(join(WEB, d)) ? readdirSync(join(WEB, d)).map((f) => join(d, f)) : []))
     .filter((f) => /\.(png|svg|ico)$/.test(f) && isPlaceholderIcon(readFileSync(join(WEB, f))));
@@ -109,13 +136,18 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     if (!ROUTE.test(basename(f))) for (const n of new Set(componentNames(src, rel))) byName.set(n, [...(byName.get(n) ?? []), rel]);
     if (!WIDTH_EXEMPT.test(rel)) for (const b of fixedWidths(src, 'tsx')) add(`${rel}|fixed-width|${createHash('sha1').update(b.text).digest('hex').slice(0, 12)}`, { where: `${rel}:${b.line}`, text: b.text });
   }
+  for (const ext of ['.css', '.tsx', '.ts']) for (const f of walk(join(WEB, 'src'), ext)) {
+    const rel = relative(WEB, f);
+    for (const b of adNames(readFileSync(f, 'utf8'), ext.slice(1))) add(`${rel}|ad-name|${b.text}`, { where: `${rel}:${b.line}`, text: b.text });
+  }
   for (const f of walk(join(WEB, 'src'), '.css')) {
     const rel = relative(WEB, f);
     if (WIDTH_EXEMPT.test(rel)) continue;
     for (const b of fixedWidths(readFileSync(f, 'utf8'), 'css')) add(`${rel}|fixed-width|${createHash('sha1').update(b.text).digest('hex').slice(0, 12)}`, { where: `${rel}:${b.line}`, text: b.text });
   }
   for (const [n, files] of byName) if (files.length > 1) add(`owner|${n}`, { where: files.join(', '), text: `${n} is defined in ${files.length} files` });
-  // the baseline counts: an owner entry by files, a width entry by occurrences
+  // the baseline counts: an owner entry by files, a width or a name entry by occurrences
+  const rule = (k) => (k.startsWith('owner|') ? 'owner' : k.split('|')[1]);
   const count = (k, v) => (k.startsWith('owner|') ? v[0].text.match(/in (\d+) files/)[1] * 1 : v.length);
   const base = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : {};
   if (process.argv.includes('--update')) {
@@ -124,14 +156,15 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     console.log(`component-rules: baseline written, ${keep.length} entries`);
     process.exit(0);
   }
-  if (process.argv.includes('--list')) for (const [k, v] of found) for (const b of v) console.log(`${b.where}  ${k.split('|')[k.startsWith('owner|') ? 0 : 1]}  ${b.text}`);
+  if (process.argv.includes('--list')) for (const [k, v] of found) for (const b of v) console.log(`${b.where}  ${rule(k)}  ${b.text}`);
   const fresh = [...found].filter(([k, v]) => count(k, v) > (base[k] ?? 0));
   if (fresh.length) {
-    for (const [k, v] of fresh) console.error(`${v.map((b) => b.where).join(' | ')}  ${k.startsWith('owner|') ? 'owner' : 'fixed-width'}  ${v[0].text}`);
+    for (const [k, v] of fresh) console.error(`${v.map((b) => b.where).join(' | ')}  ${rule(k)}  ${v[0].text}`);
     console.error(`\ncomponent-rules: ${fresh.length} new breach(es). One owner per component: import the shared one (@almash/kit first) or give a really different part its own specific name. Layouts adapt from 320px: no fixed width of ${MIN_FIXED_PX}px or more (use max-width, min(), %, grid), or mark a scroll box "adaptive-allow: reason".`);
+    if (fresh.some(([k]) => rule(k) === 'ad-name')) console.error('ad-name: ad blockers hide class names that start with "ad-": use "adm-" (the kit\'s own names are adm- since 0.50.0: adm-card, adm-table, adm-b).');
     process.exit(1);
   }
-  const owners = [...found.keys()].filter((k) => k.startsWith('owner|')).length;
+  const n = (r) => [...found.keys()].filter((k) => rule(k) === r).length;
   const stale = Object.keys(base).filter((k) => !found.has(k)).length;
-  console.log(`component-rules: ok (${owners} components still defined twice and ${found.size - owners} fixed widths in the baseline${stale ? `, ${stale} fixed: run with --update to shrink it` : ''})`);
+  console.log(`component-rules: ok (${n('owner')} components still defined twice and ${n('fixed-width')} fixed widths in the baseline${stale ? `, ${stale} fixed: run with --update to shrink it` : ''})`);
 }

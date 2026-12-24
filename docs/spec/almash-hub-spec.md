@@ -861,7 +861,7 @@ x-almash-request-id: <uuid>
 | `GET /money/summary?from=&to=` | `{currency, gross_cents, refunds_cents, fees_cents, net_cents, payouts_cents, outstanding_cents, orders_count, average_order_cents, by_method: {card, etransfer, cash, other}}`, from the business's own payment ledger, not from live Stripe calls. Admin or finance actor only. |
 | `GET /money/days?from=&to=` | One row per day with the same fields (max 400 days). Used by the sync, no actor, but the hub shows it only to finance and admin roles. |
 | `GET /customers/changes?cursor=` | `{id, kind, name, email, email_verified, phone, phone_verified, updated_at, deleted}` for the directory sync. The only endpoint that returns contact details in a list; max 200 per page. |
-| `GET /customers/lookup?id=` or `?email=` or `?phone=` | One customer: `{id, kind, name, since, orders_count, lifetime_cents, currency, last_order_at, open_orders, consent: {email: status, text: status}, flags: [], url}`. Needs an actor. |
+| `GET /customers/lookup?id=` or `?email=` or `?phone=` | One customer: `{id, kind, name, company, since, orders_count, lifetime_cents, currency, last_order_at, open_orders, consent: {email: status, text: status}, flags: [], url}`. `company` is optional: the business client this person calls for, at most 120 characters. Needs an actor. |
 | `GET /staff` | `{staff_id, role, functions, last_active_at, open_todos, on_shift}` for the Staff page |
 
 ### 7.4 Calls the hub makes that change staff state

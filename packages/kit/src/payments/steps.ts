@@ -88,7 +88,7 @@ export function manualPaymentCheck(i: { amountCents: number; method: string; own
 
 // ---------------------------------------------------------------- webhook events
 // The database call each Stripe event makes (none: not one the kit records). The webhook route verifies the signature
-// (readWebhook), records the event id once (app.payment_event_once) and then runs these through repo.rpc.
+// (readWebhook), and runs these through repo.rpc inside applyEventOnce (flows.ts).
 type Obj = Record<string, unknown>;
 const sid = (v: unknown): string | null => (typeof v === 'string' && v ? v : v && typeof v === 'object' && typeof (v as Obj).id === 'string' ? String((v as Obj).id) : null);
 const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);

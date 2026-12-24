@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createRepo } from '../db/repo.ts';
 import { postgresClient } from '../db/postgres.ts';
 import { fakePayments } from './fake.ts';
-import { captureHold, chargeCardOnFile, connectOnboarding, connectRefresh, createPayLink, holdCardOnFile, payLinkFacts, paymentsDb, releaseHold, runPayouts, settlePayLink } from './flows.ts';
+import { applyEventOnce, captureHold, chargeCardOnFile, connectOnboarding, connectRefresh, createPayLink, holdCardOnFile, payLinkFacts, paymentsDb, releaseHold, runPayouts, settlePayLink } from './flows.ts';
 import { paymentEventCalls } from './steps.ts';
 
 // The flows end to end: the fake provider on one side, the real SQL of sql/payments.sql.tmpl on the other, through the
@@ -54,6 +54,26 @@ test('payments and payouts end to end on the fake provider', { skip: !url && 'KI
     assert.deepEqual([gone.ok, (gone as { reason: string }).reason], [false, 'closed']);
     assert.equal((await p.retrieveIntent(old.intentId)).status, 'canceled', 'the card was never charged');
     assert.equal((await one<{ n: string }>(`select count(*)::text as n from app.payment where reference = $1`, [ref('closed')])).n, '0');
+
+    // the webhook settles a link: the first delivery fails half way, so the event is not done and the next one settles it, once
+    const wh = await createPayLink(p, db, { staffId: staff, reference: ref('hook'), party, kind: 'charge', amountCents: 4200 });
+    await p.confirm(wh.intentId, { number: '4242424242424242', name: 'Pat Lee' });
+    let broken = true;
+    const flaky = { rpc: <T,>(fn: string, a?: Record<string, unknown>) => (broken && fn === 'payreq_settle' && (a!.p_intent as { status: string }).status === 'succeeded' ? Promise.reject(new Error('the database went away')) : db.rpc<T>(fn, a)) };
+    const deliver = () => applyEventOnce(db, { id: `evt_hook_${run}`, type: 'payment_intent.amount_capturable_updated' }, async () => {
+      const i = await p.retrieveIntent(wh.intentId);
+      await db.rpc('payment_intent_event', { p: { id: i.id, status: i.status, amount: i.amountCents } });
+      await settlePayLink(p, flaky, { id: wh.id, kind: 'charge', intent_id: wh.intentId });
+    });
+    const paidRows = () => one<{ n: string }>(`select count(*)::text as n from app.payment where reference = $1 and status = 'succeeded'`, [ref('hook')]);
+    t.mock.method(console, 'error', () => undefined);
+    assert.equal((await deliver()).status, 500);
+    assert.deepEqual([(await p.retrieveIntent(wh.intentId)).status, (await paidRows()).n], ['succeeded', '0'], 'the money was taken and not recorded');
+    broken = false;
+    assert.deepEqual(await deliver(), { status: 200, body: { ok: true } });
+    assert.deepEqual(await deliver(), { status: 200, body: { ok: true, repeat: true } });
+    assert.equal((await paidRows()).n, '1');
+    assert.equal(p.calls.filter((c) => c.op === 'capture' && c.key === `capture:${wh.intentId}`).length, 1, 'captured once');
 
     // one charge of the card on file for the balance and the fees; the same key again charges nothing more
     const c1 = await chargeCardOnFile(p, db, { reference: ref('1'), partyId: party.id, card: onFile, parts: [{ part: 'balance', openCents: 4000 }, { part: 'fees', openCents: 1000 }], description: 'Balance and fees', chargeKey: `${ref('1')}:balance` });

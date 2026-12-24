@@ -21,7 +21,14 @@ export function pruneDismissed(d: Record<string, number>, now: number): Record<s
   const out: Record<string, number> = {}; for (const [k, v] of Object.entries(d)) if (typeof v === 'number' && now - v < DISMISS_KEEP_MS) out[k] = v; return out;
 }
 export const callerName = (c: Pick<LiveCall, 'match'>): string | null => c.match.records.find((r) => r.name.trim())?.name ?? null;
-export const callerTitle = (c: LiveCall): string => callerName(c) ?? 'Unknown caller';
+const recordCompany = (c: Pick<LiveCall, 'match'>): string | null => c.match.records.find((r) => r.company?.trim())?.company ?? null;
+/** The caller's name, else the company they call for. */
+export const callerTitle = (c: Pick<LiveCall, 'match'>): string => callerName(c) ?? recordCompany(c) ?? 'Unknown caller';
+/** The company to show beside the name for the record on screen; null when the title already says it. */
+export const companyBeside = (c: Pick<LiveCall, 'match'>, active: BusinessRecord | null): string | null => {
+  const company = active?.company?.trim();
+  return company && company !== callerTitle(c) ? company : null;
+};
 /** Every item of the caller in every business. */
 export const allItems = (c: Pick<LiveCall, 'match'>): OpenItem[] => c.match.records.flatMap((r) => r.items);
 export function callState(c: LiveCall): string { if (c.live) return c.answered_at ? 'On the phone now' : 'Ringing now'; return c.missed ? 'Missed call' : 'Call ended'; }
@@ -37,7 +44,7 @@ export function splitCalls(shown: readonly LiveCall[], minimized: Record<string,
 
 export function callerFirstName(c: LiveCall): string | null {
   const name = callerName(c)?.trim();
-  if (!name || !/\p{L}/u.test(name) || name === c.display) return null;
+  if (!name || !/\p{L}/u.test(name) || name === c.display || c.match.records.some((r) => r.company === name)) return null;
   return name.split(/\s+/)[0] ?? null;
 }
 /** Read-out: the staff member's own name, no business. */
