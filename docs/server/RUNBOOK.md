@@ -68,7 +68,13 @@ Use the `server-dns` workflow, which runs `infra/server/dns.sh` with the Cloudfl
 - `apply` saves the current A, AAAA and CNAME records and the SSL mode to the run's artifact `dns-records`, kept 90 days. It then sets one proxied A record per name and SSL Full (strict), and checks `/api/health` through Cloudflare. A failure restores the saved records.
 - `rollback`, with `apply_run` = the apply's run id, puts the old records back.
 
+<<<<<<< HEAD
 Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. The one exception is a name marked `:dns-only` in `dns.conf`, the target of customers' own domains. MX and TXT records are never touched.
+=======
+- `location` turns on Cloudflare's managed transform "Add visitor location headers", which gives the live map its city and position. App `all` means every app in `infra/server/live`. It reads first, changes a zone only when it is off, and prints yes or no per domain. `apply` does the same for its own domain. The token needs Zone > Transform Rules > Edit; without it the run fails and names the domain, and nothing else changes.
+
+Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. MX and TXT records are never touched.
+>>>>>>> origin/claude/live-map-server-dec24
 
 ## Certificates
 
@@ -112,6 +118,21 @@ nothing in the bucket can be read.
 - On the server, `almash-health.timer` runs every 2 minutes and alerts through the hub (fallback `ALERT_WEBHOOK_URL`). It checks containers, each `/healthz`, each database, disk, WAL archiving, dump age and certificates.
 - From GitHub, `server-health` runs every 15 minutes once `SERVER_HEALTH=on`. It runs `almash health` over SSH, plus `/api/health` through Cloudflare for each app in `infra/server/live`. It emails the `ALERT_TO` address (the company info inbox by default) once when trouble starts, hourly while it lasts, and once when it is over.
 - Cost: on private repositories this is about 8,600 Actions minutes a month. To use fewer, change its cron to `*/15`; the server's own timer still checks every 2 minutes.
+
+## Live map street files
+
+The staff live map draws its streets from two files this server makes itself (REQ-112). No map service is involved.
+
+- `/opt/almash/tiles/ontario.pmtiles`: southern Ontario, zoom 0 to 14, from Geofabrik's OpenStreetMap extract. Its licence (ODbL) asks the map to say "OpenStreetMap contributors".
+- `/opt/almash/tiles/world.pmtiles`: the world, zoom 0 to 6, about 4 MB, from Natural Earth (public domain) with `infra/jobs/hub/live-map-world.yml`. It has the layers water, boundary and place, named as in the Ontario file.
+- `/opt/almash/tiles/status.json`: the time and size of each.
+
+Caddy serves the three names, read only, at `/live-map/tiles/` on every site that imports `almash_common` (`infra/caddy/Caddyfile`). A missing file is a 404 and the map draws its built-in outline.
+
+- **First build, or a rebuild now:** workflow `server-job`, slug `hub`, job `live-map-tiles`. The world takes about a minute, Ontario an hour or two and about 10 GB of disk. Run it off peak. It does not start with under 5 GB of memory or 15 GB of disk free, or when the load is above the CPU count.
+- **After that:** `almash-map-tiles.timer` looks every Tuesday and rebuilds Ontario when it is over 25 days old, and the world only when its recipe changed. It never makes the first files.
+- **A failure** keeps the old file, raises the alert `live-map-tiles` and is tried again the next week. The build log is `/opt/almash/log/live-map-tiles.log`.
+- **New street data:** nothing to deploy. A new Planetiler version is the pinned `MAP_IMAGE` in `infra/lib/tiles.sh`.
 
 ## Local AI
 
