@@ -1,0 +1,9 @@
+[Unit]
+Description=Almash: the live map's street files (REQ-112) (timer; looks once a week, builds about once a month)
+
+[Timer]
+OnCalendar=Tue *-*-* 09:30:00 UTC
+RandomizedDelaySec=30min
+
+[Install]
+WantedBy=timers.target

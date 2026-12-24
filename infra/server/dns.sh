@@ -8,8 +8,11 @@
 #                                  zone's SSL mode), replaced by one proxied A record to the server, SSL "Full (strict)",
 #                                  then /api/health through Cloudflare; a failure there restores out.json by itself
 #   dns.sh rollback <slug> <file>  the records of <file> back (and the SSL mode), this server's records removed
+#   dns.sh location <slug|live>    Cloudflare's managed transform "Add visitor location headers" on (REQ-112: the live map's
+#                                  city and position) for the zone of <slug>, or of every slug in infra/server/live. Read
+#                                  first, changed only when off; prints yes or no per zone. apply does it too
 #
-# Environment: CLOUDFLARE_API_TOKEN, optional CLOUDFLARE_API_TOKEN_2 for zones in a second account (Zone DNS Edit, Zone Settings Edit on the domains), SERVER_IP or infra/server/host.
+# Environment: CLOUDFLARE_API_TOKEN, optional CLOUDFLARE_API_TOKEN_2 for zones in a second account (Zone DNS Edit, Zone Settings Edit, Transform Rules Edit on the domains), SERVER_IP or infra/server/host.
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 CF=https://api.cloudflare.com/client/v4
@@ -57,6 +60,35 @@ cmd_check() {
 
 zone_id() { cf GET "/zones?name=$1" | jq -r '.result[0].id // empty'; }
 
+LOCATION_PERMISSION='Zone > Transform Rules > Edit'
+# location_headers <domain>: prints "<domain>: yes" or "<domain>: no" and returns 1 for no. Uses CF_TOKEN and nothing else changes
+location_headers() {
+  local domain="$1" zone out on='[.result.managed_request_headers[]? | select(.id == "add_visitor_location_headers") | .enabled][0] == true'
+  zone=$(zone_id "$domain") || zone=""
+  if [ -z "$zone" ]; then say "$domain: no token can see this zone"
+  elif out=$(cf GET "/zones/$zone/managed_headers") && jq -e "$on" <<<"$out" > /dev/null; then echo "$domain: yes"; return 0
+  elif out=$(cf PATCH "/zones/$zone/managed_headers" '{"managed_request_headers":[{"id":"add_visitor_location_headers","enabled":true}],"managed_response_headers":[]}') &&
+    jq -e "$on" <<<"$out" > /dev/null; then echo "$domain: yes (turned on now)"; return 0
+  fi
+  echo "$domain: no"
+  echo "::warning title=visitor location::$domain: the live map gets no city or position. The Cloudflare API token that holds this zone needs $LOCATION_PERMISSION" >&2
+  return 1
+}
+
+cmd_location() {
+  local slugs="$1" s domains="" d out rc=0
+  if [ "$slugs" = live ]; then slugs=$(grep -vE '^[[:space:]]*(#|$)' "${LIVE_FILE:-$SERVER_DIR/live}"); fi
+  for s in $slugs; do d=$(reg_field "$s" 8); [ -n "$d" ] || die "unknown slug $s"; domains="$domains $d"; done
+  out=$(for d in $(tr ' ' '\n' <<<"$domains" | sort -u); do
+    CF_TOKEN=$(cf_token_for "$d") || CF_TOKEN=""
+    location_headers "$d" || true
+  done)
+  echo "$out"
+  { echo "### Visitor location headers"; echo; sed 's/^/- /' <<<"$out"; echo; } | summary
+  grep -q ': no$' <<<"$out" && rc=1
+  return "$rc"
+}
+
 cmd_apply() {
   local slug="$1" out="$2" ip domain zone h recs prev_ssl body i ok=""
   [ "${FORCE:-false}" = true ] || cmd_check "$slug" || die "$slug: the server is not ready for these names; nothing was changed"
@@ -91,6 +123,7 @@ cmd_apply() {
     say "https://$h/api/health did not pass through Cloudflare within 2 minutes (${body:0:200}): rolling back"
     cmd_rollback "$slug" "$out"; die "$slug: switched and rolled back (see the step above)"
   fi
+  location_headers "$domain" || say "$slug is live all the same"
   { echo "### DNS: $slug is live on the server"; echo; hosts "$slug" | sed "s/^/- /; s/\$/ -> $ip (proxied)/"
     echo "- SSL mode: strict (was $prev_ssl). Previous records kept in the run's artifact \`dns-$slug\` for a rollback"; echo; } | summary
 }
@@ -114,5 +147,6 @@ case "${1:-}" in
   check) cmd_check "${2:?slug}" ;;
   apply) cmd_apply "${2:?slug}" "${3:?out.json}" ;;
   rollback) cmd_rollback "${2:?slug}" "${3:?records.json}" ;;
-  *) echo "usage: dns.sh check <slug> | apply <slug> <out.json> | rollback <slug> <records.json>" >&2; exit 2 ;;
+  location) cmd_location "${2:?slug or live}" ;;
+  *) echo "usage: dns.sh check <slug> | location <slug|live> | apply <slug> <out.json> | rollback <slug> <records.json>" >&2; exit 2 ;;
 esac

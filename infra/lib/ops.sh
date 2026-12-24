@@ -120,7 +120,7 @@ cmd_up() {
       db_hba ;;
     edge)
       cmd_net
-      install -d -m 755 "$A/caddy" "$A/caddy/sites" "$A/data/caddy"
+      install -d -m 755 "$A/caddy" "$A/caddy/sites" "$A/data/caddy" "$A/tiles"
       edge_cloudflare_ranges
       compose_project edge up -d --wait --wait-timeout 120 ;;
     hub)
