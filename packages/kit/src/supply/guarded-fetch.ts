@@ -26,9 +26,9 @@ const guardedLookup = ((name: string, options: { all?: boolean }, cb: (e: Error 
 }) as unknown as typeof dnsLookup;
 
 export interface Page { url: string; status: number; type: string; body: string }
-export interface FetchOptions { userAgent: string; timeoutMs?: number; maxBytes?: number; maxHops?: number; accept?: string; /** tests only */ allowPrivate?: boolean }
+export interface FetchOptions { userAgent: string; timeoutMs?: number; maxBytes?: number; maxHops?: number; accept?: string; /** asked before every hop, the first one excepted */ allow?: (u: URL) => Promise<boolean>; /** read the body whatever its type */ anyType?: boolean; /** tests only */ allowPrivate?: boolean }
 
-function once(u: URL, o: FetchOptions): Promise<IncomingMessage> {
+function once(u: URL, o: FetchOptions, leftMs: number): Promise<IncomingMessage> {
   return new Promise((ok, no) => {
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return no(new Error('refused: scheme'));
     if (!o.allowPrivate) {
@@ -41,7 +41,10 @@ function once(u: URL, o: FetchOptions): Promise<IncomingMessage> {
       headers: { 'user-agent': o.userAgent, accept: o.accept ?? 'text/html,application/xhtml+xml;q=0.9', 'accept-language': 'en-CA,en;q=0.9,fr;q=0.7', 'accept-encoding': 'gzip, deflate, br' },
       ...(o.allowPrivate ? {} : { lookup: guardedLookup }), agent: false
     }, ok);
-    req.on('error', no);
+    req.on('error', no); req.on('close', () => no(new Error('closed')));
+    req.on('upgrade', (_r, socket) => { socket.destroy(); no(new Error('refused: upgrade')); });
+    // a hard limit on the whole request: headers sent a byte at a time never trip an idle limit
+    const hard = setTimeout(() => req.destroy(new Error('too slow')), leftMs); req.on('close', () => clearTimeout(hard));
     req.setTimeout(o.timeoutMs ?? 10_000, () => req.destroy(new Error('too slow')));
     req.end();
   });
@@ -51,14 +54,16 @@ export async function guardedFetch(url: string, o: FetchOptions): Promise<Page> 
   let u = new URL(url);
   const until = Date.now() + (o.timeoutMs ?? 10_000) * 2;
   for (let hop = 0; ; hop++) {
-    const r = await once(u, o), status = r.statusCode ?? 0, to = r.headers.location;
+    const r = await once(u, o, Math.max(1, until - Date.now())), status = r.statusCode ?? 0, to = r.headers.location;
     if (status >= 300 && status < 400 && to) {
       r.destroy();
       if (hop >= (o.maxHops ?? 3)) throw new Error('too many redirects');
-      u = new URL(to, u); continue;
+      u = new URL(to, u);
+      if (o.allow && !(await o.allow(u))) throw new Error('refused: robots.txt');
+      continue;
     }
     const type = String(r.headers['content-type'] ?? '').toLowerCase(), enc = String(r.headers['content-encoding'] ?? '').toLowerCase();
-    if (!/^text\/|html|xml/.test(type)) { r.destroy(); return { url: u.href, status, type, body: '' }; }
+    if (!o.anyType && !/^text\/|html|xml/.test(type)) { r.destroy(); return { url: u.href, status, type, body: '' }; }
     const s = enc === 'br' ? r.pipe(createBrotliDecompress()) : enc === 'gzip' ? r.pipe(createGunzip()) : enc === 'deflate' ? r.pipe(createInflate()) : r;
     const max = o.maxBytes ?? 1_500_000, parts: Buffer[] = []; let size = 0;
     const late = setTimeout(() => { s.destroy(new Error('too slow')); r.destroy(); }, Math.max(1000, until - Date.now()));

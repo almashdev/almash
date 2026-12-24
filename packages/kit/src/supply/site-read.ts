@@ -5,22 +5,22 @@ import type { SupplyKind } from './kinds.ts';
 // it offers and its lowest advertised price. Facts only: no photo, no sentence and no logo is kept, because those are the
 // business's own work. Its robots.txt is obeyed. Three pages at most a site: the front page, a contact page, a price page.
 export interface SiteFacts {
-  state: 'ok' | 'robots' | 'down' | 'parked';
+  state: 'ok' | 'robots' | 'down' | 'parked' | 'moved';
   email: string | null; emailUrl: string | null;
   /** The site asks not to receive such messages: never write to it. */
   noSolicit: boolean;
   offers: string[]; price: { cents: number; unit: PriceUnit; url: string } | null; pages: number;
 }
 export type PriceUnit = 'night' | 'hour' | 'day' | 'week' | 'trip';
+const CLOSED = 'User-agent: *\nDisallow: /';
 export const SITE_READER_AGENT = 'LocalListingsReader/1.0';
 
 /** robots.txt: may this agent read the path? The longest matching rule of our group (else of "*") decides. */
 export function robotsAllows(robots: string, agent: string, path: string): boolean {
   const groups: Array<{ agents: string[]; rules: Array<[boolean, string]> }> = []; let open = false;
-  for (const raw of robots.split(/\r?\n/)) {
-    const m = /^\s*(user-agent|allow|disallow)\s*:\s*(.*?)\s*(#.*)?$/i.exec(raw);
-    if (!m) continue;
-    const k = m[1]!.toLowerCase(), v = m[2]!;
+  for (const raw of robots.slice(0, 100_000).split(/\r?\n/)) {
+    const line = raw.slice(0, 2000).split('#')[0]!, c = line.indexOf(':'), k = line.slice(0, Math.max(0, c)).trim().toLowerCase(), v = line.slice(c + 1).trim();
+    if (c < 1 || (k !== 'user-agent' && k !== 'allow' && k !== 'disallow')) continue;
     if (k === 'user-agent') { if (!open) groups.push({ agents: [], rules: [] }); groups.at(-1)!.agents.push(v.toLowerCase()); open = true; continue; }
     open = false;
     if (groups.length && v) groups.at(-1)!.rules.push([k === 'allow', v]);
@@ -41,9 +41,23 @@ export function robotsAllows(robots: string, agent: string, path: string): boole
 
 const ENT: Record<string, string> = { amp: '&', nbsp: ' ', quot: '"', apos: "'", lt: '<', gt: '>', eacute: 'é', egrave: 'è', agrave: 'à', ecirc: 'ê', ocirc: 'ô', ccedil: 'ç', commat: '@', period: '.' };
 const unent = (s: string) => s.replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]{2,8}));/gi, (all, d, x, n) => { const c = d ? Number(d) : x ? parseInt(x, 16) : 0; return c ? (c <= 0x10ffff ? String.fromCodePoint(c) : ' ') : ENT[String(n).toLowerCase()] ?? all; });
+/** The page without its scripts, styles and comments. One pass: a hostile page cannot make it slow. An unclosed block ends the page. */
+export function stripBlocks(html: string): string {
+  const low = html.toLowerCase(); let out = '', at = 0;
+  const start = /<!--|<(script|style|noscript|svg|template)(?=[\s>/])/g;
+  for (let m = start.exec(low); m; m = start.exec(low)) {
+    out += html.slice(at, m.index) + ' ';
+    const close = m[1] ? low.indexOf(`</${m[1]}`, start.lastIndex) : low.indexOf('-->', start.lastIndex);
+    if (close < 0) return out;
+    const end = m[1] ? low.indexOf('>', close) : close + 2;
+    if (end < 0) return out;
+    at = start.lastIndex = end + 1;
+  }
+  return out + html.slice(at);
+}
 /** A page's visible words on one line. */
 export function pageText(html: string): string {
-  return unent(html.replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1\s*>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]{0,3000}>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return unent(stripBlocks(html).replace(/<[^<>]{0,3000}>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
 const FREE_MAIL = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|protonmail|proton|bell|sympatico|rogers|shaw|telus|telusplanet|cogeco|videotron|eastlink|sasktel|mts|mymts|xplornet|xplore|tbaytel|vianet|persona|nfld|nl\.rogers|pei\.sympatico|ns\.sympatico|globetrotter|oricom|northwestel|bellnet|bellaliant|execulink|ontera|sogetel|cgocable|kos|nexicom|wightman|hurontel|bmts|tnt21|gbtel|muskoka|citywest|uniserve|island)(\.net)?\.(com|ca|net|org|qc\.ca|on\.ca)$/i;
@@ -52,12 +66,18 @@ const BAD_DOMAIN = /(^|\.)(example|sentry|wixpress|sentry-next|godaddy|domain|yo
 const GOOD_LOCAL = /^(info|information|contact|hello|bonjour|reservations?|booking|bookings|book|reserve|stay|office|bureau|sales|charters?|rentals?|location|frontdesk|reception|dispatch|limo|admin|inquir\w+|enquir\w+|accueil|auberge|motel|hotel|resort|lodge|cottages?)/i;
 const siteOf = (h: string) => { const p = h.toLowerCase().replace(/^www\./, '').split('.'); return p.slice(/^(qc|on|bc|ab|mb|sk|ns|nb|pe|nf|nl|yk|nt|nu|co|com|gc)$/.test(p.at(-2) ?? '') && p.length > 2 ? -3 : -2).join('.'); };
 
+const credited = (before: string): boolean => /\b(web ?site|site|design\w*|develop\w*|powered|built|created|hosted|hosting|maintained|photos?|photography|theme|conception|r[eé]alis\w+)\b[^.!?]{0,40}$/i.test(before);
 /** The address the business publishes for itself: on its own domain, or a personal mailbox service. A web designer's or a
  * partner's address on the page is on another domain and is never taken. */
 export function publishedEmail(html: string, text: string, host: string): string | null {
   const found = new Set<string>();
-  for (const m of html.matchAll(/mailto:([^"'?\s>]{5,120})/gi)) { let a = m[1]!; try { a = decodeURIComponent(a); } catch { /* as written */ } found.add(unent(a)); }
-  for (const m of text.matchAll(/[a-z0-9][a-z0-9._%+-]{0,60}@[a-z0-9-]{1,60}(?:\.[a-z0-9-]{2,30}){1,3}/gi)) found.add(m[0]);
+  // a personal mailbox counts only as a link to write to, or right after words such as "email" or "contact"; never after "website by"
+  const live = stripBlocks(html);
+  for (const m of live.matchAll(/mailto:([^"'?\s<>]{5,120})/gi)) { let a = m[1]!; try { a = decodeURIComponent(a); } catch { /* as written */ } a = unent(a); if (!credited(pageText(live.slice(Math.max(0, m.index - 200), m.index).replace(/<[^<>]*$/, '')))) found.add(a); }
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}._%+-])[a-z0-9][a-z0-9._%+-]{0,60}@[a-z0-9-]{1,60}(?:\.[a-z0-9-]{2,30}){1,3}/giu)) {
+    const before = text.slice(Math.max(0, m.index - 60), m.index);
+    if (!credited(before) && (siteOf(m[0].split('@')[1]!) === siteOf(host) || /e-?mail|courriel|contact|write|[eé]cri|reach|reserv|r[eé]serv|book|info|call|phone|t[eé]l/i.test(before))) found.add(m[0]);
+  }
   const ok = [...found].map((e) => e.toLowerCase().replace(/^[.\-_]+|[.\-_,;:]+$/g, '')).filter((e) => {
     const m = /^([a-z0-9._%+-]{1,64})@([a-z0-9.-]{3,100}\.[a-z]{2,12})$/.exec(e);
     return !!m && !BAD_LOCAL.test(m[1]!) && !BAD_DOMAIN.test(m[2]!) && !/^[0-9a-f]{20,}$/.test(m[1]!) && (siteOf(m[2]!) === siteOf(host) || FREE_MAIL.test(m[2]!));
@@ -102,46 +122,45 @@ export function lowestPrice(text: string, kind: SupplyKind): { cents: number; un
   return null;
 }
 const PARKED = /(this|the) domain (name )?(is|may be) (for sale|available)|buy this domain|domain (is )?parked|parked (free|domain)|website coming soon|account (has been )?suspended|site (is )?(currently )?unavailable|ce domaine est [aà] vendre|hugedomains|sedo domain/i;
-const LINK = /<a\b[^>]{0,800}?href\s*=\s*["']([^"'#]{1,300})["'][^>]{0,800}>([\s\S]{0,300}?)<\/a/gi;
+const LINK = /<a\s[^<>]{0,800}?href\s?=\s?["']([^"'#<>]{1,300})["'][^<>]{0,800}>((?:[^<]|<(?!\/?a\b)){0,300})<\/a/gi;
 const CONTACT = /contact|nous[- ]?joindre|joindre|get[- ]in[- ]touch|coordonn/i, PRICES = /\brates?\b|pricing|prices|tarifs?|prix|rentals?\b|location|fleet|flotte|rooms?\b|chambres?/i;
 
 /** Reads up to three pages of the business's own site. `fetchPage` is injected so tests need no network. */
 export async function readSite(url: string, kind: SupplyKind, o: { agent?: string; fetchPage?: (u: string, o: FetchOptions) => Promise<Page>; pauseMs?: number } = {}): Promise<SiteFacts> {
   const agent = o.agent ?? SITE_READER_AGENT, get = o.fetchPage ?? guardedFetch;
   const out: SiteFacts = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0 };
-  let front: Page;
-  const robotsOf = async (origin: string): Promise<string> => {
-    try { const r = await get(`${origin}/robots.txt`, { userAgent: agent, maxBytes: 100_000, accept: 'text/plain' }); return r.status === 200 && !/^\s*</.test(r.body) ? r.body : r.status >= 500 ? 'User-agent: *\nDisallow: /' : ''; } catch { return ''; }
+  // every request, each redirect included, first asks the robots.txt of the site it goes to. No answer means: do not read.
+  const rules = new Map<string, Promise<string>>();
+  const robotsOf = (origin: string): Promise<string> => {
+    const seen = rules.get(origin); if (seen) return seen;
+    const read = get(`${origin}/robots.txt`, { userAgent: agent, maxBytes: 100_000, accept: 'text/plain', anyType: true })
+      .then((r) => (r.status === 200 ? (/^\s*</.test(r.body) ? '' : r.body) : r.status >= 400 && r.status < 500 && r.status !== 429 ? '' : CLOSED), () => CLOSED);
+    rules.set(origin, read); return read;
   };
-  const path = (u: URL) => u.pathname + u.search;
-  let robots: string, home: URL;
-  try {
-    home = new URL(url); robots = await robotsOf(home.origin);
-    if (!robotsAllows(robots, agent, path(home))) return { ...out, state: 'robots' };
-    front = await get(home.href, { userAgent: agent });
-    const at = new URL(front.url);
-    if (at.origin !== home.origin) { // the site moved: its new address has its own robots.txt
-      robots = await robotsOf(at.origin);
-      if (!robotsAllows(robots, agent, path(at))) return { ...out, state: 'robots' };
-    }
-    home = at;
-  } catch { return out; }
+  let refused = false;
+  const allow = async (u: URL): Promise<boolean> => { const ok = robotsAllows(await robotsOf(u.origin), agent, u.pathname + u.search); if (!ok) refused = true; return ok; };
+  const read = async (u: string): Promise<Page> => { if (!(await allow(new URL(u)))) throw new Error('refused: robots.txt'); return get(u, { userAgent: agent, allow }); };
+  let front: Page, home: URL; const first = new URL(url);
+  try { front = await read(url); home = new URL(front.url); } catch { return refused && (await robotsOf(first.origin)) !== CLOSED ? { ...out, state: 'robots' } : out; }
+  // the address now shows another company (a booking site, a new owner of the name): nothing there is this business's word
+  if (siteOf(home.hostname) !== siteOf(first.hostname)) return { ...out, state: 'moved' };
   if (front.status !== 200 || !front.body) return front.status === 401 || front.status === 403 || front.status === 429 ? { ...out, state: 'robots' } : out;
   const text = pageText(front.body);
   if (PARKED.test(text.slice(0, 3000)) && text.length < 6000) return { ...out, state: 'parked', pages: 1 };
   const pages: Array<{ url: string; html: string; text: string }> = [{ url: front.url, html: front.body, text }];
-  const pick = (re: RegExp): string | null => {
-    for (const m of front.body.matchAll(LINK)) {
+  const links = [...stripBlocks(front.body).matchAll(LINK)].slice(0, 400);
+  const pick = async (re: RegExp): Promise<string | null> => {
+    for (const m of links) {
       if (!re.test(m[1]!) && !re.test(pageText(m[2]!))) continue;
-      try { const u = new URL(unent(m[1]!), home); u.hash = ''; if (u.origin === home.origin && !/\.(pdf|jpe?g|png|docx?)$/i.test(u.pathname) && !pages.some((p) => p.url === u.href) && robotsAllows(robots, agent, path(u))) return u.href; } catch { /* not an address */ }
+      try { const u = new URL(unent(m[1]!), home); u.hash = ''; if (u.origin === home.origin && !/\.(pdf|jpe?g|png|docx?)$/i.test(u.pathname) && !pages.some((p) => p.url === u.href) && (await allow(u))) return u.href; } catch { /* not an address */ }
     }
     return null;
   };
   for (const re of [CONTACT, PRICES]) {
-    const next = pick(re);
+    const next = await pick(re);
     if (!next) continue;
     await new Promise((ok) => setTimeout(ok, o.pauseMs ?? 500));
-    try { const p = await get(next, { userAgent: agent }); if (p.status === 200 && p.body && new URL(p.url).origin === home.origin) pages.push({ url: p.url, html: p.body, text: pageText(p.body) }); } catch { /* the front page is enough */ }
+    try { const p = await read(next); if (p.status === 200 && p.body && new URL(p.url).origin === home.origin) pages.push({ url: p.url, html: p.body, text: pageText(p.body) }); } catch { /* the front page is enough */ }
   }
   const all = pages.map((p) => p.text).join(' \n ');
   for (const p of pages) { const e = publishedEmail(p.html, p.text, home.hostname); if (e) { out.email = e; out.emailUrl = p.url.slice(0, 300); break; } }

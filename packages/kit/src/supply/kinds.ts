@@ -16,7 +16,7 @@ const BOAT_STYLE: Record<string, string> = { boat_rental_and_training: 'boat_ren
 const CAR_STYLE: Record<string, string> = { limo_service: 'limousine', town_car_service: 'chauffeur', airport_shuttle: 'airport_transfer' };
 
 // brands with their own booking systems, and firms that run them by the hundred: not small, not local
-const CHAIN = /\b(marriott|courtyard|fairfield|residence inn|towneplace|springhill|sheraton|westin|delta hotels?|four points|aloft|le germain|ritz|w hotel|moxy|autograph|hilton|hampton|doubletree|homewood|home2|embassy suites|tru by|curio|holiday inn|crowne plaza|staybridge|candlewood|intercontinental|indigo|ihg|voco|best western|surestay|comfort (inn|suites?|hotel)|quality (inn|suites?|hotel)|clarion|sleep inn|econo ?lodge|rodeway|cambria|mainstay|ascend|choice hotels?|wyndham|ramada|days inn|super ?8|travelodge|howard johnson|microtel|la quinta|baymont|hawthorn|knights inn|hyatt|andaz|novotel|ibis|sofitel|fairmont|pullman|accor|mercure|radisson|country inn (&|and) suites|park inn|sandman|signature sandman|coast hotels?|red roof|motel ?6|studio ?6|extended stay|four seasons|shangri|st\.? regis|canad inns|super 8|monte carlo inns?|sonder|vacasa|great wolf|club med|trump|hotel x|chelsea hotel|premiere? executive|oakwood|canalta|pomeroy|best value inn|embarc|premiere suites|executive suites by|civeo|canadas best|sonesta|thriftlodge|parks? inn)\b/i;
+const CHAIN = /\b(marriott|courtyard|fairfield|residence inn|towneplace|springhill|sheraton|westin|delta hotels?|four points|aloft|le germain|ritz|w hotel|moxy|autograph|hilton|hampton (inn|suites?)|double ?tree|homewood|home2|embassy suites|tru by|curio|holiday inn|crowne plaza|staybridge|candlewood|intercontinental|hotel indigo|ihg|voco|best western|surestay|comfort (inn|suites?|hotel)|quality (inn|suites?|hotel)|clarion|sleep inn|econo ?lodge|rodeway|cambria|mainstay|ascend|choice hotels?|wyndham|ramada|days inn|super ?8|travelodge|howard johnson|microtel|la quinta|baymont|hawthorn|knights inn|hyatt|andaz|novotel|ibis|sofitel|fairmont|pullman|accor|mercure|radisson|country inn (&|and) suites|park inn|sandman|signature sandman|coast hotels?|red roof|motel ?6|studio ?6|extended stay|four seasons|shangri|st\.? regis|canad inns|super 8|monte carlo inns?|sonder|vacasa|great wolf|club med|trump|hotel x|chelsea hotel|premiere? executive|oakwood|canalta|pomeroy|best value inn|embarc|premiere suites|executive suites by|civeo|canadas best|sonesta|thriftlodge|parks? inn)\b/i;
 const CHAIN_SITE = /(^|\.)(marriott|hilton|ihg|wyndhamhotels|choicehotels|bestwestern|hyatt|accor|radissonhotels|fairmont|sandmanhotels|coasthotels|canadinns|motel6|redroof|extendedstayamerica|fourseasons|sonder|vacasa|motel-6|super8|daysinn|ramada|travelodge|staybridge|holidayinn|marriotthotels|novotel|ibis)\.[a-z.]+$/i;
 // addresses that are somebody else's page about the business: never its own website
 const NOT_OWN_SITE = /(^|\.)(airbnb|vrbo|homeaway|booking|expedia|hotels|tripadvisor|kijiji|facebook|instagram|google|goo|yelp|linktr|tiktok|youtube|twitter|x|linkedin|agoda|kayak|trivago|hostelworld|yellowpages|canpages|foursquare|wikipedia|flipkey|houfy|cottagesincanada|cottagerental|ontariocottagerentals|business\.site|glampinghub|hipcamp|gowithguide|getmyboat|boatsetter|fishingbooker|viator|getyourguide|groupon|eventective|weddingwire|theknot|bnbfinder|bbcanada|bedandbreakfast|reservationcounter|hotelplanner|guestreservations|roomkey|priceline|hotelscombined|apartments|rentals|zumper|padmapper|wa|bit|calendly|square|eventbrite)\.(com|ca|gl|ee|me|org|net|co|app|site|ly|fr|be|page)(\.[a-z]+)?$/i;
@@ -54,16 +54,18 @@ export function regionOf(region: string | null | undefined, postcode: string | n
   return code ?? POSTAL_REGION[(postcode ?? '').trim().charAt(0).toUpperCase()] ?? null;
 }
 
+// "Dog Lake Resort" and "Church Street Inn" are named after places
+const PLACE_NAME = /\b[\w'-]+ (lake|river|bay|beach|creek|street|st|avenue|ave|road|rd|island|point|cove|harbou?r|falls|hill|mountain|springs?)\b/gi;
 const clean = (s: string | null | undefined) => (s ?? '').split(' | ')[0]!.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim();
 
 export function pickLocal(p: OverturePlace, opts: { minConfidence?: number } = {}): LocalBusiness | null {
   const name = clean(p.names?.primary), cat = p.taxonomy?.primary ?? '', a = p.addresses?.[0];
   if (name.length < 3 || name.length > 90 || (p.operating_status && p.operating_status !== 'open')) return null;
   const sites = p.websites ?? [];
-  if (CHAIN.test(name) || sites.some((u) => CHAIN_SITE.test(host(u)))) return null;
+  if (CHAIN.test(name.replace(PLACE_NAME, ' ')) || sites.some((u) => CHAIN_SITE.test(host(u)))) return null;
   let kinds: SupplyKind[], style: string, sure = true;
   if (STAY_STYLE[cat]) {
-    if (NOT_STAY.test(name)) return null;
+    if (NOT_STAY.test(name.replace(PLACE_NAME, ' '))) return null;
     kinds = ['stay']; style = STAY_STYLE[cat]!;
     const says = STAY_SAYS.test(name);
     if (!says && SOFT_NOT_STAY.test(name)) return null;
@@ -97,7 +99,7 @@ export function dedupe(rows: readonly LocalBusiness[]): LocalBusiness[] {
     const plain = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
     const phone = (r.phone ?? '').replace(/\D/g, '').slice(-10), town = plain(r.town ?? ''), k0 = r.kinds[0];
     // a phone shared by two kinds (a lodge that also rents boats) stays two businesses
-    const keys = [phone.length === 10 ? `p:${k0}:${phone}` : '', r.website ? `w:${k0}:${host(r.website)}:${town}` : '', `n:${plain(r.name)}:${town}`].filter(Boolean);
+    const keys = [phone.length === 10 ? `p:${k0}:${phone}` : '', r.website ? `w:${k0}:${host(r.website)}:${town}` : '', `n:${k0}:${plain(r.name)}:${town}`].filter(Boolean);
     if (keys.some((k) => seen.has(k))) continue;
     keys.forEach((k) => seen.add(k)); out.push(r);
   }
