@@ -67,14 +67,9 @@ Use the `server-dns` workflow, which runs `infra/server/dns.sh` with the Cloudfl
 - `check` asks the server directly for every name in `dns.conf`.
 - `apply` saves the current A, AAAA and CNAME records and the SSL mode to the run's artifact `dns-records`, kept 90 days. It then sets one proxied A record per name and SSL Full (strict), and checks `/api/health` through Cloudflare. A failure restores the saved records.
 - `rollback`, with `apply_run` = the apply's run id, puts the old records back.
-
-<<<<<<< HEAD
-Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. The one exception is a name marked `:dns-only` in `dns.conf`, the target of customers' own domains. MX and TXT records are never touched.
-=======
 - `location` turns on Cloudflare's managed transform "Add visitor location headers", which gives the live map its city and position. App `all` means every app in `infra/server/live`. It reads first, changes a zone only when it is off, and prints yes or no per domain. `apply` does the same for its own domain. The token needs Zone > Transform Rules > Edit; without it the run fails and names the domain, and nothing else changes.
 
-Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. MX and TXT records are never touched.
->>>>>>> origin/claude/live-map-server-dec24
+Every name must stay proxied: the Origin CA certificate is trusted only by Cloudflare. The one exception is a name marked `:dns-only` in `dns.conf`, the target of customers' own domains. MX and TXT records are never touched.
 
 ## Certificates
 
