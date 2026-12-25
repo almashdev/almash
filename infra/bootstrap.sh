@@ -265,6 +265,13 @@ if docker inspect -f '{{.State.Running}}' postgres 2>/dev/null | grep -q true; t
   "$A/bin/almash" db storage-rights || say "WARNING: almash db storage-rights failed"
 fi
 
+# a site whose uploaded files have no known copy offsite yet gets one now, not at the next nightly run
+if [ -s "$A/backup/walg.env" ]; then
+  for d in "$A"/data/storage/*/; do
+    [ ! -d "$d" ] || [ -f "$A/state/files-$(basename "$d").last" ] || { "$A/bin/almash" backup files || say "WARNING: almash backup files failed"; break; }
+  done
+fi
+
 if [ -n "$UP" ]; then
   "$A/bin/almash" up pg
   "$A/bin/almash" up edge

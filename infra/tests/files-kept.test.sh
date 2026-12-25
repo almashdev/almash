@@ -9,14 +9,14 @@ echo photo > "$W/c/ajar-files/guest/1.jpg"; echo image/jpeg > "$W/c/ajar-files/g
 # the functions under test, out of the files they live in
 eval "$(sed -n '/^files_dir()/p; /^files_inside()/p; /^files_probe()/,/^}/p; /^files_keep()/,/^}/p' "$ROOT/lib/ops.sh")"
 eval "$(sed -n '/^web_start()/,/^}/p' "$ROOT/lib/deploy.sh")"
-FAIL_CP="" FAIL_READ="" REAL=""
+FAIL_CP="" FAIL_READ="" REAL="" SICK=""
 # shellcheck disable=SC2329 # called by the functions under test
 {
   chown() { :; }
   docker() {
     if [ -n "$REAL" ]; then (cd "$W/app" && shift 2 && "$@"); return; fi
     case "$1" in
-      inspect) [ "$2" = -f ] || return 0; case "$3" in *Running*) echo true ;; *) echo healthy ;; esac ;;
+      inspect) [ "$2" = -f ] || return 0; case "$3" in *Running*) echo true ;; *) if [ -n "$SICK" ] && [ "$4" = ajar-web-blue ]; then echo unhealthy; else echo healthy; fi ;; esac ;;
       exec) case "$*" in *release-check.txt*' ]'*) [ -z "$FAIL_READ" ] || return 1 ;; esac; echo /tmp/ajar-files ;;
       cp) [ -z "$FAIL_CP" ] || return 1; echo cp >> "$W/log"; cp -R "$W/c/ajar-files/." "${*: -1}" ;;
     esac
@@ -38,6 +38,9 @@ if grep -q 'web-blue' <(grep -v '^say' "$W/log"); then echo "FAIL: the old conta
 FAIL_READ=""; FAIL_CP=1; : > "$W/log"
 if web_start ajar t2; then echo "FAIL: a release went on without the files"; exit 1; fi
 if grep -q '^\(up\|stop\|rm\)' "$W/log"; then echo "FAIL: the old container was touched"; cat "$W/log"; exit 1; fi
+SICK=1; : > "$W/log"
+web_start ajar t2 || { echo "FAIL: a broken old container stops the release that mends it"; cat "$W/log"; exit 1; }
+SICK="" FAIL_CP=""
 if ! grep -q 'site:/data/files' "$ROOT/compose/biz/docker-compose.yml" || ! grep -q 'LOCAL_FILES_DIR: /data/files' "$ROOT/compose/biz/docker-compose.yml"; then echo "FAIL: the folder is not mounted"; exit 1; fi
 # the real shell lines: every folder a site keeps files in is found, the server's own is not, and the check file is read once
 REAL=1

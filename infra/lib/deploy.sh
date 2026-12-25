@@ -22,14 +22,19 @@ web_image() { echo "almash/$1-web"; }
 
 # web_start <project> <tag>: starts the other colour with that image, waits until healthy, stops the old colour
 web_start() {
-  local p="$1" tag="$2" old new d i st kept
+  local p="$1" tag="$2" old new d i st kept probe=""
   old=$(web_color "$p"); if [ "$old" = blue ]; then new=green; else new=blue; fi
   d=$(compose_dir "$p")
   [ "$p" = hub ] || biz_render "$p"
   touch "$d/.env"; chmod 644 "$d/.env"
   env_set "$d/.env" "WEB_IMAGE_$(echo "$new" | tr '[:lower:]' '[:upper:]')" "$(web_image "$p"):$tag"
   chmod 644 "$d/.env"
-  if [ -n "$old" ] && [ "$p" != hub ]; then { files_probe "$p-web-$old" put && files_keep "$p" "$p-web-$old"; } || { say "$p: the uploaded files inside the old container could not be copied; it keeps serving"; return 1; }; fi
+  if [ -n "$old" ] && [ "$p" != hub ]; then
+    # an old container that is not healthy never stops the release or rollback that mends it
+    [ "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$p-web-$old" 2>/dev/null)" = healthy ] && probe=1
+    if [ -z "$probe" ]; then files_keep "$p" "$p-web-$old" || say "$p: the old container is not healthy, and nothing could be copied out of it"
+    elif ! { files_probe "$p-web-$old" put && files_keep "$p" "$p-web-$old"; }; then say "$p: the uploaded files inside the old container could not be copied; it keeps serving"; return 1; fi
+  fi
   compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true
   compose_project "$p" up -d --no-deps "web-$new"
   st=starting
@@ -45,7 +50,7 @@ web_start() {
     compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true
     return 1
   fi
-  if [ -n "$old" ] && [ "$p" != hub ]; then
+  if [ -n "$probe" ]; then
     if files_probe "$p-web-$new" take; then say "$p: a file written in the old container opens in the new one: yes"
     else say "$p: a file written in the old container opens in the new one: NO; the old one keeps serving"; compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true; return 1; fi
   fi

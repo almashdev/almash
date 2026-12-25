@@ -29,7 +29,7 @@ WAL ──> spool ──> wal-g ──> R2 almash/_cluster/walg     nightly + pr
 
 ## Uploaded files
 
-A site keeps uploads in `/data/files` of its web container (`LOCAL_FILES_DIR`, and the same folder as `STORAGE_DIR`), which is `/opt/almash/data/storage/<slug>/site` here and in the nightly file backup. Every release and restart copies what still stands inside the old container, writes a small file through it, and opens that file in the new container before it takes over. When that fails the old container keeps serving and the release fails.
+A site keeps uploads in `/data/files` of its web container (`LOCAL_FILES_DIR`, and the same folder as `STORAGE_DIR`), which is `/opt/almash/data/storage/<slug>/site` here and in the nightly file backup. Every release and restart copies what still stands inside the old container, writes a small file through it, and opens that file in the new container before it takes over. When that fails the old container keeps serving and the release fails. An old container that is not healthy never blocks the release that mends it. The copy offsite runs every night at 08:00 UTC; `almash health` reports a fault when a site's newest copy is over 26 hours old.
 
 ## Memory (64 GB)
 
