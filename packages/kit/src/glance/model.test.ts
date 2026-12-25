@@ -84,3 +84,19 @@ test('a picture is a small public file of the brand\'s own site; another address
   const big = 'x'.repeat(PIC_MAX);
   assert.deepEqual(Object.keys(fitPics([['/1', big + 'x'], ['/2', big], ['/3', big], ['/4', big], ['/5', 'x']])), ['/2', '/3', '/5']);
 });
+
+test('choices: each board is checked like the first, a bad or repeated name goes, six at most; the chip is a phrase too', () => {
+  const v: Vocab = { ...V, phrases: { ...V.phrases, auto: 'Automatic', late: '{n} late', list: 'List {n}' } };
+  const b = (value: string, over: Partial<Board> = {}): Board => ({ ...board, lead: { ...board.lead, value }, ...over });
+  const r = safeGlance({ at: at(0), live: [], board: b('1', { chip: { text: '2 late', tone: 'bad' } }), more: [{ name: 'Next visit', board: b('2', { chip: { text: 'Maria', tone: 'bad' } }) }, { name: 'Next visit', board: b('3') }, { name: 'Automatic', board: b('4') },
+    { name: 'Maria', board: b('5') }, { name: 'On the way', board: b('$5') }, ...[1, 2, 3, 4, 5, 6].map((n) => ({ name: `List ${n}`, board: b(String(n)) }))] }, v);
+  assert.deepEqual(r.view.more!.map((m) => m.name), ['Next visit', 'List 1', 'List 2', 'List 3', 'List 4', 'List 5']);
+  assert.equal(r.view.more![0]!.board.chip, undefined);
+  assert.deepEqual(r.view.board!.chip, { text: '2 late', tone: 'bad' });
+  assert.deepEqual(safeGlance({ at: '', board: null, live: [] }, v).view.more, []);
+  // the widget draws again when the clock of any choice ends
+  const p = boardProps(b('1'), 'in', lookOf({ name: 'B', light: C, dark: C }, 'b', 'house.fill'), '', {}, [{ name: 'Next visit', board: { ...board, lead: { ...board.lead, until: at(30) } } }]);
+  assert.deepEqual(boardTimeline(p, NOW).map((e) => e.date.getTime() - NOW), [0, 30 * 60_000]);
+  assert.deepEqual(picsOf(b('1', { lead: { ...board.lead, pic: '/a.jpg' } }), null, b('2', { lead: { ...board.lead, pic: '/b.jpg' } })), ['/a.jpg', '/b.jpg']);
+});
+const C = { ink: '#000', card: '#fff', surface: '#eee', text: '#000', text2: '#555', ok: '#070', warn: '#770', bad: '#700' };

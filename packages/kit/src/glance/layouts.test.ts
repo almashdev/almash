@@ -110,6 +110,22 @@ test('a tinted Home Screen: no solid shape behind a word or an icon', () => {
   }
 });
 
+test('Edit Widget: the picked board is drawn, Automatic or a choice the person lost draws the first one', () => {
+  const Home = load('home-ios.tsx', 'HomeIos');
+  const late: Board = { ...board, title: 'Late jobs', path: '/late', lead: { ...board.lead, value: '4', label: 'Late', until: null } };
+  const at = (show: string | undefined, widgetFamily = 'systemSmall') => Home(boardProps(board, 'in', look, '', {}, [{ name: 'Late jobs', board: late }]), { widgetFamily, colorScheme: 'light', date: new Date(T), configuration: { show } });
+  for (const f of FAMILIES) assert.equal(mods(at('Late jobs', f), 'widgetURL')[0]?.[0], 'brand://late', f);
+  for (const show of [undefined, 'Automatic', 'Gone']) assert.equal(mods(at(show), 'widgetURL')[0]?.[0], 'brand://jobs', String(show));
+  assert.match(words(Home(boardProps(null, 'out', look), { widgetFamily: 'systemSmall', configuration: { show: 'Late jobs' } })).join(' '), /Sign in/);
+});
+
+test('the chip stands on the Home Screen sizes only, see-through on a tinted one', () => {
+  const Home = load('home-ios.tsx', 'HomeIos');
+  const draw = (widgetFamily: string, env = {}) => Home(boardProps({ ...board, chip: { text: '2 late', tone: 'bad' } }, 'in', look, ''), { widgetFamily, colorScheme: 'light', date: new Date(T), ...env });
+  for (const f of FAMILIES) assert.equal(words(draw(f)).filter((w) => w === '2 late').length, f.startsWith('system') ? 1 : 0, f);
+  assert.ok(!mods(draw('systemSmall', { widgetRenderingMode: 'accented' }), 'background').some(([c]) => c === colours.bad));
+});
+
 test('the Android widget draws with a board, with none and signed out', () => {
   const Home = load('home-android.tsx', 'HomeAndroid');
   const full = Home(boardProps(board, 'in', look, ''), { colorScheme: 'light' });

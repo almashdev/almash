@@ -1,20 +1,22 @@
 import { Circle, HStack, Image, Link, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import { accessibilityHidden, aspectRatio, background, clipShape, containerBackground, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, resizable, shadow, shapes, widgetAccentedRenderingMode, widgetURL } from '@expo/ui/swift-ui/modifiers';
 import type { WidgetEnvironment } from 'expo-widgets';
-import type { Board, BoardProps, BoardRow, GlanceLook } from '../../../glance/model.ts';
+import type { Board, BoardChoice, BoardProps, BoardRow, GlanceLook } from '../../../glance/model.ts';
 
 // REQ-120: the brand's widget on the iPhone Home Screen (small, medium, large) and Lock Screen (circular, rectangular, inline).
 // It draws the server's board (glance/model.ts): the one thing to read first and up to three rows, each opening its own page.
 // Everything it uses is declared inside: the phone runs this function by itself, away from the app, so it can reach nothing
 // outside it but the view parts and props. A row or the first thing may have a picture (an item's own public photo); a picture
 // never holds text and never shows on the Lock Screen sizes. Only an app that has expo-widgets and @expo/ui imports this file.
-export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
+export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: string }>) => {
   'widget';
   const ICON = { clock: 'clock.fill', car: 'car.fill', home: 'house.fill', job: 'briefcase.fill', alert: 'exclamationmark.triangle.fill', done: 'checkmark.circle.fill', person: 'person.fill', box: 'shippingbox.fill',
     calendar: 'calendar', chat: 'bubble.left.fill', key: 'key.fill', route: 'location.fill', print: 'printer.fill', chain: 'link', boat: 'sailboat.fill', bed: 'bed.double.fill' } as const;
   type Symbol = (typeof ICON)[keyof typeof ICON];
   const look = JSON.parse(props.look) as GlanceLook;
-  const b = (props.board ? JSON.parse(props.board) : null) as Board | null;
+  // Edit Widget > Show, else the server's first board. A choice this person no longer has falls back to it too
+  const show = env.configuration?.show;
+  const b = ((JSON.parse(props.more || '[]') as BoardChoice[]).find((m) => m.name === show)?.board ?? (props.board ? JSON.parse(props.board) : null)) as Board | null;
   const pics = JSON.parse(props.pics || '{}') as Record<string, string>;
   const picOf = (p?: string) => (p ? pics[p] : undefined);
   // a tinted or clear Home Screen paints every colour the same: nothing may be told by colour alone, and a solid shape behind
@@ -69,6 +71,10 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
       <Image systemName={mark} size={12} color={c.brand} />
       <Text modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.8)]}>{b ? b.title : look.name}</Text>
     </HStack>);
+  // the raised chip: the one thing that needs somebody. The card's own colour on the tone reads as well as the tone on the card
+  const Chip = () => (b?.chip ? (
+    <Text modifiers={[font({ size: 11, weight: 'bold' }), foregroundStyle(clear ? c.text : c.bg), lineLimit(1), layoutPriority(1), padding({ horizontal: 8, vertical: 3 }), background(clear ? spot : TONE[b.chip.tone], shapes.capsule()),
+      ...(clear || dark ? [] : [shadow({ color: '#00000033', radius: 3, y: 2 })])]}>{b.chip.text}</Text>) : null);
   const Asof = () => (props.at && b ? (
     <HStack spacing={3}>
       <Image systemName="arrow.clockwise" size={8} color={c.dim} />
@@ -126,7 +132,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
     return (
       <HStack spacing={14} modifiers={shell}>
         <VStack alignment="leading" spacing={2} modifiers={[frame({ width: 112, alignment: 'leading' })]}>
-          <Brand /><Spacer minLength={2} /><Lead size={38} /><Spacer minLength={2} /><Asof />
+          <Brand /><Spacer minLength={2} /><Lead size={38} /><Spacer minLength={2} />{b.chip ? <Chip /> : <Asof />}
         </VStack>
         <VStack alignment="leading" spacing={8}>
           <Spacer minLength={0} />
@@ -139,7 +145,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
   if (fam === 'systemLarge' || fam === 'systemExtraLarge') {
     return (
       <VStack alignment="leading" spacing={8} modifiers={shell}>
-        <HStack><Brand /><Spacer /><Asof /></HStack>
+        <HStack spacing={8}><Brand /><Spacer /><Asof /><Chip /></HStack>
         <HStack spacing={12}>
           <Lead size={52} />
           <Spacer minLength={0} />
@@ -153,14 +159,14 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
   if (leadPic) {
     return (
       <VStack alignment="leading" spacing={4} modifiers={shell}>
-        <HStack alignment="top"><Photo src={leadPic} w={56} h={40} r={10} /><Spacer minLength={0} /><Image systemName={mark} size={14} color={c.brand} /></HStack>
+        <HStack alignment="top"><Photo src={leadPic} w={56} h={40} r={10} /><Spacer minLength={0} />{b?.chip ? <Chip /> : <Image systemName={mark} size={14} color={c.brand} />}</HStack>
         <Spacer minLength={0} />
         <Lead size={30} tight />
       </VStack>);
   }
   return (
     <VStack alignment="leading" spacing={4} modifiers={shell}>
-      <HStack><Brand /><Spacer minLength={0} /></HStack>
+      <HStack spacing={4}><Brand /><Spacer minLength={0} /><Chip /></HStack>
       <Spacer minLength={0} />
       <Lead size={40} />
       <Spacer minLength={0} />
