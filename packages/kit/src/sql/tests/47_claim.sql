@@ -12,6 +12,7 @@ insert into app.fx_shop (id, name, slug, place, website, site_ok, published_emai
   ('00000000-0000-4000-8000-000000470006', 'On A Host', 'hosted', 'Toronto', 'https://onahost.wordpress.com', true, null, null, null, null, null),
   ('00000000-0000-4000-8000-000000470007', 'Gone', 'gone', 'Toronto', 'https://gone.example.test', true, null, null, null, null, null);
 update app.fx_shop set gone = true where slug = 'gone';
+update app.fx_shop set email_sure = published_email where slug = 'pine';
 
 -- ---------------------------------------------------------------- the rules
 create function pg_temp.proof(p_slug text, p_email text) returns text language sql as $$ select app.biz_claim_proof(app.biz_claim_biz(app.biz_claim_id(p_slug)), p_email) $$;
@@ -30,14 +31,23 @@ select test.eq('what counts as another website: another host, another page, one 
   (1, 'http://a.test', 'https://www.a.test/'), (2, 'https://a.test/shop/', 'https://a.test/shop'), (3, 'https://a.test/shop', 'https://a.test'), (4, 'a.test', 'https://b.test'), (5, 'https://a.test/~one', 'https://a.test/~two'),
   (6, 'https://a.test', 'https://a.test:x@b.test/'), (7, null, 'https://a.test'), (8, 'https://a.test', null)) v (n, a, b)), 'false false false true true true true true');
 select test.eq('a page on a site builder proves nothing about its domain', coalesce(pg_temp.proof('hosted', 'x@wordpress.com'), '-') || coalesce(pg_temp.proof('hosted', 'x@onahost.wordpress.com'), '-'), '--');
-select test.eq('an address found on somebody else''s page is not published by the business', (select app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', 'https://a.example.test', true, false, true, 'me@evil.test', 'https://evil.test/a', 'open')::app.biz_claim_biz, 'me@evil.test')), null::text);
+select test.eq('an address found on somebody else''s page is not published by the business', (select app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', 'https://a.example.test', true, false, true, 'me@evil.test', 'https://evil.test/a', true, 'open')::app.biz_claim_biz, 'me@evil.test')), null::text);
 select test.eq('an address that a browser may read in another way has no host at all', (select count(*) from unnest(array['https://pine.test:x@evil.test/', 'https://pine.test@evil.test/', E'https://evil.test\\@pine.test/', E'https://pine.test\\.evil.test', 'https:evil.test', 'https:/evil.test/pine.test', 'https:///evil.test', 'https://pine.test%2eevil.test', 'https://pine.test:', 'https://pine.test:80a',
   E'https://ev\til.test', E'https://evil.test\n', 'https://evil .test', 'https://127.0.0.1', 'https://0x7f.1', 'https://[::1]/', 'https://localhost', 'https://-a.test', 'https://a..test', 'https://b' || chr(252) || 'cher.test', 'ftp://a.test', 'javascript:alert(1)//a.test', '']) u where app.biz_claim_host(u) is not null), 0::bigint);
 select test.eq('and plain ones do', (select string_agg(app.biz_claim_host(u), ' ') from unnest(array['https://WWW.Pine-Rentals.test/a@b', 'pine.test', 'http://pine.test:8080?x', 'https://pine.test./#y', ' https://www.pine.test ', 'https://www.ca']) u), 'pine-rentals.test pine.test pine.test pine.test pine.test www.ca');
-create function pg_temp.dom(p_site text) returns text language sql as $$ select coalesce(app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', p_site, true, false, true, null, null, 'open')::app.biz_claim_biz, 'me@' || app.biz_claim_host(p_site)), '-') $$;
+create function pg_temp.dom(p_site text) returns text language sql as $$ select coalesce(app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', p_site, true, false, true, null, null, false, 'open')::app.biz_claim_biz, 'me@' || app.biz_claim_host(p_site)), '-') $$;
 select test.eq('a website that is a page on a domain says nothing about the domain', pg_temp.dom('https://campus.example.test/~club') || pg_temp.dom('https://campus.example.test/?shop=1') || pg_temp.dom('https://campus.example.test/'), '--site_domain');
 select test.eq('mail and internet providers, hosts, schools and name endings are nobody''s own domain', (select string_agg(h, ' ') from unnest(array['yahoo.co.uk', 'yahoo.fr', 'outlook.fr', 'hotmail.co.uk', 'live.nl', 'gmx.at', 'aol.de', 'orange.fr', 'co.uk', 'com.au', 'qc.ca', 'on.ca', 'gc.ca', 'videotron.ca', 'xplornet.com', 'btinternet.com', 'student.example.edu', 'example.ac.uk', 'shop.square.site', 'sites.google.com', 'pine.pages.dev']) h where not app.biz_claim_shared(h)), null::text);
 select test.eq('names that only resemble them are', (select string_agg(h, ' ') from unnest(array['pine.on.ca', 'pine.co.uk', 'yahoorentals.ca', 'livesound.ca', 'outlookcabins.com', 'bell-tents.ca', 'com-rentals.ca', 'edu-rentals.ca', 'aceac.ca']) h where app.biz_claim_shared(h)), null::text);
+-- visitors write on websites too, and a website can be one page of somebody else's
+create function pg_temp.pub(p_site text, p_email text, p_page text, p_sure boolean) returns text language sql as $$ select coalesce(app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', p_site, true, false, false, p_email, p_page, p_sure, 'open')::app.biz_claim_biz, p_email), '-') $$;
+select test.eq('a free mail address that a visitor may have written there is no proof', pg_temp.pub('https://pine.example.test', 'evil@gmail.com', 'https://pine.example.test/', false) || pg_temp.pub('https://pine.example.test', 'evil@gmail.com', 'https://pine.example.test/', null), '--');
+select test.eq('one the reader is sure of is, and so is one at the website''s own domain, which a visitor cannot have', pg_temp.pub('https://pine.example.test', 'pine@gmail.com', 'https://pine.example.test/contact?a=1', true) || ' ' || pg_temp.pub('https://pine.example.test', 'info@pine.example.test', 'https://pine.example.test/', false), 'site_email site_email');
+select test.eq('an address at a mail provider is never at its own domain', pg_temp.pub('https://xplore.ca', 'evil@xplore.ca', 'https://xplore.ca/', false), '-');
+select test.eq('for a page on somebody else''s host only that page counts, and what is below it', (select string_agg(pg_temp.pub(s, 'x@gmail.com', u, true), ' ' order by n) from (values
+  (1, 'https://portal.example.test/pine', 'https://portal.example.test/pine'), (2, 'https://portal.example.test/pine/', 'https://www.portal.example.test/pine/contact'), (3, 'https://pine.example.test/index.html', 'https://pine.example.test/contact.html'),
+  (4, 'https://portal.example.test/pine', 'https://portal.example.test/aaa-evil'), (5, 'https://portal.example.test/pine', 'https://portal.example.test/pine-evil'), (6, 'https://portal.example.test/pine', 'https://portal.example.test/'),
+  (7, 'https://portal.example.test/?shop=5', 'https://portal.example.test/?shop=6'), (8, 'https://portal.example.test/?shop=5', 'https://portal.example.test/?shop=5')) v (n, s, u)), 'site_email site_email site_email - - - - site_email');
 select test.eq('odd addresses are refused, the rest is lower case', (select string_agg(coalesce(app.biz_claim_mail_ok(e), '-'), ' ') from unnest(array['A@B.CA', 'a@b', 'a@b.ca,c@d.ca', 'a b@c.ca', 'a@b.ca>', 'ä@b.ca', 'a@b..ca', 'a@evil.test@b.ca', E'a@b.ca\nBcc: x@y.ca']) e), 'a@b.ca - - - - - - - -');
 
 -- ---------------------------------------------------------------- the same answer for everything
@@ -48,6 +58,23 @@ select test.eq('the stranger gets no link: a person looks', (select status || (s
 select test.eq('and the key of the answer opens nothing', app.biz_claim_view((select stranger ->> 'key' from a47)) is null and pg_temp.refused(format('select app.biz_claim_enter(%L)', jsonb_build_object('token', (select stranger ->> 'key' from a47)))) like 'This link has ended%', true);
 select test.eq('a document for a claim that does not exist is not taken', app.biz_claim_doc(jsonb_build_object('key', (select none ->> 'key' from a47), 'doc', '{"key": "f"}'::jsonb)) ->> 'ok', 'false');
 select test.eq('many tries from one place are stopped', (select pg_temp.refused(format('select count(app.biz_claim_start(jsonb_build_object(''slug'', ''none'', ''email'', ''a@example.test'', ''rate_key'', ''many''))) from generate_series(1, 9)'))), 'That is a lot of tries. Wait an hour, then try again.');
+-- anybody who types the address of a claim gets a key for it: a key replaces only the document that came with it
+create temp table d47k as select pg_temp.start('pine', 'papers@gmail.com', 'k1') ->> 'key' as owner, pg_temp.start('pine', 'papers@gmail.com', 'k2') ->> 'key' as other;
+create function pg_temp.doc(p_key text, p_file text) returns jsonb language sql as $$ select app.biz_claim_doc(jsonb_build_object('key', p_key, 'doc', jsonb_build_object('key', p_file, 'type', 'image/png', 'bytes', 5))) $$;
+create function pg_temp.docs() returns text language sql as $$ select string_agg(app.biz_claim_doc_of((d ->> 'id')::uuid) ->> 'key', ' ' order by app.biz_claim_doc_of((d ->> 'id')::uuid) ->> 'key') from jsonb_array_elements(app.biz_claim_list(200)) l, jsonb_array_elements(l -> 'docs') d where l ->> 'email' = 'papers@gmail.com' $$;
+select test.eq('the document of the owner', pg_temp.doc((select owner from d47k), 'a1'), '{"ok": true, "drop": null}'::jsonb);
+select test.eq('another person with the same address does not remove it', (pg_temp.doc((select other from d47k), 'b1') ->> 'drop') is null and pg_temp.docs() = 'a1 b1', true);
+select test.eq('the same key replaces its own, and the server deletes that file', (pg_temp.doc((select owner from d47k), 'a2') ->> 'drop') || ' ' || pg_temp.docs(), 'a1 a2 b1');
+select test.ok('the To do tells staff that there is more than one', (select t.body from app.fx_todo t join app.biz_claim c on c.id = t.claim_id where c.email = 'papers@gmail.com') like '%There are 2 now%');
+insert into app.biz_claim_file (claim_id, key_hash, file) select c.id, 'h' || n, jsonb_build_object('key', 'n' || n) from app.biz_claim c, generate_series(1, 8) n where c.email = 'papers@gmail.com';
+create temp table d47n as select pg_temp.start('pine', 'papers@gmail.com', 'k3') ->> 'key' as k;
+select test.eq('ten are enough: one more is not taken and drives none out', (pg_temp.doc((select k from d47n), 'c1'))::text || array_length(string_to_array(pg_temp.docs(), ' '), 1), '{"ok": false, "full": true}10');
+select test.eq('while the owner can still send a better one', pg_temp.doc((select owner from d47k), 'a3') ->> 'drop', 'a2');
+select app.biz_claim_do(jsonb_build_object('id', (select id from app.biz_claim where email = 'papers@gmail.com'), 'do', 'refuse', 'note', 'not theirs'), null);
+update app.biz_claim set updated_at = now() - interval '31 days', ended_at = now() - interval '31 days' where email = 'papers@gmail.com';
+create temp table d47d as select jsonb_array_length(app.biz_claim_due(now()) -> 'docs') as n;
+select test.eq('30 days after the answer all of them are deleted', (select n from d47d)::text || (select count(*) from app.biz_claim_file f join app.biz_claim c on c.id = f.claim_id where c.email = 'papers@gmail.com'), '100');
+update app.rate_limit_hits set hits = 0;
 -- one address hears from us a few times a day at most, whoever asks
 select count(pg_temp.start('lake', 'crew@lakeboats.example.test', 'g' || n)) from generate_series(1, 7) n;
 select test.eq('an inbox cannot be filled by others', (select count(*) from app.biz_claim_link l join app.biz_claim c on c.id = l.claim_id where c.email = 'crew@lakeboats.example.test' and l.kind = 'proof'), 4::bigint);

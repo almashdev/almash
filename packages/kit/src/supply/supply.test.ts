@@ -5,11 +5,11 @@ import { createServer } from 'node:http';
 import { factLines } from './fact-words.ts';
 import { cleanItem, readFeed, type SupplyItem } from './feed.ts';
 import { guardedFetch, publicAddress } from './guarded-fetch.ts';
-import { dedupe, ownSite, pickLocal, plainSite, regionOf } from './kinds.ts';
+import { dedupe, ownSite, pickLocal, plainSite, readMark, regionOf } from './kinds.ts';
 import { inBox, looksWhole, ONTARIO_BOX, type OverturePlace } from './overture.ts';
 import { csvRows, registryRows } from './registry-qc.ts';
 import { cleanFacts, confirms, factsIn, structured } from './site-facts.ts';
-import { asksNoMail, dayPrice, lowestPrice, offersIn, pageText, publishedEmail, readSite, robotsAllows, tablePrice } from './site-read.ts';
+import { asksNoMail, dayPrice, lowestPrice, MAIL_PROVIDERS, mailboxes, offersIn, pageText, publishedEmail, readSite, robotsAllows, tablePrice } from './site-read.ts';
 
 const place = (name: string, cat: string, x: Partial<OverturePlace> = {}): OverturePlace => ({ id: name, confidence: 0.9, operating_status: 'open', names: { primary: name }, taxonomy: { primary: cat },
   websites: ['http://www.pine-lake.example.test/'], phones: ['+15555550101'], emails: null, addresses: [{ freeform: '1 Lake Rd', locality: 'Huntsville', region: 'CA-ON', postcode: 'P1H 1A1', country: 'CA' }], lat: 45.3, lng: -79.2, ...x });
@@ -51,7 +51,14 @@ test('a doubtful place is held, not listed', () => {
   assert.equal(kinds('Pine Inn', 'inn', { phones: null, websites: ['https://airbnb.com/h/x'] }), 'stay:inn:held');
 });
 test('a booking site or a social page is not the business\'s own site', () => {
-  assert.equal(ownSite(['https://www.airbnb.ca/rooms/1', 'https://m.facebook.com/x', 'pine-inn.example.test/about?x=1']), 'http://pine-inn.example.test/');
+  assert.equal(ownSite(['https://www.airbnb.ca/rooms/1', 'https://m.facebook.com/x', 'pine-inn.example.test/about?x=1']), 'http://pine-inn.example.test/about?x=1');
+  // a page inside somebody else's site is never shortened to that whole site
+  const deep = `https://portal.example.test/${'a'.repeat(90)}`;
+  assert.equal(ownSite(['https://portal.example.test/?shop=5']), 'https://portal.example.test/?shop=5');
+  assert.equal(ownSite([deep]), deep);
+  assert.equal(ownSite([`${deep}?q=${'b'.repeat(300)}`]), 'https://portal.example.test/?', 'too long to keep: marked as not the whole site');
+  assert.equal(ownSite(['https://portal.example.test/#/shop/5']), 'https://portal.example.test/#/shop/5');
+  assert.equal(ownSite(['https://pine.example.test/?utm_source=maps&gclid=1']), 'https://pine.example.test/');
   assert.equal(ownSite(['http://10.0.0.1/', 'http://localhost/', 'https://site.example.test:8443/']), null);
 });
 test('region codes and one row a business', () => {
@@ -102,7 +109,7 @@ test('a site is read: front page, contact page and price page, inside its robots
   const asked: string[] = [];
   const fetchPage = async (u: string) => { const x = new URL(u); asked.push(x.pathname); const body = web[x.pathname]; return { url: u, status: body === undefined ? 404 : 200, type: 'text/html', body: body ?? '' }; };
   const r = await readSite('https://pine.example/', 'stay', { fetchPage, pauseMs: 0 });
-  assert.deepEqual(r, { state: 'ok', email: 'info@pine.example', emailUrl: 'https://pine.example/contact-us', noSolicit: false, offers: ['wifi'], price: { cents: 9900, unit: 'night', url: 'https://pine.example/rates' }, pages: 3, confirms: false, facts: {}, photos: [], photosUrl: null });
+  assert.deepEqual(r, { state: 'ok', email: 'info@pine.example', emailUrl: 'https://pine.example/contact-us', emailSure: false, noSolicit: false, offers: ['wifi'], price: { cents: 9900, unit: 'night', url: 'https://pine.example/rates' }, pages: 3, confirms: false, facts: {}, photos: [], photosUrl: null });
   assert.deepEqual(asked, ['/robots.txt', '/', '/contact-us', '/rates']);
   web['/robots.txt'] = 'User-agent: *\nDisallow: /';
   const state = async (f: typeof fetchPage) => (await readSite('https://pine.example/', 'stay', { fetchPage: f, pauseMs: 0 })).state;
@@ -272,4 +279,32 @@ test('a website that a browser reads in another way than a person is not taken i
   for (const u of ['https://pine-rentals.example.test:x@evil.example.test/', 'https://pine.example.test@evil.example.test', 'pine.example.test:x@evil.example.test', 'https://evil.example.test\\@pine.example.test/', 'https:///evil.example.test', 'https:evil.example.test', 'https://ev il.example.test', 'https://127.0.0.1/', 'https://2130706433/', 'https://localhost', 'javascript:alert(1)', 'ftp://a.example.test', '', null]) assert.equal(plainSite(u), null, String(u));
   for (const u of ['https://www.pine.example.test/shop?a=b@c', 'pine.example.test', 'HTTP://Pine.example.test:8080/']) assert.equal(plainSite(u), u);
   assert.equal(plainSite('https://ch\u00e2let.example.test/'), 'https://xn--chlet-4qa.example.test/');
+});
+
+test('an address proves a claim only when no visitor can have written it', () => {
+  const sure = (...pages: string[]) => { const m = mailboxes('pine.example'); pages.forEach((h, i) => m.page(h, pageText(h), `https://pine.example/p${i}`)); return m.found().sure; };
+  const link = '<p>Email <a href="mailto:pine@gmail.com">pine@gmail.com</a></p>';
+  assert.equal(sure(link), true, 'a link the owner put there');
+  assert.equal(sure(`<body><p>Hello</p>`, `<footer>Email: pine@gmail.com</footer>`), true, 'the foot of the page');
+  assert.equal(sure(`<script type="application/ld+json">{"@type":"BoatRental","email":"pine@gmail.com"}</script><p>Contact pine@gmail.com</p><div class="comments"></div>`), true, 'its own data for machines');
+  assert.equal(sure('<p>Email pine@gmail.com</p>'), false, 'free text: anybody could have written it');
+  assert.equal(sure(link, '<p>Email other@gmail.com</p>'), false, 'two addresses');
+  // what comment software makes of a visitor's words
+  for (const [why, h] of Object.entries({
+    comment: `<ol class="commentlist"><li id="comment-7"><p>Nice! Contact ${link}</p></li></ol>`, 'foot of a comment': '<article class="comment-body"><footer class="comment-meta">Email <a href="mailto:pine@gmail.com">me</a></footer></article>',
+    'guest book': `<h1>Guestbook</h1>${link}`, 'livre d or': `<h1>Livre d'or</h1>${link}`, wrote: `<p>Bob wrote: hello</p>${link}`, count: `<h3>2 Comments</h3>${link}`, widget: `<div id="disqus_thread"></div>${link}`, review: `<div class="review-text">${link}</div>`,
+    'data of a visitor': '<p>Email pine@gmail.com</p><script type="application/ld+json">{"@type":"Hotel","review":{"@type":"Review","author":{"@type":"Person","email":"pine@gmail.com"}}}</script>'
+  })) assert.equal(sure(h), false, why);
+  assert.equal(sure(`<style>.comment{}</style><head><meta name="comments"></head><body>${link}</body>`), true, 'a style or a head says nothing');
+  for (const unit of ['<footer>', '<address', '<a class="', 'mailto:', 'a@b.', '<a name="', '{"@type":', 'application/ld+json', '1 ']) { const t = Date.now(), h = unit.repeat(Math.ceil(1_000_000 / unit.length)); sure(h); assert.ok(Date.now() - t < 2500, `slow on ${unit}: ${Date.now() - t}`); }
+});
+test('better rules read a map release once more', () => {
+  const mark = readMark('2026-12-16.0');
+  assert.notEqual(mark, '2026-12-16.0');
+  assert.equal(mark.slice(0, 10), '2026-12-16', 'the date stays in front: the databases read it');
+  assert.match(mark, /^[0-9.-]*$/, 'infra/lib/jobs.sh keeps only these signs');
+});
+test('the claim rules know the same mail providers as the reader', async () => {
+  const { readFile } = await import('node:fs/promises');
+  assert.ok((await readFile(new URL('../sql/claim.sql.tmpl', import.meta.url), 'utf8')).includes(`(${MAIL_PROVIDERS})`));
 });

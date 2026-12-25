@@ -75,12 +75,25 @@ export function plainSite(u: string | null | undefined): string | null {
     return /^[!-~]+$/.test(t) ? t : x.href;
   } catch { return null; }
 }
-/** The business's own website, or null when the address is a booking site, a directory or a social page. */
+// what advertisers add to an address: it never says which page it is
+const TRACKING = /^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|yclid|y_source|mc_[ce]id|_ga)$/i;
+/** Goes up when the rules in this file learn more. */
+const PICK = 2;
+/** What an import remembers of a map release: also the rules it was read with, so that better rules read the same release once more. */
+export const readMark = (release: string): string => `${release}-${PICK}`;
+/** The business's own website, or null when the address is a booking site, a directory or a social page. The page and what follows the
+ * ? stay: `portal/?shop=5` is one shop at a portal, and its front page would say that the portal is the shop's own. An address that is
+ * too long to keep becomes the front page with a lone ?, which is never read as a whole domain (app.biz_claim_path). */
 export function ownSite(urls: readonly string[] | null | undefined): string | null {
   for (const u of urls ?? []) {
     const h = host(u);
     if (!plainSite(u) || !h || !h.includes('.') || /^[\d.]+$/.test(h) || h.length > 100 || NOT_OWN_SITE.test(h) || CHAIN_SITE.test(h)) continue;
-    try { const x = new URL(/^https?:/i.test(u) ? u : `http://${u}`); if (x.port) continue; return `${x.protocol}//${x.hostname}${x.pathname.length <= 80 && !x.search ? x.pathname : '/'}`; } catch { continue; }
+    try {
+      const x = new URL(/^https?:/i.test(u) ? u : `http://${u}`); if (x.port) continue;
+      for (const k of [...x.searchParams.keys()]) if (TRACKING.test(k)) x.searchParams.delete(k);
+      const at = `${x.protocol}//${x.hostname}`, rest = x.pathname + x.search + x.hash;
+      return at.length + rest.length <= 240 ? at + rest : `${at}/?`;
+    } catch { continue; }
   }
   return null;
 }
