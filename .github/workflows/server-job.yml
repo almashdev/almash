@@ -13,7 +13,11 @@ on:
       job:
         description: The job (must be listed in infra/server/jobs.conf)
         type: choice
-        options: [app-stats, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-refresh, supply-gta, supply-on, supply-ca, supply-sites, supply-counts, notes-check, outbox-check, tick-check, ses-test, health-check, ai-test]
+        options: [app-stats, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-items, sourcing-refresh, supply-gta, supply-on, supply-ca, supply-sites, supply-counts, notes-check, outbox-check, tick-check, ses-test, health-check, ai-test]
+      areas:
+        description: "Ajar sourcing jobs only: province codes (ON,QC or all). Empty means the Admin setting"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -36,4 +40,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run the job on the server
-        run: infra/server/job.sh '${{ inputs.slug }}' '${{ inputs.job }}'
+        env:
+          AREAS: ${{ inputs.areas }}
+        run: infra/server/job.sh '${{ inputs.slug }}' '${{ inputs.job }}' "$AREAS"

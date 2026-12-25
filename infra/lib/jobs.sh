@@ -39,12 +39,15 @@ monthly_import() { # monthly_import <slug> <job> <alert name> <dir> <script> <wh
 }
 
 cmd_job() {
-  local s="${1:-}" name="${2:-}" dir="${3:-}"
-  reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir>"
+  local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
+  reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
+  [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"
   dir=$(readlink -f "$dir")
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
-  local overture="echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/sourcing/overture.mjs"
+  # Ajar's rental shops: the scripts import the kit's supply modules, which ship beside them (infra/jobs/ajar/kit-supply)
+  local shops="export AREAS='$areas'; echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; sed -i 's#@almash/kit/src/supply/#../../kit-supply/#' scripts/sourcing/*.ts scripts/sourcing/*.mjs"
+  local run_ts='node --experimental-strip-types --no-warnings'
   local supply="echo '{\"type\":\"module\"}' > package.json; npm i --no-save --no-audit --no-fund postgres@3 hyparquet@1.35.3 >/dev/null; node --experimental-strip-types --no-warnings scripts/supply/run.mjs"
   case "$s:$name" in
     *:tick-check)
@@ -110,12 +113,30 @@ cmd_job() {
     ajar:rank)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp rank" ;;
     ajar:sourcing-overture)
-      # REQ-105: rental businesses of the Toronto area from the newest Overture Maps release; no email leaves; prints counts only; safe to run again
-      job_run_node "$s" "$dir" "$overture" ;;
+      # REQ-105, REQ-031: rental businesses of every province from the newest Overture Maps release; a province whose release is in
+      # already is skipped; no email leaves; prints counts only; safe to run again
+      job_run_node "$s" "$dir" "$shops; $run_ts scripts/sourcing/overture.mjs" ;;
+    ajar:sourcing-items)
+      # REQ-031: what those shops rent, from their own websites (robots.txt obeyed); bounded, goes on where it stopped; counts only
+      job_run_node "$s" "$dir" "$shops; MAX_MINUTES=50 HOSTS=24 $run_ts scripts/sourcing/items.mjs" ;;
     ajar:sourcing-refresh)
-      # REQ-105: the same import by itself (almash-sourcing.timer, once a week): only when Overture has a release not imported
-      # yet. The files come from the installed copy, so they are copied first. Off switch: Ajar's Admin setting sourcing_on.
-      monthly_import "$s" sourcing-refresh sourcing "$dir" "$overture" "the monthly import of rental shops for $s" "scripts/sourcing" ;;
+      # REQ-105, REQ-031: both by themselves (almash-sourcing.timer, once a week). The database knows which release is in and which
+      # website was read when. The files come from the installed copy, so they are copied first. Off switches: Ajar's Admin
+      # settings sourcing_on and sourcing_items_on.
+      local work out rc step
+      for step in 'overture.mjs' 'items.mjs'; do
+        rc=0; work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"; cp -R "$dir/kit-supply" "$work/"
+        out=$(job_run_node "$s" "$work" "$shops; MAX_MINUTES=100 HOSTS=16 $run_ts scripts/sourcing/$step") || rc=$?
+        rm -rf "$work"; out=$(tail -n 1 <<<"$out")
+        if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
+          job_run sourcing-refresh "$s" failed '{}'
+          alert "sourcing-$s" fault "the import of rental shops for $s failed at $step: nothing is lost, it tries again next week"
+          die "sourcing-refresh failed at $step"
+        fi
+        job_run sourcing-refresh "$s" ok "$out"
+        echo "$out"
+      done
+      alert "sourcing-$s" clear "recovered: the import of rental shops for $s" ;;
     boook:supply-gta | boook:supply-on | boook:supply-ca | boook:supply-sites | boook:supply-counts)
       # REQ-119: local businesses of Boook from the newest Overture Maps release (the Toronto area, Ontario, Canada), or their own
       # websites; no email leaves; prints counts only; safe to run again. Off switch: Boook's Admin setting supply_on.

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The runner's side of the server-job workflow: ships the files a job lists in jobs.conf (from the brand repository
 # kept in infra/jobs/<slug>) to the server and runs `almash job <slug> <name>` there. Only jobs listed in jobs.conf run.
-#   job.sh <slug> <job>
+#   job.sh <slug> <job> [areas]    areas: province codes for Ajar's sourcing jobs, such as ON,QC
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-slug="${1:?slug}"; name="${2:?job}"
+slug="${1:?slug}"; name="${2:?job}"; areas="${3:-}"
 [[ "$slug" =~ ^[a-z0-9]+$ && "$name" =~ ^[a-z0-9_-]+$ ]] || die "bad slug or job name"
+[[ "$areas" =~ ^(all|[A-Z,]*)$ ]] || die "areas are province codes, such as ON,QC, or all"
 line=$(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/jobs.conf" | awk -v s="$slug" -v j="$name" '$1 == s && $2 == j' | head -n 1)
 [ -n "$line" ] || die "job '$name' for '$slug' is not in infra/server/jobs.conf"
 files=$(echo "$line" | awk '{$1=$2=""; print}' | xargs)
@@ -20,4 +21,4 @@ cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/" 2>/dev/null || true
 # shellcheck disable=SC2086 # the file list splits on purpose
 tar -C "$t/st" -czf "$t/job.tgz" $files
 srv 'sudo rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"
-srv "tar -C /tmp/almash-job -xzf /tmp/almash-job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' /tmp/almash-job; rc=\$?; sudo rm -rf /tmp/almash-job /tmp/almash-job.tgz; exit \$rc"
+srv "tar -C /tmp/almash-job -xzf /tmp/almash-job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' /tmp/almash-job '$areas'; rc=\$?; sudo rm -rf /tmp/almash-job /tmp/almash-job.tgz; exit \$rc"
