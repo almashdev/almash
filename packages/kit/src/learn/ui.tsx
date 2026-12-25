@@ -162,7 +162,7 @@ export function AcademySetup({ data, action, error, saved, home }: { data: Acade
       <section className="lr-card">
         <h2 className="lr-h2">Progress</h2>
         {data.progress.length === 0 ? <p className="lr-muted">No staff yet.</p> : (
-          <table className="lr-table"><thead><tr><th>Name</th><th>Role</th><th>Passed</th><th>Attempts</th><th>Last try</th></tr></thead>
+          <table className="lr-table" tabIndex={0} aria-label="Progress by person"><thead><tr><th>Name</th><th>Role</th><th>Passed</th><th>Attempts</th><th>Last try</th></tr></thead>
             <tbody>{data.progress.map((p) => <tr key={p.staff_id}><td>{p.name}</td><td>{p.role}</td><td>{p.passed} of {p.total}</td><td>{p.attempts}</td><td>{p.last_at ? p.last_at.slice(0, 10) : ''}</td></tr>)}</tbody></table>
         )}
       </section>
