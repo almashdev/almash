@@ -10,7 +10,7 @@
 .aknew__title{font-size:1.5rem;line-height:1.1;margin:0 0 .5rem}
 .aknew__title:focus{outline:none}
 .aknew__summary{margin:0 0 .75rem;color:var(--text-2,#555);font-size:.9375rem}
-.aknew__list{margin:0 0 1rem;padding-left:1.2em;display:grid;gap:.5rem}
+.aknew__list{margin:0 0 1rem;padding-left:1.2em;list-style:disc;display:grid;gap:.5rem}
 .aknew__list li{line-height:1.4;overflow-wrap:break-word}
 .aknew__actions{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:.25rem;padding-top:.75rem;border-top:1px solid var(--line,#ccc)}
 .aknew__hint{margin:0;font-size:.8125rem;color:var(--text-2,#555)}

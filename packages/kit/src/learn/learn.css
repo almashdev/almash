@@ -123,3 +123,8 @@ li.lr-row > .lr-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.
 .lr-legend { margin: 0.5rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.3rem; }
 .lr-legend li { display: flex; gap: 0.5rem; align-items: baseline; }
 .lr-legend__n { flex: none; width: 1.3rem; height: 1.3rem; display: inline-grid; place-items: center; border-radius: 50%; background: var(--accent, #0f5bd8); color: var(--accent-ink, #fff); font-size: 0.72rem; font-weight: 700; }
+
+/* REQ-127: a site's CSS reset (Tailwind) removes list markers: give the lists theirs back */
+.lr-points, .lr-scene ul, .lr-update ul, .gd .gd-ul { list-style: disc; }
+.lr-scene ul, .lr-update ul { padding-left: 1.2rem; }
+.lr-toc ol { list-style: decimal; }
