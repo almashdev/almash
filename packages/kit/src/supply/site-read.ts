@@ -8,11 +8,13 @@ import { businessPhotos, checkPhotos, forbidsPhotos, MAX_PHOTOS, noImages, type 
 // of its photos only the addresses (site-photo.ts). Its robots.txt is obeyed. Eight pages at most a site: the front page, then contact, prices, rooms or
 // fleet, about, rules, photos and terms.
 /** Goes up when the reader learns more, so that every site is read again once. The site's database has the same number (supply_reader). */
-export const READER = 3;
+export const READER = 4;
 export interface SiteFacts {
   /** gone: its web address no longer exists; closed: it says that it closed for good; down: no answer today */
   state: 'ok' | 'robots' | 'down' | 'gone' | 'closed' | 'parked' | 'moved';
   email: string | null; emailUrl: string | null;
+  /** The business wrote that address there itself, no visitor did (mailboxes): only then may it prove a claim. */
+  emailSure: boolean;
   /** The site asks not to receive such messages: never write to it. */
   noSolicit: boolean;
   offers: string[]; price: { cents: number; unit: PriceUnit; url: string } | null; pages: number;
@@ -73,7 +75,9 @@ export function pageText(html: string): string {
   return unent(stripBlocks(html).replace(/<[^<>]{0,3000}>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
 
-const FREE_MAIL = /^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|protonmail|proton|bell|sympatico|rogers|shaw|telus|telusplanet|cogeco|videotron|eastlink|sasktel|mts|mymts|xplornet|xplore|tbaytel|vianet|persona|nfld|nl\.rogers|pei\.sympatico|ns\.sympatico|globetrotter|oricom|northwestel|bellnet|bellaliant|execulink|ontera|sogetel|cgocable|kos|nexicom|wightman|hurontel|bmts|tnt21|gbtel|muskoka|citywest|uniserve|island)(\.net)?\.(com|ca|net|org|qc\.ca|on\.ca)$/i;
+/** Mail and internet providers of the people we read about. The claim rules have the same list (app.biz_claim_shared in sql/claim.sql.tmpl; a test compares them). */
+export const MAIL_PROVIDERS = String.raw`gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|protonmail|proton|bell|sympatico|rogers|shaw|telus|telusplanet|cogeco|videotron|eastlink|sasktel|mts|mymts|xplornet|xplore|tbaytel|vianet|persona|nfld|nl\.rogers|pei\.sympatico|ns\.sympatico|globetrotter|oricom|northwestel|bellnet|bellaliant|execulink|ontera|sogetel|cgocable|kos|nexicom|wightman|hurontel|bmts|tnt21|gbtel|muskoka|citywest|uniserve|island`;
+const FREE_MAIL = new RegExp(String.raw`^(${MAIL_PROVIDERS})(\.net)?\.(com|ca|net|org|qc\.ca|on\.ca)$`, 'i');
 const BAD_LOCAL = /^(no-?reply|do-?not-?reply|donotreply|privacy|abuse|postmaster|webmaster|hostmaster|careers?|jobs?|hr|emplois?|press|media|legal|dmca|billing|accounts?payable|accounting|unsubscribe|example|your-?name|your-?email|email|name|user|username|john\.?doe|test|sentry|wix|domain)$/i;
 const BAD_DOMAIN = /(^|\.)(example|sentry|wixpress|sentry-next|godaddy|domain|yourdomain|mysite|email|squarespace|wordpress|shopify|cloudflare|w3|schema|googleapis|gstatic|png|jpg)\.|\.(png|jpe?g|gif|webp|svg|css|js)$/i;
 const GOOD_LOCAL = /^(info|information|contact|hello|bonjour|reservations?|booking|bookings|book|reserve|stay|office|bureau|sales|charters?|rentals?|location|frontdesk|reception|dispatch|limo|admin|inquir\w+|enquir\w+|accueil|auberge|motel|hotel|resort|lodge|cottages?)/i;
@@ -97,6 +101,65 @@ export function publishedEmail(html: string, text: string, host: string): string
   });
   const score = (e: string) => (siteOf(e.split('@')[1]!) === siteOf(host) ? 2 : 0) + (GOOD_LOCAL.test(e) ? 1 : 0);
   return ok.sort((a, b) => score(b) - score(a))[0] ?? null;
+}
+
+// Visitors write on websites too: comments, a guest book, reviews. Software turns the addresses in them into links, so a link alone
+// says nothing. A page with any sign of visitors' words never makes an address sure.
+const VISITOR_TAG = /comment|guest[-_ ]?book|livre[-_]?d[-_]?or|respond\b|repl(?:y|ies)|review|testimonial|t[eé]moignage|\bugc\b|\bavis\b|forum|\bbbp|phpbb|shout-?box|discuss|visitor[-_]?(?:post|message|book)/i;
+const VISITOR_WORDS = /\bguest ?books?\b|livre d['\u2019]or|\b(?:leave|post|add|write|submit) (?:a |your |us a )?(?:comment|reply|review)|\b\d{1,5} (?:comments?|repl(?:y|ies)|responses?|commentaires?|r[eé]ponses?)\b|\bcomments? ?\(\d|\b(?:laisse[rz]|ajoute[rz]|[eé]cri(?:re|vez)|publie[rz]) (?:un|votre) (?:commentaire|avis)|\breply to\b|\bposted (?:by|on)\b|\bpubli[eé] (?:par|le)\b|(?<!\p{L})(?:says|said|wrote|dit|a [eé]crit) ?:/iu;
+const VISITOR_CODE = /disqus|fb-comments|plugins\/comments|hyvor|commento|utteranc|giscus|intensedebate|cusdis|remark42/i;
+const OWN_WORDS = /\s(?:name|placeholder|content|value|alt|title|src|srcset|style|href|aria-label)\s?=\s?(?:"[^"]*"|'[^']*')/gi;
+/** Has this page a place where visitors write, or their words? In doubt: yes. */
+export function visitorsWrite(html: string, text: string, url: string): boolean {
+  if (VISITOR_WORDS.test(text) || VISITOR_CODE.test(html)) return true;
+  try { if (VISITOR_TAG.test(new URL(url).pathname)) return true; } catch { return true; }
+  const live = stripBlocks(html), at = live.toLowerCase().indexOf('<body'), body = at < 0 ? live : live.slice(at);
+  for (const m of body.matchAll(/<[a-z][^<>]{0,3000}>/gi)) if (VISITOR_TAG.test(m[0].replace(OWN_WORDS, ' '))) return true;
+  return false;
+}
+const ADDRESS = /(?<![\p{L}\p{N}._%+-])[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9-]{1,60}(?:\.[a-z0-9-]{2,30}){1,4}/giu;
+const addresses = (s: string): string[] => [...s.matchAll(ADDRESS)].map((m) => m[0].toLowerCase().replace(/[.\-_]+$/, '')).filter((e) => !BAD_DOMAIN.test(e.split('@')[1]!));
+const linked = (html: string): string[] => [...html.matchAll(/mailto:([^"'?\s<>]{5,300})/gi)].flatMap((m) => { let a = m[1]!; try { a = decodeURIComponent(a); } catch { /* as written */ } return addresses(a); });
+/** The address a business gives in its own data for machines. Never one of a review, a comment or a person in it. */
+function declared(html: string): string[] {
+  const out: string[] = [], low = html.toLowerCase(); let seen = 0;
+  const visit = (v: unknown, depth: number): void => {
+    if (depth > 5 || ++seen > 500 || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) { for (const x of v) visit(x, depth + 1); return; }
+    const o = v as Record<string, unknown>, type = String(Array.isArray(o['@type']) ? o['@type'].join(' ') : o['@type'] ?? '');
+    if (/Person|Comment|Review|Rating|Posting|Article|Message|Question|Answer|Event/i.test(type)) return;
+    if (type) for (const e of [o.email].flat()) if (typeof e === 'string') out.push(...addresses(e.slice(0, 300)));
+    for (const k of ['@graph', 'mainEntity', 'about', 'publisher', 'provider', 'department', 'location', 'contactPoint']) visit(o[k], depth + 1);
+  };
+  for (let at = low.indexOf('application/ld+json'), n = 0; at >= 0 && n < 12; n++) {
+    const open = low.indexOf('>', at), close = open < 0 ? -1 : low.indexOf('</script', open);
+    if (close < 0) break;
+    if (close - open < 200_000) try { visit(JSON.parse(html.slice(open + 1, close).trim()), 0); } catch { /* not valid: skipped */ }
+    at = low.indexOf('application/ld+json', close);
+  }
+  return out;
+}
+/** The words inside the foot and the address blocks of a page. */
+function contactBlocks(live: string): string {
+  const low = live.toLowerCase(); let out = '';
+  for (const t of ['footer', 'address']) for (let at = low.indexOf(`<${t}`), n = 0; at >= 0 && n < 20; n++) { const end = low.indexOf(`</${t}`, at); if (end < 0) break; out += ` ${pageText(live.slice(at, end))}`; at = low.indexOf(`<${t}`, end); }
+  return out;
+}
+/** Reads the pages of one website, one by one, for the address it publishes. `sure`: it is the only address on all of them, and it
+ * stands in the business's own data for machines, or on a page where no visitor writes as a link or in the foot or an address block. */
+export function mailboxes(host: string): { page: (html: string, text: string, url: string) => void; found: () => { email: string | null; url: string | null; sure: boolean } } {
+  const all = new Set<string>(), own = new Set<string>(); let email: string | null = null, at: string | null = null;
+  return {
+    page: (html, text, url) => {
+      if (!email && (email = publishedEmail(html, text, host))) at = url.slice(0, 300);
+      const live = stripBlocks(html), links = linked(unent(live)), data = declared(html);
+      for (const e of [...links, ...addresses(text), ...data]) if (all.size < 50) all.add(e);
+      for (const e of data) own.add(e);
+      const here = [...links, ...addresses(contactBlocks(live))];
+      if (here.some((e) => !own.has(e)) && !visitorsWrite(html, text, url)) for (const e of here) own.add(e);
+    },
+    found: () => ({ email, url: at, sure: !!email && all.size === 1 && own.has(email) })
+  };
 }
 const NO_SOLICIT = /\bno (?:unsolicited|soliciting|solicitations?|solicitors?|spam|sales (?:calls|e-?mails?)|marketing (?:e-?mails?|calls)|commercial (?:e-?mails?|messages?|electronic))|\bunsolicited (?:commercial |marketing |electronic |bulk |sales )*(?:e-?mails?|messages?|offers?|communications?|solicitations?|inquiries)|\b(?:do not|don'?t|please refrain from|must not)\b.{0,50}\b(?:solicit\w*|marketing (?:e-?mails?|messages?)|commercial (?:electronic )?(?:e-?mails?|messages?)|promotional (?:e-?mails?|messages?))|(?:aucune?|pas de|sans) (?:sollicitations?|publicit[ée]s? non|courriels? (?:commercia\w+|publicitaires?|non sollicit\w+))|courriels? non sollicit/i;
 export const asksNoMail = (text: string): boolean => NO_SOLICIT.test(text);
@@ -171,7 +234,7 @@ const ownHead = (html: string): string => { const i = html.toLowerCase().indexOf
 /** Reads up to eight pages of the business's own site. `site` is our own address: with it, the photos are checked as our page would load them. `fetchPage` is injected so tests need no network. */
 export async function readSite(url: string, kind: SupplyKind, o: { agent?: string; fetchPage?: (u: string, o: FetchOptions) => Promise<Page>; pauseMs?: number; site?: string; /** other businesses have a page on the same website (a booking portal, a chain) */ shared?: boolean; fetchBytes?: CheckOptions['fetchBytes'] } = {}): Promise<SiteFacts> {
   const agent = o.agent ?? SITE_READER_AGENT, get = o.fetchPage ?? guardedFetch;
-  const out: SiteFacts = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0, confirms: false, facts: {}, photos: [], photosUrl: null };
+  const out: SiteFacts = { state: 'down', email: null, emailUrl: null, emailSure: false, noSolicit: false, offers: [], price: null, pages: 0, confirms: false, facts: {}, photos: [], photosUrl: null };
   // every request, each redirect included, first asks the robots.txt of the site it goes to. No answer means: do not read.
   const rules = new Map<string, Promise<string>>(), lost = new Map<string, unknown>();
   const robotsOf = (origin: string): Promise<string> => {
@@ -186,7 +249,7 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
   // the map often has an old form of the address: the same name with or without www, and with https, is the same site
   const reach = async (u: string): Promise<Page> => {
     const x = new URL(u), other = x.hostname.startsWith('www.') ? x.hostname.slice(4) : `www.${x.hostname}`; let err: unknown = new Error('no answer');
-    for (const t of [...new Set([u, `https://${x.hostname}${x.pathname}`, `https://${other}${x.pathname}`, `http://${other}${x.pathname}`])]) {
+    for (const t of [...new Set([u, `https://${x.hostname}${x.pathname}${x.search}`, `https://${other}${x.pathname}${x.search}`, `http://${other}${x.pathname}${x.search}`])]) {
       try {
         const o = new URL(t).origin; if ((await robotsOf(o)) === CLOSED) throw lost.get(o) ?? new Error('no robots.txt answer');
         return await read(t);
@@ -223,7 +286,7 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
   // email, its lowest price or the photos of its other places. Its front page says nothing about any one of them.
   if (o.shared && home.pathname.replace(/index\.\w{3,5}$/, '').length < 2) return { ...out, state: 'ok', pages: 1 };
   const all = pages.map((p) => p.text).join(' \n ');
-  if (!o.shared) for (const p of pages) { const e = publishedEmail(p.html, p.text, home.hostname); if (e) { out.email = e; out.emailUrl = p.url.slice(0, 300); break; } }
+  if (!o.shared) { const m = mailboxes(home.hostname); for (const p of pages) m.page(p.html, p.text, p.url); const f = m.found(); out.email = f.email; out.emailUrl = f.url; out.emailSure = f.sure; }
   const told = pages.map((p) => structured(p.html, kind)), g = group(kind);
   if (!o.shared) for (const p of pages) { const f = lowestPrice(p.text, kind) ?? (g === 'stay' ? tablePrice(p.url, p.text) : g === 'boat' ? dayPrice(p.text) : null); if (f && (!out.price || (f.unit === out.price.unit && f.cents < out.price.cents))) out.price = { ...f, url: p.url.slice(0, 300) }; }
   if (!out.price) { const i = told.findIndex((t) => t.price !== null); if (i >= 0) out.price = { cents: told[i]!.price! * 100, unit: 'night', url: pages[i]!.url.slice(0, 300) }; }
