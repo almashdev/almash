@@ -1,0 +1,41 @@
+-- REQ-085: the quiet blog's posts (kit 0.13.0). One table, one writer function. Posts are public text, so the website reads them as
+-- service_role; nothing is granted to anon or PUBLIC. Seeds (source 'seed') come from content/blog/*.md through the kit's syncSeeds;
+-- the pipeline (source 'pipeline') writes through app.blog_save too. An Admin unpublishes a post by saving it with status 'draft'.
+-- Apply it after platform.sql.tmpl. Placeholders: none.
+
+create table app.blog_posts (
+  slug         text primary key check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(slug) <= 80),
+  title        text not null check (length(title) between 10 and 120),
+  description  text not null check (length(description) between 40 and 200),
+  body_md      text not null check (length(body_md) between 1000 and 20000),
+  topic_id     text not null,
+  persona_id   text not null,
+  tags         text[] not null default '{}',
+  status       text not null default 'draft' check (status in ('draft', 'published')),
+  links        text[] not null default '{}',
+  source       text not null check (source in ('seed', 'pipeline')),
+  published_at timestamptz,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  check (status = 'draft' or published_at is not null)
+);
+create index blog_posts_published_idx on app.blog_posts (published_at desc) where status = 'published';
+alter table app.blog_posts enable row level security;
+revoke all on app.blog_posts from public, anon, authenticated;
+grant select on app.blog_posts to service_role;
+comment on table app.blog_posts is 'REQ-085: the quiet blog. Written by app.blog_save only.';
+
+create function app.blog_save(p jsonb) returns void
+language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  insert into app.blog_posts as b (slug, title, description, body_md, topic_id, persona_id, tags, status, links, source, published_at)
+  values (p ->> 'slug', p ->> 'title', p ->> 'description', p ->> 'body_md', p ->> 'topic_id', p ->> 'persona_id',
+          coalesce(array(select jsonb_array_elements_text(coalesce(p -> 'tags', '[]'::jsonb))), '{}'),
+          coalesce(p ->> 'status', 'draft'),
+          coalesce(array(select jsonb_array_elements_text(coalesce(p -> 'links', '[]'::jsonb))), '{}'),
+          p ->> 'source', (p ->> 'published_at')::timestamptz)
+  on conflict (slug) do update set title = excluded.title, description = excluded.description, body_md = excluded.body_md, tags = excluded.tags,
+    status = excluded.status, links = excluded.links, published_at = coalesce(b.published_at, excluded.published_at), updated_at = now();
+end $$;
+revoke all on function app.blog_save(jsonb) from public, anon, authenticated;
+grant execute on function app.blog_save(jsonb) to service_role;
