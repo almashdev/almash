@@ -92,8 +92,8 @@
     "owner_quote": "\"an auto-generated CONTENT CALENDAR per business, approved by staff before anything goes live\"",
     "rule": "Monthly calendar per brand: pillars, format mix, captions, hashtags, best times, audio suggestion; staff approval queue (approve, edit, reject, regenerate); nothing publishes unapproved; per-post performance feeds the next month. Claude creates the social accounts for ALL businesses where missing (owner sets passwords and codes).",
     "done_when": "Each brand has a calendar and approval queue; accounts exist.",
-    "proof": "branch/PR: R48 port in each brand; Dec 20 built once in the kit (REQ-078): kit 0.43.0 `sql/social-plan.sql.tmpl` and `@almash/kit/social`, brands switch to it one by one (claude/social-kit-dec20)",
-    "test": "packages/kit/src/sql/tests/27_social_plan.sql, packages/kit/src/social/model.test.ts"
+    "proof": "Dec 25 2026: CleanGuys release 4.3 is live since Dec 25 2026 03:26 UTC (run 51714775393, database 0135) with the kit calendar at /staff/social. Earlier: branch/PR: R48 port in each brand; Dec 20 built once in the kit (REQ-078): kit 0.43.0 `sql/social-plan.sql.tmpl` and `@almash/kit/social`, brands switch to it one by one (claude/social-kit-dec20)",
+    "test": "packages/kit/src/sql/tests/27_social_plan.sql, packages/kit/src/social/model.test.ts; cleanguys db/tests/99_social_plan.sql"
   },
   {
     "id": "REQ-009",
@@ -116,8 +116,8 @@
     "owner_quote": "\"A Fable security audit of EVERY build\" against the 20-item pen-test checklist",
     "rule": "Every build is audited against security-checklist-reel.md by a top-model helper before go-live (never Fable). The Zillions Shopify Admin token in branch history is rotated before go-live.",
     "done_when": "Each brand has docs/security/audit-2026-11.md with every item answered.",
-    "proof": "Checked Dec 23 2026: every one of the eight repos has docs/security/audit-2026-11.md with every item answered. Open, owner: rotate the old Shopify Admin token (it sits in Zillions branch history), then its ignore line goes. Earlier: branch/PR: BuyBack done (13 findings fixed); others pending",
-    "test": "each brand's security database and lint tests"
+    "proof": "Dec 25 2026: AdRunners second audit answered in docs/security/audit-2026-12.md; CleanGuys second test passed on release 4.3. Earlier: Checked Dec 23 2026: every one of the eight repos has docs/security/audit-2026-11.md with every item answered. Open, owner: rotate the old Shopify Admin token (it sits in Zillions branch history), then its ignore line goes. Earlier: branch/PR: BuyBack done (13 findings fixed); others pending",
+    "test": "each brand's security database and lint tests; cleanguys db/tests/28_security_audit.sql, 39_review.sql"
   },
   {
     "id": "REQ-011",
@@ -140,8 +140,8 @@
     "owner_quote": "\"same for every Almash build\"",
     "rule": "Full keyword research with Search Console for every Almash site, after it for CarmaCars; SEO pages carry every offer of that business in list bars and on every page; area and product details only real cited data.",
     "done_when": "Each Almash site has a keyword report and its offers on every SEO page.",
-    "proof": "Dec 25 2026: docs/seo/keywords.md written for all eight brands: searches by intent, the page that should answer, who ranks now, and an offer check per page family. PRs: ajar 122, boook.ca 122, zillions 129, cleanguys 107, adrunners 102, buybackprogram.ca 86, tokenrocket.ca 98, piggybank 78. The gaps went to each brand's own work. Open: the gaps, a list bar with every offer on every page family, and Search Console figures (needs the owner's Connect; no volume is stated without it).",
-    "test": "GAP"
+    "proof": "Dec 25 2026: the document is on main in ajar, boook.ca, zillions, cleanguys, adrunners and tokenrocket.ca; buybackprogram.ca 86 and piggybank 78 wait for their next release. Gaps built: CleanGuys (live), AdRunners (PR 104: printing, delivery or both on every page family, grid now 820m addresses, not live), TokenRocket (PR 99, merged). Open: the gaps in the other five, and Search Console figures. Earlier: Dec 25 2026: docs/seo/keywords.md written for all eight brands: searches by intent, the page that should answer, who ranks now, and an offer check per page family. PRs: ajar 122, boook.ca 122, zillions 129, cleanguys 107, adrunners 102, buybackprogram.ca 86, tokenrocket.ca 98, piggybank 78. The gaps went to each brand's own work. Open: the gaps, a list bar with every offer on every page family, and Search Console figures (needs the owner's Connect; no volume is stated without it).",
+    "test": "cleanguys db/tests/99_every_service_linked.sql, src/lib/seo/cost.test.ts; adrunners tests/unit/seo-grid.test.ts, tests/e2e/routes.spec.ts; tokenrocket.ca src/site.test.ts; the other five GAP"
   },
   {
     "id": "REQ-013",
@@ -188,7 +188,7 @@
     "owner_quote": "\"Open every Instagram reel the owner sent\"",
     "rule": "Each reel is watched in the owner's browser (Instagram blocks the cloud), its rules written down and applied to CarmaCars and the Almash builds.",
     "done_when": "Each reel has written rules and shipped changes.",
-    "proof": "Dec 23: rules for the 4 reels of Nov 20 are in docs/almash-port/design-rules-reels.md and each brand's CI enforces them (scripts/check-design.mjs or the kit's component rules). Later reels were handled as CarmaCars requirements and reach the brands through the port list. Left: a live visual check per brand once every brand is live.",
+    "proof": "Dec 25 2026: CleanGuys looked at by eye at 375, 820 and 1440 (PR 106). Earlier: Dec 23: rules for the 4 reels of Nov 20 are in docs/almash-port/design-rules-reels.md and each brand's CI enforces them (scripts/check-design.mjs or the kit's component rules). Later reels were handled as CarmaCars requirements and reach the brands through the port list. Left: a live visual check per brand once every brand is live.",
     "test": "brand CI design check"
   },
   {
@@ -212,7 +212,7 @@
     "owner_quote": "\"i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash\"",
     "rule": "Almash and CarmaCars keep separate Quo, Cloudflare and GitHub accounts; the Almash work phone line (+1 647-575-3377) is not the CarmaCars line. Almash edits resume once CarmaCars is live and optimized (\"then we'll go back to editting almash\").",
     "done_when": "no Almash code or secret points at a CarmaCars account, and the reverse.",
-    "proof": "accounts-check run 51710959699, Dec 25 2026: neither Cloudflare key can open the CarmaCars domain. Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm. Open: the same yes or no for the phone line key.",
+    "proof": "Dec 25 2026: the yes or no for the phone line key is not built: reading that key in a workflow was refused, so it stays a gap. Earlier: accounts-check run 51710959699, Dec 25 2026: neither Cloudflare key can open the CarmaCars domain. Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm. Open: the same yes or no for the phone line key.",
     "test": ".github/workflows/accounts-check.yml (Cloudflare); the phone line GAP"
   },
   {
@@ -308,7 +308,7 @@
     "owner_quote": "\"remove my name from everywhere asap\" \"It shouldn't be anywhere public at all. That's unacceptable.\"",
     "rule": "no Almash business site, public repository, structured data, sitemap or public PDF shows the owner's name (the same rule as CarmaCars REQ-181).",
     "done_when": "a check fails the build when an owner name reaches a public page, and every Almash site and repository is clean.",
-    "proof": "kit 0.2.1: packages/kit/src/seo/private-names.ts (the names as hashes), packages/kit/src/seo/audit.ts (the SEO audit fails a page or sitemap that names an owner). Each brand gets it when it re-vendors the kit; brands' customer emails still to check",
+    "proof": "Dec 25 2026: CleanGuys audit of 34 live pages found no owner name. Earlier: kit 0.2.1: packages/kit/src/seo/private-names.ts (the names as hashes), packages/kit/src/seo/audit.ts (the SEO audit fails a page or sitemap that names an owner). Each brand gets it when it re-vendors the kit; brands' customer emails still to check",
     "test": "packages/kit/src/seo/seo.test.ts 'private names'"
   },
   {
@@ -368,7 +368,7 @@
     "owner_quote": "\"Is our SEO AEO and GEO all perfect and tip top and ranking extremely well? Check it for carmacars and all the Almash builds\"",
     "rule": "once a site is live on the Almash server, it gets the same audit as CarmaCars REQ-168: technical SEO (titles, canonical, structured data, sitemap, robots, speed), answer-engine readiness (FAQ and direct-answer blocks, llms.txt), and local search (business schema, name, address and phone consistency, Google Business and ChatGPT profiles), using Search Console data from the site's own property. Safe fixes ship; any decision that drops traffic goes to the owner.",
     "done_when": "each Almash site has a written audit, its fixes shipped, its sitemap submitted to Search Console, and its ChatGPT profile (REQ-025) claimed.",
-    "proof": "Audit written: docs/seo/audit-2026-12-23.md; its fixes ship in the Dec 23 brand releases. Open, owner sign-in: sending the sitemaps in Search Console and the ChatGPT profiles.",
+    "proof": "Dec 25 2026: CleanGuys live; its sitemap waits for Search Console (owner). Earlier: Audit written: docs/seo/audit-2026-12-23.md; its fixes ship in the Dec 23 brand releases. Open, owner sign-in: sending the sitemaps in Search Console and the ChatGPT profiles.",
     "test": "almash-seo-audit in every build"
   },
   {
@@ -512,7 +512,7 @@
     "owner_quote": "(recorded wording, Nov 30) give every Almash business its own SEO page multipliers and per-page information, as thorough as the CarmaCars spec, using it as the base template; figure out the relevant multipliers and info for each business",
     "rule": "each business gets programmatic SEO pages with its own multipliers and per-page data sections as deep as the CarmaCars vehicle page spec: every service and synonym, every place in the enabled regions, real cited data only, charts and icons, a human-written paragraph per section, every offering on every page, the brand's design kit. No bloat pages outside the market. The exact page count is reported before submission. SEO, AEO and GEO on every page.",
     "done_when": "each brand's SEO_PAGES.md maps its multipliers and sections to the CarmaCars template, the pages are live, sitemaps are submitted and the counts were reported.",
-    "proof": "Checked Dec 24 2026: the grids, page boards, counts and cap are built and tested in every brand (REQ-071, REQ-080, REQ-081, REQ-082, REQ-084), and docs/notifications/registry.md is in each repo (REQ-030). Open: AdRunners, BuyBack, TokenRocket and PiggyBank are not live (REQ-061) and the sitemaps wait for Search Console (owner).",
+    "proof": "Dec 25 2026: CleanGuys live with nine services on every page family. Earlier: Checked Dec 24 2026: the grids, page boards, counts and cap are built and tested in every brand (REQ-071, REQ-080, REQ-081, REQ-082, REQ-084), and docs/notifications/registry.md is in each repo (REQ-030). Open: AdRunners, BuyBack, TokenRocket and PiggyBank are not live (REQ-061) and the sitemaps wait for Search Console (owner).",
     "test": "each brand's grid test (REQ-071)"
   },
   {
@@ -548,8 +548,8 @@
     "owner_quote": "\"Same inbox in every Almash build.\" (Dec 1) / leads hottest first \"Same for every Almash build.\" (Nov 30) / PDF filler and signing \"Same tool in every Almash build.\" (Nov 30) / tips \"on CarmaCars and across all Almash builds\" (Nov 15) / townhall and interviews in the site, \"the same setup should serve Almash staff\" (Nov 24)",
     "rule": "copied from CarmaCars into every build and the hub: central inbox for every channel, leads sorted by a heat score, the PDF filler and e-sign tool, tips, the call helper pop-up with scripts and signals, prize games, townhall and interviews inside the site.",
     "done_when": "each tool works in each build for a test person in every role it applies to.",
-    "proof": "Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.",
-    "test": "GAP"
+    "proof": "Dec 25 2026: CleanGuys live: tips, e-sign and the agents page. Earlier: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.",
+    "test": "cleanguys db/tests/25_tips.sql, 32_parity_desks.sql; a test person in every role GAP"
   },
   {
     "id": "REQ-047",
@@ -596,8 +596,8 @@
     "owner_quote": "\"all of the staff types for VAs, such as customer service, fleet, finance, growth, and maybe even sales, can be created into agents. And admin can monitor these agents, or we can hire one full-time VA to monitor these agents. Either across all businesses or just for CarmaCars.\"",
     "rule": "role agents (customer service, operations, finance, growth, maybe remote sales) take escalations for every business, shared across brands or under an Almash master agent (owner to decide); field and in-person staff stay human; money stays a To do for a person. Final priority.",
     "done_when": "the owner has chosen the setup and the agents run with a monitor view. Also: every staff role in all eight brands has a tested agent.",
-    "proof": "Dec 25 2026: kit 0.56.0 (almash PR 338, merged) with one agent for every staff role; merged in ajar 114, boook.ca 112, zillions 123, cleanguys 102, adrunners 100, buybackprogram.ca 84, piggybank 75. Open: tokenrocket.ca 94, the stricter rules PR of each brand, the live deploys, and the AI key with its budget (owner). Agents stay off until then. Earlier: queue doc sections 11, 14, 15; REQ-017 is the private plan",
-    "test": "GAP"
+    "proof": "Dec 25 2026: AdRunners and CleanGuys have an agent per staff role merged, off until the key and the budget are set (owner). Earlier: Dec 25 2026: kit 0.56.0 (almash PR 338, merged) with one agent for every staff role; merged in ajar 114, boook.ca 112, zillions 123, cleanguys 102, adrunners 100, buybackprogram.ca 84, piggybank 75. Open: tokenrocket.ca 94, the stricter rules PR of each brand, the live deploys, and the AI key with its budget (owner). Agents stay off until then. Earlier: queue doc sections 11, 14, 15; REQ-017 is the private plan",
+    "test": "adrunners db/tests/74_role_agents.sql, tests/unit/agents.test.ts; cleanguys db/tests/68_role_agents.sql; other brands GAP"
   },
   {
     "id": "REQ-051",
@@ -812,8 +812,8 @@
     "owner_quote": "\"There's a lot of gaps, not just that. Fill them\"",
     "rule": "the gap list is every difference, not only the top ones. Walk every CarmaCars portal, page, flow, process, admin tool and interaction against each brand's real behaviour, record each gap in docs/almash-port/parity-matrix.md, and build them all. Parts that do not fit the business are marked \"not applicable\" with a reason, never silently skipped.",
     "done_when": "the parity matrix has no open gap per brand that fits the business, each gap closed by a merged PR with tests, and every page of every brand is checked on phone and desktop.",
-    "proof": "parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)",
-    "test": "hub db/tests/22_parity_desks.sql; site db/tests/09_chat.sql, src/features/search/items.test.ts, smoke chat checks (hub and site part only; brands open)"
+    "proof": "Dec 25 2026: CleanGuys live: quote form, estimate, after the job, weather, live map, one menu (migrations 0119 to 0135). Earlier: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)",
+    "test": "hub db/tests/22_parity_desks.sql; site db/tests/09_chat.sql, src/features/search/items.test.ts, smoke chat checks (hub and site part only; brands open); cleanguys db/tests/99_quote_details.sql, 37_after_the_job.sql, 37_weather.sql, 99_live_map.sql"
   },
   {
     "id": "REQ-069",
@@ -836,7 +836,7 @@
     "owner_quote": "\"U haven't built all of the SEO pages for each business to the extent that we built them for CarmaCars, fix that\"",
     "rule": "each brand gets every SEO page type CarmaCars has that fits its business (place pages, service by place pages, entity pages, guides, comparisons, reviews, price pages, languages where the market needs them, sitemaps by family, structured data, internal links, Search Console sync, IndexNow, the quality gate and the copy lint), built from the brand's own real data, with its own branding. No invented facts: a missing fact leaves its sentence out. Page text comes only from the server's own model. No Vercel, no Workers AI, no paid AI API. Nothing from CarmaCars or other brands appears in a brand's pages.",
     "done_when": "the brand's gap matrix row shows every applicable page type built or an owner-input reason it is not, the brand's audit and tests pass, and the PR is merged.",
-    "proof": "Checked Dec 24 2026 against the Dec 5 gap matrix: comparison pages, intent pages, Search Console sync and IndexNow are now in every selling brand (for example adrunners compare and for, boook.ca compare and for, cleanguys versus and get, tokenrocket.ca compare, zillions compare and for). Open: public review pages wait for real reviews; French outside BuyBack is an owner decision; Ajar place facts not used yet.",
+    "proof": "Dec 25 2026: CleanGuys live (PR 106). Earlier: Checked Dec 24 2026 against the Dec 5 gap matrix: comparison pages, intent pages, Search Console sync and IndexNow are now in every selling brand (for example adrunners compare and for, boook.ca compare and for, cleanguys versus and get, tokenrocket.ca compare, zillions compare and for). Open: public review pages wait for real reviews; French outside BuyBack is an owner decision; Ajar place facts not used yet.",
     "test": "the brand's SEO audit (almash-seo-audit in CI) and a coverage test over its page list"
   },
   {
@@ -908,8 +908,8 @@
     "owner_quote": null,
     "rule": "a feature is built once and reused everywhere it is needed. For Almash that means it lives in the kit (packages/kit in this repo) and each brand only configures it (its words, colours, settings, data). Brands install the kit at a pinned version tag (`kit-vX.Y.Z`, a kit-only commit with the built `dist/`) and never commit a copy. Features first built in one brand (games, push, app shell cards, motion, OAuth callbacks, ledger, native-app scripts) move into the kit. Retired providers leave the code (Helcim; Airwallex is the one card provider; TokenRocket and PiggyBank stay crypto-only). Every brand gets a dead-code and duplicate sweep. Nothing a user can do today is lost.",
     "done_when": "no brand repo holds packages/kit, the moved features exist once in the kit, Helcim appears in no repo's code, every brand's full suite passes after its switch, and the before and after line counts are recorded.",
-    "proof": "Checked Dec 23 2026: no brand repo holds packages/kit; all eight install the kit by tag; the word Helcim is left only in comments, a list of banned words and old immutable migrations. Earlier: docs/almash-port/single-owner.md (line counts per repo: 8 brands 1,276,873 to 1,021,132 lines, -20%); kit releases kit-v0.5.1 (package, push, native-app bins), 0.6.0 (ledger, native helpers), 0.7.0 (Helcim removed), 0.8.0 (store app shell), 0.10.0 (prize games, motion, page loader, phone alerts card; brand merges BuyBack 32, Ajar 44, CleanGuys 45, Boook 50, Zillions 66, -4,559 brand lines), tagged by .github/workflows/kit-release.yml; brand merges Dec 6: AdRunners 43, TokenRocket 43 and 44, Zillions 62, Boook 43, BuyBack 31, PiggyBank 29, Ajar 43, CleanGuys 43",
-    "test": "packages/kit/src/package.test.ts (every export, bin and compiled file), src/push/fcm.test.ts; each brand's full local suite before its merge"
+    "proof": "Dec 25 2026: uploads are kept in a server folder inside the nightly backup on seven sites (almash PRs 369, 377, 381); Zillions still needs its own change. Earlier: Checked Dec 23 2026: no brand repo holds packages/kit; all eight install the kit by tag; the word Helcim is left only in comments, a list of banned words and old immutable migrations. Earlier: docs/almash-port/single-owner.md (line counts per repo: 8 brands 1,276,873 to 1,021,132 lines, -20%); kit releases kit-v0.5.1 (package, push, native-app bins), 0.6.0 (ledger, native helpers), 0.7.0 (Helcim removed), 0.8.0 (store app shell), 0.10.0 (prize games, motion, page loader, phone alerts card; brand merges BuyBack 32, Ajar 44, CleanGuys 45, Boook 50, Zillions 66, -4,559 brand lines), tagged by .github/workflows/kit-release.yml; brand merges Dec 6: AdRunners 43, TokenRocket 43 and 44, Zillions 62, Boook 43, BuyBack 31, PiggyBank 29, Ajar 43, CleanGuys 43",
+    "test": "packages/kit/src/package.test.ts (every export, bin and compiled file), src/push/fcm.test.ts; each brand's full local suite before its merge; infra/tests/files-kept.test.sh"
   },
   {
     "id": "REQ-079",
@@ -920,7 +920,7 @@
     "owner_quote": null,
     "rule": "the same as CarmaCars REQ-789: only tests that guard money, security and privacy, migrations and data, sign-in and roles, owner rules and the critical flows gate a deploy; one CI run per change (the pull request), not two; Lighthouse, page-width and crawl checks are reports, not gates.",
     "done_when": "every brand's CI runs once per pull request with only mandatory tests, and the AI review and fix jobs (reused from one workflow in this repo) run on every brand.",
-    "proof": "Dec 23 2026: one CI run per pull request in all eight and the AI review job runs in each, but it reports skipped: it needs the owner's CLAUDE_CODE_OAUTH_TOKEN secret. Earlier: kit template packages/kit/src/ci/ci.yml (no run on push to main); per brand ci.yml: no run on push to main (the pull request ran the check), Lighthouse off the gate, phone-width and crawl-every-role specs removed (zillions, cleanguys, adrunners, tokenrocket.ca). AI review and fix: one reusable workflow .github/workflows/ai-review.yml with .github/ai/guard.sh and review.md, called by the `ai` job of this repo's ci.yml, the kit template and the 7 hub brands; PiggyBank keeps a vendored copy (standalone)",
+    "proof": "Dec 25 2026: the AI review job gave a real verdict on cleanguys PR 106 (run 51711885085). Earlier: Dec 23 2026: one CI run per pull request in all eight and the AI review job runs in each, but it reports skipped: it needs the owner's CLAUDE_CODE_OAUTH_TOKEN secret. Earlier: kit template packages/kit/src/ci/ci.yml (no run on push to main); per brand ci.yml: no run on push to main (the pull request ran the check), Lighthouse off the gate, phone-width and crawl-every-role specs removed (zillions, cleanguys, adrunners, tokenrocket.ca). AI review and fix: one reusable workflow .github/workflows/ai-review.yml with .github/ai/guard.sh and review.md, called by the `ai` job of this repo's ci.yml, the kit template and the 7 hub brands; PiggyBank keeps a vendored copy (standalone)",
     "test": "all 9 trim PRs passed their pull request CI and merged Dec 6 (Zillions check 17 min to 5 min). AI review and fix: .github/ai/guard.sh self-tested (passes an allowed fix; refuses CI edits, changed or reused migrations, deleted or focused tests, commits without the trailer); the first live AI run waits for the owner's CLAUDE_CODE_OAUTH_TOKEN secret on each repo (GAP until then)"
   },
   {
@@ -1004,7 +1004,7 @@
     "owner_quote": "\"Most of the stuff you had the AI doing, like the chat assistant and the ID checks and whatever else you had the AI doing, could be done with code. Please try to do your best to do that.\" And: \"Figure out what the best option is. I think it’s Kimi but maybe it’s Cloudflare idk and if we have a paid plan then we should dissemble the local model\"",
     "rule": "code first. Live chat on every brand answers from escalation words, FAQ entries and the rules planner, never a model; a message no rule understands goes to a person. A model runs only where code cannot (blog writing, the staff assistant, photo reads). Provider is Cloudflare Workers AI (CarmaCars REQ-836 decision, docs/owner/ai-provider.md there); it is settings, never code: AI_API_KEY with CLOUDFLARE_ACCOUNT_ID, or AI_API_BASE for Kimi or any OpenAI-compatible provider, AI_TEXT_MODEL, AI_VISION_MODEL. The server's own model (LLM_URL) is only a fallback while it is still installed, then it is removed. No Anthropic or Gemini API.",
     "done_when": "no brand reads LLM_MODEL, calls Anthropic, or runs its chat on a model; every brand's notes job and assistant use the kit ai adapter; the Almash server runs no Ollama once AI_API_KEY is set.",
-    "proof": "Checked Dec 25 2026: AI_API_KEY and CLOUDFLARE_ACCOUNT_ID are set on the server for Ajar, Boook, AdRunners, CleanGuys and Zillions. Open: one live answer read on each of them. Earlier: Checked Dec 23 2026: no brand reads LLM_MODEL or calls Anthropic; five brands chat on rulesAgent, Boook and BuyBack answer from their FAQ in plain code; notes and assistants use the kit adapter; the server's own model was removed (almash down ai). Open, owner: AI_API_KEY. Earlier: packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk",
+    "proof": "Dec 25 2026: the AI service answered 200 from the live server with the shared key. Open: one chat answer read on each site. Earlier: Checked Dec 25 2026: AI_API_KEY and CLOUDFLARE_ACCOUNT_ID are set on the server for Ajar, Boook, AdRunners, CleanGuys and Zillions. Open: one live answer read on each of them. Earlier: Checked Dec 23 2026: no brand reads LLM_MODEL or calls Anthropic; five brands chat on rulesAgent, Boook and BuyBack answer from their FAQ in plain code; notes and assistants use the kit adapter; the server's own model was removed (almash down ai). Open, owner: AI_API_KEY. Earlier: packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk",
     "test": "packages/kit/src/chat/chat.test.ts (rules), packages/kit/src/ai/ai.test.ts"
   },
   {
@@ -1100,7 +1100,7 @@
     "owner_quote": "\"Like I want it to be exactly like the website but app optimized\" and \"All animations and ui and ux and functionalities and portals and everything should be in the app builds too\"",
     "rule": "each brand app has every page, text, image and button of its website, every animation, UI and UX detail, every function and every portal including Admin and staff, built natively (no WebView, no link to the site). Logic, tokens, motion and components shared through the kit (build once); brands configure. Reuses the CarmaCars app foundation patterns. Extends REQ-073, whose small shell is the start, not the goal.",
     "done_when": "each brand's parity matrix is complete and checked in CI, and a phone walkthrough matches the site page by page.",
-    "proof": "Dec 23: every website page of all 8 brands maps to a native screen (Ajar went from 7 to 166), and each brand's CI runs the kit parity check. Left: build and walk each app on a phone against the site, page by page.",
+    "proof": "Dec 25 2026: CleanGuys runs the parity and the style check in CI. Earlier: Dec 23: every website page of all 8 brands maps to a native screen (Ajar went from 7 to 166), and each brand's CI runs the kit parity check. Left: build and walk each app on a phone against the site, page by page.",
     "test": "kit bin/native-parity-check.mjs in each brand's CI"
   },
   {
@@ -1172,8 +1172,8 @@
     "owner_quote": "\"Make sure that's done every single time from now on\"",
     "rule": "every removed, merged or cut page on any brand answers ONE permanent redirect to its closest live page (parent country, state or province, or the page it was merged into); 410 only when nothing relevant exists; redirected URLs are never in a sitemap; no chains (a target is never itself removed). Next.js server components send 308 (`permanentRedirect`), route handlers and the proxy send 301; both are permanent. Every future cut ships with its redirects in the same change.",
     "done_when": "the kit is tagged and each of the eight brands redirects every cut route family with a test, is merged, and is deployed.",
-    "proof": "Checked Dec 23 2026: each brand answers its cut route families through its retired-page rule: Ajar, BuyBack, PiggyBank page files, AdRunners, Boook, TokenRocket src/lib/seo-grid/retired.ts, CleanGuys src/lib/seo/retired.test.ts, Zillions src/lib/seo/places.ts:102. Earlier: packages/kit/src/seo/removed-pages.ts (nearestLive, removedAnswer, removedResponse, checkRedirects), README row in packages/kit/src/seo/README.md; each brand's own REQ names its cut route families and test",
-    "test": "packages/kit/src/seo/removed-pages.test.ts"
+    "proof": "Dec 25 2026: AdRunners: two more removed families (door jamb, direct mail) redirect (PR 104). Earlier: Checked Dec 23 2026: each brand answers its cut route families through its retired-page rule: Ajar, BuyBack, PiggyBank page files, AdRunners, Boook, TokenRocket src/lib/seo-grid/retired.ts, CleanGuys src/lib/seo/retired.test.ts, Zillions src/lib/seo/places.ts:102. Earlier: packages/kit/src/seo/removed-pages.ts (nearestLive, removedAnswer, removedResponse, checkRedirects), README row in packages/kit/src/seo/README.md; each brand's own REQ names its cut route families and test",
+    "test": "packages/kit/src/seo/removed-pages.test.ts; adrunners tests/unit/retired-pages.test.ts"
   },
   {
     "id": "REQ-102",
@@ -1304,7 +1304,7 @@
     "owner_quote": "\"Implement all changes we've done for CarmaCars to all other Almash builds.\"",
     "rule": "build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1275, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.",
     "done_when": "each gap above ships in the kit and every brand it touches is on that kit tag, or is recorded as not applicable with the reason.",
-    "proof": "Dec 25 2026: the live map of every business in the hub (almash PR 355, kit 0.57.0, live); held December changes in ajar 119, boook.ca 118 and cleanguys 104, merged. Earlier: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.",
+    "proof": "Dec 25 2026: AdRunners live map merged (adrunners docs/changes/0102_live_map.md); CleanGuys live map live. Earlier: Dec 25 2026: the live map of every business in the hub (almash PR 355, kit 0.57.0, live); held December changes in ajar 119, boook.ca 118 and cleanguys 104, merged. Earlier: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.",
     "test": "each brand's db/tests/99_lead_dashboard.sql and page-field.test.ts, ajar db/tests/99_still_out.sql, boook.ca db/tests/57_still_in.sql, packages/kit/src/lens/recorder.test.ts, packages/kit/src/lint/component-rules.test.ts"
   },
   {
@@ -1328,8 +1328,8 @@
     "owner_quote": "\"And do all of the ideas that I've previously noted, implement them all right now.\" (the shared login of REQ-041)",
     "rule": "the hub issues the sign-in, one kit module reads it, each brand adds a small hook. Not CarmaCars and not PiggyBank. Marketing consent stays per brand.",
     "done_when": "a test customer signs in once and opens their account on every live hub brand, and a suspended one is refused on all of them.",
-    "proof": "almash PR 343 (hub 0033_customer_login, kit 0.52.0 customer-login); each brand adopts it from docs/kit/customer-login.md",
-    "test": "hub/db/tests, packages/kit/src/customer-login, hub/scripts/e2e/buttons.mjs"
+    "proof": "Dec 25 2026: merged in AdRunners (not tried against the live hub), CleanGuys (switches on with the sign-in address) and TokenRocket (PR 96, not live). Earlier: almash PR 343 (hub 0033_customer_login, kit 0.52.0 customer-login); each brand adopts it from docs/kit/customer-login.md",
+    "test": "hub/db/tests, packages/kit/src/customer-login, hub/scripts/e2e/buttons.mjs; adrunners db/tests/99_login.sql, almash-login.test.ts, login.spec.ts"
   },
   {
     "id": "REQ-115",
@@ -1340,8 +1340,8 @@
     "owner_quote": "\"And do all of the ideas that I've previously noted, implement them all right now.\" (the white-label tiers of REQ-041)",
     "rule": "one kit module with the plans, plus the shared certificate and host router for partner sites. Prices are settings an Admin edits.",
     "done_when": "a test partner on each plan gets what the plan says on their own host, and an unpaid plan falls back to the free one.",
-    "proof": "almash PR 343 (kit 0.52.0 plans and personal-page, infra/hosts); each brand adopts it from docs/kit/plans.md",
-    "test": "packages/kit/src/sql/tests/30_plans.sql, 31_personal_page.sql, packages/kit/src/plans/plans.pg.test.ts, infra/hosts/server.test.mjs, infra/tests/white-label.sh"
+    "proof": "Dec 25 2026: CleanGuys live with Free and Pro (migration 0131); AdRunners staff pages and their paid plan merged, card sale needs the Airwallex keys; TokenRocket PR 96 merged, not live. Earlier: almash PR 343 (kit 0.52.0 plans and personal-page, infra/hosts); each brand adopts it from docs/kit/plans.md",
+    "test": "packages/kit/src/sql/tests/30_plans.sql, 31_personal_page.sql, packages/kit/src/plans/plans.pg.test.ts, infra/hosts/server.test.mjs, infra/tests/white-label.sh; cleanguys db/tests/99_plans.sql; adrunners db/tests/86_staff_pages.sql, staff-pages.spec.ts"
   },
   {
     "id": "REQ-116",
@@ -1364,7 +1364,7 @@
     "owner_quote": "\"do very thorough testing on every single build\"",
     "rule": "one check in the kit that every brand app runs in CI.",
     "done_when": "the check runs in the CI of every brand with an app and fails on a seeded fault.",
-    "proof": "almash PR 343 (kit 0.52.0 native-style-check); findings per brand in docs/almash-port/native-style-dec24.md; brands add it to their CI",
+    "proof": "Dec 25 2026: the check runs in the CI of AdRunners, CleanGuys and TokenRocket (PR 96). Earlier: almash PR 343 (kit 0.52.0 native-style-check); findings per brand in docs/almash-port/native-style-dec24.md; brands add it to their CI",
     "test": "packages/kit native-style-check tests"
   },
   {
@@ -1400,7 +1400,7 @@
     "owner_quote": "\"make sure the app builds for each of the businesses is thoroughly done, including the widgets, the lock screen widget as well, the notifications, the dynamic island, and any other iPhone touches.\"",
     "rule": null,
     "done_when": "each brand app has home and Lock Screen widgets, Live Activities with the Dynamic Island where the brand has something in progress to follow, and every event mapped per role to what it sends, where it shows and what a tap opens, with tests. Store release waits on the Almash Apple and Google accounts.",
-    "proof": "none yet",
+    "proof": "Dec 25 2026: phone layouts for iPhone, iPad and Duo built in CleanGuys and checked in a browser build in AdRunners; Simulator pictures wait for a Mac machine (cleanguys runs 51714777780 and 51714780094). Widgets and Live Activities open.",
     "test": "GAP"
   },
   {
@@ -1448,7 +1448,7 @@
     "owner_quote": null,
     "rule": null,
     "done_when": "both sites show clearly more real businesses than on Dec 25 2026, with counts.",
-    "proof": "before, 14,379 live on Boook; almash PRs 382 and 384, Boook PR 124",
+    "proof": "Dec 25 2026: kit 0.59.1; Boook PR 124 merged (migration 0132), 10,191 found but held back and 7% of the live ones with a price before it. The new counts follow. Earlier: before, 14,379 live on Boook; almash PRs 382 and 384, Boook PR 124",
     "test": "packages/kit/src/supply/supply.test.ts; Boook db/tests/58_supply.sql"
   },
   {
@@ -1484,8 +1484,8 @@
     "owner_quote": null,
     "rule": "in every business, the What's new pop-up cannot be closed before its end was reached and shows every unseen note; an academy section keeps its slug, so a pass is kept; a change to the screens ships with its guide, What's new note, release note (the investor deck reads it) and corrected academy text, or a line that says why not.",
     "done_when": "every brand runs kit 0.60.0 or later, its CI runs `learn:check`, and its staff pop-up needs the scroll on the live site.",
-    "proof": "kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version",
-    "test": "packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts"
+    "proof": "Dec 25 2026: AdRunners (PR 105) and CleanGuys (PR 110) merged kit 0.60.1. Earlier: kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version",
+    "test": "packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts; adrunners staff.spec.ts"
   },
   {
     "id": "REQ-128",
@@ -1496,7 +1496,19 @@
     "owner_quote": null,
     "rule": "lines are counted before and after with one script over the tracked text files, lock files left out; no page, feature or mandatory test is lost. One copy of a thing: a document lives in the repo it is about, code that two brands need lives in the kit, and what is not built stays in git history only. Continues REQ-078.",
     "done_when": "the count of every repo is reported before and after, and each repo's checks pass on what is left.",
-    "proof": "docs/handoff (the eight business packs live in their own repos only); Zillions `legacy/` and the CleanGuys patches for its old site removed. Measured: folding the migrations of a brand into one baseline saves nothing (Zillions: 22,364 lines become 22,806), so it is not done.",
+    "proof": "Dec 25 2026: lines before and after: almash 125,137 to 110,163, zillions 100,262 to 92,572, cleanguys 82,849 to 81,028. About half is not reachable in the brands without dropping features; the owner has the numbers. Earlier: docs/handoff (the eight business packs live in their own repos only); Zillions `legacy/` and the CleanGuys patches for its old site removed. Measured: folding the migrations of a brand into one baseline saves nothing (Zillions: 22,364 lines become 22,806), so it is not done.",
     "test": "GAP (a count, reported to the owner)"
+  },
+  {
+    "id": "REQ-129",
+    "title": "Real pictures from each business's own website on Ajar and Boook",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 25 2026 04:50 UTC (owner)",
+    "owner_quote": "\"So what's the real pictures whenever they're available on that respective website and do that for a jar and for book, and make sure that the sorting of the feed and the sample photos is applicable to both as well.\"",
+    "rule": "read as \"show the real pictures\". An item shows, in this order, the business's own upload, one picture from its own website with a credit and a link, a labelled example photo, a drawing. No picture comes from a marketplace or from a site that forbids it, and a business can have its picture removed with one click. Feed sorting and example photos are one kit module used by both sites. Replaces the earlier rule that photos are not copied (REQ-119).",
+    "done_when": "both live sites show website pictures where a business has them, with credit, link and removal, the same feed sorting, and labelled example photos elsewhere.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
