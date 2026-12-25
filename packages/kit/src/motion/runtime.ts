@@ -5,6 +5,8 @@
 //   - success ticks: a status that says "Saved" gets a tick (role=status, aria-live, the build's list);
 //   - count-up: dashboard figures count up once when they come into view;
 //   - stagger: list items added after the first paint rise in, one after another;
+//   - a phone number left in a tel field is set out as (416) 555-0100 (data-mo-noformat opts a field out);
+//   - a mistyped email says what is wrong under the field;
 //   - press highlight: a soft flash from the pointer on buttons marked mo-ripple;
 // Nothing on screen at first paint is hidden or moved (no layout shift); everything stops under reduced motion.
 
@@ -18,6 +20,8 @@ export interface MotionHooks {
   /** extra save statuses */
   statuses?: string;
 }
+
+import { emailHint } from '../forms/email-hint.ts';
 
 const PAUSE_KEY = 'mo-motion';
 export const motionAllowed = () => typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -138,6 +142,43 @@ export function startMotion(hooks: MotionHooks = {}): () => void {
     b.classList.remove('is-mo-pressed'); void b.offsetWidth; b.classList.add('is-mo-pressed');
   };
   document.addEventListener('pointerdown', onDown, { passive: true }); off.push(() => document.removeEventListener('pointerdown', onDown));
+
+  // a phone number left in any shape is set out as (416) 555-0100; anything else stays as typed
+  const onPhone = (e: Event) => {
+    const f = e.target;
+    if (!(f instanceof HTMLInputElement) || f.type !== 'tel' || f.readOnly || f.disabled || f.hasAttribute('data-mo-noformat')) return;
+    const d = f.value.replace(/\D/g, '');
+    const n = d.length === 11 && d[0] === '1' ? d.slice(1) : d;
+    if (n.length !== 10 || /[^\d\s()+.-]/.test(f.value) || /^\s*\+(?!1)/.test(f.value)) return; // another country's number stays
+    const out = `(${n.slice(0, 3)}) ${n.slice(3, 6)}-${n.slice(6)}`;
+    if (out === f.value) return;
+    // the native setter plus an input event keeps a controlled field's state
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(f, out);
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  document.addEventListener('focusout', onPhone); off.push(() => document.removeEventListener('focusout', onPhone));
+
+  const listen = (t: Document, type: string, fn: (e: Event) => void) => { t.addEventListener(type, fn); off.push(() => t.removeEventListener(type, fn)); };
+  // ---------------------------------------------------------------- inline validation: a mistyped email says what is wrong
+  // Shown a moment after the field is left, so a press on the button below lands before anything moves.
+  const clearHint = (f: HTMLInputElement) => { f.removeAttribute('data-mo-invalid'); hints.get(f)?.remove(); hints.delete(f); };
+  const hints = new WeakMap<HTMLInputElement, HTMLElement>();
+  listen(document, 'focusout', (e: Event) => {
+    const f = e.target;
+    if (!(f instanceof HTMLInputElement) || f.type !== 'email' || f.multiple || f.readOnly || f.disabled) return;
+    window.setTimeout(() => {
+      clearHint(f);
+      const why = emailHint(f.value);
+      if (!why || !f.isConnected || document.activeElement === f || f.getAttribute('aria-invalid') === 'true') return;
+      const el = document.createElement('span');
+      el.className = 'mo-hint'; el.setAttribute('role', 'status'); el.textContent = why;
+      const box = f.closest('.field');
+      const row = f.parentElement && getComputedStyle(f.parentElement).display.includes('flex') && getComputedStyle(f.parentElement).flexDirection === 'row';
+      if (box) box.appendChild(el); else (row ? f.parentElement! : f).insertAdjacentElement('afterend', el);
+      hints.set(f, el); f.setAttribute('data-mo-invalid', ''); f.removeAttribute('data-mo-valid');
+    }, 250);
+  });
+  listen(document, 'input', (e: Event) => { const f = e.target; if (f instanceof HTMLInputElement && f.hasAttribute('data-mo-invalid')) clearHint(f); });
 
   // what the app adds later: statuses, list items, counters, tab bars
   let queued = false;

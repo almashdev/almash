@@ -21,6 +21,8 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
   const [text, setText] = useState('');
   const [note, setNote] = useState(false);
   const [error, setError] = useState('');
+  // the reply shows the moment Send is pressed, marked until the server has it
+  const [sending, setSending] = useState<{ id: string; body: string } | null>(null);
   const log = useRef<HTMLDivElement>(null);
   // an alert links to one chat: open that chat, not the list
   useEffect(() => { const c = chatInAddress(window.location.search); if (c) setSel(c); }, []);
@@ -47,8 +49,12 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
   };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    const b = text.trim(); if (!b) return;
-    if (await act(note ? 'note' : 'reply', { body: b })) setText('');
+    const b = text.trim(); if (!b || sending) return;
+    if (note || !sel) { if (await act('note', { body: b })) setText(''); return; }
+    setSending({ id: String(sel), body: b }); setText('');
+    const ok = await act('reply', { body: b }).catch(() => { setError('Not sent.'); return false; });
+    if (!ok) setText((typed) => (typed ? `${b}\n${typed}` : b)); // the words come back, ahead of anything typed since
+    setSending(null);
   };
 
   return (
@@ -89,6 +95,7 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
                   {m.staff_only && <em>Staff only: </em>}{m.sender === 'staff' && m.staff ? <strong>{m.staff}: </strong> : null}{m.body}
                 </p>
               ))}
+              {sending && sending.id === String(sel) && <p className="akch-msg akch-msg--me akch-msg--sending" data-testid="chat-sending">{sending.body}<small> Sending</small></p>}
               {thread.visitor_typing && <p className="akch-msg akch-msg--them akch-typing">…</p>}
             </div>
             {error && <p className="akch-error" role="alert">{error}</p>}
@@ -97,7 +104,7 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
                 <textarea rows={2} value={text} aria-label={note ? 'Staff-only note' : 'Reply'} placeholder={note ? 'A note only staff see' : 'Reply to the visitor'}
                   onChange={(e) => { setText(e.target.value); if (!note) void act('typing'); }} />
                 <label><input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} /> Staff-only note</label>
-                <button type="submit" disabled={!text.trim()}>{note ? 'Add note' : 'Send'}</button>
+                <button type="submit" disabled={!text.trim() || !!sending}>{note ? 'Add note' : 'Send'}</button>
               </form>
             )}
           </>
