@@ -8,4 +8,4 @@ No migration.
 - Links open the business's own portal. A link to any other site is dropped.
 - The hub build copies the map's files to `public/live-map` (`packages/kit/bin/live-map-assets.mjs`). Street tiles come from the server; without them the bundled map is drawn.
 - The dot of the parent company is a lighter grey, so it shows on the dark theme.
-- Kit (needs the next tag to reach the brands): a beat carries the place, source and device, so a visit that starts with a beat is on the map; list rows start with the brand's name when there is one; map buttons are 44 px on a phone; the contract test checks `GET /live-map` when it is there.
+- Kit 0.56.0: a person with several leads counts once as being on the site; a beat carries the place, source and device, so a visit that starts with a beat is on the map; list rows start with the brand's name when there is one; map buttons are 44 px on a phone; the contract test checks `GET /live-map` when it is there.
