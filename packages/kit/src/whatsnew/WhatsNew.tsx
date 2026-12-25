@@ -46,7 +46,7 @@ export function WhatsNew({ release, date, summary, items, older = [], autoOpen, 
         onKeyDown={(e) => { if (e.key === 'Escape' && locked) e.preventDefault(); }} onCancel={(e) => { if (locked) e.preventDefault(); }}
         onClose={closed} onClick={(e) => { if (e.target === ref.current) close(); }}>
         <div className="aknew__card">
-          <div ref={body} className="aknew__body" onScroll={measure} data-testid="whats-new-body">
+          <div ref={body} className="aknew__body" onScroll={measure} tabIndex={0} role="region" aria-labelledby={title} data-testid="whats-new-body">
             <h2 ref={heading} id={title} className="aknew__title" tabIndex={-1}>What&apos;s new</h2>
             {notes.map((n) => (
               <Fragment key={n.release}>
