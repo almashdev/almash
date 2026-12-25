@@ -1,5 +1,5 @@
-// REQ-119: local businesses of Boook (small stays, boats, jet skis, chauffeurs), from the newest Overture Maps release and from
-// each business's own website. Runs in its own container on the server, never in the web process (reading the map files takes
+// REQ-119, REQ-124: local businesses of Boook (small stays, boats, jet skis, chauffeurs), from the newest Overture Maps release,
+// from Quebec's public tourism registry (ca and refresh) and from each business's own website. Runs in its own container on the server, never in the web process (reading the map files takes
 // about 700 MB). Prints counts only: no business name, address, phone or email (the log is public).
 //   DATABASE_URL=... node --experimental-strip-types --no-warnings scripts/supply/run.mjs <step>
 //   LAST_RELEASE (refresh): the release imported last
@@ -9,6 +9,7 @@
 import postgres from 'postgres';
 import { CANADA_BOX, latestRelease, looksWhole, ONTARIO_BOX, readPlaces } from '../../packages/kit/src/supply/overture.ts';
 import { dedupe, pickLocal } from '../../packages/kit/src/supply/kinds.ts';
+import { QC_FILES, registryRows } from '../../packages/kit/src/supply/registry-qc.ts';
 import { READER, readSite } from '../../packages/kit/src/supply/site-read.ts';
 
 const step = process.argv[2], last = process.env.LAST_RELEASE;
@@ -38,9 +39,24 @@ async function importArea({ box, regions, whole }, release) {
   const gone = full.length ? (await call(sql`select app.supply_import_done(${mark}, ${full}) as v`)).hidden_now : 0;
   return { release, places, found: rows.length, ...sum, gone, short: whole ? now.length - full.length : 0, live_now: (await counts()).listed };
 }
+/** Quebec's public tourism registry: new every week, only establishments with a valid registration. A failed read changes nothing and does not stop the rest. */
+async function registry() {
+  try {
+    const files = Object.fromEntries(await Promise.all(Object.entries(QC_FILES).map(async ([k, url]) => {
+      const res = await fetch(url, { signal: AbortSignal.timeout(180_000) });
+      if (!res.ok) throw new Error(`the registry file ${k} answered ${res.status}`);
+      return [k, await res.text()];
+    })));
+    const rows = registryRows(files), live = await call(sql`select count(*)::int as v from app.supply_business where registry_id is not null`);
+    if (!looksWhole(rows.length, live)) throw new Error(`the registry has only ${rows.length} businesses (${live} are known), nothing imported`);
+    const mark = `qc ${new Date().toISOString().slice(0, 16)}`, sum = { new: 0, joined: 0, same: 0, skipped: 0 };
+    for (let i = 0; i < rows.length; i += 500) { const r = await call(sql`select app.supply_registry_import(${sql.json({ release: mark, rows: rows.slice(i, i + 500) })}) as v`); for (const k of Object.keys(sum)) sum[k] += r[k]; }
+    return { found: rows.length, ...sum, gone: await call(sql`select app.supply_registry_done(${mark}) as v`) };
+  } catch (e) { return { failed: e instanceof Error ? e.message.slice(0, 200) : 'failed' }; }
+}
 /** Reads each business's own site, politely: robots.txt first, up to nine pages, one reader a site; then its photos, asked for as our page would (never of a business that said no to them). */
 async function sites() {
-  const regions = await call(sql`select coalesce(array_agg(distinct region), '{}') as v from app.supply_business where source = 'overture'`);
+  const regions = await call(sql`select coalesce(array_agg(distinct region), '{}') as v from app.supply_business where source in ('overture', 'registry')`);
   const until = Date.now() + MINUTES * 60_000, states = {}, why = {}, photosWhy = {}; let read = 0, emails = 0, prices = 0, proved = 0, facts = 0, withPhotos = 0, photos = 0;
   while (Date.now() < until) {
     const due = await call(sql`select app.supply_sites_due(${regions}, 240) as v`);
@@ -65,11 +81,11 @@ async function run() {
   if (step === 'counts') return counts();
   if (step === 'sites') return { ...(await sites()), now: await counts() };
   const release = await latestRelease();
-  if (AREAS[step]) return { ...(await importArea(AREAS[step], release)), now: await counts() };
+  if (AREAS[step]) return { ...(await importArea(AREAS[step], release)), ...(step === 'ca' ? { registry: await registry() } : {}), now: await counts() };
   if (step !== 'refresh') throw new Error('step: gta, on, ca, sites, counts or refresh');
-  const regions = await call(sql`select coalesce(array_agg(distinct region), '{}') as v from app.supply_business where source = 'overture'`);
+  const regions = await call(sql`select coalesce(array_agg(distinct region), '{}') as v from app.supply_business where source in ('overture', 'registry')`);
   const done = regions.length && release !== last ? await importArea({ box: CANADA_BOX, regions, whole: true }, release) : { release, unchanged: true };
-  return { ...done, ...(await sites()), now: await counts() };
+  return { ...done, registry: await registry(), ...(await sites()), now: await counts() };
 }
 // a reader that is still waiting on a dead site must not hold the job open
 try { console.log(JSON.stringify(await run())); } catch (e) { console.error(e instanceof Error ? e.message : 'failed'); process.exitCode = 1; } finally { await sql.end({ timeout: 5 }); process.exit(); }

@@ -128,6 +128,9 @@ export function pickLocal(p: OverturePlace, opts: { minConfidence?: number } = {
   return { id: p.id, name, kinds, style, listed, ask, confidence: Math.round(confidence * 100) / 100, street: clean(a?.freeform).slice(0, 160) || null, town, region, country: 'CA', postcode: a?.postcode?.trim() || null, lat: p.lat, lng: p.lng, website, phone, email };
 }
 
+/** No hotel chain and no big resort, by its name (for a register that gives the number of rooms itself). */
+export const smallStayName = (name: string): boolean => !CHAIN.test(name.replace(PLACE_NAME, ' ')) && !LARGE.test(name);
+
 /** One row a business: the same phone, or the same website in the same town, is the same business. The surer row stays. */
 export function dedupe(rows: readonly LocalBusiness[]): LocalBusiness[] {
   const seen = new Set<string>(), out: LocalBusiness[] = [];
