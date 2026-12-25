@@ -1,4 +1,4 @@
-# Kit 0.74.2: the upload line and the cookie button, refused bug reports (REQ-112)
+# Kit 0.76.1: the upload line and the cookie button, refused bug reports (REQ-112)
 
 No database change.
 
