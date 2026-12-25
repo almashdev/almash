@@ -50,7 +50,10 @@ type BlockShape =
   /** A QR code drawn from its rows of modules ('1' dark), made on the server (the pay page's wallet address). */
   | { t: 'qr'; rows: string[]; alt: string }
   /** A world map of visitors (rn/VisitorMap.tsx): one dot a country on a w by h latitude and longitude grid. Tap a dot for its numbers. */
-  | { t: 'map'; w: number; h: number; alt: string; dots: MapDot[]; caption?: string }
+  | { t: 'map'; w: number; h: number; alt: string; dots: MapDot[]; caption?: string;
+      /** the real Live map (rn/LiveMap.tsx) for staff, where the app has MapLibre: the site's address, the area framed first and
+       *  the answer of live-map/server.ts. An app without it draws the dots. */
+      live?: { site: string; home?: [number, number, number, number]; area?: string; data: unknown } }
   /** Marketing blocks (first built in the AdRunners app): the page opener, a feature strip, a scrolling ticker, a map of
    *  places, a dated timeline and the site footer. `to` follows the same rules as Item.to. */
   | { t: 'hero'; eyebrow?: string; title: string; lead?: string; image?: string; alt?: string; ctas?: { label: string; to: To; kind?: 'primary' | 'quiet' }[] }

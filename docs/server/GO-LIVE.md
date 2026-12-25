@@ -15,7 +15,7 @@ Owner clicks are marked **(the owner)**. Everything else runs from GitHub Action
 | 2 | **the owner** | GitHub, `almashdev/almash`, Settings, Actions, General, **Access**: choose "Accessible from repositories in the almashdev organization". This lets the brands call `deploy-brand.yml` |
 | 3 | **the owner** | GitHub, your settings, Developer settings, Fine-grained tokens, **Generate**. Resource owner `almashdev`; repositories: almash, zillions, cleanguys, adrunners, ajar, boook.ca, buybackprogram.ca, tokenrocket.ca. Permissions: Environments, Secrets and Variables, each **Read and write**. Expiry 30 days. Paste it as the secret `ALMASH_ADMIN_TOKEN` of `almashdev/almash` |
 | 4 | **the owner** | Actions, **server-key**, Run workflow. Copy the `ssh-ed25519 ...` line from the run summary. In the OVH Control Panel, Bare Metal Cloud, SSH keys: add it as `almash-install` |
-| 5 | Claude, then **the owner** | Cloudflare: one API token for the 8 zones with Zone DNS Edit, Zone Settings Edit and SSL and Certificates Edit. Create the R2 bucket and an R2 token limited to it. Claude generates the wal-g key and the age key pair on request; the owner saves both in the password manager and pastes the secrets below |
+| 5 | Claude, then **the owner** | Cloudflare: one API token for the 8 zones with Zone DNS Edit, Zone Settings Edit, Transform Rules Edit and SSL and Certificates Edit. Create the R2 bucket and an R2 token limited to it. Claude generates the wal-g key and the age key pair on request; the owner saves both in the password manager and pastes the secrets below |
 
 ### Secrets and variables by repository
 
@@ -26,7 +26,7 @@ Owner clicks are marked **(the owner)**. Everything else runs from GitHub Action
 |---|---|---|
 | `ALMASH_ADMIN_TOKEN` | the token of step 3 | the owner |
 | `ALMASH_SSH_KEY` | private half of the install key (environment `production`) | made by `server-key` |
-| `CLOUDFLARE_API_TOKEN` | DNS Edit, Zone Settings Edit, SSL and Certificates Edit on the 8 zones. Used only on the runner | step 5 |
+| `CLOUDFLARE_API_TOKEN` | DNS Edit, Zone Settings Edit, Transform Rules Edit, SSL and Certificates Edit on the 8 zones. Used only on the runner | step 5 |
 | `CLOUDFLARE_API_TOKEN_2` | Optional. Same permissions, for zones that live in a second Cloudflare account (adrunners.ca, boook.ca, buybackprogram.ca, tokenrocket.ca). Each zone uses whichever token can see it | step 5 |
 | `BACKUP_S3_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` | step 5 |
 | `BACKUP_S3_BUCKET` | the R2 bucket. Everything goes under `almash/<slug>/` | step 5 |
@@ -42,8 +42,8 @@ Optional variables: `ALERT_TO` (default `info@almash.ca`), `ALERT_FROM` (default
 
 | Repository | Environment `production` | Set by provision |
 |---|---|---|
-| almashdev/almash | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` (secrets, or variables until the secrets exist); `DEPLOY_INFRA_SSH_KEY`, `DEPLOY_SSH_KEY_HUB`, `DEPLOY_SSH_KEY_ALMASH` (secrets); repository variable `SERVER_HEALTH=on` | yes |
-| zillions, cleanguys, adrunners, tokenrocket.ca, ajar, boook.ca, buybackprogram.ca | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS`, `PUBLIC_HOST` (secrets, or variables until the secrets exist); `DEPLOY_SSH_KEY` (secret) | yes |
+| almashdev/almash | `SERVER_HOST`, `SERVER_KNOWN_HOSTS` (repository secrets, never variables: the logs are public); `DEPLOY_INFRA_SSH_KEY`, `DEPLOY_SSH_KEY_HUB`, `DEPLOY_SSH_KEY_ALMASH` (secrets); repository variable `SERVER_HEALTH=on` | yes |
+| zillions, cleanguys, adrunners, tokenrocket.ca, ajar, boook.ca, buybackprogram.ca | `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` (secrets, never variables: the logs are public), `PUBLIC_HOST`; `DEPLOY_SSH_KEY` (secret) | yes |
 | each brand | `APP_SECRETS`: one `KEY='value'` line per third-party setting in that repository's `docs/almash-port/GO_LIVE.example.md`, such as Stripe, SES, Resend, Turnstile and the hub keys. The deploy merges them into the server's env file. Server-made keys are never replaced | no: per brand, as its accounts exist. A deploy works without it; those features stay on their fakes |
 
 Without `ALMASH_ADMIN_TOKEN`, the provision summary lists the variables to set by hand. The deploy keys then cannot be delivered.

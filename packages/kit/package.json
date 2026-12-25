@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.52.1",
+  "version": "0.54.1",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -9,6 +9,7 @@
     "src",
     "dist",
     "data",
+    "assets",
     "bin",
     "scripts",
     "tsconfig.json",
@@ -92,6 +93,31 @@
       "types": "./src/track/emit.ts",
       "default": "./dist/track/emit.js"
     },
+    "./live-map": {
+      "types": "./src/live-map/index.ts",
+      "default": "./dist/live-map/index.js"
+    },
+    "./live-map/LiveMap": {
+      "types": "./src/live-map/LiveMap.tsx",
+      "default": "./dist/live-map/LiveMap.js"
+    },
+    "./live-map/VisitorPulse": {
+      "types": "./src/live-map/VisitorPulse.tsx",
+      "default": "./dist/live-map/VisitorPulse.js"
+    },
+    "./live-map/server": {
+      "types": "./src/live-map/server.ts",
+      "default": "./dist/live-map/server.js"
+    },
+    "./live-map/beacon": {
+      "types": "./src/live-map/beacon.ts",
+      "default": "./dist/live-map/beacon.js"
+    },
+    "./live-map/visits": {
+      "types": "./src/live-map/visits.ts",
+      "default": "./dist/live-map/visits.js"
+    },
+    "./live-map/live-map.css": "./src/live-map/live-map.css",
     "./places": {
       "types": "./src/places/index.ts",
       "default": "./dist/places/index.js"
@@ -579,6 +605,10 @@
       "types": "./src/native-app/rn/handoff.ts",
       "default": "./dist/native-app/rn/handoff.js"
     },
+    "./native-app/LiveMap": {
+      "types": "./src/native-app/rn/LiveMap.tsx",
+      "default": "./dist/native-app/rn/LiveMap.js"
+    },
     "./native-app/VisitorMap": {
       "types": "./src/native-app/rn/VisitorMap.tsx",
       "default": "./dist/native-app/rn/VisitorMap.js"
@@ -752,7 +782,8 @@
     "almash-native-app-scaffold": "./bin/native-app-scaffold.mjs",
     "almash-ledger-render": "./bin/ledger-render.mjs",
     "almash-native-parity": "bin/native-parity-check.mjs",
-    "almash-native-words": "./bin/native-words-check.mjs"
+    "almash-native-words": "./bin/native-words-check.mjs",
+    "almash-live-map-assets": "./bin/live-map-assets.mjs"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -774,7 +805,8 @@
     "react-native-svg": ">=15",
     "@expo/app-integrity": ">=0.1.0",
     "expo-crypto": ">=15",
-    "hyparquet": ">=1.35"
+    "hyparquet": ">=1.35",
+    "@maplibre/maplibre-react-native": ">=11"
   },
   "peerDependenciesMeta": {
     "postgres": {
@@ -814,6 +846,9 @@
       "optional": true
     },
     "hyparquet": {
+      "optional": true
+    },
+    "@maplibre/maplibre-react-native": {
       "optional": true
     }
   },

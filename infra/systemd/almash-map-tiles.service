@@ -1,0 +1,11 @@
+[Unit]
+Description=Almash: the live map's street files, refreshed when a month old (REQ-112)
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=5h
+ExecStart=/opt/almash/bin/almash job hub live-map-refresh /opt/almash/share/jobs/hub
+Nice=19
+IOSchedulingClass=idle

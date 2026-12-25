@@ -5,6 +5,7 @@ import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row,
 import { radius, space, type, useTheme } from './theme';
 import { isPicked, sizeText } from '../files-logic';
 import { pickFile } from './files';
+import { LiveMap } from './LiveMap';
 import { VisitorMap } from './VisitorMap';
 import { drawMarketing } from './Marketing';
 
@@ -125,7 +126,7 @@ export function Blocks({ blocks, go, run, busy, custom }: { blocks: Block[]; go:
       case 'stats': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: x.tone ? c[x.tone === 'accent' ? 'ink' : x.tone] : c.text, fontSize: type.h2, fontWeight: '700' }}>{x.value}{x.unit ? <Text style={{ fontSize: type.small, fontWeight: '500', color: c.text2 }}> {x.unit}</Text> : null}</Text><Text style={{ color: c.text2, fontSize: type.small }}>{x.label}</Text></Card>)}</View>;
       case 'faq': return <View key={i} style={{ gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{x.q}</Text><P quiet>{x.a}</P></Card>)}</View>;
       case 'code': return <Card key={i}><Text selectable style={{ color: c.text, fontFamily: 'Courier', fontSize: type.small }}>{b.text}</Text>{b.copy ? <CopyButton value={b.text} /> : null}</Card>;
-      case 'map': return <VisitorMap key={i} b={b} />;
+      case 'map': return b.live ? <LiveMap key={i} {...b.live} b={b} onOpen={go} /> : <VisitorMap key={i} b={b} />;
       case 'hero': case 'showcase': case 'marquee': case 'places': case 'timeline': case 'footer': return drawMarketing(b, i, go);
       case 'table': return (
         <View key={i} accessibilityRole="summary" style={{ borderWidth: 1, borderColor: c.line, borderRadius: radius.inner, overflow: 'hidden' }}>

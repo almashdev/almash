@@ -1,0 +1,12 @@
+[Unit]
+Description=Almash: local businesses of Boook from each new Overture Maps release and their own websites (REQ-119)
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=5h
+ExecStart=/opt/almash/bin/almash job boook supply-refresh /opt/almash/share/jobs/boook
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

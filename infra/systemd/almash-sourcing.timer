@@ -1,5 +1,5 @@
 [Unit]
-Description=Almash: rental shops of the Toronto area from each new Overture Maps release (REQ-105) (timer)
+Description=Almash: rental shops of Canada and what they rent, for Ajar (REQ-105, REQ-031) (timer)
 
 [Timer]
 OnCalendar=Thu *-*-* 14:30:00 UTC
