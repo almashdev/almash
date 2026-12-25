@@ -12,7 +12,7 @@ The staff portal of almash.ca is where enquiries from the contact form land. You
 
 1. Open `almash.ca/staff`. The site sends you to the hub to sign in with your password and your authenticator code.
 2. After sign-in you land on **Today**: new enquiries, enquiries in conversation, your open to-dos and open alerts.
-3. Use the menu at the top: **Enquiries**, **Visitors**, **Careers**, **Emails**, **Health**, **Guide** and **Academy**. Admins also see **Settings**, **Academy setup** and **Investor deck**.
+3. Use the menu at the top: **Enquiries**, **Visitors**, **Live chat**, **Careers**, **Emails**, **SEO**, **Health**, **Guide**, **Academy** and **Bug reports**. Admins also see **Settings**, **Academy setup** and **Investor deck**.
 4. Press **Sign out** when you finish on a shared computer.
 
 > Tip: The pages refresh by themselves. You do not need to reload to see a new enquiry.
@@ -22,8 +22,10 @@ The staff portal of almash.ca is where enquiries from the contact form land. You
 | Today | What needs you now, and the latest activity |
 | Enquiries | Every message from the contact form, newest first |
 | Visitors | Who is on the site now and recent visits, with no names |
+| Live chat | Visitors who write in the chat on almash.ca |
 | Careers | The careers pages the site shows, and whether each is in search |
 | Emails | Every email the site queued and whether it went |
+| SEO | How almash.ca does in Google search |
 | Health | Scheduled jobs, alerts and the schema this build was made for |
 
 ## Answer a new enquiry {#answer-enquiry}
@@ -68,7 +70,19 @@ A new enquiry makes a reply to-do on **Today**. Aim to reply within one business
 2. **Live now** lists each visit: the page they are on, where they landed, where they came from, the device and the country.
 3. **Top pages, last 7 days** shows which pages people read most.
 
+This page is for almash.ca only. To see every business at once on a live map, open Visitors in the hub.
+
 > Note: Visitors never shows a name, an email or an address. A visitor becomes a person only when they send the contact form.
+
+## Answer the live chat {#chat}
+> blurb: The assistant answers first. You take over when a person is needed.
+
+1. Open **Live chat**. Chats **Waiting for a person** come first.
+2. Open a chat and press **Take this chat**, so nobody else answers it.
+3. Write under **Reply to the visitor** and press **Send**. Use **A note only staff see** for your colleagues.
+4. Press **Hand back** to give the chat back to the assistant, or **Close** when it is finished.
+
+> Good to know: A chat that waits for a person also raises an urgent alert in the hub.
 
 ## Check the careers pages {#careers}
 > blurb: What the careers pages show and why a page is or is not in search.
@@ -88,6 +102,15 @@ Roles are added, paused and filled in the hub, not here. This page shows what th
 3. Open **Health** to see the scheduled jobs, the email queue, the careers feed from the hub and any alerts.
 4. **Failures in a row** above zero means a job keeps failing: tell an Admin with the job name and the last error.
 
+## See how the site does in search {#seo}
+> blurb: Clicks, searches and pages from Google, read once a day.
+
+1. Open **SEO**. The tiles show clicks, how often the site was shown, the click rate and the average position.
+2. **Index coverage** says which pages Google has and which it does not.
+3. **Top pages** and **Top searches** show what people find us for.
+
+> Note: The page says so when Google is not connected. An Admin connects it once with **Connect Google Search Console**.
+
 ## If something goes wrong {#trouble}
 > kind: reference
 > blurb: Quick answers to the usual problems.
@@ -101,4 +124,5 @@ Roles are added, paused and filled in the hub, not here. This page shows what th
 | The same person wrote twice | Answer once, note both enquiries, mark the copy **Contacted** |
 | A careers page is **For people only** | Read **Why not**; the role needs its own facts or words in the hub |
 | An email shows failed on **Emails** | Tell an Admin; do not resend by hand |
+| Something else looks broken | Press **Report a bug** in the header; follow it under **Bug reports** |
 | A page shows an error after an update | It reloads once by itself; if it stays, reload the page |

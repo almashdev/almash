@@ -15,6 +15,9 @@
         },
         {
           "caption": "On an enquiry, Almash news says whether they asked for it. \"Did not ask for it\" means no list, ever."
+        },
+        {
+          "caption": "A customer may use one Almash login on several of our websites. It proves their email address and nothing more. It is never consent to marketing."
         }
       ]
     },
@@ -22,7 +25,7 @@
       "title": "Personal details stay inside",
       "scenes": [
         {
-          "caption": "Visitors shows no names, emails or addresses. A visitor becomes a person only when they write to us."
+          "caption": "Visitors shows no names, emails or addresses, also on the hub's live map, where a place is rounded to about 1 km. A visitor becomes a person only when they write to us."
         },
         {
           "caption": "Never put a customer's email or phone in a chat, a screenshot or a file outside the portal.",

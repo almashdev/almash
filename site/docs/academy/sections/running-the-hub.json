@@ -1,0 +1,248 @@
+{
+  "slug": "running-the-hub",
+  "title": "Running the hub",
+  "blurb": "Referrals, the meeting slides, growth, agents, the customer login and plans.",
+  "lessons": [
+    {
+      "title": "People",
+      "scenes": [
+        {
+          "caption": "Refer an applicant who may suit Sales with one press in Hiring. They get one email, and their own press on its button puts them in.",
+          "points": [
+            "One referral email per person",
+            "The button works for 30 days",
+            "It is hidden while the Sales role is closed"
+          ]
+        },
+        {
+          "caption": "New staff get reminders on days 1, 2 and 4 by themselves: first for the agreement, then for the academy. You only watch People on the way on Welcome."
+        }
+      ]
+    },
+    {
+      "title": "The meeting and growth",
+      "scenes": [
+        {
+          "caption": "The staff meeting slides build themselves. Add a tech update during the week, choose the top incident, then rebuild the slides before the meeting.",
+          "points": [
+            "Invites go out by themselves",
+            "Skipping a week needs a reason everyone sees"
+          ]
+        },
+        {
+          "caption": "Growth holds each business's listings, links and promos. An operator sets an offer; an Admin approves it, also after every change.",
+          "points": [
+            "The hub posts nothing and makes no code",
+            "Switch the offer on in the business's own portal, then press It is on"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Switches with care",
+      "scenes": [
+        {
+          "caption": "An agent works only after it has passed every business's quizzes, has its own staff account and an Admin switches it on.",
+          "points": [
+            "A changed lesson means it must pass again",
+            "Set how many items it may take in an hour"
+          ]
+        },
+        {
+          "caption": "The customer login lets a customer use one sign-in on several of our websites. Every business starts with it off. The owner switches a business on under Businesses, after its website is ready."
+        },
+        {
+          "caption": "Free and paid plans are for partners who have their own site or page on one of our businesses. They are managed in that business's own Admin portal, with its own prices and limits.",
+          "points": [
+            "A business has plans only once its own release adds them",
+            "When a plan ends nothing is deleted"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "See it",
+      "scenes": [
+        {
+          "caption": "A referral to Sales.",
+          "visual": {
+            "kind": "flow",
+            "heading": "Refer to Sales",
+            "alt": "Four steps: press Refer to Sales, the applicant gets one email, they press yes, they are in the Sales pipeline",
+            "steps": [
+              {
+                "icon": "users",
+                "label": "Press Refer to Sales"
+              },
+              {
+                "icon": "mail",
+                "label": "They get one email"
+              },
+              {
+                "icon": "check",
+                "label": "They press yes"
+              },
+              {
+                "icon": "star",
+                "label": "In the Sales pipeline"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "The customer login, in the right order.",
+          "visual": {
+            "kind": "flow",
+            "heading": "Customer login",
+            "alt": "Three steps: the website is ready, the owner switches the business on, sign in once to test it",
+            "steps": [
+              {
+                "icon": "globe",
+                "label": "The website is ready"
+              },
+              {
+                "icon": "key",
+                "label": "The owner switches it on"
+              },
+              {
+                "icon": "check",
+                "label": "Sign in once to test it"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "Switches.",
+          "visual": {
+            "kind": "dodont",
+            "heading": "With care",
+            "alt": "Do approve a promo after reading the offer and wait for the website before the customer login; do not approve unread or switch the login on first",
+            "pairs": [
+              {
+                "do": "Read the offer, then approve the promo",
+                "dont": "Approve a promo unread"
+              },
+              {
+                "do": "Wait for the website, then switch the login on",
+                "dont": "Switch the login on first"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "Where things live.",
+          "visual": {
+            "kind": "icons",
+            "heading": "Where to look",
+            "alt": "Hiring for referrals, Staff meeting for slides, Growth for promos, Agents for training, Businesses for the customer login",
+            "items": [
+              {
+                "icon": "users",
+                "text": "Hiring: referrals"
+              },
+              {
+                "icon": "calendar",
+                "text": "Staff meeting: slides"
+              },
+              {
+                "icon": "tag",
+                "text": "Growth: promos"
+              },
+              {
+                "icon": "spark",
+                "text": "Agents: training"
+              },
+              {
+                "icon": "key",
+                "text": "Businesses: customer login"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "prompt": "An applicant for another role would do well in Sales. What do you do?",
+      "options": [
+        "Type their details in again",
+        "Press Refer to Sales in Hiring",
+        "Decline them and hope they apply again"
+      ],
+      "answer": 1,
+      "explain": "They get one email and join the Sales pipeline with one press."
+    },
+    {
+      "prompt": "When does a referred person join the Sales pipeline?",
+      "options": [
+        "As soon as you press the button",
+        "After 30 days",
+        "When they press the button in the email themselves"
+      ],
+      "answer": 2,
+      "explain": "The choice is theirs. Opening the email changes nothing."
+    },
+    {
+      "prompt": "Who reminds a new hire to sign the agreement?",
+      "options": [
+        "The hub, 1, 2 and 4 days after they join",
+        "You, every morning",
+        "A pigeon with a tiny clipboard"
+      ],
+      "answer": 0,
+      "explain": "The reminders stop once the step is done, then start for the academy.",
+      "joke": 2
+    },
+    {
+      "prompt": "An operator changed the offer on an approved promo. What now?",
+      "options": [
+        "Nothing, it stays approved",
+        "An Admin approves it again",
+        "The hub sends it to customers"
+      ],
+      "answer": 1,
+      "explain": "Every change to an offer goes back to an Admin."
+    },
+    {
+      "prompt": "When may an agent be switched on?",
+      "options": [
+        "After it has passed every business's quizzes",
+        "Whenever the team is busy",
+        "On its first day"
+      ],
+      "answer": 0,
+      "explain": "The hub refuses the switch while a quiz is still open."
+    },
+    {
+      "prompt": "What comes first for the customer login on a business?",
+      "options": [
+        "The switch in the hub",
+        "An email to every customer",
+        "The website with its button and return page"
+      ],
+      "answer": 2,
+      "explain": "In the other order customers reach a page that does not exist."
+    },
+    {
+      "prompt": "Where do you change the price of a partner's paid plan?",
+      "options": [
+        "In the hub, under Earnings",
+        "In that business's own Admin portal",
+        "In the academy"
+      ],
+      "answer": 1,
+      "explain": "Each business keeps its own plans, prices and limits."
+    },
+    {
+      "prompt": "Does one customer login mean one consent for marketing?",
+      "options": [
+        "No, consent stays with each business",
+        "Yes, for every business",
+        "Only on weekdays"
+      ],
+      "answer": 0,
+      "explain": "The login proves an email address. Consent is per business."
+    }
+  ]
+}

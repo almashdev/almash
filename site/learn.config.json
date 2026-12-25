@@ -15,7 +15,10 @@
   "deck": "src/content/deck.ts",
   "ui": [
     "src",
-    "../hub/src"
+    "../hub/src",
+    "../packages/kit/src/live-map",
+    "../packages/kit/src/chat",
+    "../packages/kit/src/bug-report"
   ],
   "ignoreLabels": [],
   "sql": {

@@ -7,7 +7,7 @@
       "title": "One number, rings everyone",
       "scenes": [
         {
-          "caption": "Every Almash business shares one phone number. A call rings everyone with a hub page open.",
+          "caption": "The Almash businesses share one phone number. A call rings everyone with a hub page open. TokenRocket is not on the line: its clients write by email.",
           "points": [
             "Greet with your own name only",
             "Never say a business name first"
@@ -17,7 +17,7 @@
           "caption": "The call box shows the businesses that know the caller and opens the scripts on that business.",
           "points": [
             "Press another business to switch",
-            "An unknown caller is untagged"
+            "A caller no business knows shows as Unassigned"
           ]
         }
       ]
@@ -30,6 +30,22 @@
         },
         {
           "caption": "STOP opts a number out of marketing texts from every business. Texts about an open order or booking still go."
+        }
+      ]
+    },
+    {
+      "title": "Texts and new callers",
+      "scenes": [
+        {
+          "caption": "Open the thread in Phone to read and answer texts. Choose which business the text is from; your first name signs it.",
+          "points": [
+            "Reply within 10 minutes",
+            "After 10 minutes the text becomes an urgent to-do",
+            "A reply or an answered call closes the to-do"
+          ]
+        },
+        {
+          "caption": "File an Unassigned caller under the right business with one press, and give the contact a name. The next person then sees who is calling."
         }
       ]
     },

@@ -23,7 +23,8 @@
           "caption": "Academy setup sets the pass mark (80% by default) and the gate. Admins are never gated.",
           "points": [
             "Progress shows each person",
-            "An edit made here is kept by later updates"
+            "An edit made here is kept by later updates",
+            "A new section never locks out someone who had finished"
           ]
         },
         {
