@@ -31,6 +31,9 @@ export function Browse({ path, filters, state, sorts, total, page, pages, noun, 
     body.overflow = 'hidden'; panel.current?.querySelector<HTMLElement>('button')?.focus();
     return () => { body.overflow = ''; back?.focus(); };
   }, [open]);
+  // on a narrow screen the chosen category may stand outside the row: bring it in, moving the row only
+  const row = useRef<HTMLElement>(null), kind = lead ? state[lead.key] ?? '' : '';
+  useEffect(() => { const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current]'); if (el && on) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2; }, [kind]);
   const keys = (e: KeyboardEvent) => {
     if (!open) return;
     if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); }
@@ -67,7 +70,7 @@ export function Browse({ path, filters, state, sorts, total, page, pages, noun, 
 
   return (
     <div className="bw" data-busy={busy || undefined} data-testid="browse">
-      {lead && <nav className="bw__lead" aria-label={lead.label}>{[{ value: '', label: lead.any } as Choice, ...leads].map((o) => <Link key={o.value} href={hrefOf(path, choose(lead, state, o.value))} scroll={false} prefetch={false} className="bw__chip" aria-current={(state[lead.key] ?? '') === o.value ? 'true' : undefined}>{named(o)}</Link>)}</nav>}
+      {lead && <nav ref={row} className="bw__lead" aria-label={lead.label}>{[{ value: '', label: lead.any } as Choice, ...leads].map((o) => <Link key={o.value} href={hrefOf(path, choose(lead, state, o.value))} scroll={false} prefetch={false} className="bw__chip" aria-current={(state[lead.key] ?? '') === o.value ? 'true' : undefined}>{named(o)}</Link>)}</nav>}
       <div className="bw__body">
         <div className="bw__panel" ref={panel} data-open={open || undefined} {...(open ? { role: 'dialog', 'aria-modal': true, 'aria-label': 'Filters' } : {})} onKeyDown={keys}>
           <form action={path} onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }} role="search" aria-label="Filters">

@@ -1,10 +1,10 @@
 /* REQ-125: one list with filters. Colours come from the brand's tokens; a brand may set --bw-accent and --bw-round. */
 .bw { --_a: var(--bw-accent, var(--accent)); --_r: var(--bw-round, 0px); color: var(--text); }
-:where(.bw a) { color: inherit; }
+.bw :is(.bw__chip, .bw__used a, .bw__clear, .bw__pages a) { color: inherit; }
 .bw__lead { display: flex; gap: var(--s-2); overflow-x: auto; padding-block: var(--s-3); scrollbar-width: thin; }
 .bw__chip { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding-inline: 1.125rem; border: 1px solid var(--line); border-radius: var(--_r); background: var(--bg); font-weight: 600; font-size: var(--fs-sm); text-decoration: none; white-space: nowrap; transition: border-color .15s, background-color .15s; }
 .bw__chip:hover { border-color: var(--text); }
-.bw__chip[aria-current] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.bw .bw__chip[aria-current] { background: var(--text); border-color: var(--text); color: var(--bg); }
 .bw__n { margin-left: .4em; color: var(--text-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .bw__chip[aria-current] .bw__n { color: inherit; opacity: .75; }
 .bw__list { min-width: 0; transition: opacity .15s; }
@@ -38,7 +38,7 @@ fieldset.bw__field > .bw__label + * { clear: both; }
 .bw__clear { min-height: 44px; display: inline-flex; align-items: center; font-size: var(--fs-sm); }
 .bw__pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s-2); margin-top: var(--s-6); }
 .bw__pages a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding-inline: .625rem; border: 1px solid var(--line); border-radius: var(--_r); text-decoration: none; }
-.bw__pages a[aria-current] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.bw .bw__pages a[aria-current] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .bw :is(a, button, select, input):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bw__top h2 { margin: 0; font-size: var(--fs-d4); font-weight: 700; }
 
