@@ -38,7 +38,7 @@ const DAY = 86_400_000, people = new Map<string, Asked>();
 
 /**
  * The reason to ask for another photo, or null. `who` is the account or the sale, `side` the part of the ID (front, back, selfie).
- * A side is asked for again once: after that it goes to a person. A PDF is not looked at.
+ * A side is asked for again once a day: after that it goes to a person. A PDF is not looked at.
  */
 export async function idPhotoProblem(sharp: SharpLike, bytes: Uint8Array, who: string, side: string, now = Date.now()): Promise<string | null> {
   if (bytes[0] === 0x25 && bytes[1] === 0x50) return null;
@@ -56,6 +56,6 @@ export async function idPhotoProblem(sharp: SharpLike, bytes: Uint8Array, who: s
     } catch { why = 'This photo could not be opened. Take a new one.'; }
   }
   if (why && !p.sides.has(side)) { p.sides.add(side); return why; }
-  p.sides.delete(side); p.seen.set(side, sum);
+  p.seen.set(side, sum);
   return null;
 }

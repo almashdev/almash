@@ -24,11 +24,12 @@ test('a photo nobody can read is asked for again with the reason', async () => {
   assert.match((await idPhotoProblem(S, await card({ width: 300 }), 'c', 'front'))!, /too small/);
   assert.match((await idPhotoProblem(S, new Uint8Array([0xff, 0xd8, 0xff, 1, 2]), 'd', 'front'))!, /could not be opened/);
 });
-test('the second photo of a side goes to a person, and the next ID is looked at again', async () => {
+test('the second photo of a side goes to a person, and a day later it is looked at again', async () => {
   const bad = await card({ blur: 14 });
   assert.match((await idPhotoProblem(S, bad, 'e', 'front'))!, /blurred/);
   assert.equal(await idPhotoProblem(S, bad, 'e', 'front'), null);
-  assert.match((await idPhotoProblem(S, bad, 'e', 'front'))!, /blurred/);
+  assert.equal(await idPhotoProblem(S, bad, 'e', 'front'), null);
+  assert.match((await idPhotoProblem(S, bad, 'e', 'front', Date.now() + 90_000_000))!, /blurred/);
 });
 test('one photo for two sides is asked for again, and a PDF is not looked at', async () => {
   const good = await card();
