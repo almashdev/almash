@@ -114,6 +114,11 @@ export function kindWords(p: Pick<LivePin, 'kind' | 'live' | 'level'>, words: { 
   if (p.kind === 'lead') return p.level ? `${p.level === 'hot' ? 'Hot' : p.level === 'warm' ? 'Warm' : 'Cool'} ${words.lead.toLowerCase()}` : words.lead;
   return p.live ? 'On the site now' : 'Earlier visit';
 }
+/** What a row says under its place: the kind, then the page or record. A record named after its kind ("Order 12") says it once. */
+export function rowWords(p: Pick<LivePin, 'kind' | 'live' | 'level' | 'title' | 'path'>, words: { lead: string; order: string }): string[] {
+  const kind = kindWords(p, words), page = pageOf(p);
+  return !page ? [kind] : page.toLowerCase().startsWith(`${kind.toLowerCase()} `) ? [page] : [kind, page];
+}
 /** Where a visit came from, in words: the beacon stores a channel's key (lens/model.ts), a brand may send its own words. */
 export const sourceWords = (s: string): string => CHANNEL_LABEL[s] ?? s.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase());
 /** "40 sec", "6 min", "2 h 5 min". */
