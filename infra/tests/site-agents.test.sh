@@ -33,4 +33,8 @@ if grep -E '^SITES=' infra/server/agents.sh | grep -qi piggy; then fail "PiggyBa
 grep -qE '^CREDIT=10 ' infra/server/agents.sh || fail "the month's limit is 10 dollars"
 rc=0; out="$(APP="$T" PSQL="$T/psql" SITES="broke=broke=broke.example.test shop=shop=shop.example.test" infra/agents/site-agents.sh off 2>&1)" || rc=$?
 [ "$rc" = 1 ] && grep -q 'FAILED for: broke' <<<"$out" && grep -q 'shop: all switched off' <<<"$out" && grep -q 'hub: all switched off' <<<"$out" || fail "off reaches every site and the hub when one fails"
+out="$(APP="$T" PSQL="$T/psql" HUB=0 SITES="shop=shop=shop.example.test" infra/agents/site-agents.sh off)"
+grep -q 'shop: all switched off' <<<"$out" && ! grep -q '^\[agents\] hub' <<<"$out" || fail "one site alone leaves the hub as it is"
+out="$(APP="$T" PSQL="$T/psql" HUB=1 SITES="" infra/agents/site-agents.sh off)"
+[ "$out" = "[agents] hub: all switched off" ] || fail "the hub alone"
 echo "site-agents: ok"

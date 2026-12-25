@@ -18,6 +18,12 @@ on:
         default: status
         type: choice
         options: [status, install, keys, academy, once, switch-on, switch-off, stop]
+      only:
+        description: 'switch-on and switch-off: one business (or hub) alone'
+        required: true
+        default: all
+        type: choice
+        options: [all, hub, ajar, boook, zillions, cleanguys]
 
 permissions:
   contents: read
@@ -39,6 +45,7 @@ jobs:
       ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
       ALMASH_ANTHROPIC_KEY: ${{ secrets.ALMASH_ANTHROPIC_KEY }}
       ACTION: ${{ inputs.action }}
+      ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v4
       - name: Run
