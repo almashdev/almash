@@ -10,6 +10,8 @@ import { atLeast, liveKey, LIVE_HOURS, liveProps, pickLive, staleTime, type Glan
 export const LIVE_NAME = 'Live';
 /** Apple refuses a larger one. */
 export const LIVE_BYTES = 4096;
+/** One tick starts no more sends after this long. */
+export const LIVE_BUDGET_MS = 20_000;
 
 /** A phone to look at (app.glance_due). */
 export interface LivePhone {
@@ -61,15 +63,18 @@ export async function runLive(deps: LiveDeps, cfg: LiveConfig, now: number = Dat
   const phones = await deps.due(limit);
   const views = new Map<string, Promise<GlanceView | null>>();
   const out: LiveResult[] = [];
-  for (const p of phones) {
-    if (!atLeast(p.app, cfg.minApp)) continue;
+  const one = async (p: LivePhone) => {
+    if (!atLeast(p.app, cfg.minApp)) return;
     if (!views.has(p.who)) views.set(p.who, deps.view(p.who).catch(() => null));
     const v = await views.get(p.who)!;
     const plan = v && planLive(p, v, now, cfg);
-    if (!plan) continue;
+    if (!plan) return;
     const r = await deps.send({ token: p.token, live: plan.live, payload: plan.payload });
     out.push({ token: p.token, event: plan.event, key: plan.key, hash: plan.hash, outcome: r.outcome, ...(r.error ? { error: r.error } : {}) });
-  }
+  };
+  // ten at a time, and no new ten after 20 seconds: a push service that does not answer must not hold the minute tick. The rest is looked at again in 5 minutes
+  const until = Date.now() + LIVE_BUDGET_MS;
+  for (let i = 0; i < phones.length && Date.now() < until; i += 10) await Promise.all(phones.slice(i, i + 10).map(one));
   if (out.length) await deps.done(out);
   const n = (e: LiveEvent) => out.filter((r) => r.event === e && r.outcome === 'sent').length;
   return { due: phones.length, started: n('start'), updated: n('update'), ended: n('end'), failed: out.filter((r) => r.outcome !== 'sent').length };
