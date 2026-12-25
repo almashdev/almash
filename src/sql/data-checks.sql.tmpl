@@ -1,0 +1,139 @@
+-- Data checks (kit data-checks; REQ-029, reference platform release 48, 3197): a registry of checks on a person's or a
+-- company's record (an address outside the region, a phone that is not valid, a name that does not match the payout
+-- account, a profile or agreement field missing). Each check is one row in app.data_check plus one function
+-- app.dc_<key>(uuid) the business writes: it returns null when the record is fine, or app.dc_issue(message, fix, value)
+-- naming what is wrong and how to fix it. app.data_issues_of(subject, id) runs every active check of one subject and
+-- returns the open issues, which the business shows in the kit pop-up (@almash/kit/data-checks/popup) on the record's page
+-- and in the person's own portal, and lists for Admin with a reminder button.
+-- A blocking issue cannot be put off. A warning takes "Remind me later" (p_later_hours) or "It is correct" with a reason;
+-- the answer holds until the value changes (the fingerprint) or its time runs out. app.data_check_reminder_ok keeps the
+-- reminder to the person to once in 20 hours. After platform.sql.tmpl.
+-- Placeholders (as learn.sql.tmpl):
+--   {{STAFF_TABLE}}   the staff table, with id uuid
+
+create table app.data_check (
+  key      text primary key check (key ~ '^[a-z][a-z0-9_]{2,40}$'),
+  subject  text not null check (subject ~ '^[a-z][a-z_]{1,30}$'),
+  severity text not null check (severity in ('blocking', 'warning')),
+  label    text not null check (char_length(label) between 3 and 120),
+  sort     integer not null default 0,
+  active   boolean not null default true
+);
+create table app.data_check_answer (
+  key         text not null references app.data_check (key) on delete cascade,
+  subject_id  uuid not null,
+  answer      text not null check (answer in ('later', 'correct')),
+  reason      text check (char_length(reason) <= 300),
+  fingerprint text not null,
+  until       timestamptz,
+  by_staff    uuid references {{STAFF_TABLE}} (id) on delete set null,
+  created_at  timestamptz not null default now(),
+  primary key (key, subject_id)
+);
+create index data_check_answer_by on app.data_check_answer (by_staff);
+create table app.data_check_reminder (
+  subject     text not null,
+  subject_id  uuid not null,
+  sent_at     timestamptz not null default now(),
+  by_staff    uuid references {{STAFF_TABLE}} (id) on delete set null,
+  primary key (subject, subject_id)
+);
+create index data_check_reminder_by on app.data_check_reminder (by_staff);
+alter table app.data_check enable row level security;
+alter table app.data_check_answer enable row level security;
+alter table app.data_check_reminder enable row level security;
+revoke all on app.data_check, app.data_check_answer, app.data_check_reminder from public, anon, authenticated;
+grant select on app.data_check, app.data_check_answer, app.data_check_reminder to service_role;
+
+-- Helpers for the business's checks.
+-- The issue a check returns: the message, the fix, and a fingerprint of the value (an answer holds until it changes).
+create function app.dc_issue(p_message text, p_fix text, p_value text) returns jsonb language sql immutable set search_path = app, pg_temp as $$
+  select jsonb_build_object('message', p_message, 'fix', p_fix, 'fingerprint', md5(coalesce(p_value, '')))
+$$;
+-- The province or territory of a Canadian postal code (its first letter), or null when it is not one.
+create function app.dc_postal_province(p_postal text) returns text language sql immutable set search_path = app, pg_temp as $$
+  select case when upper(regexp_replace(coalesce(p_postal, ''), '\s', '', 'g')) ~ '^[ABCEGHJ-NPRSTVXY][0-9][A-Z][0-9][A-Z][0-9]$' then
+    case left(upper(btrim(p_postal)), 1)
+      when 'A' then 'NL' when 'B' then 'NS' when 'C' then 'PE' when 'E' then 'NB' when 'G' then 'QC' when 'H' then 'QC' when 'J' then 'QC'
+      when 'K' then 'ON' when 'L' then 'ON' when 'M' then 'ON' when 'N' then 'ON' when 'P' then 'ON' when 'R' then 'MB' when 'S' then 'SK'
+      when 'T' then 'AB' when 'V' then 'BC' when 'X' then 'NT' when 'Y' then 'YT' end end
+$$;
+-- A North American phone number with its area code (10 digits, or 11 with the leading 1; E.164 +1 is fine).
+create function app.dc_phone_ok(p_phone text) returns boolean language sql immutable set search_path = app, pg_temp as $$
+  select coalesce(regexp_replace(regexp_replace(p_phone, '[^0-9]', '', 'g'), '^1(?=[0-9]{10}$)', '') ~ '^[2-9][0-9]{2}[2-9][0-9]{6}$', false)
+$$;
+-- Two names belong to the same person when they share a word of two letters or more (case, accents and marks ignored
+-- by keeping letters only). Lenient on purpose: "Sam K. Lee" and "LEE SAM" match; "Sam Lee" and "Ana Diaz" do not.
+create function app.dc_same_name(p_a text, p_b text) returns boolean language sql immutable set search_path = app, pg_temp as $$
+  select exists (
+    select 1 from regexp_split_to_table(lower(regexp_replace(coalesce(p_a, ''), '[^[:alpha:] ]', ' ', 'g')), '\s+') a
+     where char_length(a) >= 2
+       and a in (select b from regexp_split_to_table(lower(regexp_replace(coalesce(p_b, ''), '[^[:alpha:] ]', ' ', 'g')), '\s+') b))
+$$;
+
+-- Every open issue on one record. An answered warning stays closed until its time runs out or the value changes.
+create function app.data_issues_of(p_subject text, p_id uuid) returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare k app.data_check; v jsonb; out jsonb := '[]'::jsonb; a app.data_check_answer;
+begin
+  if p_id is null then return out; end if;
+  for k in select * from app.data_check where subject = p_subject and active order by sort, key loop
+    continue when to_regprocedure(format('app.%I(uuid)', 'dc_' || k.key)) is null;   -- a row with no function: app.data_check_unwired()
+    execute format('select app.%I($1)', 'dc_' || k.key) into v using p_id;
+    continue when v is null;
+    a := null;
+    select * into a from app.data_check_answer where key = k.key and subject_id = p_id;
+    continue when a.key is not null and k.severity = 'warning' and a.fingerprint = v ->> 'fingerprint' and (a.answer = 'correct' or a.until > now());
+    out := out || jsonb_build_object('key', k.key, 'severity', k.severity, 'label', k.label, 'message', v ->> 'message', 'fix', v ->> 'fix', 'fingerprint', v ->> 'fingerprint');
+  end loop;
+  return out;
+end $$;
+
+-- Registry rows with no app.dc_<key>(uuid) function: skipped by the pop-up, so a business's DB test asserts none.
+create function app.data_check_unwired() returns setof text language sql stable security definer set search_path = app, pg_temp as $$
+  select k.key from app.data_check k where to_regprocedure(format('app.%I(uuid)', 'dc_' || k.key)) is null order by k.key
+$$;
+
+-- Answer a warning: later (for p_later_hours) or correct (with the reason, until the value changes). p_staff is null when
+-- the person answers in their own portal (only "later" is theirs).
+create function app.data_check_answer_do(p_key text, p_subject uuid, p_answer text, p_reason text, p_staff uuid, p_later_hours integer default 24)
+returns void language plpgsql security definer set search_path = app, pg_temp as $$
+declare k app.data_check; v jsonb;
+begin
+  select * into k from app.data_check where key = p_key and active;
+  if k.key is null then raise exception 'That check was not found.' using errcode = 'P0001'; end if;
+  if k.severity = 'blocking' then raise exception 'This one cannot be put off: it has to be fixed.' using errcode = 'P0001'; end if;
+  if p_answer is null or p_answer not in ('later', 'correct') then raise exception 'Choose Remind me later or It is correct.' using errcode = 'P0001'; end if;
+  if p_answer = 'correct' and p_staff is null then raise exception 'Only staff can confirm a detail is correct.' using errcode = 'P0001'; end if;
+  if p_answer = 'correct' and char_length(btrim(coalesce(p_reason, ''))) < 5 then raise exception 'Say why it is correct, in a few words.' using errcode = 'P0001'; end if;
+  if to_regprocedure(format('app.%I(uuid)', 'dc_' || k.key)) is null then return; end if;
+  execute format('select app.%I($1)', 'dc_' || k.key) into v using p_subject;
+  if v is null then return; end if;
+  insert into app.data_check_answer (key, subject_id, answer, reason, fingerprint, until, by_staff)
+  values (k.key, p_subject, p_answer, nullif(left(btrim(coalesce(p_reason, '')), 300), ''), v ->> 'fingerprint',
+          case when p_answer = 'later' then now() + make_interval(hours => greatest(coalesce(p_later_hours, 24), 1)) end, p_staff)
+  on conflict (key, subject_id) do update set answer = excluded.answer, reason = excluded.reason, fingerprint = excluded.fingerprint,
+    until = excluded.until, by_staff = excluded.by_staff, created_at = now();
+end $$;
+
+-- Before staff email a person what to fix: refuses a second reminder inside 20 hours, reopens every "later" answer on
+-- the record (the reminder is the moment to look again) and returns the open issues (the business sends its email).
+create function app.data_check_reminder_ok(p_subject text, p_id uuid, p_staff uuid) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare v jsonb; last timestamptz;
+begin
+  select sent_at into last from app.data_check_reminder where subject = p_subject and subject_id = p_id;
+  if last > now() - interval '20 hours' then raise exception 'A reminder went out in the last day. Try again tomorrow.' using errcode = 'P0001'; end if;
+  delete from app.data_check_answer a using app.data_check k where a.key = k.key and k.subject = p_subject and a.subject_id = p_id and a.answer = 'later';
+  v := app.data_issues_of(p_subject, p_id);
+  if jsonb_array_length(v) = 0 then raise exception 'Nothing is open on this record.' using errcode = 'P0001'; end if;
+  insert into app.data_check_reminder (subject, subject_id, sent_at, by_staff) values (p_subject, p_id, now(), p_staff)
+  on conflict (subject, subject_id) do update set sent_at = excluded.sent_at, by_staff = excluded.by_staff;
+  return v;
+end $$;
+
+do $$ declare f text; begin
+  foreach f in array array['app.dc_issue(text, text, text)', 'app.dc_postal_province(text)', 'app.dc_phone_ok(text)', 'app.dc_same_name(text, text)',
+                           'app.data_issues_of(text, uuid)', 'app.data_check_unwired()', 'app.data_check_answer_do(text, uuid, text, text, uuid, integer)', 'app.data_check_reminder_ok(text, uuid, uuid)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
