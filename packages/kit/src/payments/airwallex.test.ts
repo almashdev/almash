@@ -10,7 +10,7 @@ function fakeApi() {
   const intents = new Map<string, AwxIntent>();
   const seen = new Map<string, AwxIntent>();
   const calls: string[] = [];
-  const refunded: number[] = [];
+  const refunded: { id: string; request_id: string; status: string; amount: number }[] = [];
   let n = 0;
   const api = {
     async createIntent(r: Record<string, unknown>) {
@@ -24,8 +24,8 @@ function fakeApi() {
     async capture(id: string, r: { amount?: number }) { calls.push('capture'); const i = intents.get(id)!; i.status = 'SUCCEEDED'; i.captured_amount = r.amount ?? i.amount; return i; },
     async cancel(id: string) { calls.push('cancel'); const i = intents.get(id)!; i.status = 'CANCELLED'; return i; },
     async confirm(id: string, r: Record<string, unknown>) { calls.push('confirm'); const i = intents.get(id)!; const o = (r.payment_method_options as { card: { auto_capture: boolean } }).card; i.status = o.auto_capture ? 'SUCCEEDED' : 'REQUIRES_CAPTURE'; i.captured_amount = o.auto_capture ? i.amount : 0; return i; },
-    async refund(r: { amount: number; payment_intent_id: string }) { calls.push('refund'); refunded.push(r.amount); return { id: 'rf_1', status: 'ACCEPTED', amount: r.amount }; },
-    async refunds() { return { items: refunded.map((amount, k) => ({ id: `rf_${k}`, status: 'ACCEPTED', amount })), has_more: false }; },
+    async refund(r: { amount: number; request_id: string }) { calls.push('refund'); const x = { id: `rf_${refunded.length + 1}`, request_id: r.request_id, status: 'ACCEPTED', amount: r.amount }; refunded.push(x); return x; },
+    async refunds() { return { items: refunded, has_more: false }; },
     async findCustomer() { return null; },
     async createCustomer() { return { id: 'cus_1' }; }
   } as unknown as AirwallexApi;
@@ -57,6 +57,18 @@ test('a hold is captured in part or released; a preauth hold lasts up to 30 days
   await assert.rejects(a.captureIntent(h2.id, 'y'), /could not be captured/);
   assert.equal(holdWindowDays('airwallex', true), 30);
   assert.equal(holdWindowDays('airwallex'), 7);
+});
+
+test('a refund asked for again returns the first one, also after a full refund', async () => {
+  const f = fakeApi(); const a = airwallexAdapter(f.api, opts);
+  const i = await a.createIntent({ ...base, amountCents: 1000, idempotencyKey: 'again' });
+  f.intents.get(i.id)!.status = 'SUCCEEDED'; f.intents.get(i.id)!.captured_amount = 10;
+  const ask = { paymentIntentId: i.id, chargeId: null, amountCents: 1000, idempotencyKey: 'refund:7', metadata: {} };
+  const first = await a.refund(ask);
+  assert.deepEqual(await a.refund(ask), first);
+  assert.equal(f.calls.filter((c) => c === 'refund').length, 1, 'the money goes back once');
+  await assert.rejects(a.refund({ ...ask, amountCents: 900 }), /another amount/);
+  await assert.rejects(a.refund({ ...ask, idempotencyKey: 'refund:8' }), /greater than the charge/, 'another refund still counts the first');
 });
 
 test('a refund is checked against what was taken; saved-card charge without a consent says send a pay link; Stripe and Helcim ids are refused', async () => {
