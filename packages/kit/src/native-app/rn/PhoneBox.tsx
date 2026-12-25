@@ -22,7 +22,7 @@ export function PhoneBox({ open, kind, words: w, onPhone, onSkip, onSignIn, onCl
       <Field label={w.label} value={phone} onChangeText={(x) => { setPhone(formatPhone(x)); setBad(undefined); }} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" error={bad} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
         <Text style={{ flex: 1, color: c.text, fontSize: type.small }}>{w.offers}</Text>
-        <Switch value={offers} onValueChange={setOffers} accessibilityLabel={w.offers} trackColor={{ true: c.ink, false: c.surface }} />
+        <Switch style={{ alignSelf: 'center' }} value={offers} onValueChange={setOffers} accessibilityLabel={w.offers} trackColor={{ true: c.ink, false: c.surface }} />
       </View>
       <Button title={w.send} onPress={send} busy={busy} />
       <Button title={w.signIn} kind="quiet" onPress={onSignIn} />

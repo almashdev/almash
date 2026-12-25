@@ -82,6 +82,8 @@ test('nothing on the small and medium widget is said twice or cut: what the Simu
   assert.ok(medium.includes('Thu, Dec 24 · Window Cleaning') && !medium.includes('Thu, Dec 24'), 'a day stands under the title');
   assert.ok(medium.includes('12'), 'a count stays at the right');
   assert.ok(at('systemLarge').includes('Thu, Dec 24'), 'the large size has the room');
+  // CleanGuys' pictures: "Mon, Dec 28 · Gutter Clea..."
+  assert.ok(at('systemMedium', { ...site, rows: [{ ...row(1, 'Mon, Dec 28'), note: 'Eavestrough and gutter cleaning' }] }).includes('Mon, Dec 28'), 'a line that would be cut keeps its time');
   // on the first pictures the large widget was the medium one's small words with the lower half empty
   const large = Home(boardProps(site, 'in', look, ''), { widgetFamily: 'systemLarge', colorScheme: 'light', date: new Date(T) });
   assert.ok((mods(large, 'frame') as Array<[{ width: number }]>).filter(([f]) => f.width === 32).length === 3, 'larger rows');
