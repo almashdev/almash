@@ -65,7 +65,7 @@ cmd_job() {
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | hub-link | owner-link | mail-address | ses-test | ai-test) ;;
+    app-stats | app-restart | *-check | hub-link | owner-link | mail-address | ses-test | ai-test | invites-*) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -222,6 +222,9 @@ cmd_job() {
       [ -s "$STATE/seal.key" ] || die "run seal-key first"
       (umask 077; base64 -d <<<"$areas" | openssl pkeyutl -decrypt -inkey "$STATE/seal.key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 > "$dir/value") || die "the sealed value does not open"
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node mail-address.mjs $([ "$s" = boook ] && echo supply_mail_address || echo invite_mail_address)" ;;
+    boook:invites-check|boook:invites-hold|boook:invites-go)
+      # REQ-119: the invitations to local businesses: counts, pause, or on again
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/invites.mjs ${name#invites-}" ;;
     zillions:ai-test)
       # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
       [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"
