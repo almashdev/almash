@@ -6,9 +6,9 @@
 .rw__row--not_connected { opacity: 0.75; }
 .rw__missing { font-size: 0.85em; }
 /* a phone: each channel is a card, its facts under each other */
-@media (max-width: 640px) {
+@media (max-width: 47.99rem) {
   .rw__table thead { display: none; }
-  .rw__table tr, .rw__table th, .rw__table td { display: block; }
+  .rw__table, .rw__table tbody, .rw__table tr, .rw__table th, .rw__table td { display: block; }
   .rw__table tr { border: 1px solid var(--line, #e5e7eb); border-radius: 0.75rem; margin-bottom: 0.75rem; overflow: hidden; }
   .rw__table th, .rw__table td { padding: 0.5rem 0.75rem; border-bottom: 0; }
   .rw__table td::before { content: attr(data-label); display: block; font-size: 0.8em; opacity: 0.75; }

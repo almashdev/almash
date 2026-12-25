@@ -20,3 +20,5 @@ body:has(dialog.aknew[open]){overflow:hidden}
 @media (min-width:40rem){.aknew{inset:0;margin:auto;width:min(36rem,calc(100% - 2rem))}.aknew__card{border-radius:16px;padding:1.5rem;max-height:80dvh}}
 @media (prefers-reduced-motion:no-preference){.aknew[open] .aknew__card{animation:aknew-in .18s ease-out}@keyframes aknew-in{from{opacity:0;transform:translateY(.75rem)}to{opacity:1;transform:none}}}
 @media print{.aknew{display:none!important}}
+/* on a phone the Report a bug tab at the left edge would cover the first letters of the notes: it is back once the sheet is closed */
+@media (max-width:48rem){.aknew .akbr-float{display:none}}
