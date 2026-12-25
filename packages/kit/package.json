@@ -237,6 +237,10 @@
       "default": "./dist/lead-dashboard/LeadDashboard.js"
     },
     "./lead-dashboard/lead-dashboard.css": "./src/lead-dashboard/lead-dashboard.css",
+    "./alerts/seen": {
+      "types": "./src/alerts/Seen.tsx",
+      "default": "./dist/alerts/Seen.js"
+    },
     "./alerts/list": {
       "types": "./src/alerts/AlertList.tsx",
       "default": "./dist/alerts/AlertList.js"

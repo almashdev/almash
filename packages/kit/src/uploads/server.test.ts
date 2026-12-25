@@ -13,7 +13,7 @@ function table(): Rpc {
     m.delete(k); return null;
   }) as Rpc;
 }
-const o = { owner: 'u-1', place: 'photo', key };
+const o = { owner: 'u-1', place: 'photo', key: fileId };
 
 test('a retry stores nothing twice and gets the first answer', async () => {
   const rpc = table(); let stored = 0;
@@ -39,12 +39,12 @@ test('a failed store lets the key go, with the error passed on', async () => {
 });
 
 test('the key is read strictly, and the same key always gives the same place, never the person', () => {
-  assert.equal(uploadKey(new Headers({ 'Idempotency-Key': key })), key);
+  assert.equal(uploadKey(new Headers({ 'Idempotency-Key': fileId })), fileId);
   for (const bad of ['', '../../etc', 'pat@example.test', null]) assert.equal(uploadKey(bad), null);
-  const at = uploadObjectKey('checkins/42', 'u-1', key, 'jpg');
-  assert.equal(at, uploadObjectKey('checkins/42/', 'u-1', key, 'jpg'));
-  assert.notEqual(at, uploadObjectKey('checkins/42', 'u-2', key, 'jpg'));
+  const at = uploadObjectKey('checkins/42', 'u-1', fileId, 'jpg');
+  assert.equal(at, uploadObjectKey('checkins/42/', 'u-1', fileId, 'jpg'));
+  assert.notEqual(at, uploadObjectKey('checkins/42', 'u-2', fileId, 'jpg'));
   assert.notEqual(uploadObjectKey('a', 'u-1', null, 'jpg'), uploadObjectKey('a', 'u-1', null, 'jpg'));
   assert.match(at, /^checkins\/42\/[0-9a-f]{40}\.jpg$/);
-  assert.throws(() => uploadObjectKey('../x', 'u-1', key, 'jpg')); assert.throws(() => uploadObjectKey('a', 'u-1', key, 'j/g'));
+  assert.throws(() => uploadObjectKey('../x', 'u-1', fileId, 'jpg')); assert.throws(() => uploadObjectKey('a', 'u-1', fileId, 'j/g'));
 });
