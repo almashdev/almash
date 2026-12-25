@@ -144,8 +144,8 @@ How to use this file:
 
 ### REQ-013 Hiring and onboarding in every brand
 - Status: in progress
-- Proof: branch/PR: port PRs (hub hiring items still left)
-- Test: to be added with the work
+- Proof: live on the hub Dec 25 2026: one-click referral to Sales and onboarding reminders on days 1, 2 and 4 (PR 353, hub migration 0036, docs/changes/hub-0036.md, deploy run 51692339140). Not yet checked against the rule: WhatsApp group links, suspension emails, agreement before academy, terms pop-up, the clauses
+- Test: hub/db/tests/36_hire_refer.sql, hub/db/tests/16_staff_onboarding.sql (the referral and the reminders); GAP for the parts not checked
 - Asked: Nov 20 10:32 to 12:47
 - Owner: "A referral becomes a one-click Yes, put me in Sales"
 - Rule: Pre-filled referral, academy nudges on days 1, 2 and 4, WhatsApp group links locked with member tag step, suspension emails, agreement before academy, terms pop-up with one click accept, NDA and non-solicit clauses (non-compete for contractors only).
@@ -203,8 +203,8 @@ How to use this file:
 
 ### REQ-019 One infrastructure for every business, same as CarmaCars
 - Status: in progress
-- Proof: Dec 24 2026: no vercel.json, wrangler file, @vercel package, Vercel variable or Supabase cloud address is left on main in any of the nine repos. Five sites answer from the server. Open, owner: the domains of AdRunners, TokenRocket and BuyBack, the PiggyBank server, and closing the old Vercel and Supabase cloud projects.
-- Test: GAP
+- Proof: Dec 24 2026: no vercel.json, wrangler file, @vercel package, Vercel variable or Supabase cloud address is left on main in any of the nine repos. Dec 25: the kit text check refuses Vercel, Workers, hosted Supabase and a server address in a public variable (PR 354, kit 0.55.0); a brand gets it when it takes that kit. Five sites answer from the server. Open, owner: the domains of AdRunners, TokenRocket and BuyBack, the PiggyBank server, and closing the old Vercel and Supabase cloud projects.
+- Test: packages/kit/src/lint/hosting-check.test.ts
 - Asked: Nov 28 19:33
 - Owner: "I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel"
 - Owner (Nov 28 19:39, chat turn 6858): "The ovh server for Almash exists and so does the ses account and Cloudflare accout. Get everything live and get me to the final clicks for everything"
@@ -787,8 +787,8 @@ How to use this file:
 
 ### REQ-077 No paid GitHub Actions minutes; every Almash repo safe to be public
 - Status: in progress
-- Proof: this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS secrets
-- Test: GAP (gitleaks and a name grep over every branch, run by hand Dec 6)
+- Proof: this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS secrets; the kit text check refuses a server address in a public variable (PR 354, kit 0.55.0)
+- Test: packages/kit/src/lint/hosting-check.test.ts (server address only); GAP for the history scan, run by hand Dec 6
 - Asked: Dec 6 03:20 to 03:28
 - Owner: the account had used 1,807 of 2,000 included Actions minutes ("This is a problem"); then "Let's make everything public for now, I might need to switch to blacksmith at some point though"; then "Do this for all builds obviously"
 - Rule: no Almash repo spends paid Actions minutes. Repos go public only after a full-history scan: no secrets, no owner name, no origin address, no account numbers. Waste is cut (superseded runs cancelled, no double CI on push and PR, no full CI per branch push). `runs-on` stays one value per workflow so a move to Blacksmith or a self-hosted runner is a one-line change.

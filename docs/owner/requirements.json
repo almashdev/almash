@@ -152,8 +152,8 @@
     "owner_quote": "\"A referral becomes a one-click Yes, put me in Sales\"",
     "rule": "Pre-filled referral, academy nudges on days 1, 2 and 4, WhatsApp group links locked with member tag step, suspension emails, agreement before academy, terms pop-up with one click accept, NDA and non-solicit clauses (non-compete for contractors only).",
     "done_when": "Each brand with staff has the hiring flow ported.",
-    "proof": "branch/PR: port PRs (hub hiring items still left)",
-    "test": "to be added with the work"
+    "proof": "live on the hub Dec 25 2026: one-click referral to Sales and onboarding reminders on days 1, 2 and 4 (PR 353, hub migration 0036, docs/changes/hub-0036.md, deploy run 51692339140). Not yet checked against the rule: WhatsApp group links, suspension emails, agreement before academy, terms pop-up, the clauses",
+    "test": "hub/db/tests/36_hire_refer.sql, hub/db/tests/16_staff_onboarding.sql (the referral and the reminders); GAP for the parts not checked"
   },
   {
     "id": "REQ-014",
@@ -224,8 +224,8 @@
     "owner_quote": "\"I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel\"",
     "rule": "every Almash business runs on this platform (the OVH server, Docker, Postgres, Caddy, Cloudflare DNS and proxy, Amazon SES, Quo for phone and texts), like CarmaCars. Email: every email, including server alerts, goes through Amazon SES; Resend is kept for marketing only (Nov 29 13:41, same structure as CarmaCars REQ-147). No Vercel project and no Supabase cloud project. Where an app needs sign-in, the REST layer or file storage, it uses the self-hosted pieces on the same server, as CarmaCars does.",
     "done_when": "each business site answers from the OVH server through Cloudflare; no vercel.json, Vercel env vars or Supabase cloud URL remain in any repo; email goes through SES; the Vercel and Supabase cloud projects are listed for the owner to delete.",
-    "proof": "Dec 24 2026: no vercel.json, wrangler file, @vercel package, Vercel variable or Supabase cloud address is left on main in any of the nine repos. Five sites answer from the server. Open, owner: the domains of AdRunners, TokenRocket and BuyBack, the PiggyBank server, and closing the old Vercel and Supabase cloud projects.",
-    "test": "GAP"
+    "proof": "Dec 24 2026: no vercel.json, wrangler file, @vercel package, Vercel variable or Supabase cloud address is left on main in any of the nine repos. Dec 25: the kit text check refuses Vercel, Workers, hosted Supabase and a server address in a public variable (PR 354, kit 0.55.0); a brand gets it when it takes that kit. Five sites answer from the server. Open, owner: the domains of AdRunners, TokenRocket and BuyBack, the PiggyBank server, and closing the old Vercel and Supabase cloud projects.",
+    "test": "packages/kit/src/lint/hosting-check.test.ts"
   },
   {
     "id": "REQ-020",
@@ -896,8 +896,8 @@
     "owner_quote": "the account had used 1,807 of 2,000 included Actions minutes (\"This is a problem\"); then \"Let's make everything public for now, I might need to switch to blacksmith at some point though\"; then \"Do this for all builds obviously\"",
     "rule": "no Almash repo spends paid Actions minutes. Repos go public only after a full-history scan: no secrets, no owner name, no origin address, no account numbers. Waste is cut (superseded runs cancelled, no double CI on push and PR, no full CI per branch push). `runs-on` stays one value per workflow so a move to Blacksmith or a self-hosted runner is a one-line change.",
     "done_when": "all 9 repos are public (owner clicks Change visibility), a month of runs stays under the free allowance, and `runs-on` is a single value in each workflow.",
-    "proof": "this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS secrets",
-    "test": "GAP (gitleaks and a name grep over every branch, run by hand Dec 6)"
+    "proof": "this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS secrets; the kit text check refuses a server address in a public variable (PR 354, kit 0.55.0)",
+    "test": "packages/kit/src/lint/hosting-check.test.ts (server address only); GAP for the history scan, run by hand Dec 6"
   },
   {
     "id": "REQ-078",
