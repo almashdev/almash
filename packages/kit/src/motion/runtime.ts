@@ -43,8 +43,9 @@ function placeTabs(bar: HTMLElement, target?: HTMLElement | null) {
   if (!cur) { ind?.remove(); return; }
   if (!ind) {
     ind = document.createElement('span'); ind.className = 'mo-tab-ind'; ind.setAttribute('aria-hidden', 'true');
-    // the current tab's own fill, handed to the pill
-    const fill = getComputedStyle(cur).backgroundColor;
+    // the current tab's own fill and corners, handed to the marker
+    const { backgroundColor: fill, borderRadius } = getComputedStyle(cur);
+    ind.style.borderRadius = borderRadius;
     bar.style.setProperty('--mo-tab-fill', fill && fill !== 'rgba(0, 0, 0, 0)' ? fill : 'currentColor');
     if (fill === 'rgba(0, 0, 0, 0)') { bar.dataset.moTabs = 'none'; return; } // no filled current tab: left as it is
     bar.prepend(ind); bar.dataset.moTabs = 'on';
