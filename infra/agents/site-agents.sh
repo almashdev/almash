@@ -38,21 +38,32 @@ SQL
   echo "[agents] $biz: $([ -n "$made" ] && echo "new keys for$made" || echo "keys unchanged")"
 }
 
-touch "$ENVF"
-for x in $SITES; do
-  IFS='=' read -r biz db domain <<<"$x"
-  [[ "$biz" =~ ^[a-z]+$ && "$db" =~ ^[a-z_]+$ && "$domain" =~ ^[a-z0-9.-]+$ ]] || { echo "[agents] bad site: $x" >&2; exit 1; }
-  if ! has "$db"; then echo "[agents] $biz: its database has no agents yet, skipped"; continue; fi
-  case "${1:-}" in
+one_site() { # action business=database=domain
+  local biz db domain
+  IFS='=' read -r biz db domain <<<"$2"
+  [[ "$biz" =~ ^[a-z]+$ && "$db" =~ ^[a-z_]+$ && "$domain" =~ ^[a-z0-9.-]+$ ]] || { echo "[agents] bad site: $2" >&2; exit 1; }
+  if ! has "$db"; then echo "[agents] $biz: its database has no agents yet, skipped"; return; fi
+  case "$1" in
     keys) keys_of "$biz" "$db" "$domain" ;;
     on) $PSQL -d "$db" > /dev/null <<<"select app._agent_switch(role, true) from app.agent_role where not enabled and key_hash is not null and app._agent_trained(role)"
         echo "[agents] $biz switched on: $($PSQL -d "$db" <<<"select count(*) filter (where enabled) || ' of ' || count(*) from app.agent_role")" ;;
     off) $PSQL -d "$db" > /dev/null <<<"select app._agent_switch(role, false) from app.agent_role where enabled"; echo "[agents] $biz: all switched off" ;;
     status) $PSQL -d "$db" <<<"select '$biz ' || r.role || ': ' || case when r.enabled then 'on' else 'off' end || ', ' || case when app._agent_trained(r.role) then 'trained' else 'not trained' end || ', last 7 days: ' || coalesce((select string_agg(q.status || ' ' || q.n, ', ') from (select status, count(*) as n from app.agent_item i where i.role = r.role and i.created_at > now() - interval '7 days' group by 1 order by 1) q), 'nothing') from app.agent_role r order by r.role" ;;
-    *) echo "usage: site-agents.sh keys | on | off | status" >&2; exit 1 ;;
   esac
-done
-case "${1:-}" in
+}
+hub_too() { case "$1" in
   on) $PSQL -d hub <<<"update hub.agent_role set enabled = true, updated_at = now() where not enabled and app._agent_trained(role)"; echo "[agents] hub switched on: $($PSQL -d hub <<<"select count(*) filter (where enabled) || ' of ' || count(*) from hub.agent_role")" ;;
   off) $PSQL -d hub <<<"update hub.agent_role set enabled = false, updated_at = now() where enabled"; echo "[agents] hub: all switched off" ;;
-esac
+esac; }
+
+case "${1:-}" in keys | on | off | status) ;; *) echo "usage: site-agents.sh keys | on | off | status" >&2; exit 1 ;; esac
+touch "$ENVF"
+# Each site by itself: one that fails is named, and the others and the hub still get their turn (off must reach every one).
+failed=""
+for x in $SITES; do
+  set +e; (set -e; one_site "$1" "$x"); rc=$?; set -e
+  [ "$rc" = 0 ] || failed="$failed ${x%%=*}"
+done
+set +e; (set -e; hub_too "$1"); rc=$?; set -e
+[ "$rc" = 0 ] || failed="$failed hub"
+[ -z "$failed" ] || { echo "[agents] FAILED for:$failed" >&2; exit 1; }

@@ -11,10 +11,11 @@
 // REQ-050: the agents of the businesses themselves (one for each staff role of each site) run in the same loop: sites.mjs.
 import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildKnowledge } from './knowledge.mjs';
-import { ask, Ledger, DEFAULT_MODEL, nextPeriodStart } from './sdk-runner.mjs';
+import { ask, DEFAULT_MODEL, nextPeriodStart } from './sdk-runner.mjs';
+import { SafeLedger } from './spend.mjs';
 import { siteAgents, siteWork, siteAcademy, op as siteOp } from './sites.mjs';
 import { post } from './relay.mjs';
 
@@ -24,7 +25,7 @@ const API_KEY = process.env.ALMASH_ANTHROPIC_KEY ?? '';
 const MODEL = process.env.ALMASH_AGENT_MODEL || DEFAULT_MODEL;
 const RUN_BUDGET = Number(process.env.ALMASH_RUN_BUDGET_USD ?? 0.15); // one run never spends more than this
 const MAX_TURNS = Number(process.env.ALMASH_MAX_TURNS ?? 20);
-const LEDGER = new Ledger(join(process.env.ALMASH_STATE_DIR || HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 10), minRunUsd: 0.03, pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
+const LEDGER = new SafeLedger(join(process.env.ALMASH_STATE_DIR || HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 10), minRunUsd: 0.03, pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
 const POLL_MS = Number(process.env.ALMASH_POLL_SECONDS ?? 60) * 1000;
 const RUN_LIMIT_MS = Number(process.env.ALMASH_RUN_MINUTES ?? 20) * 60_000;
 const BRANDS_ROOT = resolve(process.env.ALMASH_BRANDS_DIR ?? join(HERE, '..', '..'));
@@ -74,8 +75,10 @@ export const dayStep = (st) => (st.paused || st.dayOver ? null : st.dayNear ? { 
 /** One agent call on the API key, counted in the month's ledger. A run may not spend more than the credit that is left. */
 async function claude({ role = '', ...opts }) {
   const st = LEDGER.status();
-  const r = await ask({ apiKey: API_KEY, model: MODEL, budgetUsd: Math.min(RUN_BUDGET, Math.max(0, st.limit - st.spent)), maxTurns: MAX_TURNS, timeoutMs: RUN_LIMIT_MS, ...opts });
-  LEDGER.add(r.cost, new Date(), role);
+  const budgetUsd = Math.min(RUN_BUDGET, Math.max(0.01, st.limit - st.spent));
+  LEDGER.hold(budgetUsd, role); // a stop in the middle of the run counts all of it
+  const r = await ask({ apiKey: API_KEY, model: MODEL, budgetUsd, maxTurns: MAX_TURNS, timeoutMs: RUN_LIMIT_MS, ...opts });
+  LEDGER.settle(r.cost, new Date(), role);
   if (r.usage) log(role, `run cost $${r.cost.toFixed(4)}, ${r.usage.turns} turns, ${r.usage.input} tokens in, ${r.usage.output} out`);
   return r;
 }
@@ -98,6 +101,14 @@ async function pausedFor(role, why) {
     await hub(role, 'finish', { id: n.item.id, result: 'hand_back', summary: why });
     log(role, 'handed back', n.item.number, 'to a person');
   }
+}
+
+/** The hub's agents read their knowledge folder and nothing else on this machine: a path outside it is refused. */
+export function onlyIn(dir) {
+  const root = resolve(dir);
+  const inside = (p) => { const f = resolve(root, String(p)); return (f === root || f.startsWith(root + sep)) && !String(p).includes('..'); };
+  return (tool, input = {}) => [input.file_path, input.path, tool === 'Glob' ? input.pattern : input.glob].every((p) => p === undefined || p === null || inside(p))
+    ? null : 'Read only the files of your handbook, in your working folder.';
 }
 
 /** The last line: RESULT {...}. Anything else is a failure, never a silent success. */
@@ -155,7 +166,7 @@ async function work(role) {
   try {
     const thread = n.item.thread_id ? (await hub(role, 'thread', { id: n.item.id }).catch((e) => ({ thread: { error: e.message } }))).thread : null;
     // the agent's folder is a copy of its knowledge, so it can read the full spec and nothing else
-    const run = await claude({ role, system: system(role, n.label, n.note), prompt: prompt(n.item, thread), cwd: join(KNOWLEDGE, role), tools: ['Read', 'Grep', 'Glob'], allowedTools: ['Read', 'Grep', 'Glob'], addDirs: [join(KNOWLEDGE, role)] });
+    const run = await claude({ role, system: system(role, n.label, n.note), prompt: prompt(n.item, thread), cwd: join(KNOWLEDGE, role), tools: ['Read', 'Grep', 'Glob'], allowedTools: ['Read', 'Grep', 'Glob'], addDirs: [join(KNOWLEDGE, role)], guard: onlyIn(join(KNOWLEDGE, role)) });
     const res = run.code === 0 ? parseResult(run.out) : { result: 'failed', summary: `The agent stopped (code ${run.code}). ${String(run.err || run.out).slice(-500)}` };
     await hub(role, 'finish', { id: n.item.id, ...res });
     log(role, 'finished', n.item.number, res.result);
@@ -175,7 +186,7 @@ async function academy(role, k) {
       const dir = mkdtempSync(join(tmpdir(), `almash-academy-${role}-`));
       try {
         const text = `You are taking the ${brand?.name ?? s.business} academy quiz for the ${ROLES[role].title} role. Study the lessons, then answer every question from them. In every question one option is a joke: never choose it.\n\nSECTION: ${s.title}\n\n${lessons}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}`;
-        if (LEDGER.status().paused) { log(role, 'academy: paused, credit limit near'); return false; }
+        if (!dayStep(spend())) { log(role, 'academy: the limit of the day or the month is near, the rest waits'); return false; }
         const run = await claude({ role, prompt: text, cwd: dir, timeoutMs: 10 * 60_000, maxTurns: 3 });
         if (run.code !== 0) { log(role, 'academy: the agent stopped:', String(run.err || run.out).slice(-300)); return false; }
         const answers = parseAnswers(run.out);
@@ -219,7 +230,7 @@ async function trainAll(roles, sites) {
     try {
       const v = await siteOp(a, 'alive');
       log(who, v.enabled ? 'switched on' : 'switched off', `; ${v.tools} tools; academy ${v.academy.passed} of ${v.academy.sections}`);
-      if (!v.academy.trained) await siteAcademy(a, { run: (o) => claude({ cwd: tmpdir(), ...o }), answersOf: parseAnswers, log, paused: () => LEDGER.status().paused });
+      if (!v.academy.trained) await siteAcademy(a, { run: (o) => claude({ cwd: tmpdir(), ...o }), answersOf: parseAnswers, log, paused: () => !dayStep(spend()) });
     } catch (e) { log(who, 'academy error:', e.message); }
   }
 }
@@ -230,13 +241,17 @@ async function sweepSites(sites) {
   for (const a of sites) {
     if (done.has(a.biz)) continue;
     try { const s = await siteOp(a, 'sweep'); done.add(a.biz); if (s.queued) log(a.biz, `${s.queued} items queued`); }
-    catch (e) { if (!/switched off/.test(e.message)) { done.add(a.biz); log(a.biz, 'sweep failed:', e.message); } }
+    catch (e) { if (!/switched off/.test(e.message)) log(a.biz, 'sweep failed:', e.message); }
   }
 }
 
 async function main() {
   const roles = Object.keys(KEYS), sites = siteAgents();
   if (!API_KEY) { console.error('No API key: set ALMASH_ANTHROPIC_KEY (agents/agent.env.example).'); process.exit(2); }
+  // the model's process inherits what is left here: no key of any agent
+  for (const k of Object.keys(process.env)) if (/^ALMASH_/.test(k)) delete process.env[k];
+  const cut = LEDGER.recover(new Date(), RUN_BUDGET);
+  if (cut) log(`the last stop cut a run off: counted at its full budget, $${cut}`);
   if (!roles.length && !sites.length) { console.error('No agent key set (agents/agent.env.example).'); process.exit(2); }
   { const st = spend(); log(`model ${MODEL}; ${roles.length} hub agents, ${sites.length} site agents; used this month $${st.spent.toFixed(2)} of $${st.credit}, pause at $${st.limit.toFixed(2)}; today $${st.today.toFixed(2)} of $${st.dailyCap.toFixed(2)}`); }
   await trainAll(roles, sites);

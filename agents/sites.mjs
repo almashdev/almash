@@ -74,7 +74,7 @@ export async function siteAcademy(a, { run, answersOf, log, paused }) {
     const qs = s.questions.map((q, i) => `${i + 1}. ${q.prompt}\n${q.options.map((o, j) => `   ${j}: ${o}`).join('\n')}`).join('\n');
     let feedback = '', passed = false;
     for (let t = 1; t <= 3 && !passed; t++) {
-      if (paused()) { log(who, 'academy: paused, the monthly limit is near'); return false; }
+      if (paused()) { log(who, 'academy: the limit of the day or the month is near, the rest waits'); return false; }
       const r = await run({ role: `${a.biz}_${a.role}`, maxTurns: 3, prompt: `You are taking the staff academy quiz of the ${a.role.replace(/_/g, ' ')} role. Study the lessons, then answer every question from them.\n\nSECTION: ${s.title}\n\n${s.lessons.map(lessonText).join('\n\n')}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}` });
       if (r.code !== 0) { log(who, 'academy: the agent stopped:', String(r.err).slice(-200)); return false; }
       const got = answersOf(r.out);

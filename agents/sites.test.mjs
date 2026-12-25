@@ -2,7 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, mcpTools, post } from './relay.mjs';
 import { lessonText, siteAcademy, siteAgents, sitePrompt, siteSystem, siteWork } from './sites.mjs';
-import { dayCap, dayStep, parseAnswers, parseResult } from './agent.mjs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { dayCap, dayStep, onlyIn, parseAnswers, parseResult } from './agent.mjs';
+import { SafeLedger } from './spend.mjs';
 
 const TOOLS = [{ name: 'read_note', about: 'Read a note.', write: false, params: { number: { type: 'integer' } }, required: ['number'] }, { name: 'reply', about: 'Answer.', write: true, params: { body: { type: 'string' } }, required: ['body'] }];
 
@@ -121,4 +125,27 @@ test('what may be taken: nothing when the month or the day is over, only what is
   assert.equal(dayStep({ dayOver: true }), null);
   assert.deepEqual(dayStep({ dayNear: true }), { max_priority: 2 });
   assert.deepEqual(dayStep({}), {});
+});
+
+test('the ledger counts what is unsure: a cut run at its full budget, an unreadable file as the whole month', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'spend-')), 'spend.json'), now = new Date('2026-12-10T12:00:00Z');
+  const L = () => new SafeLedger(f, { creditUsd: 10 });
+  assert.equal(L().status(now).spent, 0);
+  L().hold(0.15, 'x'); L().settle(0.02, now, 'x');
+  assert.equal(L().recover(now, 0.15), 0);
+  L().hold(0.15, 'x');
+  assert.equal(L().recover(now, 0.15), 0.15);
+  assert.equal(L().status(now).spent, 0.17);
+  writeFileSync(f, '{"per');
+  assert.equal(L().status(now).spent, 0.17, 'the copy stands in');
+  for (const bad of ['', '{}', 'null', '{"period":"2026-12-01"}', '{"period":"2026-12-01","usd":"x"}']) {
+    writeFileSync(f, bad); writeFileSync(`${f}.bak`, bad);
+    assert.equal(L().status(now).paused, true, bad);
+  }
+});
+
+test('the hub\'s agents read their own folder only', () => {
+  const g = onlyIn('/state/knowledge/line');
+  for (const [tool, input] of [['Read', { file_path: '/state/knowledge/line/ajar/lessons.md' }], ['Grep', { pattern: 'refund' }], ['Glob', { pattern: '**/*.md' }], ['Grep', { pattern: '../x', path: 'ajar' }]]) assert.equal(g(tool, input), null, JSON.stringify(input));
+  for (const [tool, input] of [['Read', { file_path: '/proc/1/environ' }], ['Read', { file_path: '../admin/x' }], ['Grep', { pattern: 'KEY', path: '/' }], ['Glob', { pattern: '/state/**' }], ['Read', { file_path: '/state/knowledge/line2/x' }]]) assert.match(g(tool, input), /handbook/, JSON.stringify(input));
 });

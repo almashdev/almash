@@ -24,7 +24,7 @@ HIDE='s/agk_[0-9a-f]*/agk_(hidden)/g; s/hag_[0-9a-f]*/hag_(hidden)/g; s/sk-ant-[
 install_agents() {
   local t="/tmp/almash-agents-$$-$RANDOM" k="${ALMASH_ANTHROPIC_KEY:-}"; k="${k//[$'\r\n ']/}"
   tar -C "$REPO_ROOT" -czf - --transform 's,^infra/agents/,,;s,^agents/,,' \
-    agents/package.json agents/package-lock.json agents/agent.mjs agents/relay.mjs agents/sites.mjs agents/sdk-runner.mjs agents/knowledge.mjs agents/roles.json agents/brands.json agents/briefs \
+    agents/package.json agents/package-lock.json agents/agent.mjs agents/relay.mjs agents/sites.mjs agents/spend.mjs agents/sdk-runner.mjs agents/knowledge.mjs agents/roles.json agents/brands.json agents/briefs \
     infra/agents/Dockerfile infra/agents/docker-compose.yml infra/agents/run.sh infra/agents/make-keys.sh infra/agents/site-agents.sh infra/agents/.dockerignore \
     | srv "rm -rf $t && mkdir -p $t/src && tar -C $t/src -xzf -"
   [ -z "$k" ] || printf 'ALMASH_ANTHROPIC_KEY=%s\n' "$k" | srv "umask 077 && cat > $t/anthropic.env"
@@ -32,34 +32,31 @@ install_agents() {
 set -euo pipefail
 trap 'rm -rf $t' EXIT
 install -d -m 755 $APP; install -d -m 700 -o 1000 -g 1000 $ST
-changed=0
 for f in \$(cd $t/src && find . -type f | sed 's,^\./,,'); do
   install -d -m 755 "$APP/\$(dirname \$f)"
-  cmp -s "$t/src/\$f" "$APP/\$f" || { install -m 644 "$t/src/\$f" "$APP/\$f"; changed=1; }
+  cmp -s "$t/src/\$f" "$APP/\$f" || { install -m 644 "$t/src/\$f" "$APP/\$f"; }
 done
 chmod 755 $APP/make-keys.sh $APP/site-agents.sh
 touch $APP/agents.env; chmod 600 $APP/agents.env
 if [ -f $t/anthropic.env ] && grep -q '^ALMASH_ANTHROPIC_KEY=.' $t/anthropic.env \
    && ! grep -qxF "\$(grep '^ALMASH_ANTHROPIC_KEY=' $t/anthropic.env)" $APP/agents.env; then
   { grep -v '^ALMASH_ANTHROPIC_KEY=' $APP/agents.env || true; cat $t/anthropic.env; } > $APP/agents.env.new
-  install -m 600 $APP/agents.env.new $APP/agents.env; rm -f $APP/agents.env.new; changed=1
+  install -m 600 $APP/agents.env.new $APP/agents.env; rm -f $APP/agents.env.new
   echo "[agents] Anthropic key updated on the server"
 fi
-grep -q '^ALMASH_HUB=' $APP/agents.env || { echo ALMASH_HUB=https://hub.almash.ca >> $APP/agents.env; changed=1; }
+grep -q '^ALMASH_HUB=' $APP/agents.env || { echo ALMASH_HUB=https://hub.almash.ca >> $APP/agents.env; }
 # the month's limit is this file's, never an older value left on the server
-grep -qxF 'ALMASH_CREDIT_USD=$CREDIT' $APP/agents.env || { sed -i '/^ALMASH_CREDIT_USD=/d' $APP/agents.env; echo 'ALMASH_CREDIT_USD=$CREDIT' >> $APP/agents.env; changed=1; }
-grep -q '^ALMASH_KEY_' $APP/agents.env || { APP=$APP ROLES="\$ROLES" $APP/make-keys.sh; changed=1; }
-before="\$(sha256sum < $APP/agents.env)"
-APP=$APP SITES='$SITES' $APP/site-agents.sh keys
-[ "\$before" = "\$(sha256sum < $APP/agents.env)" ] || changed=1
+grep -qxF 'ALMASH_CREDIT_USD=$CREDIT' $APP/agents.env || { sed -i '/^ALMASH_CREDIT_USD=/d' $APP/agents.env; echo 'ALMASH_CREDIT_USD=$CREDIT' >> $APP/agents.env; }
+grep -q '^ALMASH_KEY_' $APP/agents.env || { APP=$APP ROLES="\$ROLES" $APP/make-keys.sh; }
+APP=$APP SITES='$SITES' $APP/site-agents.sh keys || echo "[agents] not every site has its keys: those agents wait, the others run"
 cd $APP
 if ! grep -q '^ALMASH_ANTHROPIC_KEY=.' agents.env; then
   docker compose build -q 2>&1 | tail -3 || true
   echo "[agents] installed, NOT started: no Anthropic key yet (repository secret ALMASH_ANTHROPIC_KEY, then agents.yml install)"; exit 0
 fi
 if [ -f stopped ]; then [ "\$START" = 1 ] || { echo "[agents] stopped by hand: not started"; exit 0; }; rm -f stopped; fi
-if [ "\$changed" = 1 ] || ! docker ps --format '{{.Names}}' | grep -qx almash-agents; then docker compose up -d --build 2>&1 | tail -5; echo "[agents] runner started"
-else echo "[agents] runner already running the same files"; fi
+docker compose up -d --build 2>&1 | tail -5 # recreates it only when the image or the settings changed, also after an install that stopped halfway
+echo "[agents] runner up with these files"
 REMOTE
 }
 
