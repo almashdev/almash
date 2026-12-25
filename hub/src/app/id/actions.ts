@@ -1,6 +1,8 @@
 'use server';
 import { after } from 'next/server';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { fromOwnPage } from '../../../../packages/kit/src/security/own-page.ts';
 import { call } from '@/lib/db/repo';
 import { codeHash, newCode, readAuthorize, returnUrl } from '@/lib/auth/customer';
 import { randomToken, sha256hex } from '@/lib/crypto/enc';
@@ -19,6 +21,7 @@ export async function requestCodeAction(_: EmailState, fd: FormData): Promise<Em
   const email = String(fd.get('email') ?? '').trim().toLowerCase().slice(0, 250);
   if (!email) return { email, error: 'Enter your email address.' };
   if (!mailReady()) return { email, error: 'We cannot send sign-in emails right now. Try again in a few minutes.' };
+  if (!fromOwnPage(await headers())) return { email, error: 'We could not check your browser. Load this page again, then ask for the code.' };
   const browser = await browserToken(true), code = newCode();
   const r = await call<{ ok: boolean; error?: string; seconds?: number; mail?: string }>('customer_code_request', email, sha256hex(browser), codeHash(env.cookieSecret(), browser, code), code, await ipHash());
   if (r.error === 'wait') return { email, sentAt: Date.now(), resendIn: r.seconds };
@@ -31,7 +34,7 @@ export async function requestCodeAction(_: EmailState, fd: FormData): Promise<Em
 
 export async function useCodeAction(_: CodeState, fd: FormData): Promise<CodeState> {
   const code = String(fd.get('code') ?? '').replace(/\D/g, '');
-  if (code.length !== 6) return { error: 'Enter the 6 digits from the email.' };
+  if (code.length !== 8) return { error: 'Enter the 8 digits from the email.' };
   const ended = { error: 'That code has run out. Send a new one.', ended: true };
   const browser = await browserToken();
   if (!browser) return ended;

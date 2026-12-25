@@ -14,8 +14,8 @@ import { authorizePath, codeHash, customerCookies, customerNext, deviceName, new
 const S = 's'.repeat(22), N = 'n'.repeat(22), C = 'C'.repeat(43);
 const q = (o: Record<string, string>) => new URLSearchParams(o);
 
-test('a code has six digits and its hash depends on the browser and the secret', () => {
-  for (let i = 0; i < 200; i++) assert.match(newCode(), /^\d{6}$/);
+test('a code has eight digits and its hash depends on the browser and the secret', () => {
+  for (let i = 0; i < 200; i++) assert.match(newCode(), /^\d{8}$/);
   const h = codeHash('secret', 'browser-a', '123456');
   assert.match(h, /^[0-9a-f]{64}$/);
   assert.notEqual(h, codeHash('secret', 'browser-b', '123456'));

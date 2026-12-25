@@ -92,6 +92,18 @@ begin
   update hub.setting set value = value || '{"codes_per_hour": 100000}' where key = 'customer.login';
 end $$;
 
+-- many wrong codes in an hour tell the owner
+do $$
+begin
+  update hub.setting set value = value || '{"wrong_per_hour": 1}' where key = 'customer.login';
+  perform app.customer_code_request('guess@example.test', pg_temp.h('guess'), pg_temp.h('right'), '12345678', 'ip-guess');
+  perform app.customer_code_use(pg_temp.h('guess'), pg_temp.h('w1'), pg_temp.h('sg'), null, 'x');
+  perform app.customer_code_use(pg_temp.h('guess'), pg_temp.h('w2'), pg_temp.h('sg'), null, 'x');
+  perform test.eq('many wrong codes raise an alert', (select count(*)::int from hub.alert where ext_id = 'hub:customer-wrong-codes' and cleared_at is null), 1);
+  update hub.setting set value = value - 'wrong_per_hour' where key = 'customer.login';
+end $$;
+select test.throws('a code of 7 digits is refused', 'select app.customer_code_request(''seven@example.test'', ''b'', ''c'', ''1234567'', ''ip-seven'')', '8 digits');
+
 -- the email
 select test.ok('the code is in the subject and in both bodies', (select subject like '111111 %' and html like '%>111111</p>%' and text like '%111111%' from hub.email_outbox where to_email = 'ann@example.test' order by created_at limit 1));
 select test.ok('in large type, in the Almash layout', (select html like '%font:700 34px/44px%>111111</p>%' and html like '%#C0392B;">Almash</td>%' from hub.email_outbox where to_email = 'ann@example.test' order by created_at limit 1));
@@ -110,6 +122,8 @@ begin
   update hub.email_outbox set created_at = now() - interval '11 minutes' where id = v_id;
   perform app.customer_mail_take();
   perform test.eq('a code that ran out is not sent', (select status from hub.email_outbox where id = v_id), 'failed');
+  perform app.customer_mail_take();
+  perform test.eq('no code stays in the outbox once it was sent or ran out', (select count(*) from hub.email_outbox where category = 'customer' and status <> 'queued' and (subject || html || text) ~ '[0-9]{6}'), 0::bigint);
 end $$;
 
 -- opening a brand
