@@ -7,6 +7,7 @@
 - Report a bug: the window stands in the middle of the screen, and its grey help lines take their shade from the text colour, not from a brand's `--muted`.
 - Guide me: the menu stays inside the window wherever its button sits.
 - Lens: masking numbers leaves the positions and sizes of a drawing alone, so heat maps and recordings keep their icons.
+- Investor updates: a release title starts with a capital letter after its number is cut.
 - The return address after sign-in is checked once more in its final form.
 - Hub and almash.ca: scripts for browsers from Chrome 80, Firefox 78 and Safari 13.1. almash.ca headings stay inside a small phone when the text size is doubled.
 
