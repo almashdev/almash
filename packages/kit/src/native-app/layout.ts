@@ -4,8 +4,8 @@ export type WidthClass = 'compact' | 'medium' | 'expanded';
 export const MEDIUM_AT = 768;
 export const EXPANDED_AT = 1100;
 export const widthClass = (w: number): WidthClass => (w >= EXPANDED_AT ? 'expanded' : w >= MEDIUM_AT ? 'medium' : 'compact');
-/** The widest a screen's content grows, so a page never stretches across a tablet. */
-export const contentMax = (cls: WidthClass): number | undefined => (cls === 'compact' ? undefined : cls === 'medium' ? 720 : 960);
+/** The widest a screen's content grows, so a page never stretches across a tablet. A page that is mainly a grid of pictures (`wide`) may. */
+export const contentMax = (cls: WidthClass, wide = false): number | undefined => (cls === 'compact' ? undefined : wide ? 1400 : cls === 'medium' ? 720 : 960);
 /** Columns for a grid of cards or stats. */
 export const columnsFor = (cls: WidthClass): 1 | 2 | 3 => (cls === 'compact' ? 1 : cls === 'medium' ? 2 : 3);
 
