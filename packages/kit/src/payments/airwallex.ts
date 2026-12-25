@@ -285,11 +285,19 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
       const i = await must(id);
       if (statusOf(i.status) !== 'succeeded') throw new Error(`This payment cannot be refunded because it has a status of ${statusOf(i.status)}.`);
       if (!Number.isInteger(r.amountCents) || r.amountCents <= 0) throw new Error('A refund is a whole number of cents above zero.');
+      const request_id = await requestId(`refund:${r.idempotencyKey}`);
+      const all = (await api.refunds({ payment_intent_id: id, page_size: 100 })).items;
+      // asked again after a lost answer: the refund made the first time is the answer, never a second one and never "greater than the charge"
+      const before = all.find((x) => x.request_id === request_id);
+      if (before) {
+        if (cents(before.amount) !== r.amountCents) throw new Error('This refund was already made with another amount.');
+        return refundOf(before);
+      }
       // every refund of this payment counts (pending ones too), so two quick refunds can never pass together
-      const made = (await api.refunds({ payment_intent_id: id, page_size: 100 })).items.filter((x) => String(x.status).toUpperCase() !== 'FAILED').reduce((t, x) => t + cents(x.amount), 0);
+      const made = all.filter((x) => String(x.status).toUpperCase() !== 'FAILED').reduce((t, x) => t + cents(x.amount), 0);
       const left = cents(i.captured_amount ?? i.amount) - Math.max(made, cents(i.latest_payment_attempt?.refunded_amount));
       if (r.amountCents > left) throw new Error('Refund amount is greater than the charge.');
-      return refundOf(await api.refund({ request_id: await requestId(`refund:${r.idempotencyKey}`), payment_intent_id: id, amount: dollars(r.amountCents),
+      return refundOf(await api.refund({ request_id, payment_intent_id: id, amount: dollars(r.amountCents),
         reason: (r.metadata.reason ?? `${o.brand} refund`).slice(0, 128), metadata: str(r.metadata) }));
     },
     // Connect Express payouts are Stripe only: payouts are an Admin To do (money out is never automatic)

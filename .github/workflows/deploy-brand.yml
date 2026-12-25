@@ -15,7 +15,7 @@ name: deploy-brand
 # whose key may only run the server's gate for its own slug. The server then: loads the image, takes a dump of this
 # business's database, checks for drift, applies its migrations, starts the new container beside the old one, switches
 # when it is healthy, installs the Caddy site file, verifies /api/health (version and schema) and rolls back by itself
-# when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside; a failure rolls back. Then the `overflow` job checks the live pages for text off the screen; it never rolls back, it opens an issue. The `mail-auth` job checks the domain's mail records in DNS; it only warns.
+# when that fails (infra/lib/deploy.sh). Here, afterwards: the same check from outside (infra/ci/live-check.sh); a failure rolls back, except for a domain that is not set up yet. Then the `overflow` job checks the live pages for text off the screen; it never rolls back, it opens an issue. The `mail-auth` job checks the domain's mail records in DNS; it only warns.
 #
 # From the caller repository's environment `production` (set by server-provision): secrets DEPLOY_HOST,
 # DEPLOY_KNOWN_HOSTS (the pinned host key: no trust on first use) and PUBLIC_HOST; secret DEPLOY_SSH_KEY; optional
@@ -88,6 +88,7 @@ jobs:
         if: inputs.action == 'deploy'
         run: |
           python3 .almash-gate/infra/ci/deploy-needs-check.py .github/workflows
+          cp .almash-gate/infra/ci/live-check.sh "$RUNNER_TEMP/live-check.sh"
           rm -rf .almash-gate
       - uses: actions/download-artifact@v4
         if: inputs.action == 'deploy' && inputs.build == '' && inputs.artifact != ''
@@ -123,6 +124,10 @@ jobs:
           [ -f infra/pages.txt ] && cp infra/pages.txt "$b/pages.txt"
           [ -n "$APP_SECRETS" ] && { install -m 600 /dev/null "$b/env.add"; printf '%s\n' "$APP_SECRETS" > "$b/env.add"; }
           echo "::notice::bundle: $(cd "$b" && find . -type f | grep -c .) files, $(find "$b/db/migrations" -name "*.sql" 2>/dev/null | wc -l) migrations"
+      - name: Does the server know the name already
+        id: before
+        if: inputs.action == 'deploy'
+        run: echo "named=$(bash "$RUNNER_TEMP/live-check.sh" named)" >> "$GITHUB_OUTPUT"
       - name: ${{ inputs.action }} on the server
         run: |
           gate() { ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
@@ -135,23 +140,15 @@ jobs:
           gate "deploy $SLUG $SLUG-$tag.tar.zst"
       - name: Live check from outside (rolls back on failure)
         if: inputs.action == 'deploy'
+        env:
+          NAMED: ${{ steps.before.outputs.named }}
         run: |
-          gate() { ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
-            -o StrictHostKeyChecking=yes -o BatchMode=yes "deploy-$SLUG@$DEPLOY_HOST" "$@"; }
-          # the server itself, by name (before the DNS switch the public name still reaches the old host)
-          ok=""
-          for _ in $(seq 1 12); do
-            h=$(curl -sk --max-time 15 --resolve "$PUBLIC_HOST:443:$DEPLOY_HOST" "https://$PUBLIC_HOST/api/health" || true)
-            if jq -e --arg v "$GITHUB_SHA" '.ok == true and ((.version // "") as $x | ($v | startswith($x)) and ($x | length) >= 7)
-                 and ((.schema | tostring | tonumber? // -1) == (.db_schema | tostring | tonumber? // -2))' <<<"$h" > /dev/null 2>&1; then ok=1; break; fi
-            sleep 5
-          done
-          if [ -z "$ok" ]; then
-            echo "::error::https://$PUBLIC_HOST/api/health on the server: ${h:0:300}"
-            gate "rollback $SLUG" || true
+          # the server itself, by name (before the DNS switch the public name still reaches the old host): infra/ci/live-check.sh
+          if ! bash "$RUNNER_TEMP/live-check.sh" release; then
+            ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+              -o StrictHostKeyChecking=yes -o BatchMode=yes "deploy-$SLUG@$DEPLOY_HOST" "rollback $SLUG" || true
             exit 1
           fi
-          echo "::notice::live on the server: $(jq -c '{version, schema, db_schema}' <<<"$h")"
           # through Cloudflare, once the name points at the server (information only before the switch)
           pub=$(curl -sS --max-time 15 -D - -o /dev/null "https://$PUBLIC_HOST/api/health" 2>/dev/null | grep -i '^x-almash-schema' || true)
           echo "::notice::public https://$PUBLIC_HOST: ${pub:-not on this server yet (DNS switch: server-dns in almashdev/almash)}"
