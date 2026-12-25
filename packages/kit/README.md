@@ -8,6 +8,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.67.0 (REQ-120): `bin/sim-look.mjs`, the real app on an iPhone or iPad Simulator signed in as every role: a picture of each main screen and a video per role. How a brand turns it on: docs/changes/kit-0.67.0.md.
 
+0.66.0 (REQ-120): `glance`, what a phone app shows outside the app: the Home and Lock Screen widget, the Lock Screen and Dynamic Island card of the thing in progress, the app icon's quick actions, and `almash-notification-map` (each event of the registry: who, which channel, which surface, and an address the app can open). `sql/glance.sql.tmpl` after platform. Steps for each brand: src/glance/README.md. It needs Expo 58; a brand that does not take these steps changes nothing. `PortalShell` stays clear of the clock, the Dynamic Island and the home bar.
 0.65.1 (REQ-078): `css/old-browsers` (PostCSS plugin: Tailwind 4 styles for browsers without CSS layers) and `client-error/old-browsers` (the built-in functions they lack), `isoDay()` in `time`, and room under the footer for the Chat button in `ui/float.css`. The Report a bug window stands in the middle with readable help lines, the Guide me menu stays inside the window, and heat maps keep their drawings. How a brand turns it on: docs/changes/kit-0.65.1.md.
 
 0.64.0 (REQ-120): an app's tab bar takes icons (`icon` on a tab) and its colour reaches the screen's edges (`edges` on `PortalShell`); src/native-app/README.md. A brand that passes neither changes nothing.
