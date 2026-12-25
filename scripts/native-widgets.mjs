@@ -57,5 +57,8 @@ for (const p of others) {
 sim('ui', id, 'appearance', 'dark'); await sleep(3000);
 look(['testHome'], 'dark'); look(['testLockAdd'], 'dark');
 await site.close();
+// what the phone says of the widget's data (GlanceStorage.swift) and of its drawing code
+const log = spawnSync('xcrun', ['simctl', 'spawn', id, 'log', 'show', '--last', '60m', '--style', 'compact', '--predicate', 'eventMessage CONTAINS "[Glance]" OR eventMessage CONTAINS "ExpoWidgets"'], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180_000 });
+say(`the phone's log:\n${(log.stdout ?? '').split('\n').filter((l) => /Glance\]|rror|not kept/.test(l)).slice(0, 30).map((l) => l.slice(0, 400)).join('\n')}`);
 for (const f of readdirSync(out).filter((x) => x.endsWith('.png'))) sh('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '80', '-Z', '1500', join(out, f), '--out', join(out, f.replace(/png$/, 'jpg'))]);
 process.exit(failed ? 1 : 0);
