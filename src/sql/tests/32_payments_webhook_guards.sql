@@ -1,0 +1,36 @@
+-- kit payments-webhook-guards: an event that failed to apply is tried again, and the unlinked list keeps only what needs a person.
+select test.suite('kit payments webhook guards');
+set role service_role;
+select test.eq('a new event is applied', app.payment_event_claim('evt_g1', 'x'), 'apply');
+select test.eq('a second delivery meanwhile waits', app.payment_event_claim('evt_g1', 'x'), 'busy');
+select app.payment_event_release('evt_g1');
+select test.eq('one that failed is applied again', app.payment_event_claim('evt_g1', 'x'), 'apply');
+select app.payment_event_done('evt_g1');
+select test.eq('one that was applied is not', app.payment_event_claim('evt_g1', 'x'), 'done');
+select app.payment_event_release('evt_g1');
+select test.eq('and letting go of it later changes nothing', app.payment_event_claim('evt_g1', 'x'), 'done');
+select test.eq('the one-step call still records an applied event', app.payment_event_once('evt_g2', 'x')::text || app.payment_event_claim('evt_g2', 'x'), 'truedone');
+select test.eq('a claim', app.payment_event_claim('evt_g3', 'x'), 'apply');
+reset role;
+update app.payment_event set claimed_at = now() - interval '3 minutes' where id = 'evt_g3';
+select test.eq('of a server that stopped half way lapses', app.payment_event_claim('evt_g3', 'x'), 'apply');
+set role anon;
+select test.throws('a visitor cannot claim an event', $$select app.payment_event_claim('evt_g4', 'x')$$, 'permission denied');
+reset role;
+
+create function pg_temp.open_ids() returns text language sql as $$ select coalesce(string_agg(x ->> 'intent_id', ',' order by x ->> 'intent_id'), '') from jsonb_array_elements(app.payment_unlinked_list()) x where x ->> 'intent_id' like 'int_g%' $$;
+select app.payment_intent_event(jsonb_build_object('id', i, 'status', 'requires_capture', 'amount', 4000)) from unnest(array['int_g1', 'int_g2', 'int_g3']) i;
+select test.eq('authorizations the site does not know are listed', pg_temp.open_ids(), 'int_g1,int_g2,int_g3');
+select app.payment_intent_event('{"id": "int_g1", "status": "canceled", "amount": 4000}');
+select test.eq('one that was let go leaves the list', pg_temp.open_ids(), 'int_g2,int_g3');
+select app.payment_intent_event('{"id": "int_g1", "status": "requires_capture", "amount": 4000}');
+select test.eq('and a late event does not bring it back', pg_temp.open_ids(), 'int_g2,int_g3');
+select app.payment_record('{"reference": "G-2", "kind": "charge", "intent": {"id": "int_g2", "status": "succeeded", "amount": 4000}}');
+select app.payment_intent_event('{"id": "int_g2", "status": "succeeded", "amount": 4000}');
+select test.eq('one the site recorded meanwhile leaves it too', pg_temp.open_ids(), 'int_g3');
+select test.eq('and points at its payment', (select u.resolution || ':' || p.reference from app.payment_unlinked u join app.payment p on p.id = u.payment_id where u.intent_id = 'int_g2'), 'linked:G-2');
+select app.payment_intent_event('{"id": "int_g3", "status": "succeeded", "amount": 4000}');
+select test.eq('money taken stays until staff deal with it', pg_temp.open_ids(), 'int_g3');
+delete from app.payment_event where id like 'evt_g%';
+delete from app.payment_unlinked where intent_id like 'int_g%';
+delete from app.payment where intent_id like 'int_g%';
