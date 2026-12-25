@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 const WHERE = {
-  ajar: ['setting', 'invite_mail_address'], almash: ['setting', 'mailing_address'], boook: ['setting', 'supply_mail_address'],
+  adrunners: ['setting', 'mail_address'], ajar: ['setting', 'invite_mail_address'], almash: ['setting', 'mailing_address'], boook: ['setting', 'supply_mail_address'],
   buyback: ['setting', 'company_address'], cleanguys: ['settings', 'mailing_address'], tokenrocket: ['setting', 'brand.mailing_address']
 };
 const [table, key] = WHERE[process.argv[2]] ?? [], value = readFileSync(new URL('./value', import.meta.url), 'utf8').trim();
