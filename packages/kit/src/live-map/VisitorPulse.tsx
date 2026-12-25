@@ -12,7 +12,7 @@ import { useDark, type Theme } from './theme.ts';
 export interface VisitorPulseProps { endpoint: string; initial?: unknown; /** the Live map's page */ href: string; home?: Bounds; theme?: Theme; assets?: string; title?: string; linkText?: string }
 export function VisitorPulse({ endpoint, initial, href, home = SOUTHERN_ONTARIO, theme = 'auto', assets = ASSETS, title = 'On the site now', linkText = 'Open the live map' }: VisitorPulseProps) {
   const root = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef<MapView | null>(null);
-  const { data, refused } = useLiveMap(endpoint, initial), dark = useDark(root, theme), [ready, setReady] = useState(false), homeKey = home.join(',');
+  const { data, refused } = useLiveMap(endpoint, initial, { light: false }), dark = useDark(root, theme), [ready, setReady] = useState(false), homeKey = home.join(',');
   const pins = useMemo(() => (data?.pins ?? []).filter((p) => p.kind === 'visitor' && p.live && p.lat !== null).map((p) => ({ id: p.id, lng: p.lng!, lat: p.lat!, kind: p.kind, live: true, level: null, score: 1 })), [data]);
   useEffect(() => {
     const box = stage.current;
@@ -32,7 +32,7 @@ export function VisitorPulse({ endpoint, initial, href, home = SOUTHERN_ONTARIO,
   }, [assets, homeKey]); // eslint-disable-line react-hooks/exhaustive-deps -- a theme change repaints below
   useEffect(() => { if (view.current && root.current) view.current.restyle(readPalette(root.current, dark)); }, [dark, ready]);
   useEffect(() => { view.current?.setPins(pins); }, [pins, ready]);
-  if (refused) return null;
+  if (refused && !data) return null;
   return (
     <section ref={root} className="lm lm-pulse" data-theme={dark ? 'dark' : 'light'} aria-label={title}>
       <div className="lm-pulse__globe"><div ref={stage} className="lm-stage" aria-hidden="true" /></div>

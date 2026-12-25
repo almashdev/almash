@@ -47,6 +47,10 @@ export class CanvasMap implements MapView {
   private flight: { from: { x: number; y: number; z: number }; to: { x: number; y: number; z: number }; t0: number; ms: number; done?: () => void } | null = null;
   private dead = false;
   private awake = true;
+  /** a hand moves the map: the last picture moves along (drawing it afresh is the slow part) and is drawn sharp when the hand rests */
+  private moving = false;
+  private rest: ReturnType<typeof setTimeout> | undefined;
+  private drawn: { x: number; y: number; z: number } | null = null;
   private watch: Array<{ disconnect(): void }> = [];
 
   private box: HTMLElement;
@@ -72,7 +76,7 @@ export class CanvasMap implements MapView {
     this.loop();
     return true;
   }
-  destroy() { this.dead = true; cancelAnimationFrame(this.raf); this.watch.forEach((w) => w.disconnect()); this.base.remove(); this.top.remove(); }
+  destroy() { this.dead = true; cancelAnimationFrame(this.raf); clearTimeout(this.rest); this.watch.forEach((w) => w.disconnect()); this.base.remove(); this.top.remove(); }
   restyle(p: Palette) { this.o = { ...this.o, palette: p }; this.touch(); }
   setHeat(on: boolean) { this.heat = on; this.touch(); }
   setPins(pins: PinSpec[]) {
@@ -138,6 +142,11 @@ export class CanvasMap implements MapView {
     const p = this.pins.find((x) => x.id === id);
     if (p) this.flyTo(p.lng, p.lat, p.lng > STREETS[0] && p.lng < STREETS[2] && p.lat > STREETS[1] && p.lat < STREETS[3] ? 11 : 6, () => this.ev.select(id, this.spot(p.lng, p.lat)), cardLift(this.box.clientWidth, this.box.clientHeight));
   }
+  spotOf(id: string): Spot | null {
+    const p = this.pins.find((x) => x.id === id), h = this.hits.find((x) => x.id === id);
+    if (!p || this.mode === 'globe') return null;
+    return this.spider?.ids.includes(id) && h ? { x: h.x, y: h.y, ...this.size() } : this.spot(p.lng, p.lat);
+  }
   private spot(lng: number, lat: number): Spot { const [x, y] = this.project(lng, lat); return { x, y, ...this.size() }; }
   private tell() {
     this.box.dataset.zoom = this.zoomNow().toFixed(2);
@@ -165,24 +174,27 @@ export class CanvasMap implements MapView {
       this.cam = { x: this.cam.x + fx / a - fx / b, y: this.cam.y + fy / a - fy / b, z };
       this.touch();
     };
+    const byHand = () => { this.moving = true; clearTimeout(this.rest); this.rest = setTimeout(() => { this.moving = false; this.touch(); }, 140); };
     let drag: { x: number; y: number; far: boolean } | null = null;
     el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { drag = { ...at(e), far: false }; el.setPointerCapture(e.pointerId); } });
     el.addEventListener('pointermove', (e) => {
       const p = at(e);
       if (!drag) { el.style.cursor = near(p, 4) ? 'pointer' : 'grab'; return; }
       if (!drag.far && Math.hypot(p.x - drag.x, p.y - drag.y) < 4) return;
-      if (!drag.far) this.ev.select(null, null);
-      pan(p.x - drag.x, p.y - drag.y); drag = { ...p, far: true };
+      byHand(); pan(p.x - drag.x, p.y - drag.y); drag = { ...p, far: true };
     });
     let dragged = false;
     el.addEventListener('pointerup', () => { dragged = !!drag?.far; drag = null; if (dragged) this.tell(); });
-    el.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(at(e), Math.max(-0.5, Math.min(0.5, -e.deltaY / 300))); this.tell(); }, { passive: false });
-    // one finger scrolls the page, two move and zoom the map
-    let two: { x: number; y: number; d: number } | null = null;
+    el.addEventListener('wheel', (e) => { e.preventDefault(); byHand(); zoomAt(at(e), Math.max(-0.5, Math.min(0.5, -e.deltaY / 300))); this.tell(); }, { passive: false });
+    // one finger scrolls the page (in full screen it moves the map), two move and zoom the map
+    let one: { x: number; y: number; far: boolean } | null = null, two: { x: number; y: number; d: number } | null = null;
     const fingers = (e: TouchEvent) => { const a = at(e.touches[0]!), b = at(e.touches[1]!); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }; };
-    el.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { two = fingers(e); this.ev.select(null, null); } }, { passive: true });
-    el.addEventListener('touchmove', (e) => { if (e.touches.length !== 2 || !two) return; e.preventDefault(); const n = fingers(e); pan(n.x - two.x, n.y - two.y); zoomAt(n, Math.log2(n.d / two.d)); two = n; }, { passive: false });
-    el.addEventListener('touchend', () => { if (two) { two = null; this.tell(); } });
+    el.addEventListener('touchstart', (e) => { one = this.o.full && e.touches.length === 1 ? { ...at(e.touches[0]!), far: false } : null; if (e.touches.length === 2) two = fingers(e); }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      if (one && e.touches.length === 1) { const p = at(e.touches[0]!); if (!one.far && Math.hypot(p.x - one.x, p.y - one.y) < 6) return; e.preventDefault(); byHand(); pan(p.x - one.x, p.y - one.y); one = { ...p, far: true }; return; }
+      if (e.touches.length !== 2 || !two) return;
+      e.preventDefault(); byHand(); const n = fingers(e); pan(n.x - two.x, n.y - two.y); zoomAt(n, Math.log2(n.d / two.d)); two = n; }, { passive: false });
+    el.addEventListener('touchend', () => { if (two || one?.far) this.tell(); two = one = null; });
     el.addEventListener('click', (e) => {
       if (dragged) { dragged = false; return; }
       const h = near(at(e), REACH - 6);
@@ -211,13 +223,22 @@ export class CanvasMap implements MapView {
       const f = this.flight, p = Math.min(1, Math.max(0, (t - f.t0) / f.ms)), e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
       this.cam = { x: f.from.x + (f.to.x - f.from.x) * e, y: f.from.y + (f.to.y - f.from.y) * e, z: f.from.z + (f.to.z - f.from.z) * e };
       this.stale = true;
-      if (p >= 1) { this.flight = null; this.tell(); f.done?.(); }
+      if (p >= 1) { this.flight = null; this.moving = false; this.tell(); f.done?.(); }
     }
     const sway = this.mode === 'globe' && !this.held && !quiet;
     if (sway && t - this.last > 40) { const c = (this.o.home[0] + this.o.home[2]) / 2; this.globe.lng = c + 35 * Math.sin(t / 9000); this.stale = true; }
-    if (this.stale) { this.stale = false; this.last = t; this.drawBase(); this.drawPins(t); }
+    if (this.stale) { this.stale = false; this.last = t; if (!this.slide()) this.drawBase(); this.drawPins(t); if (this.moving || this.flight) this.ev.moving?.(); }
     else if (t - this.last > 100) { this.last = t; this.drawPins(t); }
     if (this.flight || sway || this.fresh.size || (!quiet && this.pins.some((p) => p.live))) this.raf = requestAnimationFrame((n) => this.step(n));
+  }
+  /** Moves the last picture to where the camera is now; false when it must be drawn: at rest, or when it no longer fills the box. */
+  private slide(): boolean {
+    const a = this.drawn, { w, h } = this.size();
+    if ((!this.moving && !this.flight) || !a || this.mode === 'globe') return false;
+    const f = 2 ** (this.cam.z - a.z), s = 512 * 2 ** this.cam.z, mx0 = (a.x - this.cam.x) * s, my0 = (a.y - this.cam.y) * s;
+    if (Math.abs(mx0) > w * 0.3 || Math.abs(my0) > h * 0.3 || f < 0.7 || f > 1.6) return false;
+    this.base.style.transform = `translate(${mx0 + (w * (1 - f)) / 2}px, ${my0 + (h * (1 - f)) / 2}px) scale(${f})`;
+    return true;
   }
   private sheet(c: HTMLCanvasElement) {
     const { w, h } = this.size(), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -230,6 +251,7 @@ export class CanvasMap implements MapView {
   private drawBase() {
     const { g, w, h } = this.sheet(this.base), d = this.data!, c = this.o.palette, k = this.o.scale, globe = this.mode === 'globe', z = this.zoomNow();
     if (!w || !h) return;
+    this.base.style.transform = ''; this.drawn = globe ? null : { ...this.cam };
     const s = 512 * 2 ** this.cam.z, R = this.radius(), ox = w / 2 - this.cam.x * s, oy = h / 2 - this.cam.y * s;
     const trace = (list: Shape[], closed: boolean) => {
       g.beginPath();

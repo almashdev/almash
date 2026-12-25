@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, type FlatList } from 'react-native';
 import { PullActionsList } from './PullActions';
 import type { Act, ActResult, ViewDoc } from '../view';
-import { Blocks, confirmAct, type CustomBlocks, type Run } from './Blocks';
+import { Blocks, confirmAct, type AskPath, type CustomBlocks, type Run } from './Blocks';
 import { Button, Field, Note, Sheet, Skeleton } from './ui';
 import { space, useTheme } from './theme';
 import { query } from '../api-core';
@@ -58,6 +58,10 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
   useEffect(() => { setHere(p); Promise.resolve().then(load); }, [load, p]);
   useEffect(() => { if (!doc?.live) return; const t = setInterval(load, doc.live * 1000); return () => clearInterval(t); }, [doc?.live, load]);
 
+  const ask = useCallback<AskPath>(async (at) => {
+    const r = await views.get<unknown>(at);
+    return r.ok ? { status: 200, body: r.data } : { status: r.code === 'auth' ? 401 : 0, body: { error: r.error } };
+  }, [views]);
   const run: Run = async (a: Act, values = {}) => {
     if (!(await confirmAct(a))) return { ok: false };
     setBusy(true);
@@ -90,7 +94,7 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
         data={[...(doc.title ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks]}
         keyExtractor={(_, i) => String(i)}
-        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} /></Part></View>}
+        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} ask={ask} /></Part></View>}
         actions={(doc.pull ?? []).map((a) => ({ id: a.id, label: a.label }))}
         onAction={onAction}
         onRefresh={load}

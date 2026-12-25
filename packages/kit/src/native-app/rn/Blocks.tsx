@@ -97,7 +97,9 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
 }
 
 /** Draws a list of view blocks with the app's own components. `go` opens a route, `run` sends a write. */
-export function Blocks({ blocks, go, run, busy, custom }: { blocks: Block[]; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks }) {
+/** `ask` reads a path of the app's API for a block that keeps itself new (the Live map). */
+export type AskPath = (path: string) => Promise<{ status: number; body: unknown }>;
+export function Blocks({ blocks, go, run, busy, custom, ask }: { blocks: Block[]; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks; ask?: AskPath }) {
   const { c } = useTheme();
   const draw = (b: Block, i: number): React.ReactNode => {
     switch (b.t) {
@@ -126,7 +128,7 @@ export function Blocks({ blocks, go, run, busy, custom }: { blocks: Block[]; go:
       case 'stats': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: x.tone ? c[x.tone === 'accent' ? 'ink' : x.tone] : c.text, fontSize: type.h2, fontWeight: '700' }}>{x.value}{x.unit ? <Text style={{ fontSize: type.small, fontWeight: '500', color: c.text2 }}> {x.unit}</Text> : null}</Text><Text style={{ color: c.text2, fontSize: type.small }}>{x.label}</Text></Card>)}</View>;
       case 'faq': return <View key={i} style={{ gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{x.q}</Text><P quiet>{x.a}</P></Card>)}</View>;
       case 'code': return <Card key={i}><Text selectable style={{ color: c.text, fontFamily: 'Courier', fontSize: type.small }}>{b.text}</Text>{b.copy ? <CopyButton value={b.text} /> : null}</Card>;
-      case 'map': return b.live ? <LiveMap key={i} {...b.live} b={b} onOpen={go} /> : <VisitorMap key={i} b={b} />;
+      case 'map': return b.live ? <LiveMap key={i} {...b.live} ask={ask && b.live.ask ? (q) => ask(b.live!.ask! + q) : undefined} b={b} onOpen={go} /> : <VisitorMap key={i} b={b} />;
       case 'hero': case 'showcase': case 'marquee': case 'places': case 'timeline': case 'footer': return drawMarketing(b, i, go);
       case 'table': return (
         <View key={i} accessibilityRole="summary" style={{ borderWidth: 1, borderColor: c.line, borderRadius: radius.inner, overflow: 'hidden' }}>

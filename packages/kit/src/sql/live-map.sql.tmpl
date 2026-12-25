@@ -2,7 +2,7 @@
 -- with a place rounded to about 1 km, and the brand's leads and orders on the same map. No name, email, phone or network address
 -- is kept: a visitor is the brand's daily anonymous key, a page is stored without its query and with private links masked (kit
 -- live-map/beacon.ts, and once more here). Rows go after 8 days: the brand's daily job calls app.visit_live_purge().
--- Apply after platform. Placeholders: {{TIMEZONE}}, {{STAFF_TABLE}}, {{STAFF_ACTIVE}}, {{STAFF_ADMIN}}, {{LIVE_TOPIC}} (the kit/live
+-- Apply after platform, then live-map-now.sql.tmpl (the small read that keeps the map a few seconds behind). Placeholders: {{TIMEZONE}}, {{STAFF_TABLE}}, {{STAFF_ACTIVE}}, {{STAFF_ADMIN}}, {{LIVE_TOPIC}} (the kit/live
 -- topic the staff screens listen to, for instance visitors) and {{LIVE_MAP_STAFF}} (who may open the map besides Admin, over the
 -- staff row s, for instance s.role in ('sales', 'support')).
 -- The brand first creates its own pins, one row per lead and order since p_from (spam and merged ones left out), and may return none:
