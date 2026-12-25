@@ -1,0 +1,43 @@
+// What a crashed page does by itself, for every brand (one copy; from the reference platform). A page of an older release
+// (a tab left open: a server action, a script or a stylesheet the new build does not have) and a server render that failed
+// while the server was busy are both fixed by one fresh load. Only the error page reloads by itself: once, then not again
+// for 10 minutes in that tab, and never where the browser cannot remember that it did, so an outage never loops. A page
+// that still shows something is never reloaded under the visitor: StaleGuard offers a button. No imports.
+export const RECOVER_KEY = 'almash-error-reload';
+/** The window event that opens the "just updated" line of StaleGuard. */
+export const STALE_EVENT = 'almash:stale';
+const AGAIN_MS = 10 * 60_000;
+/** A page of an older release: a server action, a script or a stylesheet the new build does not have. */
+export const STALE_BUILD = /Failed to find Server Action|Server Action .* was not found|UnrecognizedActionError|older or newer deployment|ChunkLoadError|Loading (CSS )?chunk|Failed to load chunk|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|An unexpected response was received from the server/i;
+/** The server could not finish the page (React 441 in production, or the network dropped the answer). */
+export const SERVER_RENDER = /Minified React error #441|Server Components render|Failed to fetch|NetworkError|Load failed|Connection closed/i;
+/** Whether this crash is one a fresh load fixes, given when this tab last reloaded for one (ms, 0 for never). */
+export function recoveryFor(e, lastReloadAt, now) {
+    const m = String(e?.message ?? '');
+    if (!(STALE_BUILD.test(m) || SERVER_RENDER.test(m) || (!!e?.digest && /omitted in production|#441/.test(m))))
+        return 'none';
+    return now - lastReloadAt < AGAIN_MS ? 'none' : 'reload';
+}
+/** For the error page: loads it fresh once when that fixes the crash; true when it is reloading. */
+export function recoverInBrowser(e) {
+    if (typeof window === 'undefined')
+        return false;
+    try {
+        if (recoveryFor(e, Number(window.sessionStorage.getItem(RECOVER_KEY)) || 0, Date.now()) !== 'reload')
+            return false;
+        window.sessionStorage.setItem(RECOVER_KEY, String(Date.now()));
+    }
+    catch {
+        return false;
+    } // nothing can be remembered here, so a reload could repeat without end
+    window.setTimeout(() => window.location.reload(), 1200);
+    return true;
+}
+/** For an error met while the page still shows (an event handler, an effect, a promise nobody awaited): when it comes from
+ *  an older release, StaleGuard's line opens and this is true. Nothing reloads by itself, so nothing typed is lost. */
+export function tellIfStale(e) {
+    if (typeof window === 'undefined' || !STALE_BUILD.test(e instanceof Error ? `${e.name} ${e.message}` : String(e ?? '')))
+        return false;
+    window.dispatchEvent(new Event(STALE_EVENT));
+    return true;
+}
