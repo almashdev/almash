@@ -9,9 +9,9 @@ select test.eq('every table of 6.2 exists',
      'comms_line','phone_thread','phone_thread_match','business_script','comms_event','comms_note','hire_role','comms_text_out']) t
     where to_regclass('hub.' || t) is not null), 33::bigint);
 select test.ok('app.rate_limit_hits and app.schema_migrations exist', to_regclass('app.rate_limit_hits') is not null and to_regclass('app.schema_migrations') is not null);
-select test.eq('db_schema() is the highest migration', app.db_schema(), 38);
-select test.eq('migrations 1 to 38 are recorded', (select string_agg(number::text, ',' order by number) from app.schema_migrations),
-  (select string_agg(n::text, ',' order by n) from generate_series(1, 38) n));
+select test.eq('db_schema() is the highest migration', app.db_schema(), 39);
+select test.eq('migrations 1 to 39 are recorded', (select string_agg(number::text, ',' order by number) from app.schema_migrations),
+  (select string_agg(n::text, ',' order by n) from generate_series(1, 39) n));
 
 select test.eq('row level security is on for every table in hub and app',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('hub','app') and c.relkind = 'r' and not c.relrowsecurity), 0::bigint);

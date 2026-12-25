@@ -161,6 +161,11 @@ await part('agents and phone', async () => {
   await go('/phone'); await page.getByTestId('phone').locator('a').first().click(); await page.waitForURL(/thread=/); await press(page, 'Add a note', { Note: 'Will pick it up at five' }); await page.getByText('Will pick it up at five').first().waitFor(); check('a call note is kept', true);
   await press(page, 'Name this contact', { "Name (empty: the business records' name)": 'Pat Pickup' }); await page.getByText('Pat Pickup').first().waitFor(); await page.getByRole('button', { name: 'File under Zillions' }).click(); await page.getByRole('button', { name: 'Unfile Zillions' }).click(); await page.getByRole('button', { name: 'File under Zillions' }).waitFor(); check('a contact is named, filed and unfiled', true);
   await go('/phone'); await press(page, 'Change the line', { Name: 'The main line' }); check('the line is renamed', await until(async () => (await one(`select label as v from hub.comms_line limit 1`)) === 'The main line'));
+  // 0037: texts to missed callers are off until the owner turns them on; a number is put on the never-text list and taken off
+  const texts = () => one(`select value as v from hub.setting where key = 'comms.missed_texts'`);
+  check('automatic texts are off to begin with', (await texts()) === false); await press(page, 'Turn texts on', {}); check('the owner turns them on', await until(async () => (await texts()) === true)); await press(page, 'Turn texts off'); check('and off', await until(async () => (await texts()) === false));
+  await page.getByTestId('missed-never').locator('summary').click(); await press(page, 'Add a number', { 'Phone number': '+1 416 555 0177', Why: ['Supplier'] }); check('a number is put on the never-text list', await until(async () => (await one(`select reason as v from hub.phone_no_auto limit 1`)) === 'supplier'));
+  await page.getByTestId('missed-never').getByRole('button', { name: 'Take off' }).click(); check('and taken off', await until(async () => (await one(`select count(*)::int as v from hub.phone_no_auto`)) === 0));
 });
 
 await part('customers', async () => {

@@ -39,3 +39,4 @@ Source: CarmaCars release/train4z36 (REQ-1177 onward) plus the coordinator list.
 | 1195 | Process rules | PORTED | In repo CLAUDE.md working rules. |
 | 1210 | New company address | N/A | CarmaCars only. |
 | 1237 | Airwallex setup check | N/A for brands without Airwallex | See REQ-088 for the six brands that have it. |
+| 1357, 1358 | Missed calls and voicemails answered, a person at once when needed | BUILT (hub 0037) | One place for every brand on the shared line; TokenRocket and PiggyBank have no line. Alerts to staff are on, texts to callers are off until the owner turns them on (Phone, Missed calls). Not ported: booking facts and the assistant's answers (the hub holds no business records), the email instead of a paused text. |
