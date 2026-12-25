@@ -140,6 +140,7 @@ db_storage_rights() {
   reg_has_service "$s" storage || return 0
   pg_super "$(reg_get "$s" db)" > /dev/null <<'SQL'
 set client_min_messages = warning;
+set lock_timeout = '5s';
 do $$
 declare t regclass;
 begin
@@ -154,10 +155,11 @@ SQL
 }
 # almash db storage-rights: the same for every business whose database exists
 cmd_db_storage_rights() {
-  local s dbs; dbs=$(pg_super postgres -Atc 'select datname from pg_database')
+  local s dbs rc=0; dbs=$(pg_super postgres -Atc 'select datname from pg_database')
   for s in $(reg_slugs biz); do
-    if grep -qxF "$(reg_get "$s" db)" <<<"$dbs"; then db_storage_rights "$s"; fi
+    if grep -qxF "$(reg_get "$s" db)" <<<"$dbs"; then db_storage_rights "$s" || { say "$s: the rights of its storage could not be set"; rc=1; }; fi
   done
+  return "$rc"
 }
 
 cmd_db_psql() {
