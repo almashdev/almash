@@ -6,9 +6,10 @@
 #   site-agents.sh off      switches all of them off
 #   site-agents.sh status   each agent: switched on, trained, and the items of the last 7 days (counts only)
 # An agk_ secret per agent; only its SHA-256 goes to the database, the secret only to $APP/agents.env (root, mode 600).
+# HUB=0 leaves the hub's own agents as they are (a switch for one site).
 # Usage: APP=/opt/almash/agents SITES="ajar=ajar=ajar.rent boook=boook=boook.ca" site-agents.sh keys   (business=database=domain)
 set -euo pipefail
-: "${APP:?}" "${SITES:?}"
+: "${APP:?}" "${SITES?}"
 PSQL="${PSQL:-docker exec -i -u postgres postgres psql -X -q -At -v ON_ERROR_STOP=1 -h /var/run/postgresql -U supabase_admin}"
 ENVF="$APP/agents.env"
 sha() { printf %s "$1" | sha256sum | cut -d' ' -f1; }
@@ -64,6 +65,7 @@ for x in $SITES; do
   set +e; (set -e; one_site "$1" "$x"); rc=$?; set -e
   [ "$rc" = 0 ] || failed="$failed ${x%%=*}"
 done
-set +e; (set -e; hub_too "$1"); rc=$?; set -e
+rc=0
+if [ "${HUB:-1}" = 1 ]; then set +e; (set -e; hub_too "$1"); rc=$?; set -e; fi
 [ "$rc" = 0 ] || failed="$failed hub"
 [ -z "$failed" ] || { echo "[agents] FAILED for:$failed" >&2; exit 1; }
