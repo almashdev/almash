@@ -120,7 +120,7 @@ export function Biz({ slug, name }: { slug: string; name: string }) {
 }
 
 /** Filter links that keep the rest of the query string. */
-export function Filters({ base, name, value, options, sp }: { base: string; name: string; value: string; options: Array<[string, string]>; sp?: Record<string, string | undefined> }) {
+export function Filters({ base, name, value, options, sp }: { base: string; name: string; value: string; options: Array<[string, ReactNode]>; sp?: Record<string, string | undefined> }) {
   const href = (v: string) => {
     const q = new URLSearchParams(Object.entries(sp ?? {}).filter(([k, x]) => k !== name && x) as Array<[string, string]>);
     if (v) q.set(name, v);

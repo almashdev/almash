@@ -35,6 +35,11 @@ test('what a visit stores: no bots, no staff, no portals, no query, no private k
   }
   assert.doesNotMatch(JSON.stringify(sent), /secret|example\.test|iPhone/);
   assert.equal(sent.at(-1)!.source, 'google');
+  // the tab came back after half an hour: its beat starts a new visit, with its place and device
+  assert.equal(await visitSeen(rpc, { ...base, event: 'beat', headers: h(UA), path: '/' }), true);
+  assert.deepEqual([sent.at(-1)!.country, sent.at(-1)!.device], ['CA', 'phone']);
+  assert.equal(await visitSeen(rpc, { ...base, event: 'end', headers: h(UA), path: '/' }), true);
+  assert.equal('country' in sent.at(-1)!, false);
   const post = createVisitRoute({ rpc: async () => { throw new Error('the database is away'); }, visitor: async () => 'daily-key-1' });
   assert.equal((await post(new Request('https://site.test/api/visit', { method: 'POST', body: '{"e":"page","p":"/"}', headers: { 'user-agent': UA } }))).status, 204, 'a visitor never sees a failure');
 });

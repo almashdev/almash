@@ -100,6 +100,7 @@ jobs:
             site/.next/static
             hub/.next/standalone
             hub/.next/static
+            hub/public
   # AI review and fix of every pull request (REQ-079, .github/workflows/ai-review.yml, the same one every brand uses).
   ai:
     needs: check

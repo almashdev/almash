@@ -118,6 +118,15 @@ export async function runConformance(o: ConformanceOptions): Promise<Check[]> {
   const act = await call(`${P}/activity?limit=50`, { actor: o.actors?.money });
   if (act.res.status === 200) check('activity summaries carry no email address or phone number', (act.json.data as Array<{ summary: string }>).every((r) => /^[^@]*$/.test(r.summary) && !/\d{3}[\s.-]?\d{3}[\s.-]?\d{4}/.test(r.summary)));
 
+  // the live map (optional): a brand without it answers 404 and the hub lists it as not connected yet
+  const lm = await call(`${P}/live-map`, { actor: o.actors?.money });
+  const noMap = lm.res.status === 404 || lm.res.status === 403 || (lm.res.status === 401 && !o.actors?.money);
+  check('GET /live-map (optional) answers 200, or that there is none', lm.res.status === 200 || noMap, `got ${lm.res.status}`);
+  if (lm.res.status === 200) {
+    shapeOK('live-map', lm.json.data, S.LIVE_MAP);
+    check('live-map carries no email address', !/[^\s"@]+@[^\s"@]+\.[a-z]{2,}/i.test(JSON.stringify(lm.json.data)));
+  }
+
   // staff state calls
   const rev = await call(`${P}/staff/revoke`, { method: 'POST', body: { sid: '00000000-0000-0000-0000-000000000000' } });
   check('POST /staff/revoke is idempotent for an unknown session', rev.res.status === 200, `got ${rev.res.status}`);

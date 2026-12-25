@@ -1,3 +1,4 @@
 infra/server/host
 infra/server/known_hosts
 infra/jobs/boook/packages/
+hub/public/live-map/

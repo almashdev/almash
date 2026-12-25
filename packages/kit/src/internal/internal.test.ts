@@ -85,6 +85,13 @@ test('a handler built on the kit passes the conformance test', async () => {
     const r = report(checks);
     assert.equal(r.failed, 0, r.text);
     assert.ok(r.passed > 30);
+    // the live map is optional: missing passes, a wrong shape or an email in it does not
+    const withMap = (data: unknown) => async (req: Request) => (new URL(req.url).pathname.endsWith('/live-map') ? Response.json({ data, next_cursor: null, as_of: '2026-11-01T10:00:00Z' }) : internal(req));
+    const ran = async (data: unknown) => (await runConformance({ fetcher: withMap(data), key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney } })).filter((c) => !c.ok).map((c) => c.name);
+    const map = { at: '2026-11-01T10:00:00Z', stale: false, live_now: 0, today: 0, days: [], pins: [] as unknown[], unplaced: 0 };
+    assert.deepEqual(await ran(map), []);
+    assert.deepEqual(await ran({ ...map, pins: [{ title: 'a@example.test' }] }), ['live-map carries no email address']);
+    assert.deepEqual(await ran({ rows: [] }).then((x) => x[0]), 'live-map has the documented fields');
     // an actor minted for another business is refused
     const wrong = await hub.actor({ aud: 'cleanguys', staffId: 'u1', role: 'finance' });
     const res = await internal(new Request('http://x/internal/v1/money/summary', { headers: signRequest({ keyId: 'hub-to-zillions-2026a', secret: SECRET, method: 'GET', pathAndQuery: '/internal/v1/money/summary', actor: wrong }) }));

@@ -52,6 +52,16 @@ function build(slug, kind, b) {
   return { leads, orders, todos, alerts, approvals, activity, customers, days };
 }
 
+// the live map's data (kit live-map). Two businesses do not have the route yet, so the hub's page shows both sorts.
+const UNMAPPED = ['ajar', 'buyback'];
+const PLACES = [['Toronto', 'ON', 'CA', 43.65, -79.38], ['Mississauga', 'ON', 'CA', 43.59, -79.64], ['Hamilton', 'ON', 'CA', 43.26, -79.87], ['Ottawa', 'ON', 'CA', 45.42, -75.7], ['Montreal', 'QC', 'CA', 45.5, -73.57], ['Vancouver', 'BC', 'CA', 49.28, -123.12], ['Calgary', 'AB', 'CA', 51.05, -114.07], ['New York', 'NY', 'US', 40.71, -74.01], ['London', '', 'GB', 51.51, -0.13], ['Dubai', '', 'AE', 25.2, 55.27]];
+function liveMap(b, empty) {
+  const pins = empty ? [] : PLACES.filter((_, i) => i < 3 || (i + b) % 3 === 0).map(([city, region, country, lat, lng], i) => (i === 1
+    ? { id: `lead:${b}${i}`, kind: 'lead', lat, lng, city, region, country, title: person(i + b), detail: 'Asked for a price', status: 'New', at: ago(20 + i), href: `/staff/leads/L${b}${i}`, live: false }
+    : { id: `visit:${b}${i}`, kind: 'visitor', lat, lng, city, region, country, path: ['/', '/pricing', '/contact'][i % 3], source: ['google', 'instagram', 'direct'][i % 3], device: i % 2 ? 'desktop' : 'phone', at: ago(i * 3), started_at: ago(i * 3 + 4), pages: 1 + i, live: i < 3 || b % 2 === 0 }));
+  return { at: new Date().toISOString(), stale: false, live_now: pins.filter((p) => p.live).length, today: empty ? 0 : 40 + b * 7, days: Array.from({ length: 7 }, (_, i) => ({ day: ymd(6 - i), n: empty ? 0 : 20 + ((i * 13 + b * 5) % 30) })), pins, unplaced: b % 2 };
+}
+
 const CATALOG = [
   ['staff_read', 'visitors_live', 'visitors', 'Live visitors', '/staff/visitors'], ['staff_read', 'visitors_history', 'visitors', 'Visitor history', '/staff/visitors'], ['staff_read', 'customers', 'customers', 'Customers', '/staff/customers'],
   ['staff_read', 'work_board', 'work', 'Work board', '/staff/work'], ['admin_read', 'settings', 'running', 'Settings', '/admin/settings'], ['admin_read', 'audit', 'running', 'Audit log', '/admin/audit'], ['admin_read', 'payout_runs', 'money', 'Payout runs', '/admin/payouts'],
@@ -94,6 +104,7 @@ export async function startFakes({ keys, first = FIRST_PORT }) {
         case '/customers/lookup': { if (need()) return; const c = d.customers.find((x) => x.id === url.searchParams.get('id') || x.phone === url.searchParams.get('phone')); if (!c) return fail(404, 'not_found', 'No one here has that contact.');
           return ok({ id: c.id, kind: 'customer', name: c.name, since: ago(200 * DAY), orders_count: 4, lifetime_cents: 81200, currency: 'CAD', last_order_at: ago(9 * DAY), open_orders: 1, consent: { email: 'yes', text: 'no' }, flags: ['vip'], url: `/staff/customers/${c.id}`,
             items: [{ kind: 'job', id: `O${b}1`, label: 'Order 1001', status: 'in progress', at: ago(300), open: true }] }); }
+        case '/live-map': return need() || (UNMAPPED.includes(slug) ? fail(404, 'not_found', 'No such route.') : ok(liveMap(b, s.mode === 'empty')));
         case '/summary': return ok({ open_orders: 6 + b, open_leads: open, revenue_30d_cents: 1234500 + b, site_up: true });
         case '/door/catalog': return need() || ok(CATALOG.filter((c) => actor.role === 'admin' || !c.call.startsWith('admin_')));
       }

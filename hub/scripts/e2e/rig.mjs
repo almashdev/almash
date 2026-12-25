@@ -84,6 +84,8 @@ writeFileSync(join(TMP, 'accounts.json'), JSON.stringify(accounts, null, 1));
 
 const fakes = await startFakes({ keys });
 const SA = join(HUB, '.next/standalone/hub'); cpSync(join(HUB, '.next/static'), join(SA, '.next/static'), { recursive: true }); cpSync(join(HUB, 'public'), join(SA, 'public'), { recursive: true });
+// the server's street tile list (infra/lib/tiles.sh), as it is before the first build: the bundled map is drawn
+mkdirSync(join(SA, 'public/live-map/tiles'), { recursive: true }); writeFileSync(join(SA, 'public/live-map/tiles/status.json'), '{"ontario":null,"world":null}');
 const web = spawn('node', ['server.js'], { cwd: SA, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_ENV: 'production', PORT: String(WEB), HOSTNAME: '127.0.0.1', DATABASE_URL: url('hub', 'hub_app'), HUB_ISSUER: `http://127.0.0.1:${WEB}`,
   HUB_COOKIE_SECRET: 'e2e-cookie-secret-not-real', HUB_IP_SALT: 'e2e-ip-salt-not-real', HUB_KEY_ENC: KEY.toString('base64'), HUB_DEV_INSECURE_COOKIE: '1', HUB_DEMO_2FA_CODE: '246810' } });
 const lines = []; for (const s of [web.stdout, web.stderr]) s.on('data', (d) => { lines.push(String(d)); writeFileSync(join(TMP, 'web.log'), lines.join('')); });
