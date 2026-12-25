@@ -8,6 +8,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.66.0 (REQ-120): `glance`, what a phone app shows outside the app: the Home and Lock Screen widget, the Lock Screen and Dynamic Island card of the thing in progress, the app icon's quick actions, and `almash-notification-map` (each event of the registry: who, which channel, which surface, and an address the app can open). `sql/glance.sql.tmpl` after platform. Steps for each brand: src/glance/README.md. It needs Expo 58; a brand that does not take these steps changes nothing. `PortalShell` stays clear of the clock, the Dynamic Island and the home bar.
 
+0.64.0 (REQ-120): an app's tab bar takes icons (`icon` on a tab) and its colour reaches the screen's edges (`edges` on `PortalShell`); src/native-app/README.md. A brand that passes neither changes nothing.
+
 0.63.0 (REQ-123): `leads`: an unfinished form becomes a lead, the phone box on photos and full availability, claims that end, outcomes, reminders and one "finish your request" email. `leads/capture` (`LeadsSetup`, `CaptureForm`, `captureSent`), `leads/gate` (`usePhotoGate`, `usePhoneBox`), `leads/server` (`createLeadsRoute`, `leadOp`), `leads/leads.css`, `native-app/PhoneBox` and `sql/leads.sql.tmpl` (after lead-dashboard). Wiring: src/leads/README.md.
 
 0.62.0 (REQ-125): `browse`, `browse/Browse`, `browse/browse.css` and `native-app/Browse`: one list with filters kept in the web address, with a count for each choice. Wiring: src/browse/README.md.
