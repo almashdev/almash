@@ -203,6 +203,15 @@
       "default": "./dist/agents/AgentsPanel.js"
     },
     "./agents/agents.css": "./src/agents/agents.css",
+    "./claim": {
+      "types": "./src/claim/index.ts",
+      "default": "./dist/claim/index.js"
+    },
+    "./claim/parts": {
+      "types": "./src/claim/ClaimParts.tsx",
+      "default": "./dist/claim/ClaimParts.js"
+    },
+    "./claim/claim.css": "./src/claim/claim.css",
     "./leads": {
       "types": "./src/leads/index.ts",
       "default": "./dist/leads/index.js"
