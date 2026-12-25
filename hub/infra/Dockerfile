@@ -8,6 +8,8 @@ ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 APP
 WORKDIR /app
 COPY --chown=node:node .next/standalone ./
 COPY --chown=node:node .next/static ./hub/.next/static
+# public/ holds the live map (style, worker, outlines), copied there by the build
+COPY --chown=node:node public ./hub/public
 USER node
 EXPOSE 3000
 WORKDIR /app/hub
