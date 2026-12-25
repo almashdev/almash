@@ -57,7 +57,7 @@ export default createLiveActivity('Live', LiveIos);
 
 **Choices.** A view may carry `more`: up to six named boards of the same person (`{ name: 'Waiting jobs', board }`). The person holds the widget, taps Edit Widget and picks one under Show; Automatic is the view's own `board`. Two widgets can show two choices. iPhone only: Android always draws `board`. Only boards the person's role may see go in, and each name is one of the brand's phrases.
 
-**The chip.** `board.chip` (`{ text: '2 late', tone: 'bad' }`) is the one thing that needs somebody, raised in the corner. Leave it out when nothing does.
+**The chip.** `board.chip` (`{ text: '2 late', tone: 'bad' }`) is the one thing that needs somebody, raised in the corner. Leave it out when nothing does. Keep it to 10 letters: beside a photo in the small widget a longer one is left out, and beside a long title the title gives way to the brand's icon.
 
 **A store build** runs `npx almash-check-ipa <file.ipa> <bundle id>` on a Mac before the upload: it fails when the app or the widget is signed without the shared keychain group, or the app without push. Without the group the widget never sees the app's data.
 

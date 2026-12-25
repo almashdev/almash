@@ -39,3 +39,7 @@ Pictures (many from one pick) go out in the background and Send is done at once.
 On a narrow page each row is a block with the heading beside every value, and a wide table scrolls with the keyboard too. Publish the guides again (`almash-learn`) for the headings; a stored page scrolls as before until then. Take the brand's own table rules out of its styles.
 
 The Almash site itself reads the kit from this repo, so its stored guides are one step behind after the merge: `npm run learn:build` and `npm run learn:migration` in `site/` with its next release (`learn:check` says so until then).
+
+## Photo picker
+
+The picker and the line of files on their way first draw as the server drew them, so a button can not stay grey when the queue was read before the page. The person who is signed in is known before the first tap, so a photo picked right as a page opens is taken. Nothing for a brand to do; a brand's own guard for either (`useReady`) may go.

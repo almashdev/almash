@@ -25,7 +25,9 @@ create table app.agent_setting (
   rules       text not null default '' check (length(rules) <= 12000),
   banned      text check (length(banned) <= 2000),
   sites       text[] not null default '{}', -- the addresses a message may link to: this business's own (its subdomains count)
-  swept_at    timestamptz
+  swept_at    timestamptz,
+  chat_wait_minutes       integer not null default 2 check (chat_wait_minutes between 0 and 60),        -- a live chat nobody has
+  taken_chat_wait_minutes integer not null default 10 check (taken_chat_wait_minutes between 0 and 120) -- a live chat a person has
 );
 insert into app.agent_setting default values;
 create table app.agent_role (
@@ -176,14 +178,19 @@ begin
   return v;
 end $$;
 
--- Queues what waits, at most every 5 minutes. Left out: a wait already queued once; a conversation a person got back in the last 12
+-- How long a live chat waits for a person before an agent answers it. app._agent_work of the business uses it.
+create function app._agent_chat_wait(p_taken boolean) returns interval
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select make_interval(mins => case when p_taken then taken_chat_wait_minutes else chat_wait_minutes end) from app.agent_setting $$;
+
+-- Queues what waits, at most once a minute. Left out: a wait already queued once; a conversation a person got back in the last 12
 -- hours; a third waiting To do of a role; a kind of To do agents ran 5 times in 14 days and never finished; anything over the day's cap.
 create function app._agent_sweep(p_now timestamptz default now()) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare r app.agent_role; w record; v_today integer; v_todo integer; n integer := 0;
 begin
   if not pg_try_advisory_xact_lock(hashtext('app.agent_sweep')) then return jsonb_build_object('queued', 0, 'why', 'running'); end if;
-  if (select swept_at from app.agent_setting) > p_now - interval '5 minutes' then return jsonb_build_object('queued', 0, 'why', 'just ran'); end if;
+  if (select swept_at from app.agent_setting) > p_now - interval '50 seconds' then return jsonb_build_object('queued', 0, 'why', 'just ran'); end if;
   update app.agent_setting set swept_at = p_now;
   delete from app.agent_call where at < p_now - interval '90 days';
   for r in select * from app.agent_role where enabled and staff_id is not null order by role loop
