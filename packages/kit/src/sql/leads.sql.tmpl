@@ -1,5 +1,5 @@
 -- Leads from unfinished forms and from the phone box, with the rules to follow them up (kit leads, REQ-123).
--- Apply after platform, signals, alerts and lead-dashboard (app.dash_wins closes a lead as won). Placeholder: {{STAFF_TABLE}}.
+-- Apply after platform, signals, alerts and lead-dashboard (app.dash_wins closes a lead as won). Placeholder: {{TIMEZONE}}.
 -- The brand writes BEFORE this file, over its own tables (tests/fixtures/leads-brand.sql is a whole example):
 --   create type app.lead_who as (name text, email text, phone text, account_id uuid, form text, since timestamptz);
 --   app.lead_opt(p_key text) returns integer       its settings; switches are 1 or 0: capture_on, capture_minutes (typed and not
@@ -189,7 +189,7 @@ begin
     end loop;
   end if;
   -- 3. a claim that led to no contact ends
-  for l in update app.lead set owner_id = null, claim_until = null where claim_until < p_now returning * loop
+  for l in update app.lead set owner_id = null, claim_until = null where claim_until < p_now and last_contact_at is null returning * loop
     perform app.lead_say(l.id, null, 'Nobody made contact in time, so this lead is free again.'); v_back := v_back + 1;
   end loop;
   -- 4. the follow-up is due: one open To do
