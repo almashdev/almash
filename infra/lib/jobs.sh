@@ -86,6 +86,9 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    *:storage-check)
+      # writes, reads and removes one test file through the site's own storage, from inside its web container; prints yes or no
+      docker exec -i "$s-web-$(web_color "$s")" node --input-type=module - < "$dir/storage-check.mjs" ;;
     *:app-restart)
       # the same version starts beside the old one with the server's current settings, then takes over; a failure keeps the old
       [ "$s" != hub ] && [ -f "$STATE/web-$s.tag" ] || die "app-restart: $s is not a running site"

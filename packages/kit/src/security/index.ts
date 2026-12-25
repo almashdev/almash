@@ -8,5 +8,6 @@ export * from './webhook.ts';
 export * from './rate.ts';
 export * from './turnstile.ts';
 export * from './bot-shield.ts';
+export * from './own-page.ts';
 export { maskPersonal } from '../db/friendly.ts';
 export * from './field-crypto.ts';
