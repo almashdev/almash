@@ -1,9 +1,9 @@
-// Stores our mailing address in one setting of a brand (REQ-118, REQ-119). The value is in the file "value" beside this script;
+// Stores our mailing address in one setting of a brand (REQ-118, REQ-119, REQ-130). The value is in the file "value" beside this script;
 // only its length is printed. Usage: node mail-address.mjs <setting key>
 import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 const key = process.argv[2], value = readFileSync(new URL('./value', import.meta.url), 'utf8').trim();
-if (!/^[a-z_]+$/.test(key ?? '') || value.length < 20 || value.length > 150 || /[\r\n<>]/.test(value)) { console.log('refused: the value is not one line of address'); process.exit(1); }
+if (!/^[a-z_.]+$/.test(key ?? '') || value.length < 20 || value.length > 150 || /[\r\n<>]/.test(value)) { console.log('refused: the value is not one line of address'); process.exit(1); }
 const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 try {
   const [row] = await sql`update app.setting set value = to_jsonb(${value}::text) where key = ${key} returning length(value #>> '{}') as n`;
