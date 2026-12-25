@@ -186,11 +186,14 @@ function ownUrl(raw: string, origin?: string): boolean {
 const ownSrcset = (v: string, origin?: string) => v.split(',').every((c) => ownUrl(c.trim().split(/\s+/)[0] ?? '', origin));
 const noQuery = (u: string) => u.replace(/[?#].*$/s, '');
 
+/** Attributes that only place or size a shape: masking a long decimal there loses the shape. */
+const DRAWN = /(\s(?:style|d|points|viewBox|transform|gradientTransform|[xy][12]?|[cfr][xy]|r|d[xy]|width|height|offset|stroke-(?:width|dasharray|dashoffset))\s*=\s*(?:"[^"]*"|'[^']*'))/i;
+
 /** Emails, phone and long numbers in the text and the attributes of a copy become dots; the numbers of a stylesheet, of an inline
  *  style and of a drawing (a path, its points) are the page's look and stay (REQ-112). */
 const maskMarkup = (html: string) => html.split(/(<style\b[^<>]*>[\s\S]*?(?:<\/style\s*>|$))/i).map((part, i) => (i % 2 ? part
   : part.replace(/(^|>)([^<>]+)/g, (_m, a: string, t: string) => a + maskText(t))
-    .split(/(\s(?:style|d|points|viewBox|transform)\s*=\s*(?:"[^"]*"|'[^']*'))/i).map((x, j) => (j % 2 ? x : maskText(x))).join(''))).join('');
+    .split(DRAWN).map((x, j) => (j % 2 ? x : maskText(x))).join(''))).join('');
 
 /** What a staff screen draws, whatever was stored: no script, no event attribute, no script address, no meta refresh, no
  *  frames, no forms to submit, no address of another site (src, srcset, poster, CSS url() and @import), no query string on a

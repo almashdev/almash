@@ -1,6 +1,6 @@
 /* Report a bug (reference platform release 37, 2340; r50 3900): the form, the button above pop-ups and the report pages.
    Neutral by default; a business passes its own button classes and sets --akbr-* (or its own tokens) to match its kit. */
-.akbr-dialog { max-width: min(40rem, calc(100vw - 2rem)); width: 100%; border: 1px solid var(--akbr-line, var(--line, #d4d4d8)); border-radius: var(--akbr-radius, 12px);
+.akbr-dialog { margin: auto; max-width: min(40rem, calc(100vw - 2rem)); width: 100%; border: 1px solid var(--akbr-line, var(--line, #d4d4d8)); border-radius: var(--akbr-radius, 12px);
   padding: 1.25rem; background: var(--akbr-surface, var(--surface, #fff)); color: var(--akbr-ink, var(--ink, #111)); }
 .akbr-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .akbr-dialog h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
@@ -9,7 +9,7 @@
 .akbr-field > span:first-child, .akbr-field legend { font-weight: 600; font-size: .9rem; }
 .akbr-input { width: 100%; box-sizing: border-box; font: inherit; padding: .55rem .7rem; border: 1px solid var(--akbr-line, var(--line, #d4d4d8)); border-radius: 8px; background: inherit; color: inherit; }
 .akbr-input:focus-visible { outline: 3px solid var(--akbr-focus, #2563eb); outline-offset: 1px; }
-.akbr-muted { font-size: .85rem; color: var(--akbr-muted, var(--muted, #52525b)); margin: 0; }
+.akbr-muted { font-size: .85rem; color: var(--akbr-muted, color-mix(in srgb, currentColor 78%, transparent)); margin: 0; }
 .akbr-err { color: var(--akbr-error, #b91c1c); font-weight: 600; margin: 0; }
 .akbr-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; padding: .4rem .9rem; font: inherit; font-size: .9rem; font-weight: 600;
   border: 1px solid var(--akbr-line, var(--line, #d4d4d8)); border-radius: 999px; background: var(--akbr-surface, var(--surface, #fff)); color: var(--akbr-ink, var(--ink, #111)); cursor: pointer;
