@@ -2,13 +2,13 @@
 // from Quebec's public tourism registry (ca and refresh) and from each business's own website. Runs in its own container on the server, never in the web process (reading the map files takes
 // about 700 MB). Prints counts only: no business name, address, phone or email (the log is public).
 //   DATABASE_URL=... node --experimental-strip-types --no-warnings scripts/supply/run.mjs <step>
-//   LAST_RELEASE (refresh): the release imported last
+//   LAST_RELEASE (refresh): the release imported last, and the rules it was read with (readMark)
 //   gta | on | ca   import that area          sites   read the websites that are due, for up to SITE_MINUTES
 //   counts          what is live now          refresh the provinces already on the site, when there is a new release, then sites
 // Safe to run again. The Admin setting supply_on is the off switch. Nothing here sends an email.
 import postgres from 'postgres';
 import { CANADA_BOX, latestRelease, looksWhole, ONTARIO_BOX, readPlaces } from '../../packages/kit/src/supply/overture.ts';
-import { dedupe, pickLocal } from '../../packages/kit/src/supply/kinds.ts';
+import { dedupe, pickLocal, readMark } from '../../packages/kit/src/supply/kinds.ts';
 import { QC_FILES, registryRows } from '../../packages/kit/src/supply/registry-qc.ts';
 import { READER, readSite } from '../../packages/kit/src/supply/site-read.ts';
 
@@ -69,10 +69,10 @@ async function sites() {
       for (let i = next++; i < due.length; i = next++) {
         const b = due[i];
         const f = await Promise.race([readSite(b.website, b.kind, { shared: b.shared === true, ...(b.photos === false ? {} : { site: 'https://boook.ca' }) }), new Promise((ok) => setTimeout(() => ok(null), 150_000))]).catch(() => null)
-          ?? { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, confirms: false, facts: {}, photos: [], photosUrl: null, why: 'too_slow' };
+          ?? { state: 'down', email: null, emailUrl: null, emailSure: false, noSolicit: false, offers: [], price: null, confirms: false, facts: {}, photos: [], photosUrl: null, why: 'too_slow' };
         states[f.state] = (states[f.state] ?? 0) + 1; read++; if (f.email) emails++; if (f.price) prices++; if (f.confirms) proved++; if (Object.keys(f.facts).length) facts++; if (f.why) why[f.why] = (why[f.why] ?? 0) + 1;
         if (f.photos.length) { withPhotos++; photos += f.photos.length; } if (f.photosWhy) photosWhy[f.photosWhy] = (photosWhy[f.photosWhy] ?? 0) + 1;
-        out.push({ id: b.id, state: f.state, email: f.email, emailUrl: f.emailUrl, noSolicit: f.noSolicit, offers: f.offers, price: f.price, confirms: f.confirms, facts: f.facts, photos: f.photos, photos_url: f.photosUrl, reader: READER });
+        out.push({ id: b.id, state: f.state, email: f.email, emailUrl: f.emailUrl, email_sure: f.emailSure, noSolicit: f.noSolicit, offers: f.offers, price: f.price, confirms: f.confirms, facts: f.facts, photos: f.photos, photos_url: f.photosUrl, reader: READER });
       }
     }));
     await sql`select app.supply_site_result(${sql.json(out)})`;
@@ -87,7 +87,7 @@ async function run() {
   if (AREAS[step]) return { ...(await importArea(AREAS[step], release)), ...(step === 'ca' ? { registry: await registry() } : {}), now: await counts() };
   if (step !== 'refresh') throw new Error('step: gta, on, ca, sites, counts or refresh');
   const regions = await call(sql`select coalesce(array_agg(distinct region), '{}') as v from app.supply_business where source in ('overture', 'registry')`);
-  const done = regions.length && release !== last ? await importArea({ box: CANADA_BOX, regions, whole: true }, release) : { release, unchanged: true };
+  const done = regions.length && readMark(release) !== last ? { ...(await importArea({ box: CANADA_BOX, regions, whole: true }, release)), release: readMark(release) } : { release: readMark(release), unchanged: true };
   return { ...done, registry: await registry(), ...(await sites()), now: await counts() };
 }
 // a reader that is still waiting on a dead site must not hold the job open
