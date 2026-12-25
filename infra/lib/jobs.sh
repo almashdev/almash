@@ -62,6 +62,13 @@ cmd_job() {
   if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
   else [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
   dir=$(readlink -f "$dir")
+  # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
+  # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
+  case "$name" in
+    app-stats | app-restart | *-check | hub-link | owner-link | mail-address | ses-test | ai-test) ;;
+    *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
+       flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
+  esac
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
   # Ajar's rental shops: the scripts import the kit's supply modules, which ship beside them (infra/jobs/ajar/kit-supply)
@@ -84,6 +91,9 @@ cmd_job() {
       [ "$s" != hub ] && [ -f "$STATE/web-$s.tag" ] || die "app-restart: $s is not a running site"
       ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "app-restart: $s did not start again; the old one keeps serving"
       echo "$s: restarted" ;;
+    *:test-pay-check)
+      # read only, counts only: rows made by the test card, and how mail left the site
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-pay-check.mjs" ;;
     *:app-stats)
       # read only: why is a site slow or unhealthy? Its containers, the machine, and 15 minutes of requests. Counts only: no
       # address, no query and no log line of the app is printed (the workflow's log is public)
