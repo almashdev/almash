@@ -1,4 +1,4 @@
--- A deposit hold taken again before the bank lets it go (kit 0.75.0, REQ-112; reference platform REQ-0726). After payments.sql.tmpl.
+-- A deposit hold taken again before the bank lets it go (kit 0.80.0, REQ-112; reference platform REQ-0726). After payments.sql.tmpl.
 -- The site places the new hold first (kit payments renewHold), then calls this: the ledger lets the old one go and records the new one
 -- in one step, so a rental is never without a hold and never has two in the books. Only then is the old one cancelled at the
 -- processor. p_old: the old hold's processor id. p: as app.payment_record.

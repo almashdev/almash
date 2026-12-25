@@ -4,13 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Outbox } from '../../uploads/core';
 import { useUploads, useUploadUser } from '../../uploads/use';
 import type { AppUploads, PickOptions } from './uploads';
-import { radius, space, type, useTheme } from './theme';
+import { space, type, useTheme } from './theme';
 import { Button, P } from './ui';
 
 /** Many photos at once from the library, or one from the camera. The person can carry on while they send. */
 export function MultiPhoto({ box, label, hint, camera = true, chooseLabel, ...o }: PickOptions & { box: AppUploads; label: string; hint?: string; camera?: boolean; chooseLabel?: string }) {
   useUploads(box);
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const w = box.words;
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -21,22 +21,24 @@ export function MultiPhoto({ box, label, hint, camera = true, chooseLabel, ...o 
   const line = [note, box.line(o.group)].filter(Boolean).join(' ');
   return (
     <View style={{ gap: space.s }}>
-      <Text style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{label}</Text>
+      <Text style={[look.strong, { color: c.text, fontSize: type.body }]}>{label}</Text>
       {hint ? <P quiet>{hint}</P> : null}
       <Button title={chooseLabel ?? w.choose} kind="quiet" busy={busy} disabled={full} onPress={() => go('library')} />
       {camera ? <Button title={w.camera} kind="quiet" disabled={busy || full} onPress={() => go('camera')} /> : null}
-      {line ? <Text accessibilityLiveRegion="polite" style={{ color: c.text2, fontSize: type.body }}>{line}</Text> : null}
+      {line ? <Text accessibilityLiveRegion="polite" style={[look.words, { color: c.text2, fontSize: type.body }]}>{line}</Text> : null}
       {jobs.map((j, i) => {
         const state = j.state === 'refused' ? j.error ?? w.refused : j.state === 'done' ? w.done : j.state === 'sending' ? `${w.sending}${j.progress ? ` ${j.progress}%` : ''}` : j.error ? w.retrying : w.waiting;
         const uri = j.file?.uri;
         return (
           <View key={j.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.m, borderTopWidth: 1, borderColor: c.line, paddingVertical: space.s }}>
-            <View style={{ width: 64, height: 64, borderRadius: radius.inner, overflow: 'hidden', backgroundColor: c.surface }}>
+            <View style={{ width: 64, height: 64, borderRadius: look.inner, overflow: 'hidden', backgroundColor: c.surface }}>
               {uri && j.type.startsWith('image/') ? <Image source={{ uri }} resizeMethod="resize" accessible={false} style={{ flex: 1 }} /> : null}
             </View>
-            <Text style={{ flex: 1, minWidth: 96, color: j.state === 'refused' ? c.bad : c.text, fontSize: type.body }}>{state}</Text>
-            {j.state === 'refused' ? <Button title={w.retry} label={`${w.retry} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.retry(j.id)} /> : null}
-            <Button title={w.remove} label={`${w.remove} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.remove(j.id)} />
+            <Text style={[look.words, { flex: 1, minWidth: 96, color: j.state === 'refused' ? c.bad : c.text, fontSize: type.body }]}>{state}</Text>
+            <View style={{ flexDirection: 'row', gap: space.s, width: j.state === 'refused' ? '100%' : undefined }}>
+              {j.state === 'refused' ? <Button title={w.retry} label={`${w.retry} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.retry(j.id)} /> : null}
+              <Button title={w.remove} label={`${w.remove} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.remove(j.id)} />
+            </View>
           </View>
         );
       })}
@@ -51,7 +53,7 @@ export function UploadTray({ box, user, onSaved, open, bottom = 0 }: {
 }) {
   useUploads(box);
   useUploadUser(box, user);
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const inset = useSafeAreaInsets();
   const saved = useRef(onSaved);
   useEffect(() => { saved.current = onSaved; });
@@ -60,10 +62,10 @@ export function UploadTray({ box, user, onSaved, open, bottom = 0 }: {
   const { going, refused, waiting, bad } = box.tray();
   if (!going.length && !refused.length && !waiting.length && !bad.length) return null;
   const line = [going.length ? `${w.tray(going.length)}${going.every((j) => j.error) ? `: ${w.noConnection}` : ''}.` : '', ...waiting.slice(0, 1).map((f) => `${w.saves(f.label)}.`)].filter(Boolean).join(' ');
-  const text = { color: c.text, fontSize: type.small };
+  const text = { ...look.words, color: c.text, fontSize: type.small };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: space.s, right: space.s, bottom: bottom + inset.bottom + space.s, alignItems: 'center' }}>
-      <View style={{ width: '100%', maxWidth: 560, gap: space.s, padding: space.m, borderRadius: radius.outer, borderWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
+      <View style={{ width: '100%', maxWidth: 560, gap: space.s, padding: space.m, borderRadius: look.corner, borderWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
         {line ? <Text accessibilityLiveRegion="polite" style={text}>{line}</Text> : null}
         {refused.map((j) => (
           <View key={j.id} style={{ gap: space.xs }}><Text style={text}>{`${j.name || w.photo(1)}: ${j.error ?? ''}`}</Text>

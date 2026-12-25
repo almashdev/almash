@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { rankItems, type Item, type RecordGroup } from './rank.ts';
+import { addRecent, rankItems, readRecent, type Item, type Recent, type RecordGroup } from './rank.ts';
 
 // The one search box of a site and its portals (from CarmaCars features/search/SiteSearch.tsx, brand-neutral).
 // "/" or Ctrl+K (Cmd+K on a Mac) opens it, except where a page has its own: an element with data-testid="admin-jump"
@@ -43,10 +43,12 @@ export function SiteSearch({ brand, groups, order, indexUrl = '/api/search/index
   const [records, setRecords] = useState<{ q: string; groups: RecordGroup[]; message?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const signedOut = useRef(false);
+  const [recent, setRecent] = useState<Recent[]>([]);
   const seq = order ?? Object.keys(groups);
 
   const open = () => {
     setQ(''); setAt(0); setRecords(null);
+    try { setRecent(readRecent(localStorage.getItem('aksr-recent'))); } catch { /* private mode */ }
     if (!dlg.current?.open) dlg.current?.showModal();
     requestAnimationFrame(() => input.current?.focus());
     void loadIndex(indexUrl).then(setItems);
@@ -92,7 +94,7 @@ export function SiteSearch({ brand, groups, order, indexUrl = '/api/search/index
 
   const options = useMemo<Option[]>(() => {
     const term = q.trim();
-    if (!term) return [];
+    if (!term) return recent.map((r) => ({ ...r, key: `h-${r.href}`, group: 'Recent' }));
     const out: Option[] = [];
     if (records && records.q === term) {
       for (const g of records.groups) for (const r of g.rows.slice(0, 6)) out.push({ key: `r-${g.key}-${r.href}`, label: r.title, sub: r.sub, href: r.href, group: g.label });
@@ -100,18 +102,20 @@ export function SiteSearch({ brand, groups, order, indexUrl = '/api/search/index
     const found = rankItems(items, term, 24);
     for (const g of seq) for (const it of found.filter((x) => x.g === g).slice(0, 6)) out.push({ key: `i-${it.h}-${it.t}`, label: it.t, sub: it.s, href: it.h, group: groups[g] ?? g });
     return out;
-  }, [q, items, records, groups, seq]);
+  }, [q, items, records, recent, groups, seq]);
 
-  const go = (href: string) => { close(); if (navigate) navigate(href); else window.location.assign(href); };
+  const go = (o: Option) => {
+    if (!o.key.startsWith('r-')) { try { localStorage.setItem('aksr-recent', JSON.stringify(addRecent(recent, { label: o.label, sub: o.sub, href: o.href }))); } catch { /* private mode */ } }
+    close(); if (navigate) navigate(o.href); else window.location.assign(o.href);
+  };
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setAt((a) => Math.min(options.length - 1, a + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((a) => Math.max(0, a - 1)); }
-    else if (e.key === 'Enter') { e.preventDefault(); const o = options[at]; if (o) go(o.href); }
+    else if (e.key === 'Enter') { e.preventDefault(); const o = options[at]; if (o) go(o); }
   };
   useEffect(() => { document.getElementById(`${idp}-o${at}`)?.scrollIntoView({ block: 'nearest' }); }, [at, idp]);
 
   const list = `${idp}-list`;
-  let lastGroup = '';
   const icon = (n: number) => (
     <svg viewBox="0 0 20 20" width={n} height={n} aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M8.5 3a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM12.5 12.5 17 17" /></svg>);
   return (
@@ -132,11 +136,10 @@ export function SiteSearch({ brand, groups, order, indexUrl = '/api/search/index
           </div>
           <ul className="aksr__list" id={list} role="listbox" aria-label="Results" data-testid="site-search-results">
             {options.map((o, i) => {
-              const head = o.group !== lastGroup ? o.group : null;
-              lastGroup = o.group;
+              const head = o.group !== options[i - 1]?.group ? o.group : null;
               return (
                 <li key={o.key} id={`${idp}-o${i}`} role="option" aria-selected={i === at} className={`aksr__opt${i === at ? ' is-on' : ''}${head ? ' aksr__opt--first' : ''}`}
-                  data-group={head ?? undefined} onMouseEnter={() => setAt(i)} onClick={() => go(o.href)}>
+                  data-group={head ?? undefined} onMouseEnter={() => setAt(i)} onClick={() => go(o)}>
                   <span className="aksr__label">{o.label}</span>
                   {o.sub && <span className="aksr__sub">{o.sub}</span>}
                 </li>);

@@ -306,7 +306,7 @@ begin
   end if;
   t := regexp_replace(t, '\m(no|not|never|cannot|can''t|don''t)\M( \w+){0,3} discounts?\M', ' ', 'g');
   if t ~ '(\d\s?k\M)' then return format('%s is not a number our records show in this run as ours. Write every amount in full.', substring(t from '[\d.,]+\s?k\M')); end if;
-  if t ~ '(\mwaiv\w*|\mhalf\M|\mmoiti[eé]|\mdiscount\w*|\mrabais\M|\mon the house\M|(\mis|\mare|''s) on us\M|\mgratis\M|\moffert\w*\M|\m(costs?|pay|pays|owe|owes) (you )?nothing\M|\mwe(''ll| will| can) cover (it|the|your|this|that)\M|\mwe cover (it|(the|your) (cost|fee|price|bill|rest|deposit|stay))\M)' then return 'An agent gives nothing away: no waived fee, no half price, no discount. Hand back.'; end if;
+  if t ~ '(\mwaiv\w*|\mhalf\M|\mmoiti[eé]|\mdiscount\w*|\mrabais\M|\mon the house\M|(\mis|\mare|''s) on us\M|\mgratis\M|\moffert\w*\M|\m(costs?|pay|pays|owe|owes) (you )?nothing\M|\mwe(''ll| will| can) cover (it|the|your|this|that)\M|\mwe cover (it|(the|your) (cost|fee|price|bill|rest|deposit|stay))\M)' then return 'An agent gives nothing away: no waived fee, no half price, no discount, and never the words costs nothing. Leave that sentence out and answer the rest. Hand back when it is all they ask.'; end if;
   select coalesce(array_agg(distinct f), '{}') into v_ok from app.agent_call c, unnest(c.figures) f where c.item_id = p_item and c.state = 'read';
   select lower(string_agg(c.answer, ' ')) into v_facts from app.agent_call c where c.item_id = p_item and c.state = 'read' and c.tag = 'facts';
   select lower(concat_ws(' ', (select concat_ws(' ', i.title, i.detail) from app.agent_item i where i.id = p_item), (select string_agg(c.answer, ' ') from app.agent_call c where c.item_id = p_item and c.state = 'read'))) into v_said;

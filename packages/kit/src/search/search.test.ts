@@ -1,7 +1,7 @@
 // Kit search ranking.   npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { norm, rankItems, checkItems, type Item } from './rank.ts';
+import { norm, rankItems, checkItems, addRecent, readRecent, type Item } from './rank.ts';
 
 const GROUPS = { portals: 'Sign in', pages: 'Pages', products: 'Products' };
 const ALL: Item[] = [
@@ -40,4 +40,12 @@ test('checkItems flags bad paths, unknown groups and repeats', () => {
   const bad = checkItems([ALL[0]!, ALL[0]!, { t: 'x', h: '//evil.test', g: 'nope' }], GROUPS);
   
   assert.ok(bad.some((b) => b.startsWith('twice')) && bad.some((b) => b.includes('not a local path')) && bad.some((b) => b.includes('unknown group')));
+});
+
+// REQ-131: recent picks, newest first, five at most, same-site paths only.
+test('REQ-131: recent picks', () => {
+  let list = readRecent(null);
+  for (const n of [1, 2, 3, 4, 5, 6, 3]) list = addRecent(list, { label: `P${n}`, href: `/p${n}` });
+  assert.deepEqual(list.map((r) => r.href), ['/p3', '/p6', '/p5', '/p4', '/p2']);
+  assert.deepEqual(readRecent('[{"label":"x","href":"//evil.example"}]'), []);
 });

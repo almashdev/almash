@@ -1,4 +1,4 @@
-// "Good to go" or "Not yet" before a rental, a stay or a job starts (kit 0.75.0, REQ-112; reference platform REQ-1367, 1390).
+// "Good to go" or "Not yet" before a rental, a stay or a job starts (kit 0.80.0, REQ-112; reference platform REQ-1367, 1390).
 // The brand writes the lines from its own facts, best in the database so that the page, the phone app and the rule that
 // refuses the start read one list. This file counts them and says it in words; no React, so tests and the phone app use it.
 

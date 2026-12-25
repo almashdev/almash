@@ -1278,3 +1278,12 @@ How to use this file:
 - Proof: Dec 25 2026 12:30 UTC: the Zillions address is set on the server. Earlier: Dec 25 2026 11:26 UTC: AdRunners address live and set (release run 51773171747, 0118, server job 51777457519); no marketing email there. Open: confirm Zillions is set. Earlier: Dec 25 2026 11:05 UTC: address set and live on almash.ca (footer and privacy page), CleanGuys (server job 51772979946, offer emails stay off, PR 117) and TokenRocket (job 51770819947). AdRunners shows it from its own setting (PR 109) and the server job was added (almash PR 428); Zillions job added (PR 429). BuyBack keeps it empty until its go-live step. Ajar and Boook had it for invitations. No marketing email started.
 - Test: cleanguys db/tests/12_notifications.sql; adrunners tests/unit/emails.test.ts; tokenrocket.ca emails/emails.test.ts
 - Done when: each brand that sends marketing email shows the address from its settings, with no address in code.
+
+### REQ-131 Design tips from a reel: email typo hint, recent searches, messages showing at once
+- Status: in progress
+- Asked: Dec 25 2026 20:18 UTC (owner)
+- Owner: sent the link of a design tips reel, with no other words (instagram.com/reel/DhUZ49IRRj7).
+- Rule: the tips of the reel not already covered are applied. Three are new: a hint for a mistyped email address when the person leaves the field, recent picks in the header search, and a sent message showing at once. Built once in the kit; each brand that has the screen only turns it on. The CarmaCars half has its own number there.
+- Proof: Dec 25 2026 20:25 UTC: the reel is read (9 tips) and checked against the sites; the three new ones are being built.
+- Test: GAP
+- Done when: the three are in the kit, every brand with such a screen is on that kit tag and live, each with a test.

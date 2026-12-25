@@ -3,7 +3,7 @@
 One native foundation for every brand app. A brand app configures it (theme tokens, API paths, screens) and never copies it.
 
 - `pull-actions.ts`, `api-core.ts`, `parity.ts`: pure TypeScript, tested with `npm test`.
-- `rn/theme.tsx`: `ThemeProvider` with the brand's light and dark colours, motion, spacing, type, reduced motion.
+- `rn/theme.tsx`: `ThemeProvider` with the brand's light and dark colours, motion, spacing, type, reduced motion. `look` in the brand's theme (corner, inner, words, strong, button) gives the kit's own parts the brand's corners and typefaces.
 - `rn/ui.tsx`: Button, Field, Screen, Card, Row, Badge, Photo, Skeleton, Empty, Sheet, Reveal, Pressy.
 - `rn/PullActions.tsx`: `PullActionsList`, a list that refreshes, shows search or opens an action tray on a longer pull.
 - `signin.ts`: staff sign-in through the phone browser with PKCE. `marketing.ts`, `rn/Marketing.tsx`: the hero, showcase, marquee, places map, timeline and footer blocks (a live map when the brand app has react-native-maps, else a list).

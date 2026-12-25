@@ -251,6 +251,12 @@ const H: Record<string, Handler> = {
     await call('notify_set', s.staff_id, json({ digest_morning: Boolean(p.digest_morning), digest_eod: Boolean(p.digest_eod), digest_weekly: Boolean(p.digest_weekly) }));
     return ok();
   },
+  // 0040: a person's own details (REQ-112). The database checks each one; an empty field leaves what is there
+  'details.save': async (s, raw) => {
+    const p = z.object({ phone: z.string().max(40).optional().nullable(), home_address: z.string().max(300).optional().nullable(), pay_method: z.enum(['etransfer', 'wise']).optional().nullable(), pay_email: z.string().max(200).optional().nullable() }).parse(raw);
+    await call('staff_details_save', s.staff_id, json(p));
+    return ok();
+  },
   // 0035: a month's goal, saved views, and signing out one of your own devices
   'goal.save': async (s, raw) => {
     const p = z.object({ business: slug, currency: z.string().regex(/^[A-Za-z]{3}$/), amount: z.coerce.number().min(0).max(1_000_000_000).optional() }).parse(raw);

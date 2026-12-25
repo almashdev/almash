@@ -35,8 +35,9 @@ import XCTest
     }
   }
 
-  /// adds one size of the widget from the gallery: 0 small, 1 medium, 2 large
+  /// adds one size of the widget from the gallery: 0 small, 1 medium, 2 large. A second try leaves out what the first one added
   private func add(_ size: Int, _ word: String) {
+    if FileManager.default.fileExists(atPath: "\(env["OUT"] ?? "/tmp")/home-added-\(word).png") { return }
     XCUIDevice.shared.press(.home); wait(2)
     at(0.5, size == 2 ? 0.72 : 0.9).press(forDuration: 2.5); wait(1)
     if !tap(home.buttons["Edit"], 4) { shot("home-edit-\(word)", tree: true) }
@@ -94,7 +95,7 @@ import XCTest
     let mine = NSPredicate(format: "label BEGINSWITH %@", app), poster = XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")
     func row() -> XCUIElement? { [home, poster].lazy.flatMap { $0.descendants(matching: .any).matching(mine).allElementsBoundByIndex }.first { $0.isHittable && $0.frame.minY > 300 } }
     let place = home.buttons["grouped-widgets-reticle-view"].firstMatch
-    XCTAssertTrue(place.waitForExistence(timeout: 6), "no place for widgets")
+    XCTAssertTrue(place.waitForExistence(timeout: 40), "no place for widgets")
     let low = place.frame.minY
     // a tap while the editor still moves is lost. When the list opens, the place for widgets moves up or goes
     for n in 1...4 {

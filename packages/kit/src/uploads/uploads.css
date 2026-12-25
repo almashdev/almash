@@ -29,11 +29,18 @@
 .akup-item--bad .akup-thumb { grid-row: span 2; align-self: start; }
 .akup-item--bad .akup-actions { display: flex; }
 .akup-item--bad .akup-btn { width: auto; }
-.akup-tray { position: fixed; z-index: 90; left: 8px; right: 8px; bottom: calc(8px + var(--akup-bottom, 0px) + env(safe-area-inset-bottom, 0px)); max-width: 35rem; margin-inline: auto; box-sizing: border-box;
+.akup-tray { position: fixed; z-index: 90; left: 8px; right: 8px; bottom: calc(8px + max(var(--akup-bottom, 0px), var(--akup-cookie, 0px)) + env(safe-area-inset-bottom, 0px)); max-width: 35rem; margin-inline: auto; box-sizing: border-box;
   max-height: 40vh; overflow-y: auto; padding: .625rem 1rem; border-radius: 12px; border: 1px solid rgb(255 255 255 / .25); font-size: .875rem; line-height: 1.4;
   background: var(--akup-tray, #111); color: var(--akup-tray-ink, #fff); }
 .akup-tray p { margin: 0; overflow-wrap: anywhere; }
 .akup-tray p:empty { display: none; }
 .akup-tray__row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding-block: .5rem; }
 .akup-tray__row p { flex: 1 1 12rem; }
+/* above the cookie button or bar (ui/cookie-bar.css), which stand in the same place; a phone's cookie button sits higher over a bottom left launcher */
+body:has(.ckbar-chip) { --akup-cookie: 3rem; }
+body:has(.ckbar) { --akup-cookie: 6rem; }
+@media (max-width: 40rem) {
+  body:has(.ckbar-chip):has([data-ak-float="bl"]):not(:has([data-ak-card])) { --akup-cookie: 7rem; }
+  body:has(.ckbar) { --akup-cookie: 9rem; }
+}
 @media (prefers-reduced-motion: reduce) { .akup-btn { transition: none; } }

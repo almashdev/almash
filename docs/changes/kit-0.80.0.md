@@ -1,4 +1,4 @@
-# Kit 0.75.0: the start of a rental, a stay or a job, and deposits that wait (REQ-112)
+# Kit 0.80.0: the start of a rental, a stay or a job, and deposits that wait (REQ-112)
 
 A brand that only takes the new version changes nothing. The parts are independent. No package is added.
 
