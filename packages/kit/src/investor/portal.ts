@@ -5,6 +5,7 @@
 import { signFileUrl, checkFileUrl } from '../storage/links.ts';
 import { investorEmail, type InvestorBrand } from './email.ts';
 import { downloadName, isPdf, LIBRARY_MAX_BYTES, validLink, type InvestorAdmin, type InvestorMe, type Library } from './library.ts';
+import { isoDay } from '../time/clock.ts';
 
 export interface InvestorDeps {
   /** The business slug: the cookie is named after it */
@@ -169,7 +170,7 @@ export async function adminSaveDocument(d: InvestorDeps, staff: string, form: Fo
       p.link_url = link;
     } else return { ok: false, message: 'Choose a PDF or give a link to the deck.' };
     const r = await d.call<{ item: string; version: number; title: string; kind: string; told: Array<{ id: string; name: string; email: string }> }>('library_save', p);
-    const date = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+    const date = isoDay();
     const rows = r.told.map((t) => ({ investor: t.id, ...investorEmail(d.brand, { kind: 'document_updated', name: t.name, title: r.title, section: r.kind, version: r.version, date, link: abs(d, `${base(d)}/documents`) }) }));
     if (rows.length) await d.call('mail', { staff, rows: rows.map((x) => ({ investor: x.investor, subject: x.subject, html: x.html, text: x.text })) });
     return { ok: true, message: `Version ${r.version} of ${r.title} is in the library${rows.length ? `; ${rows.length} investor${rows.length === 1 ? '' : 's'} told` : ''}.` };

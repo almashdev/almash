@@ -72,7 +72,7 @@ The owner sets the group links with **Set the group links**.
 ## Switch on the customer login {#customer-login}
 > blurb: One Almash sign-in for customers. The owner decides, business by business.
 
-Every business starts with it off.
+Every business starts with it off. In the hub it is now switched on for Ajar, the first one. Ajar's website shows the button only when its own setting is on too.
 
 1. Check with a developer that the business's website has the Almash button and its return page live.
 2. In the hub, open **Businesses** and check that the login is on for the whole hub: the button at the top then says **Switch off the customer login**.

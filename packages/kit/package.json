@@ -269,6 +269,11 @@
       "types": "./src/client-error/index.ts",
       "default": "./dist/client-error/index.js"
     },
+    "./client-error/old-browsers": {
+      "types": "./src/client-error/old-browsers.ts",
+      "default": "./dist/client-error/old-browsers.js"
+    },
+    "./css/old-browsers": "./src/css/old-browsers.mjs",
     "./client-error/StaleGuard": {
       "types": "./src/client-error/StaleGuard.tsx",
       "default": "./dist/client-error/StaleGuard.js"

@@ -135,7 +135,7 @@ How to use this file:
 
 ### REQ-012 Full keyword research for every Almash build
 - Status: in progress
-- Proof: Dec 25 2026: the document is on main in ajar, boook.ca, zillions, cleanguys, adrunners and tokenrocket.ca; buybackprogram.ca 86 and piggybank 78 wait for their next release. Gaps built: CleanGuys (live), AdRunners (PR 104: printing, delivery or both on every page family, grid now 820m addresses, not live), TokenRocket (PR 99, merged). Open: the gaps in the other five, and Search Console figures. Earlier: Dec 25 2026: docs/seo/keywords.md written for all eight brands: searches by intent, the page that should answer, who ranks now, and an offer check per page family. PRs: ajar 122, boook.ca 122, zillions 129, cleanguys 107, adrunners 102, buybackprogram.ca 86, tokenrocket.ca 98, piggybank 78. The gaps went to each brand's own work. Open: the gaps, a list bar with every offer on every page family, and Search Console figures (needs the owner's Connect; no volume is stated without it).
+- Proof: Dec 25 2026 07:00 UTC: Zillions gaps live since 05:24 UTC (PR 131), CleanGuys done but for Search Console, TokenRocket gaps on the server (run 51727727409), Ajar filters and offers live (PR 126). PiggyBank document is in its PR 79. Open: BuyBack and PiggyBank gaps, Search Console figures (owner). Earlier: Dec 25 2026: the document is on main in ajar, boook.ca, zillions, cleanguys, adrunners and tokenrocket.ca; buybackprogram.ca 86 and piggybank 78 wait for their next release. Gaps built: CleanGuys (live), AdRunners (PR 104: printing, delivery or both on every page family, grid now 820m addresses, not live), TokenRocket (PR 99, merged). Open: the gaps in the other five, and Search Console figures. Earlier: Dec 25 2026: docs/seo/keywords.md written for all eight brands: searches by intent, the page that should answer, who ranks now, and an offer check per page family. PRs: ajar 122, boook.ca 122, zillions 129, cleanguys 107, adrunners 102, buybackprogram.ca 86, tokenrocket.ca 98, piggybank 78. The gaps went to each brand's own work. Open: the gaps, a list bar with every offer on every page family, and Search Console figures (needs the owner's Connect; no volume is stated without it).
 - Test: cleanguys db/tests/99_every_service_linked.sql, src/lib/seo/cost.test.ts; adrunners tests/unit/seo-grid.test.ts, tests/e2e/routes.spec.ts; tokenrocket.ca src/site.test.ts; the other five GAP
 - Asked: Nov 27 04:01
 - Owner: "same for every Almash build"
@@ -533,7 +533,7 @@ How to use this file:
 - Status: in progress
 - Owner, Dec 24 2026 20:15 UTC: "Make sure you build the agents for every single type of staff, for every single build, and then also make sure that the apps and websites are all built for every single business."
 - Design, Dec 24: one shared agent module in the kit, one migration per brand, one runner on the Almash server. An agent works through its brand's own portal rules and stays off until the owner sets the budget.
-- Proof: Dec 25 2026: AdRunners and CleanGuys have an agent per staff role merged, off until the key and the budget are set (owner). Earlier: Dec 25 2026: kit 0.56.0 (almash PR 338, merged) with one agent for every staff role; merged in ajar 114, boook.ca 112, zillions 123, cleanguys 102, adrunners 100, buybackprogram.ca 84, piggybank 75. Open: tokenrocket.ca 94, the stricter rules PR of each brand, the live deploys, and the AI key with its budget (owner). Agents stay off until then. Earlier: queue doc sections 11, 14, 15; REQ-017 is the private plan
+- Proof: Dec 25 2026 07:00 UTC: the stricter rules PR is merged in boook.ca 120, zillions 132, adrunners 101, buybackprogram.ca 85 and 87, tokenrocket.ca 94; open in ajar 120, cleanguys 105, piggybank 77 and 80. Kit 0.65.0 (almash PR 404) and one runner for every site with one shared monthly limit (almash PR 405). Earlier: Dec 25 2026: AdRunners and CleanGuys have an agent per staff role merged, off until the key and the budget are set (owner). Earlier: Dec 25 2026: kit 0.56.0 (almash PR 338, merged) with one agent for every staff role; merged in ajar 114, boook.ca 112, zillions 123, cleanguys 102, adrunners 100, buybackprogram.ca 84, piggybank 75. Open: tokenrocket.ca 94, the stricter rules PR of each brand, the live deploys, and the AI key with its budget (owner). Agents stay off until then. Earlier: queue doc sections 11, 14, 15; REQ-017 is the private plan
 - Test: adrunners db/tests/74_role_agents.sql, tests/unit/agents.test.ts; cleanguys db/tests/68_role_agents.sql; other brands GAP
 - Asked: Nov 30
 - Owner: "all of the staff types for VAs, such as customer service, fleet, finance, growth, and maybe even sales, can be created into agents. And admin can monitor these agents, or we can hire one full-time VA to monitor these agents. Either across all businesses or just for CarmaCars."
@@ -611,9 +611,9 @@ How to use this file:
 - Added Done when (Dec 4): each brand's port log names the CarmaCars commit it is ported through, no older than one week.
 
 ### REQ-057 Almash uses its own Airwallex account
-- Status: not started
-- Proof: not started
-- Test: to be added with the work
+- Status: in progress
+- Proof: Dec 25 2026 07:00 UTC: a repeated refund returns the first one (almash PR 392, live as kit 0.60.3); refund and dispute messages are read in one place in the kit (almash PR 401); Ajar records them and counts a wallet refund once (PR 126, 0162); AdRunners answered them with an error and never recorded them, fixed in PR 106; CleanGuys refund with a lost answer is safe to check again, live (PR 111, 0137). The card keys wait for the owner.
+- Test: packages/kit airwallex.test.ts, packages/kit/src/sql/tests/04_payments.sql, infra/tests/live-check.test.sh; cleanguys db/tests/19_job_money.sql, src/server/refund.test.ts
 - Asked: Dec 4 10:10 (recorded Dec 4 from the chat audit)
 - Owner: "Almash will use its own airwallex account"
 - Rule: The Almash businesses take card payments through their own Airwallex account, separate from the CarmaCars account (TokenRocket stays on crypto wallets).
@@ -796,8 +796,8 @@ How to use this file:
 
 ### REQ-078 One owner for every shared feature: the kit is installed, not copied (CarmaCars single-owner work)
 - Status: done
-- Proof: Dec 25 2026: uploads are kept in a server folder inside the nightly backup on seven sites (almash PRs 369, 377, 381); Zillions still needs its own change. Earlier: Checked Dec 23 2026: no brand repo holds packages/kit; all eight install the kit by tag; the word Helcim is left only in comments, a list of banned words and old immutable migrations. Earlier: docs/almash-port/single-owner.md (line counts per repo: 8 brands 1,276,873 to 1,021,132 lines, -20%); kit releases kit-v0.5.1 (package, push, native-app bins), 0.6.0 (ledger, native helpers), 0.7.0 (Helcim removed), 0.8.0 (store app shell), 0.10.0 (prize games, motion, page loader, phone alerts card; brand merges BuyBack 32, Ajar 44, CleanGuys 45, Boook 50, Zillions 66, -4,559 brand lines), tagged by .github/workflows/kit-release.yml; brand merges Dec 6: AdRunners 43, TokenRocket 43 and 44, Zillions 62, Boook 43, BuyBack 31, PiggyBank 29, Ajar 43, CleanGuys 43
-- Test: packages/kit/src/package.test.ts (every export, bin and compiled file), src/push/fcm.test.ts; each brand's full local suite before its merge; infra/tests/files-kept.test.sh
+- Proof: Dec 25 2026 07:00 UTC: the nightly copy of uploaded files is live for all eight sites (almash PR 388, run 51722785106), so Zillions needs no change of its own; crash recovery is one kit part (PR 401). Earlier: Dec 25 2026: uploads are kept in a server folder inside the nightly backup on seven sites (almash PRs 369, 377, 381); Zillions still needs its own change. Earlier: Checked Dec 23 2026: no brand repo holds packages/kit; all eight install the kit by tag; the word Helcim is left only in comments, a list of banned words and old immutable migrations. Earlier: docs/almash-port/single-owner.md (line counts per repo: 8 brands 1,276,873 to 1,021,132 lines, -20%); kit releases kit-v0.5.1 (package, push, native-app bins), 0.6.0 (ledger, native helpers), 0.7.0 (Helcim removed), 0.8.0 (store app shell), 0.10.0 (prize games, motion, page loader, phone alerts card; brand merges BuyBack 32, Ajar 44, CleanGuys 45, Boook 50, Zillions 66, -4,559 brand lines), tagged by .github/workflows/kit-release.yml; brand merges Dec 6: AdRunners 43, TokenRocket 43 and 44, Zillions 62, Boook 43, BuyBack 31, PiggyBank 29, Ajar 43, CleanGuys 43
+- Test: packages/kit/src/package.test.ts (every export, bin and compiled file), src/push/fcm.test.ts; each brand's full local suite before its merge; infra/tests/files-kept.test.sh; infra/tests/files-backup.test.sh
 - Asked: Dec 6 03:23 to 03:53
 - Owner (Dec 6 03:23, about CarmaCars): "R we doing single owner architecture? Look through our code base and look for examples of that and try to cut down the code base in like half. Make sure we don't have split architecture for the same things"
 - Owner (Dec 6 03:28): "Do this for all builds obviously"
@@ -1127,8 +1127,8 @@ How to use this file:
 - Asked: Dec 24 2026 20:14 UTC (owner)
 - Owner: "And do all of the ideas that I've previously noted, implement them all right now." (the shared login of REQ-041)
 - Rule: the hub issues the sign-in, one kit module reads it, each brand adds a small hook. Not CarmaCars and not PiggyBank. Marketing consent stays per brand.
-- Proof: Dec 25 2026: merged in AdRunners (not tried against the live hub), CleanGuys (switches on with the sign-in address) and TokenRocket (PR 96, not live). Earlier: almash PR 343 (hub 0033_customer_login, kit 0.52.0 customer-login); each brand adopts it from docs/kit/customer-login.md
-- Test: hub/db/tests, packages/kit/src/customer-login, hub/scripts/e2e/buttons.mjs; adrunners db/tests/99_login.sql, almash-login.test.ts, login.spec.ts
+- Proof: Dec 25 2026 07:00 UTC: the shared login is on in the hub for Ajar (almash PR 397, hub 0038). Left: one sign-in with the emailed code, typed by the owner, then Zillions and TokenRocket. Earlier: Dec 25 2026: merged in AdRunners (not tried against the live hub), CleanGuys (switches on with the sign-in address) and TokenRocket (PR 96, not live). Earlier: almash PR 343 (hub 0033_customer_login, kit 0.52.0 customer-login); each brand adopts it from docs/kit/customer-login.md
+- Test: hub/db/tests, packages/kit/src/customer-login, hub/scripts/e2e/buttons.mjs; adrunners db/tests/99_login.sql, almash-login.test.ts, login.spec.ts; hub/db/tests/33_customer_login.sql
 - Done when: a test customer signs in once and opens their account on every live hub brand, and a suspended one is refused on all of them.
 
 ### REQ-115 White-label plans, free and paid, from one kit module
@@ -1180,7 +1180,7 @@ How to use this file:
 - Owner (Dec 25 02:58 UTC): "Boook and ajar need pricing, calendar, info about the person, photos, details, everything. Make it more complete and build it more like CarmaCars"
 - Owner (Dec 25 03:00 UTC): "I think you can have way more businesses on a jar and way more stuff on book." Reading: marinas, paddle and tour companies and doubtful map entries come in when their own website proves that they rent; each page shows the facts its own site states (check-in, season, shortest stay, size, since when). Photos are never copied: a business adds its own when it takes the page over.
 - Rule: the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit. Small only: hotel groups, known big resorts, city hotels that do not call themselves an inn, a guest house or something else small, and names that are only an address are held, not shown.
-- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 15,000 to list. Live since Dec 25 2026 00:21 UTC, all Canada from 00:55 UTC. At 02:41 UTC, after all 11,086 waiting business sites were read: 14,379 live (stays 13,371, boats 698, chauffeurs 299, jet skis 53), 5,537 with a published email. The fix of the photo cleanup job is Boook PR 123, not live yet. Boook PR 119 (migrations 0129, 0130) live Dec 25 01:45 UTC: honest wording when a business cannot be reached yet, invitation build-up and stops. Invitations are paused since Dec 25 02:25 UTC and none was ever sent: Boook had no LINK_SIGNING_KEY, so the job stopped quietly. The key is made (almash PR 379) and Boook reads it at its next deploy; the mail service accepted a test message to our own mailbox
+- Proof: Dec 25 2026 07:00 UTC: websites shared by several businesses are read one page each, and facts read before from such a portal are cleared (Boook PR 126, open). Earlier: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 15,000 to list. Live since Dec 25 2026 00:21 UTC, all Canada from 00:55 UTC. At 02:41 UTC, after all 11,086 waiting business sites were read: 14,379 live (stays 13,371, boats 698, chauffeurs 299, jet skis 53), 5,537 with a published email. The fix of the photo cleanup job is Boook PR 123, not live yet. Boook PR 119 (migrations 0129, 0130) live Dec 25 01:45 UTC: honest wording when a business cannot be reached yet, invitation build-up and stops. Invitations are paused since Dec 25 02:25 UTC and none was ever sent: Boook had no LINK_SIGNING_KEY, so the job stopped quietly. The key is made (almash PR 379) and Boook reads it at its next deploy; the mail service accepted a test message to our own mailbox
 - Test: Boook db/tests/58_supply.sql and its smoke run; packages/kit/src/supply/supply.test.ts; infra/tests/supply-refresh.test.sh
 - Done when: small stays, boat, jet ski and chauffeur businesses across Canada (Ontario first) are on boook.ca with what they offer; each with a published email has been invited to claim its account, with an unsubscribe link; cars come only from CarmaCars or from owners who post them; owners can post directly on Boook or Ajar and it shows on the other sites, with no double booking.
 
@@ -1188,8 +1188,8 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 24 2026 21:43 UTC (owner)
 - Owner: "make sure the app builds for each of the businesses is thoroughly done, including the widgets, the lock screen widget as well, the notifications, the dynamic island, and any other iPhone touches."
-- Proof: Dec 25 2026: phone layouts for iPhone, iPad and Duo built in CleanGuys and checked in a browser build in AdRunners; Simulator pictures wait for a Mac machine (cleanguys runs 51714777780 and 51714780094). Widgets and Live Activities open.
-- Test: GAP
+- Proof: Dec 25 2026 07:00 UTC: CleanGuys: iPhone (116), iPad (127) and Duo (194) pictures looked at one by one, faults fixed and live (runs 51714777780, 51722050240; second runs after the fixes wait for a Mac). AdRunners: 19 public and 28 signed-in screens on the three Simulators (PR 106). TokenRocket signed-in tour is PR 101. Earlier: Dec 25 2026: phone layouts for iPhone, iPad and Duo built in CleanGuys and checked in a browser build in AdRunners; Simulator pictures wait for a Mac machine (cleanguys runs 51714777780 and 51714780094). Widgets and Live Activities open.
+- Test: cleanguys apps/cleanguys-native/scripts/sim; adrunners apps/adrunners-native/scripts/saved-site.mjs; widgets and Live Activities GAP
 - Done when: each brand app has home and Lock Screen widgets, Live Activities with the Dynamic Island where the brand has something in progress to follow, and every event mapped per role to what it sends, where it shows and what a tap opens, with tests. Store release waits on the Almash Apple and Google accounts.
 
 ### REQ-121 New cars and listings pass between CarmaCars, Boook and Ajar by themselves
@@ -1205,23 +1205,23 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 25 2026 (owner)
 - Owner (Dec 25 2026): "Boook and ajar need pricing, calendar, info about the person, photos, details, everything. Make it more complete and build it more like CarmaCars"
-- Proof: none yet
-- Test: GAP
+- Proof: Dec 25 2026 07:00 UTC: Ajar live (PR 126, 0159): gallery, all prices, six-month calendar, who rents it out, what is included, area map, questions. Boook built in PR 125, not live.
+- Test: ajar database suite and browser tests of PR 126; Boook GAP until PR 125 merges
 - Done when: every listing shows price, live calendar, who you rent from, photos and details, or says plainly what we don't have, on site and app.
 
 ### REQ-123 Unfinished forms become leads on Boook and Ajar
 - Status: in progress
 - Asked: Dec 25 2026 (owner)
 - Owner (Dec 25 2026): "And the unfinished form stuff should be exactly like karma cars as well, right? They turn into a lead and they get added into that whole system of what a lead is, how to get contacted, stuff like that. And the same thing with photos. When the photos get looked at, it should, ask you what your phone number is. And any other features that you think should exist there should, exist as well."
-- Proof: none yet
-- Test: GAP
+- Proof: Dec 25 2026 07:00 UTC: Ajar live (PR 126, 0160; kit 0.63.0, almash PR 402). Boook waits for its next release.
+- Test: ajar database suite of PR 126; Boook GAP
 - Done when: a form left unfinished with a contact makes a lead with the CarmaCars follow-up, and opening the photos asks for a phone number.
 
 ### REQ-124 Many more businesses on Ajar and Boook
 - Status: in progress
 - Asked: Dec 25 2026 (owner)
 - Owner (Dec 25 2026): "And I think you can have way more businesses on a jar and way more stuff on book."
-- Proof: Dec 25 2026: kit 0.59.1; Boook PR 124 merged (migration 0132), 10,191 found but held back and 7% of the live ones with a price before it. The new counts follow. Earlier: before, 14,379 live on Boook; almash PRs 382 and 384, Boook PR 124
+- Proof: Dec 25 2026 07:00 UTC: more rental shops from every province are in Ajar PR 125 (open). Earlier: Dec 25 2026: kit 0.59.1; Boook PR 124 merged (migration 0132), 10,191 found but held back and 7% of the live ones with a price before it. The new counts follow. Earlier: before, 14,379 live on Boook; almash PRs 382 and 384, Boook PR 124
 - Test: packages/kit/src/supply/supply.test.ts; Boook db/tests/58_supply.sql
 - Done when: both sites show clearly more real businesses than on Dec 25 2026, with counts.
 
@@ -1229,7 +1229,7 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 25 2026 (owner)
 - Owner (Dec 25 2026): "The book stuff is just laid out really weirdly. It shows cars as one section, and then it shows vehicles or like boats and jet skis and stays all as one other section, all grouped together. It's just not the right workflow. You should have everything together, all under one section, with filters allowing you to filter out by what you would like to book exactly. Like by category, and then by like location, or like by like condo or house, like stuff like that, like just, you know, accurate filters. And maybe like by bedroom, or by like just as many relevant filters as you can think of."
-- Proof: none yet
+- Proof: Dec 25 2026 07:00 UTC: kit 0.61.0 and 0.62.0 browse; Boook PR 125 open, not live.
 - Test: GAP
 - Done when: cars, boats, jet skis, stays and chauffeurs are in one list, with filters for category, place, home type, bedrooms and more.
 
@@ -1237,8 +1237,8 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 25 2026 (owner)
 - Owner (Dec 25 2026): "A jar also definitely needs filters and categories and stuff like that."
-- Proof: none yet
-- Test: GAP
+- Proof: Dec 25 2026 07:00 UTC: live on ajar.rent, database 0163 (PRs 126 to 128, 0161): kind, days, price, distance, condition, rating and what fits each category, with counts, website and app. Open: the Ajar thread confirms every list by eye.
+- Test: ajar browser tests of PRs 126 to 128
 - Done when: every Ajar list has them.
 
 ### REQ-127 Staff read What's new to the end, never redo the academy, and every change reaches guides, academy and decks
@@ -1248,8 +1248,8 @@ How to use this file:
 - Owner (Dec 25 2026): "make sure all these changes that you're making are reflecting each business's guide and academy and stuff like that. And investor decks."
 - Owner (Dec 25 2026 04:39Z): "when you're done all of these changes, make sure that you are doing the Academy and Guide and Investor Deck changes as well."
 - Rule: in every business, the What's new pop-up cannot be closed before its end was reached and shows every unseen note; an academy section keeps its slug, so a pass is kept; a change to the screens ships with its guide, What's new note, release note (the investor deck reads it) and corrected academy text, or a line that says why not.
-- Proof: Dec 25 2026: AdRunners (PR 105) and CleanGuys (PR 110) merged kit 0.60.1. Earlier: kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version
-- Test: packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts; adrunners staff.spec.ts
+- Proof: Dec 25 2026 07:00 UTC: CleanGuys live (PRs 108, 110, 111), TokenRocket on the server (PR 100), Ajar live (0163), AdRunners merged. Earlier: Dec 25 2026: AdRunners (PR 105) and CleanGuys (PR 110) merged kit 0.60.1. Earlier: kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version
+- Test: packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts; adrunners staff.spec.ts; npm run learn:check in the CI of cleanguys and adrunners
 - Done when: every brand runs kit 0.60.0 or later, its CI runs `learn:check`, and its staff pop-up needs the scroll on the live site.
 
 ### REQ-128 Every code base is about half its size, with nothing lost
@@ -1266,6 +1266,6 @@ How to use this file:
 - Asked: Dec 25 2026 04:50 UTC (owner)
 - Owner: "So what's the real pictures whenever they're available on that respective website and do that for a jar and for book, and make sure that the sorting of the feed and the sample photos is applicable to both as well."
 - Rule: read as "show the real pictures". An item shows, in this order, the business's own upload, one picture from its own website with a credit and a link, a labelled example photo, a drawing. No picture comes from a marketplace or from a site that forbids it, and a business can have its picture removed with one click. Feed sorting and example photos are one kit module used by both sites. Replaces the earlier rule that photos are not copied (REQ-119).
-- Proof: none yet
-- Test: GAP
+- Proof: Dec 25 2026 07:00 UTC: kit reader of a business website, credited (almash PR 398). Only addresses are kept, each photo loads from the business, one click removes it. Boook PR 126 (0170) and Ajar PR 125 (0164) open, not live.
+- Test: boook.ca db/tests/58_supply.sql; ajar db/tests/99_zzzzzzzz_site_photos.sql, scripts/sourcing/photos.test.ts
 - Done when: both live sites show website pictures where a business has them, with credit, link and removal, the same feed sorting, and labelled example photos elsewhere.

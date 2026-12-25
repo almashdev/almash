@@ -12,6 +12,7 @@ export function safeNext(raw: string | null | undefined, fallback = '/'): string
   try {
     const u = new URL(raw, 'https://placeholder.invalid');
     if (u.origin !== 'https://placeholder.invalid') return fallback;
-    return u.pathname + u.search + u.hash;
+    const out = u.pathname + u.search + u.hash;
+    return out.startsWith('//') ? fallback : out;
   } catch { return fallback; }
 }

@@ -1,5 +1,6 @@
 // The investor Documents library (kit investor/, sql/investor-portal.sql.tmpl; reference platform release 50, 4300):
 // what the investor portal and Admin > Investors read. Pure: the pages, the actions and the unit tests share it.
+import { isoDay } from '../time/clock.ts';
 
 export interface LibraryVersion { id: string; version: number; file_kind: 'pdf' | 'link'; link_url: string | null; size_bytes: number | null; note: string | null; created_at: string; uploaded_by: string | null }
 export interface LibraryItem { id: string; title: string; kind: string; version: number; file_kind: 'pdf' | 'link'; updated_at: string; updated_on: string; link_url: string | null; size_bytes?: number | null; archived?: boolean; history?: LibraryVersion[] }
@@ -22,7 +23,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /** "November 24, 2026" from a Toronto date (YYYY-MM-DD) or an ISO time. */
 export function longDate(s: string | null | undefined): string {
   // a time is told as its day in Toronto: 9 in the evening there is already tomorrow in UTC
-  const day = /T\d{2}:/.test(s ?? '') ? new Date(s!).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }) : s;
+  const day = /T\d{2}:/.test(s ?? '') ? isoDay(s!) : s;
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day ?? '');
   return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : '';
 }

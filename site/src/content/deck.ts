@@ -62,7 +62,7 @@ export const deck: Deck = {
       'One Almash login for customers. It proves an email address; each business keeps its own accounts.',
       'Free and paid plans for partners who have their own site on one of our businesses, with prices and limits each business sets.',
       'Personal pages for sales staff.'
-    ], note: 'Sources: docs/kit/customer-login.md and docs/kit/plans.md. The login starts off for every business; plans and pages arrive with each business\'s own release.' },
+    ], note: 'Sources: docs/kit/customer-login.md and docs/kit/plans.md. The login starts off for every business and is switched on in the hub for Ajar first; plans and pages arrive with each business\'s own release.' },
     { kind: 'points', title: 'Team and operations', points: [
       'An owner-operator runs the group, with remote staff in executive assistance, customer service, operations and sales.',
       'Staff are hired centrally through almash.ca/careers. They sign the agreement, then finish the academy.',

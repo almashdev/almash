@@ -180,6 +180,9 @@ cmd_job() {
       # REQ-105, REQ-031: rental businesses of every province from the newest Overture Maps release; a province whose release is in
       # already is skipped; no email leaves; prints counts only; safe to run again
       job_run_node "$s" "$dir" "$shops; $run_ts scripts/sourcing/overture.mjs" ;;
+    ajar:sourcing-again)
+      # REQ-124: the same with the release that is in already, after a change of what the import takes (scripts/sourcing/pick.ts)
+      job_run_node "$s" "$dir" "$shops; FORCE=1 $run_ts scripts/sourcing/overture.mjs" ;;
     ajar:sourcing-items)
       # REQ-031: what those shops rent, from their own websites (robots.txt obeyed); bounded, goes on where it stopped; counts only
       job_run_node "$s" "$dir" "$shops; MAX_MINUTES=50 HOSTS=48 PAGES=50 $run_ts scripts/sourcing/items.mjs" ;;

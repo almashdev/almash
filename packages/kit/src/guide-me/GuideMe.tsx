@@ -218,6 +218,13 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
   // the menu: Escape and a click outside close it
   useEffect(() => {
     if (!menu) return;
+    // whole menu inside the window, wherever the button sits: a side menu on the left put it past the left edge
+    const el = menuRef.current, at = btn.current?.getBoundingClientRect();
+    if (el && at && getComputedStyle(el).position !== 'fixed') {
+      const r = el.getBoundingClientRect(), W = document.documentElement.clientWidth, H = window.innerHeight;
+      const inside = (v: number, size: number, max: number) => Math.max(8, Math.min(v, max - size - 8));
+      Object.assign(el.style, { position: 'fixed', right: 'auto', left: `${inside(at.right - r.width, r.width, W)}px`, top: `${inside(at.bottom + 8, r.height, H)}px` });
+    }
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenu(false); btn.current?.focus(); } };
     const out = (e: PointerEvent) => { if (!menuRef.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setMenu(false); };
     document.addEventListener('keydown', k); document.addEventListener('pointerdown', out, true);

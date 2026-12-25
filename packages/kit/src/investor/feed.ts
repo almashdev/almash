@@ -15,7 +15,7 @@ export const FEED_DENY: readonly RegExp[] = [
 ];
 
 const plain = (s: string): string => s.replace(/\*\*|__/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
-const cleanTitle = (t: string): string => plain(t).replace(/^R\d+[a-z]?\s*(port)?\s*:\s*/i, '');
+const cleanTitle = (t: string): string => plain(t).replace(/^R\d+[a-z]?\s*(port)?\s*:\s*/i, '').replace(/^[a-z]/, (c) => c.toUpperCase());
 
 /** The investor feed: newest first (dated releases first, then those not live yet), at most `limit` releases.
  *  `brands` are the names of the business's sister businesses (never shown: each portal names its own business only). */

@@ -7,7 +7,7 @@ import { SCHEMA_MARKER } from '@/lib/schema-marker';
 // carries the call. Never cached. The key is never logged.
 export const dynamic = 'force-dynamic';
 const H = { 'cache-control': 'no-store', 'x-almash-schema': SCHEMA_MARKER };
-const OPS = new Set(['alive', 'pack', 'pass', 'next', 'thread', 'finish']);
+const OPS = new Set(['alive', 'pack', 'pass', 'next', 'thread', 'finish', 'spend']);
 
 export async function POST(req: Request) {
   const key = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
