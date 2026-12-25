@@ -1,0 +1,14 @@
+/* The data check pop-up (REQ-029). Neutral by default; a brand sets --akdc-* or its own --brand and --line tokens. */
+.akdc { margin: 0 0 1.5rem; padding: 1.25rem; border: 2px solid var(--akdc-warn, #f59e0b); border-radius: var(--akdc-radius, 12px);
+  background: var(--akdc-warn-bg, #fffbeb); color: var(--akdc-ink, #0f172a); box-shadow: 0 6px 20px rgb(0 0 0 / .08); }
+.akdc--blocking { border-color: var(--akdc-block, #dc2626); background: var(--akdc-block-bg, #fef2f2); }
+.akdc-title { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.akdc-list { margin: .75rem 0 0; padding: 0; list-style: none; display: grid; gap: .75rem; font-size: .875rem; }
+.akdc-msg { margin: 0; font-weight: 600; }
+.akdc-fix { margin: .15rem 0 0; color: var(--akdc-muted, #334155); }
+.akdc-answer, .akdc-more { margin-top: .5rem; display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+.akdc-reopen { margin: 0 0 1rem; }
+.akdc-btn { display: inline-flex; align-items: center; min-height: 44px; margin-top: 1rem; padding: 0 1rem; font: inherit; font-size: .875rem; font-weight: 600;
+  border: 1px solid var(--akdc-line, var(--line, #cbd5e1)); border-radius: 8px; background: #fff; color: inherit; cursor: pointer; }
+.akdc-reopen .akdc-btn { margin-top: 0; border-color: var(--akdc-warn, #f59e0b); background: var(--akdc-warn-bg, #fffbeb); }
+.akdc-btn:focus-visible { outline: 3px solid var(--akdc-focus, #2563eb); outline-offset: 2px; }
