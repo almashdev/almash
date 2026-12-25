@@ -1,6 +1,7 @@
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
+import { AlertLink } from '@/components/AlertLink';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { ApprovalQueue, type Approval } from '@/components/ApprovalQueue';
 import { Badge, Biz, Filters, PageHead, Search, Table, Tabs, when, type Col } from '@/components/ui';
@@ -30,7 +31,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Re
     { key: 'rank', label: 'Urgency', render: (w) => w.type === 'alert' ? <Badge s={w.severity ?? 'info'}>{w.severity === 'urgent' ? 'Urgent alert' : 'Alert'}</Badge>
       : <Badge s={w.rank === 1 ? 'urgent' : w.rank === 2 ? 'warn' : 'info'}>{['', 'Urgent', 'Soon', 'Later'][w.rank]}</Badge> },
     { key: 'business_name', label: 'Business', render: (w) => <Biz slug={w.business} name={w.business_name} /> },
-    { key: 'title', label: 'What', render: (w) => <><a href={w.url} target="_blank" rel="noreferrer">{w.title}</a>{w.detail && <div className="small muted">{w.detail}</div>}</> },
+    { key: 'title', label: 'What', render: (w) => <>{w.type === 'alert' ? <AlertLink business={w.business} id={w.id} url={w.url} seen={w.seen}>{w.title}</AlertLink> : <a href={w.url} target="_blank" rel="noreferrer">{w.title}</a>}{w.detail && <div className="small muted">{w.detail}</div>}</> },
     { key: 'due_at', label: 'Due', render: (w) => (w.due_at ? when(w.due_at) : '') },
     { key: 'assignee_name', label: 'With', render: (w) => (w.mine ? <b>You</b> : w.assignee_name) },
     { key: 'actions', label: '', render: (w) => w.type === 'todo' ? (

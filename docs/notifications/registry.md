@@ -4,7 +4,7 @@ Source: this repo's email catalogue plus the kit investor emails. Reference: the
 
 - Portals: public site almash.ca (contact, careers), hub (staff portal, owner), SSO to every brand
 - Push: FCM from the hub (hub/src/lib/server/notify.ts)
-- SMS: hub text gateway on the shared line (hub/src/app/internal/v1/comms/text); the site sends no texts
+- SMS: hub text gateway on the shared line (hub/src/app/internal/v1/comms/text); the site sends no texts. Missed callers get one fixed text a day only when the owner turns it on (hub 0037, off by default)
 - In-app: hub inbox and digest (hub.push_outbox, app.digest_queue); no per-role rule table
 
 ## Emails
@@ -31,6 +31,7 @@ Source: this repo's email catalogue plus the kit investor emails. Reference: the
 | `staff_academy_reminder` | staff | staff | A staff member has academy lessons left | yes (hub/db/migrations/0014_staff_onboarding.sql) |
 | `staff_digest_morning_admin` | staff | staff | Morning digest, one per person across every business | yes (hub/db/migrations/0015_admin_inbox.sql) |
 | `staff_digest_eod_admin` | staff | staff | End-of-day digest | yes (hub/db/migrations/0015_admin_inbox.sql) |
+| `staff_missed_call_urgent` | staff | staff | A missed caller needs somebody now (accident, locked out, stranded, no show, a third call in two hours): everyone on shift, else the owner, by email and phone alert | yes (hub/db/migrations/0037_missed_calls.sql) |
 | `applicant_offer` | applicant | account | Staff move a candidate to offer (hub app.hire_move, 0021) | yes (hub/db/migrations/0021_hiring_decision_emails.sql) |
 | `applicant_referred` | applicant | account | An Admin refers a candidate to Sales (app.hire_refer, 0036); its button opens /careers/yes | yes (hub/db/migrations/0036_hire_refer.sql) |
 | `applicant_declined` | applicant | account | Staff move a candidate to declined, or decline at screening (0021) | yes (0021) |

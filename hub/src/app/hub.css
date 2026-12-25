@@ -202,7 +202,7 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 .h-after { margin-top: var(--s4); }
 .h-kv > div { display: contents; }
 .h-kv dt { max-width: 14rem; }
-.select, .ad-sort select { min-height: 36px; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: .875rem; }
+.select, .h-sort select { min-height: 36px; padding: 0 var(--s2); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: .875rem; }
 .h-chip, .h-b { white-space: nowrap; }
 .h-late { color: var(--red); font-weight: 600; }
 .h-live p { margin: 0 0 var(--s1); } .h-live { margin-bottom: var(--s3); }
@@ -263,7 +263,7 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
 }
 @media (max-width: 640px) {
   /* a thumb needs 44 px */
-  .btn, .btn--sm, .input, .select, .ad-sort select, .h-bulk .input, .h-search .input, .h-filters button, .h-more > summary { min-height: 44px; }
+  .btn, .btn--sm, .input, .select, .h-sort select, .h-bulk .input, .h-search .input, .h-filters button, .h-more > summary { min-height: 44px; }
   .h-tabs a, .h-filters a { min-height: 44px; display: inline-flex; align-items: center; }
   .h-dots a { min-height: 44px; } .h-pick { min-width: 44px; min-height: 44px; margin: 0; } .h-aq__check { width: 24px; height: 24px; }
   /* one row of filters that slides, never a wall of chips */

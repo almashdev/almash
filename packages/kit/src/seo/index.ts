@@ -19,3 +19,4 @@ export * from './gsc-google.ts';
 export * from './verification.ts';
 export * from './counts.ts';
 export * from './indexnow.ts';
+export * from './image-audit.ts';

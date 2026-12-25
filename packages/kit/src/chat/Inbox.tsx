@@ -27,9 +27,10 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
   }, [endpoint]);
   const load = useCallback(async () => {
     try {
+      // the open chat first: opening it takes its number off the list
+      if (sel) { const t = await call({ action: 'thread', id: sel }); if (t.id) setThread(t as unknown as Thread); else if (t.error) setError(String(t.error)); }
       const i = await call({ action: 'inbox', status: filter });
       if (Array.isArray(i.chats)) setRows(i.chats as Row[]);
-      if (sel) { const t = await call({ action: 'thread', id: sel }); if (t.id) setThread(t as unknown as Thread); else if (t.error) setError(String(t.error)); }
     } catch { setError('The chat list did not load. Trying again.'); }
   }, [call, filter, sel]);
   useEffect(() => { void load(); const t = setInterval(load, 4000); return () => clearInterval(t); }, [load]);
@@ -59,7 +60,7 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
         <ul>
           {rows.map((r) => (
             <li key={r.id}><button className={r.id === sel ? 'is-on' : ''} onClick={() => { setSel(r.id); setThread(null); }}>
-              <strong>{r.name ?? r.number}</strong> <span className="akch-st" data-status={r.status}>{WORDS[r.status] ?? r.status}</span>
+              <strong>{r.name ?? r.number}</strong> <span className="akch-st" data-status={r.status}>{r.needs_reply && r.status === 'human' ? 'Needs a reply' : WORDS[r.status] ?? r.status}</span>
               {r.unread > 0 && <span className="akch-badge">{r.unread}</span>}
               <small>{r.last_body}</small>
             </button></li>

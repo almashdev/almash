@@ -62,6 +62,22 @@ export function inviteEvent(i: Invite, from: string): IcsEvent {
   return { ...i, start: new Date(i.start), end: new Date(i.end), exdates: (i.exdates ?? []).map((x) => new Date(x)), organizer: { name: 'Almash', email } };
 }
 
+/** A phone keeps one alert per tag: a digest never covers a caller who needs somebody now. */
+const pushTag = (url: string) => (url === '/inbox' ? 'almash-digest' : `almash-${url}`.slice(0, 80));
+
+const g = globalThis as unknown as { __hubStaffMail?: Promise<unknown> };
+/** The waiting staff email and phone alerts, one run at a time: the minute tick and an urgent alert never send a row twice. */
+export function sendStaffAlerts(): Promise<void> {
+  const run = (g.__hubStaffMail ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    // the phone alert first, and one that fails never holds back the other
+    const r = await Promise.allSettled([sendPush(), sendOutbox()]);
+    const bad = r.find((x) => x.status === 'rejected');
+    if (bad) throw (bad as PromiseRejectedResult).reason;
+  });
+  g.__hubStaffMail = run;
+  return run;
+}
+
 export async function sendPush(env: (k: string) => string | undefined = (k) => process.env[k]): Promise<number> {
   const acc = parseFcmAccount(env('FCM_SERVICE_ACCOUNT'));
   if (!acc) return 0;
@@ -71,7 +87,7 @@ export async function sendPush(env: (k: string) => string | undefined = (k) => p
     if (!p.tokens.length) { await call('push_result', p.id, 'no_device'); continue; }
     let any = false;
     for (const token of p.tokens) {
-      const o = await sendFcm({ token, payload: { title: p.title, body: p.body, url: p.url, tag: 'almash-digest' } }, acc, { name: 'Almash', color: '#0f5bd8' });
+      const o = await sendFcm({ token, payload: { title: p.title, body: p.body, url: p.url, tag: pushTag(p.url) } }, acc, { name: 'Almash', color: '#0f5bd8' });
       if (o.outcome === 'sent') any = true;
       if (o.outcome === 'gone') await call('push_device_drop', token);
     }

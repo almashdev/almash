@@ -11,6 +11,7 @@ import { env } from './env.ts';
 import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
 import { quoSendText } from './quo-send.ts';
 import { connectQuo } from './quo.ts';
+import { quoE164 } from '../../../../packages/kit/src/comms/quo.ts';
 import { composeText } from '../../../../packages/kit/src/comms/messages.ts';
 import { picked, plainIssue } from '../ui/choices.ts';
 import { SNOOZES, snoozeUntil } from '../ui/snooze.ts';
@@ -400,6 +401,19 @@ const H: Record<string, Handler> = {
     const sent = await quoSendText(d.from!, d.to!, content);
     await call('comms_text_done', d.id, sent.ok ? sent.id : null, sent.ok ? null : sent.error);
     return sent.ok ? ok(null, 'Sent.') : { ok: false, message: sent.error };
+  },
+  // 0037: the two switches for missed calls (the owner), and the numbers that never get an automatic text (anyone on the line)
+  'missed.set': async (s, raw) => {
+    const p = z.object({ what: z.enum(['alerts', 'texts']), on: z.boolean() }).parse(raw);
+    await call('missed_call_set', s.staff_id, p.what, p.on);
+    return ok();
+  },
+  'phone.no_auto': async (s, raw) => {
+    const p = z.object({ thread: uuid.optional(), number: z.string().max(40).optional(), reason: z.enum(['supplier', 'staff', 'blocked', 'other']).optional(), on: z.boolean() }).parse(raw);
+    const number = p.number ? quoE164(p.number) : null;
+    if (!p.thread && !number) return { ok: false, message: 'That phone number is not valid.', fieldErrors: { number: 'Type the number with its area code.' } };
+    await call('phone_no_auto_set', s.staff_id, p.thread ?? null, number, p.reason ?? null, p.on);
+    return ok();
   },
   'quo.connect': async (s) => {
     if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };

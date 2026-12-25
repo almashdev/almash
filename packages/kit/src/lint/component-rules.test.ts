@@ -59,3 +59,20 @@ test('no kit class name starts with ad-', async () => {
   const src = fileURLToPath(new URL('..', import.meta.url));
   for (const f of readdirSync(src, { recursive: true }) as string[]) if (/\.(css|tsx|ts)$/.test(f) && !/\.test\.ts$/.test(f)) assert.deepEqual(adNames(readFileSync(join(src, f), 'utf8'), f.split('.').pop()!), [], f);
 });
+
+test("a server file may render a component of a 'use client' file but not read a value from it (REQ-112)", async () => {
+  const app = mkdtempSync(join(tmpdir(), 'client-'));
+  mkdirSync(join(app, 'src/features'), { recursive: true });
+  const put = (f: string, s: string) => writeFileSync(join(app, f), s);
+  const run = () => spawnSync('node', [BIN], { cwd: app, encoding: 'utf8' });
+  put('src/features/Act.tsx', "// a form\n'use client'\nexport type State = { ok: boolean }\nexport const sinput = 'w-full'\nexport const field = 'x'\nexport function Act() { return null }");
+  put('src/page.tsx', "import { Act, type State } from '@/features/Act'\nexport default function Page() { return <Act /> }");
+  put('src/features/Own.tsx', "'use client'\nimport { sinput } from './Act'\nexport function Own() { return <p className={sinput} /> }");
+  assert.equal(run().status, 0, run().stderr);
+  put('src/page.tsx', "import { Act, sinput, field as f } from '@/features/Act'\nexport default function Page() { return <Act /> }");
+  const bad = run();
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /src\/page\.tsx: sinput\n/);
+  assert.match(bad.stderr, /src\/page\.tsx: field\n/);
+  assert.doesNotMatch(bad.stderr, /: Act\n/);
+});

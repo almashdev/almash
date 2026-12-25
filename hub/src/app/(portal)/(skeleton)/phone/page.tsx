@@ -4,6 +4,7 @@ import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
 import { CallView } from '@/components/CallView';
+import { MissedCalls, type MissedSettings } from '@/components/MissedCalls';
 import { PhoneThread, type ThreadDetail } from '@/components/PhoneThread';
 import { CallButton } from '@/components/PortalPhone';
 import { Badge, Card, Filters, PageHead, Table, when, type Col } from '@/components/ui';
@@ -24,12 +25,13 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
   const s = await requireStaff('/phone');
   const me = await call<Me>('portal_me', s.staff_id);
   const channel = ['call', 'text'].includes(sp.channel ?? '') ? sp.channel! : null;
-  const [rows, counts, lines, onLine, quo] = await Promise.all([
+  const [rows, counts, lines, onLine, quo, missed] = await Promise.all([
     call<Thread[]>('comms_inbox', s.staff_id, sp.business || null, channel, null),
     call<Record<string, number>>('comms_counts', s.staff_id),
     call<Line[]>('comms_lines', s.staff_id),
     call<string[]>('comms_line_businesses', s.staff_id),
-    me.is_owner ? call<QuoStatus>('quo_status', s.staff_id) : Promise.resolve(null)
+    me.is_owner ? call<QuoStatus>('quo_status', s.staff_id) : Promise.resolve(null),
+    call<MissedSettings | null>('missed_call_settings', s.staff_id)
   ]);
   const lineBiz = me.businesses.filter((b) => onLine.includes(b.slug));
   const name = new Map(lineBiz.map((b) => [b.slug, b.name]));
@@ -61,6 +63,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
         </Card>
       )}
       <Table cols={cols} rows={rows} sort={false} empty="No calls or texts." testId="phone" />
+      {missed && <MissedCalls m={missed} owner={me.is_owner} />}
       {me.is_owner && (
         <Card title="The line">
           <div className="row" style={{ marginBottom: 'var(--s3)' }}>

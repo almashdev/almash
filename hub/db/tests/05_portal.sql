@@ -47,6 +47,12 @@ select test.eq('Today for the owner has every business', jsonb_array_length(app.
 select test.eq('Today has the tiles'' counts', (select x -> 'counts' ->> 'open_leads' from jsonb_array_elements(app.portal_today(test.id('staff:sup_sam'))) x), '4');
 select test.eq('the urgent alert is on Today', (select x -> 'alerts' -> 0 ->> 'title' from jsonb_array_elements(app.portal_today(test.id('staff:sup_sam'))) x), 'Payment failed');
 select test.eq('portal_me counts the unseen alert', (app.portal_me(test.id('staff:sup_sam')) ->> 'unseen_alerts')::int, 1);
+-- opening one alert (the link, REQ-112) marks that one, once, for that person and nobody else
+select (app.portal_me(test.id('staff:boss_bea')) ->> 'unseen_alerts')::int as before \gset
+select test.eq('the owner opens the alert', app.alert_mark_seen(test.id('staff:boss_bea'), 'alpha', (select x ->> 'id' from jsonb_array_elements(app.portal_alerts(test.id('staff:sup_sam'), true)) x where x ->> 'title' = 'Payment failed')), 1);
+select test.eq('one less for the owner', :before - (app.portal_me(test.id('staff:boss_bea')) ->> 'unseen_alerts')::int, 1);
+select test.eq('the menu says the same number', (app.portal_badges(test.id('staff:boss_bea')) ->> 'unseen_alerts')::int, (app.portal_me(test.id('staff:boss_bea')) ->> 'unseen_alerts')::int);
+select test.eq('and support still has it', (app.portal_me(test.id('staff:sup_sam')) ->> 'unseen_alerts')::int, 1);
 select test.eq('marking all seen', app.alert_mark_seen(test.id('staff:sup_sam')), 1);
 select test.eq('then nothing is unseen', (app.portal_me(test.id('staff:sup_sam')) ->> 'unseen_alerts')::int, 0);
 select test.eq('activity for a member', jsonb_array_length(app.portal_activity(test.id('staff:sup_sam'))), 1);

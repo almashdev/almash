@@ -4,6 +4,7 @@ import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { liveList } from '@/lib/server/live';
 import { Act } from '@/components/Act';
+import { AlertLink } from '@/components/AlertLink';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { Badge, Biz, Card, Freshness, More, PageHead, Tiles, ago, cents, label, portalLink, when } from '@/components/ui';
 import type { Approval } from '@/components/ApprovalQueue';
@@ -60,7 +61,7 @@ export default async function Today() {
           {needs.length ? (
             <ul className="h-needs">{needs.map((n) => (
               <li key={`${n.type}:${n.business}:${n.id}`}>
-                <div><a href={n.url} target="_blank" rel="noreferrer">{n.title}</a><p className="small muted"><Biz slug={n.business} name={n.business_name} /> {n.why}</p></div>
+                <div>{n.type === 'alert' ? <AlertLink business={n.business} id={n.id} url={n.url}>{n.title}</AlertLink> : <a href={n.url} target="_blank" rel="noreferrer">{n.title}</a>}<p className="small muted"><Biz slug={n.business} name={n.business_name} /> {n.why}</p></div>
                 {n.type === 'approval'
                   ? n.can_approve ? <Act action="approval.decide" payload={{ business: n.business, id: n.id, approve: true }} label="Approve" confirm={`Approve "${n.title}" for ${n.business_name}? To read it first, open it.`} /> : <Link className="btn btn--ghost btn--sm" href="/inbox">Decide</Link>
                   : n.type === 'alert' ? <Act action="alerts.seen" payload={{ business: n.business, id: n.id }} label="Seen" />

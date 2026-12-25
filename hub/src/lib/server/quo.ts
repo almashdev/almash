@@ -35,7 +35,7 @@ export async function webhookSecrets(): Promise<string[]> {
   return k ? [...envSecrets(), k] : envSecrets();
 }
 
-export interface WebhookResult { status: number; body: Record<string, unknown> }
+export interface WebhookResult { status: number; body: Record<string, unknown>; /** a call was recorded */ call?: boolean }
 /** One delivery: verified, read, recorded (a retry lands on the same row). A database failure answers 500 so Quo retries. */
 export async function handleQuoWebhook(raw: string, get: HeaderGet): Promise<WebhookResult> {
   const v = verifyQuo({ rawBody: raw, get, secrets: await webhookSecrets() });
@@ -54,7 +54,7 @@ export async function handleQuoWebhook(raw: string, get: HeaderGet): Promise<Web
     console.error('[hub] Quo event refused by the database, not retried', code, e.type);
     return { status: 200, body: { ok: true, ignored: 'bad_data' } };
   }
-  return { status: 200, body: { ok: true, id: r.id, new: r.new } };
+  return { status: 200, body: { ok: true, id: r.id, new: r.new }, call: e.kind === 'call' };
 }
 
 /** Registers (or keeps current) the hub's one Quo webhook for the shared line's number: every event the hub reads. A new

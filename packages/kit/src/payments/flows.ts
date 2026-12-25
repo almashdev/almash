@@ -1,7 +1,7 @@
 import type { Repo } from '../db/repo.ts';
 import { StripeError, type Intent, type PaymentsAdapter } from './adapter.ts';
 import { isLinkToken, linkTokenHash, newLinkToken } from './paylink.ts';
-import { withoutIds } from './refusal.ts';
+import { cardTroubleAlert, withoutIds, type CardRefusal } from './refusal.ts';
 import { autoHoldStep, cardAccepted, intentFacts, payCardStep, splitCharge, type OpenPart } from './steps.ts';
 
 // The payment flows a business calls: the processor on one side (a PaymentsAdapter: Stripe, or the fake in tests) and
@@ -61,6 +61,76 @@ export async function payLinkFacts(db: PaymentsDb, token: unknown): Promise<PayL
   if (!isLinkToken(token)) return null;
   return (await db.rpc<PayLinkFacts | null>('payreq_facts', { p_token_sha256: await linkTokenHash(token) })) ?? null;
 }
+/** The money has moved, or is about to: such a payment is never followed by another one. */
+export const paymentMoved = (i: Pick<Intent, 'status'>): boolean => i.status === 'succeeded' || i.status === 'requires_capture' || i.status === 'processing';
+
+/** The payment behind a pay page, open for the person (REQ-112, reference platform REQ-1309). A card form lasts about 50
+ *  minutes: when it is over and nothing was paid, the payment is asked for again under the key it was first made with, so the
+ *  page still takes it. The adapter closes the old one first and gives every caller the same new one; one that was paid,
+ *  authorized or is with the bank is handed back as it is. `attach` keeps the new payment's id: when it refuses (the link was
+ *  closed meanwhile) the new payment is closed again. Only for a payment the business still waits for. */
+export async function renewedIntent(p: PaymentsAdapter, intentId: string, key: string, attach: (i: Intent) => Promise<unknown>): Promise<Intent> {
+  const old = await p.retrieveIntent(intentId);
+  if (paymentMoved(old) || (old.clientSecret && old.status !== 'canceled')) return old;
+  const md = old.metadata;
+  const next = await p.createIntent({ amountCents: old.amountCents, currency: old.currency, customerId: old.customerId ?? '', capture: md.capture === 'manual' || md.capture === 'preauth' ? 'manual' : 'automatic',
+    extendedHold: md.capture === 'preauth', saveCard: md.save_card === 'true', description: md.description ?? 'Payment', metadata: md, idempotencyKey: key });
+  const drop = async () => { if (next.id !== old.id && !paymentMoved(next) && next.status !== 'canceled') await p.cancelIntent(next.id, `unused:${next.id}`); };
+  if (next.id !== old.id) {
+    // the old one is closed by now, except when it was made under another key: read again, and never two that can be paid
+    let is = await p.retrieveIntent(old.id);
+    if (!paymentMoved(is) && is.status !== 'canceled') {
+      try { is = await p.cancelIntent(old.id, `renewed:${old.id}:${Date.now()}`); } catch (e) {
+        is = await p.retrieveIntent(old.id);
+        if (!paymentMoved(is) && is.status !== 'canceled') { await drop(); throw e; }
+      }
+    }
+    if (paymentMoved(is)) { await drop(); return is; }
+    try { await attach(next); } catch (e) { await drop(); throw e; }
+  }
+  if (!paymentMoved(next) && (!next.clientSecret || next.status === 'canceled')) throw new Error('The payment could not be opened again.');
+  return next;
+}
+
+export interface PayLinkNow {
+  /** The link's facts, read again when the payment was settled on the way. */
+  facts: PayLinkFacts;
+  /** The payment with a card form that works; null: no form to show. */
+  intent: Intent | null;
+  /** Paid or with the bank, and not booked yet: say that it is being checked and ask for no second payment. */
+  checking: boolean;
+}
+/** What a pay page (or the phone app) shows for an open link: the card form, opened again when it was over; or a payment that
+ *  went through and is settled now with the business's own `settle`; or that it is being checked. Never throws for the
+ *  processor: with no form the page says that it could not be shown. */
+export async function payLinkNow(p: PaymentsAdapter, db: PaymentsDb, token: string, f: PayLinkFacts, settle: () => Promise<unknown>): Promise<PayLinkNow> {
+  const read = async (x: PayLinkFacts): Promise<Intent | null> => {
+    if (x.status !== 'open' || !x.intent_id) return null;
+    try {
+      if (x.kind === 'setup') return await p.retrieveCardSetup(x.intent_id);
+      return await renewedIntent(p, x.intent_id, `payreq:${x.id}`, (i) => db.rpc('payreq_attach', { p_id: x.id, p_intent: i.id }));
+    } catch (e) { console.error(`the card form of pay link ${x.id} could not be opened: ${withoutIds(words(e))}`); return null; }
+  };
+  let i = await read(f);
+  if (i && paymentMoved(i)) {
+    const was = i.id;
+    await settle().catch((e) => console.error(`pay link ${f.id} was not settled: ${withoutIds(words(e))}`));
+    f = (await payLinkFacts(db, token)) ?? f;
+    if (f.status !== 'open') i = null;
+    else if (f.intent_id !== was) i = await read(f);   // the card was of a kind the business does not take: the link asks for another
+  }
+  return { facts: f, intent: i && !paymentMoved(i) && i.clientSecret ? i : null, checking: !!i && paymentMoved(i) };
+}
+
+/** The browser says that the card form of this link did not open (`what`: a CARD_TROUBLE word): staff are told while the link is
+ *  still open. The business's action checks its rate limit first. Never throws: the person's page goes on. */
+export async function payLinkTrouble(db: PaymentsDb, token: unknown, what: unknown, tell: (r: CardRefusal) => Promise<void>): Promise<boolean> {
+  try {
+    const f = await payLinkFacts(db, token);
+    return f?.status === 'open' && await cardTroubleAlert(tell, what, { reference: f.reference, what: f.reason });
+  } catch (e) { console.error(`a card form that did not open could not be told: ${withoutIds(words(e))}`); return false; }
+}
+
 /** After the browser confirmed (and from the webhook): read the intent from the processor again and settle the link. */
 export async function settlePayLink(p: PaymentsAdapter, db: PaymentsDb, f: Pick<PayLinkFacts, 'id' | 'kind' | 'intent_id'>, o: { acceptFunding?: readonly string[] } = {}): Promise<FlowResult<{ paymentId: string | null }>> {
   if (!f.intent_id) return { ok: false, reason: 'no_intent', message: 'This link is not ready yet.' };
