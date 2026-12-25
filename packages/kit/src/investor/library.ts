@@ -21,7 +21,9 @@ export function shownKinds(lib: Library | null | undefined, admin = false): Libr
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** "November 24, 2026" from a Toronto date (YYYY-MM-DD) or an ISO time. */
 export function longDate(s: string | null | undefined): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? '');
+  // a time is told as its day in Toronto: 9 in the evening there is already tomorrow in UTC
+  const day = /T\d{2}:/.test(s ?? '') ? new Date(s!).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }) : s;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day ?? '');
   return m ? `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : '';
 }
 /** "Version 2, updated November 24, 2026" */
