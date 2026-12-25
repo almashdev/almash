@@ -108,10 +108,12 @@ import XCTest
     shot("lock-edit-3", tree: true)
     guard let found else { return XCTFail("\(app) is not in the list of Lock Screen widgets") }
     found.tap(); wait(2.5); shot("lock-widgets-1", tree: true)
-    // its sizes stand side by side: a tap adds the one in the middle
-    at(0.5, 0.8).tap(); wait(2); shot("lock-widgets-2", tree: true)
-    at(0.8, 0.8).press(forDuration: 0.05, thenDragTo: at(0.2, 0.8)); wait(2)
-    at(0.5, 0.8).tap(); wait(2); shot("lock-widgets-3", tree: true)
+    // its sizes stand side by side, each a button that says its own size: a tap adds it
+    for (n, size) in ["Rectangular", "Circular"].enumerated() {
+      let kind = NSPredicate(format: "label BEGINSWITH %@ AND value CONTAINS %@", app, size)
+      guard let b = [home, poster].lazy.map({ $0.buttons.matching(kind).firstMatch }).first(where: { $0.exists }) else { XCTFail("no \(size) Lock Screen widget to add"); continue }
+      b.tap(); wait(2); shot("lock-widgets-\(n + 2)", tree: true)
+    }
     for l in ["Close", "close", "xmark"] where home.buttons[l].firstMatch.isHittable { home.buttons[l].firstMatch.tap(); wait(1.5); break }
     if !home.buttons["Done"].isHittable { at(0.5, 0.3).tap(); wait(1.5) }
     tap(home.buttons["Done"], 6); wait(2)
