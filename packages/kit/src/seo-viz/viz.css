@@ -51,10 +51,12 @@
 .vz-gauge__n small { font-size: var(--fs-xs); color: inherit; opacity: 0.7; margin-top: 0.2rem; }
 .vz-gauge figcaption { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
 
-/* the board: cards in two columns, three on a wide screen; a card with a table, a timeline or a long chart takes two */
-.vz-board { display: grid; gap: var(--s-4); grid-template-columns: minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; min-width: 0; }
-@media (min-width: 52rem) { .vz-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vz-card--wide { grid-column: span 2; } }
-@media (min-width: 80rem) { .vz-board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* the board: cards side by side in two columns, three on a wide screen; a card with a table, a timeline or a long chart takes two.
+   A row that is not full shares its width, so a last card never stands alone beside an empty space (release 0.60.4). */
+.vz-board { display: flex; flex-wrap: wrap; gap: var(--s-4); min-width: 0; }
+.vz-board > * { flex: 1 1 100%; max-width: 100%; }
+@media (min-width: 52rem) { .vz-board > * { flex: 1 1 calc((100% - var(--s-4)) / 2 - 1px); } .vz-board > .vz-card--wide { flex: 2 1 100%; } }
+@media (min-width: 80rem) { .vz-board > * { flex: 1 1 calc((100% - 2 * var(--s-4)) / 3 - 1px); } .vz-board > .vz-card--wide { flex: 2 1 calc((100% - 2 * var(--s-4)) / 3 * 2 + var(--s-4) - 1px); } }
 .vz-card { display: grid; gap: var(--s-3); align-content: start; padding: var(--s-4); border: 1px solid var(--vz-line); border-radius: var(--ui-r-card); background: var(--white); box-shadow: var(--ui-shadow); min-width: 0; scroll-margin-top: calc(var(--header-h, 64px) + 4rem); }
 @supports (corner-shape: squircle) { .vz-card { corner-shape: squircle; border-radius: 28px; } }
 .vz-card__head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-3); align-items: center; }

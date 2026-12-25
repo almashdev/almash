@@ -8,6 +8,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.61.1: `client-error/recover` and `client-error/StaleGuard`: a crashed page loads fresh once, then not again for 10 minutes, and never where the browser cannot remember it; a page that still shows is never reloaded, a line offers Refresh. `ui/tokens.css`: on screens over about 2300 px everything sized in rem grows with the screen.
 
+0.60.4 (REQ-081, REQ-085): a row of the SEO board that is not full shares its width, so no card stands beside an empty space; the notes pages keep their own layout next to the loader's `.bl` (they stood against the left edge on a wide screen).
+
 0.60.3 (REQ-057): an Airwallex refund asked for again with the same key returns the refund made the first time; `airwallexRefundOf` reads a refund Airwallex lists.
 
 0.60.2 (REQ-127): What's new takes `onSeenAll(releases)` to save every dismissed note in one call.
