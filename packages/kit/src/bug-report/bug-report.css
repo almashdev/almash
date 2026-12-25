@@ -22,6 +22,7 @@
 .akbr-sev { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .75rem; }
 .akbr-sev legend { padding: 0; margin-bottom: .5rem; }
 .akbr-sev__opt { display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; }
+.akbr-sev__opt input { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; } /* level with its words */
 .akbr-pics { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .akbr-pics li { display: flex; flex-direction: column; align-items: center; gap: .25rem; }
 .akbr-pics img { width: 8rem; height: 5rem; object-fit: cover; border: 1px solid var(--akbr-line, #ddd); border-radius: 4px; }
