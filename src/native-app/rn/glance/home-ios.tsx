@@ -1,0 +1,144 @@
+import { Circle, HStack, Image, Link, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { containerBackground, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, widgetURL } from '@expo/ui/swift-ui/modifiers';
+import type { WidgetEnvironment } from 'expo-widgets';
+import type { Board, BoardProps, BoardRow, GlanceLook } from '../../../glance/model.ts';
+
+// REQ-120: the brand's widget on the iPhone Home Screen (small, medium, large) and Lock Screen (circular, rectangular, inline).
+// It draws the server's board (glance/model.ts): the one thing to read first and up to three rows, each opening its own page.
+// Everything it uses is declared inside: the phone runs this function by itself, away from the app, so it can reach nothing
+// outside it but the view parts and props. Only an app that has expo-widgets and @expo/ui imports this file.
+export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
+  'widget';
+  const ICON = { clock: 'clock.fill', car: 'car.fill', home: 'house.fill', job: 'briefcase.fill', alert: 'exclamationmark.triangle.fill', done: 'checkmark.circle.fill', person: 'person.fill', box: 'shippingbox.fill',
+    calendar: 'calendar', chat: 'bubble.left.fill', key: 'key.fill', route: 'location.fill', print: 'printer.fill', chain: 'link', boat: 'sailboat.fill', bed: 'bed.double.fill' } as const;
+  type Symbol = (typeof ICON)[keyof typeof ICON];
+  const look = JSON.parse(props.look) as GlanceLook;
+  const b = (props.board ? JSON.parse(props.board) : null) as Board | null;
+  // a tinted Home Screen paints every colour the same, so nothing may be told by colour alone: the words say it too
+  const c = env.colorScheme === 'dark' ? look.dark : look.light;
+  const TONE = { brand: c.brand, good: c.good, warn: c.warn, bad: c.bad, quiet: c.dim } as const;
+  const mark = look.symbol as Symbol;
+  // with no board: what to do about it, in two or three words, and the line under it
+  const empty = props.state === 'out' ? { big: 'Sign in', small: 'to see your day here', short: 'Sign in' }
+    : props.state === 'in' ? { big: 'All clear', small: 'Nothing coming up', short: 'Clear' }
+      : { big: `Open ${look.name}`, small: 'to show your day here', short: 'Open' };
+  const link = (path: string) => `${look.scheme}://${path.replace(/^\/+/, '')}`;
+  const url = link(b ? b.path : '/');
+  const now = (env.date ?? new Date()).getTime();
+  const until = b && b.lead.until && Date.parse(b.lead.until) > now ? new Date(b.lead.until) : null;
+  const rows = b ? b.rows : [];
+  // the small sizes have room for one row: not the job the words above it already name
+  const first = rows.find((r) => r.title !== b?.lead.label) ?? rows[0];
+  const fam = env.widgetFamily ?? 'systemSmall';
+
+  if (fam === 'accessoryInline') return <Text modifiers={[widgetURL(url)]}>{b ? `${b.lead.value} ${b.lead.label}` : `${look.name}: ${empty.big}`}</Text>;
+  if (fam === 'accessoryCircular') {
+    // "9:30 a.m." is "9:30" here; words that do not fit go small under the picture
+    const short = b ? (b.lead.value.length <= 5 ? b.lead.value : /^\d[\d:]*/.exec(b.lead.value)?.[0] ?? null) : null;
+    return (
+      <VStack spacing={0} modifiers={[widgetURL(url), containerBackground('clear', 'widget')]}>
+        <Image systemName={b ? ICON[b.lead.icon] : mark} size={short ? 12 : 22} />
+        {short ? <Text modifiers={[font({ size: 20, weight: 'bold', design: 'rounded' }), minimumScaleFactor(0.5), lineLimit(1), monospacedDigit()]}>{short}</Text> : null}
+        {short ? null : <Text modifiers={[font({ size: 9, weight: 'medium' }), lineLimit(1), minimumScaleFactor(0.6)]}>{b ? b.lead.value : empty.short}</Text>}
+      </VStack>);
+  }
+  if (fam === 'accessoryRectangular') {
+    return (
+      <VStack alignment="leading" spacing={1} modifiers={[widgetURL(url), containerBackground('clear', 'widget')]}>
+        <HStack spacing={4}>
+          <Image systemName={b ? ICON[b.lead.icon] : mark} size={12} />
+          <Text modifiers={[font({ size: 15, weight: 'bold' }), lineLimit(1), minimumScaleFactor(0.7)]}>{b ? b.lead.value : empty.big}</Text>
+          <Spacer />
+        </HStack>
+        {until ? <Text date={until} dateStyle="relative" modifiers={[font({ size: 13, weight: 'semibold' }), lineLimit(1)]} />
+          : <Text modifiers={[font({ size: 13, weight: 'semibold' }), lineLimit(1), minimumScaleFactor(0.8)]}>{b ? b.lead.label : empty.small}</Text>}
+        {b ? <Text modifiers={[font({ size: 12 }), lineLimit(1), minimumScaleFactor(0.8)]}>{first ? `${first.time} ${first.title}`.trim() : b.nothing}</Text> : null}
+      </VStack>);
+  }
+
+  const Brand = () => (
+    <HStack spacing={5}>
+      <Image systemName={mark} size={12} color={c.brand} />
+      <Text modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.8)]}>{b ? b.title : look.name}</Text>
+    </HStack>);
+  const Asof = () => (props.at && b ? (
+    <HStack spacing={3}>
+      <Image systemName="arrow.clockwise" size={8} color={c.dim} />
+      <Text date={new Date(props.at)} dateStyle={now - Date.parse(props.at) >= 20 * 3600_000 ? 'date' : 'time'} modifiers={[font({ size: 10 }), foregroundStyle(c.dim), lineLimit(1)]} />
+    </HStack>) : null);
+  const Lead = ({ size }: { size: number }) => {
+    const value = b ? b.lead.value : empty.big;
+    const long = value.length > 7;
+    return (
+      <VStack alignment="leading" spacing={2}>
+        <Text modifiers={[font({ size: long ? 20 : value.length > 4 ? Math.round(size * 0.68) : size, weight: 'bold', design: 'rounded' }), foregroundStyle(c.text), lineLimit(long ? 2 : 1), minimumScaleFactor(0.6), monospacedDigit()]}>{value}</Text>
+        <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(b ? TONE[b.lead.tone] : c.dim), lineLimit(2), minimumScaleFactor(0.8)]}>{b ? b.lead.label : empty.small}</Text>
+        {until ? <Text date={until} dateStyle="relative" modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.7), monospacedDigit()]} /> : null}
+      </VStack>);
+  };
+  // `narrow` (medium): a day or a clock time goes under the title, beside it the two cut each other; a count stays at the right. The large size has the room for larger words
+  const Row = ({ r, narrow }: { r: BoardRow; narrow?: boolean }) => {
+    const [circle, title, small, gap] = narrow ? [24, 12, 11, 7] : [32, 16, 13, 10];
+    const under = narrow && r.time.length > 5;
+    const note = [under ? r.time : '', r.note].filter(Boolean).join(' · ');
+    return (
+    <Link destination={link(r.path)}>
+      <HStack spacing={gap}>
+        <ZStack>
+          <Circle modifiers={[frame({ width: circle, height: circle }), foregroundStyle(c.card)]} />
+          <Image systemName={ICON[r.icon]} size={small} color={TONE[r.tone]} />
+        </ZStack>
+        <VStack alignment="leading" spacing={0}>
+          <Text modifiers={[font({ size: title, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1)]}>{r.title}</Text>
+          {note ? <Text modifiers={[font({ size: small }), foregroundStyle(c.dim), lineLimit(1)]}>{note}</Text> : null}
+        </VStack>
+        <Spacer minLength={4} />
+        {under ? null : <Text modifiers={[font({ size: title - (narrow ? 0 : 1), weight: 'bold' }), foregroundStyle(r.tone === 'bad' ? c.bad : c.text), lineLimit(1), multilineTextAlignment('trailing'), monospacedDigit(), layoutPriority(1)]}>{r.time}</Text>}
+      </HStack>
+    </Link>);
+  };
+  const Nothing = () => (b && b.nothing ? (
+    <HStack spacing={6}>
+      <Image systemName="checkmark.circle.fill" size={14} color={c.good} />
+      <Text modifiers={[font({ size: 12 }), foregroundStyle(c.dim), lineLimit(2)]}>{b.nothing}</Text>
+      <Spacer minLength={0} />
+    </HStack>) : null);
+  const shell = [widgetURL(url), containerBackground(c.bg, 'widget')];
+
+  if (fam === 'systemMedium') {
+    if (!b) return <HStack modifiers={shell}><VStack alignment="leading" spacing={4}><Brand /><Spacer /><Lead size={40} /></VStack><Spacer /><Image systemName={mark} size={54} color={c.brand} /></HStack>;
+    return (
+      <HStack spacing={14} modifiers={shell}>
+        <VStack alignment="leading" spacing={2} modifiers={[frame({ width: 112, alignment: 'leading' })]}>
+          <Brand /><Spacer minLength={2} /><Lead size={38} /><Spacer minLength={2} /><Asof />
+        </VStack>
+        <VStack alignment="leading" spacing={8}>
+          <Spacer minLength={0} />
+          {rows.length ? rows.slice(0, 3).map((r, i) => <Row key={String(i)} r={r} narrow />) : <Nothing />}
+          <Spacer minLength={0} />
+        </VStack>
+      </HStack>);
+  }
+  if (fam === 'systemLarge' || fam === 'systemExtraLarge') {
+    return (
+      <VStack alignment="leading" spacing={12} modifiers={shell}>
+        <HStack><Brand /><Spacer /><Asof /></HStack>
+        <Lead size={52} />
+        <Spacer minLength={0} />
+        {rows.length ? rows.map((r, i) => <Row key={String(i)} r={r} />) : <Nothing />}
+        <Spacer minLength={0} />
+      </VStack>);
+  }
+  return (
+    <VStack alignment="leading" spacing={4} modifiers={shell}>
+      <HStack><Brand /><Spacer minLength={0} /></HStack>
+      <Spacer minLength={0} />
+      <Lead size={40} />
+      <Spacer minLength={0} />
+      {first ? (
+        <HStack spacing={4} modifiers={[padding({ top: 2 })]}>
+          <Image systemName={ICON[first.icon]} size={9} color={TONE[first.tone]} />
+          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.75), monospacedDigit()]}>{`${first.time} ${first.title}`.trim()}</Text>
+        </HStack>) : null}
+    </VStack>);
+};
