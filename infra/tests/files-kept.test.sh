@@ -9,15 +9,16 @@ echo photo > "$W/c/ajar-files/guest/1.jpg"; echo image/jpeg > "$W/c/ajar-files/g
 # the functions under test, out of the files they live in
 eval "$(sed -n '/^files_dir()/p; /^files_inside()/p; /^files_probe()/,/^}/p; /^files_keep()/,/^}/p' "$ROOT/lib/ops.sh")"
 eval "$(sed -n '/^web_start()/,/^}/p' "$ROOT/lib/deploy.sh")"
-FAIL_CP="" FAIL_READ=""
+FAIL_CP="" FAIL_READ="" REAL=""
 # shellcheck disable=SC2329 # called by the functions under test
 {
   chown() { :; }
   docker() {
+    if [ -n "$REAL" ]; then (cd "$W/app" && shift 2 && "$@"); return; fi
     case "$1" in
       inspect) [ "$2" = -f ] || return 0; case "$3" in *Running*) echo true ;; *) echo healthy ;; esac ;;
       exec) case "$*" in *release-check.txt*' ]'*) [ -z "$FAIL_READ" ] || return 1 ;; esac; echo /tmp/ajar-files ;;
-      cp) [ -z "$FAIL_CP" ] || return 1; echo cp >> "$W/log"; cp -r "$W/c/ajar-files/." "${*: -1}" ;;
+      cp) [ -z "$FAIL_CP" ] || return 1; echo cp >> "$W/log"; cp -R "$W/c/ajar-files/." "${*: -1}" ;;
     esac
   }
   say() { echo "say $*" >> "$W/log"; }
@@ -39,7 +40,7 @@ if web_start ajar t2; then echo "FAIL: a release went on without the files"; exi
 if grep -q '^\(up\|stop\|rm\)' "$W/log"; then echo "FAIL: the old container was touched"; cat "$W/log"; exit 1; fi
 if ! grep -q 'site:/data/files' "$ROOT/compose/biz/docker-compose.yml" || ! grep -q 'LOCAL_FILES_DIR: /data/files' "$ROOT/compose/biz/docker-compose.yml"; then echo "FAIL: the folder is not mounted"; exit 1; fi
 # the real shell lines: every folder a site keeps files in is found, the server's own is not, and the check file is read once
-docker() { shift; (cd "$W/app" && shift && "$@"); }
+REAL=1
 mkdir -p "$W/app/var/storage" "$W/app/.data/files" "$W/own" "$W/srv"
 found=$(STORAGE_DIR="$W/own" LOCAL_FILES_DIR=/data/files files_inside x)
 for d in "$W/app/var/storage" "$W/app/.data/files" "$W/own"; do grep -qx "$d" <<<"$found" || { echo "FAIL: $d is not found"; exit 1; }; done
