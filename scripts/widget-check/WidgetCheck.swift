@@ -90,7 +90,12 @@ import XCTest
   func testLockAdd() {
     locked(); at(0.5, 0.45).press(forDuration: 2.5); wait(2)
     XCTAssertTrue(tap(home.buttons["Customize"], 6), "no Customize button"); wait(2); shot("lock-edit-1", tree: true)
-    XCTAssertTrue(tap(home.buttons["grouped-widgets-reticle-view"], 6), "no place for widgets"); wait(2); shot("lock-edit-2", tree: true)
+    wait(3)
+    // the editor holds this button twice, one on the other, so its place is pressed and not the element
+    let place = home.buttons["grouped-widgets-reticle-view"].firstMatch
+    XCTAssertTrue(place.waitForExistence(timeout: 6), "no place for widgets")
+    let f = place.frame
+    home.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap(); wait(3); shot("lock-edit-2", tree: true)
     let rows = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", app))
     func row() -> XCUIElement? { rows.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 300 } }
     var found = row()
