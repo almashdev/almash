@@ -47,6 +47,15 @@ bug_counts() { # bug_counts <slug>
     from (select status, count(*) n, string_agg(number::text, ' ' order by number) nums from $t group by status) x" 2>/dev/null || echo "unknown, the table could not be read"
 }
 
+# The card payments of a site as counts by kind, state and what they were for. No amount, no number of a job and no name.
+payment_counts() { # payment_counts <slug>
+  local db t; db=$(reg_get "$1" db)
+  t=$(pg_super "$db" -At <<<"select to_regclass('app.payment')::text" 2>/dev/null) || { echo "unknown, the database does not answer"; return 0; }
+  [ -n "$t" ] || { echo "no such table"; return 0; }
+  pg_super "$db" -At <<<"select coalesce(string_agg(what || ' ' || n, ', ' order by what), 'none ever')
+    from (select kind || ' ' || status || ' ' || coalesce(substring(reference from '^[A-Z]+-([A-Z]+)-'), 'other') what, count(*) n from $t where method = 'card' group by 1) x" 2>/dev/null || echo "unknown, the table could not be read"
+}
+
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
@@ -89,6 +98,7 @@ cmd_job() {
       else echo "keys set: unknown, the web container does not answer"; fi
       # how many staff bug reports wait: counts by state and nothing a person wrote (a site without the table says so)
       echo "bug reports: $(bug_counts "$s")"
+      echo "card payments: $(payment_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
       docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
     hub:hub-check)
