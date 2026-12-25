@@ -1,7 +1,7 @@
 name: dns-txt
 
-# Adds one Google site verification TXT record at the apex of each listed domain (Search Console domain
-# properties for the company account). Only values that start with google-site-verification= are accepted.
+# Adds one site verification TXT record at the apex of each listed domain: Google (Search Console domain properties for the
+# company account) or OpenAI (the ChatGPT business profile, REQ-025). No other value is accepted.
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +10,7 @@ on:
         type: string
         required: true
       value:
-        description: The TXT value, google-site-verification=...
+        description: The TXT value, google-site-verification=... or openai-domain-verification=...
         type: string
         required: true
 
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           . infra/server/lib.sh
-          case "$VALUE" in google-site-verification=*) ;; *) echo "::error::only google-site-verification values"; exit 1 ;; esac
+          [[ "$VALUE" =~ ^(google-site|openai-domain)-verification=[A-Za-z0-9_.=-]+$ ]] || { echo "::error::only a google-site-verification or openai-domain-verification value"; exit 1; }
           CF=https://api.cloudflare.com/client/v4
           for d in $DOMAINS; do
             tok=$(cf_token_for "$d") || { echo "::error::no token sees the zone $d"; exit 1; }
