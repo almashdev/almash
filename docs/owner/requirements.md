@@ -273,7 +273,7 @@ How to use this file:
 
 ### REQ-025 A business profile in ChatGPT for each Almash business
 - Status: in progress
-- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Proof: Dec 25 2026: docs/owner/business-profiles.md holds the ready text for Ajar, Zillions, Boook and CleanGuys and what OpenAI accepts: online businesses can claim, local ones in Canada cannot yet. Open: the claims themselves in the Almash Chrome, one identity check by the owner, the weekly log.
 - Test: GAP
 - Asked: Nov 29 03:18
 - Owner: "Apparently, we can submit our business to ChatGPT so that they have a business profile for us"
@@ -440,8 +440,8 @@ How to use this file:
 - Done when: the one-line-per-site status exists; one shared login works across builds; supplier logins are live for Zillions and CleanGuys; a white-label free tier and a paid tier exist; each build has its own database.
 
 ### REQ-042 Documents shared with the CarmaCars partner never name the owner's other businesses
-- Status: in progress
-- Proof: Dec 20 carmacars scripts/check-partner-docs.mjs inside scripts/check-text.sh (carmacars PR 53, into the next release train); partner handoff no longer points to the owner requirements file
+- Status: done
+- Proof: Dec 20 carmacars scripts/check-partner-docs.mjs inside scripts/check-text.sh (carmacars, in the release branches train4z88 to 4z90, checked Dec 25); partner handoff no longer points to the owner requirements file
 - Test: carmacars web/src/lib/vendor-names.test.ts (partner docs cases)
 - Asked: Nov 5 (CarmaCars chat turns 2948, 2950; date inferred)
 - Owner: "Don't update that knowledge base doc for [the partner] and tell him about my other businesses, that's weird" (from the audit file, turn 2950; not re-pulled word for word)
