@@ -101,7 +101,7 @@ test('a site is read: front page, contact page and price page, inside its robots
   const asked: string[] = [];
   const fetchPage = async (u: string) => { const x = new URL(u); asked.push(x.pathname); const body = web[x.pathname]; return { url: u, status: body === undefined ? 404 : 200, type: 'text/html', body: body ?? '' }; };
   const r = await readSite('https://pine.example/', 'stay', { fetchPage, pauseMs: 0 });
-  assert.deepEqual(r, { state: 'ok', email: 'info@pine.example', emailUrl: 'https://pine.example/contact-us', noSolicit: false, offers: ['wifi'], price: { cents: 9900, unit: 'night', url: 'https://pine.example/rates' }, pages: 3, confirms: false, facts: {} });
+  assert.deepEqual(r, { state: 'ok', email: 'info@pine.example', emailUrl: 'https://pine.example/contact-us', noSolicit: false, offers: ['wifi'], price: { cents: 9900, unit: 'night', url: 'https://pine.example/rates' }, pages: 3, confirms: false, facts: {}, photos: [], photosUrl: null });
   assert.deepEqual(asked, ['/robots.txt', '/', '/contact-us', '/rates']);
   web['/robots.txt'] = 'User-agent: *\nDisallow: /';
   const state = async (f: typeof fetchPage) => (await readSite('https://pine.example/', 'stay', { fetchPage: f, pauseMs: 0 })).state;
@@ -109,6 +109,31 @@ test('a site is read: front page, contact page and price page, inside its robots
   web['/robots.txt'] = '';
   assert.equal(await state(async (u) => ({ ...(await fetchPage(u)), url: u.endsWith('robots.txt') ? u : 'https://bigbooking.example/pine' })), 'moved');
   assert.equal(await state(async (u) => { if (u.endsWith('robots.txt')) throw new Error('down'); return fetchPage(u); }), 'down', 'no robots.txt answer: not read');
+});
+// a site whose photo host answers as told: what our page would get, and what its own page gets
+const JPEG = (w: number, h: number) => { const b = new Uint8Array(600); b.set([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255]); return b; };
+const photoSite = (html: string, more: Record<string, string> = {}, o: { block?: boolean; robots?: string } = {}) => readSite('https://pine.example/', 'stay', { site: 'https://boook.ca', pauseMs: 0,
+  fetchPage: async (u) => { const p = new URL(u).pathname, body = ({ '/robots.txt': '', '/': html, ...more } as Record<string, string>)[p]; return { url: u, status: body === undefined ? 404 : 200, type: 'text/html', body: body ?? '' }; },
+  fetchBytes: async (u, f) => { const x = new URL(u), r = { url: u, status: 200, type: 'image/jpeg', length: 90_000, robots: '', corp: '', body: JPEG(1200, 800) };
+    if (x.pathname === '/robots.txt') return { ...r, type: 'text/plain', body: new TextEncoder().encode(o.robots ?? '') };
+    if (x.pathname.includes('missing')) return { ...r, status: 404 }; if (x.pathname.includes('tiny')) return { ...r, body: JPEG(90, 60) };
+    assert.ok(f.referer); return o.block && f.referer === 'https://boook.ca/' ? { ...r, status: 403 } : r; } });
+test('the photos of a business are the ones on its own pages, checked as our page loads them', async () => {
+  const html = '<meta property="og:image" content="/front.jpg"><img src="/logo.png"><img src="/room-300x200.jpg" srcset="/room-300x200.jpg 300w, /room-1200x800.jpg 1200w"><img src="/missing.jpg"><img src="/tiny.jpg"><img src="/x.jpg" alt="Our staff"><img src="https://a0.muscache.com/y.jpg"><img src="/shutterstock_123.jpg"><a href="/gallery">Photos</a><a href="/about">About</a> Our rooms';
+  const more = { '/gallery': '<img src="/room-1200x800.jpg"><img src="/lake.jpg">', '/about': '<img src="/us.jpg">' }, r = await photoSite(html, more);
+  assert.deepEqual([r.photos.map((p) => new URL(p).pathname), r.photosUrl], [['/front.jpg', '/room-1200x800.jpg', '/lake.jpg'], 'https://pine.example/']);
+  const none = async (h: string, m = more as Record<string, string>, o = {}) => { const x = await photoSite(h, m, o); assert.deepEqual([x.photos, x.photosUrl], [[], null]); return x.photosWhy; };
+  assert.equal(await none(html, more, { block: true }), 'refused', 'its host does not serve our page');
+  assert.equal(await none(html, more, { robots: 'User-agent: *\nDisallow: /' }), 'refused');
+  assert.equal(await none(`<meta name="robots" content="noimageindex">${html}`, {}), 'tag');
+  assert.equal(await none(`${html}<a href="/terms">Terms</a>`, { ...more, '/terms': 'No part of this website may be reproduced without written permission.' }), 'terms');
+});
+test('on a website that several businesses share, only its own page counts', async () => {
+  const web: Record<string, string> = { '/robots.txt': '', '/': 'Chalets from $509 per night', '/pine': '<head><meta property="og:image" content="/pine.jpg"></head><body><img src="/oak.jpg"><a href="/rates">Rates</a> Three bedrooms, book now. info@portal.example. Other chalets from $200 per night</body>', '/rates': 'From $509 per night' };
+  const get = (u: string) => readSite(u, 'stay', { shared: true, site: 'https://boook.ca', pauseMs: 0, fetchPage: async (x) => { const b = web[new URL(x).pathname]; return { url: x, status: b === undefined ? 404 : 200, type: 'text/html', body: b ?? '' }; }, fetchBytes: async (u) => (u.endsWith('robots.txt') ? { url: u, status: 404, type: '', length: 0, robots: '', corp: '', body: new Uint8Array() } : { url: u, status: 200, type: 'image/jpeg', length: 90_000, robots: '', corp: '', body: JPEG(900, 600) }) });
+  const r = await get('https://portal.example/pine'), front = await get('https://portal.example/');
+  assert.deepEqual([r.pages, r.price, r.email, r.photos, r.facts.bedrooms], [1, null, null, ['https://portal.example/pine.jpg'], { from: 3, to: 3 }]);
+  assert.deepEqual([front.state, front.price, front.photos, front.confirms], ['ok', null, [], false]);
 });
 test('a business that the map alone cannot prove is asked: its own website decides', () => {
   const ask = (name: string, cat: string, x: Partial<OverturePlace> = {}) => { const b = pickLocal(place(name, cat, x)); return b && `${b.kinds[0]}:${b.style}:${b.listed ? 'listed' : b.ask ? 'ask' : 'held'}`; };
@@ -142,7 +167,7 @@ test('bedrooms, kinds of home and opening times', () => {
 test('what a page tells machines is read; a broken block is skipped', () => {
   const ld = (o: unknown) => `<script type="application/ld+json">${typeof o === 'string' ? o : JSON.stringify(o)}</script>`;
   assert.deepEqual(structured(ld('{broken') + ld({ '@graph': [{ '@type': 'Motel', checkinTime: '14:00', checkoutTime: '11:00:00', numberOfRooms: 14, priceRange: '$99 - $189', foundingDate: '1962', amenityFeature: [{ name: 'Swimming pool' }, { name: 'Sauna', value: false }] }] }), 'stay'),
-    { facts: { checkin: '14:00', checkout: '11:00', units: 14, since: 1962 }, words: 'Swimming pool', price: 99 });
+    { facts: { checkin: '14:00', checkout: '11:00', units: 14, since: 1962 }, words: 'Swimming pool', price: 99, images: [] });
   assert.equal(structured(ld({ '@type': 'Motel', priceRange: '$$' }), 'stay').price, null);
 });
 test('facts read as short lines', () => {
@@ -181,10 +206,11 @@ test('a page over the size limit is cut, a slow one is dropped, redirects are fo
   } finally { srv.closeAllConnections(); srv.close(); }
 });
 
-const item: SupplyItem = { id: 'a1', kind: 'boat', title: 'Pontoon', business: 'Pine Boats', town: 'Huntsville', region: 'ON', country: 'CA', lat: 45.33, lng: -79.22, price_cents: 25000, price_unit: 'hour', photos: ['https://boook.ca/files/a.webp'], url: 'https://boook.ca/find/b/pine', home: 'boook', claimed: true, updated_at: '2026-12-24T00:00:00Z', offers: ['pontoon'], facts: { max_people: 10 } };
+const item: SupplyItem = { id: 'a1', kind: 'boat', title: 'Pontoon', business: 'Pine Boats', town: 'Huntsville', region: 'ON', country: 'CA', lat: 45.33, lng: -79.22, price_cents: 25000, price_unit: 'hour', photos: ['https://boook.ca/files/a.webp'], url: 'https://boook.ca/find/b/pine', home: 'boook', photo_from: null, claimed: true, updated_at: '2026-12-24T00:00:00Z', offers: ['pontoon'], facts: { max_people: 10 } };
 test('the feed keeps only well-formed items of its own home', () => {
   assert.deepEqual(cleanItem(item, 'boook'), item);
   for (const bad of [{ url: 'https://evil.example.test/' }, { url: 'javascript:alert(1)' }, { home: 'ajar' }, { kind: 'car' }, { title: '<b>x</b>' }, { updated_at: 'soon' }]) assert.equal(cleanItem({ ...item, ...bad }, 'boook'), null, JSON.stringify(bad));
+  assert.deepEqual(cleanItem({ ...item, photos: ['https://pine.example/a.jpg', 'http://pine.example/b.jpg'], photo_from: { name: 'Pine Boats', url: 'https://pine.example/' } }, 'boook')?.photos, ['https://pine.example/a.jpg'], 'a photo of its own website, with its credit');
   assert.deepEqual(cleanItem({ ...item, photos: ['https://evil.example.test/a.jpg'], price_cents: -5 }, 'boook'), { ...item, photos: [], price_cents: null, price_unit: null });
 });
 test('a whole feed is read page by page; a failed page fails the read', async () => {
