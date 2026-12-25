@@ -27,14 +27,15 @@ async function importArea({ box, regions, whole }, release) {
   const listed = rows.filter((r) => r.listed).length;
   // a business missing from a release is hidden, so a broken release must not empty the site
   if (whole && !looksWhole(listed, live)) throw new Error(`${release}: only ${listed} businesses among ${places} places (${live} are live), nothing imported`);
-  const sum = { new: 0, same: 0, skipped: 0 };
+  // each run has its own mark, so a business that our own rules now leave out is hidden too, not only one the map dropped
+  const mark = `${release} ${new Date().toISOString().slice(0, 16)}`, sum = { new: 0, same: 0, skipped: 0 };
   for (let i = 0; i < rows.length; i += 500) {
-    const r = await call(sql`select app.supply_import(${sql.json({ release, rows: rows.slice(i, i + 500) })}) as v`);
+    const r = await call(sql`select app.supply_import(${sql.json({ release: mark, rows: rows.slice(i, i + 500) })}) as v`);
     for (const k of Object.keys(sum)) sum[k] += r[k];
   }
   // only a whole province can say that something is gone: one that came in short keeps what it has
   const full = whole ? now.filter((r) => looksWhole(rows.filter((x) => x.listed && x.region === r.region).length, r.n, 1)).map((r) => r.region) : [];
-  const gone = full.length ? (await call(sql`select app.supply_import_done(${release}, ${full}) as v`)).hidden_now : 0;
+  const gone = full.length ? (await call(sql`select app.supply_import_done(${mark}, ${full}) as v`)).hidden_now : 0;
   return { release, places, found: rows.length, ...sum, gone, short: whole ? now.length - full.length : 0, live_now: (await counts()).listed };
 }
 /** Reads each business's own site, politely: robots.txt first, up to three pages, one reader a site. */
