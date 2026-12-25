@@ -2,6 +2,7 @@
 // decide which portals appear; a person with more than one switches without signing out. Tabs are per portal.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { HIT, space, type, useTheme } from './theme';
 import { Pressy } from './ui';
 import { ScreenGuard } from './problem';
@@ -35,8 +36,9 @@ export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles
   }, [open?.n]);
   if (!portal) return null;
   const tab = portal.tabs.find((t) => t.id === tid) ?? portal.tabs[0];
+  // Clear of the clock, the Dynamic Island and the home bar. SafeAreaView pads only what it overlaps, so an app that already keeps clear gets nothing twice.
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
       {shown.length > 1 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s, padding: space.s }}>
           {shown.map((p) => (
@@ -48,7 +50,7 @@ export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles
       ) : null}
       <View style={{ flex: 1, flexDirection: side ? 'row-reverse' : 'column' }}>
       <View style={{ flex: 1 }}>{tab ? <ScreenGuard key={`${portal.id}:${tab.id}`}><TabBody render={tab.render} /></ScreenGuard> : null}</View>
-      <View accessibilityRole="tablist" style={{ flexDirection: side ? 'column' : 'row', width: side ? 120 : undefined, borderTopWidth: side ? 0 : 1, borderRightWidth: side ? 1 : 0, borderColor: c.line, backgroundColor: c.card }}>
+      <SafeAreaView edges={['bottom']} accessibilityRole="tablist" style={{ flexDirection: side ? 'column' : 'row', width: side ? 120 : undefined, borderTopWidth: side ? 0 : 1, borderRightWidth: side ? 1 : 0, borderColor: c.line, backgroundColor: c.card }}>
         {portal.tabs.map((t) => (
           <Pressy key={t.id} role="tab" label={t.label} onPress={() => setTid(t.id)} style={side ? undefined : { flex: 1 }}>
             <View style={{ minHeight: HIT + 8, alignItems: 'center', justifyContent: 'center' }}>
@@ -56,8 +58,8 @@ export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles
             </View>
           </Pressy>
         ))}
+      </SafeAreaView>
       </View>
-      </View>
-    </View>
+    </SafeAreaView>
   );
 }
