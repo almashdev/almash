@@ -1,9 +1,51 @@
 [
   {
+    "id": "r4a",
+    "title": "After release 4: one live map, referrals and the customer login",
+    "date": "2026-12-24",
+    "summary": "Staff now see the visitors of every business on one live map, and a good applicant can be passed to Sales with one press. One sign-in for customers and shared paid plans for partners are built; each business switches them on in its own release.",
+    "points": [
+      "One live map of the visitors on every connected business's site, each business in its own colour. It shows no name, email or phone.",
+      "An applicant for another role can be referred to Sales with one press, and joins with one press of their own.",
+      "New staff get reminders on days 1, 2 and 4 by themselves, first for the agreement and then for the academy.",
+      "One Almash login for customers is built in the hub. It proves an email address and nothing more. Every business starts with it off.",
+      "Free and paid plans for partners with their own site, and personal pages for sales staff, are in the shared kit for each business to add.",
+      "The guide, the academy and this deck describe the hub as it is today."
+    ]
+  },
+  {
+    "id": "r4",
+    "title": "Release 4: the hub, tested as every role and made quicker to use",
+    "date": "2026-12-24",
+    "summary": "The hub was tested as every staff role and made quicker to use. It opens with what needs a person now, across every business.",
+    "points": [
+      "Today starts with \"Needs you now\": the most urgent work of every business, each with its button. Below it, leads going cold and one short card per business: net today, To dos, approvals, leads,...",
+      "Menu: five main pages (a bar at the bottom on a phone) and one menu in groups. Ctrl K or ? finds a page, a customer or an order.",
+      "Inbox: six seconds to undo a decision, one or many. Hundreds of approvals go out in small groups.",
+      "To-dos: tick several and close, take or snooze them. Snooze has choices (4 hours, tomorrow morning, 3 or 6 days). An admin can give a To do or a lead to a colleague.",
+      "Earnings: a month's goal per business, the pace, the same days of last month, and a spreadsheet file for the owner.",
+      "The week: each business against the week before; also a Monday email for a person who switches it on."
+    ]
+  },
+  {
+    "id": "r3a",
+    "title": "Between releases 3 and 4: the team, the phone line, agents and growth",
+    "date": "2026-12-23",
+    "summary": "The hub became the place the whole team works from: one weekly meeting, texts and calls in full on the shared phone line, computer helpers that draft for staff, and a growth desk for every business.",
+    "points": [
+      "One weekly staff meeting for every business, held in the hub, with slides that build themselves from the week's records.",
+      "The shared phone line in full: texts, call summaries and voicemail on one thread for each number, and staff reply from the hub.",
+      "A text that nobody answers in 10 minutes becomes an urgent to-do.",
+      "Role agents for the phone line and the hub: they draft and take notes, never send or move money, and stay off until they pass each business's training.",
+      "Growth for every business: a list of listings and links, a promo calendar with an Admin's approval, and a weekly log.",
+      "One search, one list of what waits too long, reports, and a page with what is new."
+    ]
+  },
+  {
     "id": "r3",
     "title": "Release 3: one Admin inbox across every business",
     "date": "2026-11-24",
-    "summary": "Built 2026-11-24. Hub schema 0015, site 0018. Business bridges: Zillions 0057, CleanGuys 0056, AdRunners 0039, TokenRocket 0038, EJAR 0078, Boook 0047, BuyBack Program 0061.",
+    "summary": "Every business's approvals, earnings, visitors and leads came into one Admin portal, with one sign-in.",
     "points": [
       "Inbox: every business's approvals in one queue with a business badge: filters by business and kind, approve, decline with a reason, approve all (or the selected), keys on desktop (j k a d x o,...",
       "Earnings (was Money): revenue, net, refunds, payouts, outstanding and orders per business and combined; today, this week, this month, 30 days, a year or any range; the trend against the same...",
@@ -17,7 +59,7 @@
     "id": "r2",
     "title": "R2: hub combined portal (in progress)",
     "date": "2026-11-13",
-    "summary": "Status: part 1 built and checked on the build machine. Not deployed (no server, GitHub not connected).",
+    "summary": "Staff can call from the browser on one shared number, and the first guides, staff academy and investor deck were written.",
     "points": [
       "Staff call from the hub portal on the shared line: Phone, open a caller, Call. The call bar on every portal page has the timer, Mute, Keypad and Hang up. Your own number is never used or shown.",
       "Each business's Call button opens the call in the hub (a one-time page for that staff member); the business never holds phone keys.",
@@ -31,7 +73,7 @@
     "id": "r2-1",
     "title": "Release 2.1: FAQ and visitor help pages, kit 0.1.7",
     "date": "2026-11-15",
-    "summary": "Built 2026-11-15. Site and hub schema markers unchanged.",
+    "summary": "almash.ca got a page of common questions and written help for visitors.",
     "points": [
       "FAQ (with FAQPage structured data) and Help for visitors (the written public guide, at /help), in the footer, the sitemap and the SEO audit.",
       "No crawler is refused at the door any more (the SEO-tool refusal is gone); the Search Console and Bing verification slot; pages survive browser translation.",
@@ -43,7 +85,7 @@
     "id": "r1",
     "title": "R1: parent site and the shared phone gateway",
     "date": "2026-11-13",
-    "summary": "Status: built and checked on the build machine. Not deployed: GitHub is not connected yet and there is no server run (owner steps in docs/handoff/OWNER_STEPS.md).",
+    "summary": "The company site was rebuilt on the shared platform, with enquiries, one careers page for every business and one staff sign-in.",
     "points": [
       "Hosting (2026-11-13): Next.js standalone on the Almash server behind Caddy. No Vercel, no Workers. @vercel/analytics and the Vercel-only parts of the old site are not carried over.",
       "Careers feed contract (2026-11-13): GET https://almash.ca/api/careers/roles?business=<slug> returns { roles: [{ id, title, business, type, location, summary, apply_url }], updated_at }.",

@@ -1,0 +1,232 @@
+{
+  "slug": "your-day-in-the-hub",
+  "title": "Your day in the hub",
+  "blurb": "What needs you now, the inbox, live visitors, the staff meeting and the agents.",
+  "lessons": [
+    {
+      "title": "Start with what needs you",
+      "scenes": [
+        {
+          "caption": "Today opens with Needs you now: the most urgent work of every business, each with its button.",
+          "points": [
+            "Below it, one short card per business",
+            "Ctrl K finds a page, a customer or an order"
+          ]
+        },
+        {
+          "caption": "The Inbox holds the approvals of every business you may decide for. Read the item, then press Approve or Decline.",
+          "points": [
+            "A decline needs a reason",
+            "Undo works for six seconds",
+            "Anything that moves money is decided in the business's own portal"
+          ]
+        },
+        {
+          "caption": "Leads has a filter, Going cold: open leads with no contact for 48 hours. Work those first."
+        }
+      ]
+    },
+    {
+      "title": "The live visitor map",
+      "scenes": [
+        {
+          "caption": "Visitors shows one map of the people on the site of every business you belong to. Each business has its own colour.",
+          "points": [
+            "Press a business to see only its visitors",
+            "Layers: Visitors now, Last 7 days, Leads and orders, Hot spots"
+          ]
+        },
+        {
+          "caption": "Press a dot to see the page, where they came from, the device and the time on the site. A lead or an order opens in its business's portal.",
+          "points": [
+            "No name, email or phone is on the map",
+            "A business with no map yet is named under it"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "The team and the agents",
+      "scenes": [
+        {
+          "caption": "Staff meeting shows the next weekly meeting, the button to join and this week's slides. The slides build themselves from the week's records.",
+          "points": [
+            "The room opens 15 minutes before",
+            "Camera and microphone open only when you join"
+          ]
+        },
+        {
+          "caption": "An agent drafts a reply or takes a note. It never sends a text, moves money or changes a setting. Read its draft, change it and send it yourself.",
+          "points": [
+            "Needs a person means: take it over",
+            "An agent stays off until it has passed the training"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "See it",
+      "scenes": [
+        {
+          "caption": "A good start to the day.",
+          "visual": {
+            "kind": "flow",
+            "heading": "Your day",
+            "alt": "Four steps: Needs you now on Today, then the Inbox, then leads going cold, then your to-dos",
+            "steps": [
+              {
+                "icon": "home",
+                "label": "Needs you now"
+              },
+              {
+                "icon": "check",
+                "label": "The Inbox"
+              },
+              {
+                "icon": "clock",
+                "label": "Leads going cold"
+              },
+              {
+                "icon": "doc",
+                "label": "Your to-dos"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "The map and the agents.",
+          "visual": {
+            "kind": "dodont",
+            "heading": "Do and do not",
+            "alt": "Do use the map to see which site is busy and read an agent's draft; do not guess who a visitor is or send a draft unread",
+            "pairs": [
+              {
+                "do": "See which site is busy",
+                "dont": "Guess who a visitor is"
+              },
+              {
+                "do": "Read an agent's draft, then send it",
+                "dont": "Send a draft without reading it"
+              }
+            ]
+          }
+        },
+        {
+          "caption": "What the map shows.",
+          "visual": {
+            "kind": "icons",
+            "heading": "The live map",
+            "alt": "Visitors now, their page, their device, the rough place, and never a name",
+            "items": [
+              {
+                "icon": "globe",
+                "text": "The rough place"
+              },
+              {
+                "icon": "doc",
+                "text": "The page they are on"
+              },
+              {
+                "icon": "phone",
+                "text": "The device"
+              },
+              {
+                "icon": "clock",
+                "text": "The time on the site"
+              },
+              {
+                "icon": "lock",
+                "text": "Never a name"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "prompt": "Where do you look first when you sign in to the hub?",
+      "options": [
+        "The oldest order",
+        "The settings",
+        "Needs you now, on Today",
+        "The weather, then the snacks"
+      ],
+      "answer": 2,
+      "explain": "It holds the most urgent work of every business, each with its button.",
+      "joke": 3
+    },
+    {
+      "prompt": "You declined an item by mistake two seconds ago. What do you do?",
+      "options": [
+        "Press Undo",
+        "Ask a developer",
+        "Make the item again"
+      ],
+      "answer": 0,
+      "explain": "A decision goes out after six seconds. Until then Undo takes it back."
+    },
+    {
+      "prompt": "An approval would send a refund. Where is it decided?",
+      "options": [
+        "In the Inbox",
+        "In that business's own portal",
+        "In a text to the owner"
+      ],
+      "answer": 1,
+      "explain": "Nothing in the hub moves money. The item has a link to its business."
+    },
+    {
+      "prompt": "What does the live map show about a visitor?",
+      "options": [
+        "Their name and phone number",
+        "Their exact address",
+        "The page, the device and a rough place"
+      ],
+      "answer": 2,
+      "explain": "No name, email or phone is on the map, and places are rounded."
+    },
+    {
+      "prompt": "A business is named under the map as Not connected yet. What does it mean?",
+      "options": [
+        "Its site is closed",
+        "It has no live map yet; use its own visitor list",
+        "You did something wrong"
+      ],
+      "answer": 1,
+      "explain": "Its own visitor list shows below the map."
+    },
+    {
+      "prompt": "An agent wrote a draft reply on a caller's thread. What happens next?",
+      "options": [
+        "You read it, change it if needed and send it",
+        "It sends itself after an hour",
+        "The agent frames it and hangs it on the wall"
+      ],
+      "answer": 0,
+      "explain": "Agents never send. A person does.",
+      "joke": 2
+    },
+    {
+      "prompt": "When can you go into the staff meeting room?",
+      "options": [
+        "At any time of the week",
+        "From 15 minutes before the meeting",
+        "Only when an Admin calls you"
+      ],
+      "answer": 1,
+      "explain": "The button to join opens 15 minutes before."
+    },
+    {
+      "prompt": "What does Going cold mean on Leads?",
+      "options": [
+        "The lead was lost",
+        "The lead asked us to stop",
+        "Open, with no contact for 48 hours"
+      ],
+      "answer": 2,
+      "explain": "Those people wait for an answer. Work them first."
+    }
+  ]
+}

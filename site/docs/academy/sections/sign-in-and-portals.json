@@ -27,12 +27,12 @@
       "title": "Which portal for what",
       "scenes": [
         {
-          "caption": "The almash.ca staff portal holds enquiries from the contact form, visitors, the careers pages, emails and site health."
+          "caption": "The almash.ca staff portal holds enquiries from the contact form, visitors, the live chat, the careers pages, emails and site health."
         },
         {
-          "caption": "The hub holds every business side by side: to-dos, leads, orders, the shared phone line, people and hiring.",
+          "caption": "The hub holds every business side by side: the inbox, to-dos, leads, orders, live visitors, the shared phone line, customers and the team.",
           "points": [
-            "Today shows one card per business",
+            "Today starts with Needs you now, then one card per business",
             "An amber chip means a business is not updating"
           ]
         }

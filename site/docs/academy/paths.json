@@ -3,7 +3,7 @@
     {
       "code": "staff",
       "title": "Almash staff",
-      "blurb": "Your first week: sign-in, enquiries, the shared line and consent.",
+      "blurb": "Your first week: sign-in, enquiries, the shared line, consent and your day in the hub.",
       "roles": [
         "staff"
       ],
@@ -11,13 +11,14 @@
         "sign-in-and-portals",
         "enquiries",
         "shared-line",
-        "consent-and-privacy"
+        "consent-and-privacy",
+        "your-day-in-the-hub"
       ]
     },
     {
       "code": "admin",
       "title": "Almash Admin",
-      "blurb": "Everything staff learn, plus settings, the academy and hiring.",
+      "blurb": "Everything staff learn about the portals, plus settings, the academy, hiring and running the hub.",
       "roles": [
         "admin"
       ],
@@ -26,7 +27,9 @@
         "enquiries",
         "consent-and-privacy",
         "admin-pages",
-        "hiring-and-careers"
+        "hiring-and-careers",
+        "your-day-in-the-hub",
+        "running-the-hub"
       ]
     }
   ]

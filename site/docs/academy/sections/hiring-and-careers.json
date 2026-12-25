@@ -26,6 +26,29 @@
         },
         {
           "caption": "Only the owner presses Hire. That makes the staff account with the role and sends it to the business."
+        },
+        {
+          "caption": "Someone who applied for another role may suit Sales. Press Refer to Sales and confirm. They get one email; one press on its button puts them in the Sales pipeline.",
+          "points": [
+            "The button works for 30 days",
+            "No form: we use the details they already sent",
+            "Notes staff wrote are not copied"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "A new hire's first days",
+      "scenes": [
+        {
+          "caption": "A new person opens Welcome in the hub and takes three steps in order: sign the agreement, finish the academy, join the team group."
+        },
+        {
+          "caption": "Reminders send themselves 1, 2 and 4 days after they join while the agreement is open. After they sign, the same days are counted again for the academy.",
+          "points": [
+            "People on the way shows where each person is",
+            "Tag a person as a member once they are in the group"
+          ]
         }
       ]
     },
