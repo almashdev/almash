@@ -24,7 +24,7 @@ await start(id, app, bundle, scheme);
 const check = join(import.meta.dirname, 'widget-check');
 const errors = (r) => [...new Set(`${r.stdout}\n${r.stderr}`.split('\n').filter((l) => /SEEN|error:/.test(l)))].join('\n');
 const xcode = (action, more, env = {}) => spawnSync('xcodebuild', [action, '-project', 'WidgetCheck.xcodeproj', '-scheme', 'WidgetCheck', '-destination', `id=${id}`, '-derivedDataPath', 'build', ...more, 'CODE_SIGN_IDENTITY=-'],
-  { cwd: check, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 900_000, env: { ...process.env, ...env } });
+  { cwd: check, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 2_400_000, env: { ...process.env, ...env } });
 sh('xcodegen', ['-q'], { cwd: check });
 // Built once, and nothing runs without it: a test run on a check that did not build says only that an app could not be installed.
 const built = xcode('build-for-testing', []);
@@ -59,7 +59,7 @@ sim('ui', id, 'appearance', 'dark'); await day(first.who);
 look(['testHome'], 'dark', first.home); look(['testLockAdd'], 'dark', first.home);
 await site.close();
 // what the phone says of the widget's data (GlanceStorage.swift) and of its drawing code
-const log = spawnSync('xcrun', ['simctl', 'spawn', id, 'log', 'show', '--last', '60m', '--style', 'compact', '--predicate', 'eventMessage CONTAINS "[Glance]" OR eventMessage CONTAINS "ExpoWidgets"'], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180_000 });
+const log = spawnSync('xcrun', ['simctl', 'spawn', id, 'log', 'show', '--last', '150m', '--style', 'compact', '--predicate', 'eventMessage CONTAINS "[Glance]" OR eventMessage CONTAINS "ExpoWidgets"'], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180_000 });
 say(`the phone's log:\n${(log.stdout ?? '').split('\n').filter((l) => /Glance\]|rror|not kept/.test(l)).slice(0, 30).map((l) => l.slice(0, 400)).join('\n')}`);
 for (const f of readdirSync(out).filter((x) => x.endsWith('.png'))) sh('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '80', '-Z', '1500', join(out, f), '--out', join(out, f.replace(/png$/, 'jpg'))]);
 process.exit(failed ? 1 : 0);
