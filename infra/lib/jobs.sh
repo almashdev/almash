@@ -88,6 +88,10 @@ cmd_job() {
       done ;;
     *:storage-check)
       # writes, reads and removes one test file through the site's own storage, from inside its web container; prints yes or no
+      # and what the server role may do in the storage's own tables, the usual reason for a no
+      pg_super "$(reg_get "$s" db)" -At <<<"select 'server role: passes row security ' || r.rolbypassrls || ', may write ' || c.relname || ' ' || has_table_privilege('service_role', c.oid, 'insert, update, delete')
+          || ', row security ' || c.relrowsecurity || ', policies for it ' || (select count(*) from pg_policy p where p.polrelid = c.oid and r.oid = any (p.polroles))
+        from pg_class c, pg_roles r where c.relnamespace = to_regnamespace('storage') and c.relname in ('buckets', 'objects') and r.rolname = 'service_role' order by c.relname"
       docker exec -i "$s-web-$(web_color "$s")" node --input-type=module - < "$dir/storage-check.mjs" ;;
     *:app-restart)
       # the same version starts beside the old one with the server's current settings, then takes over; a failure keeps the old
