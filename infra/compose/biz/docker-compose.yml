@@ -27,6 +27,8 @@ x-web: &web
     PAYMENTS_PROVIDER: airwallex
     # where the site keeps uploaded files: on the server, so a release or a restart never removes them
     LOCAL_FILES_DIR: /data/files
+    # the same folder, by the name Ajar, AdRunners and BuyBack read
+    STORAGE_DIR: /data/files
     NEXT_TELEMETRY_DISABLED: "1"
     # the heap stays inside the 1.5 GB cap (docs/server/RUNBOOK.md, "Memory")
     NODE_OPTIONS: --max-old-space-size=1152

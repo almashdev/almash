@@ -77,7 +77,8 @@ biz_render() {
 files_dir() { echo "$A/data/storage/$1/site"; }
 
 # files_inside <container>: the folders of uploaded files that stand inside a web container, where a release would remove them
-files_inside() { docker exec "$1" sh -c 'for d in /tmp/*-files "$PWD/.data/files"; do [ -d "$d" ] && echo "$d"; done; true'; }
+# (/data/files is on the server already)
+files_inside() { docker exec "$1" sh -c 'for d in /tmp/*-files "$PWD/.data/files" "$PWD/var/storage" "$STORAGE_DIR" "$LOCAL_FILES_DIR"; do case "$d" in ""|/data/files) ;; *) [ -d "$d" ] && echo "$d" ;; esac; done | sort -u'; }
 
 # files_keep <slug> <container>: copies those folders to the server's own; the names are random, so nothing is written over
 files_keep() {
@@ -90,6 +91,13 @@ files_keep() {
     docker cp "$c:$d/." "$(files_dir "$s")/" > /dev/null || return 1
   done <<<"$dirs"
   chown -R 1000:1000 "$(files_dir "$s")"
+}
+
+# files_probe <container> put|take: proves that uploads outlive a release. put writes a small file where the old container
+# keeps its uploads (inside it, for one started before the server's folder); take reads it as the new one, then removes it
+files_probe() {
+  if [ "$2" = put ]; then docker exec "$1" sh -c 'd=${LOCAL_FILES_DIR:-/tmp/release-files}; mkdir -p "$d" && echo kept > "$d/release-check.txt"'
+  else docker exec "$1" sh -c '[ "$STORAGE_DIR" = "$LOCAL_FILES_DIR" ] && [ "$(cat "$STORAGE_DIR/release-check.txt")" = kept ] && rm "$STORAGE_DIR/release-check.txt"'; fi
 }
 
 # web_color <project>: the colour serving now (blue, green or empty)

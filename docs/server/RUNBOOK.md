@@ -27,6 +27,10 @@ WAL ──> spool ──> wal-g ──> R2 almash/_cluster/walg     nightly + pr
   `infra/`), `compose/{pg,edge,ai,hub,biz/<slug>}`, `env/*.env` (secrets, root only), `caddy/sites/<slug>.caddy`,
   `caddy/certs/<domain>/`, `data/`, `backup/`, `state/` and `log/`.
 
+## Uploaded files
+
+A site keeps uploads in `/data/files` of its web container (`LOCAL_FILES_DIR`, and the same folder as `STORAGE_DIR`), which is `/opt/almash/data/storage/<slug>/site` here and in the nightly file backup. Every release and restart copies what still stands inside the old container, writes a small file through it, and opens that file in the new container before it takes over. When that fails the old container keeps serving and the release fails.
+
 ## Memory (64 GB)
 
 | Container | Cap | Note |
