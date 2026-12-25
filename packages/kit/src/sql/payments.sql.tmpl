@@ -355,8 +355,13 @@ begin
     values (v_parent.reference, v_parent.party_id, 'refund', v_status, v_amount, v_parent.currency, p ->> 'refund_id', v_parent.id, left(p ->> 'failure_reason', 300))
     returning id into v_id;
   else
-    -- a bank can still refuse a refund that was reported as made: then the money was not given back
-    update app.payment set status = v_status, updated_at = now(), error = left(p ->> 'failure_reason', 300) where id = v_id and (status <> 'succeeded' or v_status = 'failed');
+    -- a bank can still return a refund that was reported as made. The books stay as they are, so no payout is sent on it and
+    -- nothing is refunded twice by itself: a person pays it another way
+    if v_status = 'failed' and exists (select 1 from app.payment where id = v_id and status = 'succeeded')
+       and not exists (select 1 from app.todo where source = 'refund_returned:' || v_id::text) then
+      insert into app.todo (title, due, priority, source) values (format('The bank returned a refund on %s. Look at it in the card processor and pay the person another way.', v_parent.reference), current_date, 1, 'refund_returned:' || v_id::text);
+    end if;
+    update app.payment set status = v_status, updated_at = now(), error = left(p ->> 'failure_reason', 300) where id = v_id and status <> 'succeeded';
   end if;
   update app.payment set updated_at = now(),
       refunded_cents = (select coalesce(sum(r.amount_cents), 0) from app.payment r where r.parent_id = v_parent.id and r.kind = 'refund' and r.status = 'succeeded')
@@ -372,10 +377,12 @@ declare v_payment uuid;
 begin
   select id into v_payment from app.payment
    where kind in ('charge', 'hold') and ((p ->> 'intent_id' is not null and intent_id = p ->> 'intent_id') or (p ->> 'charge_id' is not null and charge_id = p ->> 'charge_id')) order by created_at limit 1;
+  -- the processor's account can be shared with other sites: a payment this site does not know is not its dispute
+  if v_payment is null then return; end if;
   insert into app.payment_dispute (dispute_id, payment_id, intent_id, charge_id, status, amount_cents, reason, evidence_due_at)
   values (p ->> 'dispute_id', v_payment, p ->> 'intent_id', p ->> 'charge_id', coalesce(p ->> 'status', 'unknown'), (p ->> 'amount')::bigint, p ->> 'reason', (p ->> 'evidence_due_at')::timestamptz)
   on conflict (dispute_id) do update set status = excluded.status, amount_cents = excluded.amount_cents, evidence_due_at = excluded.evidence_due_at, payment_id = coalesce(app.payment_dispute.payment_id, excluded.payment_id), updated_at = now();
-  if v_payment is not null then update app.payment set disputed = coalesce(p ->> 'status', '') not in ('won', 'warning_closed'), updated_at = now() where id = v_payment; end if;
+  update app.payment set disputed = coalesce(p ->> 'status', '') not in ('won', 'warning_closed'), updated_at = now() where id = v_payment;
 end $$;
 
 -- ---- pay links

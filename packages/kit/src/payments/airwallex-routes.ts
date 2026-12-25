@@ -68,25 +68,23 @@ export async function airwallexWebhook(a: AirwallexAdapter, raw: string, headers
 }
 
 /** The database call for a refund or dispute event (`other` of `airwallexWebhook`), claimed once like every other event. The
- *  event carries only a name and an id, so the object is read again from Airwallex: a refund made in its dashboard, one the
- *  bank refuses days later, and every dispute are recorded as they are now. Another event answers no call. An object that
- *  cannot be found throws: answer 500, so Airwallex sends it again. */
+ *  object is read again from Airwallex: a refund made in its dashboard, one the bank refuses days later, and every dispute
+ *  are recorded as they are now. Another event answers no call. An object that cannot be found throws: answer 500, so
+ *  Airwallex sends it again. The Airwallex account is shared by the brands: the database ignores a payment it does not know. */
 export async function airwallexRecordCalls(api: Pick<AirwallexApi, 'refunds' | 'disputes'>, other: { name: string; object: Record<string, unknown> }): Promise<Array<{ fn: 'refund_event' | 'dispute_event'; args: { p: Record<string, unknown> } }>> {
   const refund = other.name.startsWith('refund.');
   if (!refund && !other.name.startsWith('payment_dispute.')) return [];
   const { id, payment_intent_id: of } = other.object;
-  if (typeof id !== 'string' || !id) throw new Error('the event names no object');
-  const intent = typeof of === 'string' && of ? of : null;
-  // without the payment, the last two weeks are searched
-  const q = intent ? { payment_intent_id: intent } : { from_created_at: new Date(Date.now() - 14 * 86_400_000).toISOString(), to_created_at: new Date().toISOString() };
+  if (typeof id !== 'string' || !id || typeof of !== 'string' || !of) throw new Error('the event names no object');
   if (refund) {
-    const r = (await api.refunds({ ...q, page_size: 100 })).items.find((x) => x.id === id);
+    const r = (await api.refunds({ payment_intent_id: of, page_size: 100 })).items.find((x) => x.id === id);
     if (!r) throw new Error('refund not found at Airwallex');
     const f = refundOf(r);
-    return [{ fn: 'refund_event', args: { p: { refund_id: f.id, status: f.status, amount: f.amountCents, intent_id: r.payment_intent_id ?? intent, charge_id: null, failure_reason: f.failureReason, metadata: r.metadata ?? {} } } }];
+    return [{ fn: 'refund_event', args: { p: { refund_id: f.id, status: f.status, amount: f.amountCents, intent_id: of, charge_id: null, failure_reason: f.failureReason, metadata: r.metadata ?? {} } } }];
   }
-  const d = (await api.disputes({ ...q, size: 100 })).items.find((x) => x.id === id);
+  const d = (await api.disputes({ payment_intent_id: of, size: 100 })).items.find((x) => x.id === id);
   if (!d) throw new Error('dispute not found at Airwallex');
-  const s = String(d.status ?? d.stage ?? 'unknown').toLowerCase();
-  return [{ fn: 'dispute_event', args: { p: { dispute_id: d.id, status: s === 'accepted' ? 'lost' : s, amount: d.amount === undefined ? null : Math.round(d.amount * 100), reason: d.reason?.type ?? null, intent_id: d.payment_intent_id ?? intent, charge_id: null, evidence_due_at: d.due_at ?? null } } }];
+  // the words the database and the desks already know: money kept is won, money given up is lost
+  const said = String(d.status ?? 'unknown').toLowerCase(), s = ({ accepted: 'lost', reversed: 'won', requires_response: 'needs_response' } as Record<string, string>)[said] ?? said;
+  return [{ fn: 'dispute_event', args: { p: { dispute_id: d.id, status: s, amount: d.amount === undefined ? null : Math.round(d.amount * 100), reason: d.reason?.type ?? null, intent_id: of, charge_id: null, evidence_due_at: d.due_at ?? null } } }];
 }
