@@ -6,7 +6,7 @@
 --   app.glance_send       what was sent and how it went, 14 days
 --   app.glance_phone_put  the app, each time it opens. Answers the cards this phone was given
 --   app.glance_card_put   the app: a card runs, or the one the server knows of is gone
---   app.glance_phone_drop sign-out
+--   app.glance_phone_drop sign-out. With no `who`: nobody is signed in on that phone any more, and its token is the only proof it can give
 --   app.glance_due        the minute tick: the iPhones to look at, claimed so two ticks never send the same card
 --   app.glance_result     what happened to each send
 --   app.glance_nudge      something changed for this person: look at their phones on the next tick. The business calls it from
@@ -117,7 +117,7 @@ begin
 end $$;
 
 create function app.glance_phone_drop(p_who text, p_token text) returns void
-language sql security definer set search_path = app, pg_temp as $$ delete from app.glance_phone where token = p_token and who = p_who $$;
+language sql security definer set search_path = app, pg_temp as $$ delete from app.glance_phone where token = p_token and who = coalesce(p_who, who) $$;
 
 create function app.glance_nudge(p_who text) returns void
 language sql security definer set search_path = app, pg_temp as $$ update app.glance_phone set checked_at = null where who = p_who and platform = 'ios' and checked_at is not null $$;

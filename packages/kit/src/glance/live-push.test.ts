@@ -40,6 +40,12 @@ test('a card the phone was given and no longer shows was swiped away: its new wo
   assert.equal(planLive(phone({ seen: ['visit:a1'] }), view(live(), live({ id: 'b2' })), NOW, CFG)!.key, 'visit:b2');
 });
 
+test('a card the phone has not answered about yet: no second one beside it, until it is over', () => {
+  const sent = phone({ key: 'visit:a1', activity_at: at(-2), seen: ['visit:a1'] });
+  assert.equal(planLive(sent, view(live(), live({ id: 'b2' })), NOW, CFG), null);
+  assert.equal(planLive({ ...sent, activity_at: at(-8 * 60) }, view(live({ id: 'b2' })), NOW, CFG)!.key, 'visit:b2');
+});
+
 test('update only when it says something else; end when there is nothing to show', () => {
   const first = planLive(running(), view(live()), NOW, CFG)!;
   assert.equal(first.event, 'update'); assert.equal(first.live, 'bb22');

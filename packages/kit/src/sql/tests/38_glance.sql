@@ -60,8 +60,8 @@ select test.eq('someone else cannot touch the card', app.glance_card_put(jsonb_b
 select test.eq('another person signing in on the phone starts with no cards', pg_temp.put('a', '{"who": "client:2"}') -> 'seen', '[]'::jsonb);
 select app.glance_phone_drop('client:1', pg_temp.tok('a'));
 select test.eq('only the person on the phone signs it out', pg_temp.rows_of(pg_temp.tok('a')), 1::bigint);
-select app.glance_phone_drop('client:2', pg_temp.tok('a'));
-select test.eq('sign-out forgets the phone, its cards and its sends', pg_temp.rows_of(pg_temp.tok('a')), 0::bigint);
+select app.glance_phone_drop(null, pg_temp.tok('a'));
+select test.eq('a phone nobody is signed in on is forgotten, its cards and its sends', pg_temp.rows_of(pg_temp.tok('a')), 0::bigint);
 reset role;
 
 select app.glance_phone_put(jsonb_build_object('who', 'client:1', 'token', pg_temp.tok('e'), 'platform', 'ios', 'start', pg_temp.hex('e')));

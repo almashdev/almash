@@ -11,7 +11,7 @@ function phone(last: TapResponse | null, initial: { data?: Record<string, unknow
 }
 test('only a page of the site is opened', () => {
   assert.equal(alertPath({ url: '/account/jobs/1' }), '/account/jobs/1');
-  for (const url of ['//evil.test', 'https://evil.test', '', 5, undefined]) assert.equal(alertPath({ url }), null);
+  for (const url of ['//evil.test', '/\\evil.test', 'https://evil.test', '', 5, undefined]) assert.equal(alertPath({ url }), null);
   assert.equal(alertPath(null), null);
 });
 test('the tap that started the app opens its page once, though both packages report it', async () => {

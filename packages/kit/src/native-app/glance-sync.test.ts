@@ -106,6 +106,6 @@ test('quick actions: four at most, for the first role with a list, and only a pa
   assert.equal(quickItems(by, ['client', 'crew'], 'ios').length, 4);
   assert.deepEqual(quickItems(by, [], 'android'), [{ id: 'quote', title: 'quote', subtitle: null, icon: null, params: { path: '/quote' } }]);
   assert.equal(quickPath({ params: { path: '/quote' } }), '/quote');
-  assert.equal(quickPath({ params: { path: '//evil.test' } }), null);
+  for (const path of ['//evil.test', '/\\evil.test']) assert.equal(quickPath({ params: { path } }), null);
   assert.equal(quickPath(null), null);
 });

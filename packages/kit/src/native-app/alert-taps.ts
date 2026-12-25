@@ -14,7 +14,7 @@ export interface TapFirebase { initial(): Promise<{ data?: Data } | null>; opene
 /** The page of an alert: a path of the site, or null. */
 export function alertPath(data: Data): string | null {
   const u = data?.url;
-  return typeof u === 'string' && u.length <= 500 && /^\/(?!\/)/.test(u) ? u : null;
+  return typeof u === 'string' && u.length <= 500 && /^\/(?![\/\\])/.test(u) ? u : null;
 }
 const pathOf = (r: TapResponse): string | null =>
   // an iPhone keeps what the site sent beside the alert's own words, and shows it here or there by how the alert was sent

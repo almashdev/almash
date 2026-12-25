@@ -139,4 +139,4 @@ export function quickItems(byRole: ReadonlyArray<readonly [role: string, actions
 }
 /** The page of a tapped action, or null. */
 export const quickPath = (a: { params?: Record<string, unknown> | null } | null | undefined): string | null =>
-  typeof a?.params?.path === 'string' && /^\/(?!\/)/.test(a.params.path) ? a.params.path : null;
+  typeof a?.params?.path === 'string' && /^\/(?![\/\\])/.test(a.params.path) ? a.params.path : null;

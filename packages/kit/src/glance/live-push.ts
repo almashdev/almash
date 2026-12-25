@@ -42,7 +42,9 @@ export function planLive(p: LivePhone, view: GlanceView, now: number, cfg: LiveC
     if (hash === p.hash) return null;
     return fit({ event: 'update', key, hash, live: running, payload: { aps: { timestamp: sec, event: 'update', 'stale-date': Math.floor(staleTime(l, now, startedAt) / 1000), 'content-state': state(props) } } });
   }
-  if (!p.start) return null;
+  // a card we started and the phone has not answered about yet: it is on the screen, and a second one would leave it there with no way to end it
+  const unanswered = p.key && !p.activity && now - startedAt < LIVE_HOURS * 3600_000;
+  if (!p.start || unanswered) return null;
   // the alert is what the phone says as the card appears; input-push-token asks iOS 18 for the card's own token, which later changes it
   return fit({ event: 'start', key, hash, live: p.start, payload: { aps: { timestamp: sec, event: 'start', 'stale-date': Math.floor(staleTime(l, now) / 1000), 'content-state': state(props),
     'attributes-type': 'LiveActivityAttributes', attributes: {}, 'input-push-token': 1, alert: { title: l.title, body: l.step || l.short } } } });
