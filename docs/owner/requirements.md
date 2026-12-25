@@ -194,8 +194,8 @@ How to use this file:
 
 ### REQ-018 Separate accounts per business
 - Status: in progress
-- Proof: Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm.
-- Test: to be added with the work
+- Proof: accounts-check run 51710959699, Dec 25 2026: neither Cloudflare key can open the CarmaCars domain. Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm. Open: the same yes or no for the phone line key.
+- Test: .github/workflows/accounts-check.yml (Cloudflare); the phone line GAP
 - Asked: Oct 21
 - Owner: "i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash"
 - Rule: Almash and CarmaCars keep separate Quo, Cloudflare and GitHub accounts; the Almash work phone line (+1 647-575-3377) is not the CarmaCars line. Almash edits resume once CarmaCars is live and optimized ("then we'll go back to editting almash").
@@ -629,9 +629,9 @@ How to use this file:
 - Done when: each domain resolves as stated.
 
 ### REQ-059 Register and add the remaining domains to Cloudflare
-- Status: not started
-- Proof: Dec 25 2026: .github/workflows/accounts-check.yml prints each domain's registration, zone and name servers. Earlier: not started
-- Test: to be added with the work
+- Status: done
+- Proof: accounts-check run 51710959699, Dec 25 2026: boook.ca is active on our Cloudflare. For the owner: register buybackprogram.ca (the registry shows no owner); give tokenrocket.ca name servers (it is registered and has none); adrunners.ca belongs to someone else, so AdRunners needs another name. All three are in the click list of docs/owner/brand-setup-matrix.md. Going live on them is REQ-066.
+- Test: .github/workflows/accounts-check.yml
 - Asked: Nov 29 13:41 (recorded Dec 4 from the chat audit)
 - Owner: "30 Cloudflare or not registered yet"
 - Rule: adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are either on Cloudflare or not registered; register the missing ones and add them to Cloudflare.
@@ -937,7 +937,7 @@ How to use this file:
 
 ### REQ-093 Every Almash brand has its own email addresses without buying another Workspace account or user
 - Status: in progress
-- Proof: Dec 25 2026: .github/workflows/accounts-check.yml prints each domain's registration, zone, mail host and routing. Earlier: docs/server/brand-email.md (design); ses-dns run 47754297897 shows SES DKIM, MAIL FROM and DMARC records for all 8 brand domains; email-routing runs 47756257061 and 47755936636: routing on for zillions, cleanguys, ajar and boook, could not enable for adrunners, tokenrocket and buyback (owner click, docs/owner/brand-setup-matrix.md)
+- Proof: accounts-check run 51710959699, Dec 25 2026: mail routing is on for ajar.rent, boook.ca, cleanguys.ca and zillions.ink, and almash.ca keeps Google; adrunners, tokenrocket and buyback wait for their domains (REQ-059). SES records: ses-dns run 47754297897. Design: docs/server/brand-email.md.
 - Test: each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain
 - Asked: Dec 7 02:55
 - Owner: "info@Almash.ca is already a Google workspace account. Figure out the best way to map out the rest of the Almash brand emails without buying another workspace account or user" (Almash has its own AWS account)
