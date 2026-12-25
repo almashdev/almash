@@ -2,10 +2,11 @@
 // comes to the front, signs in or out, and when an alert reaches it while it is closed. It reads the person's view from the
 // brand's server, hands the board to the widget, and starts, changes or ends the one card. The phone's parts (expo-widgets, the
 // Firebase token) come in as arguments: nothing here imports them, so an app without them still builds, and Node tests this file.
-import { boardProps, boardTimeline, liveKey, liveProps, pickLive, picsOf, staleTime, type Board, type BoardProps, type GlanceLook, type GlanceView, type Live, type LiveProps } from '../glance/model.ts';
+import { AUTOMATIC, boardProps, boardTimeline, liveKey, liveProps, pickLive, picsOf, staleTime, type Board, type BoardChoice, type BoardProps, type GlanceLook, type GlanceView, type Live, type LiveProps } from '../glance/model.ts';
 
 /** The parts of expo-widgets used here. */
-export interface HomeWidget { updateTimeline(e: Array<{ date: Date; props: BoardProps }>): void; updateSnapshot(p: BoardProps): void; getTimeline(): Promise<unknown[]> }
+export interface HomeWidget { updateTimeline(e: Array<{ date: Date; props: BoardProps }>): void; updateSnapshot(p: BoardProps): void; getTimeline(): Promise<unknown[]>;
+  setConfigurationParameterEnum?(name: string, options?: Array<{ name: string; value: string }>): void }
 export interface LiveCard {
   getId(): string; update(p: LiveProps, stale?: Date): Promise<void>; end(policy?: 'default' | 'immediate'): Promise<void>;
   getPushToken(): Promise<string | null>; addPushTokenListener(l: (e: { pushToken: string }) => void): { remove(): void };
@@ -65,16 +66,18 @@ export function createGlance(o: GlanceOptions) {
   let shown: string | null = null;
   const listening = new Set<string>(), sent = new Set<string>();
 
-  async function pictures(board: Board | null): Promise<Record<string, string>> {
+  async function pictures(boards: Array<Board | null>): Promise<Record<string, string>> {
     if (!o.pictures) return {};
     let t: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<Record<string, string>>((r) => { t = setTimeout(() => r({}), PICTURES_MS); });
-    try { return await Promise.race([o.pictures(picsOf(board)).catch(() => ({})), late]); } finally { clearTimeout(t); }
+    try { return await Promise.race([o.pictures(picsOf(...boards)).catch(() => ({})), late]); } finally { clearTimeout(t); }
   }
-  async function hand(board: Board | null, state: BoardProps['state'], at = '') {
+  async function hand(board: Board | null, state: BoardProps['state'], at = '', more: readonly BoardChoice[] = []) {
     if (!o.home) return;
+    // Edit Widget lists this person's own choices; signed out it lists none
+    if (o.platform === 'ios') try { o.home.setConfigurationParameterEnum?.('show', [AUTOMATIC, ...more.map((m) => m.name)].map((name) => ({ name, value: name }))); } catch { /* the list keeps Automatic */ }
     try {
-      const p = boardProps(board, state, o.look, at, await pictures(board));
+      const p = boardProps(board, state, o.look, at, await pictures([board, ...more.map((m) => m.board)]), more);
       if (o.platform === 'android') { o.home.updateSnapshot(p); return; }
       o.home.updateTimeline(boardTimeline(p, now()));
       // the phone says nothing when it did not keep the data: read back what was just written
@@ -121,7 +124,7 @@ export function createGlance(o: GlanceOptions) {
     if (a === null) return;
     if (a === 'out') { await hand(null, 'out'); await cards(token, null); given.clear(); return; }
     const could = draws;
-    await hand(a.view.board, 'in', a.view.at);
+    await hand(a.view.board, 'in', a.view.at, a.view.more);
     // the server must not start a card on a phone that cannot draw one, and may again on one that now can
     if (could !== draws && token) await o.read({ token, platform: o.platform, app: o.app, start, draws }).catch(quiet('glance'));
     await cards(token, a);

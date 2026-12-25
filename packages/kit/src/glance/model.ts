@@ -16,6 +16,7 @@ export interface Board {
   lead: { value: string; label: string; icon: GlanceIcon; tone: GlanceTone; until: string | null; path: string; /** see `picOk` */ pic?: string };
   /** at most three */ rows: BoardRow[];
   /** said when there is no row */ nothing: string;
+  /** the one thing that needs somebody, raised in the corner: "2 late" */ chip?: { text: string; tone: 'bad' | 'warn' };
 }
 /** One thing in progress. `kind` and `id` say what it is about, never what it says: a card swiped away stays away while its words change. */
 export interface Live {
@@ -27,7 +28,9 @@ export interface Live {
   /** after this the phone dims the card and shows `short` in place of the clock */ staleAt: string | null;
   path: string;
 }
-export interface GlanceView { at: string; board: Board | null; /** most pressing first; a phone shows one at a time */ live: Live[] }
+/** Another board the person can pick for their widget (iPhone: hold the widget, Edit Widget, Show). `name` is what that list says. */
+export interface BoardChoice { name: string; board: Board }
+export interface GlanceView { at: string; board: Board | null; /** up to six; only what this person's role may see */ more?: BoardChoice[]; /** most pressing first; a phone shows one at a time */ live: Live[] }
 
 /** The brand's own words. Slots: {ref} a reference number, {n} a count, {time} a clock time or a day, {item} one of `items`. */
 export interface Vocab { phrases: Readonly<Record<string, string>>; items?: readonly string[] }
@@ -89,8 +92,11 @@ export const pathOk = (p: string): boolean => /^\/(?!\/)[A-Za-z0-9/_.-]{0,200}$/
 /** A picture for the widget: an address on the brand's own site that anybody may open (an item's public photo, never a person's,
  *  a customer's or a job's), already small: about 256 px wide, under 30 KB. The site's own resizer may be in it. */
 export const picOk = (p: string): boolean => /^\/(?!\/)[A-Za-z0-9/_.-]{1,200}(?:\?[A-Za-z0-9%=&_.~-]{1,300})?$/.test(p) && !p.includes('..');
-/** The pictures a board names, each once, the first thing's first: it stays when not all of them fit. */
-export const picsOf = (b: Board | null): string[] => (b ? [...new Set([b.lead.pic, ...b.rows.map((r) => r.pic)].filter((p): p is string => !!p))] : []);
+/** The pictures the boards name, each once, the first things' first: they stay when not all of them fit. */
+export const picsOf = (...boards: ReadonlyArray<Board | null>): string[] => {
+  const all = boards.filter((b): b is Board => !!b);
+  return [...new Set([...all.map((b) => b.lead.pic), ...all.flatMap((b) => b.rows.map((r) => r.pic))].filter((p): p is string => !!p))];
+};
 /** On an iPhone the board and its pictures are kept in the keychain (GlanceStorage.swift), once for each time the widget draws again,
  *  and a widget has about 30 MB to draw in: so many letters each, and all of them. */
 export const PIC_MAX = 40_000, PICS_MAX = 100_000;
@@ -120,17 +126,25 @@ function liveProblem(l: Live, v: Vocab): string | null {
 export function safeGlance(view: GlanceView, v: Vocab): { view: GlanceView; refused: string[] } {
   const refused: string[] = [];
   const ok = (what: string, why: string | null) => { if (why) refused.push(`${what}: ${why}`); return !why; };
-  let board = view.board;
   // a picture that may not be used goes, its row stays and shows its icon
   const pic = <T extends { pic?: string }>(what: string, x: T): T => (x.pic === undefined || ok(what, picOk(x.pic) ? null : 'a picture that is not on the site') ? x : { ...x, pic: undefined });
-  if (board) {
-    const b = board;
+  const safe = (b: Board): Board | null => {
     const rows = b.rows.filter((r, i) => ok(`row ${i + 1}`, rowProblem(r, v))).slice(0, 3).map((r, i) => pic(`picture ${i + 1}`, r));
     const head = textProblem(b.title, v, 24) ?? textProblem(b.lead.value, v, 24) ?? textProblem(b.lead.label, v, 40) ?? textProblem(b.nothing, v, 60)
       ?? (time(b.lead.until) ? null : 'a time that is no time') ?? (pathOk(b.path) && pathOk(b.lead.path) ? null : 'a page the app cannot open');
-    board = ok('board', head) ? { ...b, lead: pic('first picture', b.lead), rows } : null;
+    if (!ok('board', head)) return null;
+    const chip = b.chip && b.chip.text && ok('chip', textProblem(b.chip.text, v, 12)) ? b.chip : undefined;
+    return { ...b, lead: pic('first picture', b.lead), rows, chip };
+  };
+  const board = view.board ? safe(view.board) : null;
+  // the names stand in Apple's own list, so two may not be the same and none may be the word for "no choice"
+  const more: BoardChoice[] = [];
+  for (const m of view.more ?? []) {
+    if (!ok('choice', m.name ? textProblem(m.name, v, 24) : 'no name') || m.name === AUTOMATIC || more.length === 6 || more.some((x) => x.name === m.name)) continue;
+    const b = safe(m.board);
+    if (b) more.push({ name: m.name, board: b });
   }
-  return { view: { at: view.at, board, live: view.live.filter((l) => ok(`card ${l.kind}`.slice(0, 30), liveProblem(l, v))) }, refused };
+  return { view: { at: view.at, board, more, live: view.live.filter((l) => ok(`card ${l.kind}`.slice(0, 30), liveProblem(l, v))) }, refused };
 }
 
 /** What a card is about. */
@@ -187,14 +201,17 @@ export function staleTime(l: Live, now: number, startedAt = now): number {
   return at && Date.parse(at) > now ? Math.min(Date.parse(at), end) : end;
 }
 
+/** Edit Widget's first choice: the board the server puts first. Apple's sheet shows the stored value itself, so it is a plain word. */
+export const AUTOMATIC = 'Automatic';
 /** What the widget's drawing code reads. state: 'new' until the app has handed over anything (never "Sign in": the person may be signed in), 'out', 'in'. */
-export type BoardProps = { board: string; look: string; /** JSON: a picture's address to the picture itself (iPhone) or its file (Android) */ pics: string; at: string; state: 'new' | 'out' | 'in' };
-export const boardProps = (board: Board | null, state: BoardProps['state'], look: GlanceLook, at = '', pics: Record<string, string> = {}): BoardProps =>
-  ({ board: board ? JSON.stringify(board) : '', look: JSON.stringify(look), pics: JSON.stringify(pics), at, state });
+export type BoardProps = { board: string; /** JSON: BoardChoice[] */ more: string; look: string; /** JSON: a picture's address to the picture itself (iPhone) or its file (Android) */ pics: string; at: string; state: 'new' | 'out' | 'in' };
+export const boardProps = (board: Board | null, state: BoardProps['state'], look: GlanceLook, at = '', pics: Record<string, string> = {}, more: readonly BoardChoice[] = []): BoardProps =>
+  ({ board: board ? JSON.stringify(board) : '', more: JSON.stringify(more), look: JSON.stringify(look), pics: JSON.stringify(pics), at, state });
 /** When the widget draws again by itself: now, when its countdown ends, and once the figures are a day old. */
 export function boardTimeline(p: BoardProps, now: number): Array<{ date: Date; props: BoardProps }> {
-  const until = p.board ? Date.parse((JSON.parse(p.board) as Board).lead.until ?? '') : NaN;
-  return [now, until, p.at ? Date.parse(p.at) + 20 * 3600_000 : NaN].filter((t) => t >= now).sort((a, b) => a - b).map((t) => ({ date: new Date(t), props: p }));
+  const boards = [...(p.board ? [JSON.parse(p.board) as Board] : []), ...(JSON.parse(p.more) as BoardChoice[]).map((m) => m.board)];
+  const until = boards.map((b) => Date.parse(b.lead.until ?? ''));
+  return [...new Set([now, ...until, p.at ? Date.parse(p.at) + 20 * 3600_000 : NaN])].filter((t) => t >= now).sort((a, b) => a - b).map((t) => ({ date: new Date(t), props: p }));
 }
 
 /** Clock words for a {time} slot, in the business's own time zone: "9:30 a.m.", "Today", "Fri, Jan 2". */
