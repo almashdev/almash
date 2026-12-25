@@ -1,10 +1,11 @@
 // The portal shell: one app, several portals (customer, partner, staff roles, Admin). The signed-in person's roles
 // decide which portals appear; a person with more than one switches without signing out. Tabs are per portal.
 import { useEffect, useState, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { HIT, space, type, useTheme } from './theme';
 import { Pressy } from './ui';
 import { ScreenGuard } from './problem';
+import { useLayout } from './layout';
 import { resolveOpen, type OpenTarget } from '../portal-open';
 
 export type PortalTab = { id: string; label: string; badge?: number; render: () => ReactNode };
@@ -25,6 +26,8 @@ export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles
   const [pid, setPid] = useState(shown[0]?.id ?? '');
   const portal = shown.find((p) => p.id === pid) ?? shown[0];
   const [tid, setTid] = useState('');
+  const { width, height, cls } = useLayout();
+  const side = cls !== 'compact' && width > height; // wide and low (an open iPhone Duo, an iPad on its side): the tabs stand at the left
   useEffect(() => {
     const r = open ? resolveOpen(shown, open) : null;
     if (r) { setPid(r.pid); setTid(r.tid); }
@@ -35,23 +38,25 @@ export function PortalShell({ portals, roles, open }: { portals: Portal[]; roles
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {shown.length > 1 ? (
-        <View style={{ flexDirection: 'row', gap: space.s, padding: space.s }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s, padding: space.s }}>
           {shown.map((p) => (
             <Pressy key={p.id} role="tab" label={p.label} onPress={() => { setPid(p.id); setTid(''); }}>
               <Text style={{ color: p.id === portal.id ? c.ink : c.text2, fontSize: type.small, fontWeight: '700', paddingHorizontal: space.m }}>{p.label}</Text>
             </Pressy>
           ))}
-        </View>
+        </ScrollView>
       ) : null}
+      <View style={{ flex: 1, flexDirection: side ? 'row-reverse' : 'column' }}>
       <View style={{ flex: 1 }}>{tab ? <ScreenGuard key={`${portal.id}:${tab.id}`}><TabBody render={tab.render} /></ScreenGuard> : null}</View>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: side ? 'column' : 'row', width: side ? 120 : undefined, borderTopWidth: side ? 0 : 1, borderRightWidth: side ? 1 : 0, borderColor: c.line, backgroundColor: c.card }}>
         {portal.tabs.map((t) => (
-          <Pressy key={t.id} role="tab" label={t.label} onPress={() => setTid(t.id)} style={{ flex: 1 }}>
+          <Pressy key={t.id} role="tab" label={t.label} onPress={() => setTid(t.id)} style={side ? undefined : { flex: 1 }}>
             <View style={{ minHeight: HIT + 8, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: t.id === tab?.id ? c.ink : c.text2, fontSize: type.small, fontWeight: t.id === tab?.id ? '700' : '500' }}>{t.label}{t.badge ? ` (${t.badge})` : ''}</Text>
+              <Text numberOfLines={2} maxFontSizeMultiplier={1.4} style={{ textAlign: 'center', color: t.id === tab?.id ? c.ink : c.text2, fontSize: type.small, fontWeight: t.id === tab?.id ? '700' : '500' }}>{t.label}{t.badge ? ` (${t.badge})` : ''}</Text>
             </View>
           </Pressy>
         ))}
+      </View>
       </View>
     </View>
   );

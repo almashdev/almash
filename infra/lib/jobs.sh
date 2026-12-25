@@ -38,11 +38,37 @@ monthly_import() { # monthly_import <slug> <job> <alert name> <dir> <script> <wh
   echo "$out"
 }
 
+# The staff bug reports of a site by state, as "new 2, fixed 14", with the report numbers of the open ones. Never their words.
+bug_counts() { # bug_counts <slug>
+  local db t; db=$(reg_get "$1" db)
+  t=$(pg_super "$db" -At <<<"select coalesce(to_regclass('app.bug_report'), to_regclass('hub.bug_report'))::text" 2>/dev/null) || { echo "unknown, the database does not answer"; return 0; }
+  [ -n "$t" ] || { echo "no such table"; return 0; }
+  pg_super "$db" -At <<<"select coalesce(string_agg(status || ' ' || n || case when status in ('new', 'triaged') then ' (numbers ' || nums || ')' else '' end, ', ' order by status), 'none ever')
+    from (select status, count(*) n, string_agg(number::text, ' ' order by number) nums from $t group by status) x" 2>/dev/null || echo "unknown, the table could not be read"
+}
+
+# The card payments of a site as counts by kind, state and what they were for. No amount, no number of a job and no name.
+payment_counts() { # payment_counts <slug>
+  local db t; db=$(reg_get "$1" db)
+  t=$(pg_super "$db" -At <<<"select to_regclass('app.payment')::text" 2>/dev/null) || { echo "unknown, the database does not answer"; return 0; }
+  [ -n "$t" ] || { echo "no such table"; return 0; }
+  pg_super "$db" -At <<<"select coalesce(string_agg(what || ' ' || n, ', ' order by what), 'none ever')
+    from (select kind || ' ' || status || ' ' || coalesce(substring(reference from '^[A-Z]+-([A-Z]+)-'), 'other') what, count(*) n from $t where method = 'card' group by 1) x" 2>/dev/null || echo "unknown, the table could not be read"
+}
+
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
-  [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"
+  if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
+  else [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
   dir=$(readlink -f "$dir")
+  # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
+  # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
+  case "$name" in
+    app-stats | app-restart | *-check | hub-link | owner-link | mail-address | ses-test | ai-test) ;;
+    *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
+       flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
+  esac
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
   # Ajar's rental shops: the scripts import the kit's supply modules, which ship beside them (infra/jobs/ajar/kit-supply)
@@ -60,6 +86,17 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    *:storage-check)
+      # writes, reads and removes one test file through the site's own storage, from inside its web container; prints yes or no
+      docker exec -i "$s-web-$(web_color "$s")" node --input-type=module - < "$dir/storage-check.mjs" ;;
+    *:app-restart)
+      # the same version starts beside the old one with the server's current settings, then takes over; a failure keeps the old
+      [ "$s" != hub ] && [ -f "$STATE/web-$s.tag" ] || die "app-restart: $s is not a running site"
+      ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "app-restart: $s did not start again; the old one keeps serving"
+      echo "$s: restarted" ;;
+    *:test-pay-check)
+      # read only, counts only: rows made by the test card, and how mail left the site
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-pay-check.mjs" ;;
     *:app-stats)
       # read only: why is a site slow or unhealthy? Its containers, the machine, and 15 minutes of requests. Counts only: no
       # address, no query and no log line of the app is printed (the workflow's log is public)
@@ -70,8 +107,11 @@ cmd_job() {
       docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} memory {{.MemUsage}} pids {{.PIDs}}' | sort
       # the names of outside services this site has a key for; a missing key is an owner step (docs/handoff/OWNER_STEPS.md)
       if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
-        echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET_KEY|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
+        echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
       else echo "keys set: unknown, the web container does not answer"; fi
+      # how many staff bug reports wait: counts by state and nothing a person wrote (a site without the table says so)
+      echo "bug reports: $(bug_counts "$s")"
+      echo "card payments: $(payment_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
       docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
     hub:hub-check)
@@ -118,7 +158,7 @@ cmd_job() {
       job_run_node "$s" "$dir" "$shops; $run_ts scripts/sourcing/overture.mjs" ;;
     ajar:sourcing-items)
       # REQ-031: what those shops rent, from their own websites (robots.txt obeyed); bounded, goes on where it stopped; counts only
-      job_run_node "$s" "$dir" "$shops; MAX_MINUTES=50 HOSTS=24 $run_ts scripts/sourcing/items.mjs" ;;
+      job_run_node "$s" "$dir" "$shops; MAX_MINUTES=50 HOSTS=48 PAGES=50 $run_ts scripts/sourcing/items.mjs" ;;
     ajar:sourcing-refresh)
       # REQ-105, REQ-031: both by themselves (almash-sourcing.timer, once a week). The database knows which release is in and which
       # website was read when. The files come from the installed copy, so they are copied first. Off switches: Ajar's Admin
@@ -140,7 +180,8 @@ cmd_job() {
     boook:supply-gta | boook:supply-on | boook:supply-ca | boook:supply-sites | boook:supply-counts)
       # REQ-119: local businesses of Boook from the newest Overture Maps release (the Toronto area, Ontario, Canada), or their own
       # websites; no email leaves; prints counts only; safe to run again. Off switch: Boook's Admin setting supply_on.
-      job_run_node "$s" "$dir" "$supply ${name#supply-}" ;;
+      # by hand, 40 minutes of websites at a time: the runs of other jobs wait in the same queue (the weekly timer reads for 150)
+      job_run_node "$s" "$dir" "export SITE_MINUTES=40; $supply ${name#supply-}" ;;
     boook:supply-refresh)
       # REQ-119: the same by itself (almash-supply.timer, once a week): the provinces already on the site when Overture has a new
       # release, then the websites that are due.
@@ -168,6 +209,19 @@ cmd_job() {
       # one live SES send from hello@zillions.ink to info@almash.ca with the server's ses.env keys (REQ-093); prints the SES answer only
       [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
       docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs hello@zillions.ink info@almash.ca ;;
+    boook:ses-test|ajar:ses-test)
+      # the same from the address that writes to local businesses (REQ-119)
+      [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
+      docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs "hello@listings.$(reg_get "$s" domain)" info@almash.ca ;;
+    boook:seal-key|ajar:seal-key)
+      # the public half of a key kept on the server: a value sealed with it can pass through a public log
+      [ -s "$STATE/seal.key" ] || (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$STATE/seal.key" 2>/dev/null)
+      openssl pkey -in "$STATE/seal.key" -pubout ;;
+    boook:mail-address|ajar:mail-address)
+      # our mailing address at the foot of invitations (REQ-118, REQ-119): sealed on the way in, stored as a setting, never printed
+      [ -s "$STATE/seal.key" ] || die "run seal-key first"
+      (umask 077; base64 -d <<<"$areas" | openssl pkeyutl -decrypt -inkey "$STATE/seal.key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 > "$dir/value") || die "the sealed value does not open"
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node mail-address.mjs $([ "$s" = boook ] && echo supply_mail_address || echo invite_mail_address)" ;;
     zillions:ai-test)
       # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
       [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"

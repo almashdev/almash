@@ -66,8 +66,15 @@ jobs:
             fi
             if [ "$state" != verified ]; then echo "$d: destination not verified yet, rules wait (run again after the verification mail is clicked)"; continue; fi
             rules=$(api "$CF/zones/$zone/email/routing/rules")
-            for k in $DESKS; do
-              addr="$k@$d"
+            # REQ-119: mail to a business that has no account yet leaves from listings.<domain>, away from booking mail; that host
+            # takes answers too (many receivers refuse a sender that cannot be written to)
+            desks="$DESKS"
+            case "$d" in boook.ca|ajar.rent)
+              if api -X POST "$CF/zones/$zone/email/routing/dns" --data "{\"name\":\"listings.$d\"}" | jq -e '.success' >/dev/null; then echo "listings.$d: routing on"; else echo "::error::listings.$d: could not enable routing"; fail=1; fi
+              desks="$desks hello@listings" ;;
+            esac
+            for k in $desks; do
+              case "$k" in *@*) addr="$k.$d" ;; *) addr="$k@$d" ;; esac
               if jq -e --arg a "$addr" '[.result[]? | select(.matchers[]?.value == $a)] | length > 0' <<<"$rules" >/dev/null; then echo "$addr: already there"; continue; fi
               body=$(jq -nc --arg a "$addr" --arg e "$DEST" '{name: ("desk " + $a), enabled: true, matchers: [{type: "literal", field: "to", value: $a}], actions: [{type: "forward", value: [$e]}]}')
               if api -X POST "$CF/zones/$zone/email/routing/rules" --data "$body" | jq -e '.success' >/dev/null; then echo "$addr: added"; else echo "::error::$addr failed"; fail=1; fi

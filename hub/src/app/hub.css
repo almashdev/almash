@@ -215,7 +215,7 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 
 .h-biz { display: inline-flex; align-items: center; gap: 6px; }
 .h-biz::before { content: ""; width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--dot, var(--text-2)); }
-[data-biz="almash"] { --dot: #3f4a5a; } [data-biz="zillions"] { --dot: #7c3aed; } [data-biz="cleanguys"] { --dot: #0ea5b7; } [data-biz="adrunners"] { --dot: #ea580c; }
+[data-biz="almash"] { --dot: #64748b; } [data-biz="zillions"] { --dot: #7c3aed; } [data-biz="cleanguys"] { --dot: #0ea5b7; } [data-biz="adrunners"] { --dot: #ea580c; }
 [data-biz="tokenrocket"] { --dot: #db2777; } [data-biz="ajar"] { --dot: #16a34a; } [data-biz="boook"] { --dot: #2563eb; } [data-biz="buyback"] { --dot: #ca8a04; }
 
 .h-needs { list-style: none; margin: 0; padding: 0; }

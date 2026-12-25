@@ -20,6 +20,9 @@ export const CUSTOMER_CHANGE: Shape = { id: 's', kind: 's', name: 's?', email: '
 export const CUSTOMER: Shape = { id: 's', kind: 's', name: 's?', company: 's?', since: 't?', orders_count: 'i', lifetime_cents: 'i', currency: 's', last_order_at: 't?', open_orders: 'i', consent: 'o', flags: 'a', url: 's?' };
 export const STAFF: Shape = { staff_id: 's', role: 's', functions: 'a', last_active_at: 't?', open_todos: 'i', on_shift: 'b' };
 
+/** GET /live-map (optional, REQ-112): the answer of live-map/server.ts `read(null)`; the hub draws every brand on one map. */
+export const LIVE_MAP: Shape = { at: 't', stale: 'b', live_now: 'i', today: 'i', days: 'a', pins: 'a', unplaced: 'i' };
+
 export const STATUS_GROUPS = ['new', 'active', 'waiting', 'done', 'cancelled'] as const;
 export const ORDER_KINDS = ['order', 'job', 'slot_booking', 'rental', 'booking', 'enquiry'] as const;
 

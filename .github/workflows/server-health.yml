@@ -1,10 +1,10 @@
 name: server-health
 
-# Every 5 minutes (GitHub runs schedules late or skips some when busy; the server's own timer checks every 2 minutes
+# Every 15 minutes (GitHub runs schedules late or skips some when busy; the server's own timer checks every 2 minutes
 # and alerts through the hub): the Almash server from outside, infra/server/health.sh.
 #   inside   over SSH: `almash health --no-alert` (containers, each app's /healthz, databases, disk, WAL, dumps, certs)
 #   outside  https://<host>/api/health through Cloudflare for every app in infra/server/live
-# Trouble emails info@almash.ca (variable ALERT_TO) through Amazon SES: once when it starts, hourly while it lasts, once
+# Trouble emails info@almash.ca (variable ALERT_TO) through Amazon SES: once when it starts, about every 3 hours while it lasts, once
 # when it is over. The schedule runs only once the repository variable SERVER_HEALTH is `on` (set by server-provision;
 # a skipped job uses no Actions minutes), so nothing runs before the server exists.
 on:
@@ -28,7 +28,7 @@ jobs:
   health:
     if: github.event_name == 'workflow_dispatch' || vars.SERVER_HEALTH == 'on'
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 6
+    timeout-minutes: 14   # a release under way is given time to finish (infra/server/health.sh)
     environment: production
     env:
       ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
@@ -48,7 +48,7 @@ jobs:
           if [ -s "$RUNNER_TEMP/problems.txt" ]; then
             sed 's/^/::error title=server-health::/' "$RUNNER_TEMP/problems.txt"; echo "failed=true" >> "$GITHUB_OUTPUT"
           else echo "failed=false" >> "$GITHUB_OUTPUT"; fi
-      - name: Email (on a change, hourly while it lasts)
+      - name: Email (on a change, then every 12th run while it lasts)
         if: steps.gate.outputs.on == 'true' && always()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,7 +72,7 @@ jobs:
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           case "$send" in
             problem) subject="Almash server: problem found"; intro="The check of the Almash server found:" ;;
-            still) subject="Almash server: the problem continues"; intro="The problem with the Almash server continues (about $(( (streak + 1) * 5 )) minutes):" ;;
+            still) subject="Almash server: the problem continues"; intro="The problem with the Almash server continues (about $(( (streak + 1) * 15 )) minutes):" ;;
             recovered) subject="Almash server: back to normal"; intro="The Almash server passes every check again." ;;
           esac
           [ -f "$RUNNER_TEMP/problems.txt" ] || echo "the check did not run (see the run)" > "$RUNNER_TEMP/problems.txt"

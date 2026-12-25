@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # The runner's side of the server-job workflow: ships the files a job lists in jobs.conf (from the brand repository
 # kept in infra/jobs/<slug>) to the server and runs `almash job <slug> <name>` there. Only jobs listed in jobs.conf run.
-#   job.sh <slug> <job> [areas]    areas: province codes for Ajar's sourcing jobs, such as ON,QC
+#   job.sh <slug> <job> [areas]    areas: province codes for Ajar's sourcing jobs, such as ON,QC; for mail-address the sealed value
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 slug="${1:?slug}"; name="${2:?job}"; areas="${3:-}"
 [[ "$slug" =~ ^[a-z0-9]+$ && "$name" =~ ^[a-z0-9_-]+$ ]] || die "bad slug or job name"
-[[ "$areas" =~ ^(all|[A-Z,]*)$ ]] || die "areas are province codes, such as ON,QC, or all"
+if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
+else [[ "$areas" =~ ^(all|[A-Z,]*)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
 line=$(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/jobs.conf" | awk -v s="$slug" -v j="$name" '$1 == s && $2 == j' | head -n 1)
 [ -n "$line" ] || die "job '$name' for '$slug' is not in infra/server/jobs.conf"
 files=$(echo "$line" | awk '{$1=$2=""; print}' | xargs)
@@ -20,5 +21,7 @@ cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/" 2>/dev/null || true
 [ -d "$REPO_ROOT/packages/kit/src/supply" ] && { mkdir -p "$t/st/packages/kit/src"; cp -r "$REPO_ROOT/packages/kit/src/supply" "$t/st/packages/kit/src/supply"; }
 # shellcheck disable=SC2086 # the file list splits on purpose
 tar -C "$t/st" -czf "$t/job.tgz" $files
-srv 'sudo rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"
-srv "tar -C /tmp/almash-job -xzf /tmp/almash-job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' /tmp/almash-job '$areas'; rc=\$?; sudo rm -rf /tmp/almash-job /tmp/almash-job.tgz; exit \$rc"
+# a folder of its own on the server, so a short job never disturbs a long one that is still running
+r="/tmp/almash-job-$(date +%s)-$$-$RANDOM"
+srv "mkdir -m 700 $r && cat > $r/job.tgz" < "$t/job.tgz"
+srv "mkdir $r/files && tar -C $r/files -xzf $r/job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' $r/files '$areas'; rc=\$?; sudo rm -rf $r; exit \$rc"

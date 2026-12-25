@@ -51,6 +51,10 @@ insert into app.lead (id, name, email, visitor) values ('00000000-0000-4000-8000
 create temp table m as select app.live_map_data() as d;
 select test.eq('a lead takes the place of its visit', (select x ->> 'live' = 'true' and x ->> 'href' = '/staff/leads/00000000-0000-4000-8000-0000000038b1' and x ->> 'level' = 'hot' from m, jsonb_array_elements(d -> 'pins') x where x ->> 'id' = 'lead:00000000-0000-4000-8000-0000000038b1')
   and not exists (select 1 from m, jsonb_array_elements(d -> 'pins') x where x ->> 'id' like 'visit:%' and x ->> 'path' = '/'), true);
+-- a person with two leads is on the site once: the newest lead is live, the older one is not
+insert into app.lead (id, name, email, visitor, created_at) values ('00000000-0000-4000-8000-0000000038b2', 'Ann Person', 'ann.person@example.test', 'visitor-one', now() - interval '1 hour');
+select test.eq('one person is live once', (select count(*) filter (where (x ->> 'live')::boolean) = 1 and bool_or((x ->> 'live')::boolean and x ->> 'id' = 'lead:00000000-0000-4000-8000-0000000038b1') and count(*) = 2
+  from jsonb_array_elements(app.live_map_data() -> 'pins') x where x ->> 'id' like 'lead:00000000-0000-4000-8000-0000000038b%'), true);
 select test.eq('no name, email or key leaves the database', (select d::text ~* 'ann|example\.test|visitor-|session-' from m), false);
 
 -- kept 8 days
@@ -58,4 +62,4 @@ update app.visit_live set last_seen = now() - interval '9 days', first_seen = no
 select test.eq('one is deleted', app.visit_live_purge(), 1);
 select test.eq('deleted after 8 days', not exists (select 1 from app.visit_live where visitor = 'visitor-two'), true);
 delete from app.visit_live;
-delete from app.lead where id = '00000000-0000-4000-8000-0000000038b1';
+delete from app.lead where id in ('00000000-0000-4000-8000-0000000038b1', '00000000-0000-4000-8000-0000000038b2');

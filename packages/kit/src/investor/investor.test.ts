@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadName, isPdf, shownKinds, validLink, versionLine } from './library.ts';
+import { downloadName, isPdf, longDate, shownKinds, validLink, versionLine } from './library.ts';
 import { investorFeed } from './feed.ts';
 import { investorEmail } from './email.ts';
 import { cookieFrom, documentGet, fileGet, investorCookie, linkGet, newToken, sha256Hex, signInPost, type InvestorDeps } from './portal.ts';
@@ -8,6 +8,8 @@ import { cookieFrom, documentGet, fileGet, investorCookie, linkGet, newToken, sh
 const brand = { name: 'Testco', origin: 'https://testco.example.test', accent: '#123456', footer: 'Testco Inc., 1 Test St' };
 
 test('library helpers', () => {
+  assert.equal(longDate('2026-12-25T01:30:00.000Z'), 'December 24, 2026');
+  assert.equal(longDate('not a date'), '');
   assert.equal(versionLine({ version: 2, updated_on: '2026-11-24' }), 'Version 2, updated November 24, 2026');
   assert.equal(isPdf(new TextEncoder().encode('%PDF-1.7')), true);
   assert.equal(isPdf(new TextEncoder().encode('<html>')), false);

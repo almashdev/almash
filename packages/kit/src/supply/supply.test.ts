@@ -34,6 +34,14 @@ test('a stay with no website of its own is listed only when its name says that i
   for (const n of ['Dufferin Concrete', 'Centre de Ski Mont Blanc', 'Resort Owners Group']) assert.doesNotMatch(kinds(n, 'hotel') ?? '', /listed/, n);
   assert.equal(ownSite(['https://abnb.me/abc']), null);
 });
+test('small stays only: groups, big resorts and city hotels are held, and so is a name that is only an address', () => {
+  const at = (locality: string) => ({ addresses: [{ freeform: '1 Main St', locality, region: 'CA-ON', postcode: 'M5V 1A1', country: 'CA' }] });
+  for (const [n, c, t] of [['Bisha Hotel', 'hotel', 'Toronto'], ['Ace Hotel Toronto', 'hotel', 'toronto'], ['Hôtel Bonaventure', 'hotel', 'Montréal'], ['Parc Suites Hotel', 'resort', 'Ottawa'], ['Deerhurst Resort', 'resort', 'Huntsville'], ['Grand Times Hotel', 'hotel', 'Huntsville'],
+    ['105 West Lodge Ave', 'lodging', 'Toronto'], ['48 King West', 'lodging', 'Huntsville'], ['640 Dixon Road', 'hotel', 'Huntsville'], ['West Lodge Avenue', 'lodge', 'Huntsville']] as const) assert.match(kinds(n, c, at(t))!, /held/, n);
+  for (const [n, c, t] of [['The Annex Boutique Hotel', 'hotel', 'Toronto'], ['Ambassador Inn', 'hotel', 'Toronto'], ['Ladder House', 'hostel', 'Toronto'], ['Regent Hotel', 'hotel', 'Huntsville'], ['40 Bay Street Bed & Breakfast', 'bed_and_breakfast', 'Toronto'],
+    ['401 Motel', 'motel', 'Huntsville'], ['Inn at Bay Street', 'inn', 'Huntsville']] as const) assert.match(kinds(n, c, at(t))!, /listed/, n);
+  assert.deepEqual(['toronto', 'NORTH BAY', 'la Malbaie', 'Port Hope'].map((t) => pickLocal(place('Pine Inn', 'inn', at(t)))!.town), ['Toronto', 'North Bay', 'La Malbaie', 'Port Hope']);
+});
 test('a doubtful place is held, not listed', () => {
   assert.equal(kinds('Pine Inn', 'inn', { confidence: 0.4 }), 'stay:inn:held');
   assert.equal(kinds('Alex Sample', 'holiday_rental_home'), 'stay:vacation_rental:held');

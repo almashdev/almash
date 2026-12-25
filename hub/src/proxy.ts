@@ -27,7 +27,7 @@ export function proxy(req: NextRequest) {
   const lk = callPage && /^wss:\/\/[a-z0-9.-]+(:\d+)?$/i.test(process.env.LIVEKIT_URL ?? '') ? ` ${process.env.LIVEKIT_URL} ${process.env.LIVEKIT_URL!.replace(/^wss:/, 'https:')}` : '';
   const csp = [
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`, `style-src 'self' 'unsafe-inline'`,
-    "img-src 'self' data: blob:", "font-src 'self'", `connect-src 'self'${voice ? ' wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com' : ''}${lk}`,
+    "worker-src 'self'", "img-src 'self' data: blob:", "font-src 'self'", `connect-src 'self'${voice ? ' wss://*.twilio.com https://eventgw.twilio.com https://sdk.twilio.com' : ''}${lk}`,
     `media-src 'self'${voice ? ' https://sdk.twilio.com' : ''}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
   ].join('; ');
   const h = new Headers(req.headers);
@@ -43,4 +43,4 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|live-map/|favicon.ico).*)'] };

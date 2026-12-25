@@ -1174,8 +1174,9 @@ How to use this file:
 - Owner: "you can do the same thing with any of the local short-term rental Airbnbs and properties, and like small local motels / resorts / hotels that are very small or boutique, and putting them onto book.ca. And then setting them an account link. And feel free to do the same thing for boat and jet ski companies as well as black truck rental companies or chauffeur companies."
 - Owner (Dec 24 21:44 UTC): "Book.ca can only do boat, jet ski, vehicles, chauffeur, and small stays." and "for Ajar and Book, make sure that the only vehicles you put are the CarmaCars ones."
 - Owner (Dec 24 21:47 UTC): "allow people to post cards onto a book and a jar directly, and then the stuff added there goes to karma cards or to a book through there, and do the same thing for jet skis, vehicles, chauffeur, boats, and small cities as well. So don't force people to go through the respective business, just allow it to be connected." (dictated: cards = cars, a book = Boook, a jar = Ajar, small cities = small stays)
-- Rule: the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit.
-- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 16,000 to list. Not live yet
+- Owner (Dec 25 00:55 UTC, choice on a card, "Start emailing local businesses the link to claim their Boook page?"): "Yes, 200 a day". It is the ceiling: 25 a day at first, doubling every 5 days. Nothing goes out before our mailing address is in place.
+- Rule: the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit. Small only: hotel groups, known big resorts, city hotels that do not call themselves an inn, a guest house or something else small, and names that are only an address are held, not shown.
+- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 15,000 to list. Live since Dec 25 2026 00:21 UTC (Toronto area, then Ontario)
 - Test: Boook db/tests/58_supply.sql and its smoke run; packages/kit/src/supply/supply.test.ts; infra/tests/supply-refresh.test.sh
 - Done when: small stays, boat, jet ski and chauffeur businesses across Canada (Ontario first) are on boook.ca with what they offer; each with a published email has been invited to claim its account, with an unsubscribe link; cars come only from CarmaCars or from owners who post them; owners can post directly on Boook or Ajar and it shows on the other sites, with no double booking.
 
@@ -1186,3 +1187,12 @@ How to use this file:
 - Proof: none yet
 - Test: GAP
 - Done when: each brand app has home and Lock Screen widgets, Live Activities with the Dynamic Island where the brand has something in progress to follow, and every event mapped per role to what it sends, where it shows and what a tap opens, with tests. Store release waits on the Almash Apple and Google accounts.
+
+### REQ-121 New cars and listings pass between CarmaCars, Boook and Ajar by themselves
+- Status: in progress
+- Asked: Dec 25 2026 00:45 UTC (owner)
+- Owner: "Make sure all future cars are automatically being added via and api or something and that works for between boook and ajar too"
+- Rule: a car added, changed, priced or taken down on CarmaCars reaches Boook and Ajar with no hand work; listings pass between Boook and Ajar the same way through /api/public/supply; no car or listing shows twice; a feed that stops or a list that drifts from its source raises an alert.
+- Proof: Boook reads the public fleet API live (src/server/fleet.ts) and Ajar's feed every 30 minutes (job supply-ajar); Ajar reads Boook's feed every 30 minutes. The watch job and the measured time follow
+- Test: GAP
+- Done when: the refresh time is measured on both sites, a stopped or drifting feed raises an alert on both, and a test proves that a new car, a changed price and a removed car reach the page.
