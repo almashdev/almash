@@ -1,6 +1,11 @@
-# Kit 0.62.0: unfinished forms and the photo phone box become leads (REQ-123)
+# Kit 0.62.0: one list with filters (REQ-125)
 
-- `@almash/kit/leads`: a contact typed in a form and not sent becomes a lead after 10 minutes. No account and no marketing consent is made from it, and nothing is kept after a visitor chose only what is needed or sends Global Privacy Control.
-- The phone box asks for a number after the free photos, with a skip and a sign-in. The photos stay in the page.
-- Follow-up: a claim that ends when nobody makes contact, outcomes, a reminder To do and one "finish your request" email.
-- Database part: `sql/leads.sql.tmpl`, after the lead dashboard. Wiring: `packages/kit/src/leads/README.md`.
+- `@almash/kit/browse`: the filters of a list in the web address (`readState`, `change`, `toggle`, `inUse`, `pageList`), with a count for each choice and "N have not told us" for a fact nobody gave.
+- `@almash/kit/browse/Browse` and `browse.css`: the list page, with categories as chips, filters at the side (a full-screen sheet on a phone), filters in use, order and page links.
+- `@almash/kit/native-app/Browse`: the same filters in the app, in a sheet.
+
+First used by Boook (`/book`) and Ajar. A brand that does not use it changes nothing.
+
+Also:
+- `@almash/kit/search`: when fewer than three results match every word ("toronto boat"), those that match some of the words follow. Before, such a search found nothing or one town.
+- Security headers: `interest-cohort` is gone from Permissions-Policy; browsers no longer know it and wrote a warning on every page.

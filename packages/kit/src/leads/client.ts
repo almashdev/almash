@@ -28,6 +28,8 @@ export function mark(): string {
     const v = crypto.randomUUID(); localStorage.setItem(MARK, v); return v;
   } catch { return (memory ||= crypto.randomUUID()); }
 }
+/** Has this browser a mark already? */
+export function marked(): boolean { try { return !!memory || !!localStorage.getItem(MARK); } catch { return !!memory; } }
 /** May what is typed here be saved before it is sent? Not with Global Privacy Control, and not when the visitor chose the least. */
 export const mayCapture = (): boolean => (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl !== true && leadsOptions().allowed();
 export const post = (body: Record<string, unknown>): Promise<Response> =>

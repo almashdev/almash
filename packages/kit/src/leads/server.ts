@@ -6,8 +6,8 @@ import { browserMark, cleanContact, formName, phoneOf, type GateKind } from './m
 // typed into a form, the form sent, a number given to the phone box, a count of the box. Only requests from the site's own
 // pages; robots and staff are left out; every write has a limit. The database (sql/leads.sql.tmpl) makes the leads.
 export interface LeadsDeps {
-  /** the brand's one database call: lead_typed, lead_form_done, lead_phone, lead_box_count */
-  rpc: <T>(name: 'lead_typed' | 'lead_form_done' | 'lead_phone' | 'lead_box_count', p: Record<string, unknown>) => Promise<T>;
+  /** the brand's one database call: lead_typed, lead_form_done, lead_forget, lead_phone, lead_box_count */
+  rpc: <T>(name: 'lead_typed' | 'lead_form_done' | 'lead_forget' | 'lead_phone' | 'lead_box_count', p: Record<string, unknown>) => Promise<T>;
   /** the forms this site has; `finish` false: never an email about it (a form a shop or a staff member fills) */
   forms: Record<string, { finish: boolean }>;
   /** the daily anonymous visitor key (security/rate.ts addressKey) */
@@ -38,6 +38,10 @@ export async function leadOp(d: LeadsDeps, b: Record<string, unknown>): Promise<
   if (b.op === 'sent') {
     const form = formName(b.form);
     if (form && Object.hasOwn(d.forms, form) && (await d.limit('lead-sent', 60, '1 hour'))) await d.rpc('lead_form_done', { browser, form });
+    return no();
+  }
+  if (b.op === 'forget') {
+    if (await d.limit('lead-sent', 60, '1 hour')) await d.rpc('lead_forget', { browser });
     return no();
   }
   const kind: GateKind | null = b.kind === 'photos' || b.kind === 'dates' ? b.kind : null;

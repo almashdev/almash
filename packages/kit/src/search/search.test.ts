@@ -17,9 +17,11 @@ test('sign-in words find portals first', () => {
   assert.equal(rankItems(ALL, 'partner portal')[0]!.h, '/partner');
 });
 
-test('title start beats a later word; every word must match', () => {
+test('title start beats a later word; with no full match, the ones that match some words follow', () => {
   assert.equal(rankItems(ALL, 'blue')[0]!.h, '/products/blue-widget');
-  assert.deepEqual(rankItems(ALL, 'blue contact'), []);
+  assert.deepEqual(rankItems(ALL, 'blue contact').map((x) => x.h).sort(), ['/contact', '/products/blue-widget']);
+  assert.deepEqual(rankItems(ALL, 'zebra piano'), []);
+  assert.equal(rankItems(ALL, 'blue gadget phone')[0]!.h, '/products/blue-widget');
   assert.ok(rankItems(ALL, 'gadget').length === 1);
 });
 

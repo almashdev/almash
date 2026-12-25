@@ -60,6 +60,8 @@ test('the phone box: a real number is a lead and the team is told; offers only w
   assert.deepEqual([calls[0]![0], calls[0]![1].phone, calls[0]![1].offers, calls[0]![1].about], ['lead_phone', '+15550100134', false, '/listing/a']);
   assert.deepEqual(told, ['l1:photo_box']);
   const limited = route({ limit: async () => false }); assert.equal((await limited.send({ op: 'phone', mark: MARK, kind: 'photos', phone: '(555) 010-0134' })).status, 429);
+  const gone = route({}); await gone.send({ op: 'forget', mark: MARK });
+  assert.deepEqual(gone.calls, [['lead_forget', { browser: MARK }]]);
   const broken = route({ rpc: async () => { throw new Error('down'); } }); assert.equal((await broken.send({ op: 'phone', mark: MARK, kind: 'photos', phone: '(555) 010-0134' })).status, 503);
 });
 test('a signed-in person is never asked', async () => {

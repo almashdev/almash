@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { mayCapture, post, setupLeads, type LeadsOptions } from './client.ts';
+import { marked, mayCapture, post, setupLeads, type LeadsOptions } from './client.ts';
 import { FIELDS, contactFrom, reachable, type ContactFields } from './model.ts';
 
 /** Once, in the public layout, before the pages: the brand's options for every form and box below it. */
@@ -8,13 +8,19 @@ export function LeadsSetup(o: LeadsOptions) { setupLeads(o); return null; }
 
 const waiting = new Map<string, ReturnType<typeof setTimeout>>();
 // one call at a time, in order: a save on its way can never arrive after "sent"
+// (a browser with no mark typed nothing here, and gets none for "sent" or "forget")
 let line: Promise<unknown> = Promise.resolve();
-const queue = (body: Record<string, unknown>) => (line = line.then(() => post(body)).catch(() => undefined));
+const queue = (body: Record<string, unknown>) => (line = line.then(() => (body.op === 'typed' || marked() ? post(body) : undefined)).catch(() => undefined));
 
 /** The form was sent: what was kept of it is closed, so nobody follows up on it. */
 export function captureSent(form: string): void {
   clearTimeout(waiting.get(form)); waiting.delete(form);
-  if (mayCapture()) void queue({ op: 'sent', form });
+  void queue({ op: 'sent', form }); // it carries no contact, so it goes out whatever the visitor chose
+}
+/** The visitor chose only what is needed after typing: what this browser did not send is deleted. */
+export function forgetUnsent(): void {
+  waiting.forEach((t) => clearTimeout(t)); waiting.clear();
+  void queue({ op: 'forget' });
 }
 /** Drop it inside a <form>. A name, an email address or a phone number is saved when the person leaves the field and it is
  *  complete; nothing else that is typed is ever sent. `about` is the page the form is about. `started`: a form with no contact
