@@ -8,7 +8,7 @@
 //   people             [{ who, home: 'words|that must|show', live: 'words' or null }], the first one signs in; home words stand on the widget
 //   menu               words of the app icon's menu
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { device, say, sh, sim, sleep, start } from './sim.mjs';
@@ -36,6 +36,14 @@ function look(tests, picture = '', want = '') {
   say(`${tests.join(', ')} ${picture}: ${r.status === 0 ? 'ok' : 'FAILED'}\n${errors(r)}`);
   if (r.status !== 0) { failed++; console.log(`::error::${tests.join(', ')} ${picture} failed`); }
 }
+/** The end of every run: what the phone says of the widget's data (GlanceStorage.swift) and of its drawing code, and small pictures. */
+async function end() {
+  await site.close();
+  const log = spawnSync('xcrun', ['simctl', 'spawn', id, 'log', 'show', '--last', '150m', '--style', 'compact', '--predicate', 'eventMessage CONTAINS "[Glance]" OR eventMessage CONTAINS "ExpoWidgets"'], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180_000 });
+  say(`the phone's log:\n${(log.stdout ?? '').split('\n').filter((l) => /Glance\]|rror|not kept/.test(l)).slice(0, 30).map((l) => l.slice(0, 400)).join('\n')}`);
+  for (const f of readdirSync(out).filter((x) => x.endsWith('.png'))) sh('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '80', '-Z', '1500', join(out, f), '--out', join(out, f.replace(/png$/, 'jpg'))]);
+  process.exit(failed ? 1 : 0);
+}
 /** The app opens, reads this person's day, hands it to the widget and the card, and closes. */
 async function day(who) {
   site.show(who);
@@ -48,6 +56,10 @@ sim('launch', id, bundle); await sleep(15_000);
 sim('openurl', id, `${scheme}://${brand.signIn}`); await sleep(10_000);
 await day(first.who);
 look(['testHomeAdd'], first.who, first.home);
+// A slow Mac can lose one picture, and that ends the step. It goes on with the sizes not added yet; without a widget the rest proves nothing.
+const missing = () => ['large', 'medium', 'small'].filter((w) => !existsSync(join(out, `home-added-${w}.png`)));
+if (missing().length) { failed--; say(`not added: ${missing().join(', ')}. Once more`); look(['testHomeAdd'], first.who, first.home); }
+if (missing().length) { console.log(`::error::the widget is not on the Home Screen (${missing().join(', ')}): the run ends here`); await end(); }
 if (first.live) { look(['testIsland'], first.who, first.live); look(['testLock'], first.who, first.live); }
 if (brand.menu) look(['testMenu'], '', brand.menu);
 for (const p of others) {
@@ -57,9 +69,4 @@ for (const p of others) {
 // with a day on it: an empty widget shows few of the dark colours
 sim('ui', id, 'appearance', 'dark'); await day(first.who);
 look(['testHome'], 'dark', first.home); look(['testLockAdd'], 'dark', first.home);
-await site.close();
-// what the phone says of the widget's data (GlanceStorage.swift) and of its drawing code
-const log = spawnSync('xcrun', ['simctl', 'spawn', id, 'log', 'show', '--last', '150m', '--style', 'compact', '--predicate', 'eventMessage CONTAINS "[Glance]" OR eventMessage CONTAINS "ExpoWidgets"'], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180_000 });
-say(`the phone's log:\n${(log.stdout ?? '').split('\n').filter((l) => /Glance\]|rror|not kept/.test(l)).slice(0, 30).map((l) => l.slice(0, 400)).join('\n')}`);
-for (const f of readdirSync(out).filter((x) => x.endsWith('.png'))) sh('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '80', '-Z', '1500', join(out, f), '--out', join(out, f.replace(/png$/, 'jpg'))]);
-process.exit(failed ? 1 : 0);
+await end();
