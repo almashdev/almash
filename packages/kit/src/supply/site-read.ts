@@ -166,8 +166,10 @@ export function whyDown(e: unknown): string {
   return code === 'ENOTFOUND' ? 'no_name' : /too slow/.test(m) || code === 'ETIMEDOUT' ? 'too_slow' : /CERT|SSL|TLS|ALTNAME|SELF_SIGNED|UNABLE_TO/.test(code) ? 'certificate' : /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|EAI_AGAIN/.test(code) ? 'no_connection' : /refused/.test(m) ? 'refused' : 'other';
 }
 
+/** The part of a page before its body: it names the picture of that page. */
+const ownHead = (html: string): string => { const i = html.toLowerCase().indexOf('<body'); return i < 0 ? '' : html.slice(0, i); };
 /** Reads up to eight pages of the business's own site. `site` is our own address: with it, the photos are checked as our page would load them. `fetchPage` is injected so tests need no network. */
-export async function readSite(url: string, kind: SupplyKind, o: { agent?: string; fetchPage?: (u: string, o: FetchOptions) => Promise<Page>; pauseMs?: number; site?: string; fetchBytes?: CheckOptions['fetchBytes'] } = {}): Promise<SiteFacts> {
+export async function readSite(url: string, kind: SupplyKind, o: { agent?: string; fetchPage?: (u: string, o: FetchOptions) => Promise<Page>; pauseMs?: number; site?: string; /** other businesses have a page on the same website (a booking portal, a chain) */ shared?: boolean; fetchBytes?: CheckOptions['fetchBytes'] } = {}): Promise<SiteFacts> {
   const agent = o.agent ?? SITE_READER_AGENT, get = o.fetchPage ?? guardedFetch;
   const out: SiteFacts = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0, confirms: false, facts: {}, photos: [], photosUrl: null };
   // every request, each redirect included, first asks the robots.txt of the site it goes to. No answer means: do not read.
@@ -211,16 +213,19 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
     }
     return null;
   };
-  for (const re of [CONTACT, PRICES, THINGS, ABOUT, RULES, GALLERY]) {
+  for (const re of o.shared ? [] : [CONTACT, PRICES, THINGS, ABOUT, RULES, GALLERY]) {
     const next = await pick(re);
     if (!next) continue;
     await new Promise((ok) => setTimeout(ok, o.pauseMs ?? 500));
     try { const p = await read(next); if (p.status === 200 && p.body && new URL(p.url).origin === home.origin) pages.push({ url: p.url, html: p.body, text: pageText(p.body), robots: p.robots, things: re === PRICES || re === THINGS || re === GALLERY }); } catch { /* the front page is enough */ }
   }
+  // on a website that several businesses share, only the page of this one is read, and only what that page says of it: never the portal's
+  // email, its lowest price or the photos of its other places. Its front page says nothing about any one of them.
+  if (o.shared && home.pathname.replace(/index\.\w{3,5}$/, '').length < 2) return { ...out, state: 'ok', pages: 1 };
   const all = pages.map((p) => p.text).join(' \n ');
-  for (const p of pages) { const e = publishedEmail(p.html, p.text, home.hostname); if (e) { out.email = e; out.emailUrl = p.url.slice(0, 300); break; } }
+  if (!o.shared) for (const p of pages) { const e = publishedEmail(p.html, p.text, home.hostname); if (e) { out.email = e; out.emailUrl = p.url.slice(0, 300); break; } }
   const told = pages.map((p) => structured(p.html, kind)), g = group(kind);
-  for (const p of pages) { const f = lowestPrice(p.text, kind) ?? (g === 'stay' ? tablePrice(p.url, p.text) : g === 'boat' ? dayPrice(p.text) : null); if (f && (!out.price || (f.unit === out.price.unit && f.cents < out.price.cents))) out.price = { ...f, url: p.url.slice(0, 300) }; }
+  if (!o.shared) for (const p of pages) { const f = lowestPrice(p.text, kind) ?? (g === 'stay' ? tablePrice(p.url, p.text) : g === 'boat' ? dayPrice(p.text) : null); if (f && (!out.price || (f.unit === out.price.unit && f.cents < out.price.cents))) out.price = { ...f, url: p.url.slice(0, 300) }; }
   if (!out.price) { const i = told.findIndex((t) => t.price !== null); if (i >= 0) out.price = { cents: told[i]!.price! * 100, unit: 'night', url: pages[i]!.url.slice(0, 300) }; }
   const facts = Object.assign(factsIn(all, kind), ...told.map((t) => t.facts)) as Facts;
   if (shut(pages[0]!.text)) return { ...out, state: 'closed', pages: pages.length };
@@ -228,7 +233,7 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
     // its terms are read before any photo is taken up
     const terms = await pick(/\b(terms|conditions|legal|copyright|mentions)\b/i); let words = '';
     if (terms) try { await new Promise((ok) => setTimeout(ok, o.pauseMs ?? 500)); words = pageText((await read(terms)).body); } catch { /* none to read */ }
-    const shown = pages.filter((p) => p.things && !noImages(p.html, p.robots)), found = forbidsPhotos(words) || pages.some((p) => forbidsPhotos(p.text)) ? null : businessPhotos(shown, told.flatMap((t) => t.images));
+    const shown = pages.filter((p) => p.things && !noImages(p.html, p.robots)), found = forbidsPhotos(words) || pages.some((p) => forbidsPhotos(p.text)) ? null : businessPhotos(o.shared ? shown.map((p) => ({ url: p.url, html: ownHead(p.html) })) : shown, told.flatMap((t) => t.images));
     const good = found?.length ? await checkPhotos(found.map((p) => p.src), { agent, site: o.site, page: home.href, pauseMs: o.pauseMs ?? 200, ...(o.fetchBytes ? { fetchBytes: o.fetchBytes } : {}) }) : [];
     out.photos = good.slice(0, MAX_PHOTOS); out.photosUrl = good.length ? (shown.find((p) => p.html.includes(new URL(good[0]!).pathname.split('/').at(-1)!)) ?? shown[0]!).url.slice(0, 300) : null;
     if (!good.length) out.photosWhy = found === null ? 'terms' : !shown.length ? 'tag' : !found.length ? 'none' : 'refused';

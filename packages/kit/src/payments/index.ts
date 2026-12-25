@@ -13,7 +13,7 @@ export { airwallexHttp, airwallexApi, AirwallexError, AIRWALLEX_HOSTS, signAirwa
 export type { AirwallexApi, AirwallexCredentials, AirwallexEnv, AirwallexEvent } from './airwallex-api.ts';
 export { airwallexAdapter, readDropInToken, dropInToken, refundOf as airwallexRefundOf } from './airwallex.ts';
 export type { AirwallexAdapter, AirwallexOptions, CaptureMode, DropInToken } from './airwallex.ts';
-export { airwallexConfirm, airwallexWebhook, intentAsEvent } from './airwallex-routes.ts';
+export { airwallexConfirm, airwallexRecordCalls, airwallexWebhook, intentAsEvent } from './airwallex-routes.ts';
 export type { AirwallexWebhook, RouteAnswer } from './airwallex-routes.ts';
 export { airwallexPayoutsApi, fakePayoutsApi, runAirwallexPayouts, sendAirwallexPayout, sendAirwallexPayoutsOrManual, beneficiaryBody as payoutBeneficiaryBody, transferBody as payoutTransferBody, refusalIsFinal as payoutRefusalIsFinal } from './airwallex-payout.ts';
 export type { AirwallexPayoutsApi, AwxTransfer, PayoutClaim, PayoutRunOptions } from './airwallex-payout.ts';

@@ -49,7 +49,7 @@ async function sites() {
     await Promise.all(Array.from({ length: READERS }, async () => {
       for (let i = next++; i < due.length; i = next++) {
         const b = due[i];
-        const f = await Promise.race([readSite(b.website, b.kind, b.photos === false ? {} : { site: 'https://boook.ca' }), new Promise((ok) => setTimeout(() => ok(null), 150_000))]).catch(() => null)
+        const f = await Promise.race([readSite(b.website, b.kind, { shared: b.shared === true, ...(b.photos === false ? {} : { site: 'https://boook.ca' }) }), new Promise((ok) => setTimeout(() => ok(null), 150_000))]).catch(() => null)
           ?? { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, confirms: false, facts: {}, photos: [], photosUrl: null, why: 'too_slow' };
         states[f.state] = (states[f.state] ?? 0) + 1; read++; if (f.email) emails++; if (f.price) prices++; if (f.confirms) proved++; if (Object.keys(f.facts).length) facts++; if (f.why) why[f.why] = (why[f.why] ?? 0) + 1;
         if (f.photos.length) { withPhotos++; photos += f.photos.length; } if (f.photosWhy) photosWhy[f.photosWhy] = (photosWhy[f.photosWhy] ?? 0) + 1;

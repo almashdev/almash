@@ -128,6 +128,13 @@ test('the photos of a business are the ones on its own pages, checked as our pag
   assert.equal(await none(`<meta name="robots" content="noimageindex">${html}`, {}), 'tag');
   assert.equal(await none(`${html}<a href="/terms">Terms</a>`, { ...more, '/terms': 'No part of this website may be reproduced without written permission.' }), 'terms');
 });
+test('on a website that several businesses share, only its own page counts', async () => {
+  const web: Record<string, string> = { '/robots.txt': '', '/': 'Chalets from $509 per night', '/pine': '<head><meta property="og:image" content="/pine.jpg"></head><body><img src="/oak.jpg"><a href="/rates">Rates</a> Three bedrooms, book now. info@portal.example. Other chalets from $200 per night</body>', '/rates': 'From $509 per night' };
+  const get = (u: string) => readSite(u, 'stay', { shared: true, site: 'https://boook.ca', pauseMs: 0, fetchPage: async (x) => { const b = web[new URL(x).pathname]; return { url: x, status: b === undefined ? 404 : 200, type: 'text/html', body: b ?? '' }; }, fetchBytes: async (u) => (u.endsWith('robots.txt') ? { url: u, status: 404, type: '', length: 0, robots: '', corp: '', body: new Uint8Array() } : { url: u, status: 200, type: 'image/jpeg', length: 90_000, robots: '', corp: '', body: JPEG(900, 600) }) });
+  const r = await get('https://portal.example/pine'), front = await get('https://portal.example/');
+  assert.deepEqual([r.pages, r.price, r.email, r.photos, r.facts.bedrooms], [1, null, null, ['https://portal.example/pine.jpg'], { from: 3, to: 3 }]);
+  assert.deepEqual([front.state, front.price, front.photos, front.confirms], ['ok', null, [], false]);
+});
 test('a business that the map alone cannot prove is asked: its own website decides', () => {
   const ask = (name: string, cat: string, x: Partial<OverturePlace> = {}) => { const b = pickLocal(place(name, cat, x)); return b && `${b.kinds[0]}:${b.style}:${b.listed ? 'listed' : b.ask ? 'ask' : 'held'}`; };
   assert.equal(ask('Pine Lake Marina', 'marina'), 'boat:marina:ask'); assert.equal(ask('Pine Lake Marina', 'marina', { websites: [] }), 'boat:marina:held');
