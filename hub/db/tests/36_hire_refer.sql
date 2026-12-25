@@ -1,0 +1,42 @@
+-- 36: the one-click referral to Sales (0036, REQ-013).
+select test.suite('36 hire refer');
+select test.mk_business('hrf');
+select test.mk_staff('hrf_admin');
+select test.mk_staff('hrf_other');
+select test.grant(test.id('staff:hrf_admin'), 'hrf', 'admin');
+do $$
+declare a uuid; b uuid; t text; j jsonb; adm uuid := test.id('staff:hrf_admin'); n uuid;
+  tok text;
+begin
+  a := app.hire_add(adm, 'hrf', 'support', 'Ref Erred', 'ref@example.test', '+15550100199', 'direct');
+  insert into hub.hire_note (candidate_id, text) values (a, 'Experience: ten years.');
+  perform test.eq('the list offers the referral', (select x ->> 'refer_to' from jsonb_array_elements(app.hire_list(adm)) x where (x ->> 'id')::uuid = a), 'Sales');
+  perform test.throws('someone without that business cannot refer', format('select app.hire_refer(%L, %L)', test.id('staff:hrf_other'), a), '%No such candidate%');
+  perform app.hire_refer(adm, a);
+  select text into t from hub.email_outbox where to_email = 'ref@example.test' and template = 'applicant_referred';
+  perform test.ok('the email holds the one-click button', t like '%Yes, put me in Sales: http%/careers/yes/%');
+  tok := substring(t from '/careers/yes/([0-9a-f]{48})');
+  perform test.ok('the database keeps no raw token', not exists (select 1 from hub.hire_referral where token_hash = tok));
+  perform test.throws('a second email is refused', format('select app.hire_refer(%L, %L)', adm, a), '%already has this email%');
+  j := app.hire_referral_get(tok);
+  perform test.eq('opening the page puts nobody in', (select count(*) from hub.hire_candidate where email = 'ref@example.test'), 1::bigint);
+  perform test.eq('the country is asked when we do not have it', jsonb_array_length(j -> 'countries'), 2);
+  perform test.throws('and must be one the role takes', format('select app.hire_referral_accept(%L, %L)', tok, 'FR'), '%Choose the country%');
+  perform app.hire_referral_accept(tok, 'CA');
+  perform app.hire_referral_accept(tok, 'CA');
+  perform test.eq('one yes makes one Sales applicant with their details', (select count(*) from hub.hire_candidate c join hub.hire_role r on r.id = c.hire_role_id where r.slug = 'sales' and c.email = 'ref@example.test' and c.phone_e164 = '+15550100199' and c.source = 'referral' and c.stage = 'applied' and c.country = 'CA'), 1::bigint);
+  select new_candidate_id into n from hub.hire_referral where candidate_id = a;
+  perform test.ok('their application text comes along', exists (select 1 from hub.hire_note where candidate_id = n and text = 'Experience: ten years.'));
+  perform test.ok('a note staff wrote does not', not exists (select 1 from hub.hire_note where candidate_id = n and staff_id is not null));
+  perform test.eq('a Sales applicant is not offered Sales', (select x ->> 'refer_to' from jsonb_array_elements(app.hire_list(test.id('staff:hrf_admin'))) x where (x ->> 'id')::uuid = n), null);
+  perform test.eq('an unknown link shows nothing', app.hire_referral_get(repeat('0', 48)), null);
+  b := app.hire_add(adm, 'hrf', 'support', 'Late Ref', 'lateref@example.test', null, 'direct');
+  perform app.hire_refer(adm, b);
+  select substring(text from '/careers/yes/([0-9a-f]{48})') into tok from hub.email_outbox where to_email = 'lateref@example.test';
+  update hub.hire_referral set expires_at = now() - interval '1 minute' where candidate_id = b;
+  perform test.throws('an old link does nothing', format('select app.hire_referral_accept(%L, %L)', tok, 'CA'), '%has run out%');
+  perform app.hire_refer(adm, b);
+  perform test.eq('after 30 days it can be sent again', (select count(*) from hub.email_outbox where to_email = 'lateref@example.test' and template = 'applicant_referred'), 2::bigint);
+  n := app.hire_add(adm, 'hrf', 'finance', 'Late Ref', 'lateref@example.test', null, 'direct');
+  perform test.throws('one person gets one email, also from a second application', format('select app.hire_refer(%L, %L)', adm, n), '%already has this email%');
+end $$;

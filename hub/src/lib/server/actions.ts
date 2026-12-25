@@ -323,6 +323,11 @@ const H: Record<string, Handler> = {
     await call('hire_move', s.staff_id, p.id, p.stage ?? null, p.note ?? null, p.score ?? null, p.next_step ?? null, p.next_at ?? null);
     return ok();
   },
+  'hire.refer': async (s, raw) => {
+    const p = z.object({ id: uuid }).parse(raw);
+    await call('hire_refer', s.staff_id, p.id);
+    return ok();
+  },
   'hire.make': async (s, raw) => {
     const p = z.object({ id: uuid }).parse(raw);
     const pw = newSetupPassword();
