@@ -9,7 +9,7 @@
 import postgres from 'postgres';
 import { CANADA_BOX, latestRelease, looksWhole, ONTARIO_BOX, readPlaces } from '../../packages/kit/src/supply/overture.ts';
 import { dedupe, pickLocal } from '../../packages/kit/src/supply/kinds.ts';
-import { readSite } from '../../packages/kit/src/supply/site-read.ts';
+import { READER, readSite } from '../../packages/kit/src/supply/site-read.ts';
 
 const step = process.argv[2], last = process.env.LAST_RELEASE;
 const AREAS = { gta: { box: { west: -80.3, south: 43.2, east: -78.4, north: 44.5 }, regions: ['ON'], whole: false }, on: { box: ONTARIO_BOX, regions: ['ON'], whole: true },
@@ -38,10 +38,10 @@ async function importArea({ box, regions, whole }, release) {
   const gone = full.length ? (await call(sql`select app.supply_import_done(${mark}, ${full}) as v`)).hidden_now : 0;
   return { release, places, found: rows.length, ...sum, gone, short: whole ? now.length - full.length : 0, live_now: (await counts()).listed };
 }
-/** Reads each business's own site, politely: robots.txt first, up to three pages, one reader a site. */
+/** Reads each business's own site, politely: robots.txt first, up to six pages, one reader a site. */
 async function sites() {
   const regions = await call(sql`select coalesce(array_agg(distinct region), '{}') as v from app.supply_business where source = 'overture'`);
-  const until = Date.now() + MINUTES * 60_000, states = {}; let read = 0, emails = 0, prices = 0;
+  const until = Date.now() + MINUTES * 60_000, states = {}, why = {}; let read = 0, emails = 0, prices = 0, proved = 0, facts = 0;
   while (Date.now() < until) {
     const due = await call(sql`select app.supply_sites_due(${regions}, 240) as v`);
     if (!due.length) break;
@@ -50,14 +50,14 @@ async function sites() {
       for (let i = next++; i < due.length; i = next++) {
         const b = due[i];
         const f = await Promise.race([readSite(b.website, b.kind), new Promise((ok) => setTimeout(() => ok(null), 60_000))]).catch(() => null)
-          ?? { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null };
-        states[f.state] = (states[f.state] ?? 0) + 1; read++; if (f.email) emails++; if (f.price) prices++;
-        out.push({ id: b.id, state: f.state, email: f.email, emailUrl: f.emailUrl, noSolicit: f.noSolicit, offers: f.offers, price: f.price });
+          ?? { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, confirms: false, facts: {}, why: 'too_slow' };
+        states[f.state] = (states[f.state] ?? 0) + 1; read++; if (f.email) emails++; if (f.price) prices++; if (f.confirms) proved++; if (Object.keys(f.facts).length) facts++; if (f.why) why[f.why] = (why[f.why] ?? 0) + 1;
+        out.push({ id: b.id, state: f.state, email: f.email, emailUrl: f.emailUrl, noSolicit: f.noSolicit, offers: f.offers, price: f.price, confirms: f.confirms, facts: f.facts, reader: READER });
       }
     }));
     await sql`select app.supply_site_result(${sql.json(out)})`;
   }
-  return { sites_read: read, states, emails, prices };
+  return { sites_read: read, states, why, emails, prices, proved, facts };
 }
 async function run() {
   if (!(await call(sql`select app.setting_bool('supply_on') as v`))) return { off: true };

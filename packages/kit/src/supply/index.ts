@@ -2,3 +2,5 @@
 // Web pages: feed and the types.
 export { cleanItem, readFeed, FEED_PAGE, HOME_ORIGIN, type SupplyHome, type SupplyItem } from './feed.ts';
 export type { LocalBusiness, SupplyKind } from './kinds.ts';
+export { factLines } from './fact-words.ts';
+export type { Facts } from './site-facts.ts';

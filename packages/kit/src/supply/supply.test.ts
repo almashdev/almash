@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { factLines } from './fact-words.ts';
 import { cleanItem, readFeed, type SupplyItem } from './feed.ts';
 import { guardedFetch, publicAddress } from './guarded-fetch.ts';
 import { dedupe, ownSite, pickLocal, regionOf } from './kinds.ts';
 import { inBox, looksWhole, ONTARIO_BOX, type OverturePlace } from './overture.ts';
-import { asksNoMail, lowestPrice, offersIn, pageText, publishedEmail, readSite, robotsAllows } from './site-read.ts';
+import { cleanFacts, confirms, factsIn, structured } from './site-facts.ts';
+import { asksNoMail, dayPrice, lowestPrice, offersIn, pageText, publishedEmail, readSite, robotsAllows, tablePrice } from './site-read.ts';
 
 const place = (name: string, cat: string, x: Partial<OverturePlace> = {}): OverturePlace => ({ id: name, confidence: 0.9, operating_status: 'open', names: { primary: name }, taxonomy: { primary: cat },
   websites: ['http://www.pine-lake.example.test/'], phones: ['+15555550101'], emails: null, addresses: [{ freeform: '1 Lake Rd', locality: 'Huntsville', region: 'CA-ON', postcode: 'P1H 1A1', country: 'CA' }], lat: 45.3, lng: -79.2, ...x });
@@ -99,7 +101,7 @@ test('a site is read: front page, contact page and price page, inside its robots
   const asked: string[] = [];
   const fetchPage = async (u: string) => { const x = new URL(u); asked.push(x.pathname); const body = web[x.pathname]; return { url: u, status: body === undefined ? 404 : 200, type: 'text/html', body: body ?? '' }; };
   const r = await readSite('https://pine.example/', 'stay', { fetchPage, pauseMs: 0 });
-  assert.deepEqual(r, { state: 'ok', email: 'info@pine.example', emailUrl: 'https://pine.example/contact-us', noSolicit: false, offers: ['wifi'], price: { cents: 9900, unit: 'night', url: 'https://pine.example/rates' }, pages: 3 });
+  assert.deepEqual(r, { state: 'ok', email: 'info@pine.example', emailUrl: 'https://pine.example/contact-us', noSolicit: false, offers: ['wifi'], price: { cents: 9900, unit: 'night', url: 'https://pine.example/rates' }, pages: 3, confirms: false, facts: {} });
   assert.deepEqual(asked, ['/robots.txt', '/', '/contact-us', '/rates']);
   web['/robots.txt'] = 'User-agent: *\nDisallow: /';
   const state = async (f: typeof fetchPage) => (await readSite('https://pine.example/', 'stay', { fetchPage: f, pauseMs: 0 })).state;
@@ -107,6 +109,53 @@ test('a site is read: front page, contact page and price page, inside its robots
   web['/robots.txt'] = '';
   assert.equal(await state(async (u) => ({ ...(await fetchPage(u)), url: u.endsWith('robots.txt') ? u : 'https://bigbooking.example/pine' })), 'moved');
   assert.equal(await state(async (u) => { if (u.endsWith('robots.txt')) throw new Error('down'); return fetchPage(u); }), 'down', 'no robots.txt answer: not read');
+});
+test('a business that the map alone cannot prove is asked: its own website decides', () => {
+  const ask = (name: string, cat: string, x: Partial<OverturePlace> = {}) => { const b = pickLocal(place(name, cat, x)); return b && `${b.kinds[0]}:${b.style}:${b.listed ? 'listed' : b.ask ? 'ask' : 'held'}`; };
+  assert.equal(ask('Pine Lake Marina', 'marina'), 'boat:marina:ask'); assert.equal(ask('Pine Lake Marina', 'marina', { websites: [] }), 'boat:marina:held');
+  assert.equal(ask('Pine Boat Rentals', 'boat_rental_and_training', { confidence: 0.4 }), 'boat:boat_rental:ask');
+  assert.equal(ask('Reel Fishing Charters', 'tour_operator'), 'boat:boat_charter:ask'); assert.equal(ask('City Limousine Service', 'travel_and_transportation'), 'chauffeur:limousine:ask');
+  for (const n of ['Croisieres et Voyages Pine', 'Pine Kayak Flooring', 'Pine Tours']) assert.equal(ask(n, 'travel_agent'), null, n);
+  assert.equal(ask('123 Pine Road', 'cottage'), 'stay:cottage:held');
+});
+test('the site itself proves that a business rents this, or it stays out', () => {
+  for (const t of ['Pontoon boat rentals by the day', 'Rent a kayak or canoe', 'We offer fishing charters', 'Location de pontons et chaloupes', 'Kayak and canoe rentals', 'Sunset cruises daily']) assert.ok(confirms(t, 'boat'), t);
+  for (const t of ['Slip rental and boat storage. Boat sales and service', 'Sorry, no boat rentals this year', 'We no longer offer pontoon rentals', 'Boat insurance', 'Pontoon boat rentals. We have closed our doors']) assert.ok(!confirms(t, 'boat'), t);
+  assert.ok(confirms('Airport limo and executive cars. Get a quote', 'chauffeur') && !confirms('We tint limousines. Get a quote', 'chauffeur') && !confirms('Taxi. Book now', 'chauffeur'));
+  assert.ok(confirms('Our cottages. Check-in 3 pm. Book now', 'stay') && !confirms('Banquet rooms. Reserve now', 'stay') && !confirms('Our rooms. Book now. Rates. Permanently closed.', 'stay'));
+});
+test('facts are read, and an odd one is left out', () => {
+  assert.deepEqual(factsIn('Check-in: 3:00 pm, check-out 11 am. Two night minimum on weekends. Open from mid-May to October. Family owned since 1987. Our 12 lakeside cottages', 'stay', 2026),
+    { checkin: '15:00', checkout: '11:00', min_nights: 2, season: { from: 5, to: 10 }, since: 1987, family: true, units: 12 });
+  assert.deepEqual(factsIn('Arriv\u00e9e : 16 h, d\u00e9part : 11 h 30. Ouvert de juin \u00e0 septembre. Depuis 1995', 'stay', 2026), { checkin: '16:00', checkout: '11:30', season: { from: 6, to: 9 }, since: 1995 });
+  assert.deepEqual(factsIn('Up to 12 passengers. 3 hour minimum. Sleeps 4. Open year round', 'boat', 2026), { max_people: 12, min_hours: 3, year_round: true });
+  assert.deepEqual(factsIn('Check in 2 nights. Copyright since 2009. Check-in 9 pm. Call 1 800 555 0101. Our 2 rooms. Since 2099', 'stay', 2026), {});
+});
+test('what a page tells machines is read; a broken block is skipped', () => {
+  const ld = (o: unknown) => `<script type="application/ld+json">${typeof o === 'string' ? o : JSON.stringify(o)}</script>`;
+  assert.deepEqual(structured(ld('{broken') + ld({ '@graph': [{ '@type': 'Motel', checkinTime: '14:00', checkoutTime: '11:00:00', numberOfRooms: 14, priceRange: '$99 - $189', foundingDate: '1962', amenityFeature: [{ name: 'Swimming pool' }, { name: 'Sauna', value: false }] }] }), 'stay'),
+    { facts: { checkin: '14:00', checkout: '11:00', units: 14, since: 1962 }, words: 'Swimming pool', price: 99 });
+  assert.equal(structured(ld({ '@type': 'Motel', priceRange: '$$' }), 'stay').price, null);
+});
+test('facts read as short lines', () => {
+  assert.deepEqual(factLines({ checkin: '15:00', checkout: '11:30', min_nights: 2, season: { from: 5, to: 10 }, since: 1987, family: true }), [['Check-in', 'From 3 pm'], ['Check-out', 'By 11:30 am'], ['Shortest stay', '2 nights'], ['Open', 'May to October'], ['In business since', '1987'], ['Run by', 'A family']]);
+  assert.deepEqual(factLines(null), []);
+});
+test('facts from another site keep our limits', () => {
+  assert.deepEqual(cleanFacts({ checkin: '15:00', checkout: '<b>', min_nights: 2, units: 1e9, season: { from: 5, to: 13 }, family: true, year_round: 'yes', note: 'x' }), { checkin: '15:00', min_nights: 2, family: true });
+});
+test('a price table counts only on a price page that talks of nights', () => {
+  assert.deepEqual(tablePrice('https://pine.example/our-rates', 'Rates per night. Queen $119.00 King $149. Pet fee $20. Damage deposit $100. Weekly $700'), { cents: 11900, unit: 'night' });
+  assert.equal(tablePrice('https://pine.example/about', 'per night $119 $149'), null); assert.equal(tablePrice('https://pine.example/rates', 'per night $119'), null);
+  assert.deepEqual(dayPrice('Half day $300, full day: $450'), { cents: 45000, unit: 'day' }); assert.equal(dayPrice('Full day deposit $100'), null);
+});
+test('an old address is tried with and without www; a name that no longer exists is gone', async () => {
+  const no = (code: string) => Object.assign(new Error('x'), { code });
+  const only = (host: string, code = 'ENOTFOUND') => async (u: string) => { if (new URL(u).hostname !== host) throw no(code); return { url: u, status: u.endsWith('robots.txt') ? 404 : 200, type: 'text/html', body: 'Our rooms. Book now. Rates' }; };
+  const r = await readSite('http://pine.example/', 'stay', { fetchPage: only('www.pine.example'), pauseMs: 0 }); assert.deepEqual([r.state, r.confirms], ['ok', true]);
+  assert.equal((await readSite('http://pine.example/', 'stay', { fetchPage: async (u) => ({ url: u, status: 200, type: 'text/html', body: u.endsWith('robots.txt') ? '' : 'We have closed our doors. Thank you' }), pauseMs: 0 })).state, 'closed');
+  assert.equal((await readSite('http://pine.example/', 'stay', { fetchPage: only('none'), pauseMs: 0 })).state, 'gone');
+  assert.deepEqual(await readSite('http://pine.example/', 'stay', { fetchPage: only('none', 'ECONNREFUSED'), pauseMs: 0 }).then((x) => [x.state, x.why]), ['down', 'no_connection']);
 });
 test('a page inside our own network is never read', async () => {
   for (const ip of ['127.0.0.1', '10.1.2.3', '172.30.7.2', '192.168.1.1', '169.254.169.254', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '2002:a00:1::']) assert.equal(publicAddress(ip), false, ip);
@@ -124,7 +173,7 @@ test('a page over the size limit is cut, a slow one is dropped, redirects are fo
   } finally { srv.closeAllConnections(); srv.close(); }
 });
 
-const item: SupplyItem = { id: 'a1', kind: 'boat', title: 'Pontoon', business: 'Pine Boats', town: 'Huntsville', region: 'ON', country: 'CA', lat: 45.33, lng: -79.22, price_cents: 25000, price_unit: 'hour', photos: ['https://boook.ca/files/a.webp'], url: 'https://boook.ca/find/b/pine', home: 'boook', claimed: true, updated_at: '2026-12-24T00:00:00Z' };
+const item: SupplyItem = { id: 'a1', kind: 'boat', title: 'Pontoon', business: 'Pine Boats', town: 'Huntsville', region: 'ON', country: 'CA', lat: 45.33, lng: -79.22, price_cents: 25000, price_unit: 'hour', photos: ['https://boook.ca/files/a.webp'], url: 'https://boook.ca/find/b/pine', home: 'boook', claimed: true, updated_at: '2026-12-24T00:00:00Z', offers: ['pontoon'], facts: { max_people: 10 } };
 test('the feed keeps only well-formed items of its own home', () => {
   assert.deepEqual(cleanItem(item, 'boook'), item);
   for (const bad of [{ url: 'https://evil.example.test/' }, { url: 'javascript:alert(1)' }, { home: 'ajar' }, { kind: 'car' }, { title: '<b>x</b>' }, { updated_at: 'soon' }]) assert.equal(cleanItem({ ...item, ...bad }, 'boook'), null, JSON.stringify(bad));
@@ -141,5 +190,5 @@ test('a whole feed is read page by page; a failed page fails the read', async ()
 test('the web half never reaches the parquet reader, not even through a type', () => {
   const seen = new Set<string>(), walk = (f: string) => { if (seen.has(f)) return; seen.add(f); for (const m of readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/from '(\.\/[^']+)'/g)) walk(m[1]!); };
   walk('./index.ts');
-  assert.deepEqual([...seen].sort(), ['./feed.ts', './index.ts', './kinds.ts']);
+  assert.deepEqual([...seen].sort(), ['./fact-words.ts', './feed.ts', './index.ts', './kinds.ts', './site-facts.ts']);
 });

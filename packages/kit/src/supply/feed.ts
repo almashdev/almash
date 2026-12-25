@@ -1,4 +1,5 @@
 import type { SupplyKind } from './kinds.ts';
+import { cleanFacts, type Facts } from './site-facts.ts';
 
 // One home per listing. A stay, a boat, a jet ski or a chauffeur lives on the site where it was posted or imported: its price,
 // its calendar and its requests are only there. The other sites show it from this feed and send the visitor to `url`, so no
@@ -9,6 +10,8 @@ export type SupplyHome = 'boook' | 'ajar';
 export interface SupplyItem {
   id: string; kind: Exclude<SupplyKind, 'car'>; title: string; business: string; town: string | null; region: string; country: string;
   lat: number | null; lng: number | null; price_cents: number | null; price_unit: string | null; photos: string[]; url: string; home: SupplyHome; claimed: boolean; updated_at: string;
+  /** What it offers (short keys) and the facts its own site states. Empty when the home sends none. */
+  offers: string[]; facts: Facts;
 }
 export const FEED_PAGE = 500;
 export const HOME_ORIGIN: Record<SupplyHome, string> = { boook: 'https://boook.ca', ajar: 'https://ajar.rent' };
@@ -26,7 +29,8 @@ export function cleanItem(v: unknown, home: SupplyHome, origin = HOME_ORIGIN[hom
   if (!updated) return null;
   const price = num(o.price_cents, 1, 100_000_000);
   return { id, kind: o.kind as SupplyItem['kind'], title, business, town: str(o.town, 80), region, country: str(o.country, 2) ?? 'CA', lat: num(o.lat, -90, 90), lng: num(o.lng, -180, 180),
-    price_cents: price === null ? null : Math.round(price), price_unit: price === null ? null : str(o.price_unit, 10), photos: Array.isArray(o.photos) ? o.photos.filter(own).slice(0, 12) : [], url: String(o.url), home, claimed: o.claimed === true, updated_at: updated };
+    price_cents: price === null ? null : Math.round(price), price_unit: price === null ? null : str(o.price_unit, 10), photos: Array.isArray(o.photos) ? o.photos.filter(own).slice(0, 12) : [], url: String(o.url), home, claimed: o.claimed === true, updated_at: updated,
+    offers: Array.isArray(o.offers) ? o.offers.filter((k): k is string => typeof k === 'string' && /^[a-z_]{2,40}$/.test(k)).slice(0, 40) : [], facts: cleanFacts(o.facts) };
 }
 /** The whole feed of a home site. Throws when any page fails: an incomplete read must never hide listings. */
 export async function readFeed(home: SupplyHome, o: { base?: string; fetcher?: typeof fetch; maxPages?: number } = {}): Promise<SupplyItem[]> {
