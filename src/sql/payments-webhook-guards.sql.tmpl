@@ -1,0 +1,69 @@
+-- Guards on top of payments.sql.tmpl (kit 0.50, REQ-112). Apply right after payments.sql.tmpl in a new business; a business
+-- that already has it takes this as its next migration.
+--   Part 1. A webhook event is claimed first and marked done only once it was applied (kit payments applyEventOnce). Before,
+--      app.payment_event_once marked it done first, so a payment that failed to settle was never tried again. A business
+--      that already has app.payment_event_claim leaves part 1 out.
+--   Part 2. The list of processor payments the site does not know keeps only what still needs a person: an authorization
+--      that was let go leaves it (nothing was taken), and so does a payment the site recorded after its first event.
+
+create or replace function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+declare d text := pg_get_functiondef(p_sig);
+begin
+  if position(p_old in d) = 0 then raise exception 'the text to change was not found in %: %', p_sig, left(p_old, 120); end if;
+  execute replace(d, p_old, p_new);
+end $$;
+
+-- ---------------------------------------------------------------- part 1
+alter table app.payment_event
+  add column claimed_at timestamptz,
+  add column done_at    timestamptz,
+  add column attempts   integer not null default 1 check (attempts > 0);
+-- every event seen before this change was treated as applied
+update app.payment_event set done_at = received_at where done_at is null;
+create index payment_event_open on app.payment_event (received_at) where done_at is null;
+
+-- 'apply' (this delivery applies the event), 'done' (already applied: answer 2xx) or 'busy' (another delivery is applying it:
+-- answer non-2xx, so it is sent again). A claim lasts two minutes, so a server that stopped half way holds nothing for good.
+create function app.payment_event_claim(p_id text, p_type text) returns text
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare r app.payment_event;
+begin
+  if coalesce(p_id, '') = '' or length(p_id) > 255 then raise exception 'An event needs an id.' using errcode = '22023'; end if;
+  insert into app.payment_event (id, type, claimed_at) values (p_id, left(coalesce(p_type, ''), 100), now()) on conflict (id) do nothing;
+  if found then return 'apply'; end if;
+  select * into r from app.payment_event where id = p_id for update;
+  if r.done_at is not null then return 'done'; end if;
+  if r.claimed_at > now() - interval '2 minutes' then return 'busy'; end if;
+  update app.payment_event set claimed_at = now(), attempts = attempts + 1 where id = p_id;
+  return 'apply';
+end $$;
+create function app.payment_event_done(p_id text) returns void
+language sql security definer set search_path = app, pg_temp as $$
+  update app.payment_event set done_at = now(), claimed_at = null where id = p_id and done_at is null $$;
+create function app.payment_event_release(p_id text) returns void
+language sql security definer set search_path = app, pg_temp as $$
+  update app.payment_event set claimed_at = null where id = p_id and done_at is null $$;
+
+-- the one-step call stays for a site still on it, and records the event as applied
+select pg_temp.patch_fn('app.payment_event_once(text, text)'::regprocedure,
+  $old$insert into app.payment_event (id, type) values (p_id, coalesce(p_type, ''));$old$,
+  $new$insert into app.payment_event (id, type, done_at) values (p_id, coalesce(p_type, ''), now());$new$);
+
+revoke all on function app.payment_event_claim(text, text), app.payment_event_done(text), app.payment_event_release(text) from public, anon, authenticated;
+grant execute on function app.payment_event_claim(text, text), app.payment_event_done(text), app.payment_event_release(text) to service_role;
+
+-- ---------------------------------------------------------------- part 2
+select pg_temp.patch_fn('app.payment_intent_event(jsonb)'::regprocedure,
+  $old$    return jsonb_build_object('known', true, 'payment_id', v_row.id);$old$,
+  $new$    update app.payment_unlinked set status = p ->> 'status', resolution = 'linked', payment_id = v_row.id, resolved_at = now()
+      where intent_id = p ->> 'id' and resolution is null;
+    return jsonb_build_object('known', true, 'payment_id', v_row.id);$new$);
+select pg_temp.patch_fn('app.payment_intent_event(jsonb)'::regprocedure,
+  $old$  if coalesce((p ->> 'setup')::boolean, false) or p ->> 'status' not in ('succeeded', 'requires_capture') then return$old$,
+  $new$  if p ->> 'status' = 'canceled' then
+    update app.payment_unlinked set status = 'canceled', resolution = 'ignored', resolved_at = now() where intent_id = p ->> 'id' and resolution is null;
+  end if;
+  if coalesce((p ->> 'setup')::boolean, false) or p ->> 'status' not in ('succeeded', 'requires_capture') then return$new$);
+-- the ones already recorded leave the list now
+update app.payment_unlinked u set resolution = 'linked', payment_id = p.id, resolved_at = now()
+  from app.payment p where p.intent_id = u.intent_id and u.resolution is null;
