@@ -1,6 +1,7 @@
 /* kit learn screens (guide, academy, deck). Colours come from the portal's tokens when it has them (kit ui tokens:
    --text, --text-2, --bg, --surface, --border, --accent, --destructive), with plain fallbacks otherwise. */
 .lr { max-width: 60rem; min-width: 0; line-height: 1.55; color: var(--text, inherit); overflow-wrap: anywhere; }
+:where(.lr p) { margin: 0 0 0.75rem; } /* a site's CSS reset (Tailwind) removes it; a class of its own still wins */
 .lr a { color: var(--accent, #1d4ed8); text-decoration: underline; text-underline-offset: 2px; }
 .lr-h1 { font-size: 1.6rem; font-weight: 700; margin: 0.25rem 0 0.75rem; }
 .lr-h2 { font-size: 1.2rem; font-weight: 700; margin: 0 0 0.5rem; }
