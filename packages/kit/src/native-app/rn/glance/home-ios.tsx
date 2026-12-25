@@ -39,6 +39,8 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
   const rows = b ? b.rows : [];
   // the small sizes have room for one row: not the job the words above it already name
   const first = rows.find((r) => r.title !== b?.lead.label) ?? rows[0];
+  // one small line holds about 22 letters: the time and the title, else the title alone. A thing named above needs only its time
+  const next = !first ? '' : first.title === b?.lead.label && first.time ? first.time : `${first.time} ${first.title}`.trim().length <= 22 ? `${first.time} ${first.title}`.trim() : first.title;
   const fam = env.widgetFamily ?? 'systemSmall';
 
   if (fam === 'accessoryInline') return <Text modifiers={[widgetURL(url)]}>{b ? `${b.lead.value} ${b.lead.label}` : `${look.name}: ${empty.big}`}</Text>;
@@ -62,7 +64,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
         </HStack>
         {until ? <Text date={until} dateStyle="relative" modifiers={[font({ size: 13, weight: 'semibold' }), lineLimit(1)]} />
           : <Text modifiers={[font({ size: 13, weight: 'semibold' }), lineLimit(1), minimumScaleFactor(0.8)]}>{b ? b.lead.label : empty.small}</Text>}
-        {b ? <Text modifiers={[font({ size: 12 }), lineLimit(1), minimumScaleFactor(0.8)]}>{first ? `${first.time} ${first.title}`.trim() : b.nothing}</Text> : null}
+        {b ? <Text modifiers={[font({ size: 12 }), lineLimit(1), minimumScaleFactor(0.8)]}>{first ? next : b.nothing}</Text> : null}
       </VStack>);
   }
 
@@ -86,7 +88,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
     const long = value.length > 7;
     return (
       <VStack alignment="leading" spacing={2}>
-        <Text modifiers={[font({ size: long ? 20 : value.length > 4 ? Math.round(size * 0.68) : size, weight: 'bold', design: 'rounded' }), foregroundStyle(c.text), lineLimit(long && !tight ? 2 : 1), minimumScaleFactor(0.6), monospacedDigit()]}>{value}</Text>
+        <Text modifiers={[font({ size: long ? (size > 45 ? 32 : 20) : value.length > 4 ? Math.round(size * 0.68) : size, weight: 'bold', design: 'rounded' }), foregroundStyle(c.text), lineLimit(long && !tight ? 2 : 1), minimumScaleFactor(0.6), monospacedDigit()]}>{value}</Text>
         <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(b ? TONE[b.lead.tone] : c.dim), lineLimit(tight ? 1 : 2), minimumScaleFactor(0.8)]}>{b ? b.lead.label : empty.small}</Text>
         {until ? <Text date={until} dateStyle="relative" modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.7), monospacedDigit()]} /> : null}
       </VStack>);
@@ -94,10 +96,11 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
   const Photo = ({ src, w, h, r }: { src: string; w: number; h: number; r: number }) => (
     <Image uiImage={src} modifiers={[resizable(), widgetAccentedRenderingMode('desaturated'), aspectRatio({ contentMode: 'fill' }), frame({ width: w, height: h }), clipShape('roundedRectangle', r), accessibilityHidden(true)]} />);
   const leadPic = b ? picOf(b.lead.pic) : undefined;
-  // `narrow` (medium): a day or a clock time goes under the title, beside it the two cut each other; a count stays at the right. The large size has the room for larger words
+  // a day or a clock time goes under the title where the two would cut each other: always in the medium size (`narrow`), in the
+  // large one with a long title. A count stays at the right
   const Row = ({ r, narrow }: { r: BoardRow; narrow?: boolean }) => {
     const [circle, title, small, gap] = narrow ? [24, 12, 11, 7] : [32, 16, 13, 10];
-    const under = narrow && r.time.length > 5;
+    const under = r.time.length > 5 && (narrow || r.title.length + r.time.length > 24);
     const src = picOf(r.pic);
     const note = [under ? r.time : '', r.note].filter(Boolean).join(' · ');
     return (
@@ -109,7 +112,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
             <Image systemName={ICON[r.icon]} size={small} color={TONE[r.tone]} />
           </ZStack>)}
         <VStack alignment="leading" spacing={0}>
-          <Text modifiers={[font({ size: title, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1)]}>{r.title}</Text>
+          <Text modifiers={[font({ size: title, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(note ? 1 : 2), minimumScaleFactor(0.85)]}>{r.title}</Text>
           {note ? <Text modifiers={[font({ size: small }), foregroundStyle(c.dim), lineLimit(1)]}>{note}</Text> : null}
         </VStack>
         <Spacer minLength={4} />
@@ -146,6 +149,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
     return (
       <VStack alignment="leading" spacing={8} modifiers={shell}>
         <HStack spacing={8}><Brand /><Spacer /><Asof /><Chip /></HStack>
+        <Spacer minLength={0} />
         <HStack spacing={12}>
           <Lead size={52} />
           <Spacer minLength={0} />
@@ -153,7 +157,6 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
         </HStack>
         <Spacer minLength={0} />
         {rows.length ? <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 12, vertical: 11 }), ...raised]}>{rows.map((r, i) => <Row key={String(i)} r={r} />)}</VStack> : <Nothing />}
-        <Spacer minLength={0} />
       </VStack>);
   }
   if (leadPic) {
@@ -173,7 +176,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
       {first ? (
         <HStack spacing={4} modifiers={[padding({ top: 2 })]}>
           <Image systemName={ICON[first.icon]} size={9} color={TONE[first.tone]} />
-          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.75), monospacedDigit()]}>{`${first.time} ${first.title}`.trim()}</Text>
+          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.75), monospacedDigit()]}>{next}</Text>
         </HStack>) : null}
     </VStack>);
 };
