@@ -29,7 +29,7 @@ web_start() {
   touch "$d/.env"; chmod 644 "$d/.env"
   env_set "$d/.env" "WEB_IMAGE_$(echo "$new" | tr '[:lower:]' '[:upper:]')" "$(web_image "$p"):$tag"
   chmod 644 "$d/.env"
-  if [ -n "$old" ] && [ "$p" != hub ]; then files_keep "$p" "$p-web-$old" || { say "$p: the uploaded files inside the old container could not be copied; it keeps serving"; return 1; }; fi
+  if [ -n "$old" ] && [ "$p" != hub ]; then { files_probe "$p-web-$old" put && files_keep "$p" "$p-web-$old"; } || { say "$p: the uploaded files inside the old container could not be copied; it keeps serving"; return 1; }; fi
   compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true
   compose_project "$p" up -d --no-deps "web-$new"
   st=starting
@@ -44,6 +44,10 @@ web_start() {
     say "$p-web-$new is $st; its last lines:"; docker logs --tail 40 "$p-web-$new" 2>&1 | sed 's/^/  /' >&2 || true
     compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true
     return 1
+  fi
+  if [ -n "$old" ] && [ "$p" != hub ]; then
+    if files_probe "$p-web-$new" take; then say "$p: a file written in the old container opens in the new one: yes"
+    else say "$p: a file written in the old container opens in the new one: NO; the old one keeps serving"; compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true; return 1; fi
   fi
   echo "$new" > "$STATE/web-$p.color"
   if [ -n "$old" ]; then
