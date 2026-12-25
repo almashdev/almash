@@ -12,7 +12,8 @@
 .lens-select { min-height: 36px; max-width: min(70vw, 28rem); padding: 0 10px; border: 1px solid var(--grey-300, #c9c9c9); border-radius: 8px; background: var(--white, #fff); font: inherit; }
 .lens-btn { min-height: 36px; padding: 0 14px; border: 1px solid var(--grey-300, #c9c9c9); border-radius: 999px; background: var(--white, #fff); font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }
 .lens-btn:hover { border-color: var(--grey-950, #111); }
-.lens-btn--main { background: var(--accent, #d0111b); border-color: var(--accent, #d0111b); color: var(--white, #fff); }
+/* the same pair as a chosen tab: a brand's --accent may be a pale tint that white words cannot be read on */
+.lens-btn--main { background: var(--grey-950, #111); border-color: var(--grey-950, #111); color: var(--white, #fff); }
 .lens-tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 .lens-tile { display: grid; gap: 4px; padding: 14px; border-radius: 12px; background: var(--grey-100, #f0f0f0); }
 .lens-tile b { font-size: 1.6rem; }
