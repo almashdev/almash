@@ -68,6 +68,10 @@
       "types": "./src/payments/airwallex-browser.ts",
       "default": "./dist/payments/airwallex-browser.js"
     },
+    "./payments/airwallex-card": {
+      "types": "./src/payments/airwallex-card.tsx",
+      "default": "./dist/payments/airwallex-card.js"
+    },
     "./voice": {
       "types": "./src/voice/index.ts",
       "default": "./dist/voice/index.js"

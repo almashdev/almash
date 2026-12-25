@@ -25,6 +25,20 @@ export interface CardRefusal {
   reason: string;
 }
 
+/** What can go wrong with the card form in the person's browser, as staff read it (REQ-112, reference platform REQ-1309). The
+ *  browser sends only the word, never its own text. */
+export const CARD_TROUBLE = { not_loaded: 'the card form did not load on the customer\'s screen', empty: 'the card window stayed empty on the customer\'s screen' } as const;
+export type CardTrouble = keyof typeof CARD_TROUBLE;
+
+/** A card form that did not open is told to staff on the same path as a refused payment (`tell`: the adapter's onRefused), under
+ *  the payment's reference, so it is one To do for each payment and not one for each try. The business's action calls it only
+ *  for a payment that is still open. False: not a word we know, nothing is told. */
+export async function cardTroubleAlert(tell: (r: CardRefusal) => Promise<void>, trouble: unknown, pay: { reference: string; what?: string | null }): Promise<boolean> {
+  if (typeof trouble !== 'string' || !Object.hasOwn(CARD_TROUBLE, trouble)) return false;
+  await tell({ key: pay.reference, reference: pay.reference, what: pay.what ?? pay.reference, reason: CARD_TROUBLE[trouble as CardTrouble] });
+  return true;
+}
+
 /** The answer of app.card_payment_refused when it alerted: what the brand's own email says, and the Admins it goes to. */
 export interface CardRefusedNotice { alerted: true; title: string; detail: string; url: string; to: string[] }
 

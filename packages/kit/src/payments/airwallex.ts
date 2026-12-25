@@ -59,14 +59,15 @@ export function toIntent(i: AwxIntent, env: 'prod' | 'demo', now = Date.now()): 
   const brand = String(cardOf(i)?.brand ?? '').toLowerCase();
   const preauth = a?.payment_method_options?.card?.authorization_type === 'pre_auth' && (brand === 'visa' || brand === 'mastercard');
   const placed = Date.parse(String((a as { created_at?: string } | undefined)?.created_at ?? ''));
-  const fresh = Date.parse(String(i.created_at ?? '')) > now - SECRET_LIFE_MS;
+  const made = Date.parse(String(i.created_at ?? ''));
+  const left = made + SECRET_LIFE_MS - now;
   const open = status === 'requires_payment_method' || status === 'requires_action';
   return {
     id: i.id, status, amountCents: amount, amountCapturableCents: status === 'requires_capture' ? amount - cents(i.captured_amount) : 0,
     amountReceivedCents: status === 'succeeded' ? cents(i.captured_amount ?? i.amount) : 0, currency: String(i.currency ?? 'CAD').toLowerCase(),
     // a client secret Airwallex no longer takes is none at all: the pages make a new intent
-    clientSecret: open && i.client_secret && (fresh || !i.created_at)
-      ? dropInToken({ env, intent: i.id, secret: i.client_secret, currency: String(i.currency ?? 'CAD'), mode: modeOf(md), save: md.save_card === 'true', customer: i.customer_id ?? null })
+    clientSecret: open && i.client_secret && (left > 0 || !i.created_at)
+      ? dropInToken({ env, intent: i.id, secret: i.client_secret, currency: String(i.currency ?? 'CAD'), mode: modeOf(md), save: md.save_card === 'true', customer: i.customer_id ?? null, ...(Number.isFinite(left) ? { left } : {}) })
       : null,
     metadata: md, customerId: i.customer_id ?? null, paymentMethodId: i.payment_consent_id ?? a?.payment_consent_id ?? null, chargeId: a?.id ?? null, card: cardOf(i),
     lastError: open && a?.failure_code ? FAILURES[a.failure_code] ?? 'Your card was declined.' : null, lastErrorCode: a?.failure_code ?? null,
@@ -204,7 +205,8 @@ export function airwallexAdapter(api: AirwallexApi, o: AirwallexOptions): Airwal
       if (!ended(i)) {
         if (!payable(i)) return view(i);
         const changed = cents(i.amount) !== amountCents;
-        const stale = statusOf(i.status) === 'requires_payment_method' && Date.parse(String(i.created_at ?? '')) <= now() - SECRET_LIFE_MS;
+        // a check at the bank that was left half way (requires_action) runs out too, and is then no form either
+        const stale = Date.parse(String(i.created_at ?? '')) <= now() - SECRET_LIFE_MS;
         if (!changed && !stale) return view(i);
         const paid = await replaced(i, changed ? 'Replaced: the amount changed' : 'Renewed: the payment window expired');
         if (paid) return view(paid);
