@@ -48,6 +48,8 @@ select test.eq('a paused To do hides nothing new', (select count(*) from app.tod
 update app.todo set snoozed_until = null, who = null where title in ('tr first', 'tr while paused');
 select test.eq('the To dos open from before are merged too', app.todo_rules_apply(), 1);
 select test.eq('the oldest stays', (select string_agg(title, ',') from app.todo where title in ('tr first', 'tr while paused') and done_at is null), (select title from app.todo where title in ('tr first', 'tr while paused') order by created_at, id limit 1));
+update app.todo set done_at = now() where title in ('tr first', 'tr while paused') and done_at is null;
+select test.eq('when a job closes it, the other opens again in its own row', (select count(*) || ' ' || count(*) filter (where done_at is null) from app.todo where title in ('tr first', 'tr while paused')), '2 1');
 delete from app.todo where title like 'tr %';
 
 -- 3. work an agent handed back

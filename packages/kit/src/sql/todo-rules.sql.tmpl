@@ -12,7 +12,7 @@
 -- Placeholders: {{STAFF_TABLE}}, {{STAFF_ACTIVE}}, {{STAFF_ADMIN}} as in learn.sql.tmpl; {{TODO_PERSON}}: the column of app.todo that names
 -- the person it was given to. app.todo needs the columns kind, detail, role and url.
 create table app.todo_rule (
-  src        text primary key check (src ~ '^[a-z][a-z0-9_-]{1,40}$'),  -- the first word of the To do's source or subject, else its kind
+  src        text primary key check (src ~ '^[a-z][a-z0-9_-]{1,40}$'),  -- the first word of the To do's source, else its kind, else the first word of its subject
   role       text,                                                     -- who gets it when the writer named nobody
   admin_only text,                                                     -- why only an Admin can do it
   one_person boolean not null default false,                           -- "contact this person": one open To do for each person
@@ -49,7 +49,7 @@ create index todo_asked_by on app.todo (asked_by) where asked_by is not null;
 create function app.todo_rule_of(t jsonb) returns app.todo_rule
 language sql stable set search_path = pg_catalog, pg_temp as $$
   select r from app.todo_rule r, lateral (select array[case when t ->> 'source' like 'agent_handback:%:agent_spend:%' then 'agent_spend' end, split_part(t ->> 'source', ':', 1),
-      split_part(coalesce(t ->> 'subject', t ->> 'ref'), ':', 1), t ->> 'kind'] as keys) k
+      t ->> 'kind', split_part(coalesce(t ->> 'subject', t ->> 'ref'), ':', 1)] as keys) k
    where r.src = any (k.keys) order by array_position(k.keys, r.src) limit 1 $$;
 
 -- one line of the list of a To do that joined another
@@ -90,8 +90,10 @@ end $$;
 create function app.todo_unmerge() returns trigger
 language plpgsql set search_path = pg_catalog, pg_temp as $$
 begin
+  -- one that was open before the business took these rules still has its own row
+  update app.todo t set done_at = null, detail = m.v ->> 'detail' from jsonb_array_elements(new.merged) m (v) where t.id = (m.v ->> 'id')::uuid;
   insert into app.todo select (jsonb_populate_record(null::app.todo, m.v || jsonb_build_object('id', gen_random_uuid(), 'merged', '[]'::jsonb))).*
-    from jsonb_array_elements(new.merged) with ordinality m (v, n) order by m.n on conflict do nothing;
+    from jsonb_array_elements(new.merged) with ordinality m (v, n) where not m.v ? 'id' order by m.n on conflict do nothing;
   return null;
 end $$;
 create trigger todo_unmerge after update of done_at on app.todo for each row
@@ -112,8 +114,8 @@ begin
     select x.* into o from app.todo x where x.done_at is null and x.who && t.who and (x.snoozed_until is null or x.snoozed_until <= now()) and (x.created_at, x.id) < (t.created_at, t.id)
        and x.role is not distinct from t.role and x.{{TODO_PERSON}} is not distinct from t.{{TODO_PERSON}} order by x.created_at, x.id limit 1;
     continue when o.id is null or length(concat_ws(E'\n', o.detail, app.todo_also(t.title, t.detail))) > 1900;
-    update app.todo x set detail = concat_ws(E'\n', x.detail, app.todo_also(t.title, t.detail)), priority = least(x.priority, t.priority), due = least(x.due, t.due), merged = x.merged || jsonb_build_array(to_jsonb(t) - 'id' - 'merged') where x.id = o.id;
-    update app.todo x set done_at = now(), detail = left(concat_ws(E'\n', 'Merged: one To do for each person.', x.detail), 1900) where x.id = t.id;
+    update app.todo x set detail = concat_ws(E'\n', x.detail, app.todo_also(t.title, t.detail)), priority = least(x.priority, t.priority), due = least(x.due, t.due), merged = x.merged || jsonb_build_array(to_jsonb(t) - 'merged') where x.id = o.id;
+    update app.todo x set done_at = now(), merged = '[]', detail = left(concat_ws(E'\n', 'Merged: one To do for each person.', x.detail), 1900) where x.id = t.id;
     n := n + 1;
   end loop;
   return n;
