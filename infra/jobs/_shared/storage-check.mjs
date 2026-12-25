@@ -5,6 +5,7 @@ const auth = { authorization: `Bearer ${key}`, apikey: key }, json = { ...auth, 
 let bad = 0;
 const say = (what, ok, status = '') => { console.log(`${what}: ${ok ? 'yes' : `NO ${status}`}`); if (!ok) bad += 1; };
 say('service key set', !!key);
+console.log(`public storage address set: ${process.env.NEXT_PUBLIC_SUPABASE_URL ? 'yes' : 'no'}`);   // for the sites that reach storage by it
 const none = await fetch(file, { headers: auth }); const why = await none.text();
 say('a missing file is told apart from a fault', [400, 404].includes(none.status) && /not.?found/i.test(why), none.status);
 const made = await fetch(`${base}/bucket`, { method: 'POST', headers: json, body: JSON.stringify({ id: bucket, name: bucket, public: false }) });
