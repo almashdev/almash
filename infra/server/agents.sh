@@ -8,7 +8,7 @@
 #   agents.sh academy   each agent takes every quiz of every business (needed before switching a role on in the hub)
 #   agents.sh once      the live test: each role signs in and takes one waiting item
 #   agents.sh switch-on   every agent that has passed its academy starts to take work (the hub's and the sites', REQ-050)
-#   agents.sh switch-off  all of them stop taking work
+#   agents.sh switch-off  all of them stop taking work (either one for a single business: ONLY=boook, or ONLY=hub)
 #   agents.sh stop      stopped and kept stopped until install
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -18,6 +18,11 @@ ROLES="$(node -e "console.log(Object.keys(require('$SRC/roles.json')).join(' '))
 # The businesses whose own site is live here, as business=database=domain; a new one is added when its domain opens. PiggyBank is a
 # separate company on its own server: it is never listed here.
 SITES="ajar=ajar=ajar.rent boook=boook=boook.ca zillions=zillions=zillions.ink cleanguys=cleanguys=cleanguys.ca"
+# ONLY=<business> (or hub): switch-on and switch-off for that one alone, so a site starts when its own release is live
+if [ -n "${ONLY:-}" ] && [ "$ONLY" != all ]; then
+  one=""; for x in $SITES; do [ "${x%%=*}" != "$ONLY" ] || one="$x"; done
+  [ -n "$one" ] || [ "$ONLY" = hub ] || die "no such business: $ONLY"
+fi
 CREDIT=10 # dollars a month for every Almash agent together (the plan's credit is shared with CarmaCars, which has the rest)
 HIDE='s/agk_[0-9a-f]*/agk_(hidden)/g; s/hag_[0-9a-f]*/hag_(hidden)/g; s/sk-ant-[A-Za-z0-9_-]*/sk-ant-(hidden)/g'
 
@@ -66,7 +71,7 @@ case "$cmd" in
   keys) srv "sudo bash -c 'cd $APP && APP=$APP ROLES=\"$ROLES\" ./make-keys.sh && { docker ps --format {{.Names}} | grep -qx almash-agents && docker compose up -d --force-recreate 2>&1 | tail -2 || true; }'" ;;
   status) srv "sudo bash -c 'test -d $APP || { echo not installed; exit 0; }; echo keys set: \$(sed -n \"s/^\\(ALMASH_[A-Z_]*\\)=.\\+/\\1/p\" $APP/agents.env | tr \"\\n\" \" \"); echo ledger: \$(cat $ST/spend.json 2>/dev/null || echo no run yet); docker ps -a --format \"container: {{.Names}} {{.Status}}\" | grep almash-agents || echo container: not created; docker logs --tail 40 almash-agents 2>&1 | sed \"$HIDE\" || true'"
     srv "sudo test ! -x $APP/site-agents.sh || sudo env APP=$APP SITES='$SITES' $APP/site-agents.sh status" ;;
-  switch-on|switch-off) srv "sudo env APP=$APP SITES='$SITES' $APP/site-agents.sh ${cmd#switch-}" ;;
+  switch-on|switch-off) srv "sudo env APP=$APP SITES='${one-$SITES}' HUB='$([ "${ONLY:-all}" = all ] || [ "$ONLY" = hub ] && echo 1 || echo 0)' $APP/site-agents.sh ${cmd#switch-}" ;;
   academy|once) srv "sudo bash -c 'cd $APP && grep -q ^ALMASH_ANTHROPIC_KEY=. agents.env || { echo no Anthropic key yet; exit 1; }; was=0; docker ps --format {{.Names}} | grep -qx almash-agents && { was=1; docker compose stop >/dev/null 2>&1; }; docker compose run --rm -T agents --$cmd 2>&1 | sed \"$HIDE\"; rc=\${PIPESTATUS[0]}; [ \$was = 1 ] && docker compose start >/dev/null 2>&1; exit \$rc'" ;;
   stop) srv "sudo bash -c 'cd $APP 2>/dev/null && touch stopped && docker compose stop 2>&1 | tail -2 || echo not installed'" ;;
   *) die "usage: agents.sh install | keys | status | academy | once | switch-on | switch-off | stop" ;;
