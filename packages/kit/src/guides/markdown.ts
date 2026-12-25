@@ -233,8 +233,13 @@ export function render(md: string, opts: { idPrefix?: string } = {}): RenderResu
         break;
       }
       case 'table': {
-        const hasHead = b.head.some((h) => h);
-        parts.push(`<div class="gd-tablewrap"><table class="gd-table">${hasHead ? `<thead><tr>${b.head.map((h) => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${b.rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+        // a table wider than its page scrolls sideways: the box around it takes the focus and has a name, so arrow keys
+        // reach the last column. On a phone the rows stand as blocks (learn.css), each cell with its column's name.
+        const plain = (t: string) => esc(t.replace(/\*\*|`/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim());
+        const names = b.head.map(plain);
+        const hasHead = names.some(Boolean);
+        const label = names.filter(Boolean).join(', ');
+        parts.push(`<div class="gd-tablewrap" role="region" aria-label="Table${label ? `: ${label}` : ''}" tabindex="0"><table class="gd-table">${hasHead ? `<thead><tr>${b.head.map((h) => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead>` : ''}<tbody>${b.rows.map((r) => `<tr>${r.map((c, i) => `<td${names[i] ? ` data-label="${names[i]}"` : ''}>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
         break;
       }
       case 'flow': parts.push(`<ol class="gd-flow">${b.items.map(([a, d], n) => `<li><b>${n + 1}</b><span>${inline(a)}</span><em>${inline(d)}</em></li>`).join('')}</ol>`); break;

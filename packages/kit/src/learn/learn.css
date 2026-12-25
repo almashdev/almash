@@ -82,9 +82,18 @@ li.lr-row > .lr-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.
 .gd .gd-box { border-left: 4px solid var(--border, #bbb); background: var(--bg, #f6f6f6); padding: 0.6rem 0.8rem; margin: 0 0 0.9rem; }
 .gd .gd-box--warn { border-left-color: var(--destructive, #b91c1c); }
 .gd .gd-lbl { font-weight: 700; margin-right: 0.3rem; }
-.gd .gd-tablewrap { overflow-x: auto; margin: 0 0 0.9rem; }
+.gd .gd-tablewrap { container-type: inline-size; overflow-x: auto; margin: 0 0 0.9rem; }
+.gd .gd-tablewrap:focus-visible { outline: 2px solid var(--accent, #1d4ed8); outline-offset: 2px; }
 .gd .gd-table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 .gd .gd-table th, .gd .gd-table td { overflow-wrap: normal; border: 1px solid var(--border, #ddd); padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }
+/* too narrow for columns: each row stands as a block, each cell under its column's name, and nothing scrolls sideways */
+@container (max-width: 26em) {
+  .gd .gd-table, .gd .gd-table :is(tbody, tr, td) { display: block; }
+  .gd .gd-table thead { display: none; }
+  .gd .gd-table tr { padding: 0.5rem 0; border-bottom: 1px solid var(--border, #ddd); }
+  .gd .gd-table td { border: 0; padding: 0.125rem 0; overflow-wrap: anywhere; }
+  .gd .gd-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.8rem; color: var(--text-2, #555); }
+}
 .gd .gd-flow { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 0.9rem; }
 .gd .gd-flow li { flex: 1 1 10rem; border: 1px solid var(--border, #ddd); border-radius: 0.5rem; padding: 0.5rem 0.6rem; }
 .gd .gd-n { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; border-radius: 999px; background: var(--accent, #1d4ed8); color: var(--accent-fg, #fff); font-size: 0.75rem; flex: none; font-weight: 700; }

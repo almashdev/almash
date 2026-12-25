@@ -46,7 +46,10 @@ test('boxes, tables, flow and phone grids', () => {
   assert.match(r.html, /<aside class="gd-box"><span class="gd-lbl">Tip<\/span>/);
   assert.match(r.html, /gd-box--warn/);
   assert.match(r.html, /<th scope="col">A<\/th>/);
-  assert.match(r.html, /<td><b class="gd-ui">2<\/b><\/td>/);
+  assert.match(r.html, /<td data-label="B"><b class="gd-ui">2<\/b><\/td>/);
+  // a table that scrolls sideways is reached with the keyboard and says what it is
+  assert.match(r.html, /<div class="gd-tablewrap" role="region" aria-label="Table: A, B" tabindex="0"><table/);
+  assert.match(render('| **"Due"** | [Fee](/fees) |\n| --- | --- |\n| 1 | 2 |').html, /aria-label="Table: &quot;Due&quot;, Fee"/);
   assert.match(r.html, /<ol class="gd-flow"><li><b>1<\/b><span>Notice<\/span><em>10 days before<\/em><\/li>/);
   assert.equal((r.html.match(/gd-pcell/g) ?? []).length, 2);
   assert.equal(r.warnings.length, 0);
