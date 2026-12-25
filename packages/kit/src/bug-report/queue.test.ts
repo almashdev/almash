@@ -68,6 +68,13 @@ test('the route: one form as always, or pictures first, each person in their own
   assert.deepEqual([(await call(body)).body.data, (await call(body)).body.data, made.length], [{ number: 'BR-2' }, { number: 'BR-2' }, 2]);
   assert.equal(made[1]!.id, bugId('staff-1', KEY));
   assert.match((made[1]!.screenshots as Array<{ path: string }>)[0]!.path, new RegExp(`^bug-reports/${made[1]!.id}/[0-9a-f-]{36}\\.png$`));
+  // the database's own refusal is final and in its words, any other error is tried again; only the pictures of this form go
+  const dropped: string[] = [], failing = (code: string, message: string) => createBugReportRoute({ ...deps, rpc, drop: async (p) => { dropped.push(p); }, create: async () => { throw Object.assign(new Error(message), { code }); } });
+  const form = () => ({ report: JSON.stringify({ ...report, group: '3f8fad5b-d9cb-469f-a165-70867728950e', stored: [first.body.data!.shot] }), shot: png() }), before = new Set(files.keys());
+  const full = await call(form(), undefined, failing('54000', 'That is 20 bug reports today'));
+  assert.deepEqual([full.status, full.body.message, dropped], [422, 'That is 20 bug reports today', [...files.keys()].filter((p) => !before.has(p))]);
+  assert.equal((await call(form(), undefined, failing('22023', 'Choose how bad it is'))).status, 422);
+  assert.deepEqual([(await call(form(), undefined, failing('53300', 'too many connections'))).status, (await call(form(), undefined, failing('22023', 'invalid input value for enum x'))).status, dropped.length], [503, 503, 2]);
   // another person naming the same pictures gets none of them
   who = 'staff-2'; await call(body);
   assert.deepEqual(made[2]!.screenshots, []);
