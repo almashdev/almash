@@ -10,7 +10,7 @@ import { deviceName } from '@/lib/ui/device';
 export const metadata = { title: 'Staff' };
 type M = { business: string; role: string; role_label: string; functions: string[]; status: string; version: number };
 type S = { id: string; name: string; email: string; phone: string | null; status: string; is_owner: boolean; enrolled: boolean; locked: boolean; created_at: string;
-  last_seen_at: string | null; open_sessions: number; recovery_left: number; memberships: M[] };
+  last_seen_at: string | null; open_sessions: number; recovery_left: number; memberships: M[]; details: { home_address: string | null; pay_method: string | null; pay_email: string | null; missing: string[] } };
 type Sess = { id: string; aal: string; created_at: string; last_seen_at: string; expires_at: string; user_agent: string | null; revoked_at: string | null; revoke_reason: string | null };
 
 // Staff (owner only, 6.6): invite, grant a role per business, end, suspend, reset the second factor, see sessions.
@@ -29,6 +29,8 @@ export default async function Staff({ searchParams }: { searchParams: Promise<Re
     { key: 'status', label: 'Status', render: (x) => <><Badge s={x.status} />{!x.enrolled && <div className="small muted">No authenticator yet</div>}{x.locked && <div className="small">Locked (wrong passwords)</div>}</> },
     { key: 'memberships', label: 'Roles', render: (x) => (
       <span>{active(x).map((m) => `${name(m.business)}: ${m.role_label}${m.functions.length ? ` (${m.functions.join(', ')})` : ''}`).join('. ') || (x.is_owner ? 'Every business' : <span className="muted">None yet: they can sign in and see nothing</span>)}</span>) },
+    { key: 'details', label: 'Details', render: (x) => <span className="small">{[x.phone, x.details.home_address, x.details.pay_email && `Pay by ${x.details.pay_method === 'wise' ? 'Wise' : 'e-Transfer'} to ${x.details.pay_email}`].filter(Boolean).map((t) => <span key={String(t)}>{t}<br /></span>)}
+      {x.details.missing.length > 0 && <span className="muted">Missing: {x.details.missing.map((m) => m.replace(/^your /, '').replace('where your pay goes', 'pay details')).join(', ')}</span>}</span> },
     { key: 'last_seen_at', label: 'Last active', render: (x) => (x.last_seen_at ? `${ago(x.last_seen_at)} ago` : 'never') },
     { key: 'actions', label: '', render: (x) => x.is_owner ? null : (
       <More label="Manage" testId={`manage-${x.email}`}><span className="row">
