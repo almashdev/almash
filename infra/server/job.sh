@@ -21,5 +21,7 @@ cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/" 2>/dev/null || true
 [ -d "$REPO_ROOT/packages/kit/src/supply" ] && { mkdir -p "$t/st/packages/kit/src"; cp -r "$REPO_ROOT/packages/kit/src/supply" "$t/st/packages/kit/src/supply"; }
 # shellcheck disable=SC2086 # the file list splits on purpose
 tar -C "$t/st" -czf "$t/job.tgz" $files
-srv 'sudo rm -rf /tmp/almash-job && mkdir -p /tmp/almash-job && cat > /tmp/almash-job.tgz' < "$t/job.tgz"
-srv "tar -C /tmp/almash-job -xzf /tmp/almash-job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' /tmp/almash-job '$areas'; rc=\$?; sudo rm -rf /tmp/almash-job /tmp/almash-job.tgz; exit \$rc"
+# a folder of its own on the server, so a short job never disturbs a long one that is still running
+r="/tmp/almash-job-$(date +%s)-$$-$RANDOM"
+srv "mkdir -m 700 $r && cat > $r/job.tgz" < "$t/job.tgz"
+srv "mkdir $r/files && tar -C $r/files -xzf $r/job.tgz && sudo /opt/almash/bin/almash job '$slug' '$name' $r/files '$areas'; rc=\$?; sudo rm -rf $r; exit \$rc"

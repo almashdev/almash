@@ -22,8 +22,10 @@ on:
 permissions:
   contents: read
 
+# Long data jobs run one at a time. A short check or a restart runs beside them: GitHub keeps only the newest waiting run
+# of a group, so a short job in the long queue would drop the one already waiting.
 concurrency:
-  group: server-ops
+  group: ${{ contains(fromJSON('["app-stats","app-restart","tick-check","notes-check","outbox-check","health-check"]'), inputs.job) && format('server-job-{0}-{1}', inputs.slug, inputs.job) || 'server-ops' }}
   cancel-in-progress: false
 
 env:
