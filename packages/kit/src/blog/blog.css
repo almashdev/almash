@@ -1,5 +1,6 @@
 /* REQ-085: plain reading layout; the brand's own tokens colour it (--bl-ink, --bl-muted, --bl-link fall back to the page's colours). */
-.bl { padding: 2.5rem 1rem 4rem; color: var(--bl-ink, inherit); }
+/* the loader's mark is .bl too (loader.css, an inline flex box with one line of height): the page names its own layout, whichever file loads last */
+.bl.bl--index, .bl.bl--post { display: block; line-height: inherit; padding: 2.5rem 1rem 4rem; color: var(--bl-ink, inherit); }
 .bl__wrap { max-width: 42rem; margin: 0 auto; }
 .bl__h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.15; margin: 0 0 .5rem; }
 .bl__meta { color: var(--bl-muted, #6b7280); font-size: .9rem; margin: 0 0 1.5rem; }
