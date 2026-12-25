@@ -36,6 +36,11 @@ select test.throws('the sixth enquiry in an hour from one address is refused', $
 select test.lives('staff move an enquiry', format($$select app.door(%L, 'aal2', 'staff_do', 'enquiry_status', '{"id":"%s","status":"contacted"}')$$, test.id('staff:olga'), (select r from t_e)->>'id'));
 select test.eq('answering closes the reply to-do by itself', (select count(*) from app.todo where lead_id = ((select r from t_e)->>'id')::uuid and done_at is null), 0::bigint);
 select test.ok('last contact is stamped', (select last_contact_at is not null from app.lead where id = ((select r from t_e)->>'id')::uuid));
+create temp table t_same as select count(*) n from app.activity;
+select test.lives('the same status and owner can be saved again', format($$select app.enquiry_set_status(%1$L, 'contacted', null), app.enquiry_assign(%1$L, (select owner_id from app.lead where id = %1$L), null)$$, (select r from t_e)->>'id'));
+select test.eq('and writes no activity line', (select count(*) from app.activity), (select n from t_same));
+select test.lives('a new status is saved', format($$select app.enquiry_set_status(%L, 'qualified', null)$$, (select r from t_e)->>'id'));
+select test.eq('and writes one', (select count(*) from app.activity), (select n + 1 from t_same));
 select test.throws('a status that is not on the list is refused', format($$select app.enquiry_set_status(%L, 'maybe', null)$$, (select r from t_e)->>'id'), 'not one of the choices');
 select test.throws('an empty note is refused', format($$select app.enquiry_add_note(%L, '  ', null)$$, (select r from t_e)->>'id'), 'Write the note');
 select test.lives('a note is added', format($$select app.door(%L, 'aal2', 'staff_do', 'enquiry_note', '{"id":"%s","body":"Called back."}')$$, test.id('staff:olga'), (select r from t_e)->>'id'));
