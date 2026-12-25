@@ -26,10 +26,11 @@ export const LiveIos = (p: LiveProps, env: LiveActivityEnvironment) => {
     if (up && from) return <Text timerInterval={{ lower: from, upper: new Date(from.getTime() + 8 * 3600_000) }} countsDown={false} modifiers={face} />;
     return <Text modifiers={[font({ size: Math.min(size, 15), weight: 'semibold' }), foregroundStyle(colour), lineLimit(1), minimumScaleFactor(0.7)]}>{p.short}</Text>;
   };
+  const short = down && due !== null && due.getTime() - now.getTime() < 3600_000;
   const Words = ({ big }: { big: number }) => (
     <VStack alignment="leading" spacing={2}>
       <Text modifiers={[font({ size: big, weight: 'bold' }), foregroundStyle(p.text), lineLimit(1), minimumScaleFactor(0.8)]}>{p.title}</Text>
-      {p.step ? <Text modifiers={[font({ size: 13 }), foregroundStyle(p.dim), lineLimit(1), minimumScaleFactor(0.8)]}>{p.step}</Text> : null}
+      {p.step ? <Text modifiers={[font({ size: 13 }), foregroundStyle(p.dim), lineLimit(2), minimumScaleFactor(0.8)]}>{p.step}</Text> : null}
     </VStack>);
   return {
     banner: (
@@ -37,7 +38,7 @@ export const LiveIos = (p: LiveProps, env: LiveActivityEnvironment) => {
         <Image systemName={icon} size={22} color={tint} />
         <Words big={17} />
         <Spacer minLength={4} />
-        <Clock size={22} width={104} colour={p.text} />
+        <Clock size={22} width={short ? 72 : 104} colour={p.text} />
       </HStack>),
     bannerSmall: (
       <VStack alignment="leading" spacing={2} modifiers={[padding({ all: 8 }), activityBackgroundTint(p.bg), open]}>
@@ -46,7 +47,7 @@ export const LiveIos = (p: LiveProps, env: LiveActivityEnvironment) => {
       </VStack>),
     compactLeading: <Image systemName={icon} size={17} color={tint} modifiers={[open]} />,
     // a countdown under an hour never needs the hour's room, and a narrow island leaves the signal and wifi in sight
-    compactTrailing: <Clock size={14} width={down && due && due.getTime() - now.getTime() < 3600_000 ? 44 : 62} colour="#FFFFFF" />,
+    compactTrailing: <Clock size={14} width={short ? 44 : 62} colour="#FFFFFF" />,
     minimal: <Image systemName={icon} size={17} color={tint} modifiers={[open]} />,
     expandedLeading: <Image systemName={icon} size={24} color={tint} modifiers={[padding({ all: 8 })]} />,
     expandedTrailing: <VStack modifiers={[padding({ all: 8 })]}><Clock size={22} width={110} colour="#FFFFFF" /></VStack>,

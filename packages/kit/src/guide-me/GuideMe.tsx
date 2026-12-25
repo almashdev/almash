@@ -275,10 +275,11 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
       </div>}
     </span>
     {mounted && createPortal(<>
-      {view && step && pos?.ring && <div className="gm-ring" aria-hidden="true" style={{ transform: `translate(${pos.ring.x}px, ${pos.ring.y}px)`, width: pos.ring.w, height: pos.ring.h }} data-guide-me-ui />}
+      {/* while the menu is open it is alone on the screen: the ring and the cards sit above the header the menu opens from */}
+      {!menu && view && step && pos?.ring && <div className="gm-ring" aria-hidden="true" style={{ transform: `translate(${pos.ring.x}px, ${pos.ring.y}px)`, width: pos.ring.w, height: pos.ring.h }} data-guide-me-ui />}
       {view && step && pg && (
         <div ref={card} key={stepKey} className={`gm-card gm-card--${pos?.card.side ?? 'float'}`} role="dialog" aria-modal="false" aria-labelledby="gm-text" data-guide-me-ui data-testid="guide-me-card"
-          data-step={step.id} style={pos ? { transform: `translate(${pos.card.x}px, ${pos.card.y}px)` } : { visibility: 'hidden' }}>
+          data-step={step.id} style={{ transform: pos ? `translate(${pos.card.x}px, ${pos.card.y}px)` : undefined, visibility: pos && !menu ? undefined : 'hidden' }}>
           {pos?.card.arrowX != null && <span className="gm-card__arrow" style={{ left: pos.card.arrowX }} aria-hidden="true" />}
           <p className="gm-card__top"><span className="gm-card__flow">{view.flow.title}</span><span className="gm-card__n" data-testid="guide-me-progress">Step {pg.at} of {pg.of}</span></p>
           <div className="gm-card__bar" aria-hidden="true"><span style={{ width: `${Math.round((pg.at / pg.of) * 100)}%` }} /></div>
@@ -295,13 +296,13 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
           </div>
           {guide && <p className="gm-card__more gm-small"><a className="gm-a" href={guide} target="_blank" rel="noopener">Read the guide chapter</a></p>}
         </div>)}
-      {!view && offer && (
+      {!menu && !view && offer && (
         <div className="gm-card gm-card--offer" role="dialog" aria-modal="false" aria-label="Guide me" data-guide-me-ui data-testid="guide-me-offer">
           <p className="gm-card__text"><b>Guide me through {offer.title.charAt(0).toLowerCase() + offer.title.slice(1)}?</b></p>
           <div className="gm-card__acts"><button type="button" className="gm-act gm-act--primary" onClick={() => start(offer.id)} data-testid="guide-me-offer-start">Start</button>
             <button type="button" className="gm-act" onClick={() => dismissOffer(offer)} data-testid="guide-me-offer-no">Not now</button></div>
         </div>)}
-      {done && <div className="gm-card gm-card--offer gm-card--done" role="status" data-guide-me-ui data-testid="guide-me-done"><p className="gm-card__text"><span aria-hidden="true">✓</span> {done}: all done.</p></div>}
+      {!menu && done && <div className="gm-card gm-card--offer gm-card--done" role="status" data-guide-me-ui data-testid="guide-me-done"><p className="gm-card__text"><span aria-hidden="true">✓</span> {done}: all done.</p></div>}
     </>, document.body)}
   </>);
 }

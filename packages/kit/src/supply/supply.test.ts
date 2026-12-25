@@ -250,6 +250,11 @@ test('the registry: a home comes in with its facts, and never with its street, e
   assert.deepEqual(r, { id: 'qc-1', name: 'Chalet du Lac 1', region: 'QC', town: 'Saint-Exemple', lat: 46.123456, lng: -74.654321, website: 'https://lac1.example.test/', kind: 'stay', style: 'vacation_rental', phone: null, listed: true, ask: false,
     facts: { homes: ['chalet'], bedrooms: { from: 3, to: 3 }, max_people: 8, year_round: true }, offers: ['pets', 'waterfront'] });
 });
+test('the registry: a name in capitals is written as people write it', () => {
+  const name = (n: string) => registryRows({ homes: file(HEAD, home(1, { NomEtablissement: n })) })[0]!.name;
+  assert.equal(name('CHALET LA MONTAGNE'), 'Chalet la Montagne'); assert.equal(name("LE PRESBYTÈRE-DE-LA-MER"), 'Le Presbytère-De-La-Mer'); assert.equal(name("AUBERGE DE L'ÉTOILE"), "Auberge de l'Étoile");
+  assert.equal(name('Chalet du LAC'), 'Chalet du LAC'); assert.equal(name('KOA 2'), 'KOA 2');
+});
 test('the registry: what is left out', () => {
   const n = (...rows: Array<Record<string, string>>) => registryRows({ homes: file(HEAD, ...rows) }).length;
   assert.equal(n(home(1, { SiteInternet: '' })), 0, 'a private home that nobody could check');
