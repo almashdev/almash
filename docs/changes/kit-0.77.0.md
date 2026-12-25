@@ -14,3 +14,5 @@ A brand with typefaces of its own: `look: { corner: 0, inner: 0, words: { fontFa
 A row of the live map, on the site and in the app, says its kind once: "Order 12", not "Order, Order 12" (`rowWords`).
 
 A bug report of the app that waits on a session that has ended says "Sign in again" and stops trying (`sendBugForm`).
+
+A refused photo has Retry and Remove side by side under its words.

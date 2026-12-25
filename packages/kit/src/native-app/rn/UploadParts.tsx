@@ -35,8 +35,10 @@ export function MultiPhoto({ box, label, hint, camera = true, chooseLabel, ...o 
               {uri && j.type.startsWith('image/') ? <Image source={{ uri }} resizeMethod="resize" accessible={false} style={{ flex: 1 }} /> : null}
             </View>
             <Text style={[look.words, { flex: 1, minWidth: 96, color: j.state === 'refused' ? c.bad : c.text, fontSize: type.body }]}>{state}</Text>
-            {j.state === 'refused' ? <Button title={w.retry} label={`${w.retry} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.retry(j.id)} /> : null}
-            <Button title={w.remove} label={`${w.remove} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.remove(j.id)} />
+            <View style={{ flexDirection: 'row', gap: space.s, width: j.state === 'refused' ? '100%' : undefined }}>
+              {j.state === 'refused' ? <Button title={w.retry} label={`${w.retry} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.retry(j.id)} /> : null}
+              <Button title={w.remove} label={`${w.remove} ${w.photo(i + 1)}`} kind="quiet" onPress={() => box.remove(j.id)} />
+            </View>
           </View>
         );
       })}
