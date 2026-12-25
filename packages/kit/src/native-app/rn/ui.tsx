@@ -23,13 +23,13 @@ export function Reveal({ i = 0, children }: { i?: number; children: ReactNode })
 }
 
 /** Press squash shared by every tappable thing. */
-export function Pressy({ onPress, children, label, disabled, style, role = 'button' }: { onPress?: () => void | Promise<unknown>; children: ReactNode; label?: string; disabled?: boolean; style?: object; role?: 'button' | 'link' | 'tab' }) {
+export function Pressy({ onPress, children, label, disabled, style, role = 'button', selected }: { onPress?: () => void | Promise<unknown>; children: ReactNode; label?: string; disabled?: boolean; style?: object; role?: 'button' | 'link' | 'tab'; selected?: boolean }) {
   const { reduce } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
   const to = (x: number) => (reduce ? scale.setValue(1) : Animated.timing(scale, { toValue: x, duration: motion.t1, easing: ease, useNativeDriver: true }).start());
   return (
     <Animated.View style={[{ transform: [{ scale }] }, style]}>
-      <Pressable accessibilityRole={role} accessibilityLabel={label} disabled={disabled} hitSlop={8} onPressIn={() => to(0.97)} onPressOut={() => to(1)} onPress={async () => { tick(); await onPress?.(); }} style={{ minHeight: HIT, justifyContent: 'center' }}>
+      <Pressable accessibilityRole={role} accessibilityLabel={label} accessibilityState={selected === undefined ? undefined : { selected }} disabled={disabled} hitSlop={8} onPressIn={() => to(0.97)} onPressOut={() => to(1)} onPress={async () => { tick(); await onPress?.(); }} style={{ minHeight: HIT, justifyContent: 'center' }}>
         {children}
       </Pressable>
     </Animated.View>
