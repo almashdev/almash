@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.65.1",
+  "version": "0.67.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -844,7 +844,8 @@
     "almash-ledger-render": "./bin/ledger-render.mjs",
     "almash-native-parity": "bin/native-parity-check.mjs",
     "almash-native-words": "./bin/native-words-check.mjs",
-    "almash-live-map-assets": "./bin/live-map-assets.mjs"
+    "almash-live-map-assets": "./bin/live-map-assets.mjs",
+    "almash-sim-look": "./bin/sim-look.mjs"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
