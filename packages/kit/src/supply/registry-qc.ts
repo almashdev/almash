@@ -32,9 +32,12 @@ export function csvRows(text: string): Array<Record<string, string>> {
     else if (c === '\n') { line.push(cell.trim()); lines.push(line); line = []; cell = ''; }
     else cell += c;
   }
+  if (quoted) throw new Error('the registry file ends inside a cell: it came in short');
   if (cell || line.length) { line.push(cell.trim()); lines.push(line); }
   const [head = [], ...rest] = lines;
-  return rest.filter((l) => l.length === head.length).map((l) => Object.fromEntries(head.map((h, i) => [h, l[i]!])));
+  const whole = rest.filter((l) => l.length === head.length);
+  if (rest.length - whole.length > rest.length / 100) throw new Error('the registry file has broken lines');
+  return whole.map((l) => Object.fromEntries(head.map((h, i) => [h, l[i]!])));
 }
 
 /** The columns each file must have: a file that changed its columns is refused, never half read. */
@@ -78,8 +81,8 @@ export function registryRows(files: Partial<Record<RegistryFile, string>>): Regi
       }
       const units = g.reduce((n, x) => n + (int(x.UnitesNombre, 1, 5000) ?? 1), 0);
       if (units > MOST_UNITS || !smallStayName(name)) continue;
-      // a private home shows no phone, so without its own website nobody could check it or reach it
-      const phone = file === 'homes' ? null : r.TelephonePrincipal || null;
+      // a private home (a bed and breakfast is one) shows no phone, so without its own website nobody could check it or reach it
+      const phone = file === 'homes' || file === 'inns' ? null : r.TelephonePrincipal || null;
       const facts: Facts = {}, homes = file === 'homes' ? HOME_OF.filter(([, re]) => re.test(name)).map(([k]) => k) : [];
       if (homes.length) facts.homes = homes;
       if (units >= 3) facts.units = units;
@@ -91,6 +94,8 @@ export function registryRows(files: Partial<Record<RegistryFile, string>>): Regi
       out.push({ ...base, kind: 'stay', style: file === 'hotels' ? hotelStyle(name) : STYLE[file as keyof typeof STYLE], phone, listed: true, ask: false, facts, offers });
     }
   }
+  // in a fixed order, so that the same registration stands for a business every week
+  out.sort((a, b) => (a.id < b.id ? -1 : 1));
   const uses = new Map<string, number>();
   for (const r of out) if (r.website) uses.set(siteHost(r.website), (uses.get(siteHost(r.website)) ?? 0) + 1);
   // the same address on several registrations is one business with several homes: the first one stands for all

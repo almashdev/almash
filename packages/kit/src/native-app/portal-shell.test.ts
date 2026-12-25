@@ -39,3 +39,8 @@ test('an app that gives the phone\'s edges gets a bar whose colour reaches them,
   const style = tabs.props.style as Record<string, number>;
   assert.deepEqual([style.width, style.paddingLeft, style.paddingBottom], [204, 84, 20]);
 });
+
+test('a page runs under the home bar and its last line scrolls clear of it', () => {
+  // pictures of a real iPhone showed pages cut in a hard line above the home bar (REQ-120)
+  for (const f of ['ui', 'ViewScreen']) assert.match(readFileSync(new URL(`./rn/${f}.tsx`, import.meta.url), 'utf8'), /contentInsetAdjustmentBehavior="automatic"/, f);
+});

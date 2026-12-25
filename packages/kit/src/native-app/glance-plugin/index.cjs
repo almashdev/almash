@@ -3,6 +3,7 @@
 //   - the app and the widget share their data through a keychain group, not an App Group: no registration in the Apple Developer
 //     account (GlanceStorage.swift). With a team id the group is written out; with none Xcode fills it in as it signs
 //   - a card whose drawing code is not on the phone says its own words (GlanceFallback.swift), never an empty black box
+//   - a card Apple ended after 8 hours stays on the Lock Screen up to 4 more, and expo-widgets no longer lists it: the app clears it
 //   - a quick action that opens a closed app is kept until the app asks (Expo 58 opens apps through a scene)
 //   - alerts may wake the app, so the widget is read again with them
 // In app.json: ["@almash/kit/native-app/glance-plugin", { "name": "Brand", "description": "...", "symbol": "house.fill", "brand": "#112233", "back": "#101010" }]
@@ -38,6 +39,16 @@ private struct LiveActivityBannerView`],
     } else {
       GlanceFallback(props: context.state.props)
     }`],
+  ['LiveActivityFactory.swift', `  func getInstances() throws -> [LiveActivity] {
+`, `  static func clearEnded() {
+    for activity in Activity<LiveActivityAttributes>.activities where activity.activityState == .ended {
+      Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+  }
+
+  func getInstances() throws -> [LiveActivity] {
+    Self.clearEnded()
+`],
   ['Widgets/LiveActivityBanner.swift', '      EmptyView()\n', '      GlanceFallback(props: context.state.props)\n'],
   ['Widgets/Utils.swift', '    return ["banner": createRedBox(message: error.message)]\n', '    return [:]\n'],
 ];
@@ -130,7 +141,9 @@ module.exports = function withGlance(config, options = {}) {
     // without this Apple gives no token for a card, and the server could neither start nor change one
     enablePushNotifications: true,
     widgets: [{ name: 'Glance', displayName: o.name, description: o.description,
-      ios: { supportedFamilies: FAMILIES, initialLayout: layouts.ios },
+      ios: { supportedFamilies: FAMILIES, initialLayout: layouts.ios,
+        // Edit Widget > Show: the app fills the list with the person's own choices (glance-sync.ts)
+        configuration: { title: o.name, description: 'Choose what this widget shows.', parameters: { show: { title: 'Show', type: 'enum', dynamic: true, values: [{ name: 'Automatic', value: 'Automatic' }], default: 'Automatic' } } } },
       android: { minWidth: 180, minHeight: 110, targetCellWidth: 4, targetCellHeight: 2, resizeMode: 'both', initialLayout: layouts.android } }],
   });
   // the build service reads the extension's entitlements from here

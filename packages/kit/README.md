@@ -8,6 +8,11 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 Uploads (REQ-112, Dec 25): `uploads` (many photos at once, sent in the background, on the website and in the app), `sql/uploads.sql.tmpl` after platform. No change for a brand until it switches an upload place: src/uploads/README.md.
 
+0.71.0 (REQ-120): `glance`: Edit Widget > Show with the person's own choices (`more`), a raised chip for what needs somebody, an ended card leaves the Lock Screen when the app opens, and `almash-check-ipa` for store builds: docs/changes/kit-0.71.0.md.
+0.70.5 (REQ-113): on a phone the "Cookie choices" chip sits above a bottom left launcher, never over it (`ui/cookie-bar.css`), and a quiz answer that wraps stays under its own words, with the question inside the box (`learn/learn.css`). A brand only bumps the tag.
+0.70.4 (REQ-116): `sql/todo-admin.sql.tmpl`: To dos about bug reports, crashes, self-healing and AI spend go to Admins. How a brand takes it: docs/changes/kit-0.70.4.md.
+0.70.2 (REQ-120): `native-app`: `Screen` and `ViewScreen` run under the iPhone's home bar; the app stops padding the bottom of those screens on iOS: docs/changes/kit-0.70.2.md.
+
 0.70.0 (REQ-120): `glance`: photos in the widgets where a thing has one (`pic` on the first thing and on a row, `native-app/glance-pictures`), a raised panel and soft background in the brand's own colours, and readable shapes on a tinted or clear Home Screen. How a brand takes it: docs/changes/kit-0.70.0.md.
 
 0.69.0 (REQ-120): `native-app`: a view with `wide: true` (a grid of pictures) uses the width of a tablet, up to 1400; every other view keeps its readable width.
