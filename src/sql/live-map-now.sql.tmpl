@@ -1,0 +1,38 @@
+-- The Live map's small read: who is on the site at this moment, so the map can ask every few seconds (kit live-map, REQ-112).
+-- Apply after live-map: a new brand in its next file, a brand that already has the map as its next numbered migration. The same
+-- placeholders as there: {{TIMEZONE}}, {{STAFF_TABLE}}, {{STAFF_ACTIVE}}, {{STAFF_ADMIN}}, {{LIVE_MAP_STAFF}}. Without it the map
+-- works as before and asks for everything every 30 seconds. Add app.live_map_now() to the pinned list in db/tests/02_security.sql.
+-- It replaces app.live_map(jsonb): a brand that changed that function keeps its change and adds only the `part` line.
+
+-- Open visits only (the index on last_seen), one per person, with the id of the pin the whole map gives them: the newest lead or
+-- order of that visitor, else the visit. It shows nothing the whole map does not. `mark` moves when a lead or an order came in
+-- (the newest and how many, each kind by itself, so a date in the future hides nothing): the page then reads the whole map.
+create function app.live_map_now() returns jsonb
+language sql stable security definer set search_path = app, pg_temp as $$
+  with
+  mine as materialized (select m.id, m.kind, m.visitor, m.at from app.live_map_pins(((now() at time zone '{{TIMEZONE}}')::date - 6)::timestamp at time zone '{{TIMEZONE}}') m where m.kind in ('lead', 'order')),
+  person as (select distinct on (x.visitor) x.* from app.visit_live x where x.ended_at is null and x.last_seen > now() - interval '2 minutes' order by x.visitor, x.last_seen desc),
+  who as (select distinct on (m.visitor) m.visitor, m.kind, m.id from mine m where m.visitor in (select visitor from person) order by m.visitor, m.at desc nulls last, m.id),
+  here as (
+    select coalesce(w.kind || ':' || w.id, 'visit:' || p.id) as id, coalesce(w.kind, 'visitor') as kind, p.lat, p.lng, p.city, p.region, p.country, true as live, p.path, p.device, p.source,
+      extract(epoch from now() - p.first_seen)::integer as seconds, p.last_seen as at
+      from person p left join who w on w.visitor = p.visitor order by p.last_seen desc limit 600)
+  select jsonb_build_object('at', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'live_now', (select count(*) from person),
+    'mark', coalesce((select string_agg(concat_ws(' ', q.kind, extract(epoch from q.at), q.n), ' ' order by q.kind) from (select kind, max(at) as at, count(distinct id) as n from mine group by kind) q), ''),
+    'now', coalesce((select jsonb_agg(to_jsonb(here) order by at desc) from here), '[]'::jsonb))
+$$;
+
+-- live-map's staff read, with the small one in it: {by, aal, part?}
+create or replace function app.live_map(p jsonb) returns jsonb
+language plpgsql stable security definer set search_path = app, pg_temp as $$
+begin
+  if p ->> 'aal' is distinct from 'aal2' then raise exception 'Confirm your second step to continue.' using errcode = '42501'; end if;
+  if not exists (select 1 from {{STAFF_TABLE}} s where s.id::text = p ->> 'by' and {{STAFF_ACTIVE}} and ({{STAFF_ADMIN}} or {{LIVE_MAP_STAFF}})) then
+    raise exception 'You do not have access.' using errcode = '42501';
+  end if;
+  if p ->> 'part' = 'now' then return app.live_map_now(); end if;
+  return app.live_map_data();
+end $$;
+
+revoke all on function app.live_map_now(), app.live_map(jsonb) from public, anon, authenticated;
+grant execute on function app.live_map_now(), app.live_map(jsonb) to service_role;
