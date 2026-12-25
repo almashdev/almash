@@ -40,31 +40,31 @@ export function Pressy({ onPress, children, label, disabled, style, role = 'butt
 }
 
 export function Button({ title, label, onPress, kind = 'primary', busy = false, disabled = false }: { title: string; /** read aloud instead of the title, for the same button many times */ label?: string; onPress: () => void | Promise<unknown>; kind?: 'primary' | 'accent' | 'quiet'; busy?: boolean; disabled?: boolean }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const bg = kind === 'primary' ? c.ink : kind === 'accent' ? c.accent : 'transparent';
   const fg = kind === 'primary' ? c.onInk : kind === 'accent' ? c.ink : c.ink;
   return (
     <Pressy onPress={onPress} disabled={disabled || busy} label={label ?? title}>
-      <View style={[s.btn, { backgroundColor: bg, borderColor: kind === 'quiet' ? c.line : bg, opacity: disabled ? 0.5 : 1 }]}>
-        {busy ? <ActivityIndicator color={fg} /> : <Text numberOfLines={2} style={[s.btnText, { color: fg }]}>{title}</Text>}
+      <View style={[s.btn, { borderRadius: look.corner, backgroundColor: bg, borderColor: kind === 'quiet' ? c.line : bg, opacity: disabled ? 0.5 : 1 }]}>
+        {busy ? <ActivityIndicator color={fg} /> : <Text numberOfLines={2} style={[s.btnText, look.button, { color: fg }]}>{title}</Text>}
       </View>
     </Pressy>
   );
 }
 
 export function Field(p: TextInputProps & { label: string; error?: string }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   return (
     <View style={{ gap: space.xs }}>
-      <Text style={[s.label, { color: c.text2 }]}>{p.label}</Text>
-      <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...p} style={[s.input, { color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
-      {p.error ? <Text accessibilityLiveRegion="polite" style={{ color: c.bad, fontSize: type.small }}>{p.error}</Text> : null}
+      <Text style={[s.label, look.strong, { color: c.text2 }]}>{p.label}</Text>
+      <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...p} style={[s.input, look.words, { borderRadius: look.inner, color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
+      {p.error ? <Text accessibilityLiveRegion="polite" style={[look.words, { color: c.bad, fontSize: type.small }]}>{p.error}</Text> : null}
     </View>
   );
 }
 
 export function Screen({ children, scroll = true, pad = true }: { children: ReactNode; scroll?: boolean; pad?: boolean }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const { head, under, onY } = useBarScroll(scroll);
   const inner = { padding: pad ? space.l : 0, gap: space.m };
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: c.bg }, inner]}>{children}</View>;
@@ -74,18 +74,18 @@ export function Screen({ children, scroll = true, pad = true }: { children: Reac
   return <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
 }
 export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
-  const { c } = useTheme();
-  const body = <View style={[s.card, { backgroundColor: c.card, borderColor: c.line }]}>{children}</View>;
+  const { c, look } = useTheme();
+  const body = <View style={[s.card, { borderRadius: look.corner, backgroundColor: c.card, borderColor: c.line }]}>{children}</View>;
   return onPress ? <Pressy onPress={onPress}>{body}</Pressy> : body;
 }
 export function H1({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h1, fontWeight: '700', color: c.text }}>{children}</Text>; }
-export function H2({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h2, fontWeight: '600', color: c.text }}>{children}</Text>; }
-export function P({ children, quiet }: { children: ReactNode; quiet?: boolean }) { const { c } = useTheme(); return <Text style={{ fontSize: type.body, lineHeight: 22, color: quiet ? c.text2 : c.text }}>{children}</Text>; }
-export function Note({ kind, children }: { kind: 'ok' | 'warn' | 'bad'; children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityLiveRegion="polite" style={{ fontSize: type.body, color: c[kind] }}>{children}</Text>; }
+export function H2({ children }: { children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityRole="header" style={[look.strong, { fontSize: type.h2, color: c.text }]}>{children}</Text>; }
+export function P({ children, quiet }: { children: ReactNode; quiet?: boolean }) { const { c, look } = useTheme(); return <Text style={[look.words, { fontSize: type.body, lineHeight: 22, color: quiet ? c.text2 : c.text }]}>{children}</Text>; }
+export function Note({ kind, children }: { kind: 'ok' | 'warn' | 'bad'; children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityLiveRegion="polite" style={[look.words, { fontSize: type.body, color: c[kind] }]}>{children}</Text>; }
 export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind?: 'accent' | 'ok' | 'warn' | 'bad' }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const fg = kind === 'accent' ? c.accentInk : c[kind];
-  return <View style={[s.badge, { borderColor: fg }]}><Text style={{ color: fg, fontSize: type.small, fontWeight: '600' }}>{children}</Text></View>;
+  return <View style={[s.badge, { borderColor: fg }]}><Text style={[look.strong, { color: fg, fontSize: type.small }]}>{children}</Text></View>;
 }
 
 /** A row in a list: title, optional detail and trailing text; the whole row is one tap target. */
@@ -141,13 +141,13 @@ export function Empty({ title, body }: { title: string; body?: string }) {
 /** A bottom sheet for pickers, filters and confirmations. It scrolls when it is taller than the window (a half open iPhone Duo,
  *  large text), keeps clear of the keyboard and the phone's edges, and stays a readable width on a wide screen. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
-  const { c, reduce } = useTheme();
+  const { c, reduce, look } = useTheme();
   usePullHold(open);
   return (
     <Modal visible={open} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1, minHeight: HIT }} onPress={onClose} />
-        <View style={{ flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: radius.outer, borderTopRightRadius: radius.outer }}>
+        <View style={{ flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: look.corner, borderTopRightRadius: look.corner }}>
           <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flexShrink: 1 }}>
             <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: space.l, gap: space.m }} keyboardShouldPersistTaps="handled">
               <H2>{title}</H2>
@@ -162,11 +162,11 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 }
 
 const s = StyleSheet.create({
-  btn: { minHeight: HIT, paddingHorizontal: space.l, paddingVertical: space.m, borderRadius: radius.outer, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  btnText: { fontSize: type.body, fontWeight: '600', textAlign: 'center' },
-  label: { fontSize: type.small, fontWeight: '600' },
-  input: { minHeight: HIT, fontSize: type.input, paddingHorizontal: space.m, paddingVertical: space.s, borderRadius: radius.inner, borderWidth: 1 },
-  card: { borderRadius: radius.outer, borderWidth: 1, padding: space.l, gap: space.s },
+  btn: { minHeight: HIT, paddingHorizontal: space.l, paddingVertical: space.m, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  btnText: { fontSize: type.body, textAlign: 'center' },
+  label: { fontSize: type.small },
+  input: { minHeight: HIT, fontSize: type.input, paddingHorizontal: space.m, paddingVertical: space.s, borderWidth: 1 },
+  card: { borderWidth: 1, padding: space.l, gap: space.s },
   badge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: space.s, paddingVertical: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m, borderBottomWidth: StyleSheet.hairlineWidth }
 });
