@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createVisitRoute, visitSeen } from './beacon.ts';
 import { filesAt } from './config.ts';
 import { geoFromHeaders } from './geo.ts';
-import { readLiveData, type LiveData } from './model.ts';
+import { readLiveData, rowWords, type LiveData } from './model.ts';
 import { DARK } from './palette.ts';
 import { createLiveMapRoute, type Viewer } from './server.ts';
 import { mapStyle } from './style.ts';
@@ -80,4 +80,12 @@ test('the map works without the street tiles and never asks another company', ()
     assert.doesNotMatch(JSON.stringify([s.sources, s.glyphs]), /https?:\/\/(?!site\.test)/);
   }
   for (const x of [f.js, f.css, f.worker, f.pmtiles]) assert.doesNotMatch(readFileSync(new URL(x.replace('/live-map/', ''), dir), 'utf8'), /sourceMappingURL/);
+});
+
+test('a row says its kind once', () => {
+  const w = { lead: 'Lead', order: 'Order' }, row = (kind: 'lead' | 'order' | 'visitor', title: string | null, path: string | null = null) => rowWords({ kind, live: false, level: null, title, path }, w);
+  assert.deepEqual(row('order', 'Order 12'), ['Order 12']);
+  assert.deepEqual(row('lead', 'Contact form'), ['Lead', 'Contact form']);
+  assert.deepEqual(row('visitor', null, '/'), ['Earlier visit', 'Home page']);
+  assert.deepEqual(row('lead', null), ['Lead']);
 });

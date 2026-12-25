@@ -41,7 +41,7 @@ export function BugReport({ portal, page, send, uploads, context = {}, onMine, m
   /** opens the person's own reports; `mineHref` is where the tray's Open goes */
   onMine?: () => void; mineHref?: string;
 }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const [key, setKey] = useState(uuid);
   const [v, setV] = useState({ happened: '', expected: '', steps: '' });
   const [severity, setSeverity] = useState<Severity | null>(null);
@@ -80,7 +80,7 @@ export function BugReport({ portal, page, send, uploads, context = {}, onMine, m
       <Field label="What did you expect?" value={v.expected} onChangeText={(expected) => setV((x) => ({ ...x, expected }))} multiline maxLength={2000} />
       <Field label="Steps to make it happen again (optional)" value={v.steps} onChangeText={(steps) => setV((x) => ({ ...x, steps }))} multiline maxLength={4000} />
       <View accessibilityRole="radiogroup" accessibilityLabel="How bad is it?" style={{ gap: space.s }}>
-        <Text style={{ color: c.text2, fontSize: type.small, fontWeight: '600' }}>How bad is it?</Text>
+        <Text style={[look.strong, { color: c.text2, fontSize: type.small }]}>How bad is it?</Text>
         {SEVERITIES.map(([k, l]) => <Button key={k} title={l} label={severity === k ? `${l}, chosen` : l} kind={severity === k ? 'primary' : 'quiet'} onPress={() => setSeverity(k)} />)}
       </View>
       {box ? <MultiPhoto box={box} group={group} sender={BUG_SHOT} args={{ group: key, kind: 'upload' }} label={`Pictures (${MAX_SHOTS} at most)`} hint="Choose as many as you like at once." max={MAX_SHOTS} maxMb={5} camera={false} chooseLabel="Add pictures" /> : null}

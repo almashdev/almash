@@ -4,12 +4,12 @@ import type { Block } from '../view';
 import { pollDue } from '../../live/poll.ts';
 import { createLiveFeed, type AskLive, type LiveMapState } from '../../live-map/feed.ts';
 import { NOW_IDLE_MS, NOW_MS, REFRESH_MS, SOUTHERN_ONTARIO, STREETS, WORLD, ATTRIBUTION, filesAt, inBounds, overlaps, type Bounds } from '../../live-map/config.ts';
-import { kindWords, pageOf, placeOf, readLiveData, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
+import { kindWords, pageOf, placeOf, readLiveData, rowWords, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
 import { DARK, LIGHT, pinColour, type Palette } from '../../live-map/palette.ts';
 import { NO_TILES, mapStyle, readStatus, type TilesReady } from '../../live-map/style.ts';
 import { Button, Card, H2, P, Row } from './ui';
 import { VisitorMap } from './VisitorMap';
-import { radius, space, type, useTheme } from './theme';
+import { space, type, useTheme } from './theme';
 
 // The Live map in the phone app: the website's own street map and pins, drawn natively by MapLibre from the site's files.
 // @maplibre/maplibre-react-native is an optional peer (a require in try/catch is optional to Metro): an app that has not
@@ -65,7 +65,7 @@ function useFeed(raw: unknown, ask: AskLive | undefined): LiveMapState & { touch
   return { ...fed, touch, data: fed.data && (!given || Date.parse(fed.data.at) >= Date.parse(given.at)) ? fed.data : given };
 }
 export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 'Area', onOpen, b, colours, words = { lead: 'Lead', order: 'Order' } }: LiveMapProps) {
-  const { c, dark } = useTheme();
+  const { c, dark, look } = useTheme();
   const { data, refused, failed, touch } = useFeed(raw, ask);
   const pins = useMemo(() => sortPins(data?.pins ?? []), [data]);
   const [tiles, setTiles] = useState<TilesReady>(NO_TILES), [sel, setSel] = useState<string | null>(null), [world, setWorld] = useState(false);
@@ -75,12 +75,12 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
     if (!ml) return;
     // the bundled map is drawn at once; the street tiles go under the pins when they answer, asked again each minute until then
     let stop: AbortController, late: ReturnType<typeof setTimeout>, again: ReturnType<typeof setTimeout>, gone = false;
-    const look = () => {
+    const askTiles = () => {
       stop = new AbortController(); const s = stop; late = setTimeout(() => s.abort(), 5000);
       fetch(files.status, { signal: s.signal }).then(async (r) => { if (!r.ok && r.status !== 404) throw new Error(String(r.status)); const t = r.ok ? readStatus(await r.json()) : NO_TILES; if (!gone) setTiles(t); })
-        .catch(() => { if (!gone) again = setTimeout(look, 60_000); }).finally(() => clearTimeout(late));
+        .catch(() => { if (!gone) again = setTimeout(askTiles, 60_000); }).finally(() => clearTimeout(late));
     };
-    look();
+    askTiles();
     return () => { gone = true; stop.abort(); clearTimeout(late); clearTimeout(again); };
   }, [files]);
   const wide = home[2] - home[0] > 200;
@@ -115,7 +115,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
   return (
     <View style={{ gap: space.m }} onTouchStart={touch}>
       {!ml ? (b ? <VisitorMap b={b} /> : null) : (
-        <View style={{ height: 380, borderRadius: radius.inner, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: palette.water }}>
+        <View style={{ height: 380, borderRadius: look.inner, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: palette.water }}>
             <ml.Map style={{ flex: 1 }} mapStyle={style} attribution={false} logo={false} compass={false} touchRotate={false} touchPitch={false} accessibilityLabel={`${data.live_now} on the site now. The list below says the same.`}>
               <ml.Camera ref={camera} initialViewState={{ bounds: home, padding: { top: 24, bottom: 24, left: 24, right: 24 } }} maxZoom={14} />
               <ml.GeoJSONSource ref={source} id="pins" data={shape} cluster clusterRadius={34} clusterMaxZoom={12} clusterProperties={{ hot: ['+', ['get', 'hot']], live: ['+', ['get', 'live']] }} onPress={press} hitbox={{ top: 22, right: 22, bottom: 22, left: 22 }}>
@@ -128,7 +128,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
               </ml.GeoJSONSource>
             </ml.Map>
           <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(ATTRIBUTION.href)} hitSlop={12} style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.card, borderTopLeftRadius: 6 }}>
-            <Text style={{ color: c.text2, fontSize: 11 }}>{'\u00a9'} {ATTRIBUTION.text}</Text>
+            <Text style={[look.words, { color: c.text2, fontSize: 11 }]}>{'\u00a9'} {ATTRIBUTION.text}</Text>
           </Pressable>
         </View>
       )}
@@ -136,7 +136,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
         <Button kind={world ? 'quiet' : 'primary'} title={area} onPress={() => frame(false)} />
         <Button kind={world ? 'primary' : 'quiet'} title={outside ? `World, ${outside} more` : 'World'} onPress={() => frame(true)} />
       </View> : null}
-      <Text accessibilityLiveRegion="polite" style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{data.live_now} on the site now, {data.today} today{data.stale || failed ? ' (not the newest)' : ''}</Text>
+      <Text accessibilityLiveRegion="polite" style={[look.strong, { color: c.text, fontSize: type.body }]}>{data.live_now} on the site now, {data.today} today{data.stale || failed ? ' (not the newest)' : ''}</Text>
       {refused ? <P quiet>{refused}</P> : null}
       {one ? (
         <Card>
@@ -147,7 +147,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
           <Button kind="quiet" title="Close" onPress={() => setSel(null)} />
         </Card>
       ) : null}
-      {live.map((p) => <Row key={p.id} title={placeOf(p)} detail={[kindWords(p, words), pageOf(p)].filter(Boolean).join(', ')} trailing={p.live ? spent(p.seconds) ?? 'now' : undefined} onPress={() => show(p)} />)}
+      {live.map((p) => <Row key={p.id} title={placeOf(p)} detail={rowWords(p, words).join(', ')} trailing={p.live ? spent(p.seconds) ?? 'now' : undefined} onPress={() => show(p)} />)}
       {!pins.length ? <P quiet>No one is on the site right now.</P> : null}
     </View>
   );
