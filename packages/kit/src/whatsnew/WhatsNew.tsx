@@ -4,7 +4,7 @@ import { atEnd, prettyDate, type ReleaseNote } from './notes.ts';
 
 // The menu link and the pop-up (from the reference build's whats-new, brand-neutral). The pop-up is a native modal dialog:
 // the page behind is inert, Tab stays inside and focus returns. With autoOpen it opens by itself and stays until the person
-// has scrolled to the end: before that the button is off and Esc, the back gesture and the backdrop do nothing (REQ-122).
+// has scrolled to the end: before that the button is off and Esc, the back gesture and the backdrop do nothing (REQ-127).
 // `onSeen(release)` runs for every note shown when the person dismisses it, so a page left before that shows it again.
 // The link opens it again at any time, with nothing to scroll first.
 export function WhatsNew({ release, date, summary, items, older = [], autoOpen, onSeen, className = 'aknew-link', okClass = 'aknew__ok' }: ReleaseNote & {

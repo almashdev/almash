@@ -3,7 +3,7 @@ User guides per portal, the staff training academy and the investor deck: conten
 `sql/learn-new-section.sql.tmpl` (after learn.sql.tmpl, before the next content migration): a new section never locks out staff who had finished.
 Wire up: `learn.config.json`, the tables migration (`almash-learn sql`), a content migration (`almash-learn migration`), the pages and server actions, the portal navigation and, if wanted, the gate in the staff layout. Step by step: docs/kit/guides-academy-deck.md in the platform repository.
 
-## The release check (REQ-122)
+## The release check (REQ-127)
 `almash-learn check` also compares the repository with its base: where the branch left `origin/main`; on main, the last `r*` or `release*` tag, or the commit before. With no base it fails in CI (check out with `fetch-depth: 0`) and is a notice elsewhere. `release.ts` has the code.
 
 A screen changed when a `page.tsx` route was added or removed, or a label (text that starts with a capital letter) in the `ui` folders of `learn.config.json` was added or removed. Then the same change needs:

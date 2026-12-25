@@ -34,7 +34,7 @@ function measure(sel) {
   return out;
 }
 
-/** Close What's new as a person does: its button works only after the notes were scrolled to the end (REQ-122). */
+/** Close What's new as a person does: its button works only after the notes were scrolled to the end (REQ-127). */
 async function dismissNews(page) {
   await page.locator('[data-testid="whats-new-body"]').evaluate((e) => e.scrollTo(0, e.scrollHeight));
   await page.locator('[data-testid="whats-new-dismiss"]').click();

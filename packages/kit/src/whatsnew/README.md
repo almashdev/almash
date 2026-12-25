@@ -1,6 +1,6 @@
 # kit whatsnew
 
-A "What's new" pop-up after a release, once per person, and a link that opens it again. Staff scroll to the end of the notes before they can go on (REQ-122): until then the button is off and Esc and the backdrop do nothing. Notes that fit the screen need no scroll.
+A "What's new" pop-up after a release, once per person, and a link that opens it again. Staff scroll to the end of the notes before they can go on (REQ-127): until then the button is off and Esc and the backdrop do nothing. Notes that fit the screen need no scroll.
 
 1. Keep the notes in the brand (`src/features/whats-new/notes.ts`): `{ release, date, summary, items[] }`, one list per audience (staff, client). Run `checkNotes(notes)` in a unit test.
 2. The brand stores who has seen what (a table keyed by person and release) and exposes two calls: read the seen list, mark one seen.

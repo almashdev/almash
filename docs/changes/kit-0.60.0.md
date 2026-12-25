@@ -1,4 +1,4 @@
-# Kit 0.60.0: What's new is read to the end, and every release brings its guides (REQ-122)
+# Kit 0.60.0: What's new is read to the end, and every release brings its guides (REQ-127)
 
 - What's new: the button works once the notes were scrolled to the end; before that Esc, the back gesture and the backdrop do nothing. Every unseen note is shown, not only the newest. Notes are marked as seen on dismissal, not when the pop-up opens. The focus starts on the title.
 - `almash-learn check` compares the change with its base: new or removed routes and labels need a changed guide, a new What's new release and a release note (the investor deck reads those), and the academy where a section still names a removed label. `Guide: none, <reason>` (also What's new, Deck, Academy) excuses one.

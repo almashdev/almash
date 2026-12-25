@@ -56,7 +56,7 @@ jobs:
       # REQ-030: every email the business sends has its row in docs/notifications/registry.md
       - name: Notification registry
         run: npx almash-check-notification-registry
-      # REQ-122: guides, academy and deck are current, and changed screens came with their guide, What's new and release note
+      # REQ-127: guides, academy and deck are current, and changed screens came with their guide, What's new and release note
       # (needs the full history: fetch-depth 0 above)
       - name: Guides, academy, What's new and investor deck
         run: npm run learn:check

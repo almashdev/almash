@@ -1,4 +1,4 @@
-// The release check of kit learn (REQ-122, Node only): when a change alters what a screen shows, its guide, its What's new
+// The release check of kit learn (REQ-127, Node only): when a change alters what a screen shows, its guide, its What's new
 // note and its release note (the investor deck reads those) change with it. Run by `almash-learn check`; README.md has the rules.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
