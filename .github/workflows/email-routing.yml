@@ -54,6 +54,8 @@ jobs:
             # the destination address (once per account; Cloudflare mails it a verification link)
             addrs=$(api "$CF/accounts/$acct/email/routing/addresses")
             state=$(jq -r --arg e "$DEST" '[.result[]? | select(.email == $e)][0] | if . == null then "none" elif .verified then "verified" else "pending" end' <<<"$addrs")
+            # a token that cannot list addresses: a desk that already forwards there proves the address is verified
+            if [ "$state" = none ] && api "$CF/zones/$zone/email/routing/rules" | jq -e --arg e "$DEST" '[.result[]? | select(.enabled and any(.actions[]?.value[]?; . == $e))] | length > 0' >/dev/null; then state=verified; fi
             if [ "$state" = none ]; then
               if api -X POST "$CF/accounts/$acct/email/routing/addresses" --data "$(jq -nc --arg e "$DEST" '{email: $e}')" | jq -e '.success' >/dev/null; then echo "$d: destination added, verification mail sent"; state=pending; else echo "::error::$d: could not add the destination (token needs Email Routing Addresses edit)"; fail=1; continue; fi
             fi
