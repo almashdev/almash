@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { ScrollOff, useBarScroll } from './bar-head';
+import { BarTitle } from './bar-title';
+import { PageScroll } from './system-bar';
 import { usePullHold } from './hold';
 import { HIT, motion, radius, space, type, useTheme } from './theme';
 
@@ -62,9 +65,12 @@ export function Field(p: TextInputProps & { label: string; error?: string }) {
 
 export function Screen({ children, scroll = true, pad = true }: { children: ReactNode; scroll?: boolean; pad?: boolean }) {
   const { c } = useTheme();
+  const { head, under, onY } = useBarScroll(scroll);
   const inner = { padding: pad ? space.l : 0, gap: space.m };
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: c.bg }, inner]}>{children}</View>;
   // iOS adds only the part the home bar covers, so the page runs under it and its last line still scrolls clear
+  // with the bar on (bar.tsx) the page starts with its large title and the bar follows it
+  if (head) return <PageScroll><ScrollView contentInsetAdjustmentBehavior="automatic" bounces={!under} scrollEventThrottle={16} onScroll={(e) => { onY(e.nativeEvent.contentOffset.y); }} style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled"><ScrollOff.Provider value={true}><BarTitle /><View style={inner}>{children}</View></ScrollOff.Provider></ScrollView></PageScroll>;
   return <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
 }
 export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
@@ -145,7 +151,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flexShrink: 1 }}>
             <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: space.l, gap: space.m }} keyboardShouldPersistTaps="handled">
               <H2>{title}</H2>
-              {children}
+              <ScrollOff.Provider value={true}>{children}</ScrollOff.Provider>
               <Button title="Close" kind="quiet" onPress={onClose} />
             </ScrollView>
           </SafeAreaView>

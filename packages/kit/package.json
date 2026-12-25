@@ -691,6 +691,15 @@
       "types": "./src/native-app/rn/PullActions.tsx",
       "default": "./dist/native-app/rn/PullActions.js"
     },
+    "./native-app/bar": {
+      "types": "./src/native-app/rn/bar.tsx",
+      "default": "./dist/native-app/rn/bar.js"
+    },
+    "./native-app/bar-map": {
+      "types": "./src/native-app/bar-map.ts",
+      "default": "./dist/native-app/bar-map.js"
+    },
+    "./native-app/bar-plugin": "./src/native-app/bar-plugin/index.cjs",
     "./native-app/PortalShell": {
       "types": "./src/native-app/rn/PortalShell.tsx",
       "default": "./dist/native-app/rn/PortalShell.js"

@@ -1,4 +1,4 @@
-// The icons of an app's tab bar, one line style for every brand. Shapes from Lucide (ISC licence, lucide.dev).
+// The icons of an app's tab bar and top bar, one line style for every brand. Shapes from Lucide (ISC licence, lucide.dev).
 // A brand without react-native-svg keeps its words only.
 import type { ComponentType } from 'react';
 
@@ -25,11 +25,32 @@ const SHAPES = {
   page: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM3 9h18M9 21V9',
   team: 'M16 10h2M16 14h2M6.17 15a3 3 0 0 1 5.66 0M7 11a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z',
   health: 'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2',
+  // the bar at the top (bar.tsx)
+  phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
+  chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',
+  search: 'M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M21 21l-4.3-4.3',
+  share: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
+  plus: 'M5 12h14M12 5v14',
+  filter: 'M3 6h18M7 12h10M10 18h4',
+  swap: 'M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4',
+  pencil: 'M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z',
+  calendar: 'M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM3 10h18',
+  settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4',
+  help: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01',
+  back: 'M19 12H5M12 19l-7-7 7-7',
+  next: 'M9 18l6-6-6-6',
+  close: 'M18 6 6 18M6 6l12 12',
+  tick: 'M20 6 9 17l-5-5',
+  dots: 'M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M11 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
 } as const;
 export type TabIconName = keyof typeof SHAPES;
 
 type SvgKit = { Svg: ComponentType<Record<string, unknown>>; Path: ComponentType<Record<string, unknown>> };
 const svg = (() => { try { return require('react-native-svg') as SvgKit; } catch { return null; } })();
+/** False: a button that would be an icon says its words instead. */
+export const hasIcons = !!svg;
+export const isIcon = (n: string | undefined): n is TabIconName => !!n && n in SHAPES;
 /** Decoration: the tab's own label is what a screen reader says. */
 export function TabIcon({ name, color, size = 22 }: { name: TabIconName; color: string; size?: number }) {
   if (!svg) return null;

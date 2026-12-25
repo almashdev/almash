@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, type FlatList } from 'react-native';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Linking, Share, View, type FlatList } from 'react-native';
 import { PullActionsList } from './PullActions';
 import type { Act, ActResult, ViewDoc } from '../view';
 import { Blocks, confirmAct, type AskPath, type CustomBlocks, type Run } from './Blocks';
@@ -11,8 +11,18 @@ import { hasFile } from '../files-logic';
 import { saveAndShare } from './files';
 import { Frame } from './layout';
 import { Part, setHere } from './problem';
+import { tabTitle } from '../bar-map';
+import { BarFrame, useBarActs, useBarSearch, useBarTitle } from './bar';
+import { HeadCtx } from './bar-head';
+import { BarTitle } from './bar-title';
 import { anchorIndex, localAnchor, splitHash } from '../anchors';
 
+/** A bar button's place: a call, the phone's share sheet, or a page as any link. */
+function openFromBar(to: string, go: (to: string) => void): void {
+  if (to.startsWith('tel:')) void Linking.openURL(to).catch(() => undefined);
+  else if (to.startsWith('share:')) { const url = to.slice(6); void Share.share({ message: url, url }).catch(() => undefined); }
+  else go(to);
+}
 type Views = ReturnType<typeof createClient>;
 const split = (to: string) => { const { path: bare } = splitHash(to); const i = bare.indexOf('?'); return i < 0 ? { path: bare, query: '' } : { path: bare.slice(0, i), query: bare.slice(i + 1) }; };
 
@@ -21,14 +31,20 @@ const split = (to: string) => { const { path: bare } = splitHash(to); const i = 
 // longer pull, reloads itself on live lists, and shows loading, empty, error and offline states.
 /** `views` is the brand's api client (createClient), `go` opens an in-app route or an outside link. `upload` (createUpload in
  *  ./files) sends a form with a picked file as multipart; `startHandoff` (createHandoff in ./handoff) opens a hand-off through
- *  the phone's browser. A brand without files or hand-offs leaves them out; a file answer is saved and shared either way. */
-export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff, custom }: {
+ *  the phone's browser. A brand without files or hand-offs leaves them out; a file answer is saved and shared either way.
+ *  With the bar on (bar.tsx) a page opened over the tabs brings its own; in a tab it uses the tab's. */
+export function ViewScreen(props: ViewScreenProps) {
+  return <BarFrame at={{ path: props.path }}><Page {...props} /></BarFrame>;
+}
+type ViewScreenProps = {
   /** Brand parts for `custom` blocks, by key. */
   custom?: CustomBlocks;
   path: string; extra?: Record<string, string>; views: Views; go: (to: string) => void;
   upload?: (pathAndQuery: string, values: Record<string, unknown>) => Promise<Answer<ActResult>>;
   startHandoff?: (h: NonNullable<ActResult['handoff']>) => Promise<{ ok: boolean; message?: string }>;
-}) {
+};
+function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: ViewScreenProps) {
+  const head = useContext(HeadCtx);
   const { c } = useTheme();
   const { path: p, query: q0 } = split(path);
   const [doc, setDoc] = useState<ViewDoc | null>(null);
@@ -39,7 +55,10 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const qs = useRef(new URLSearchParams(q0));
   const list = useRef<FlatList<unknown>>(null);
-  const offset = doc?.title ? 1 : 0;
+  // a tab with the bar on says a short page name once, as its large title; else the page starts with it
+  const name = head?.tab ? tabTitle(head.label, doc?.title) : { title: doc?.title ?? '', said: false };
+  const own = !!doc?.title && !name.said;
+  const offset = own ? 1 : 0;
   const scrollTo = useCallback((id: string) => {
     const i = doc ? anchorIndex(doc.blocks, id, offset) : -1;
     if (i >= 0) list.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
@@ -81,8 +100,15 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
     if (!a) return;
     if (a.act) run(a.act); else if (a.to) go(a.to);
   };
+  const search = (q: string) => { if (q.trim()) qs.current.set('q', q.trim()); else qs.current.delete('q'); load(); };
+  const typed = useRef('');
+  useBarTitle(doc ? name.title : null, own);
+  useBarSearch(doc?.search ? { placeholder: 'Search', value: typed.current, onChange: (v) => { typed.current = v; }, onSubmit: () => search(typed.current) } : null);
+  useBarActs(!doc ? [] : doc.bar ? doc.bar.map((b) => ({ key: b.key, item: { label: b.label, badge: b.badge, danger: b.act?.kind === 'danger', onPress: () => { if (b.act) void run(b.act); else if (b.to) openFromBar(b.to, go); } } }))
+    : (doc.pull ?? []).map((a) => ({ key: 'page', item: { label: a.label, onPress: () => onAction(a.id) } })));
   if (!doc) return (
     <View style={{ flex: 1, backgroundColor: c.bg, padding: space.l, gap: space.m }}>
+      {head ? <View style={{ margin: -space.l, marginBottom: 0 }}><BarTitle /></View> : null}
       {err ? <><Note kind="bad">{err.text}</Note><Button title={err.offline ? 'Try again' : 'Reload'} onPress={load} /></> : <Skeleton lines={6} />}
     </View>
   );
@@ -92,13 +118,13 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
       <PullActionsList
         listRef={list as never}
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
-        data={[...(doc.title ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks]}
+        data={[...(own ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks]}
         keyExtractor={(_, i) => String(i)}
         renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} ask={ask} /></Part></View>}
         actions={(doc.pull ?? []).map((a) => ({ id: a.id, label: a.label }))}
         onAction={onAction}
         onRefresh={load}
-        hasSearch={!!doc.search}
+        hasSearch={!!doc.search && !head}
         onSearch={() => setFind(true)}
         header={err ? <View style={{ padding: space.l }}><Note kind="bad">{err.offline ? 'You are offline. Showing the last answer.' : err.text}</Note></View> : msg ? <View style={{ padding: space.l }}><Note kind={msg.ok ? 'ok' : 'bad'}>{msg.text}</Note></View> : null}
         contentInsetAdjustmentBehavior="automatic"
