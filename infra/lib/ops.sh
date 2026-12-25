@@ -87,7 +87,7 @@ files_keep() {
   dirs=$(files_inside "$c") || return 1
   while IFS= read -r d; do
     [ -n "$d" ] || continue
-    docker cp -q "$c:$d/." "$(files_dir "$s")/" || return 1
+    docker cp "$c:$d/." "$(files_dir "$s")/" > /dev/null || return 1
   done <<<"$dirs"
   chown -R 1000:1000 "$(files_dir "$s")"
 }

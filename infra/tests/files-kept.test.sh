@@ -17,7 +17,7 @@ FAIL_CP=""
     case "$1" in
       inspect) [ "$2" = -f ] || return 0; case "$3" in *Running*) echo true ;; *) echo healthy ;; esac ;;
       exec) echo /tmp/ajar-files ;;
-      cp) [ -z "$FAIL_CP" ] || return 1; echo cp >> "$W/log"; cp -r "$W/c/ajar-files/." "$4" ;;
+      cp) [ -z "$FAIL_CP" ] || return 1; echo cp >> "$W/log"; cp -r "$W/c/ajar-files/." "${*: -1}" ;;
     esac
   }
   say() { echo "say $*" >> "$W/log"; }
