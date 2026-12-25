@@ -11,6 +11,18 @@ import { findPages, type NavGroup, type NavItem } from '@/lib/ui/nav';
 export type Counts = Record<string, number>;
 type BadgeNav = Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 
+// the icons of the phone's bottom bar (Lucide shapes); a desktop shows words only
+const ICONS: Record<string, string> = {
+  '/today': 'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  '/inbox': 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z',
+  '/todos': 'm3 7 2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8',
+  '/leads': 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+  '/money': 'M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6 12h.01M18 12h.01',
+  '/orders': 'M6 2h12l3 4v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zM3 6h18M16 10a4 4 0 0 1-8 0',
+  menu: 'M4 6h16M4 12h16M4 18h16'
+};
+const BarIcon = ({ of }: { of: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[of]} /></svg>;
+
 export function Nav({ groups, main, counts: first = {}, foot }: { groups: NavGroup[]; main: string[]; counts?: Counts; foot?: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
@@ -53,7 +65,7 @@ export function Nav({ groups, main, counts: first = {}, foot }: { groups: NavGro
   const all = groups.flatMap((g) => g.items);
   const mains = main.map((h) => all.find((i) => i.href === h)).filter((x): x is NavItem => !!x);
   const count = (i: NavItem) => { const n = i.count ? counts[i.count] ?? 0 : 0; return n > 0 && <span className="h-count">{n > 99 ? '99+' : n}<span className="vh"> waiting</span></span>; };
-  const link = (i: NavItem) => <Link key={i.href} href={i.href} prefetch={false} aria-current={here(i.href)} onClick={close}>{i.text}{count(i)}</Link>;
+  const link = (i: NavItem, icon = false) => <Link key={i.href} href={i.href} prefetch={false} aria-current={here(i.href)} onClick={close}>{icon && <BarIcon of={i.href} />}{i.text}{count(i)}</Link>;
   const words = q.trim();
   const found = words ? [...findPages(all, words), ...(words.length >= 2 ? [{ href: `/search?q=${encodeURIComponent(words)}`, text: `Search every business for "${words}"` }] : [])] : [];
   const go = (href: string) => { close(); router.push(href); };
@@ -61,8 +73,8 @@ export function Nav({ groups, main, counts: first = {}, foot }: { groups: NavGro
   return (
     <>
       <nav className="h-nav" aria-label="Main pages">
-        {mains.map(link)}
-        <button type="button" onClick={open} aria-haspopup="dialog" data-testid="nav-menu"><span className="h-nav__all">All pages</span><span className="h-nav__menu">Menu</span><kbd aria-hidden="true">Ctrl K</kbd></button>
+        {mains.map((i) => link(i, true))}
+        <button type="button" onClick={open} aria-haspopup="dialog" data-testid="nav-menu"><BarIcon of="menu" /><span className="h-nav__all">All pages</span><span className="h-nav__menu">Menu</span><kbd aria-hidden="true">Ctrl K</kbd></button>
       </nav>
       <dialog ref={dlg} className="h-menu" aria-labelledby="h-menu-t" onClick={(e) => { if (e.target === dlg.current) close(); }}>
         <div className="h-menu__head"><h2 id="h-menu-t">All pages</h2><button type="button" className="btn btn--ghost btn--sm" onClick={close}>Close</button></div>
@@ -75,7 +87,7 @@ export function Nav({ groups, main, counts: first = {}, foot }: { groups: NavGro
           <ul className="h-menu__found">{found.map((x, i) => <li key={x.href}><Link href={x.href} prefetch={false} className={i === at ? 'is-at' : undefined} onClick={close}>{x.text}</Link></li>)}
             {!found.length && <li className="muted small">No page has that name.</li>}</ul>
         ) : (
-          <div className="h-menu__groups">{groups.map((g) => <section key={g.title} aria-label={g.title}><h3>{g.title}</h3>{g.items.map(link)}</section>)}</div>
+          <div className="h-menu__groups">{groups.map((g) => <section key={g.title} aria-label={g.title}><h3>{g.title}</h3>{g.items.map((i) => link(i))}</section>)}</div>
         )}
         <p className="h-menu__keys small muted">Ctrl K or ? opens this from any page. In the Inbox: j and k move, a approves, d declines, x selects, o opens.</p>
         {foot && <div className="h-menu__foot">{foot}</div>}
