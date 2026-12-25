@@ -123,12 +123,16 @@ export function airwallexHttp(c: AirwallexCredentials, f: typeof fetch = fetch, 
   let token: { value: string; until: number } | null = null;
   let signingIn: Promise<string> | null = null;
 
+  // Every call is really sent. While a page is drawn, the framework answers a repeated GET from its memory (React and Next.js
+  // share equal requests), so a payment read again after it was cancelled or paid would still look open. A signal turns that off.
+  const sent = (url: string, init: RequestInit) => f(url, { ...init, signal: new AbortController().signal });
+
   async function read(r: Response): Promise<unknown> {
     const text = await r.text();
     try { return text ? JSON.parse(text) : null; } catch { return { message: text.slice(0, 200) }; }
   }
   async function signIn(): Promise<string> {
-    const r = await f(`${base}/api/v1/authentication/login`, { method: 'POST', headers: { 'x-client-id': c.clientId, 'x-api-key': c.apiKey, 'content-type': 'application/json' }, body: '{}' });
+    const r = await sent(`${base}/api/v1/authentication/login`, { method: 'POST', headers: { 'x-client-id': c.clientId, 'x-api-key': c.apiKey, 'content-type': 'application/json' }, body: '{}' });
     const b = (await read(r)) as { token?: string; expires_at?: string; code?: string; message?: string } | null;
     if (!r.ok || !b?.token) throw new AirwallexError(r.status, b?.code ?? null, b?.message ?? 'Airwallex refused the sign-in');
     const exp = Date.parse(String(b.expires_at ?? ''));
@@ -142,7 +146,7 @@ export function airwallexHttp(c: AirwallexCredentials, f: typeof fetch = fetch, 
   }
   async function call<T>(method: 'GET' | 'POST', path: string, body?: Json, query?: Record<string, unknown>, retried = false): Promise<T> {
     const qs = query ? Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&') : '';
-    const r = await f(`${base}${path}${qs ? `?${qs}` : ''}`, {
+    const r = await sent(`${base}${path}${qs ? `?${qs}` : ''}`, {
       method, headers: { authorization: `Bearer ${await bearer()}`, 'content-type': 'application/json', accept: 'application/json', ...(version ? { 'x-api-version': version } : {}) },
       ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {})
     });
