@@ -1,4 +1,4 @@
-# Kit 0.77.1: an ID photo nobody can read is asked for again at once (REQ-112)
+# Kit 0.79.1: an ID photo nobody can read is asked for again at once (REQ-112)
 
 No database change.
 
