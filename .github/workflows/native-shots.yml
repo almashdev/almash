@@ -57,7 +57,10 @@ jobs:
           rm -rf node_modules/@almash/kit && cp -R "$KIT" node_modules/@almash/kit && rm -rf "$GITHUB_WORKSPACE/.kit"
       - name: The app reads the saved site on this Mac
         if: inputs.site != ''
-        run: node -e 'const f = require("fs"), a = JSON.parse(f.readFileSync("app.json", "utf8")); a.expo.extra.apiBase = "http://localhost:4602/api/m/v1"; f.writeFileSync("app.json", JSON.stringify(a, null, 2))'
+        # its error reports too: a fault in a picture belongs in this log, not in the live site's error list
+        run: |
+          node -e 'const f = require("fs"), a = JSON.parse(f.readFileSync("app.json", "utf8")); a.expo.extra.apiBase = "http://localhost:4602/api/m/v1"; f.writeFileSync("app.json", JSON.stringify(a, null, 2))'
+          sed -i '' -E 's#https://[^/]+/api/client-error#http://localhost:4602/api/client-error#' index.ts && grep -q 'localhost:4602/api/client-error' index.ts
       # Firebase closes the app at start when the key does not look like one: 39 characters, the first an A.
       - name: Placeholder Firebase file (simulator only, never a real key)
         run: |

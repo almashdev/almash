@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A brand's Home and Lock Screen widgets, Lock Screen card and Dynamic Island seen with data on the iPhone Simulator (REQ-120).
-// Called by .github/workflows/native-widgets.yml:
+// Called by .github/workflows/native-shots.yml:
 //   node native-widgets.mjs --app <App.app> --bundle <id> --scheme <scheme> --name <app name> --site <the brand's saved site> --out <folder>
 // The saved site is a node script of the brand (made-up people only) on port 4602, where this build of the app looks. It exports:
 //   serve(port)        starts it, and returns { show(who), close() }: `show` changes whose day it answers
@@ -8,7 +8,7 @@
 //   people             [{ who, home: 'words|that must|show', live: 'words' or null }], the first one signs in; home words stand on the widget
 //   menu               words of the app icon's menu
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { device, say, sh, sim, sleep, start } from './sim.mjs';
@@ -22,14 +22,18 @@ const site = await brand.serve(4602);
 const id = device('iphone');
 await start(id, app, bundle, scheme);
 const check = join(import.meta.dirname, 'widget-check');
+const errors = (r) => [...new Set(`${r.stdout}\n${r.stderr}`.split('\n').filter((l) => /SEEN|error:/.test(l)))].join('\n');
+const xcode = (action, more, env = {}) => spawnSync('xcodebuild', [action, '-project', 'WidgetCheck.xcodeproj', '-scheme', 'WidgetCheck', '-destination', `id=${id}`, '-derivedDataPath', 'build', ...more, 'CODE_SIGN_IDENTITY=-'],
+  { cwd: check, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 900_000, env: { ...process.env, ...env } });
 sh('xcodegen', ['-q'], { cwd: check });
+// Built once, and nothing runs without it: a test run on a check that did not build says only that an app could not be installed.
+const built = xcode('build-for-testing', []);
+say(`the check: ${built.status === 0 ? 'built' : 'DID NOT BUILD'}\n${errors(built)}`);
+if (built.status !== 0) { console.log('::error::the widget check did not build'); await site.close(); process.exit(1); }
 let failed = 0;
 function look(tests, picture = '', want = '') {
-  const built = existsSync(join(check, 'build'));
-  const r = spawnSync('xcodebuild', [built ? 'test-without-building' : 'test', '-project', 'WidgetCheck.xcodeproj', '-scheme', 'WidgetCheck', '-destination', `id=${id}`, '-derivedDataPath', 'build', ...tests.map((t) => `-only-testing:WidgetCheck/WidgetCheck/${t}`), 'CODE_SIGN_IDENTITY=-'],
-    { cwd: check, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 900_000, env: { ...process.env, TEST_RUNNER_OUT: out, TEST_RUNNER_APP: name, TEST_RUNNER_NAME: picture, TEST_RUNNER_WANT: want } });
-  const lines = `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => /SEEN|error:/.test(l));
-  say(`${tests.join(', ')} ${picture}: ${r.status === 0 ? 'ok' : 'FAILED'}\n${[...new Set(lines)].join('\n')}`);
+  const r = xcode('test-without-building', tests.map((t) => `-only-testing:WidgetCheck/WidgetCheck/${t}`), { TEST_RUNNER_OUT: out, TEST_RUNNER_APP: name, TEST_RUNNER_NAME: picture, TEST_RUNNER_WANT: want });
+  say(`${tests.join(', ')} ${picture}: ${r.status === 0 ? 'ok' : 'FAILED'}\n${errors(r)}`);
   if (r.status !== 0) { failed++; console.log(`::error::${tests.join(', ')} ${picture} failed`); }
 }
 /** The app opens, reads this person's day, hands it to the widget and the card, and closes. */

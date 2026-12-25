@@ -7,7 +7,7 @@ import XCTest
   private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   private let env = ProcessInfo.processInfo.environment
   private var app: String { env["APP"] ?? "" }
-  private var name: String { env["NAME"] ?? "" }
+  private var who: String { env["NAME"] ?? "" }  // not "name": XCTestCase has one
 
   private func shot(_ step: String, tree: Bool = false) {
     let file = "\(env["OUT"] ?? "/tmp")/\(step)"
@@ -23,6 +23,8 @@ import XCTest
   private func allow() { for l in ["Allow", "Always Allow"] where home.buttons[l].exists { home.buttons[l].tap(); wait(1) } }
   private func lockButton() { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); wait(2) }
   private func locked() { lockButton(); lockButton(); wait(2); allow(); wait(1) }
+  /// the next app would open behind the Lock Screen
+  private func unlock() { XCUIDevice.shared.press(.home); wait(1); at(0.5, 0.99).press(forDuration: 0.05, thenDragTo: at(0.5, 0.3)); wait(2); XCUIDevice.shared.press(.home); wait(1) }
   private func check(_ step: String) {
     // one reading of the screen: a running clock changes it between two
     let all = home.debugDescription
@@ -56,17 +58,18 @@ import XCTest
   }
   func testHome() {
     XCUIDevice.shared.press(.home); wait(2); XCUIDevice.shared.press(.home); wait(3)
-    shot("home-\(name)", tree: true); check("Home Screen, \(name)")
+    shot("home-\(who)", tree: true); check("Home Screen, \(who)")
   }
   func testIsland() {
     XCUIDevice.shared.press(.home); wait(3)
-    shot("island-\(name)")
+    shot("island-\(who)")
     at(0.5, 0.035).press(forDuration: 1.6); wait(0.8)
-    shot("island-open-\(name)", tree: true); check("Dynamic Island, \(name)")
+    shot("island-open-\(who)", tree: true); check("Dynamic Island, \(who)")
     XCUIDevice.shared.press(.home); wait(1)
   }
   func testLock() {
-    locked(); shot("lock-\(name)", tree: true); check("Lock Screen, \(name)")
+    locked(); shot("lock-\(who)", tree: true); check("Lock Screen, \(who)")
+    unlock()
   }
   func testMenu() {
     XCUIDevice.shared.press(.home); wait(2)
