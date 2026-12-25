@@ -2,7 +2,7 @@
 .akag { display: grid; gap: 16px; min-width: 0; color: var(--akag-ink, #111); }
 .akag p, .akag h2, .akag h3 { margin: 0; overflow-wrap: anywhere; }
 .akag h2 { font-size: 1.1rem; } .akag h3 { font-size: 1rem; }
-.akag-lead, .akag-small, .akag-empty { color: var(--akag-muted, #55555d); } .akag-small { font-size: .875rem; }
+.akag-lead, .akag-small, .akag-empty { color: var(--akag-muted, #55555d); } .akag-lead, .akag-small { font-size: .875rem; }
 .akag-card { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 14px; background: var(--akag-surface, #fff); border: 1px solid var(--akag-line, #d9d9de); border-radius: var(--akag-radius, 10px); }
 .akag-roles, .akag-items { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .akag-roles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
