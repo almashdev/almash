@@ -1,6 +1,6 @@
--- 0038: the customer login, made ready to be switched on (REQ-114). Codes have 8 digits, many wrong codes in an hour tell the
+-- 0037: the customer login, made ready to be switched on (REQ-114). Codes have 8 digits, many wrong codes in an hour tell the
 -- owner, and a code is removed from the outbox once it was sent or can no longer be.
--- docs/changes/hub-0038.md. Test: hub/db/tests/33_customer_login.sql.
+-- docs/changes/hub-0037.md. Test: hub/db/tests/33_customer_login.sql.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare d text := pg_get_functiondef(p_sig);
 begin
