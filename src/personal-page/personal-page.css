@@ -1,0 +1,46 @@
+/* REQ-115: a person's own page and its editor. Its own variables (--pp-*), which fall back to the kit tokens; a brand sets --pp-*. The
+   "Powered by" line needs @almash/kit/plans/plans.css. */
+.akpp { display: grid; gap: 2.5rem; width: 100%; max-width: 64rem; margin: 0 auto; padding: 2rem 1rem 3rem; box-sizing: border-box; color: var(--pp-text, var(--text, #111)); line-height: 1.55; overflow-wrap: anywhere; }
+.akpp h1, .akpp h2, .akpp p, .akpp ul, .akpp dl, .akpp dd { margin: 0; }
+.akpp h1 { font-size: clamp(2rem, 1.5rem + 2.4vw, 3.25rem); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+.akpp h2 { margin-bottom: 1rem; font-size: 1.375rem; line-height: 1.25; }
+.akpp a { color: var(--pp-accent, var(--accent, #1f2937)); }
+.akpp-head { display: grid; gap: 1.25rem; justify-items: start; }
+.akpp-head > div { display: grid; gap: 0.75rem; justify-items: start; }
+.akpp-photo { width: 8rem; height: 8rem; border-radius: 50%; object-fit: cover; background: var(--pp-chip, #ececec); }
+.akpp-photo--none { display: grid; place-items: center; font-size: 3rem; font-weight: 600; color: var(--pp-muted, #525252); }
+.akpp-headline { font-size: 1.125rem; color: var(--pp-muted, #525252); }
+.akpp-bio p { max-width: 42rem; white-space: pre-line; }
+.akpp-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1rem; padding: 0; list-style: none; }
+.akpp-items a { display: grid; gap: 0.35rem; align-content: start; height: 100%; box-sizing: border-box; padding: 1rem; border: 1px solid var(--pp-line, #d4d4d4); border-radius: 0.875rem; background: var(--pp-surface, #fff); color: inherit; text-decoration: none; }
+.akpp-items a:hover strong { text-decoration: underline; }
+.akpp-items img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 0.5rem; }
+.akpp-items span, .akpp-hint { color: var(--pp-muted, #525252); font-size: 0.9375rem; }
+.akpp-form { max-width: 34rem; scroll-margin-top: 1rem; }
+.akpp-form form, form.akpp-form { display: grid; gap: 1rem; }
+.akpp-form label { display: grid; gap: 0.35rem; font-weight: 600; }
+.akpp-form input, .akpp-form textarea { width: 100%; min-height: 48px; box-sizing: border-box; padding: 0.6rem 0.75rem; border: 1px solid var(--pp-line-strong, #737373); border-radius: 0.5rem; background: var(--pp-surface, #fff); color: inherit; font: inherit; font-weight: 400; }
+.akpp-form input[readonly] { background: var(--pp-chip, #ececec); }
+.akpp-addr { display: flex; align-items: center; gap: 0.35rem; font-weight: 400; }
+.akpp-addr > span { flex: 0 1 auto; color: var(--pp-muted, #525252); }
+.akpp-addr > input { flex: 1 1 8rem; min-width: 0; }
+.akpp-form fieldset { display: grid; gap: 0.25rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.akpp-form legend { padding: 0; font-weight: 600; }
+.akpp-form .akpp-check { grid-template-columns: 1.5rem 1fr; align-items: center; min-height: 44px; font-weight: 400; }
+.akpp-check input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; padding: 0; }
+.akpp-btn { display: inline-flex; align-items: center; justify-content: center; justify-self: start; min-height: 48px; box-sizing: border-box; padding: 0.6rem 1.5rem; border: 1px solid transparent; border-radius: 0.625rem; background: var(--pp-accent, var(--accent, #1f2937)); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.akpp .akpp-btn { color: var(--pp-on-accent, #fff); }
+.akpp .akpp-btn--quiet { background: transparent; border-color: var(--pp-line-strong, #737373); color: inherit; }
+.akpp a:focus-visible, .akpp button:focus-visible, .akpp input:focus-visible, .akpp textarea:focus-visible { outline: 3px solid var(--pp-focus, var(--focus, #2563eb)); outline-offset: 2px; }
+.akpp-error { color: var(--pp-bad, #991b1b); font-weight: 600; }
+.akpp-sent, .akpp-note { padding: 0.75rem 1rem; border-radius: 0.625rem; background: var(--pp-info-bg, #eef2f7); }
+.akpp-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
+.akpp-dns { display: grid; gap: 0.75rem; margin-top: 1rem; }
+.akpp-dns dl { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1rem; }
+.akpp-dns dd { grid-column: 2; font-family: ui-monospace, monospace; font-size: 0.875rem; }
+.akpp-dns dt { grid-column: 1; font-weight: 600; }
+@media (min-width: 640px) {
+  .akpp { padding: 3.5rem 2rem 4rem; }
+  .akpp-head { grid-template-columns: auto 1fr; align-items: center; gap: 2rem; }
+  .akpp-photo { width: 10rem; height: 10rem; }
+}
