@@ -14,6 +14,8 @@ name: native-shots
 #
 # `path` is opened as <scheme>://<path>, so each screen needs a deep link the app already handles. What each device goes
 # through is in scripts/native-shots.mjs: folded, opened with a screen up, open wide and tall, half open, dark, large text.
+# A brand without a live site gives `saved_site`, its own script in the app folder: `prepare` points the app at a saved copy of the
+# public pages before the build, `serve` answers on this Mac while the pictures are taken (adrunners scripts/saved-site.mjs).
 # No secrets: the build is for the Simulator (signed for this Mac only, so the keychain works) and the Firebase file is a placeholder written on the runner only.
 # Pictures: the `shots-<device>` artifacts, and <brand repo>/app-shots/<run id>/<device>/. Never point it at private data.
 # Macs with the label `xcode-27` are short and a job that waits about 15 minutes is dropped: run it again. `macos-26` starts
@@ -27,6 +29,7 @@ on:
       devices: { description: 'JSON list of duo, iphone, ipad', type: string, default: '["duo","iphone","ipad"]' }
       runner: { description: Runner label, type: string, default: xcode-27 }
       settle: { description: Seconds to wait after opening a screen, type: number, default: 5 }
+      saved_site: { description: 'A script in the app folder with the commands prepare and serve, for a brand without a live site', type: string, default: '' }
       tools_ref: { description: The almash branch or commit the script comes from, type: string, default: main }
 
 jobs:
@@ -42,6 +45,10 @@ jobs:
       - name: Newest Xcode on the Mac
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
       - run: npm ci --no-audit --no-fund
+      - name: The app reads the brand's saved pages
+        if: inputs.saved_site != ''
+        env: { SAVED: '${{ inputs.saved_site }}' }
+        run: node "$SAVED" prepare
       # Firebase closes the app at start when the key does not look like one: 39 characters, the first an A.
       - name: Placeholder Firebase file (simulator only, never a real key)
         run: |
@@ -95,11 +102,15 @@ jobs:
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
       - uses: actions/download-artifact@v4
         with: { name: 'simulator-app-${{ inputs.runner }}', path: app }
+      - uses: actions/checkout@v4
+        if: inputs.saved_site != ''
+        with: { path: brand, persist-credentials: false }
       - name: Every screen in every shape
-        env: { SCREENS: '${{ inputs.screens }}', SCHEME: '${{ inputs.scheme }}', SETTLE: '${{ inputs.settle }}', DUOCTL: '${{ github.workspace }}/duoctl/bin/duoctl' }
+        env: { SAVED: '${{ inputs.saved_site }}', APP_DIR: '${{ inputs.app_dir }}', SCREENS: '${{ inputs.screens }}', SCHEME: '${{ inputs.scheme }}', SETTLE: '${{ inputs.settle }}', DUOCTL: '${{ github.workspace }}/duoctl/bin/duoctl' }
         run: |
           tar -xzf app/app.tgz -C app
           sudo mdutil -a -i off >/dev/null 2>&1 || true
+          if [ -n "$SAVED" ]; then (cd "brand/$APP_DIR" && exec node "$SAVED" serve) & sleep 2; fi
           node tools/scripts/native-shots.mjs --kind "${{ matrix.device }}" --app "$(ls -d app/*.app | head -1)" --bundle "$(cat app/bundle.txt)" --scheme "$SCHEME" --settle "$SETTLE" --out shots
       - name: Crash reports
         if: failure()
@@ -127,7 +138,7 @@ jobs:
         run: |
           git clone -q --depth 1 --branch app-shots "$REPO" out 2>/dev/null || { git init -q -b app-shots out; git -C out remote add origin "$REPO"; }
           for d in all/shots-*; do t="out/${{ github.run_id }}/${d#all/shots-}"; mkdir -p "$t"; cp "$d"/*.jpg "$d"/result.json "$t"/ 2>/dev/null || true; done
-          cd out; git add -A
+          cd out; git add -A; git diff --cached --quiet && exit 0
           git -c user.name=app-shots -c user.email=app-shots@example.test commit -qm "Simulator pictures, run ${{ github.run_id }} [skip ci]"
           for i in 1 2 3; do git push -q origin app-shots && exit 0; git pull -q --rebase origin app-shots || true; sleep $((i * 5)); done
           echo "::warning::The pictures are only in the artifacts: does the calling workflow give contents: write?"
