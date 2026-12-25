@@ -65,6 +65,20 @@ test('the card draws every part of the Lock Screen and the Dynamic Island, and o
   assert.ok(Card({}, { colorScheme: 'dark' }));
 });
 
+test('nothing on the small and medium widget is said twice or cut: what the Simulator showed on CleanGuys', () => {
+  const Home = load('home-ios.tsx', 'HomeIos');
+  const row = (n: number, time: string) => ({ title: `Job CG-${n}`, note: 'Window Cleaning', time, icon: 'job' as const, tone: 'quiet' as const, path: `/jobs/${n}` });
+  const site: Board = { ...board, lead: { ...board.lead, value: 'On site', label: 'Job CG-1042', until: null }, rows: [row(1042, 'Thu, Dec 24'), row(1043, 'Tomorrow'), { ...row(1, '12'), title: 'New requests', note: '' }] };
+  const at = (widgetFamily: string, b = site) => words(Home(boardProps(b, 'in', look, ''), { widgetFamily, colorScheme: 'light', date: new Date(T) }));
+  assert.deepEqual(at('systemSmall').slice(-2), ['Job CG-1042', 'Tomorrow Job CG-1043'], 'the next job, not the one named above it, in one text that shrinks');
+  assert.ok(at('accessoryRectangular').includes('Tomorrow Job CG-1043'));
+  assert.equal(at('systemSmall', { ...site, rows: site.rows.slice(0, 1) }).at(-1), 'Thu, Dec 24 Job CG-1042', 'the only job still has its time');
+  const medium = at('systemMedium');
+  assert.ok(medium.includes('Thu, Dec 24 · Window Cleaning') && !medium.includes('Thu, Dec 24'), 'a day stands under the title');
+  assert.ok(medium.includes('12'), 'a count stays at the right');
+  assert.ok(at('systemLarge').includes('Thu, Dec 24'), 'the large size has the room');
+});
+
 test('the Android widget draws with a board, with none and signed out', () => {
   const Home = load('home-android.tsx', 'HomeAndroid');
   const full = Home(boardProps(board, 'in', look, ''), { colorScheme: 'light' });

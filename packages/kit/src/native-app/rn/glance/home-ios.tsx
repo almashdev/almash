@@ -27,7 +27,8 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
   const now = (env.date ?? new Date()).getTime();
   const until = b && b.lead.until && Date.parse(b.lead.until) > now ? new Date(b.lead.until) : null;
   const rows = b ? b.rows : [];
-  const first = rows[0];
+  // the small sizes have room for one row: not the job the words above it already name
+  const first = rows.find((r) => r.title !== b?.lead.label) ?? rows[0];
   const fam = env.widgetFamily ?? 'systemSmall';
 
   if (fam === 'accessoryInline') return <Text modifiers={[widgetURL(url)]}>{b ? `${b.lead.value} ${b.lead.label}` : `${look.name}: ${empty.big}`}</Text>;
@@ -75,7 +76,11 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
         {until ? <Text date={until} dateStyle="relative" modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.7), monospacedDigit()]} /> : null}
       </VStack>);
   };
-  const Row = ({ r, note }: { r: BoardRow; note: boolean }) => (
+  // `narrow` (medium): a day or a clock time goes under the title, beside it the two cut each other; a count stays at the right
+  const Row = ({ r, narrow }: { r: BoardRow; narrow?: boolean }) => {
+    const under = narrow && r.time.length > 5;
+    const note = [under ? r.time : '', r.note].filter(Boolean).join(' · ');
+    return (
     <Link destination={link(r.path)}>
       <HStack spacing={7}>
         <ZStack>
@@ -84,12 +89,13 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
         </ZStack>
         <VStack alignment="leading" spacing={0}>
           <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1)]}>{r.title}</Text>
-          {note && r.note ? <Text modifiers={[font({ size: 11 }), foregroundStyle(c.dim), lineLimit(1)]}>{r.note}</Text> : null}
+          {note ? <Text modifiers={[font({ size: 11 }), foregroundStyle(c.dim), lineLimit(1)]}>{note}</Text> : null}
         </VStack>
         <Spacer minLength={4} />
-        <Text modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(r.tone === 'bad' ? c.bad : c.text), lineLimit(1), multilineTextAlignment('trailing'), monospacedDigit(), layoutPriority(1)]}>{r.time}</Text>
+        {under ? null : <Text modifiers={[font({ size: 12, weight: 'bold' }), foregroundStyle(r.tone === 'bad' ? c.bad : c.text), lineLimit(1), multilineTextAlignment('trailing'), monospacedDigit(), layoutPriority(1)]}>{r.time}</Text>}
       </HStack>
     </Link>);
+  };
   const Nothing = () => (b && b.nothing ? (
     <HStack spacing={6}>
       <Image systemName="checkmark.circle.fill" size={14} color={c.good} />
@@ -107,7 +113,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
         </VStack>
         <VStack alignment="leading" spacing={8}>
           <Spacer minLength={0} />
-          {rows.length ? rows.slice(0, 3).map((r, i) => <Row key={String(i)} r={r} note />) : <Nothing />}
+          {rows.length ? rows.slice(0, 3).map((r, i) => <Row key={String(i)} r={r} narrow />) : <Nothing />}
           <Spacer minLength={0} />
         </VStack>
       </HStack>);
@@ -117,7 +123,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
       <VStack alignment="leading" spacing={14} modifiers={shell}>
         <HStack><Brand /><Spacer /><Asof /></HStack>
         <Lead size={52} />
-        {rows.length ? rows.map((r, i) => <Row key={String(i)} r={r} note />) : <Nothing />}
+        {rows.length ? rows.map((r, i) => <Row key={String(i)} r={r} />) : <Nothing />}
         <Spacer minLength={0} />
       </VStack>);
   }
@@ -130,8 +136,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
       {first ? (
         <HStack spacing={4} modifiers={[padding({ top: 2 })]}>
           <Image systemName={ICON[first.icon]} size={9} color={TONE[first.tone]} />
-          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1), monospacedDigit()]}>{first.time}</Text>
-          <Text modifiers={[font({ size: 11 }), foregroundStyle(c.dim), lineLimit(1)]}>{first.title}</Text>
+          <Text modifiers={[font({ size: 11, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.75), monospacedDigit()]}>{`${first.time} ${first.title}`.trim()}</Text>
         </HStack>) : null}
     </VStack>);
 };

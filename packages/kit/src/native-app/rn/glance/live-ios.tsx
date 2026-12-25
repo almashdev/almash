@@ -44,9 +44,10 @@ export const LiveIos = (p: LiveProps, env: LiveActivityEnvironment) => {
         <Text modifiers={[font({ size: 14, weight: 'bold' }), foregroundStyle(p.text), lineLimit(1), minimumScaleFactor(0.7)]}>{p.title}</Text>
         <Clock size={16} width={76} colour={p.text} />
       </VStack>),
-    compactLeading: <Image systemName={icon} color={tint} modifiers={[open]} />,
-    compactTrailing: <Clock size={14} width={62} colour="#FFFFFF" />,
-    minimal: <Image systemName={icon} color={tint} modifiers={[open]} />,
+    compactLeading: <Image systemName={icon} size={17} color={tint} modifiers={[open]} />,
+    // a countdown under an hour never needs the hour's room, and a narrow island leaves the signal and wifi in sight
+    compactTrailing: <Clock size={14} width={down && due && due.getTime() - now.getTime() < 3600_000 ? 44 : 62} colour="#FFFFFF" />,
+    minimal: <Image systemName={icon} size={17} color={tint} modifiers={[open]} />,
     expandedLeading: <Image systemName={icon} size={24} color={tint} modifiers={[padding({ all: 8 })]} />,
     expandedTrailing: <VStack modifiers={[padding({ all: 8 })]}><Clock size={22} width={110} colour="#FFFFFF" /></VStack>,
     expandedBottom: (
