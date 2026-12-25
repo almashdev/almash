@@ -1,0 +1,31 @@
+{
+  "ajar-native": {
+    "css": "src/app/ajar.css",
+    "light": { "ink": "--ink", "bg": "--paper", "accent": "--amber", "accentInk": "--amber-ink", "card": "--card", "surface": "--surface", "text": "--text" }
+  },
+  "zillions-native": {
+    "css": "src/app/globals.css",
+    "light": { "ink": "--brand-black", "bg": "--brand-grey", "accent": "--brand-red", "card": "--brand-white", "accentInk": "--brand-accent-dark" },
+    "dark": { "accent": "--brand-accent-on-dark" }
+  },
+  "cleanguys-native": {
+    "css": "src/app/globals.css",
+    "light": { "ink": "--primary", "bg": "--background", "accent": "--accent", "text": "--foreground" }
+  },
+  "boook-native": {
+    "css": "src/app/globals.css",
+    "light": { "ink": "--primary", "bg": "--background", "accent": "--accent", "text": "--foreground" }
+  },
+  "adrunners-native": {
+    "css": "src/app/globals.css",
+    "light": { "ink": "--brand-dark", "bg": "--cream", "accent": "--brand", "text": "--black" }
+  },
+  "buyback-native": {
+    "css": "src/app/globals.css",
+    "light": { "ink": "--navy", "bg": "--background", "accent": "--amber", "text": "--foreground" }
+  },
+  "tokenrocket-native": {
+    "css": "src/app/globals.css",
+    "dark": { "ink": "--primary", "bg": "--background", "accent": "--accent", "text": "--foreground" }
+  }
+}
