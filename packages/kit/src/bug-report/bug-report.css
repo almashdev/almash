@@ -18,7 +18,7 @@
 .akbr-btn:active { transform: translateY(1px); }
 .akbr-btn:disabled { opacity: .6; cursor: not-allowed; }
 .akbr-btn--primary { background: var(--akbr-primary, var(--brand, #111)); border-color: var(--akbr-primary, var(--brand, #111)); color: var(--akbr-on-primary, #fff); }
-.akbr-btn svg, .akbr-float svg { width: 18px; height: 18px; flex: none; }
+.akbr-btn svg, .akbr-float svg, button[data-bug-report-ui] svg { width: 18px; height: 18px; flex: none; }
 .akbr-sev { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .75rem; }
 .akbr-sev legend { padding: 0; margin-bottom: .5rem; }
 .akbr-sev__opt { display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; }
