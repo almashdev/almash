@@ -26,7 +26,9 @@ select test.eq('and nobody twice', pg_temp.next('2030-10-14 10:35'), '[]'::jsonb
 select test.eq('a second worker with the same person writes nothing', (select bool_or(app.greeting_queue(run_id, email, 'Hello', 'h', 't', 'https://example.test/u'))::text from app.greeting_send)
   || (select count(*) from app.notification_outbox where template = 'holiday_greeting'), 'false2');
 
+update app.notification_outbox set status = 'sent' where to_address = 'ann@example.test' and template = 'holiday_greeting';
 select app.greeting_open(pg_temp.at('2030-11-11 11:00'));
+select test.eq('an email held in the outbox never leaves after its day', (select string_agg(status, ',' order by to_address) from app.notification_outbox where template = 'holiday_greeting'), 'sent,suppressed');
 select test.eq('a day of remembrance: words only', (select x ->> 'points' || (x ->> 'offer') || (x ->> 'solemn') from jsonb_array_elements(pg_temp.next('2030-11-11 11:01')) x where x ->> 'name' = 'Ann'), '0{}true');
 insert into app.email_suppression (address, reason) values ('bob@example.test', 'unsubscribe');
 select test.eq('unsubscribed while waiting: not sent', (select string_agg(x ->> 'name', ',') from jsonb_array_elements(pg_temp.next('2030-11-11 11:02')) x), 'Ann');
