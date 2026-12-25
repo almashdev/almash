@@ -22,6 +22,8 @@ name: native-shots
 # Pictures: the `shots-<device>` artifacts, and <brand repo>/app-shots/<run id>/<device>/. Never point it at private data.
 # Macs with the label `xcode-27` are short and a job that waits about 15 minutes is dropped: run it again. `macos-26` starts
 # at once but has Xcode 26 and no iPhone Duo, so call this file twice: iphone and ipad there, duo on `xcode-27`.
+# No Apple silicon Mac free: `macos-26-intel` often has one (iphone, ipad and widgets, no Duo). The app is built for the Mac it
+# runs on, and an Intel Mac is slower, so the time limits are long.
 on:
   workflow_call:
     inputs:
@@ -39,7 +41,7 @@ on:
 jobs:
   build:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     permissions: { contents: read }
     defaults: { run: { working-directory: '${{ inputs.app_dir }}' } }
     steps:
@@ -92,7 +94,7 @@ jobs:
           cd ios
           WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES=YES CLANG_ENABLE_EXPLICIT_MODULES=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO > build.log 2>&1 || { grep -E "error:|\*\* BUILD" build.log | sort -u | head -40; exit 1; }
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES=YES CLANG_ENABLE_EXPLICIT_MODULES=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO > build.log 2>&1 || { grep -E "error:|\*\* BUILD" build.log | sort -u | head -40; exit 1; }
           APP=$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -1)
           test -d "$APP" || { echo "no .app built"; exit 1; }
           mkdir -p "$RUNNER_TEMP/sim-app"
@@ -107,7 +109,7 @@ jobs:
     needs: build
     if: inputs.site == ''
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     permissions: { contents: read }
     strategy:
       fail-fast: false
@@ -144,7 +146,7 @@ jobs:
     needs: build
     if: inputs.site != ''
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
