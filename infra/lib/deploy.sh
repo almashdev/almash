@@ -260,6 +260,7 @@ cmd_deploy() {
     ALMASH_ACTOR="deploy:$tag" cmd_migrate "$s" "$bundle/db" > /dev/null || die "migration failed; the old image keeps serving"
   fi
   # 5. the new container beside the old, then the switch
+  db_storage_rights "$s" || say "WARNING: the rights of the site's storage could not be set (almash db storage-rights)"
   if ! web_start "$s" "$tag"; then
     job_run deploy "$s" failed "{\"tag\":\"$tag\",\"stage\":\"health\"}"
     die "the new image did not become healthy; the old one keeps serving"
