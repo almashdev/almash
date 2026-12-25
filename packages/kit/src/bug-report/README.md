@@ -10,8 +10,14 @@ The Report a bug button in every staff portal's frame (`BugReportButton`), the f
 export const POST = createBugReportRoute({ staff, origin, portals: ['staff', 'admin'], schema: SCHEMA_MARKER,   // '@almash/kit/bug-report/route'
   put: (path, bytes, mime) => files().put(path, bytes, mime),
   create: async (who, report) => (await doorAction('staff_do', 'bug_report', report)),   // { ok: true, number } or { ok: false, message }
+  drop: (path) => files().remove(path),                                                                         // optional, see below
   rpc });
 ```
+A report the database refuses (SQLSTATE 54000, more than 20 a day; 22023, a field that is not right) is answered 422 with its words,
+whether `create` throws it with its `code` or returns `{ ok: false, message }`. The queue tells the person and stops. A `create` that
+turns the error into one without a `code` returns `{ ok: false, message }` itself, or a waiting report is sent again and again. `drop`
+takes the pictures of a refused form out of the storage.
+
 A brand that keeps a route of its own (`readBugReport`, `bugShotKey`) and gives the button no `uploads` works as before.
 
 ## Pictures in the background
@@ -21,7 +27,7 @@ picture is there, also after the page was closed. The brand needs the upload que
 `sql/uploads.sql.tmpl` in its database) and the route above with `rpc`. In its queue module:
 
 ```ts
-import { bugShotSender, bugReportFinisher } from '@almash/kit/bug-report/queue';
+import { bugShotSender, bugReportFinisher } from '@almash/kit/bug-report/queue';   // bugGroup too, for an app with a form of its own
 export const uploads = createUploads({ name: 'brand-staff', senders: { 'bug-shot': bugShotSender() }, finishers: { 'bug-report': bugReportFinisher() } });
 ```
 then `<BugReportButton uploads={uploads} ... />` in the same layout as `<UploadTray box={uploads} user={staffId} />`. Without `uploads`, without these two names, or
