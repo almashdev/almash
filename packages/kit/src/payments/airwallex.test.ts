@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { airwallexAdapter, readDropInToken } from './airwallex.ts';
 import { airwallexApi, signAirwallexWebhook, verifyAirwallexWebhook, type AirwallexApi, type AwxIntent } from './airwallex-api.ts';
-import { airwallexConfirm, airwallexWebhook } from './airwallex-routes.ts';
+import { airwallexConfirm, airwallexRecordCalls, airwallexWebhook } from './airwallex-routes.ts';
 import { cardProvider, cardSetupFromEnv, holdWindowDays } from './provider.ts';
 
 function fakeApi() {
@@ -104,6 +104,22 @@ test('webhooks: signature on the raw body, stale and tampered refused; the payme
   assert.ok(r.ok && r.other?.name === 'refund.accepted');
   assert.deepEqual(await airwallexConfirm(a, 'not json').then((x) => x.status), 400);
   assert.equal((await airwallexConfirm(a, JSON.stringify({ intent: i.id }))).body.ok, true);
+});
+
+test('refund and dispute messages: read again from Airwallex, wrapped as the one argument the database takes', async () => {
+  const api = {
+    refunds: async (q: Record<string, unknown>) => ({ items: q.payment_intent_id === 'int_1' || q.from_created_at ? [{ id: 'rf_1', payment_intent_id: 'int_1', amount: 20.35, status: 'FAILED', failure_details: { message: 'closed account' } }, { id: 'rf_2', payment_intent_id: 'int_1', amount: 5, status: 'ACCEPTED', metadata: { ask: 'a1' } }] : [] }),
+    disputes: async () => ({ items: [{ id: 'dp_1', payment_intent_id: 'int_1', amount: 70, status: 'ACCEPTED', reason: { type: 'fraud' }, due_at: '2030-01-02T00:00:00Z' }] })
+  } as unknown as Parameters<typeof airwallexRecordCalls>[0];
+  assert.deepEqual(await airwallexRecordCalls(api, { name: 'refund.failed', object: { id: 'rf_1', payment_intent_id: 'int_1' } }),
+    [{ fn: 'refund_event', args: { p: { refund_id: 'rf_1', status: 'failed', amount: 2035, intent_id: 'int_1', charge_id: null, failure_reason: 'closed account', metadata: {} } } }]);
+  const [made] = await airwallexRecordCalls(api, { name: 'refund.accepted', object: { id: 'rf_2', payment_intent_id: null } });
+  assert.deepEqual([made!.args.p.status, made!.args.p.intent_id, made!.args.p.metadata], ['succeeded', 'int_1', { ask: 'a1' }]);
+  assert.deepEqual(await airwallexRecordCalls(api, { name: 'payment_dispute.accepted', object: { id: 'dp_1', payment_intent_id: 'int_1' } }),
+    [{ fn: 'dispute_event', args: { p: { dispute_id: 'dp_1', status: 'lost', amount: 7000, reason: 'fraud', intent_id: 'int_1', charge_id: null, evidence_due_at: '2030-01-02T00:00:00Z' } } }]);
+  assert.deepEqual(await airwallexRecordCalls(api, { name: 'payment_attempt.failed', object: { id: 'att_1' } }), []);
+  await assert.rejects(airwallexRecordCalls(api, { name: 'refund.settled', object: { id: 'rf_9', payment_intent_id: 'int_1' } }), /not found/);
+  await assert.rejects(airwallexRecordCalls(api, { name: 'refund.settled', object: {} }), /names no object/);
 });
 
 test('provider seam: on only with client id and key; production default is Airwallex; cards off says why', () => {

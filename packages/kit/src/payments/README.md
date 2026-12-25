@@ -14,6 +14,7 @@ Wire up:
 - Copy sql/payments.sql.tmpl as a migration (after platform.sql.tmpl), then sql/payments-webhook-guards.sql.tmpl. The server role reads the tables and writes only through the functions.
 - Env: `PAYMENTS_PROVIDER`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `ALMASH_ENV`.
 - `/api/webhooks/stripe`: `readWebhook` (Airwallex: `airwallexWebhook`), then `applyEventOnce(db, { id, type }, apply)`, where `apply` runs each of `paymentEventCalls(event)` through `repo.rpc(call.fn, call.args)` and then `settlePayLink`, with no `catch`: a failure is answered 500 and tried again. Never `app.payment_event_once` first: it marks the event done before the payment is settled. Subscribe to `STRIPE_EVENTS`.
+- Airwallex refund and dispute messages (`other` of `airwallexWebhook`): the same `applyEventOnce`, running each of `airwallexRecordCalls(adapter.api, other)` through `repo.rpc(call.fn, call.args)`. The functions take one argument, `p`: without that wrapper nothing is recorded.
 - The pay page `/pay/[token]`: `payLinkFacts`, Stripe's Payment Element with the intent's client secret, then `settlePayLink`.
 - Staff record cash and e-transfers with `app.manual_payment_record`; set each role's limit with `app.manual_payment_limit_set` (no limit set: the role cannot record payments).
 - The Admin list of processor payments the site does not know: `app.payment_unlinked_list`, `app.payment_unlinked_resolve`.

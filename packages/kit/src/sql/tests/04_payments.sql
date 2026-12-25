@@ -53,6 +53,9 @@ select test.lives('after a release a new hold may be taken', $$select app.paymen
 select test.lives('a refund is recorded', $$select app.refund_event('{"refund_id": "re_1", "status": "succeeded", "amount": 2000, "intent_id": "pi_1"}')$$);
 select test.lives('the same refund again changes nothing', $$select app.refund_event('{"refund_id": "re_1", "status": "succeeded", "amount": 2000, "intent_id": "pi_1"}')$$);
 select test.eq('the payment shows what was refunded', (select refunded_cents from app.payment where intent_id = 'pi_1'), 2000::bigint);
+select test.lives('the bank refuses the refund later', $$select app.refund_event('{"refund_id": "re_1", "status": "failed", "amount": 2000, "intent_id": "pi_1", "failure_reason": "closed account"}')$$);
+select test.eq('the payment no longer counts it as given back', (select refunded_cents from app.payment where intent_id = 'pi_1'), 0::bigint);
+select app.refund_event('{"refund_id": "re_1", "status": "succeeded", "amount": 2000, "intent_id": "pi_1"}');
 select test.throws('refunds cannot be more than what was taken', $$select app.refund_event('{"refund_id": "re_2", "status": "succeeded", "amount": 3001, "intent_id": "pi_1"}')$$, 'cannot be more');
 select test.eq('the refused refund left nothing', (select count(*) from app.payment where kind = 'refund'), 1::bigint);
 select test.lives('a running total adds only what is missing', $$select app.refund_event('{"refund_id": "ch_1:5000", "status": "succeeded", "amount": 5000, "charge_id": "ch_1", "total": true}')$$);

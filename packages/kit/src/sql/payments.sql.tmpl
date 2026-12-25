@@ -355,7 +355,8 @@ begin
     values (v_parent.reference, v_parent.party_id, 'refund', v_status, v_amount, v_parent.currency, p ->> 'refund_id', v_parent.id, left(p ->> 'failure_reason', 300))
     returning id into v_id;
   else
-    update app.payment set status = v_status, updated_at = now(), error = left(p ->> 'failure_reason', 300) where id = v_id and status <> 'succeeded';
+    -- a bank can still refuse a refund that was reported as made: then the money was not given back
+    update app.payment set status = v_status, updated_at = now(), error = left(p ->> 'failure_reason', 300) where id = v_id and (status <> 'succeeded' or v_status = 'failed');
   end if;
   update app.payment set updated_at = now(),
       refunded_cents = (select coalesce(sum(r.amount_cents), 0) from app.payment r where r.parent_id = v_parent.id and r.kind = 'refund' and r.status = 'succeeded')
