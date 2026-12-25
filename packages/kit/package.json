@@ -407,6 +407,14 @@
       "types": "./src/bug-report/BugReport.tsx",
       "default": "./dist/bug-report/BugReport.js"
     },
+    "./bug-report/queue": {
+      "types": "./src/bug-report/sender.ts",
+      "default": "./dist/bug-report/sender.js"
+    },
+    "./bug-report/route": {
+      "types": "./src/bug-report/route.ts",
+      "default": "./dist/bug-report/route.js"
+    },
     "./bug-report/bug-report.css": "./src/bug-report/bug-report.css",
     "./data-checks": {
       "types": "./src/data-checks/index.ts",
@@ -463,6 +471,10 @@
     "./native-app/uploads": {
       "types": "./src/native-app/rn/uploads.ts",
       "default": "./dist/native-app/rn/uploads.js"
+    },
+    "./native-app/BugReport": {
+      "types": "./src/native-app/rn/BugReport.tsx",
+      "default": "./dist/native-app/rn/BugReport.js"
     },
     "./native-app/upload-parts": {
       "types": "./src/native-app/rn/UploadParts.tsx",
