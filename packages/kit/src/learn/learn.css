@@ -32,8 +32,10 @@ li.lr-row > :is(.lr-btn, form, .lr-badge) { flex: none; }
 .lr-caption { font-weight: 600; margin: 0 0 0.2rem; }
 .lr-img { max-width: 100%; height: auto; border: 1px solid var(--border, #ddd); border-radius: 0.4rem; }
 .lr-q { border: 1px solid var(--border, #ddd); border-radius: 0.5rem; padding: 0.6rem 0.8rem; margin: 0 0 0.8rem; }
-.lr-q legend { padding: 0 0.3rem; }
-.lr-opt { display: block; padding: 0.25rem 0; cursor: pointer; }
+.lr-q legend { float: left; width: 100%; padding: 0 0 0.4rem; }
+.lr-q legend + * { clear: both; }
+.lr-opt { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.25rem 0; cursor: pointer; }
+.lr-opt input { flex: none; margin: 0; }
 .lr-btn { display: inline-block; font: inherit; font-weight: 600; padding: 0.5rem 1rem; border-radius: 0.45rem; border: 1px solid var(--accent, #1d4ed8); background: var(--accent, #1d4ed8); color: var(--accent-fg, #fff); cursor: pointer; }
 .lr-ghost { background: transparent; color: var(--accent, #1d4ed8); }
 .lr-danger { background: transparent; border-color: var(--destructive, #b91c1c); color: var(--destructive, #b91c1c); margin-top: 0.4rem; }
