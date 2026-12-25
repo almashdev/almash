@@ -20,10 +20,18 @@ export function checkNotes(notes: ReleaseNote[]): string[] {
   return out;
 }
 
-/** The newest note (by date, then id) and whether it should open by itself: only when this person has not seen it. */
-export function pickRelease(notes: ReleaseNote[], seen: readonly string[]): { latest: ReleaseNote; autoOpen: boolean } | null {
-  const latest = [...notes].sort((a, b) => (a.date === b.date ? (a.release < b.release ? 1 : -1) : a.date < b.date ? 1 : -1))[0];
-  return latest ? { latest, autoOpen: !seen.includes(latest.release) } : null;
+/** What one person still has to see. `latest` is the newest unseen note, or the newest note when all are seen; `older` holds the
+ *  other unseen notes, newest first. A note that arrives late with an older date is shown too. Spread `latest` into the pop-up. */
+export function pickRelease(notes: ReleaseNote[], seen: readonly string[]): { latest: ReleaseNote & { older?: ReleaseNote[] }; autoOpen: boolean } | null {
+  const sorted = [...notes].sort((a, b) => (a.date === b.date ? (a.release < b.release ? 1 : -1) : a.date < b.date ? 1 : -1));
+  const [first, ...older] = sorted.filter((n) => !seen.includes(n.release));
+  if (first) return { latest: older.length ? { ...first, older } : first, autoOpen: true };
+  return sorted[0] ? { latest: sorted[0], autoOpen: false } : null;
+}
+
+/** Whether a scrolling box shows its end. Content that fits is at its end; a box with no height yet (not drawn) is not. The slack covers zoom rounding. */
+export function atEnd(b: { scrollTop: number; clientHeight: number; scrollHeight: number }): boolean {
+  return b.clientHeight > 0 && b.scrollHeight - b.clientHeight - b.scrollTop <= 4;
 }
 
 export function prettyDate(iso: string): string {

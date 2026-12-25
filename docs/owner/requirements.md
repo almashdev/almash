@@ -1199,3 +1199,13 @@ How to use this file:
 - Proof: Boook reads the public fleet API live (src/server/fleet.ts) and Ajar's feed every 30 minutes (job supply-ajar); Ajar reads Boook's feed every 30 minutes. Boook PR 119, live Dec 25 2026 01:45 UTC: job fleet-watch raises an alert when the car list stops; a change in the feed is on the page within 31 seconds. CarmaCars keeps its feed 5 minutes until its REQ-1366 is live, then 1 minute. Open: the same watch and measured time on Ajar, and cars posted on Boook or Ajar reaching CarmaCars (CarmaCars REQ-1366, waiting for its release)
 - Test: Boook smoke run (car feed: new car, changed price, removed car); Ajar GAP
 - Done when: the refresh time is measured on both sites, a stopped or drifting feed raises an alert on both, and a test proves that a new car, a changed price and a removed car reach the page.
+
+### REQ-122 Staff read What's new to the end, never redo the academy, and every change reaches guides, academy and decks
+- Status: in progress
+- Asked: Dec 24 2026 and Dec 25 2026 (owner)
+- Owner (Dec 24 2026): "make sure that when you're updating the Academy, you're not forcing people to redo it... staff have to scroll through the what's new in order to move forward so they can see the changes that have been made."
+- Owner (Dec 25 2026): "make sure all these changes that you're making are reflecting each business's guide and academy and stuff like that. And investor decks."
+- Rule: in every business, the What's new pop-up cannot be closed before its end was reached and shows every unseen note; an academy section keeps its slug, so a pass is kept; a change to the screens ships with its guide, What's new note, release note (the investor deck reads it) and corrected academy text, or a line that says why not.
+- Proof: kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version
+- Test: packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts
+- Done when: every brand runs kit 0.60.0 or later, its CI runs `learn:check`, and its staff pop-up needs the scroll on the live site.

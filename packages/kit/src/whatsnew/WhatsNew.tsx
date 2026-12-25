@@ -1,34 +1,64 @@
 'use client';
-import { useEffect, useId, useRef } from 'react';
-import { prettyDate } from './notes.ts';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { atEnd, prettyDate, type ReleaseNote } from './notes.ts';
 
 // The menu link and the pop-up (from the reference build's whats-new, brand-neutral). The pop-up is a native modal dialog:
-// the page behind is inert, Tab stays inside, Esc closes it and focus returns. It opens by itself once (autoOpen) and calls
-// `onSeen(release)` the moment it opens so the brand records it; the link opens it again at any time.
-export function WhatsNew({ release, date, summary, items, autoOpen, onSeen, className = 'aknew-link', okClass = 'aknew__ok' }: {
-  release: string; date: string; summary: string; items: string[]; autoOpen: boolean;
+// the page behind is inert, Tab stays inside and focus returns. With autoOpen it opens by itself and stays until the person
+// has scrolled to the end: before that the button is off and Esc, the back gesture and the backdrop do nothing (REQ-122).
+// `onSeen(release)` runs for every note shown when the person dismisses it, so a page left before that shows it again.
+// The link opens it again at any time, with nothing to scroll first.
+export function WhatsNew({ release, date, summary, items, older = [], autoOpen, onSeen, className = 'aknew-link', okClass = 'aknew__ok' }: ReleaseNote & {
+  older?: ReleaseNote[]; autoOpen: boolean;
   onSeen: (release: string) => void | Promise<unknown>; className?: string; okClass?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const title = useId();
-  const open = () => { const d = ref.current; if (d && !d.open) d.showModal(); };
-  const close = () => ref.current?.close();
+  const body = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const title = useId(), hint = useId();
+  const notes: ReleaseNote[] = [{ release, date, summary, items }, ...older];
+  const key = notes.map((n) => n.release).join(' ');
+  // which set of notes was read to the end, and which was dismissed
+  const [read, setRead] = useState('');
+  const [done, setDone] = useState('');
+  const locked = autoOpen && done !== key && read !== key;
+  const measure = () => { if (body.current && atEnd(body.current)) setRead(key); };
+  const open = () => { const d = ref.current; if (d && !d.open) { d.showModal(); heading.current?.focus(); measure(); } };
+  const close = () => { if (!locked) ref.current?.close(); };
+  // a browser may close a dialog without asking (a second Esc, the back gesture): open it again until the end was reached
+  const closed = () => {
+    if (locked) { open(); return; }
+    if (!autoOpen || done === key) return;
+    setDone(key);
+    for (const n of notes) void Promise.resolve(onSeen(n.release)).catch(() => undefined);
+  };
   useEffect(() => {
-    if (!autoOpen) return;
-    open();
-    void Promise.resolve(onSeen(release)).catch(() => undefined);
+    if (autoOpen) open();
+    // the window or the text size may change so that everything fits
+    const ro = new ResizeObserver(measure);
+    if (body.current) ro.observe(body.current);
+    return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoOpen, release]);
+  }, [autoOpen, key]);
   return (
     <>
       <button type="button" className={className} onClick={open} data-testid="whats-new-link">What&apos;s new</button>
-      <dialog ref={ref} className="aknew" aria-labelledby={title} data-testid="whats-new" data-release={release} onClick={(e) => { if (e.target === ref.current) close(); }}>
+      <dialog ref={ref} className="aknew" aria-labelledby={title} data-testid="whats-new" data-release={release}
+        onKeyDown={(e) => { if (e.key === 'Escape' && locked) e.preventDefault(); }} onCancel={(e) => { if (locked) e.preventDefault(); }}
+        onClose={closed} onClick={(e) => { if (e.target === ref.current) close(); }}>
         <div className="aknew__card">
-          <p className="aknew__kicker">{prettyDate(date)}</p>
-          <h2 id={title} className="aknew__title">What&apos;s new</h2>
-          <p className="aknew__summary">{summary}</p>
-          <ul className="aknew__list">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
-          <div className="aknew__actions"><button type="button" className={okClass} onClick={close} data-testid="whats-new-dismiss" autoFocus>Got it</button></div>
+          <div ref={body} className="aknew__body" onScroll={measure} data-testid="whats-new-body">
+            <h2 ref={heading} id={title} className="aknew__title" tabIndex={-1}>What&apos;s new</h2>
+            {notes.map((n) => (
+              <Fragment key={n.release}>
+                <p className="aknew__kicker">{prettyDate(n.date)}</p>
+                <p className="aknew__summary">{n.summary}</p>
+                <ul className="aknew__list">{n.items.map((t, i) => <li key={i}>{t}</li>)}</ul>
+              </Fragment>))}
+          </div>
+          <div className="aknew__actions">
+            {locked && <p id={hint} className="aknew__hint">Scroll to the end to continue.</p>}
+            <button type="button" className={okClass} onClick={close} disabled={locked} aria-describedby={locked ? hint : undefined} data-testid="whats-new-dismiss">Got it</button>
+          </div>
         </div>
       </dialog>
     </>

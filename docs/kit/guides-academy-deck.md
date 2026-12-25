@@ -151,6 +151,7 @@ Every slide may have `note` (speaker notes, shown small). Every figure must name
 - the academy rules above, the deck rules above
 - every bold label in a guide is on a screen
 - no long dash anywhere in guides, academy or deck (write a comma, a colon or two sentences)
+- a change to the screens comes with its guide, a What's new note and a release note, and no academy section disappears (REQ-122; the rules and the opt-out lines are in packages/kit/src/learn/README.md)
 
 The repository's text check and migration guard apply too: content migrations are never edited once committed; a change is always a new migration.
 

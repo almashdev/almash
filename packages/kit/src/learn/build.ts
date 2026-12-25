@@ -26,6 +26,10 @@ export interface LearnConfig {
   ui: string[];
   /** Bold words in guides that are not screen labels (for example a key on the keyboard). */
   ignoreLabels?: string[];
+  /** The release check (release.ts): routes ("/blog") and files or folders ("src/server") whose changes ask for no guide,
+   *  What's new or release note, and the What's new notes file (default src/features/whats-new/notes.ts). */
+  releaseIgnore?: string[];
+  whatsNew?: string;
   /** Each migration of the repository ends by moving app.schema_marker to its number (true by default), and the app's
    *  constant in this file follows it (default src/lib/schema-marker.ts, when it exists). */
   schemaMarker?: boolean;
