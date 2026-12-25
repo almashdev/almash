@@ -1,5 +1,5 @@
--- 0037 (REQ-112, reference platform REQ-1357 and REQ-1358): a missed call or a voicemail on the shared line gets one fitting
--- text, and a caller who needs somebody now reaches a person at once. docs/changes/hub-0037.md. Tests: hub/db/tests/37_missed_calls.sql.
+-- 0039 (REQ-112, reference platform REQ-1357 and REQ-1358): a missed call or a voicemail on the shared line gets one fitting
+-- text, and a caller who needs somebody now reaches a person at once. docs/changes/hub-0039.md. Tests: hub/db/tests/37_missed_calls.sql.
 -- Ported from the reference platform's 7573. What changed for the shared line:
 --   * no booking facts, no assistant and no email instead of the text: the hub holds none of a business's records, and the
 --     words are fixed ones picked by plain code in Node (hub/src/lib/phone/missed-reply.ts);

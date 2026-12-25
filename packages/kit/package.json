@@ -430,6 +430,31 @@
       "default": "./dist/investor/ui.js"
     },
     "./investor/investor.css": "./src/investor/investor.css",
+    "./uploads": {
+      "types": "./src/uploads/index.ts",
+      "default": "./dist/uploads/index.js"
+    },
+    "./uploads/picker": {
+      "types": "./src/uploads/MultiPhoto.tsx",
+      "default": "./dist/uploads/MultiPhoto.js"
+    },
+    "./uploads/tray": {
+      "types": "./src/uploads/UploadTray.tsx",
+      "default": "./dist/uploads/UploadTray.js"
+    },
+    "./uploads/server": {
+      "types": "./src/uploads/server.ts",
+      "default": "./dist/uploads/server.js"
+    },
+    "./uploads/uploads.css": "./src/uploads/uploads.css",
+    "./native-app/uploads": {
+      "types": "./src/native-app/rn/uploads.ts",
+      "default": "./dist/native-app/rn/uploads.js"
+    },
+    "./native-app/upload-parts": {
+      "types": "./src/native-app/rn/UploadParts.tsx",
+      "default": "./dist/native-app/rn/UploadParts.js"
+    },
     "./sql/*": "./src/sql/*",
     "./ci/*": "./src/ci/*",
     "./calendar": {
@@ -885,6 +910,7 @@
     "livekit-client": ">=2.5",
     "expo-document-picker": ">=14",
     "expo-file-system": ">=19",
+    "expo-image-picker": ">=17",
     "expo-sharing": ">=14",
     "expo-secure-store": ">=15",
     "react-native-svg": ">=15",
@@ -909,6 +935,9 @@
       "optional": true
     },
     "expo-file-system": {
+      "optional": true
+    },
+    "expo-image-picker": {
       "optional": true
     },
     "expo-sharing": {
