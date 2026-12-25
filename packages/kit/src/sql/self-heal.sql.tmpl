@@ -345,7 +345,7 @@ begin
     get diagnostics v_n = row_count;
     return jsonb_build_object('emails', v_n);
   when 'purge_expired' then
-    delete from app.rate_limit_hits where at < p_now - interval '1 day';
+    delete from app.rate_limit_hits where window_start + window_length < p_now;
     get diagnostics v_n = row_count;
     delete from app.sso_jti where expires_at < p_now;
     get diagnostics v_m = row_count;

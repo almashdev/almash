@@ -44,6 +44,11 @@ select test.eq('free_disk is queued for the agent', (select count(*)::int from a
 select test.eq('the agent claims it', jsonb_array_length(app.heal_agent_tick('{"web_tag": "abc", "disk_pct": "92", "problems": [{"key": "disk_full"}]}') -> 'actions'), 1);
 select id as req_id from app.heal_request where action = 'free_disk' \gset
 select test.eq('and answers', app.heal_agent_done(jsonb_build_object('id', :'req_id', 'ok', true, 'result', 'freed 4 GB')) ->> 'ok', 'true');
+-- old limits and sign-in tokens are cleared, a limit still counting stays
+insert into app.rate_limit_hits (key, window_start, window_length) values ('heal-old', now() - interval '2 hours', '1 hour'), ('heal-now', now(), '1 hour');
+insert into app.sso_jti (jti, expires_at) values ('heal-old-token', now() - interval '1 hour');
+select test.eq('purge_expired clears what is past its time', app.heal_run_action('purge_expired', '{}', null) ->> 'sso_jti', '1');
+select test.eq('and keeps a limit that still counts', (select string_agg(key, ',') from app.rate_limit_hits where key like 'heal-%'), 'heal-now');
 -- Admin side
 select id as pb_disk from app.heal_playbook where key = 'server.disk' \gset
 select id as pb_rerun from app.heal_playbook where key = 'tick.rerun' \gset
