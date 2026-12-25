@@ -104,6 +104,8 @@ services:
       GOTRUE_RATE_LIMIT_HEADER: CF-Connecting-IP
       GOTRUE_RATE_LIMIT_TOKEN_REFRESH: "30"
       GOTRUE_RATE_LIMIT_SIGN_IN_SIGN_UPS: "30"
+      # a browser on the site asks first if it may send the public key header; without this the request is never sent
+      GOTRUE_CORS_ALLOWED_HEADERS: apikey
       GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
       GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
