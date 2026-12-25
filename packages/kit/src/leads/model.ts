@@ -65,7 +65,7 @@ export function sourceWords(l: { source: string; form: string }, forms: Record<s
   if (l.source === 'unfinished_form') return `${form}, not sent`;
   if (l.source === 'phone_box') return l.form === 'dates_box' ? 'Phone box on the calendar' : 'Phone box on the photos';
   if (l.source === 'missed_call') return 'Missed call';
-  return ['website', 'site', 'game'].includes(l.source) ? form : `${form}, ${plain(l.source)}`;
+  return l.source === l.form || ['website', 'site', 'game'].includes(l.source) ? form : `${form}, ${plain(l.source)}`;
 }
 export interface Held { owner?: string | null; claim_until?: string | null; follow_up_at?: string | null; status?: string }
 const left = (iso: string, now: number) => { const m = Math.max(1, Math.round((Date.parse(iso) - now) / 60_000)); return m < 90 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`; };
