@@ -1,0 +1,15 @@
+/* REQ-108: Reply channels table. Uses the kit tokens; a brand needs no extra styles. */
+.rw { overflow-x: auto; }
+.rw__table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.rw__table th, .rw__table td { padding: 0.6rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line, #e5e7eb); vertical-align: top; overflow-wrap: break-word; }
+.rw__row--late th, .rw__row--late td { background: color-mix(in srgb, var(--warn, #f59e0b) 14%, transparent); }
+.rw__row--not_connected { opacity: 0.75; }
+.rw__missing { font-size: 0.85em; }
+/* a phone: each channel is a card, its facts under each other */
+@media (max-width: 640px) {
+  .rw__table thead { display: none; }
+  .rw__table tr, .rw__table th, .rw__table td { display: block; }
+  .rw__table tr { border: 1px solid var(--line, #e5e7eb); border-radius: 0.75rem; margin-bottom: 0.75rem; overflow: hidden; }
+  .rw__table th, .rw__table td { padding: 0.5rem 0.75rem; border-bottom: 0; }
+  .rw__table td::before { content: attr(data-label); display: block; font-size: 0.8em; opacity: 0.75; }
+}
