@@ -21,7 +21,13 @@ create table hub.staff_details (
   check ((pay_method is null) = (pay_email is null))
 );
 -- the audit log says that these changed, never what they are
-select pg_temp.patch_fn('app._audit_row()'::regprocedure, $o$'code_hash', 'totp_last_step']$o$, $n$'code_hash', 'totp_last_step', 'home_address', 'pay_email']$n$);
+select pg_temp.patch_fn('app._audit_row()'::regprocedure, $o$  v_id := coalesce($o$, $n$  if tg_table_name = 'staff_details' then
+    select v_old || coalesce(jsonb_object_agg(k, 'hidden') filter (where v_old ->> k is not null), '{}'),
+           v_new || coalesce(jsonb_object_agg(k, case when v_new ->> k is distinct from v_old ->> k then 'changed' else 'hidden' end) filter (where v_new ->> k is not null), '{}')
+      into v_old, v_new from unnest(array['home_address', 'pay_email']) k;
+    v_row := coalesce(v_new, v_old);
+  end if;
+  v_id := coalesce($n$);
 
 -- What only this person can give and has not, in the order it matters. Names of items, never a value.
 create function app._staff_missing(p_staff uuid) returns text[] language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -30,7 +36,7 @@ create function app._staff_missing(p_staff uuid) returns text[] language sql sta
       case when d.home_address is null then 'your home address' end, case when s.birthday_month is null then 'your birthday (month and day only)' end], null)
     from hub.staff s left join hub.staff_details d on d.staff_id = s.id
    where s.id = p_staff and not s.is_owner and not s.is_demo and s.status = 'active' and s.email not like '%.invalid'
-     and exists (select 1 from hub.membership m join hub.role_catalog r on r.business = m.business and r.role = m.role where m.staff_id = s.id and m.status = 'active' and not r.is_admin) $$;
+     and exists (select 1 from hub.membership m join hub.role_catalog r on r.business = m.business and r.role = m.role where m.staff_id = s.id and m.status = 'active' having not bool_or(r.is_admin)) $$;
 
 create function app.staff_details_get(p_staff uuid) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select jsonb_build_object('phone', s.phone_e164, 'birthday_month', s.birthday_month, 'birthday_day', s.birthday_day, 'home_address', d.home_address, 'pay_method', d.pay_method, 'pay_email', d.pay_email,

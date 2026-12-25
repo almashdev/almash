@@ -1,15 +1,15 @@
 -- 38: staff are asked for what is missing on their own record (0040).
 select test.suite('38 staff details');
-select test.mk_business('detb'), test.mk_staff('det_owner', true), test.mk_staff('det_sam'), test.mk_staff('det_admin'), test.mk_staff('det_new'), test.mk_staff('det_free');
-select test.grant(test.id('staff:det_sam'), 'detb', 'support'), test.grant(test.id('staff:det_new'), 'detb', 'support'), test.grant(test.id('staff:det_admin'), 'detb', 'admin');
+select test.mk_business('detb'), test.mk_business('detc'), test.mk_staff('det_both'), test.mk_staff('det_owner', true), test.mk_staff('det_sam'), test.mk_staff('det_admin'), test.mk_staff('det_new'), test.mk_staff('det_free');
+select test.grant(test.id('staff:det_sam'), 'detb', 'support'), test.grant(test.id('staff:det_new'), 'detb', 'support'), test.grant(test.id('staff:det_admin'), 'detb', 'admin'), test.grant(test.id('staff:det_both'), 'detb', 'admin'), test.grant(test.id('staff:det_both'), 'detc', 'support');
 create temp table det_t as select (date_trunc('day', now() at time zone 'America/Toronto') + interval '11 hours') at time zone 'America/Toronto' as at;
 grant select on det_t to public;
-update hub.staff set created_at = now() - interval '9 days' where id in (test.id('staff:det_sam'), test.id('staff:det_admin'), test.id('staff:det_free'), test.id('staff:det_owner'));
+update hub.staff set created_at = now() - interval '9 days' where id in (test.id('staff:det_sam'), test.id('staff:det_admin'), test.id('staff:det_both'), test.id('staff:det_free'), test.id('staff:det_owner'));
 create function pg_temp.mails(p text) returns bigint language sql as $$ select count(*) from hub.email_outbox where template = 'staff_details_needed' and staff_id = test.id('staff:' || p) $$;
 select test.eq('nothing goes out at night', app.staff_details_ask((select at from det_t) - interval '6 hours'), 0);
 select app.staff_details_ask((select at from det_t));
 select test.eq('one email to the person with something missing', pg_temp.mails('det_sam'), 1::bigint);
-select test.eq('none to the owner, an administrator, a new hire or a person with no role', pg_temp.mails('det_owner') + pg_temp.mails('det_admin') + pg_temp.mails('det_new') + pg_temp.mails('det_free'), 0::bigint);
+select test.eq('none to the owner, an administrator (of one business is enough), a new hire or a person with no role', pg_temp.mails('det_owner') + pg_temp.mails('det_admin') + pg_temp.mails('det_both') + pg_temp.mails('det_new') + pg_temp.mails('det_free'), 0::bigint);
 select test.ok('it names every item', (select text from hub.email_outbox where template = 'staff_details_needed' and staff_id = test.id('staff:det_sam')) like '%where your pay goes, your mobile number, your home address and your birthday (month and day only).%');
 select app.staff_details_ask((select at from det_t) + interval '2 days');
 select test.eq('not again within three days', pg_temp.mails('det_sam'), 1::bigint);
@@ -27,4 +27,7 @@ select app.staff_birthday_set(test.id('staff:det_sam'), 5, 4);
 select app.staff_details_ask((select at from det_t) + interval '40 days');
 select test.eq('nothing missing, nothing sent', pg_temp.mails('det_sam'), 5::bigint);
 select test.ok('the audit log holds no address and no pay email', not exists (select 1 from hub.audit_log where detail::text ~ 'Sample Street|sam\.pay'));
-select test.ok('the owner sees it on the Staff page', app.portal_staff(test.id('staff:det_owner'))::text like '%sam.pay@example.test%');
+select app.staff_details_save(test.id('staff:det_sam'), '{"pay_method": "wise", "pay_email": "other.pay@example.test"}');
+select test.eq('it says that the pay email changed and the address did not', (select (detail -> 'after' ->> 'pay_email') || ' ' || (detail -> 'after' ->> 'home_address') from hub.audit_log where detail::text ~ 'pay_method": "wise' order by id desc limit 1), 'changed hidden');
+select test.ok('still without either', not exists (select 1 from hub.audit_log where detail::text ~ 'Sample Street|other\.pay|sam\.pay'));
+select test.ok('the owner sees it on the Staff page', app.portal_staff(test.id('staff:det_owner'))::text like '%other.pay@example.test%');
