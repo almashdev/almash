@@ -1,0 +1,999 @@
+{
+  "name": "@almash/kit",
+  "version": "0.73.2",
+  "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "files": [
+    "src",
+    "dist",
+    "data",
+    "assets",
+    "bin",
+    "scripts",
+    "tsconfig.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./sso": {
+      "types": "./src/sso/index.ts",
+      "default": "./dist/sso/index.js"
+    },
+    "./customer-login": {
+      "types": "./src/customer-login/index.ts",
+      "default": "./dist/customer-login/index.js"
+    },
+    "./customer-login/button": {
+      "types": "./src/customer-login/AlmashSignInButton.tsx",
+      "default": "./dist/customer-login/AlmashSignInButton.js"
+    },
+    "./customer-login/button.css": "./src/customer-login/button.css",
+    "./internal": {
+      "types": "./src/internal/index.ts",
+      "default": "./dist/internal/index.js"
+    },
+    "./security": {
+      "types": "./src/security/index.ts",
+      "default": "./dist/security/index.js"
+    },
+    "./auth": {
+      "types": "./src/auth/index.ts",
+      "default": "./dist/auth/index.js"
+    },
+    "./db": {
+      "types": "./src/db/index.ts",
+      "default": "./dist/db/index.js"
+    },
+    "./email": {
+      "types": "./src/email/index.ts",
+      "default": "./dist/email/index.js"
+    },
+    "./comms": {
+      "types": "./src/comms/index.ts",
+      "default": "./dist/comms/index.js"
+    },
+    "./payments": {
+      "types": "./src/payments/index.ts",
+      "default": "./dist/payments/index.js"
+    },
+    "./payments/airwallex-browser": {
+      "types": "./src/payments/airwallex-browser.ts",
+      "default": "./dist/payments/airwallex-browser.js"
+    },
+    "./payments/airwallex-card": {
+      "types": "./src/payments/airwallex-card.tsx",
+      "default": "./dist/payments/airwallex-card.js"
+    },
+    "./voice": {
+      "types": "./src/voice/index.ts",
+      "default": "./dist/voice/index.js"
+    },
+    "./voice/client": {
+      "types": "./src/voice/client.ts",
+      "default": "./dist/voice/client.js"
+    },
+    "./voice/voice.css": "./src/voice/voice.css",
+    "./esign": {
+      "types": "./src/esign/index.ts",
+      "default": "./dist/esign/index.js"
+    },
+    "./storage": {
+      "types": "./src/storage/index.ts",
+      "default": "./dist/storage/index.js"
+    },
+    "./track": {
+      "types": "./src/track/index.ts",
+      "default": "./dist/track/index.js"
+    },
+    "./track/emit": {
+      "types": "./src/track/emit.ts",
+      "default": "./dist/track/emit.js"
+    },
+    "./live-map": {
+      "types": "./src/live-map/index.ts",
+      "default": "./dist/live-map/index.js"
+    },
+    "./live-map/LiveMap": {
+      "types": "./src/live-map/LiveMap.tsx",
+      "default": "./dist/live-map/LiveMap.js"
+    },
+    "./live-map/VisitorPulse": {
+      "types": "./src/live-map/VisitorPulse.tsx",
+      "default": "./dist/live-map/VisitorPulse.js"
+    },
+    "./live-map/server": {
+      "types": "./src/live-map/server.ts",
+      "default": "./dist/live-map/server.js"
+    },
+    "./live-map/beacon": {
+      "types": "./src/live-map/beacon.ts",
+      "default": "./dist/live-map/beacon.js"
+    },
+    "./live-map/visits": {
+      "types": "./src/live-map/visits.ts",
+      "default": "./dist/live-map/visits.js"
+    },
+    "./live-map/live-map.css": "./src/live-map/live-map.css",
+    "./places": {
+      "types": "./src/places/index.ts",
+      "default": "./dist/places/index.js"
+    },
+    "./world-places": {
+      "types": "./src/world-places/index.ts",
+      "default": "./dist/world-places/index.js"
+    },
+    "./crypto-coins": {
+      "types": "./src/crypto-coins/index.ts",
+      "default": "./dist/crypto-coins/index.js"
+    },
+    "./live": {
+      "types": "./src/live/index.ts",
+      "default": "./dist/live/index.js"
+    },
+    "./ai": {
+      "types": "./src/ai/index.ts",
+      "default": "./dist/ai/index.js"
+    },
+    "./chat": {
+      "types": "./src/chat/index.ts",
+      "default": "./dist/chat/index.js"
+    },
+    "./chat/widget": {
+      "types": "./src/chat/Widget.tsx",
+      "default": "./dist/chat/Widget.js"
+    },
+    "./chat/inbox": {
+      "types": "./src/chat/Inbox.tsx",
+      "default": "./dist/chat/Inbox.js"
+    },
+    "./chat/chat.css": "./src/chat/chat.css",
+    "./search": {
+      "types": "./src/search/index.ts",
+      "default": "./dist/search/index.js"
+    },
+    "./search/widget": {
+      "types": "./src/search/SiteSearch.tsx",
+      "default": "./dist/search/SiteSearch.js"
+    },
+    "./search/search.css": "./src/search/search.css",
+    "./browse": {
+      "types": "./src/browse/index.ts",
+      "default": "./dist/browse/index.js"
+    },
+    "./browse/Browse": {
+      "types": "./src/browse/Browse.tsx",
+      "default": "./dist/browse/Browse.js"
+    },
+    "./browse/browse.css": "./src/browse/browse.css",
+    "./native-app/Browse": {
+      "types": "./src/native-app/rn/Browse.tsx",
+      "default": "./dist/native-app/rn/Browse.js"
+    },
+    "./wallet": {
+      "types": "./src/wallet/index.ts",
+      "default": "./dist/wallet/index.js"
+    },
+    "./whatsnew": {
+      "types": "./src/whatsnew/index.ts",
+      "default": "./dist/whatsnew/index.js"
+    },
+    "./whatsnew/widget": {
+      "types": "./src/whatsnew/WhatsNew.tsx",
+      "default": "./dist/whatsnew/WhatsNew.js"
+    },
+    "./whatsnew/whatsnew.css": "./src/whatsnew/whatsnew.css",
+    "./alerts": {
+      "types": "./src/alerts/index.ts",
+      "default": "./dist/alerts/index.js"
+    },
+    "./agents": {
+      "types": "./src/agents/index.ts",
+      "default": "./dist/agents/index.js"
+    },
+    "./agents/model": {
+      "types": "./src/agents/model.ts",
+      "default": "./dist/agents/model.js"
+    },
+    "./agents/view": {
+      "types": "./src/agents/AgentsPanel.tsx",
+      "default": "./dist/agents/AgentsPanel.js"
+    },
+    "./agents/agents.css": "./src/agents/agents.css",
+    "./claim": {
+      "types": "./src/claim/index.ts",
+      "default": "./dist/claim/index.js"
+    },
+    "./claim/parts": {
+      "types": "./src/claim/ClaimParts.tsx",
+      "default": "./dist/claim/ClaimParts.js"
+    },
+    "./claim/claim.css": "./src/claim/claim.css",
+    "./leads": {
+      "types": "./src/leads/index.ts",
+      "default": "./dist/leads/index.js"
+    },
+    "./leads/capture": {
+      "types": "./src/leads/capture.tsx",
+      "default": "./dist/leads/capture.js"
+    },
+    "./leads/gate": {
+      "types": "./src/leads/gate.tsx",
+      "default": "./dist/leads/gate.js"
+    },
+    "./leads/server": {
+      "types": "./src/leads/server.ts",
+      "default": "./dist/leads/server.js"
+    },
+    "./leads/leads.css": "./src/leads/leads.css",
+    "./native-app/PhoneBox": {
+      "types": "./src/native-app/rn/PhoneBox.tsx",
+      "default": "./dist/native-app/rn/PhoneBox.js"
+    },
+    "./lead-dashboard": {
+      "types": "./src/lead-dashboard/index.ts",
+      "default": "./dist/lead-dashboard/index.js"
+    },
+    "./lead-dashboard/view": {
+      "types": "./src/lead-dashboard/LeadDashboard.tsx",
+      "default": "./dist/lead-dashboard/LeadDashboard.js"
+    },
+    "./lead-dashboard/lead-dashboard.css": "./src/lead-dashboard/lead-dashboard.css",
+    "./alerts/seen": {
+      "types": "./src/alerts/Seen.tsx",
+      "default": "./dist/alerts/Seen.js"
+    },
+    "./alerts/list": {
+      "types": "./src/alerts/AlertList.tsx",
+      "default": "./dist/alerts/AlertList.js"
+    },
+    "./alerts/alert-list.css": "./src/alerts/alert-list.css",
+    "./sort": {
+      "types": "./src/sort/index.ts",
+      "default": "./dist/sort/index.js"
+    },
+    "./seo": {
+      "types": "./src/seo/index.ts",
+      "default": "./dist/seo/index.js"
+    },
+    "./site-menu": {
+      "types": "./src/site-menu/index.ts",
+      "default": "./dist/site-menu/index.js"
+    },
+    "./site-menu/rules": {
+      "types": "./src/site-menu/rules.ts",
+      "default": "./dist/site-menu/rules.js"
+    },
+    "./site-menu/site-menu.css": "./src/site-menu/site-menu.css",
+    "./seo-viz": {
+      "types": "./src/seo-viz/index.ts",
+      "default": "./dist/seo-viz/index.js"
+    },
+    "./place-data": {
+      "types": "./src/place-data/index.ts",
+      "default": "./dist/place-data/index.js"
+    },
+    "./seo-viz/viz.css": "./src/seo-viz/viz.css",
+    "./seo-viz/viz-standalone.css": "./src/seo-viz/viz-standalone.css",
+    "./client-error": {
+      "types": "./src/client-error/index.ts",
+      "default": "./dist/client-error/index.js"
+    },
+    "./client-error/old-browsers": {
+      "types": "./src/client-error/old-browsers.ts",
+      "default": "./dist/client-error/old-browsers.js"
+    },
+    "./css/old-browsers": "./src/css/old-browsers.mjs",
+    "./client-error/StaleGuard": {
+      "types": "./src/client-error/StaleGuard.tsx",
+      "default": "./dist/client-error/StaleGuard.js"
+    },
+    "./blog": {
+      "types": "./src/blog/index.ts",
+      "default": "./dist/blog/index.js"
+    },
+    "./blog/pages": {
+      "types": "./src/blog/Pages.tsx",
+      "default": "./dist/blog/Pages.js"
+    },
+    "./blog/ask": {
+      "types": "./src/blog/ask.ts",
+      "default": "./dist/blog/ask.js"
+    },
+    "./blog/seed-fs": {
+      "types": "./src/blog/seed-fs.ts",
+      "default": "./dist/blog/seed-fs.js"
+    },
+    "./blog/blog.css": "./src/blog/blog.css",
+    "./guides": {
+      "types": "./src/guides/index.ts",
+      "default": "./dist/guides/index.js"
+    },
+    "./learn": {
+      "types": "./src/learn/index.ts",
+      "default": "./dist/learn/index.js"
+    },
+    "./learn/build": {
+      "types": "./src/learn/build.ts",
+      "default": "./dist/learn/build.js"
+    },
+    "./learn/ui": {
+      "types": "./src/learn/ui.tsx",
+      "default": "./dist/learn/ui.js"
+    },
+    "./learn/learn.css": "./src/learn/learn.css",
+    "./forms": {
+      "types": "./src/forms/index.ts",
+      "default": "./dist/forms/index.js"
+    },
+    "./upsell": {
+      "types": "./src/upsell/index.ts",
+      "default": "./dist/upsell/index.js"
+    },
+    "./upsell/nudge": {
+      "types": "./src/upsell/Nudge.tsx",
+      "default": "./dist/upsell/Nudge.js"
+    },
+    "./forms/keep": {
+      "types": "./src/forms/keep.tsx",
+      "default": "./dist/forms/keep.js"
+    },
+    "./forms/apple-relay": {
+      "types": "./src/forms/apple-relay.ts",
+      "default": "./dist/forms/apple-relay.js"
+    },
+    "./forms/relay-note": {
+      "types": "./src/forms/AppleRelayNote.tsx",
+      "default": "./dist/forms/AppleRelayNote.js"
+    },
+    "./time": {
+      "types": "./src/time/index.ts",
+      "default": "./dist/time/index.js"
+    },
+    "./platform": {
+      "types": "./src/platform/index.ts",
+      "default": "./dist/platform/index.js"
+    },
+    "./lint": {
+      "types": "./src/lint/index.ts",
+      "default": "./dist/lint/index.js"
+    },
+    "./ui": {
+      "types": "./src/ui/index.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./ui/cookie-bar": {
+      "types": "./src/ui/CookieBar.tsx",
+      "default": "./dist/ui/CookieBar.js"
+    },
+    "./ui/bug-over-popup": {
+      "types": "./src/ui/BugOverPopup.tsx",
+      "default": "./dist/ui/BugOverPopup.js"
+    },
+    "./ui/lead-email-box": {
+      "types": "./src/ui/LeadEmailBox.tsx",
+      "default": "./dist/ui/LeadEmailBox.js"
+    },
+    "./ui/button-motion": {
+      "types": "./src/ui/button-motion.tsx",
+      "default": "./dist/ui/button-motion.js"
+    },
+    "./ui/pill": {
+      "types": "./src/ui/pill.ts",
+      "default": "./dist/ui/pill.js"
+    },
+    "./ui/said": {
+      "types": "./src/ui/said.tsx",
+      "default": "./dist/ui/said.js"
+    },
+    "./ui/*.css": "./src/ui/*.css",
+    "./fx": {
+      "types": "./src/fx/index.ts",
+      "default": "./dist/fx/index.js"
+    },
+    "./fx/*.css": "./src/fx/*.css",
+    "./bug-report": {
+      "types": "./src/bug-report/index.ts",
+      "default": "./dist/bug-report/index.js"
+    },
+    "./bug-report/button": {
+      "types": "./src/bug-report/BugReport.tsx",
+      "default": "./dist/bug-report/BugReport.js"
+    },
+    "./bug-report/bug-report.css": "./src/bug-report/bug-report.css",
+    "./data-checks": {
+      "types": "./src/data-checks/index.ts",
+      "default": "./dist/data-checks/index.js"
+    },
+    "./data-checks/popup": {
+      "types": "./src/data-checks/DataCheckPopup.tsx",
+      "default": "./dist/data-checks/DataCheckPopup.js"
+    },
+    "./data-checks/data-checks.css": "./src/data-checks/data-checks.css",
+    "./guide-me": {
+      "types": "./src/guide-me/index.ts",
+      "default": "./dist/guide-me/index.js"
+    },
+    "./guide-me/coach": {
+      "types": "./src/guide-me/GuideMe.tsx",
+      "default": "./dist/guide-me/GuideMe.js"
+    },
+    "./guide-me/link": {
+      "types": "./src/guide-me/GuideMeLink.tsx",
+      "default": "./dist/guide-me/GuideMeLink.js"
+    },
+    "./guide-me/guide-me.css": "./src/guide-me/guide-me.css",
+    "./photos": {
+      "types": "./src/photos/index.ts",
+      "default": "./dist/photos/index.js"
+    },
+    "./investor": {
+      "types": "./src/investor/index.ts",
+      "default": "./dist/investor/index.js"
+    },
+    "./investor/ui": {
+      "types": "./src/investor/ui.tsx",
+      "default": "./dist/investor/ui.js"
+    },
+    "./investor/investor.css": "./src/investor/investor.css",
+    "./uploads": {
+      "types": "./src/uploads/index.ts",
+      "default": "./dist/uploads/index.js"
+    },
+    "./uploads/picker": {
+      "types": "./src/uploads/MultiPhoto.tsx",
+      "default": "./dist/uploads/MultiPhoto.js"
+    },
+    "./uploads/tray": {
+      "types": "./src/uploads/UploadTray.tsx",
+      "default": "./dist/uploads/UploadTray.js"
+    },
+    "./uploads/server": {
+      "types": "./src/uploads/server.ts",
+      "default": "./dist/uploads/server.js"
+    },
+    "./uploads/uploads.css": "./src/uploads/uploads.css",
+    "./native-app/uploads": {
+      "types": "./src/native-app/rn/uploads.ts",
+      "default": "./dist/native-app/rn/uploads.js"
+    },
+    "./native-app/upload-parts": {
+      "types": "./src/native-app/rn/UploadParts.tsx",
+      "default": "./dist/native-app/rn/UploadParts.js"
+    },
+    "./sql/*": "./src/sql/*",
+    "./ci/*": "./src/ci/*",
+    "./calendar": {
+      "types": "./src/calendar/ics.ts",
+      "default": "./dist/calendar/ics.js"
+    },
+    "./calls": {
+      "types": "./src/calls/index.ts",
+      "default": "./dist/calls/index.js"
+    },
+    "./calls/server": {
+      "types": "./src/calls/token.ts",
+      "default": "./dist/calls/token.js"
+    },
+    "./calls/room": {
+      "types": "./src/calls/CallRoom.tsx",
+      "default": "./dist/calls/CallRoom.js"
+    },
+    "./calls/calls.css": "./src/calls/calls.css",
+    "./learn/visuals": {
+      "types": "./src/learn/visuals.tsx",
+      "default": "./dist/learn/visuals.js"
+    },
+    "./steps": {
+      "types": "./src/steps/index.ts",
+      "default": "./dist/steps/index.js"
+    },
+    "./heal": {
+      "types": "./src/heal/index.ts",
+      "default": "./dist/heal/index.js"
+    },
+    "./heal/ui": {
+      "types": "./src/heal/ui.tsx",
+      "default": "./dist/heal/ui.js"
+    },
+    "./push": {
+      "types": "./src/push/fcm.ts",
+      "default": "./dist/push/fcm.js"
+    },
+    "./ledger": {
+      "types": "./src/ledger/index.ts",
+      "default": "./dist/ledger/index.js"
+    },
+    "./ledger/pdf": {
+      "types": "./src/ledger/pdf.ts",
+      "default": "./dist/ledger/pdf.js"
+    },
+    "./ledger/render": "./bin/ledger-render.mjs",
+    "./native/bridge": {
+      "types": "./src/native/bridge.ts",
+      "default": "./dist/native/bridge.js"
+    },
+    "./native/camera": {
+      "types": "./src/native/camera.ts",
+      "default": "./dist/native/camera.js"
+    },
+    "./native/shell": {
+      "types": "./src/native/shell.ts",
+      "default": "./dist/native/shell.js"
+    },
+    "./native/AppShell": {
+      "types": "./src/native/AppShell.tsx",
+      "default": "./dist/native/AppShell.js"
+    },
+    "./native/AppUnlockCard": {
+      "types": "./src/native/AppUnlockCard.tsx",
+      "default": "./dist/native/AppUnlockCard.js"
+    },
+    "./native/ShareButton": {
+      "types": "./src/native/ShareButton.tsx",
+      "default": "./dist/native/ShareButton.js"
+    },
+    "./motion": {
+      "types": "./src/motion/react.tsx",
+      "default": "./dist/motion/react.js"
+    },
+    "./motion/runtime": {
+      "types": "./src/motion/runtime.ts",
+      "default": "./dist/motion/runtime.js"
+    },
+    "./motion/motion.css": "./src/motion/motion.css",
+    "./loader": {
+      "types": "./src/loader/RouteProgress.tsx",
+      "default": "./dist/loader/RouteProgress.js"
+    },
+    "./loader/skeletons": {
+      "types": "./src/loader/skeletons.tsx",
+      "default": "./dist/loader/skeletons.js"
+    },
+    "./loader/BrandLoader": {
+      "types": "./src/loader/BrandLoader.tsx",
+      "default": "./dist/loader/BrandLoader.js"
+    },
+    "./loader/loader.css": "./src/loader/loader.css",
+    "./push/AppAlertsCard": {
+      "types": "./src/push/AppAlertsCard.tsx",
+      "default": "./dist/push/AppAlertsCard.js"
+    },
+    "./games/play": {
+      "types": "./src/games/play.ts",
+      "default": "./dist/games/play.js"
+    },
+    "./games/theme": {
+      "types": "./src/games/theme.tsx",
+      "default": "./dist/games/theme.js"
+    },
+    "./games/GameStage": {
+      "types": "./src/games/GameStage.tsx",
+      "default": "./dist/games/GameStage.js"
+    },
+    "./games/Blackjack": {
+      "types": "./src/games/Blackjack.tsx",
+      "default": "./dist/games/Blackjack.js"
+    },
+    "./games/Coin": {
+      "types": "./src/games/Coin.tsx",
+      "default": "./dist/games/Coin.js"
+    },
+    "./games/Cups": {
+      "types": "./src/games/Cups.tsx",
+      "default": "./dist/games/Cups.js"
+    },
+    "./games/Dice": {
+      "types": "./src/games/Dice.tsx",
+      "default": "./dist/games/Dice.js"
+    },
+    "./games/Doors": {
+      "types": "./src/games/Doors.tsx",
+      "default": "./dist/games/Doors.js"
+    },
+    "./games/Drop": {
+      "types": "./src/games/Drop.tsx",
+      "default": "./dist/games/Drop.js"
+    },
+    "./games/Jar": {
+      "types": "./src/games/Jar.tsx",
+      "default": "./dist/games/Jar.js"
+    },
+    "./games/Mystery": {
+      "types": "./src/games/Mystery.tsx",
+      "default": "./dist/games/Mystery.js"
+    },
+    "./games/Pack": {
+      "types": "./src/games/Pack.tsx",
+      "default": "./dist/games/Pack.js"
+    },
+    "./games/Plinko": {
+      "types": "./src/games/Plinko.tsx",
+      "default": "./dist/games/Plinko.js"
+    },
+    "./games/Scratch": {
+      "types": "./src/games/Scratch.tsx",
+      "default": "./dist/games/Scratch.js"
+    },
+    "./games/Slots": {
+      "types": "./src/games/Slots.tsx",
+      "default": "./dist/games/Slots.js"
+    },
+    "./games/Wheel": {
+      "types": "./src/games/Wheel.tsx",
+      "default": "./dist/games/Wheel.js"
+    },
+    "./social": {
+      "types": "./src/social/index.ts",
+      "default": "./dist/social/index.js"
+    },
+    "./social/model": {
+      "types": "./src/social/model.ts",
+      "default": "./dist/social/model.js"
+    },
+    "./social/social.css": "./src/social/social.css",
+    "./src/*.ts": {
+      "types": "./src/*.ts",
+      "default": "./dist/*.js"
+    },
+    "./src/*.tsx": {
+      "types": "./src/*.tsx",
+      "default": "./dist/*.js"
+    },
+    "./src/*": "./src/*",
+    "./data/*": "./data/*",
+    "./bin/*": "./bin/*",
+    "./package.json": "./package.json",
+    "./glance": {
+      "types": "./src/glance/index.ts",
+      "default": "./dist/glance/index.js"
+    },
+    "./native-app/pull-actions": {
+      "types": "./src/native-app/pull-actions.ts",
+      "default": "./dist/native-app/pull-actions.js"
+    },
+    "./native-app/api-core": {
+      "types": "./src/native-app/api-core.ts",
+      "default": "./dist/native-app/api-core.js"
+    },
+    "./native-app/parity": {
+      "types": "./src/native-app/parity.ts",
+      "default": "./dist/native-app/parity.js"
+    },
+    "./native-app/theme": {
+      "types": "./src/native-app/rn/theme.tsx",
+      "default": "./dist/native-app/rn/theme.js"
+    },
+    "./native-app/ui": {
+      "types": "./src/native-app/rn/ui.tsx",
+      "default": "./dist/native-app/rn/ui.js"
+    },
+    "./native-app/PullActions": {
+      "types": "./src/native-app/rn/PullActions.tsx",
+      "default": "./dist/native-app/rn/PullActions.js"
+    },
+    "./native-app/PortalShell": {
+      "types": "./src/native-app/rn/PortalShell.tsx",
+      "default": "./dist/native-app/rn/PortalShell.js"
+    },
+    "./native-app/view": {
+      "types": "./src/native-app/view.ts",
+      "default": "./dist/native-app/view.js"
+    },
+    "./native-app/view-registry": {
+      "types": "./src/native-app/view-registry.ts",
+      "default": "./dist/native-app/view-registry.js"
+    },
+    "./native-app/files-logic": {
+      "types": "./src/native-app/files-logic.ts",
+      "default": "./dist/native-app/files-logic.js"
+    },
+    "./native-app/handoff-logic": {
+      "types": "./src/native-app/handoff-logic.ts",
+      "default": "./dist/native-app/handoff-logic.js"
+    },
+    "./native-app/files": {
+      "types": "./src/native-app/rn/files.ts",
+      "default": "./dist/native-app/rn/files.js"
+    },
+    "./native-app/handoff": {
+      "types": "./src/native-app/rn/handoff.ts",
+      "default": "./dist/native-app/rn/handoff.js"
+    },
+    "./native-app/LiveMap": {
+      "types": "./src/native-app/rn/LiveMap.tsx",
+      "default": "./dist/native-app/rn/LiveMap.js"
+    },
+    "./native-app/VisitorMap": {
+      "types": "./src/native-app/rn/VisitorMap.tsx",
+      "default": "./dist/native-app/rn/VisitorMap.js"
+    },
+    "./native-app/Blocks": {
+      "types": "./src/native-app/rn/Blocks.tsx",
+      "default": "./dist/native-app/rn/Blocks.js"
+    },
+    "./native-app/ViewScreen": {
+      "types": "./src/native-app/rn/ViewScreen.tsx",
+      "default": "./dist/native-app/rn/ViewScreen.js"
+    },
+    "./native-app/marketing": {
+      "types": "./src/native-app/marketing.ts",
+      "default": "./dist/native-app/marketing.js"
+    },
+    "./native-app/signin": {
+      "types": "./src/native-app/signin.ts",
+      "default": "./dist/native-app/signin.js"
+    },
+    "./native-app/Marketing": {
+      "types": "./src/native-app/rn/Marketing.tsx",
+      "default": "./dist/native-app/rn/Marketing.js"
+    },
+    "./attest": {
+      "types": "./src/attest/index.ts",
+      "default": "./dist/attest/index.js"
+    },
+    "./attest/rn": {
+      "types": "./src/attest/rn.ts",
+      "default": "./dist/attest/rn.js"
+    },
+    "./attest/pg": {
+      "types": "./src/attest/pg.ts",
+      "default": "./dist/attest/pg.js"
+    },
+    "./demo": {
+      "types": "./src/demo/index.ts",
+      "default": "./dist/demo/index.js"
+    },
+    "./native-app/anchors": {
+      "types": "./src/native-app/anchors.ts",
+      "default": "./dist/native-app/anchors.js"
+    },
+    "./native-app/report-error": {
+      "types": "./src/native-app/report-error.ts",
+      "default": "./dist/native-app/report-error.js"
+    },
+    "./native-app/problem": {
+      "types": "./src/native-app/rn/problem.tsx",
+      "default": "./dist/native-app/rn/problem.js"
+    },
+    "./native-app/glance": {
+      "types": "./src/native-app/glance-sync.ts",
+      "default": "./dist/native-app/glance-sync.js"
+    },
+    "./native-app/useGlance": {
+      "types": "./src/native-app/rn/glance/useGlance.ts",
+      "default": "./dist/native-app/rn/glance/useGlance.js"
+    },
+    "./native-app/glance-pictures": {
+      "types": "./src/native-app/rn/glance/pictures.ts",
+      "default": "./dist/native-app/rn/glance/pictures.js"
+    },
+    "./native-app/glance-plugin": "./src/native-app/glance-plugin/index.cjs",
+    "./native-app/layout": {
+      "types": "./src/native-app/layout.ts",
+      "default": "./dist/native-app/layout.js"
+    },
+    "./native-app/Layout": {
+      "types": "./src/native-app/rn/layout.tsx",
+      "default": "./dist/native-app/rn/layout.js"
+    },
+    "./reply-watch": {
+      "types": "./src/reply-watch/index.ts",
+      "default": "./dist/reply-watch/index.js"
+    },
+    "./reply-watch/model": {
+      "types": "./src/reply-watch/model.ts",
+      "default": "./dist/reply-watch/model.js"
+    },
+    "./reply-watch/reply-watch.css": "./src/reply-watch/reply-watch.css",
+    "./lens": {
+      "types": "./src/lens/index.ts",
+      "default": "./dist/lens/index.js"
+    },
+    "./lens/model": {
+      "types": "./src/lens/model.ts",
+      "default": "./dist/lens/model.js"
+    },
+    "./lens/recorder": {
+      "types": "./src/lens/recorder.ts",
+      "default": "./dist/lens/recorder.js"
+    },
+    "./lens/server": {
+      "types": "./src/lens/server.ts",
+      "default": "./dist/lens/server.js"
+    },
+    "./lens/lens.css": "./src/lens/lens.css",
+    "./fleet-source": {
+      "types": "./src/fleet-source/index.ts",
+      "default": "./dist/fleet-source/index.js"
+    },
+    "./fleet-source/source": {
+      "types": "./src/fleet-source/source.ts",
+      "default": "./dist/fleet-source/source.js"
+    },
+    "./fleet-source/fleet-source.css": "./src/fleet-source/fleet-source.css",
+    "./supply": {
+      "types": "./src/supply/index.ts",
+      "default": "./dist/supply/index.js"
+    },
+    "./supply/kinds": {
+      "types": "./src/supply/kinds.ts",
+      "default": "./dist/supply/kinds.js"
+    },
+    "./supply/overture": {
+      "types": "./src/supply/overture.ts",
+      "default": "./dist/supply/overture.js"
+    },
+    "./supply/site-read": {
+      "types": "./src/supply/site-read.ts",
+      "default": "./dist/supply/site-read.js"
+    },
+    "./supply/site-photo": {
+      "types": "./src/supply/site-photo.ts",
+      "default": "./dist/supply/site-photo.js"
+    },
+    "./ai/spend": {
+      "types": "./src/ai/spend.ts",
+      "default": "./dist/ai/spend.js"
+    },
+    "./dictation": {
+      "types": "./src/dictation/index.ts",
+      "default": "./dist/dictation/index.js"
+    },
+    "./dictation/enhancer": {
+      "types": "./src/dictation/VoiceEnhancer.tsx",
+      "default": "./dist/dictation/VoiceEnhancer.js"
+    },
+    "./dictation/hook": {
+      "types": "./src/dictation/useDictation.ts",
+      "default": "./dist/dictation/useDictation.js"
+    },
+    "./plans": {
+      "types": "./src/plans/index.ts",
+      "default": "./dist/plans/index.js"
+    },
+    "./plans/model": {
+      "types": "./src/plans/model.ts",
+      "default": "./dist/plans/model.js"
+    },
+    "./plans/run": {
+      "types": "./src/plans/run.ts",
+      "default": "./dist/plans/run.js"
+    },
+    "./plans/plans.css": "./src/plans/plans.css",
+    "./personal-page": {
+      "types": "./src/personal-page/index.ts",
+      "default": "./dist/personal-page/index.js"
+    },
+    "./personal-page/model": {
+      "types": "./src/personal-page/model.ts",
+      "default": "./dist/personal-page/model.js"
+    },
+    "./personal-page/domains": {
+      "types": "./src/personal-page/domains.ts",
+      "default": "./dist/personal-page/domains.js"
+    },
+    "./personal-page/personal-page.css": "./src/personal-page/personal-page.css"
+  },
+  "bin": {
+    "almash-agents-sql": "bin/agents-sql.mjs",
+    "almash-contract-test": "./bin/contract-test.mjs",
+    "almash-check-migrations": "./bin/check-migrations.mjs",
+    "almash-check-notification-registry": "./bin/check-notification-registry.mjs",
+    "almash-check-ipa": "./bin/check-ipa.sh",
+    "almash-check-text": "./bin/check-text.sh",
+    "almash-check-checkin-wording": "./bin/check-checkin-wording.mjs",
+    "almash-seo-audit": "./bin/seo-audit.mjs",
+    "almash-seo-overflow": "./bin/seo-overflow.mjs",
+    "almash-float-overlap": "./bin/float-overlap.mjs",
+    "almash-component-rules": "./bin/component-rules.mjs",
+    "almash-image-audit": "./bin/image-audit.mjs",
+    "almash-native-style": "./bin/native-style-check.mjs",
+    "almash-page-width": "./bin/page-width.mjs",
+    "almash-portal-widgets-width": "./bin/portal-widgets-width.mjs",
+    "almash-learn": "./bin/learn.mjs",
+    "almash-check-mail-auth": "./bin/check-mail-auth.mjs",
+    "almash-native-app-check": "./bin/native-app-check.mjs",
+    "almash-native-app-scaffold": "./bin/native-app-scaffold.mjs",
+    "almash-ledger-render": "./bin/ledger-render.mjs",
+    "almash-native-parity": "bin/native-parity-check.mjs",
+    "almash-native-words": "./bin/native-words-check.mjs",
+    "almash-live-map-assets": "./bin/live-map-assets.mjs",
+    "almash-notification-map": "./bin/notification-map.mjs",
+    "almash-sim-look": "./bin/sim-look.mjs"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --no-warnings 'src/**/*.test.ts'",
+    "test:sql": "bin/test-sql.sh"
+  },
+  "peerDependencies": {
+    "next": ">=15",
+    "react": ">=19",
+    "react-dom": ">=19",
+    "postgres": ">=3.4",
+    "pdf-lib": ">=1.17",
+    "livekit-client": ">=2.5",
+    "expo-document-picker": ">=14",
+    "expo-file-system": ">=19",
+    "expo-image-picker": ">=17",
+    "expo-sharing": ">=14",
+    "expo-secure-store": ">=15",
+    "react-native-svg": ">=15",
+    "@expo/app-integrity": ">=0.1.0",
+    "expo-crypto": ">=15",
+    "expo-widgets": ">=58",
+    "@expo/ui": ">=58",
+    "hyparquet": ">=1.35",
+    "@maplibre/maplibre-react-native": ">=11"
+  },
+  "peerDependenciesMeta": {
+    "postgres": {
+      "optional": true
+    },
+    "pdf-lib": {
+      "optional": true
+    },
+    "livekit-client": {
+      "optional": true
+    },
+    "expo-document-picker": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-image-picker": {
+      "optional": true
+    },
+    "expo-sharing": {
+      "optional": true
+    },
+    "expo-secure-store": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    },
+    "next": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "@expo/app-integrity": {
+      "optional": true
+    },
+    "expo-crypto": {
+      "optional": true
+    },
+    "expo-widgets": {
+      "optional": true
+    },
+    "@expo/ui": {
+      "optional": true
+    },
+    "hyparquet": {
+      "optional": true
+    },
+    "@maplibre/maplibre-react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "pdf-lib": "^1.17.1",
+    "postgres": "^3.4.9",
+    "@types/react": "^19",
+    "typescript": "^5",
+    "hyparquet": "^1.35.3"
+  }
+}
