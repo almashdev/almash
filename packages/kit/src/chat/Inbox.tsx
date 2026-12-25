@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { chatInAddress } from './link.ts';
 
 // Live chat, the staff inbox (from CarmaCars features/live/ChatInbox.tsx, brand-neutral). `endpoint` is the business
 // route that calls staffAction in ./server.ts as the signed-in staff member. Lists the open chats (waiting first),
@@ -21,6 +22,8 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
   const [note, setNote] = useState(false);
   const [error, setError] = useState('');
   const log = useRef<HTMLDivElement>(null);
+  // an alert links to one chat: open that chat, not the list
+  useEffect(() => { const c = chatInAddress(window.location.search); if (c) setSel(c); }, []);
   const call = useCallback(async (body: Record<string, unknown>) => {
     const r = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
     return (await r.json()) as Record<string, unknown>;
