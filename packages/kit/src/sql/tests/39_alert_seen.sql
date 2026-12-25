@@ -26,7 +26,7 @@ select test.eq('Ada opened it: no number and no alert for Sam either', concat_ws
   concat_ws(' ', 0, (select n from base39), 0, 0));
 select test.eq('and it still waits for an answer', pg_temp.row39(), '0 true waiting');
 select app.chat_visitor_message(:'tok', 'Hello?');
-select test.eq('the visitor writes again: it counts for both', pg_temp.more() || ' ' || pg_temp.row39(), '1 1 true waiting');
+select test.eq('the visitor writes again: it counts for both', concat_ws(' ', pg_temp.more(), pg_temp.row39(), pg_temp.bell('f1'), pg_temp.bell('f2')), '1 1 true waiting 1 1');
 select app.chat_staff_do('00000000-0000-4000-8000-0000000039f2', 'reply', jsonb_build_object('id', :'cid', 'body', 'Hi, Sam here.'));
 select app.chat_thread('00000000-0000-4000-8000-0000000039f2', jsonb_build_object('id', :'cid'));
 select test.eq('answered: no number', pg_temp.more(), 0);
