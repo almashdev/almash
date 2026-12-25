@@ -19,7 +19,13 @@ export function createLiveMapRead(d: LiveMapReadDeps): (who: Viewer | null, sinc
     const key = who ? `role:${who.role}:${who.aal}` : 'internal', have = fresh.get(key);
     if (have && now() - have.at < CACHE_MS && !old(have.data)) return have.data;
     const going = flying.get(key);
-    if (going) { const data = await going; if (!old(data)) return data; }
+    if (going) {
+      const data = await going;
+      if (!old(data)) return data;
+      // everyone who waited shares the one newer read
+      const newer = flying.get(key);
+      if (newer) return newer;
+    }
     const ask = (async () => {
       try {
         const data = await (who ? d.rpc<LiveData>('live_map', { p: { by: who.id, aal: who.aal } }) : d.rpc<LiveData>('live_map_data', {}));

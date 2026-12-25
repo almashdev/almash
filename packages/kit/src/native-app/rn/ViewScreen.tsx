@@ -79,7 +79,7 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
 
   const ask = useCallback<AskPath>(async (at) => {
     const r = await views.get<unknown>(at);
-    return r.ok ? { status: 200, body: r.data } : { status: r.code === 'auth' ? 401 : 0, body: { error: r.error } };
+    return r.ok ? { status: 200, body: r.data } : { status: r.code === 'auth' ? 401 : r.code === 'not_found' ? 403 : 0, body: { error: r.error } };
   }, [views]);
   const run: Run = async (a: Act, values = {}) => {
     if (!(await confirmAct(a))) return { ok: false };

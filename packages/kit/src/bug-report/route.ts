@@ -16,6 +16,8 @@ export interface BugReportRouteDeps<W extends { id: string }> {
   create: (who: W, report: BugReportInput & { screenshots: StoredShot[] }) => Promise<{ ok: true; number?: string } | { ok: false; message: string }>;
   /** the database call uploads/server.ts uses (sql/uploads.sql.tmpl); without it only the one form is answered */
   rpc?: Rpc;
+  /** false when this person sent too many pictures (the brand's rate check, for example 60 an hour) */
+  room?: (who: W) => Promise<boolean>;
 }
 const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
 /** The same person and key always give the same id, and nobody else's key gives it: a retry lands on its own report, and no one can
@@ -62,6 +64,7 @@ export function createBugReportRoute<W extends { id: string }>(d: BugReportRoute
     const f = form.get('shot'), group = uploadKey(String(form.get('group') ?? '')), key = uploadKey(req.headers);
     if (!d.rpc || !group || !key || !f || typeof f === 'string') return no('The report is missing.', 400);
     if (f.size > MAX_SHOT_BYTES) return no('Each picture must be under 5 MB.', 413);
+    if (d.room && !(await d.room(who))) return no('That is a lot of pictures. Wait an hour, then add the rest.', 429);
     const bytes = new Uint8Array(await f.arrayBuffer()), k = imageKind(bytes);
     if (!k) return no('Pictures must be PNG, JPEG or WebP images.', 400);
     try {

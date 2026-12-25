@@ -11,7 +11,7 @@ For pins a few seconds behind instead of 30:
 1. Copy `src/sql/live-map-now.sql.tmpl` as the next numbered migration, after the brand's live map, with the same placeholders. A brand that changed `app.live_map(jsonb)` keeps its change and adds only the `part` line.
 2. Add `app.live_map_now()` to the pinned list in `db/tests/02_security.sql`, write the change record, move the schema marker, make the types again.
 3. Nothing in the route: `createLiveMapRoute` answers `?now=1` and `?since=` itself. Without the migration it gives the whole map, asked for every 30 seconds as before.
-4. Phone app: the server's `map` block gets `live.ask: '/live-map'`, a route of the app's API that passes `now` and `since` to `map.GET` and answers `{ ok, data }`.
+4. Phone app: the server's `map` block gets `live.ask: '/live-map'`, a route of the app's API that passes `now` and `since` to `map.GET` and answers `{ ok, data }`. When `map.GET` answers 403 the route answers the code `not_found`, so the phone takes the visitors off its screen.
 
 ## 2. Phone app headers (`native-app/bar`, `native-app/bar-map`)
 
@@ -29,14 +29,14 @@ Off until the app turns them on. An iPhone gets the system's own bar, Android on
 
 Pictures (many from one pick) go out in the background and Send is done at once. No database change for the report. The brand needs the upload queue (`src/uploads/README.md`, `sql/uploads.sql.tmpl`).
 
-1. Route: `createBugReportRoute({ ..., rpc })` from `@almash/kit/bug-report/route`.
+1. Route: `createBugReportRoute({ ..., rpc, room })` from `@almash/kit/bug-report/route`; `room` is the brand's rate check for pictures, 60 an hour a person.
 2. Queue module: the sender `bug-shot` and the finisher `bug-report` from `@almash/kit/bug-report/queue`.
 3. `<BugReportButton uploads={uploads} ... />` beside the brand's `<UploadTray>`. Without `uploads` the button works as before.
 4. Phone app: `BugReport` and the same two names in `createAppUploads`. The lines to copy are in `src/bug-report/README.md`.
 
 ## 4. Tables in guides and lessons (`guides/markdown`, `learn/learn.css`)
 
-On a narrow page each row is a block with the heading beside every value, and a wide table scrolls with the keyboard too. Publish the guides again (`almash-learn`) for the headings; a stored page scrolls as before until then. Take the brand's own table rules out of its styles.
+On a narrow page each row is a block with the heading beside every value, and a wide table scrolls with the keyboard too. **Every brand that takes this version and has a table in a guide runs `learn:build` and `learn:migration` in the same change**, or its `learn:check` fails. A stored page scrolls as before until then. Take the brand's own table rules out of its styles.
 
 The Almash site itself reads the kit from this repo, so its stored guides are one step behind after the merge: `npm run learn:build` and `npm run learn:migration` in `site/` with its next release (`learn:check` says so until then).
 

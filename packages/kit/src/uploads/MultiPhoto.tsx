@@ -74,7 +74,7 @@ export function MultiPhoto({ box, group, sender, args, label, hint, max = 40, al
       </div>
       <input ref={roll} type="file" multiple={max > 1} accept={accept} hidden tabIndex={-1} aria-hidden="true" onChange={(e) => add(e.currentTarget)} data-testid={`${testId}-input`} />
       {camera ? <input ref={shot} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(e) => add(e.currentTarget)} /> : null}
-      <p className="akup-note" role="status">{[note, box.line(group)].filter(Boolean).join(' ')}</p>
+      <p className="akup-note" role="status">{[note, drawn ? box.line(group) : ''].filter(Boolean).join(' ')}</p>
       {jobs.length ? (
         <ul className="akup-list" ref={list}>
           {jobs.map((j, i) => {
