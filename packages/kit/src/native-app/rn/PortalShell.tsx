@@ -2,6 +2,7 @@
 // decide which portals appear; a person with more than one switches without signing out. Tabs are per portal.
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { HIT, space, type, useTheme } from './theme';
 import { Pressy } from './ui';
 import { ScreenGuard } from './problem';
@@ -25,8 +26,8 @@ type Edges = { left: number; right: number; bottom: number };
 const NONE: Edges = { left: 0, right: 0, bottom: 0 };
 
 /** `open` switches to a portal and tab from outside (a tapped push alert): set a new `n` each time. `edges` are the phone's safe
- *  area: with it the shell reaches the screen's edges, so the bar's colour does too, and only its buttons and the page stay inside. */
-export function PortalShell({ portals, roles, open, edges = NONE }: { portals: Portal[]; roles: string[]; open?: OpenTarget; edges?: Edges }) {
+ *  area: with it the shell reaches the screen's edges, so the bar's colour does too, and only its buttons and the page stay inside. Without it the whole shell stays inside. */
+export function PortalShell({ portals, roles, open, edges }: { portals: Portal[]; roles: string[]; open?: OpenTarget; edges?: Edges }) {
   const { c } = useTheme();
   const shown = visiblePortals(portals, roles);
   const [pid, setPid] = useState(shown[0]?.id ?? '');
@@ -40,11 +41,13 @@ export function PortalShell({ portals, roles, open, edges = NONE }: { portals: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open?.n]);
   if (!portal) return null;
+  const inset = edges ?? NONE;
   const tab = portal.tabs.find((t) => t.id === tid) ?? portal.tabs[0];
+  // Clear of the clock, the Dynamic Island and the home bar. SafeAreaView pads only what it overlaps, so an app that already keeps clear gets nothing twice.
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView edges={edges ? ['top'] : ['top', 'left', 'right']} style={{ flex: 1, backgroundColor: c.bg }}>
       {shown.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s, padding: space.s, paddingLeft: space.s + edges.left, paddingRight: space.s + edges.right }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s, padding: space.s, paddingLeft: space.s + inset.left, paddingRight: space.s + inset.right }}>
           {shown.map((p) => (
             <Pressy key={p.id} role="tab" label={p.label} selected={p.id === portal.id} onPress={() => { setPid(p.id); setTid(''); }}>
               <Text style={{ color: p.id === portal.id ? c.ink : c.text2, fontSize: type.small, fontWeight: '700', paddingHorizontal: space.m }}>{p.label}</Text>
@@ -53,8 +56,8 @@ export function PortalShell({ portals, roles, open, edges = NONE }: { portals: P
         </ScrollView>
       ) : null}
       <View style={{ flex: 1, flexDirection: side ? 'row-reverse' : 'column' }}>
-      <View style={{ flex: 1, paddingLeft: side ? 0 : edges.left, paddingRight: edges.right, paddingBottom: side ? edges.bottom : 0 }}>{tab ? <ScreenGuard key={`${portal.id}:${tab.id}`}><TabBody render={tab.render} /></ScreenGuard> : null}</View>
-      <View accessibilityRole="tablist" style={{ flexDirection: side ? 'column' : 'row', width: side ? 120 + edges.left : undefined, paddingLeft: edges.left, paddingRight: side ? 0 : edges.right, paddingBottom: edges.bottom, borderTopWidth: side ? 0 : 1, borderRightWidth: side ? 1 : 0, borderColor: c.line, backgroundColor: c.card }}>
+      <View style={{ flex: 1, paddingLeft: side ? 0 : inset.left, paddingRight: inset.right, paddingBottom: side ? inset.bottom : 0 }}>{tab ? <ScreenGuard key={`${portal.id}:${tab.id}`}><TabBody render={tab.render} /></ScreenGuard> : null}</View>
+      <SafeAreaView edges={edges ? [] : ['bottom']} accessibilityRole="tablist" style={{ flexDirection: side ? 'column' : 'row', width: side ? 120 + inset.left : undefined, paddingLeft: inset.left, paddingRight: side ? 0 : inset.right, paddingBottom: inset.bottom, borderTopWidth: side ? 0 : 1, borderRightWidth: side ? 1 : 0, borderColor: c.line, backgroundColor: c.card }}>
         {portal.tabs.map((t) => (
           <Pressy key={t.id} role="tab" label={t.badge ? `${t.label}, ${t.badge}` : t.label} selected={t.id === tab?.id} onPress={() => setTid(t.id)} style={side ? undefined : { flex: 1 }}>
             <View style={{ minHeight: HIT + 8, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: t.icon ? space.xs : 0 }}>
@@ -63,8 +66,8 @@ export function PortalShell({ portals, roles, open, edges = NONE }: { portals: P
             </View>
           </Pressy>
         ))}
+      </SafeAreaView>
       </View>
-      </View>
-    </View>
+    </SafeAreaView>
   );
 }
