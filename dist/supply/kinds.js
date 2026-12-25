@@ -1,0 +1,137 @@
+const STAY_STYLE = { hotel: 'hotel', motel: 'motel', inn: 'inn', bed_and_breakfast: 'bed_and_breakfast', lodge: 'lodge', resort: 'resort', cottage: 'cottage', cabin: 'cabin', holiday_rental_home: 'vacation_rental', hostel: 'hostel', lodging: 'stay' };
+const BOAT_STYLE = { boat_rental_and_training: 'boat_rental', boat_charter: 'boat_charter', boat_tour: 'boat_tour', fishing_charter: 'fishing_charter', jet_skis_rental: 'jet_ski_rental', canoe_and_kayak_hire_service: 'paddle_rental' };
+const CAR_STYLE = { limo_service: 'limousine', town_car_service: 'chauffeur', airport_shuttle: 'airport_transfer' };
+// brands with their own booking systems, and firms that run them by the hundred: not small, not local
+const CHAIN = /\b(marriott|courtyard|fairfield|residence inn|towneplace|springhill|sheraton|westin|delta hotels?|four points|aloft|le germain|ritz|w hotel|moxy|autograph|hilton|hampton (inn|suites?)|double ?tree|homewood|home2|embassy suites|tru by|curio|holiday inn|crowne plaza|staybridge|candlewood|intercontinental|hotel indigo|ihg|voco|best western|surestay|comfort (inn|suites?|hotel)|quality (inn|suites?|hotel)|clarion|sleep inn|econo ?lodge|rodeway|cambria|mainstay|ascend|choice hotels?|wyndham|ramada|day'?s inn|super ?8|travelodge|howard johnson|microtel|la quinta|baymont|hawthorn|knights inn|hyatt|andaz|novotel|ibis|sofitel|fairmont|pullman|accor|mercure|radisson|country inn (&|and) suites|park inn|sandman|signature sandman|coast hotels?|red roof|motel ?6|studio ?6|extended stay|four seasons|shangri|st\.? regis|canad inns|super 8|monte carlo inns?|sonder|vacasa|great wolf|club med|trump|hotel x|chelsea hotel|premiere? executive|oakwood|canalta|pomeroy|best value inn|embarc|premiere suites|executive suites by|civeo|canadas best|sonesta|thriftlodge|parks? inn)\b/i;
+const CHAIN_SITE = /(^|\.)(marriott|hilton|ihg|wyndhamhotels|choicehotels|bestwestern|hyatt|accor|radissonhotels|fairmont|sandmanhotels|coasthotels|canadinns|motel6|redroof|extendedstayamerica|fourseasons|sonder|vacasa|motel-6|super8|daysinn|ramada|travelodge|staybridge|holidayinn|marriotthotels|novotel|ibis)\.[a-z.]+$/i;
+// addresses that are somebody else's page about the business: never its own website
+const NOT_OWN_SITE = /(^|\.)(airbnb|abnb|vrbo|homeaway|booking|expedia|hotels|tripadvisor|kijiji|facebook|instagram|google|goo|yelp|linktr|tiktok|youtube|twitter|x|linkedin|agoda|kayak|trivago|hostelworld|yellowpages|canpages|foursquare|wikipedia|flipkey|houfy|cottagesincanada|cottagerental|ontariocottagerentals|business\.site|glampinghub|hipcamp|gowithguide|getmyboat|boatsetter|fishingbooker|viator|getyourguide|groupon|eventective|weddingwire|theknot|bnbfinder|bbcanada|bedandbreakfast|reservationcounter|hotelplanner|guestreservations|roomkey|priceline|hotelscombined|apartments|rentals|zumper|padmapper|wa|bit|calendly|square|eventbrite)\.(com|ca|gl|ee|me|org|net|co|app|site|ly|fr|be|page)(\.[a-z]+)?$/i;
+const NOT_STAY = /#\d+|\b(apartments?|appartements?|condos?|condominiums?|towers?|co-?op(erative)?s?|residences? (universitaires?|halls?)|student|dorm\w*|university|universit[eé]|college|coll[eè]ge|housing|habitation|retirement|retraite|seniors?|a[iî]n[eé]s|nursing|long[- ]term care|shelter|refuge (pour|des)|rehab|recovery|hospice|homes? for|group home|realt(y|or|ors)|real estate|immobilier|immobili[eè]re|property management|properties|developments?|construction|builders?|homes? (inc|ltd)|contracting|campgrounds?|camping|rv park|trailer park|parc de maisons|provincial park|national park|parks? canada|scouts?|bible camp|summer camp|camp de jour|church|ministr(y|ies)|monast\w+|legion|masonic|freemason|odd ?fellows|elks|moose lodge|lions club|kinsmen|kennels?|pets?|dogs?|cats?|canine|animal|pension canine|salon|catering|agricultur\w*|estates?|communities|sant[eé]|salvation army|hydro|foffano|storage|entreposage|parking|for sale|[aà] vendre|sales|supply|supplies|furniture|cleaning|maintenance|consult\w*|insurance|mortgage|travel agency|voyages|laundry|office|warehouse|tiny homes?|modular|cabinets?|cabinetry|windows|doors|log homes|rent to own|landlord|hospital|clinic|health|medical|dental|school|[eé]cole|academy|museum|mus[eé]e|library|gym|fitness|foundation|fondation|society|association|christian (family|camp|retreat)|intervarsity|day camp|union (local|club)|patients|cancer|lodge no|nunavik|performing arts|city of|village of|(first|cree) nation|entertainment|corp|mfg|equipment|parties|reservations|scrap|y[wm]ca|athletic)\b/i;
+// a pub or a spa with rooms says so in its name; without a stay word it is only a pub or a spa
+const STAY_SAYS = /\b(inns?|motels?|h[oô]tels?|auberges?|g[iî]tes?|lodges?|lodging|resorts?|b ?(&|and|n) ?b|bnb|bed (&|and|n) breakfast|guest ?(house|home|room)s?|cottages?|chalets?|cabins?|cabanes?|cabines?|villas?|retreats?|get ?aways?|escapes?|vacations?|vacances|hostels?|suites?|stays?|houseboats?|glamping|yurts?|yourtes?|d[oô]mes?|domaine|manoir|manor|h[eé]bergements?|pourvoirie|outfitters?|accommodations?|beach house|tree ?house|farm|ranch|rentals?|locations?|maison|camps?|homestay|hideaway|haven|shores?|bunkies?)\b/i;
+const SOFT_NOT_STAY = /\b(spa|restaurant|pub|tavern|bar|grill|pizz\w+|cafe|caf[eé]|banquet|liquor|casino|golf|yoga|bakery|market|grocery|saloon|village|hall|residences?)\b/i;
+const NEEDS_STAY_WORD = new Set(['stay', 'vacation_rental', 'cottage', 'cabin', 'resort']);
+const DOUBT_STAY = /\b((centre de )?ski (hill|et|mont)|centre de ski|holdings|concrete|ballroom|owners group|management inc|nordic cent(re|er)|fishing charters|airport|convention|conference|downtown inn|corporate|furnished|long[- ]term|monthly|weekly|rooms? for rent|private room|basement|studio|unit \d+|suite \d+|\d+ ?bed(room)?s?|sleeps \d+|bdrm|near |steps to|minutes? (to|from))\b|[!|]|https?:|\d{4,}/i;
+// Small stays only (the owner's rule for Boook). The map gives no room count, so these come back with listed false: groups and
+// known big resorts everywhere, and in a city or a big resort town every hotel that does not call itself something small.
+const LARGE = /\b(alt hotel|h[oô]tels? alt|germain h[oô]tels|grand times|sutton place|omni|kimpton|pan pacific|pinnacle hotel|prestige|rodd|stonebridge hotel|nobu|hard rock|bw signature|tribute portfolio|worldhotels|executive (plaza|hotel)|home inn|magnuson|vantage inns?|canvas moncton|clique hotels?|h[oô]tels? universel|imp[eé]ria h[oô]tel|(h[oô]tel|suites) le dauphin|welcominns|capital suites|grand hotel times|legacy (hotel|collection)|sunset resorts|trendwest|casino|deerhurst|blue mountain resort|est[eé]rel resort|harrison hot springs resort|digby pines|hecla|predator ridge|crown isle|big white ski|temple gardens|nottawasaga (inn )?resort|nottawasaga inn|hockley valley|horseshoe (valley )?resort|white oaks|kingbridge|delawana|manoir des sables|cobble beach|naturally pacific|falls avenue)\b/i;
+const BIG_TOWN = new Set(('toronto,north york,scarborough,etobicoke,york,east york,mississauga,brampton,markham,vaughan,richmond hill,oakville,burlington,newmarket,oshawa,ottawa,gatineau,hamilton,london,kitchener,waterloo,cambridge,guelph,windsor,'
+    + 'niagara falls,st catharines,barrie,kingston,sudbury,greater sudbury,thunder bay,montreal,laval,longueuil,brossard,boucherville,terrebonne,quebec,quebec city,lancienne-lorette,levis,saguenay,sherbrooke,trois-rivieres,mont-tremblant,'
+    + 'vancouver,north vancouver,west vancouver,burnaby,richmond,surrey,coquitlam,langley,abbotsford,victoria,nanaimo,kelowna,kamloops,whistler,calgary,edmonton,red deer,lethbridge,banff,canmore,jasper,wood buffalo,winnipeg,regina,saskatoon,halifax,moncton,saint john,fredericton,charlottetown,st johns').split(','));
+const SAYS_SMALL = /\b(inns?|motels?|auberges?|g[iî]tes?|lodges?|b ?(&|and|n) ?b|bnb|bed (&|and|n) breakfast|guest ?(house|home|room)s?|cottages?|chalets?|cabins?|cabanes?|villas?|houses?|maison|hostels?|manor|boutique|petit|camps?|farm|ranch|homestay|retreat|glamping|yurts?|d[oô]mes?|houseboats?)\b/i;
+const flat = (x) => x.toLowerCase().normalize('NFKD').replace(/[^a-z -]/g, '');
+const large = (name, style, town) => LARGE.test(name) || (['hotel', 'resort', 'stay'].includes(style) && BIG_TOWN.has(flat(town ?? '')) && !SAYS_SMALL.test(name));
+// "105 West Lodge Ave" and "48 King West" are where something is, not what it is called
+const STREET = '(street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|crescent|cres)', SIDE = '( (e|w|n|s|east|west|north|south|est|ouest|nord|sud))?';
+const ADDRESS = new RegExp(`^\\d+[a-z]? ([\\w'.-]+ ){1,4}${STREET}\\b|^\\d+ (rue|av\\.?|avenue|boul\\.?|chemin)\\b|^\\d+ [\\w'.-]+ (east|west|north|south|est|ouest|nord|sud)$|^([\\w'.-]+ ){1,3}${STREET}\\.?${SIDE}$`, 'i');
+const NAMED = /\b(inns?|motels?|hotels?|b ?(&|and|n) ?b|bed (&|and|n) breakfast|guest ?house|suites?|cottages?|cabins?)\b| on /i;
+const isAddress = (name) => ADDRESS.test(name) && !NAMED.test(name);
+const NOT_BOAT = /\b(draft\w*|drawing|design\w*|blueprint|architect\w*|engineering|cad|dessin\w*|museum|historic\w*|canals?|sales|dealer\w*|repairs?|mechanic\w*|upholstery|storage|entreposage|transport|haul\w*|detailing|surveyors?|insurance|lifts?|docks?( |$)|trailers?|parts|supply|supplies|yacht club|rowing|dragon ?boat|sailing club|canoe club|paddling club|club nautique|club de cano\w*|coast guard|ferry|ferries|traversier|cruise lines?|school|[eé]cole|restaurant|bar|church|association|society|league|squadron|manufactur\w*|builders?|boat works|boatworks|covers?|tops|shrink ?wrap|licen[cs]\w*|cannabis|dispensary|navy league|sea cadets?|condos?|real estate|brokers?|brokerage|factory|training|kits?|kayak club|centre de p[eê]che|ice (fishing|huts?))\b/i;
+const BOAT_SAYS = /\b(boats?|bateaux?|yachts?|charters?|cruises?|croisi[eè]res?|sail\w*|voile|pontoons?|ponton|houseboats?|jet ?skis?|sea-?doos?|motomarines?|waverunners?|watercraft|watersports?|water ?sports|kayaks?|canoes?|canots?|paddle\w*|sup|rafts?|rafting|fishing|p[eê]che|marine|marina|nautique|whale|baleines?|tubing|wake\w*|surf\w*|adventures?|aventures?|excursions?|tours?|outfitters?|rentals?|location|lake|lac|river|rivi[eè]re|ocean|sea|bay|harbou?r|island)\b/i;
+const JET_SAYS = /\b(jet[- ]?skis?|sea-?doos?|motomarines?|waverunners?|wave runners?|personal watercraft|pwc)\b/i;
+const CAR_SAYS = /\b(limo\w*|limousines?|chauffeur\w*|black car|town ?cars?|executive (car|cars|transportation|sedan|travel)|car service|private (driver|transport\w*|car)|airport (transfers?|limo\w*|taxi|shuttle|car|service|transportation|sedan|flat rate)|livery|coach|navette|party bus|luxury (transport\w*|car service|ride|rides)|suv service|sedan service|transfers?|vip)\b/i;
+const NOT_CHAUFFEUR = /\b(parking|park ?'?n|valet|car rental|rent[- ]a[- ]car|auto rental|school|driving (school|lessons)|repair|sales|dealer\w*|detailing|wash|tow\w*|movers?|moving|truck\w*|freight|cargo|courier|logistics|warehouse|ambulance|medical|funeral|greyhound|via rail|go transit|transit|terminal|airline|airport$|museum|insurance|software|hotel|inn|suites?|tint\w*|limousine manufactur\w*|photo ?booth|dj|flowers?|bakery)\b/i;
+const CARS_ONLY = /\b(car|auto|van|truck|exotic|vehicle|automobile|rv|motorcycle|scooter) (rentals?|hire|leasing|location)\b|\brent[- ]a[- ](car|wreck|van)\b|\blocation d'autos?\b/i;
+const host = (u) => { try {
+    return new URL(/^https?:/i.test(u) ? u : `http://${u}`).hostname.toLowerCase().replace(/^www\./, '');
+}
+catch {
+    return '';
+} };
+/** The business's own website, or null when the address is a booking site, a directory or a social page. */
+export function ownSite(urls) {
+    for (const u of urls ?? []) {
+        const h = host(u);
+        if (!h || !h.includes('.') || /^[\d.]+$/.test(h) || h.length > 100 || NOT_OWN_SITE.test(h) || CHAIN_SITE.test(h))
+            continue;
+        try {
+            const x = new URL(/^https?:/i.test(u) ? u : `http://${u}`);
+            if (x.port || x.username)
+                continue;
+            return `${x.protocol}//${x.hostname}${x.pathname.length <= 80 && !x.search ? x.pathname : '/'}`;
+        }
+        catch {
+            continue;
+        }
+    }
+    return null;
+}
+const REGION = { ontario: 'ON', quebec: 'QC', 'québec': 'QC', 'british columbia': 'BC', alberta: 'AB', manitoba: 'MB', saskatchewan: 'SK', 'nova scotia': 'NS', 'new brunswick': 'NB', 'prince edward island': 'PE', 'newfoundland and labrador': 'NL', newfoundland: 'NL', nf: 'NL', pq: 'QC', yukon: 'YT', 'northwest territories': 'NT', nunavut: 'NU' };
+const CA_REGIONS = new Set(['ON', 'QC', 'BC', 'AB', 'MB', 'SK', 'NS', 'NB', 'PE', 'NL', 'YT', 'NT', 'NU']);
+const POSTAL_REGION = { A: 'NL', B: 'NS', C: 'PE', E: 'NB', G: 'QC', H: 'QC', J: 'QC', K: 'ON', L: 'ON', M: 'ON', N: 'ON', P: 'ON', R: 'MB', S: 'SK', T: 'AB', V: 'BC', Y: 'YT' };
+/** The province code from what the map wrote, else from the postal code's first letter, else null. */
+export function regionOf(region, postcode) {
+    const r = (region ?? '').replace(/^CA-/, '').trim();
+    const code = CA_REGIONS.has(r.toUpperCase()) ? r.toUpperCase() : REGION[r.toLowerCase()];
+    return code ?? POSTAL_REGION[(postcode ?? '').trim().charAt(0).toUpperCase()] ?? null;
+}
+// "Dog Lake Resort" and "Church Street Inn" are named after places
+const PLACE_NAME = /\b[\w'-]+ (lake|river|bay|beach|creek|street|st|avenue|ave|road|rd|island|point|cove|harbou?r|falls|hill|mountain|springs?)\b/gi;
+const clean = (s) => (s ?? '').split(' | ')[0].replace(/[\u0000-\u001f\u007f<>*\u2122\u00ae]/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim();
+/** "toronto" and "TORONTO" are Toronto. */
+const townName = (t) => (t === t.toLowerCase() || (t === t.toUpperCase() && t.length > 3) ? t.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) : t.charAt(0).toUpperCase() + t.slice(1));
+export function pickLocal(p, opts = {}) {
+    const name = clean(p.names?.primary), cat = p.taxonomy?.primary ?? '', a = p.addresses?.[0];
+    if (name.length < 3 || name.length > 90 || (p.operating_status && p.operating_status !== 'open'))
+        return null;
+    const sites = p.websites ?? [];
+    if (CHAIN.test(name.replace(PLACE_NAME, ' ')) || sites.some((u) => CHAIN_SITE.test(host(u))))
+        return null;
+    let kinds, style, sure = true;
+    if (STAY_STYLE[cat]) {
+        if (NOT_STAY.test(name.replace(PLACE_NAME, ' ')))
+            return null;
+        kinds = ['stay'];
+        style = STAY_STYLE[cat];
+        const says = STAY_SAYS.test(name);
+        if (!says && SOFT_NOT_STAY.test(name))
+            return null;
+        sure = !DOUBT_STAY.test(name) && !isAddress(name) && !large(name, style, clean(a?.locality)) && (says || !NEEDS_STAY_WORD.has(style));
+    }
+    else if (BOAT_STYLE[cat] || (cat === 'marina' && /\brentals?|location\b/i.test(name))) {
+        if (NOT_BOAT.test(name))
+            return null;
+        style = BOAT_STYLE[cat] ?? 'boat_rental';
+        const jet = JET_SAYS.test(name) || cat === 'jet_skis_rental';
+        kinds = jet ? (/\bboats?|pontoons?|yachts?\b/i.test(name) ? ['boat', 'jet_ski'] : ['jet_ski']) : ['boat'];
+        // the map files drafting offices under canoe hire: the name must say water
+        if (cat === 'canoe_and_kayak_hire_service' && !BOAT_SAYS.test(name))
+            return null;
+        sure = BOAT_SAYS.test(name);
+    }
+    else if (CAR_STYLE[cat] || (cat === 'taxi_service' && /\blimo|chauffeur|black car/i.test(name))) {
+        if (NOT_CHAUFFEUR.test(name) || CARS_ONLY.test(name))
+            return null;
+        kinds = ['chauffeur'];
+        style = CAR_STYLE[cat] ?? 'limousine';
+        sure = CAR_SAYS.test(name);
+        if (cat === 'town_car_service' && !sure)
+            return null;
+    }
+    else
+        return null;
+    const region = regionOf(a?.region, a?.postcode);
+    if (!region || (a?.country && a.country !== 'CA'))
+        return null;
+    const website = ownSite(sites), phone = p.phones?.[0] ?? null, confidence = p.confidence ?? 0, town = townName(clean(a?.locality)).slice(0, 80) || null;
+    // listed: the map is sure that the place exists, its name fits, and a visitor can check it on its own website
+    // (a stay with no website of its own must at least say in its name that it is one: the map files ski hills and ballrooms as hotels)
+    const listed = sure && confidence >= (opts.minConfidence ?? 0.6) && !!town && (website ? true : !!phone && (kinds[0] !== 'stay' || STAY_SAYS.test(name)));
+    const email = (p.emails ?? []).map((e) => e.trim().toLowerCase()).find((e) => /^[^\s@<>"']+@[^\s@]+\.[a-z]{2,}$/.test(e)) ?? null;
+    return { id: p.id, name, kinds, style, listed, confidence: Math.round(confidence * 100) / 100, street: clean(a?.freeform).slice(0, 160) || null, town, region, country: 'CA', postcode: a?.postcode?.trim() || null, lat: p.lat, lng: p.lng, website, phone, email };
+}
+/** One row a business: the same phone, or the same website in the same town, is the same business. The surer row stays. */
+export function dedupe(rows) {
+    const seen = new Set(), out = [];
+    for (const r of [...rows].sort((a, b) => Number(b.listed) - Number(a.listed) || b.confidence - a.confidence || a.id.localeCompare(b.id))) {
+        const plain = (x) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+        const phone = (r.phone ?? '').replace(/\D/g, '').slice(-10), town = plain(r.town ?? ''), k0 = r.kinds[0];
+        // a phone shared by two kinds (a lodge that also rents boats) stays two businesses
+        const keys = [phone.length === 10 ? `p:${k0}:${phone}` : '', r.website ? `w:${k0}:${host(r.website)}:${town}` : '', `n:${k0}:${plain(r.name)}:${town}`].filter(Boolean);
+        if (keys.some((k) => seen.has(k)))
+            continue;
+        keys.forEach((k) => seen.add(k));
+        out.push(r);
+    }
+    return out;
+}

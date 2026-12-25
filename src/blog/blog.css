@@ -1,0 +1,14 @@
+/* REQ-085: plain reading layout; the brand's own tokens colour it (--bl-ink, --bl-muted, --bl-link fall back to the page's colours). */
+.bl { padding: 2.5rem 1rem 4rem; color: var(--bl-ink, inherit); }
+.bl__wrap { max-width: 42rem; margin: 0 auto; }
+.bl__h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); line-height: 1.15; margin: 0 0 .5rem; }
+.bl__meta { color: var(--bl-muted, #6b7280); font-size: .9rem; margin: 0 0 1.5rem; }
+.bl__list { list-style: none; padding: 0; margin: 2rem 0 0; }
+.bl__item { padding: 1.25rem 0; border-top: 1px solid rgba(127, 127, 127, .25); }
+.bl__title { font-size: 1.25rem; margin: 0 0 .25rem; }
+.bl__title a { color: inherit; text-decoration: none; }
+.bl__title a:hover { text-decoration: underline; }
+.bl__desc { margin: .25rem 0 0; }
+.bl__body { line-height: 1.7; font-size: 1.05rem; overflow-wrap: anywhere; }
+.bl__body h2 { font-size: 1.35rem; margin: 2rem 0 .5rem; }
+.bl__body a { color: var(--bl-link, currentColor); text-decoration: underline; text-underline-offset: 2px; }
