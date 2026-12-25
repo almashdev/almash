@@ -5,9 +5,10 @@
 // Screens come from the SCREENS environment value, a JSON list of {name, path}. duoctl (DUOCTL) folds, turns and touches the
 // iPhone Duo Simulator; Apple's simctl can do none of that. The result.json says for each picture its size and whether the app
 // was still running, and the run fails when the app stopped, a fold was refused or every picture of a shape is missing.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { device, say, sh, sim, sleep, start } from './sim.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const [kind, app, bundle, scheme, out] = ['kind', 'app', 'bundle', 'scheme', 'out'].map((n) => arg(n));
@@ -16,28 +17,10 @@ const screens = JSON.parse(process.env.SCREENS || '[]');
 if (!kind || !app || !bundle || !scheme || !out || !screens.length) { console.error('usage: see the top of this file'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const sh = (cmd, args, o = {}) => execFileSync(cmd, args, { encoding: 'utf8', timeout: 180_000, stdio: ['ignore', 'pipe', 'pipe'], ...o });
-const sim = (...a) => sh('xcrun', ['simctl', ...a]);
 const result = { kind, pictures: [], faults: [] };
-const say = (m) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`);
 const fault = (m) => { result.faults.push(m); console.log(`::error::${kind}: ${m}`); };
 
-/** The newest runtime's device: by device type for the Duo, by name for the rest. Made when the Mac does not have it yet. */
-function device() {
-  const want = { duo: /iPhone-Duo$/, iphone: /iPhone-\d+-Pro$/, ipad: /iPad-Pro-13-inch/ }[kind];
-  const all = Object.entries(JSON.parse(sim('list', 'devices', 'available', '-j')).devices)
-    .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt }))).filter((d) => want.test(d.deviceTypeIdentifier.replace(/-M\d.*$/, '')) || want.test(d.deviceTypeIdentifier));
-  const newest = (a, b) => b.localeCompare(a, 'en', { numeric: true });
-  all.sort((a, b) => newest(a.rt, b.rt) || newest(a.deviceTypeIdentifier, b.deviceTypeIdentifier));
-  if (all[0]) return all[0].udid;
-  const runtime = JSON.parse(sim('list', 'runtimes', '-j')).runtimes.filter((r) => r.isAvailable && r.platform === 'iOS').sort((a, b) => newest(a.version, b.version))[0];
-  const type = JSON.parse(sim('list', 'devicetypes', '-j')).devicetypes.map((t) => t.identifier).filter((t) => want.test(t)).sort(newest)[0];
-  if (!runtime || !type) throw new Error(`this Mac has no ${kind} Simulator (Xcode 27.1 or newer is needed for the iPhone Duo)`);
-  return sim('create', `shots-${kind}`, type, runtime.identifier).trim();
-}
-
-const id = device();
+const id = device(kind);
 const duo = (...a) => sh('python3', [process.env.DUOCTL, '-d', id, ...a.map(String)]);
 const running = () => new RegExp(bundle.replaceAll('.', '\\.')).test(spawnSync('xcrun', ['simctl', 'spawn', id, 'launchctl', 'list'], { encoding: 'utf8', timeout: 60_000 }).stdout ?? '');
 let stopped = false;
@@ -59,15 +42,7 @@ async function tour(shape, list = screens) { for (const s of list) { try { await
 async function step(name, run) { say(`== ${name}`); try { await run(); return true; } catch (e) { fault(`${name}: ${String(e.stderr || e.message).trim().slice(0, 300)}`); return false; } }
 
 say(`device ${id}`);
-sim('boot', id);
-sh('xcrun', ['simctl', 'bootstatus', id, '-b'], { timeout: 900_000 });
-// A Simulator's first start keeps these 7 GB Macs busy for minutes and an app opened then looks stuck: wait for it.
-for (let i = 0; i < 40 && Number(sh('sysctl', ['-n', 'vm.loadavg']).match(/[\d.]+/)[0]) > 20; i++) await sleep(15_000);
-say(`load ${sh('sysctl', ['-n', 'vm.loadavg']).trim()}`);
-sim('install', id, app);
-// Without this the first link shows "Open in ...?" over every picture.
-spawnSync('xcrun', ['simctl', 'spawn', id, 'defaults', 'write', 'com.apple.launchservices.schemeapproval', `com.apple.CoreSimulator.CoreSimulatorBridge-->${scheme}`, bundle]);
-sim('status_bar', id, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100');
+await start(id, app, bundle, scheme);
 await launch();
 if (!running()) await launch(); // a first start on a busy Mac can be cut off once
 if (!running()) { fault('the app closes as soon as it starts: see the crash report below'); process.exit(1); }
