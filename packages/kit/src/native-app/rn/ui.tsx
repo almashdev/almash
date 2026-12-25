@@ -36,12 +36,12 @@ export function Pressy({ onPress, children, label, disabled, style, role = 'butt
   );
 }
 
-export function Button({ title, onPress, kind = 'primary', busy = false, disabled = false }: { title: string; onPress: () => void | Promise<unknown>; kind?: 'primary' | 'accent' | 'quiet'; busy?: boolean; disabled?: boolean }) {
+export function Button({ title, label, onPress, kind = 'primary', busy = false, disabled = false }: { title: string; /** read aloud instead of the title, for the same button many times */ label?: string; onPress: () => void | Promise<unknown>; kind?: 'primary' | 'accent' | 'quiet'; busy?: boolean; disabled?: boolean }) {
   const { c } = useTheme();
   const bg = kind === 'primary' ? c.ink : kind === 'accent' ? c.accent : 'transparent';
   const fg = kind === 'primary' ? c.onInk : kind === 'accent' ? c.ink : c.ink;
   return (
-    <Pressy onPress={onPress} disabled={disabled || busy} label={title}>
+    <Pressy onPress={onPress} disabled={disabled || busy} label={label ?? title}>
       <View style={[s.btn, { backgroundColor: bg, borderColor: kind === 'quiet' ? c.line : bg, opacity: disabled ? 0.5 : 1 }]}>
         {busy ? <ActivityIndicator color={fg} /> : <Text numberOfLines={2} style={[s.btnText, { color: fg }]}>{title}</Text>}
       </View>
