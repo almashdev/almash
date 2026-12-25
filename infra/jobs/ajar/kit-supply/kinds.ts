@@ -14,6 +14,8 @@ export interface OverturePlace {
 export type SupplyKind = 'stay' | 'boat' | 'jet_ski' | 'chauffeur' | 'car';
 export interface LocalBusiness {
   id: string; name: string; kinds: SupplyKind[]; style: string; listed: boolean; confidence: number;
+  /** Not listed yet, but its own website may prove it (site-read.ts `confirms`). */
+  ask: boolean;
   street: string | null; town: string | null; region: string; country: string; postcode: string | null; lat: number; lng: number;
   website: string | null; phone: string | null; email: string | null;
 }
@@ -53,6 +55,12 @@ const BOAT_SAYS = /\b(boats?|bateaux?|yachts?|charters?|cruises?|croisi[eè]res?
 const JET_SAYS = /\b(jet[- ]?skis?|sea-?doos?|motomarines?|waverunners?|wave runners?|personal watercraft|pwc)\b/i;
 const CAR_SAYS = /\b(limo\w*|limousines?|chauffeur\w*|black car|town ?cars?|executive (car|cars|transportation|sedan|travel)|car service|private (driver|transport\w*|car)|airport (transfers?|limo\w*|taxi|shuttle|car|service|transportation|sedan|flat rate)|livery|coach|navette|party bus|luxury (transport\w*|car service|ride|rides)|suv service|sedan service|transfers?|vip)\b/i;
 const NOT_CHAUFFEUR = /\b(parking|park ?'?n|valet|car rental|rent[- ]a[- ]car|auto rental|school|driving (school|lessons)|repair|sales|dealer\w*|detailing|wash|tow\w*|movers?|moving|truck\w*|freight|cargo|courier|logistics|warehouse|ambulance|medical|funeral|greyhound|via rail|go transit|transit|terminal|airline|airport$|museum|insurance|software|hotel|inn|suites?|tint\w*|limousine manufactur\w*|photo ?booth|dj|flowers?|bakery)\b/i;
+// businesses the map files elsewhere: the name must say what they rent, and their own website must prove it
+const BOAT_ELSEWHERE = new Set(['paddleboarding_center', 'rafting_kayaking_area', 'sport_equipment_rental', 'rental_service', 'tour_operator', 'travel_service', 'travel_agent', 'boat_service', 'water_sport', 'sports_and_recreation', 'travel_and_transportation', 'fishing_club', 'sightseeing_tour', 'surfing', 'sailing', 'outdoor_store', 'sport_or_fitness_facility', 'hunting_and_fishing_store', 'arts_and_entertainment', 'professional_service']);
+const BOAT_CLEAR = /\b((boats?|yachts?|pontoons?|kayaks?|canoes?|paddle ?boards?|sup|jet[- ]?skis?|sea-?doos?|houseboats?|sail(ing|boats?)|whale|fishing|rafting|water ?sports?|charters?|marine) (\w+ )?(rentals?|tours?|charters?|cruises?|adventures?|excursions?|outfitters?|guid(es?|ing|ed)|co|company|watching)|jet[- ]?skis?|sea-?doos?|(yacht|boat|sailing) charters?|houseboats?|rafting|croisi[e\u00e8]res?|excursions? de p[e\u00ea]che|location (de )?(bateaux?|pontons?|kayaks?|canots?|motomarines?))\b/i;
+const NOT_ON_WATER = /\b(voyages?|travel|vacations?|expedia|floor\w*|tickets?|bus|coach|air|aviation|helicopter|jet charter|flights?|airlines?|church|tackle|bait|taxidermy|hunting|academy|lessons?|charter (bus|coach|school)|accountants?)\b/i;
+const CAR_ELSEWHERE = new Set(['travel_and_transportation', 'taxi_service', 'travel_service', 'travel_agent', 'professional_service', 'wedding_planning', 'party_and_event_planning', 'wine_tour', 'tour_operator', 'airport_terminal', 'airport', 'public_transit_facility_or_service', 'transportation_service', 'rental_service', 'b2b_service', 'event_technology_service', 'car_rental_service', 'automotive_service']);
+const CAR_CLEAR = /\b(limo|limos|limousines?|chauffeur\w*|black car|airport (transfers?|limo|transportation)|party bus|executive (transport\w*|car service|cars)|luxury transport\w*)\b/i;
 const CARS_ONLY = /\b(car|auto|van|truck|exotic|vehicle|automobile|rv|motorcycle|scooter) (rentals?|hire|leasing|location)\b|\brent[- ]a[- ](car|wreck|van)\b|\blocation d'autos?\b/i;
 
 const host = (u: string): string => { try { return new URL(/^https?:/i.test(u) ? u : `http://${u}`).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
@@ -86,24 +94,27 @@ export function pickLocal(p: OverturePlace, opts: { minConfidence?: number } = {
   if (name.length < 3 || name.length > 90 || (p.operating_status && p.operating_status !== 'open')) return null;
   const sites = p.websites ?? [];
   if (CHAIN.test(name.replace(PLACE_NAME, ' ')) || sites.some((u) => CHAIN_SITE.test(host(u)))) return null;
-  let kinds: SupplyKind[], style: string, sure = true;
+  let kinds: SupplyKind[], style: string, sure = true, canAsk = false;
   if (STAY_STYLE[cat]) {
     if (NOT_STAY.test(name.replace(PLACE_NAME, ' '))) return null;
     kinds = ['stay']; style = STAY_STYLE[cat]!;
     const says = STAY_SAYS.test(name);
     if (!says && SOFT_NOT_STAY.test(name)) return null;
-    sure = !DOUBT_STAY.test(name) && !isAddress(name) && !large(name, style, clean(a?.locality)) && (says || !NEEDS_STAY_WORD.has(style));
-  } else if (BOAT_STYLE[cat] || (cat === 'marina' && /\brentals?|location\b/i.test(name))) {
+    // a big hotel, an address or an odd name stays out whatever its site says; a plain name without a stay word may be asked
+    canAsk = !DOUBT_STAY.test(name) && !isAddress(name) && !large(name, style, clean(a?.locality));
+    sure = canAsk && (says || !NEEDS_STAY_WORD.has(style));
+  } else if (BOAT_STYLE[cat] || cat === 'marina' || (BOAT_ELSEWHERE.has(cat) && BOAT_CLEAR.test(name) && !NOT_ON_WATER.test(name))) {
     if (NOT_BOAT.test(name)) return null;
-    style = BOAT_STYLE[cat] ?? 'boat_rental';
+    const known = !!BOAT_STYLE[cat] || (cat === 'marina' && /\brentals?|location\b/i.test(name));
+    style = BOAT_STYLE[cat] ?? (cat === 'marina' && !known ? 'marina' : /charter/i.test(name) ? 'boat_charter' : /tour|cruise|croisi|whale|excursion/i.test(name) ? 'boat_tour' : /kayak|canoe|canot|paddle|raft|\bsup\b/i.test(name) ? 'paddle_rental' : 'boat_rental');
     const jet = JET_SAYS.test(name) || cat === 'jet_skis_rental';
     kinds = jet ? (/\bboats?|pontoons?|yachts?\b/i.test(name) ? ['boat', 'jet_ski'] : ['jet_ski']) : ['boat'];
     // the map files drafting offices under canoe hire: the name must say water
     if (cat === 'canoe_and_kayak_hire_service' && !BOAT_SAYS.test(name)) return null;
-    sure = BOAT_SAYS.test(name);
-  } else if (CAR_STYLE[cat] || (cat === 'taxi_service' && /\blimo|chauffeur|black car/i.test(name))) {
+    sure = known && BOAT_SAYS.test(name); canAsk = true;
+  } else if (CAR_STYLE[cat] || (CAR_ELSEWHERE.has(cat) && CAR_CLEAR.test(name))) {
     if (NOT_CHAUFFEUR.test(name) || CARS_ONLY.test(name)) return null;
-    kinds = ['chauffeur']; style = CAR_STYLE[cat] ?? 'limousine'; sure = CAR_SAYS.test(name);
+    kinds = ['chauffeur']; style = CAR_STYLE[cat] ?? 'limousine'; sure = CAR_SAYS.test(name) && (!!CAR_STYLE[cat] || cat === 'taxi_service'); canAsk = true;
     if (cat === 'town_car_service' && !sure) return null;
   } else return null;
   const region = regionOf(a?.region, a?.postcode);
@@ -112,14 +123,15 @@ export function pickLocal(p: OverturePlace, opts: { minConfidence?: number } = {
   // listed: the map is sure that the place exists, its name fits, and a visitor can check it on its own website
   // (a stay with no website of its own must at least say in its name that it is one: the map files ski hills and ballrooms as hotels)
   const listed = sure && confidence >= (opts.minConfidence ?? 0.6) && !!town && (website ? true : !!phone && (kinds[0] !== 'stay' || STAY_SAYS.test(name)));
+  const ask = !listed && canAsk && !!website && !!town && confidence >= 0.2;
   const email = (p.emails ?? []).map((e) => e.trim().toLowerCase()).find((e) => /^[^\s@<>"']+@[^\s@]+\.[a-z]{2,}$/.test(e)) ?? null;
-  return { id: p.id, name, kinds, style, listed, confidence: Math.round(confidence * 100) / 100, street: clean(a?.freeform).slice(0, 160) || null, town, region, country: 'CA', postcode: a?.postcode?.trim() || null, lat: p.lat, lng: p.lng, website, phone, email };
+  return { id: p.id, name, kinds, style, listed, ask, confidence: Math.round(confidence * 100) / 100, street: clean(a?.freeform).slice(0, 160) || null, town, region, country: 'CA', postcode: a?.postcode?.trim() || null, lat: p.lat, lng: p.lng, website, phone, email };
 }
 
 /** One row a business: the same phone, or the same website in the same town, is the same business. The surer row stays. */
 export function dedupe(rows: readonly LocalBusiness[]): LocalBusiness[] {
   const seen = new Set<string>(), out: LocalBusiness[] = [];
-  for (const r of [...rows].sort((a, b) => Number(b.listed) - Number(a.listed) || b.confidence - a.confidence || a.id.localeCompare(b.id))) {
+  for (const r of [...rows].sort((a, b) => Number(b.listed) - Number(a.listed) || Number(b.ask) - Number(a.ask) || b.confidence - a.confidence || a.id.localeCompare(b.id))) {
     const plain = (x: string) => x.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
     const phone = (r.phone ?? '').replace(/\D/g, '').slice(-10), town = plain(r.town ?? ''), k0 = r.kinds[0];
     // a phone shared by two kinds (a lodge that also rents boats) stays two businesses

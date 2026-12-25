@@ -1,15 +1,23 @@
 import { guardedFetch, type FetchOptions, type Page } from './guarded-fetch.ts';
 import type { SupplyKind } from './kinds.ts';
+import { confirms, factsIn, shut, structured, type Facts } from './site-facts.ts';
 
 // What a small business says on its own website: the email address it publishes, whether it asks not to be written to, what
 // it offers and its lowest advertised price. Facts only: no photo, no sentence and no logo is kept, because those are the
-// business's own work. Its robots.txt is obeyed. Three pages at most a site: the front page, a contact page, a price page.
+// business's own work. Its robots.txt is obeyed. Six pages at most a site: the front page, then contact, prices, rooms or fleet, about, and rules.
+/** Goes up when the reader learns more, so that every site is read again once. The site's database has the same number (supply_reader). */
+export const READER = 2;
 export interface SiteFacts {
-  state: 'ok' | 'robots' | 'down' | 'parked' | 'moved';
+  /** gone: its web address no longer exists; closed: it says that it closed for good; down: no answer today */
+  state: 'ok' | 'robots' | 'down' | 'gone' | 'closed' | 'parked' | 'moved';
   email: string | null; emailUrl: string | null;
   /** The site asks not to receive such messages: never write to it. */
   noSolicit: boolean;
   offers: string[]; price: { cents: number; unit: PriceUnit; url: string } | null; pages: number;
+  /** The site itself proves that the business is open and rents this kind of thing. */
+  confirms: boolean; facts: Facts;
+  /** Why a site was down, for the job's counts. */
+  why?: string;
 }
 export type PriceUnit = 'night' | 'hour' | 'day' | 'week' | 'trip';
 // no answer from robots.txt, told apart from a site that says no
@@ -122,30 +130,72 @@ export function lowestPrice(text: string, kind: SupplyKind): { cents: number; un
   for (const unit of ['night', 'hour', 'day', 'week'] as const) if (best[unit]) return { cents: best[unit]! * 100, unit };
   return null;
 }
+const STAY_TABLE = /\b(rates?|tarifs?|prices?|pricing)\b/i, NIGHTLY = /\b(per night|nightly|a night|\/ ?night|par nuit(?:[eé]e)?|night)\b/i;
+/** The lowest amount on a stay's own price page, when the page talks of nights and shows at least two such amounts. */
+export function tablePrice(url: string, text: string): { cents: number; unit: PriceUnit } | null {
+  if (!STAY_TABLE.test(decodeURI(new URL(url).pathname).replace(/[-_/.]/g, ' ')) || !NIGHTLY.test(text)) return null;
+  const all: number[] = [];
+  for (const m of text.matchAll(/\$\s?(\d{2,4})(?:\.\d{2})?(?![\d,])|(?<![\d.,])(\d{2,4})(?:,\d{2})?\s?\$/g)) {
+    const n = Number(m[1] ?? m[2]), near = around(text, m.index, m.index + m[0].length);
+    if (n >= 60 && n <= 1500 && !NOT_BASE.test(near) && !/week|month|season|semaine|mois|saison|hour|heure|person|group|event|wedding|mariage|gift|cadeau/i.test(near)) all.push(n);
+  }
+  return new Set(all).size >= 2 ? { cents: Math.min(...all) * 100, unit: 'night' } : null;
+}
+/** "Full day $450" and "1 hour: $120" on a boat company's page. */
+export function dayPrice(text: string): { cents: number; unit: PriceUnit } | null {
+  const best: Partial<Record<'hour' | 'day', number>> = {};
+  for (const m of text.matchAll(/\b(full[- ]day|all day|(?:7|8|9|10)[- ]hours?|1[- ]hour|one hour|journ[eé]e compl[eè]te|1 heure)\b(?: rental)?[^$\d.!?]{0,20}\$\s?(\d{1,2},\d{3}|\d{2,4})\b/gi)) {
+    const unit = /^(1[- ]hour|one|1 heure)/i.test(m[1]!) ? 'hour' : 'day', n = Number(m[2]!.replace(',', '')), [lo, hi] = SANE.boat![unit]!;
+    if (n >= lo && n <= hi && !NOT_BASE.test(m[0]) && !NOT_BASE.test(around(text, m.index, m.index + m[0].length)) && !(best[unit]! <= n)) best[unit] = n;
+  }
+  const unit = best.hour ? 'hour' : best.day ? 'day' : null;
+  return unit ? { cents: best[unit]! * 100, unit } : null;
+}
 const PARKED = /(this|the) domain (name )?(is|may be) (for sale|available)|buy this domain|domain (is )?parked|parked (free|domain)|website coming soon|account (has been )?suspended|site (is )?(currently )?unavailable|ce domaine est [aà] vendre|hugedomains|sedo domain/i;
 const LINK = /<a\s[^<>]{0,800}?href\s?=\s?["']([^"'#<>]{1,300})["'][^<>]{0,800}>((?:[^<]|<(?!\/?a\b)){0,300})<\/a/gi;
-const CONTACT = /contact|nous[- ]?joindre|joindre|get[- ]in[- ]touch|coordonn/i, PRICES = /\brates?\b|pricing|prices|tarifs?|prix|rentals?\b|location|fleet|flotte|rooms?\b|chambres?/i;
+const CONTACT = /contact|nous[- ]?joindre|joindre|get[- ]in[- ]touch|coordonn/i, PRICES = /\brates?\b|pricing|prices|tarifs?|prix|rentals?\b|location|fleet|flotte|rooms?\b|chambres?/i,
+  THINGS = /fleet|flotte|boats?\b|bateaux?|rooms?\b|suites?\b|cottages?\b|cabins?\b|chalets?\b|chambres?|accommodations?|vehicles?|h[eé]bergement|tours?\b|charters?/i, ABOUT = /about|our[- ]story|history|[aà][- ]propos|histoire/i, RULES = /polic(y|ies)|faq|terms|information|check-?in|politiques?|r[eè]glements?/i;
 
-/** Reads up to three pages of the business's own site. `fetchPage` is injected so tests need no network. */
+/** A short, public word for why a site gave no answer. */
+export function whyDown(e: unknown): string {
+  const code = String((e as { code?: unknown })?.code ?? ''), m = String((e as Error)?.message ?? '');
+  return code === 'ENOTFOUND' ? 'no_name' : /too slow/.test(m) || code === 'ETIMEDOUT' ? 'too_slow' : /CERT|SSL|TLS|ALTNAME|SELF_SIGNED|UNABLE_TO/.test(code) ? 'certificate' : /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|EAI_AGAIN/.test(code) ? 'no_connection' : /refused/.test(m) ? 'refused' : 'other';
+}
+
+/** Reads up to six pages of the business's own site. `fetchPage` is injected so tests need no network. */
 export async function readSite(url: string, kind: SupplyKind, o: { agent?: string; fetchPage?: (u: string, o: FetchOptions) => Promise<Page>; pauseMs?: number } = {}): Promise<SiteFacts> {
   const agent = o.agent ?? SITE_READER_AGENT, get = o.fetchPage ?? guardedFetch;
-  const out: SiteFacts = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0 };
+  const out: SiteFacts = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0, confirms: false, facts: {} };
   // every request, each redirect included, first asks the robots.txt of the site it goes to. No answer means: do not read.
-  const rules = new Map<string, Promise<string>>();
+  const rules = new Map<string, Promise<string>>(), lost = new Map<string, unknown>();
   const robotsOf = (origin: string): Promise<string> => {
     const seen = rules.get(origin); if (seen) return seen;
     const read = get(`${origin}/robots.txt`, { userAgent: agent, maxBytes: 100_000, accept: 'text/plain', anyType: true })
-      .then((r) => (r.status === 200 ? (/^\s*</.test(r.body) ? '' : r.body) : r.status >= 400 && r.status < 500 && r.status !== 429 ? '' : CLOSED), () => CLOSED);
+      .then((r) => (r.status === 200 ? (/^\s*</.test(r.body) ? '' : r.body) : r.status >= 400 && r.status < 500 && r.status !== 429 ? '' : CLOSED), (e: unknown) => { lost.set(origin, e); return CLOSED; });
     rules.set(origin, read); return read;
   };
   let refused = false;
-  const allow = async (u: URL): Promise<boolean> => { const ok = robotsAllows(await robotsOf(u.origin), agent, u.pathname + u.search); if (!ok) refused = true; return ok; };
+  const allow = async (u: URL): Promise<boolean> => { const ok = robotsAllows(await robotsOf(u.origin), agent, u.pathname + u.search); if (!ok && (await robotsOf(u.origin)) !== CLOSED) refused = true; return ok; };
   const read = async (u: string): Promise<Page> => { if (!(await allow(new URL(u)))) throw new Error('refused: robots.txt'); return get(u, { userAgent: agent, allow }); };
+  // the map often has an old form of the address: the same name with or without www, and with https, is the same site
+  const reach = async (u: string): Promise<Page> => {
+    const x = new URL(u), other = x.hostname.startsWith('www.') ? x.hostname.slice(4) : `www.${x.hostname}`; let err: unknown = new Error('no answer');
+    for (const t of [...new Set([u, `https://${x.hostname}${x.pathname}`, `https://${other}${x.pathname}`, `http://${other}${x.pathname}`])]) {
+      try {
+        const o = new URL(t).origin; if ((await robotsOf(o)) === CLOSED) throw lost.get(o) ?? new Error('no robots.txt answer');
+        return await read(t);
+      } catch (e) { if (refused) throw e; if (whyDown(err) !== 'too_slow') err = e; }
+    }
+    throw err;
+  };
   let front: Page, home: URL; const first = new URL(url);
-  try { front = await read(url); home = new URL(front.url); } catch { return refused && (await robotsOf(first.origin)) !== CLOSED ? { ...out, state: 'robots' } : out; }
+  try { front = await reach(url); home = new URL(front.url); } catch (e) {
+    if (refused) return { ...out, state: 'robots' };
+    const why = whyDown(e); return { ...out, state: why === 'no_name' ? 'gone' : 'down', why };
+  }
   // the address now shows another company (a booking site, a new owner of the name): nothing there is this business's word
   if (siteOf(home.hostname) !== siteOf(first.hostname)) return { ...out, state: 'moved' };
-  if (front.status !== 200 || !front.body) return front.status === 401 || front.status === 403 || front.status === 429 ? { ...out, state: 'robots' } : out;
+  if (front.status !== 200 || !front.body) return front.status === 401 || front.status === 403 || front.status === 429 ? { ...out, state: 'robots' } : { ...out, why: front.status === 200 ? 'empty' : `status_${front.status}` };
   const text = pageText(front.body);
   if (PARKED.test(text.slice(0, 3000)) && text.length < 6000) return { ...out, state: 'parked', pages: 1 };
   const pages: Array<{ url: string; html: string; text: string }> = [{ url: front.url, html: front.body, text }];
@@ -157,7 +207,7 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
     }
     return null;
   };
-  for (const re of [CONTACT, PRICES]) {
+  for (const re of [CONTACT, PRICES, THINGS, ABOUT, RULES]) {
     const next = await pick(re);
     if (!next) continue;
     await new Promise((ok) => setTimeout(ok, o.pauseMs ?? 500));
@@ -165,6 +215,10 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
   }
   const all = pages.map((p) => p.text).join(' \n ');
   for (const p of pages) { const e = publishedEmail(p.html, p.text, home.hostname); if (e) { out.email = e; out.emailUrl = p.url.slice(0, 300); break; } }
-  for (const p of pages) { const f = lowestPrice(p.text, kind); if (f && (!out.price || (f.unit === out.price.unit && f.cents < out.price.cents))) out.price = { ...f, url: p.url.slice(0, 300) }; }
-  return { ...out, state: 'ok', noSolicit: asksNoMail(all), offers: offersIn(all, kind), pages: pages.length };
+  const told = pages.map((p) => structured(p.html, kind)), g = group(kind);
+  for (const p of pages) { const f = lowestPrice(p.text, kind) ?? (g === 'stay' ? tablePrice(p.url, p.text) : g === 'boat' ? dayPrice(p.text) : null); if (f && (!out.price || (f.unit === out.price.unit && f.cents < out.price.cents))) out.price = { ...f, url: p.url.slice(0, 300) }; }
+  if (!out.price) { const i = told.findIndex((t) => t.price !== null); if (i >= 0) out.price = { cents: told[i]!.price! * 100, unit: 'night', url: pages[i]!.url.slice(0, 300) }; }
+  const facts = Object.assign(factsIn(all, kind), ...told.map((t) => t.facts)) as Facts;
+  if (shut(pages[0]!.text)) return { ...out, state: 'closed', pages: pages.length };
+  return { ...out, state: 'ok', noSolicit: asksNoMail(all), offers: offersIn(`${all} \n ${told.map((t) => t.words).join('. ')}`, kind), pages: pages.length, confirms: confirms(all, kind), facts };
 }
