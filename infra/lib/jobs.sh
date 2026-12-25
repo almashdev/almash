@@ -47,6 +47,25 @@ bug_counts() { # bug_counts <slug>
     from (select status, count(*) n, string_agg(number::text, ' ' order by number) nums from $t group by status) x" 2>/dev/null || echo "unknown, the table could not be read"
 }
 
+# Are the uploaded files the records name on this server? Counts only.
+file_counts() { # file_counts <slug>
+  local s="$1" db dir c inside=0 d keys n=0 gone=0 k
+  db=$(reg_get "$s" db); dir=$(files_dir "$s"); c="$s-web-$(web_color "$s")"
+  for d in $(files_inside "$c" 2>/dev/null); do inside=$((inside + $(docker exec "$c" find "$d" -type f ! -name '*.type' | wc -l))); done
+  keys=$(pg_super "$db" -At 2>/dev/null <<<"select unnest(xpath('/table/row/k/text()', query_to_xml(format('select storage_key as k from %I.%I where storage_key is not null%s', c.table_schema, c.table_name,
+      case when exists (select from information_schema.columns p where p.table_schema = c.table_schema and p.table_name = c.table_name and p.column_name = 'purged_at') then ' and purged_at is null' else '' end), false, false, '')))::text
+    from information_schema.columns c join information_schema.tables t using (table_schema, table_name) where c.column_name = 'storage_key' and t.table_type = 'BASE TABLE'") || { echo "unknown, the database does not answer"; return 0; }
+  while IFS= read -r k; do [ -n "$k" ] || continue; n=$((n + 1)); [ -f "$dir/$k" ] || gone=$((gone + 1)); done < <(sort -u <<<"$keys")
+  echo "$([ -d "$dir" ] && find "$dir" -type f ! -name '*.type' | wc -l || echo 0) on the server, $inside inside the container; records name $n, $gone of them not on the server"
+}
+# Records of a card processor other than the live one, by table. Counts only.
+processor_counts() { # processor_counts <slug>
+  pg_super "$(reg_get "$1" db)" -At 2>/dev/null <<<"select coalesce(string_agg(t || ' ' || p || ' ' || n, ', ' order by t, p), 'none') from (
+    select c.table_name t, unnest(xpath('/table/row/p/text()', x))::text p, unnest(xpath('/table/row/n/text()', x))::text n from information_schema.columns c join information_schema.tables b using (table_schema, table_name),
+      lateral query_to_xml(format('select provider as p, count(*) as n from %I.%I where provider is not null group by 1', c.table_schema, c.table_name), false, false, '') x
+     where c.column_name = 'provider' and c.table_name ~ '(pay|tip|hold|deposit|refund|charge)' and c.data_type = 'text' and b.table_type = 'BASE TABLE') q" || echo "unknown, the database does not answer"
+}
+
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
@@ -89,6 +108,7 @@ cmd_job() {
       else echo "keys set: unknown, the web container does not answer"; fi
       # how many staff bug reports wait: counts by state and nothing a person wrote (a site without the table says so)
       echo "bug reports: $(bug_counts "$s")"
+      if [ "$s" != hub ]; then echo "uploaded files: $(file_counts "$s")"; echo "card records by processor: $(processor_counts "$s")"; fi
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
       docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
     hub:hub-check)

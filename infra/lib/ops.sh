@@ -69,7 +69,27 @@ biz_render() {
   [ -f "$(env_file "$s-auth")" ] || { : > "$(env_file "$s-auth")"; chmod 600 "$(env_file "$s-auth")"; }
   install -d -m 755 "$A/data/copies/$s"
   chown 1000:1000 "$A/data/copies/$s" 2>/dev/null || true   # the node user in node:22-bookworm-slim
-  if reg_has_service "$s" storage; then install -d -m 750 "$A/data/storage/$s"; fi
+  install -d -m 750 "$A/data/storage/$s"
+  install -d -m 700 "$(files_dir "$s")"; chown 1000:1000 "$(files_dir "$s")" 2>/dev/null || true
+}
+
+# files_dir <slug>: the uploaded files of a site on this server (/data/files in its web container)
+files_dir() { echo "$A/data/storage/$1/site"; }
+
+# files_inside <container>: the folders of uploaded files that stand inside a web container, where a release would remove them
+files_inside() { docker exec "$1" sh -c 'for d in /tmp/*-files; do [ -d "$d" ] && echo "$d"; done; true'; }
+
+# files_keep <slug> <container>: copies those folders to the server's own; the names are random, so nothing is written over
+files_keep() {
+  local s="$1" c="$2" d dirs
+  docker inspect "$c" > /dev/null 2>&1 || return 0
+  [ "$(docker inspect -f '{{.State.Running}}' "$c")" = true ] || return 0
+  dirs=$(files_inside "$c") || return 1
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    docker cp -q "$c:$d/." "$(files_dir "$s")/" || return 1
+  done <<<"$dirs"
+  chown -R 1000:1000 "$(files_dir "$s")"
 }
 
 # web_color <project>: the colour serving now (blue, green or empty)
