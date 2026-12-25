@@ -13,3 +13,5 @@ bff7b75cb5d922df138a2907a88bd35743e6235b:src/bug-report/queue.test.ts:generic-ap
 b9f18a75b0616859004b6cd202beb094ca52bc10:src/bug-report/queue.test.ts:generic-api-key:9
 44fed1b84e9f49c7a080cd22b23d70e1d11a1165:src/bug-report/queue.test.ts:generic-api-key:9
 dac27feb6ddf91d76306074ae7a594449aa500ec:src/bug-report/queue.test.ts:generic-api-key:9
+# checked by hand on 2026-12-25: the same made-up id in the kit tag 0.77.0, made just before the test was renamed
+1b6b4ea517c3105f2d92c424c5edb6bbd2c7fd9a:src/bug-report/queue.test.ts:generic-api-key:9
