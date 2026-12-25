@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.70.4",
+  "version": "0.71.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -854,6 +854,7 @@
     "almash-contract-test": "./bin/contract-test.mjs",
     "almash-check-migrations": "./bin/check-migrations.mjs",
     "almash-check-notification-registry": "./bin/check-notification-registry.mjs",
+    "almash-check-ipa": "./bin/check-ipa.sh",
     "almash-check-text": "./bin/check-text.sh",
     "almash-check-checkin-wording": "./bin/check-checkin-wording.mjs",
     "almash-seo-audit": "./bin/seo-audit.mjs",

@@ -131,3 +131,15 @@ test('a file is named by its address, and a web page is no picture', () => {
   for (const yes of [b64(0xff, 0xd8, 0xff, 0xe0), b64(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a), b64(0x52, 0x49, 0x46, 0x46)]) assert.equal(isPicture(yes), true);
   for (const no of ['', Buffer.from('<!DOCTYPE html>').toString('base64')]) assert.equal(isPicture(no), false);
 });
+
+test('Edit Widget lists the person\'s own choices, and only Automatic once signed out', async () => {
+  const lists: string[][] = [], more: string[] = [];
+  let a: GlanceAnswer = answer([]);
+  const board = { title: 'Late', path: '/late', lead: { value: '4', label: 'Late', icon: 'job' as const, tone: 'bad' as const, until: null, path: '/late' }, rows: [], nothing: '' };
+  if (a && a !== 'out') a.view.more = [{ name: 'Late jobs', board }];
+  const g = createGlance({ platform: 'ios', app: '1.1.0', look, live: null, phone: async () => null, read: async () => a, card: async () => undefined,
+    home: { updateTimeline: (e) => { more.push(e[0]!.props.more); }, updateSnapshot: () => undefined, getTimeline: async () => [1], setConfigurationParameterEnum: (n, o) => { assert.equal(n, 'show'); lists.push(o!.map((x) => x.value)); } } });
+  await g.run(true); a = 'out'; await g.run(true);
+  assert.deepEqual(lists, [['Automatic', 'Late jobs'], ['Automatic']]);
+  assert.equal(JSON.parse(more[0]!)[0].name, 'Late jobs'); assert.equal(more[1], '[]');
+});
