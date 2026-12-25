@@ -217,7 +217,7 @@ function academyLessons(k, s) {
   return m ? m.slice(s.title.length) : '';
 }
 
-const DAY_MS = 86_400_000, SWEEP_MS = 5 * 60_000;
+const DAY_MS = 86_400_000, SWEEP_MS = 55_000;
 
 /** Every agent studies what it has not passed yet: at the start, and once a day after that (a changed lesson voids its pass). */
 async function trainAll(roles, sites) {
@@ -235,7 +235,7 @@ async function trainAll(roles, sites) {
   }
 }
 
-/** Every 5 minutes each business queues what waits for its agents. One agent of the business that is switched on asks for it. */
+/** Once a minute each business queues what waits for its agents. One agent of the business that is switched on asks for it. */
 async function sweepSites(sites) {
   const done = new Set();
   for (const a of sites) {
