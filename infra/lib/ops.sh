@@ -173,6 +173,8 @@ cmd_up() {
       cmd_net
       biz_render "$p"
       color=$(web_color "$p"); [ -n "$color" ] && svc=("web-$color")
+      # this can start the web container anew: what stands inside it is copied out first
+      [ -z "$color" ] || files_keep "$p" "$p-web-$color" || say "$p: nothing could be copied out of $p-web-$color"
       for s in auth rest storage; do reg_has_service "$p" "$s" && svc+=("$s"); done
       [ "${#svc[@]}" -gt 0 ] || { say "$p: nothing to start yet (no image deployed, no Supabase services)"; return 0; }
       compose_project "$p" up -d --wait --wait-timeout 180 "${svc[@]}" ;;
@@ -302,6 +304,13 @@ cmd_health() {
     f="$STATE/backup-$s.last"
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 3600 )); else age=999; fi
     if [ "$age" -lt 26 ]; then okay "dump $s ${age}h"; else fault "dump-$s" "newest dump of $s is ${age}h old"; fi
+  done
+  # uploaded files: copied offsite in the last 26 hours, for every business that has a folder of them
+  for s in $(reg_slugs biz); do
+    [ -s "$WALG_ENV" ] && [ -d "$A/data/storage/$s" ] || continue
+    f="$STATE/files-$s.last"
+    if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 3600 )); else age=999; fi
+    if [ "$age" -lt 26 ]; then okay "files $s ${age}h"; else fault "files-$s" "the newest copy of the uploaded files of $s is ${age}h old"; fi
   done
   # certificates: over 14 days left on every host Caddy serves
   # (a business whose domain is not pointed here yet has no certificate: a note, so real faults stand out)

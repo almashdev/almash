@@ -214,20 +214,23 @@ backup_config() {
 
 # ---------------------------------------------------------------- uploaded files (nightly 08:00 UTC)
 backup_files() {
-  local s day; day=$(date -u +%F)
+  local s d day age fails=0; day=$(date -u +%F)
   backup_configured || { say "files backup skipped: no bucket configured"; return 0; }
   for s in $(reg_slugs biz); do
     [ -d "$A/data/storage/$s" ] || continue
     rcl sync "$A/data/storage/$s" "$(bk "$s/files/current")" --backup-dir "$(bk "$s/files/old/$day")" \
-      --s3-no-check-bucket --fast-list -q || { alert "backup-files-$s" fault "$s: file backup failed"; continue; }
+      --s3-no-check-bucket --fast-list -q < /dev/null || { alert "backup-files-$s" fault "$s: file backup failed"; fails=$((fails + 1)); continue; }
     alert "backup-files-$s" clear "$s: file backup works again"
-    # old versions: 30 days
-    rcl lsf --dirs-only "$(bk "$s/files/old/")" 2>/dev/null | tr -d / | while read -r d; do
+    # old versions: 30 days. No old folder yet, or one that cannot be removed, never stops the sites after this one
+    for d in $(rcl lsf --dirs-only "$(bk "$s/files/old/")" 2>/dev/null < /dev/null | tr -d / || true); do
       [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
-      [ $(( $(date +%s) - $(date -u -d "$d" +%s) )) -gt $(( 30 * 86400 )) ] && rcl purge "$(bk "$s/files/old/$d")" -q
+      age=$(( ($(date +%s) - $(date -u -d "$d" +%s)) / 86400 ))
+      if [ "$age" -gt 30 ]; then rcl purge "$(bk "$s/files/old/$d")" -q < /dev/null || say "$s: the old files of $d stay one more day"; fi
     done
+    date -u +%FT%TZ > "$STATE/files-$s.last"
     job_run backup-files "$s" ok '{}'
   done
+  [ "$fails" = 0 ]
 }
 
 # ---------------------------------------------------------------- wal-g (cluster point in time)
