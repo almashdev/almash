@@ -11,3 +11,4 @@ export * from './bot-shield.ts';
 export * from './own-page.ts';
 export { maskPersonal } from '../db/friendly.ts';
 export * from './field-crypto.ts';
+export * from './id-photo.ts';
