@@ -5,6 +5,8 @@
 .iv-brand { margin: 0; min-width: 0; }
 .iv-nav { margin: 0; flex: 1 1 auto; }
 .iv-out { margin: 0 0 0 auto; }
+/* on a phone: the name and Sign out on one row, the tabs under them */
+@media (max-width: 40rem) { .iv-brand { flex: 1 1 0; } .iv-nav { order: 1; flex-basis: 100%; } }
 .iv-main { margin: 0 auto; padding: 1rem; }
 .iv-sign { max-width: 28rem; margin: 2rem auto; padding: 0 1rem; }
 .iv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
@@ -22,11 +24,15 @@
 .iv-btn-2:focus-visible, .iv-open:focus-visible { outline: 2px solid var(--accent, #1d4ed8); outline-offset: 2px; }
 .iv-count { margin-left: 0.35rem; }
 .iv-kind { margin: 0 0 1rem; }
-.iv-wn { margin: 0; padding-left: 1.2rem; }
+/* newest first, so no numbers; the markers are set here because a site's CSS reset (Tailwind) removes them */
+.iv-wn { margin: 0; padding: 0; list-style: none; }
+.iv-wn p { margin: 0 0 0.25rem; }
+.iv-wn ul { margin: 0; padding-left: 1.2rem; list-style: disc; }
+.iv-wn ul > li { margin: 0 0 0.25rem; }
 .iv-wn > li { margin: 0 0 0.75rem; }
 .iv-details { margin: 0.5rem 0; }
 .iv-details summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
-.iv-history { margin: 0.5rem 0 0 1.2rem; }
+.iv-history { margin: 0.5rem 0 0; padding: 0; list-style: none; }
 .iv-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
 .iv-a-item { border-top: 1px solid var(--border, #eee); padding: 0.25rem 0; }
 .iv-a-item > .lr-row { border-top: 0; }
