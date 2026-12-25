@@ -15,17 +15,24 @@ export function query(o: Record<string, string | number | boolean | null | undef
 }
 export const seg = (s: string) => encodeURIComponent(s);
 
-/** `buildHeader` is the brand's build header name, for example x-ajar-build. */
-export function createClient(base: string, build: number, buildHeader: string, getToken: () => Promise<string | null>, f: Fetch = fetch as unknown as Fetch) {
+/**
+ * `buildHeader` is the brand's build header name, for example x-ajar-build. While the site starts again (a new release) the
+ * server in front of it answers 502, 503 or 504 with no answer of ours: a read asks once more after `pause`, a write never does.
+ */
+export function createClient(base: string, build: number, buildHeader: string, getToken: () => Promise<string | null>, f: Fetch = fetch as unknown as Fetch, pause = 1_500) {
   async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Answer<T>> {
     const token = await getToken();
     const headers: Record<string, string> = { accept: 'application/json', [buildHeader]: String(build) };
     if (token) headers.authorization = `Bearer ${token}`;
     if (body !== undefined) headers['content-type'] = 'application/json';
     try {
-      const r = await f(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-      const j = (await r.json().catch(() => null)) as Answer<T> | null;
-      if (j && typeof j === 'object' && 'ok' in j) return j;
+      for (let left = method === 'GET' ? 1 : 0; ; left--) {
+        const r = await f(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+        const j = (await r.json().catch(() => null)) as Answer<T> | null;
+        if (j && typeof j === 'object' && 'ok' in j) return j;
+        if (left < 1 || ![502, 503, 504].includes(r.status)) break;
+        await new Promise((ok) => setTimeout(ok, pause));
+      }
       return { ok: false, code: 'refused', error: 'Something went wrong. Try again.' };
     } catch {
       return { ok: false, code: 'offline', error: 'No connection. Check your signal and try again.' };
