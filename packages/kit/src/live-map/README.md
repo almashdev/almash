@@ -42,6 +42,7 @@ Without them the map draws the bundled outlines; without WebGL it draws on a pla
    `staff` reads the brand's own session on every request and returns `{ id, aal, role }`, or null. `roles` is the same list as
    `{{LIVE_MAP_STAFF}}`: the database checks again. One read serves everyone for 20 seconds; when the database does not answer, the last good
    answer stands in for up to 5 minutes, marked stale. For the hub, the brand's signed internal route answers `await map.read(null)`.
+   The contract test checks `GET /live-map` when the brand has it (optional). The hub's Visitors page puts every brand on one map.
    Keep `map` in one module when both routes use it.
 5. **The page** (Admin, and each role that got the route):
    ```tsx

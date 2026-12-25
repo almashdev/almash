@@ -121,3 +121,5 @@
 .lm-pulse__now b { display: block; font-size: 38px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lm-visitor); }
 .lm-pulse__now span { font-weight: 600; }
 .lm .lm-pulse__rest { margin: 4px 0 12px; font-size: 14px; color: var(--lm-ink-2); }
+/* thumbs: 44 px on a phone */
+@media (max-width: 760px) { .lm-chip, .lm-views button, .lm-out { min-height: 44px; } .lm-zoom button { width: 44px; height: 44px; } }

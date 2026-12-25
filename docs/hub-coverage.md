@@ -38,7 +38,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | Almash site | `/staff/health` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
 | Almash site | `/staff/outbox` | Messages | read | Phone (the shared line, full) and Business admin, Messages and calls (read) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | Almash site | `/staff/settings` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
-| Almash site | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| Almash site | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | Almash site | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | Almash site | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
 | Almash site | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
@@ -87,7 +87,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | Zillions | `/staff/quotes/new` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | creating and changing a booking, order, job or quote runs the business's own pricing and messages (D7); no read for it in the business door yet |
 | Zillions | `/staff/social` | Approvals | full | Inbox, Approvals: one queue, approve or decline with a reason, bulk, keys, swipe |  |
 | Zillions | `/staff/stores` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
-| Zillions | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| Zillions | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | Zillions | `/staff/work-chats` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub; no read for it in the business door yet |
 | Zillions | `/admin/company-documents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | Zillions | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
@@ -145,7 +145,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | CleanGuys | `/staff/subcontractors/[id]` | Customers | read | Customers (the cross-business directory, consent shown read only) and Business admin, Customers | edits to a record stay in the business (its own forms and rules) |
 | CleanGuys | `/staff/tips` | Money | read | Business admin, Money (read); Earnings for the totals; Inbox lists each money approval | moves money, changes a price, messages a customer or changes consent: decided in the business (hub spec D7); one click opens it with SSO |
 | CleanGuys | `/staff/todos` | To dos, alerts, activity | full | Inbox, To dos and alerts; Activity |  |
-| CleanGuys | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| CleanGuys | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | CleanGuys | `/staff/work-chats` | Messages | read | Phone (the shared line, full) and Business admin, Messages and calls (read) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | CleanGuys | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | CleanGuys | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
@@ -194,7 +194,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | AdRunners | `/staff/social` | Approvals | full | Inbox, Approvals: one queue, approve or decline with a reason, bulk, keys, swipe |  |
 | AdRunners | `/staff/terms` | Running the business | read | Business admin, Running the business (read); SEO and marketing dashboards read live | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read |
 | AdRunners | `/staff/todos` | To dos, alerts, activity | full | Inbox, To dos and alerts; Activity |  |
-| AdRunners | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| AdRunners | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | AdRunners | `/staff/academy/[slug]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | AdRunners | `/staff/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
 | AdRunners | `/staff/chat` | Messages | deep-link | Opens the business page with SSO (one click from Business admin) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
@@ -244,7 +244,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | TokenRocket | `/staff/projects/[id]` | Orders and work | read | Orders (every business, live) and Business admin, Orders and work; claims and changes in the Inbox | creating and changing a booking, order, job or quote runs the business's own pricing and messages (D7) |
 | TokenRocket | `/staff/proposals/[id]` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | creating and changing a booking, order, job or quote runs the business's own pricing and messages (D7); no read for it in the business door yet |
 | TokenRocket | `/staff/social` | Approvals | full | Inbox, Approvals: one queue, approve or decline with a reason, bulk, keys, swipe |  |
-| TokenRocket | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| TokenRocket | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | TokenRocket | `/admin/bug-reports` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
 | TokenRocket | `/admin/bug-reports/[id]` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own bug reports, with its pictures and browser logs: opened in the business with SSO |
 | TokenRocket | `/admin/company-documents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
@@ -379,7 +379,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | Boook | `/staff/leads/[id]` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | Boook | `/staff/maintenance` | Orders and work | read | Orders (every business, live) and Business admin, Orders and work; claims and changes in the Inbox | creating and changing a booking, order, job or quote runs the business's own pricing and messages (D7) |
 | Boook | `/staff/money` | Money | full | Earnings: revenue, net, payouts, outstanding, per business and combined, any range, trends, drill-down |  |
-| Boook | `/staff/now` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| Boook | `/staff/now` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | Boook | `/staff/owners` | Customers | read | Customers (the cross-business directory, consent shown read only) and Business admin, Customers | edits to a record stay in the business (its own forms and rules) |
 | Boook | `/staff/owners/[id]` | Customers | read | Customers (the cross-business directory, consent shown read only) and Business admin, Customers | edits to a record stay in the business (its own forms and rules) |
 | Boook | `/staff/owners/listing/[id]` | Customers | read | Customers (the cross-business directory, consent shown read only) and Business admin, Customers | edits to a record stay in the business (its own forms and rules) |
@@ -400,7 +400,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | Boook | `/staff/turnovers/[id]` | Orders and work | read | Orders (every business, live) and Business admin, Orders and work; claims and changes in the Inbox | creating and changing a booking, order, job or quote runs the business's own pricing and messages (D7) |
 | Boook | `/staff/unanswered` | Messages | read | Phone (the shared line, full) and Business admin, Messages and calls (read) | writing to a customer is messaging a customer (D7); the shared line and texts are full in the hub |
 | Boook | `/staff/verify` | Approvals | full | Inbox, Approvals: one queue, approve or decline with a reason, bulk, keys, swipe |  |
-| Boook | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| Boook | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | Boook | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | Boook | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | Boook | `/admin/payouts` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |
@@ -447,7 +447,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | BuyBack Program | `/staff/intake` | Orders and work | read | Orders (every business, live) and Business admin, Orders and work; claims and changes in the Inbox | creating and changing a booking, order, job or quote runs the business's own pricing and messages (D7) |
 | BuyBack Program | `/staff/leads` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | BuyBack Program | `/staff/leads/[id]` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
-| BuyBack Program | `/staff/live-map` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| BuyBack Program | `/staff/live-map` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | BuyBack Program | `/staff/model` | Money | full | Earnings: revenue, net, payouts, outstanding, per business and combined, any range, trends, drill-down |  |
 | BuyBack Program | `/staff/money` | Money | full | Earnings: revenue, net, payouts, outstanding, per business and combined, any range, trends, drill-down |  |
 | BuyBack Program | `/staff/payouts` | Money | read | Business admin, Money (read); Earnings for the totals; Inbox lists each money approval | moves money, changes a price, messages a customer or changes consent: decided in the business (hub spec D7); one click opens it with SSO |
@@ -460,7 +460,7 @@ Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and ale
 | BuyBack Program | `/staff/scorecard` | Money | full | Earnings: revenue, net, payouts, outstanding, per business and combined, any range, trends, drill-down |  |
 | BuyBack Program | `/staff/shop` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a settings or setup form with the business's own validation: edited in the business; the hub reads it where the door offers a read; no read for it in the business door yet |
 | BuyBack Program | `/staff/todos` | To dos, alerts, activity | full | Inbox, To dos and alerts; Activity |  |
-| BuyBack Program | `/staff/visitors` | Visitors | full | Visitors: each business's live view side by side, every 30 s |  |
+| BuyBack Program | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business; its live view under it until its map is connected |  |
 | BuyBack Program | `/admin/investors` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | BuyBack Program | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | opens in the business with one click (SSO); the business door has no read for it yet |
 | BuyBack Program | `/admin/market-prices` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes a price: decided in the business (hub spec D7); one click opens it with SSO |

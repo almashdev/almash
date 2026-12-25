@@ -34,7 +34,8 @@ export async function visitSeen(rpc: LiveMapRpc, v: Visit, o: VisitOptions = {})
     const path = pageField(v.path);
     if (v.event !== 'end' && (!path?.startsWith('/') || PORTALS.test(path) || o.skip?.test(path))) return false;
     const base = { event: v.event, visitor: v.visitor, session: v.session ?? (await addressKey(`${v.visitor}|${ua}`, 'visit', ''))!, path };
-    if (v.event !== 'page') return await rpc<boolean>('visit_seen', { p: base });
+    // a beat may start a new visit (the tab came back after half an hour), so it says where from like a page does
+    if (v.event === 'end') return await rpc<boolean>('visit_seen', { p: base });
     const from = host(v.referrer), g = geoFromHeaders(v.headers);
     const source = from && from === o.host?.toLowerCase().replace(/^www\./, '') && !v.utm?.source ? null : lensChannel(from, v.utm).channel;
     return await rpc<boolean>('visit_seen', { p: { ...base, source, device: deviceOf(ua), country: g.country, region: g.region, city: g.city, lat: g.lat?.toString() ?? null, lng: g.lng?.toString() ?? null } });
