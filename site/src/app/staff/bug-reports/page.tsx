@@ -29,9 +29,9 @@ export default async function BugReports({ searchParams }: { searchParams: Promi
       await call('bug_report_update', st.session.staff_id, { id: String(fd.get('id')), status: String(fd.get('status')), note: String(fd.get('note') ?? ''), fixed_in: String(fd.get('fixed_in') ?? '') });
     }
     return (
-      <section>
+      <section className="portal-stack">
         <p><Link href="/staff/bug-reports">All bug reports</Link></p>
-        <h1>{b.number}: {STATUS[b.status] ?? b.status}</h1>
+        <h1 className="h-2">{b.number}: {STATUS[b.status] ?? b.status}</h1>
         <p className="note">{SEV[b.severity]}, from {b.reporter?.name ?? 'staff'}, {when(b.created_at)}, on {b.page_path}</p>
         <p>{b.happened}</p>{b.expected ? <p><b>Expected:</b> {b.expected}</p> : null}{b.steps ? <pre className="akbr-pre">{b.steps}</pre> : null}
         {b.screenshots?.length ? <div className="akbr-shots">{b.screenshots.map((p) => (
@@ -52,11 +52,11 @@ export default async function BugReports({ searchParams }: { searchParams: Promi
   }
   const r = await call<{ reports: Row[] }>('bug_reports_read', by, {});
   return (
-    <section>
-      <h1>Bug reports</h1>
+    <section className="portal-stack">
+      <h1 className="h-2">Bug reports</h1>
       <p className="note">What staff sent with Report a bug, newest first.</p>
-      {r.reports.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Report</th><th>How bad</th><th>What happened</th><th>Status</th><th>Sent</th></tr></thead><tbody>
-        {r.reports.map((b) => <tr key={b.id}><td><Link href={`/staff/bug-reports?id=${b.id}`}>{b.number}</Link></td><td>{SEV[b.severity]}</td><td>{b.happened}</td><td>{STATUS[b.status]}</td><td>{when(b.created_at)}</td></tr>)}
+      {r.reports.length ? <div style={{ overflowX: 'auto' }}><table className="cards"><thead><tr><th>Report</th><th>How bad</th><th>What happened</th><th>Status</th><th>Sent</th></tr></thead><tbody>
+        {r.reports.map((b) => <tr key={b.id}><td data-l="Report"><Link href={`/staff/bug-reports?id=${b.id}`}>{b.number}</Link></td><td data-l="How bad">{SEV[b.severity]}</td><td data-l="What happened">{b.happened}</td><td data-l="Status">{STATUS[b.status]}</td><td data-l="Sent">{when(b.created_at)}</td></tr>)}
       </tbody></table></div> : <p className="note">No bug reports yet.</p>}
     </section>
   );
