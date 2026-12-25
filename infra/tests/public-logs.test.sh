@@ -8,9 +8,9 @@ if grep -nE 'vars\.(DEPLOY|SERVER)_(HOST|KNOWN_HOSTS)' .github/workflows/*.yml; 
 # shellcheck disable=SC1090
 source <(sed -n '/^app_requests()/,/^}/p' infra/lib/crawl.sh)
 line() { printf '2026/12/24 01:01:01.1\tINFO\thttp.log.access.log0\thandled request\t{"request":{"host":"%s","uri":"%s","client_ip":"192.0.2.7","headers":{"User-Agent":["%s"]}},"duration":%s,"status":%s}\n' "$@"; }
-out=$( { line shop.example.test '/boats/one?q=guest' Mozilla 2.5 200; line SHOP.example.test /stays/x Googlebot 0.1 502; line shop.example.test /jane.doe@example.test Mozilla 0.1 200; line shop.example.test /15555550100 Mozilla 0.1 200; line other.example.test / x 1 200; echo junk; } | app_requests shop.example.test)
-grep -q '^last 15 minutes: 4 requests, 1 failed, slowest 2500 ms' <<<"$out" || { echo "FAIL: counts"; echo "$out"; exit 1; }
+out=$( { line shop.example.test '/boats/one?q=guest' Mozilla 2.5 200; line SHOP.example.test /stays/x Googlebot 0.1 502; line shop.example.test /jane.doe@example.test Mozilla 0.1 200; line shop.example.test /15555550100 Mozilla 0.1 429; line other.example.test / x 1 200; echo junk; } | app_requests shop.example.test)
+grep -q '^last 15 minutes: 4 requests, 1 failed, 1 turned away, slowest 2500 ms' <<<"$out" || { echo "FAIL: counts"; echo "$out"; exit 1; }
 grep -q '^  from 1 visitors; the busiest made 4, the ten busiest 4$' <<<"$out" || { echo "FAIL: visitors"; echo "$out"; exit 1; }
 if grep -qE '192\.0\.2\.7|guest|one|jane|1555' <<<"$out"; then echo "FAIL: a personal part is printed"; exit 1; fi
-[ "$(app_requests shop.example.test < /dev/null | head -n 1)" = "last 15 minutes: 0 requests, 0 failed, slowest 0 ms, middle 0 ms" ] || { echo "FAIL: no requests"; exit 1; }
+[ "$(app_requests shop.example.test < /dev/null | head -n 1)" = "last 15 minutes: 0 requests, 0 failed, 0 turned away, slowest 0 ms, middle 0 ms" ] || { echo "FAIL: no requests"; exit 1; }
 echo "public-logs: ok"

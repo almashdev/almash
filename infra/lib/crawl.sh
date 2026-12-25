@@ -30,7 +30,7 @@ app_requests() {
           p: (((.request.uri // "/") | split("?")[0] | split("/")[1] // "") as $f
               | if $f == "" or ($f | test("^[a-z][a-z-]{0,20}$")) then "/" + $f else "/(other)" end) }) catch empty' |
     jq -s -r '
-      def line: "\(length) requests, \(map(select(.s >= 500)) | length) failed, slowest \(map(.ms) | max // 0) ms, middle \(map(.ms) | sort | .[length / 2 | floor] // 0) ms";
+      def line: "\(length) requests, \(map(select(.s >= 500)) | length) failed, \(map(select(.s == 429)) | length) turned away, slowest \(map(.ms) | max // 0) ms, middle \(map(.ms) | sort | .[length / 2 | floor] // 0) ms";
       "last 15 minutes: \(line)",
       (group_by(.v) | map(length) | sort | reverse | "  from \(length) visitors; the busiest made \(.[0] // 0), the ten busiest \(.[0:10] | add // 0)"),
       (group_by(.a)[] | "  by \(.[0].a): \(line)"),
