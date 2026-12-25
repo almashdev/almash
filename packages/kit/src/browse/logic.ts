@@ -54,7 +54,7 @@ export function inUse(filters: Filter[], s: BrowseState): Array<{ id: string; la
     if (!isOn(f, s)) return [];
     if (f.kind === 'many') return chosen(s, f.key).map((v) => { const next = toggle(s, f.key, v); return { id: `${f.key}:${v}`, label: f.options.find((o) => o.value === v)?.label ?? v, next: next[f.key] ? next : without(f, s) }; });
     const next = without(f, s);
-    if (f.kind === 'one') return [{ id: f.key, label: f.options.find((o) => o.value === s[f.key])?.label ?? s[f.key]!, next }];
+    if (f.kind === 'one') return [{ id: f.key, label: `${f.label}: ${f.options.find((o) => o.value === s[f.key])?.label ?? s[f.key]!}`, next }];
     if (f.kind === 'flag') return [{ id: f.key, label: f.label, next }];
     if (f.kind === 'text') return [{ id: f.key, label: `"${s[f.key]}"`, next }];
     const [a, b] = f.keys.map((k) => s[k]);

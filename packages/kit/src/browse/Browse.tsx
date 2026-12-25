@@ -59,7 +59,7 @@ export function Browse({ path, filters, state, sorts, total, page, pages, noun, 
     if (f.kind === 'flag') return <label className="bw__tick bw__field" key={f.key}><input type="checkbox" name={f.key} value="1" checked={state[f.key] === '1'} onChange={() => set({ [f.key]: state[f.key] === '1' ? '' : '1' })} /><span>{f.label}{f.n !== undefined && <span className="bw__n">{f.n.toLocaleString('en-CA')}</span>}</span></label>;
     if (f.kind === 'text') return <label className="bw__field" key={f.key}><span className="bw__label">{f.label}</span><input type="search" maxLength={80} {...typed(f.key)} /></label>;
     const dates = f.kind === 'dates';
-    return (<fieldset className="bw__field" key={f.key}><legend className="bw__label">{f.label}</legend><div className="bw__two">{f.keys.map((k, i) => { const { key, ...p } = typed(k); return (
+    return (<fieldset className="bw__field" key={f.key}><legend className="bw__label">{f.label}</legend><div className={`bw__two${dates ? ' bw__two--dates' : ''}`}>{f.keys.map((k, i) => { const { key, ...p } = typed(k); return (
       <label key={key}><span className="bw__small">{f.labels[i]}</span>{dates
         ? <input type="date" min={i ? state[f.keys[0]] || f.min : f.min} name={k} defaultValue={state[k] ?? ''} suppressHydrationWarning onChange={(e) => { const v = e.target.value; if (!v || /^20\d\d-/.test(v)) set(i === 0 && v && (state[f.keys[1]] ?? '') <= v ? { [k]: v, [f.keys[1]]: '' } : { [k]: v }); }} />
         : <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6} {...p} />}</label>); })}</div>{f.hint && <p className="bw__hint">{f.hint}</p>}{untold}</fieldset>);

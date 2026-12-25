@@ -21,7 +21,7 @@ test('a change starts at page one, an empty value leaves the address', () => {
 test('the filters in use can go one at a time, with their "not told" places', () => {
   const s = { type: 'boat', home: 'condo', max: '200', open: 'home', sort: 'low' };
   const u = inUse(F, s);
-  assert.deepEqual(u.map((x) => x.label), ['Boats', 'Condo', 'Price: up to 200']);
+  assert.deepEqual(u.map((x) => x.label), ['What: Boats', 'Condo', 'Price: up to 200']);
   assert.deepEqual(u[1]!.next, { type: 'boat', max: '200', sort: 'low' });
   assert.deepEqual(without(F[2]!, s), { type: 'boat', home: 'condo', open: 'home', sort: 'low' });
   assert.deepEqual(cleared(s), { sort: 'low' });
