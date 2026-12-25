@@ -140,7 +140,8 @@ cmd_job() {
     boook:supply-gta | boook:supply-on | boook:supply-ca | boook:supply-sites | boook:supply-counts)
       # REQ-119: local businesses of Boook from the newest Overture Maps release (the Toronto area, Ontario, Canada), or their own
       # websites; no email leaves; prints counts only; safe to run again. Off switch: Boook's Admin setting supply_on.
-      job_run_node "$s" "$dir" "$supply ${name#supply-}" ;;
+      # by hand, 40 minutes of websites at a time: the runs of other jobs wait in the same queue (the weekly timer reads for 150)
+      job_run_node "$s" "$dir" "export SITE_MINUTES=40; $supply ${name#supply-}" ;;
     boook:supply-refresh)
       # REQ-119: the same by itself (almash-supply.timer, once a week): the provinces already on the site when Overture has a new
       # release, then the websites that are due.
