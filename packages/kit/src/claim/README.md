@@ -7,7 +7,7 @@ A business takes over its own page (REQ-112): proof first, then its details, a p
 - **A no counts.** After an undo every claim of that page goes to a person. After a refusal or an end by the team that address gets no link for 30 days, and others at that page wait for a person too.
 - **One answer for everybody**, whether the page exists, has an owner or not. Tries are limited by place, by page and by address.
 - **Steps**, each saved. The link gives a session of the steps only (cookie), not an account. The account is always for the address that was proven.
-- **Reminders** on day 2, 5 and 10, one email a day for an address, then a To do. They stop when the claim ends: done, "I did not ask for this", unsubscribed, page removed, or 30 days.
+- **Reminders** on day 2, 5 and 10, one email a day for an address, then a To do. Only somebody who opened the link gets them: a stranger may have typed the address, so a link nobody opened stays one email in all and becomes a To do on day 2. They stop when the claim ends: done, "I did not ask for this", unsubscribed, page removed, or 30 days.
 - **Staff** see every claim with its proof. An Admin undoes a wrong one: the brand's `biz_claim_detach(claim, true)` puts the page back as it was, closes the account and holds its money. An owner who deletes the account gives the page back (`biz_claim_forget` calls it with false), and the claim can still be marked as wrong.
 
 Wire it up:

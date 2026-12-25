@@ -182,7 +182,7 @@ select test.eq('refused: closed for a month', pg_temp.start('chain-east', 'east@
 
 -- ---------------------------------------------------------------- reminders: day 2, 5 and 10
 insert into app.fx_shop (id, name, slug, place, website) values ('00000000-0000-4000-8000-000000470010', 'Slow Co', 'slow', 'Sudbury', 'https://slow.example.test'), ('00000000-0000-4000-8000-000000470011', 'Slow Two', 'slow-two', 'Sudbury', 'https://slowtwo.example.test');
-insert into app.biz_claim (business_id, email, via, status, proof, remind_from, last_mail_at) values ('00000000-0000-4000-8000-000000470010', 'me@slow.example.test', 'page', 'sent', 'site_domain', '2026-03-02 15:00Z', '2026-03-02 15:00Z'), ('00000000-0000-4000-8000-000000470011', 'me@slow.example.test', 'page', 'sent', 'call', '2026-03-02 15:00Z', '2026-03-02 15:00Z');
+insert into app.biz_claim (business_id, email, via, status, proof, remind_from, last_mail_at, proven_at) values ('00000000-0000-4000-8000-000000470010', 'me@slow.example.test', 'page', 'proven', 'site_domain', '2026-03-02 15:00Z', '2026-03-02 15:00Z', '2026-03-02 15:00Z'), ('00000000-0000-4000-8000-000000470011', 'me@slow.example.test', 'page', 'proven', 'call', '2026-03-02 15:00Z', '2026-03-02 15:00Z', '2026-03-02 15:00Z');
 update app.biz_claim set status = 'ended' where email <> 'me@slow.example.test' and status in ('sent', 'check', 'proven');
 create function pg_temp.due(p text) returns integer language sql as $$ select jsonb_array_length(app.biz_claim_due(p::timestamptz) -> 'mails') $$;
 select test.eq('not before day 2, not at night', pg_temp.due('2026-03-03 16:00Z') || '|' || pg_temp.due('2026-03-05 04:00Z'), '0|0');
@@ -193,7 +193,12 @@ select pg_temp.due('2026-03-15 17:00Z');
 select test.eq('then a person', (select count(*) from app.fx_todo where title like 'Help finish a claim: Slow%'), 2::bigint);
 select pg_temp.due('2026-04-02 17:00Z');
 select test.eq('after 30 days the page is free again, and the To do closes', (select string_agg(distinct status || why, ',') from app.biz_claim where email = 'me@slow.example.test') || (select count(*) from app.fx_todo where title like 'Help finish a claim: Slow%'), 'endednot finished0');
-insert into app.biz_claim (business_id, email, via, status, proof, remind_from) values ('00000000-0000-4000-8000-000000470010', 'nobody@example.test', 'page', 'sent', 'call', '2026-03-02 15:00Z');
+insert into app.biz_claim (business_id, email, via, status, proof, remind_from, last_mail_at) values ('00000000-0000-4000-8000-000000470011', 'typed@example.test', 'page', 'sent', 'call', '2026-03-02 15:00Z', '2026-03-02 15:00Z');
+create temp table o47 as select sum(pg_temp.due(d)) as n from unnest(array['2026-03-04 17:00Z', '2026-03-05 17:00Z', '2026-03-07 17:30Z', '2026-03-12 17:00Z', '2026-03-20 17:00Z']) d;
+select test.eq('a link nobody opened: that one email in all, however long it waits, and a To do for a person',
+  (select n from o47) || '|' || (select reminders || status from app.biz_claim where email = 'typed@example.test') || '|' || (select count(*) from app.fx_todo where title like 'Help finish a claim: Slow Two%'), '0|0sent|1');
+delete from app.biz_claim where email = 'typed@example.test'; delete from app.fx_todo where title like 'Help finish a claim: Slow Two%';
+insert into app.biz_claim (business_id, email, via, status, proof, remind_from, proven_at) values ('00000000-0000-4000-8000-000000470010', 'nobody@example.test', 'page', 'proven', 'call', '2026-03-02 15:00Z', '2026-03-02 15:00Z');
 select test.eq('who unsubscribed gets none', pg_temp.due('2026-03-04 17:00Z'), 0);
 update app.biz_claim set email = 'some@example.test' where email = 'nobody@example.test'; update app.fx_shop set gone = true where slug = 'slow';
 create temp table g47 as select pg_temp.due('2026-03-04 17:00Z') as n;
