@@ -10,7 +10,7 @@ insert into app.contact_consent (email, brand_id, channel, status, basis, at) va
 insert into app.email_suppression (address, reason) values ('late@example.test', 'unsubscribe');
 create function pg_temp.at(p text) returns timestamptz language sql as $$ select p::timestamp at time zone 'America/Toronto' $$;
 create function pg_temp.next(p text) returns jsonb language sql as $$ select app.greeting_next(25, pg_temp.at(p)) $$;
-create function pg_temp.done(p text) returns void language sql as $$ select app.greeting_done((x ->> 'run_id')::uuid, x ->> 'email', pg_temp.at(p)) from jsonb_array_elements(pg_temp.next(p)) x $$;
+create function pg_temp.done(p text) returns void language sql as $$ select app.greeting_queue((x ->> 'run_id')::uuid, x ->> 'email', 'Hello', '<p>Hello</p>', 'Hello', 'https://example.test/u', pg_temp.at(p)) from jsonb_array_elements(pg_temp.next(p)) x $$;
 
 select test.eq('off until the business turns it on', app.greeting_open(pg_temp.at('2030-10-14 10:30')), 'off');
 select app.greeting_save('{"enabled": true}');
@@ -23,6 +23,8 @@ select test.eq('a run that stopped in between adds no points again, and still sa
 select test.eq('one capped code, 14 days', (select code || ' ' || bps || ' ' || max_cents || ' ' || (until_at at time zone 'America/Toronto')::date from app.fx_greet_code), 'THANKSGIVINGGIFT30 500 5000 2030-10-29');
 select pg_temp.done('2030-10-14 10:34');
 select test.eq('and nobody twice', pg_temp.next('2030-10-14 10:35'), '[]'::jsonb);
+select test.eq('a second worker with the same person writes nothing', (select bool_or(app.greeting_queue(run_id, email, 'Hello', 'h', 't', 'https://example.test/u'))::text from app.greeting_send)
+  || (select count(*) from app.notification_outbox where template = 'holiday_greeting'), 'false2');
 
 select app.greeting_open(pg_temp.at('2030-11-11 11:00'));
 select test.eq('a day of remembrance: words only', (select x ->> 'points' || (x ->> 'offer') || (x ->> 'solemn') from jsonb_array_elements(pg_temp.next('2030-11-11 11:01')) x where x ->> 'name' = 'Ann'), '0{}true');
@@ -38,3 +40,12 @@ select app.greeting_open(pg_temp.at('2030-12-25 10:02'));
 select test.eq('and who waited is skipped', (select reason from app.greeting_send w join app.greeting_run r on r.id = w.run_id where r.code = 'christmas'), 'switched off');
 select test.throws('a day moves by a week at most', $q$select app.greeting_save(jsonb_build_object('code', 'eid_al_fitr', 'next_on', ((select min(on_date) from app.greeting_date where code = 'eid_al_fitr' and on_date >= current_date) + 8)::text))$q$);
 select test.eq('25 holidays, two of them solemn', (select count(*) || ' ' || count(*) filter (where is_solemn) from app.greeting_holiday), '25 2');
+-- a business's points that fail never stop the greeting, and a holiday moved onto a day of remembrance gives way
+select app.greeting_save('{"enabled": true}');
+create or replace function app.greeting_points(p_email text, p_points integer, p_key text, p_note text) returns integer language plpgsql as $$ begin raise exception 'broken'; end $$;
+update app.greeting_date set on_date = '2031-11-11' where code = 'diwali' and extract(year from on_date) = 2031;
+select test.eq('a day of remembrance wins', app.greeting_open(pg_temp.at('2031-11-11 10:30')), 'remembrance_day: 1');
+select app.greeting_open(pg_temp.at('2031-12-25 10:30'));
+select test.eq('broken points: the greeting goes without them', (select x ->> 'points' from jsonb_array_elements(pg_temp.next('2031-12-25 10:31')) x), '0');
+insert into app.contact_consent (email, brand_id, channel, status, basis, at) values ('ann@example.test', 'greet', 'email', 'withdrawn', 'transactional', now() + interval '1 minute');
+select test.eq('a withdrawal counts on any basis', app.greeting_may('Ann@example.test'), false);

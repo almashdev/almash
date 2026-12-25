@@ -6,6 +6,8 @@ On the day of each of 25 holidays (Canada's, Eid, Ramadan, Diwali, Lunar New Yea
 
 ## Steps for a business
 
+Only one greeting goes a day. Where two holidays share a day (Eid al-Fitr and Valentine's Day in 2029), the one with the lower `sort` goes, and a day of remembrance always wins.
+
 1. The next numbered migration: the business's three functions first (`app.greeting_people`, `app.greeting_code`, `app.greeting_points`: what each must do is at the top of the file), then the text of `sql/holiday-greetings.sql.tmpl`. No placeholders. Add the functions to the pinned list of `db/tests/02_security.sql` where there is one.
 2. The code follows the business's own promo codes: percent off with a cap, once a person, never added to another discount. A business without codes returns false; one without points returns 0. The greeting then says only what is true.
 3. Points from a greeting never count toward a tier and never keep old points from lapsing.
@@ -14,9 +16,12 @@ On the day of each of 25 holidays (Canada's, Eid, Ramadan, Diwali, Lunar New Yea
 
 ```ts
 import { runGreetings } from '@almash/kit/greetings/model';
-await runGreetings({ open: () => rpc('greeting_open'), next: (n) => rpc('greeting_next', { p_limit: n }), queue: (row, words) => queueMarketing(row, words), done: (run, email) => rpc('greeting_done', { p_run: run, p_email: email }) });
+await runGreetings({ open: () => rpc('greeting_open'), next: (n) => rpc('greeting_next', { p_limit: n }), queue: async (row, words) => {
+  const m = greetingEmail(row, words); // the business's own template
+  return rpc('greeting_queue', { p_run: row.run_id, p_email: row.email, p_subject: m.subject, p_html: m.html, p_text: m.text, p_unsubscribe: m.unsubscribe });
+} });
 ```
 
-`queueMarketing` writes to the outbox under `row.dedupe`, so a repeat changes nothing. It throws when the email could not be written.
+`greeting_queue` writes the email in the outbox and marks the person in one step, so nobody gets two. An error of the database must throw.
 6. Admin: `<GreetingsAdmin data={list} save={action} codes points />` from `@almash/kit/greetings` with `app.greeting_list()`, and the styles `@almash/kit/greetings/greetings.css`. The action checks the Admin, then calls `app.greeting_save(greetingForm(form))` and writes the audit log. Sales sees the list without `save`.
 7. `app.greeting_settings.enabled` is false. The migration of a business that is live, has its mailing address set and may send marketing email turns it on; any other business leaves it off for its Admin.

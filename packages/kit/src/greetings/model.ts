@@ -2,7 +2,7 @@
 // the minute job that sends them and the words an email needs. No React, so Node tests and the tick may import it.
 export interface GreetingOffer { code?: string; bps?: number; max_cents?: number; ends_on?: string }
 export interface GreetingRow {
-  run_id: string; email: string; name: string | null; dedupe: string; holiday: string; greeting: string; message: string;
+  run_id: string; email: string; name: string | null; holiday: string; greeting: string; message: string;
   solemn: boolean; points: number; offer: GreetingOffer;
 }
 export interface GreetingWords {
@@ -32,10 +32,9 @@ export interface GreetingDeps {
   open(): Promise<unknown>;
   /** app.greeting_next(limit) */
   next(limit: number): Promise<GreetingRow[]>;
-  /** Puts one marketing email in the outbox, once per `row.dedupe` (a repeat changes nothing). Throws when it could not. */
-  queue(row: GreetingRow, words: GreetingWords): Promise<unknown>;
-  /** app.greeting_done(run, email) */
-  done(run: string, email: string): Promise<unknown>;
+  /** Writes one marketing email and hands it to app.greeting_queue(run, email, subject, html, text, unsubscribe link), which puts it
+   *  in the outbox and marks the person in one step. False: somebody else already did. */
+  queue(row: GreetingRow, words: GreetingWords): Promise<boolean>;
 }
 
 /** The minute job. A row whose email could not be queued stays waiting and is tried on the next minute. */
@@ -43,7 +42,7 @@ export async function runGreetings(d: GreetingDeps, limit = 25): Promise<{ queue
   await d.open();
   let queued = 0, failed = 0, first: unknown;
   for (const r of await d.next(limit)) {
-    try { await d.queue(r, greetingWords(r)); await d.done(r.run_id, r.email); queued++; } catch (e) { failed++; first ??= e; }
+    try { if (await d.queue(r, greetingWords(r))) queued++; } catch (e) { failed++; first ??= e; }
   }
   if (failed && !queued) throw new Error(`No greeting could be queued (${failed}): ${first instanceof Error ? first.message : String(first)}`);
   return { queued, failed };

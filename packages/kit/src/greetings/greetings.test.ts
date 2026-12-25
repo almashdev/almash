@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { greetingForm, greetingWords, runGreetings, type GreetingRow } from './model.ts';
 
-const row = (email: string, more: Partial<GreetingRow> = {}): GreetingRow => ({ run_id: 'r', email, name: 'Ann', dedupe: `greeting:r:${email}`, holiday: 'Thanksgiving', greeting: 'Happy Thanksgiving',
+const row = (email: string, more: Partial<GreetingRow> = {}): GreetingRow => ({ run_id: 'r', email, name: 'Ann', holiday: 'Thanksgiving', greeting: 'Happy Thanksgiving',
   message: 'we are thankful for you.', solemn: false, points: 100, offer: { code: 'THANKSGIVINGGIFT30', bps: 500, max_cents: 5000, ends_on: '2030-10-28' }, ...more });
 
 test('an email says the gift it carries, and nothing it does not', () => {
@@ -17,9 +17,8 @@ test('a day of remembrance never carries a gift', () => {
   assert.deepEqual([w.code, w.points], [null, null]);
 });
 test('an email that could not be queued stays for the next minute; the rest go', async () => {
-  const done: string[] = [];
-  const d = { open: async () => 'open', next: async () => [row('a'), row('b')], queue: async (r: GreetingRow) => { if (r.email === 'a') throw new Error('no'); }, done: async (_: string, e: string) => { done.push(e); } };
-  assert.deepEqual([await runGreetings(d), done], [{ queued: 1, failed: 1 }, ['b']]);
+  const d = { open: async () => 'open', next: async () => [row('a'), row('b'), row('c')], queue: async (r: GreetingRow) => { if (r.email === 'a') throw new Error('no'); return r.email === 'b'; } };
+  assert.deepEqual(await runGreetings(d), { queued: 1, failed: 1 });
   await assert.rejects(runGreetings({ ...d, next: async () => [row('a')] }), /No greeting could be queued/);
 });
 test('the form: money in cents, percent in hundredths, an empty number is refused', () => {

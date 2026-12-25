@@ -1,5 +1,5 @@
 -- A greeting on every holiday, with a small code and points (kit 0.83.0, REQ-132). After platform.sql.tmpl and
--- telephony.sql.tmpl (app.contact_consent, app.email_suppression). No placeholders. Nothing is sent until the business turns
+-- telephony.sql.tmpl (app.notification_outbox, app.contact_consent, app.email_suppression). No placeholders. Nothing is sent until the business turns
 -- it on (app.greeting_settings.enabled) and its minute tick calls runGreetings (@almash/kit/greetings).
 --   * 25 holidays with their words, their days to the end of 2036. Ramadan and Eid follow the calculated calendar; an Admin can
 --     move a day by 7. Passover, Rosh Hashanah and Hanukkah are greeted the day before, as they begin at sunset.
@@ -59,6 +59,7 @@ create table app.greeting_send (
   status  text not null default 'waiting' check (status in ('waiting', 'queued', 'skipped')),
   reason  text,
   points  integer,
+  tries   integer not null default 0,
   at      timestamptz,
   primary key (run_id, email)
 );
@@ -94,7 +95,7 @@ insert into app.greeting_holiday (code, name, greeting, message, is_solemn, sort
 insert into app.greeting_date (code, on_date)
 select v.code, d from (values
   ('new_year', '{2027-01-01,2028-01-01,2029-01-01,2030-01-01,2031-01-01,2032-01-01,2033-01-01,2034-01-01,2035-01-01,2036-01-01}'::date[]),
-  ('lunar_new_year', '{2027-02-07,2028-01-26,2029-02-13,2030-02-02,2031-01-23,2032-02-11,2033-01-31,2034-02-19,2035-02-08,2036-01-28}'::date[]),
+  ('lunar_new_year', '{2027-02-06,2028-01-26,2029-02-13,2030-02-03,2031-01-23,2032-02-11,2033-01-31,2034-02-19,2035-02-08,2036-01-28}'::date[]),
   ('valentines_day', '{2027-02-14,2028-02-14,2029-02-14,2030-02-14,2031-02-14,2032-02-14,2033-02-14,2034-02-14,2035-02-14,2036-02-14}'::date[]),
   ('family_day', '{2027-02-15,2028-02-21,2029-02-19,2030-02-18,2031-02-17,2032-02-16,2033-02-21,2034-02-20,2035-02-19,2036-02-18}'::date[]),
   ('ramadan', '{2027-02-08,2028-01-28,2029-01-16,2030-01-05,2030-12-26,2031-12-16,2032-12-04,2033-11-23,2034-11-12,2035-11-01,2036-10-21}'::date[]),
@@ -130,12 +131,13 @@ begin
   end loop;
 end $$;
 
--- the newest answer counts; an implied one (an enquiry, not a tick) holds for 6 months (CASL); an address that unsubscribed,
+-- one database is one business. The newest answer counts; an implied one (an enquiry, not a tick) holds for 6 months (CASL); an address that unsubscribed,
 -- bounced or complained gets nothing
+create index if not exists contact_consent_newest_email on app.contact_consent (lower(btrim(email)), at desc) where channel = 'email';
 create function app.greeting_may(p_email text) returns boolean
 language sql stable security definer set search_path = app, pg_temp as $$
   select coalesce((select c.status = 'granted' and (c.basis = 'express' or c.at > now() - interval '6 months') from app.contact_consent c
-                    where lower(btrim(c.email)) = lower(btrim(p_email)) and c.channel = 'email' and c.basis <> 'transactional' order by c.at desc, c.id desc limit 1), false)
+                    where lower(btrim(c.email)) = lower(btrim(p_email)) and c.channel = 'email' and (c.basis <> 'transactional' or c.status = 'withdrawn') order by c.at desc, c.id desc limit 1), false)
      and not exists (select 1 from app.email_suppression s where s.address = lower(btrim(p_email)))
 $$;
 
@@ -156,7 +158,7 @@ begin
   if not s.enabled then return 'off'; end if;
   if v_hour < s.from_hour or v_hour >= s.until_hour then return 'outside the hours'; end if;
   select x.* into h from app.greeting_date d join app.greeting_holiday x on x.code = d.code
-   where d.on_date = v_day and x.enabled order by x.sort limit 1;
+   where d.on_date = v_day and x.enabled order by x.is_solemn desc, x.sort limit 1; -- a day of remembrance always wins
   if h.code is null then return 'no holiday'; end if;
   -- one a day, and one a holiday: a day moved after its email went does not send it again
   if exists (select 1 from app.greeting_run r where r.on_date = v_day or (r.code = h.code and r.on_date > v_day - 20)) then return 'open'; end if;
@@ -177,8 +179,18 @@ begin
   return h.code || ': ' || n;
 end $$;
 
--- the next people of today's greeting, each with their points added and all the email says. The site puts each email in its
--- outbox under dedupe and then calls greeting_done: a run that stops in between is taken up again, and nobody gets two.
+-- points that could not be added never stop the greeting: the email then does not name them
+create function app.greeting_gift(p_email text, p_points integer, p_key text, p_note text) returns integer
+language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  return coalesce(app.greeting_points(p_email, p_points, p_key, p_note), 0);
+exception when others then
+  raise warning 'greeting points: %', sqlerrm;
+  return 0;
+end $$;
+
+-- the next people of today's greeting, each with their points added and all the email says. The site writes each email and hands
+-- it to greeting_queue. A run that stops in between is taken up again.
 create function app.greeting_next(p_limit integer default 25, p_now timestamptz default now()) returns jsonb
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare
@@ -188,26 +200,34 @@ begin
   for w in select q.run_id, q.email, q.name, q.points, r.code, r.on_date, r.offer, h.name as holiday, h.greeting, h.message, h.is_solemn
              from app.greeting_send q join app.greeting_run r on r.id = q.run_id join app.greeting_holiday h on h.code = r.code
             where q.status = 'waiting' and r.on_date = (p_now at time zone 'America/Toronto')::date and h.enabled and s.enabled
-            order by q.email limit least(greatest(p_limit, 1), 200) for update of q skip locked loop
+            order by q.tries, q.email limit least(greatest(p_limit, 1), 200) for update of q skip locked loop
     if not app.greeting_may(w.email) then
       update app.greeting_send set status = 'skipped', reason = 'unsubscribed or not to be emailed', at = p_now where run_id = w.run_id and email = w.email;
       continue;
     end if;
     if w.points is null then
       w.points := case when w.is_solemn or s.points = 0 then 0
-        else coalesce(app.greeting_points(w.email, s.points, 'greeting:' || w.code || ':' || w.on_date || ':' || md5(w.email), w.holiday || ': a gift'), 0) end;
+        else app.greeting_gift(w.email, s.points, 'greeting:' || w.code || ':' || w.on_date || ':' || md5(w.email), w.holiday || ': a gift') end;
       update app.greeting_send set points = w.points where run_id = w.run_id and email = w.email;
     end if;
-    v_out := v_out || jsonb_build_object('run_id', w.run_id, 'email', w.email, 'name', w.name, 'dedupe', 'greeting:' || w.run_id || ':' || w.email,
+    -- one whose email keeps failing goes behind the others
+    update app.greeting_send set tries = tries + 1 where run_id = w.run_id and email = w.email;
+    v_out := v_out || jsonb_build_object('run_id', w.run_id, 'email', w.email, 'name', w.name,
       'holiday', w.holiday, 'greeting', w.greeting, 'message', w.message, 'solemn', w.is_solemn, 'points', w.points, 'offer', w.offer);
   end loop;
   return v_out;
 end $$;
 
-create function app.greeting_done(p_run uuid, p_email text, p_now timestamptz default now()) returns void
-language sql security definer set search_path = app, pg_temp as $$
-  update app.greeting_send set status = 'queued', at = p_now where run_id = p_run and email = p_email and status = 'waiting'
-$$;
+-- the email goes in the outbox and the person is marked in one step, so nobody gets two. False: already greeted, or too late.
+create function app.greeting_queue(p_run uuid, p_email text, p_subject text, p_html text, p_text text, p_unsubscribe text, p_now timestamptz default now()) returns boolean
+language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  update app.greeting_send set status = 'queued', at = p_now where run_id = p_run and email = p_email and status = 'waiting';
+  if not found then return false; end if;
+  insert into app.notification_outbox (to_address, subject, html, body_text, category, template, unsubscribe_url)
+  values (p_email, p_subject, p_html, p_text, 'marketing', 'holiday_greeting', p_unsubscribe);
+  return true;
+end $$;
 
 -- ------------------------------------------------------------------ Admin. The site checks that the caller is an Admin.
 create function app.greeting_list() returns jsonb
@@ -244,7 +264,7 @@ begin
     message = coalesce(nullif(btrim(p ->> 'message'), ''), message) where code = v_code;
 end $$;
 
-revoke all on function app.greeting_may(text), app.greeting_open(timestamptz), app.greeting_next(integer, timestamptz), app.greeting_done(uuid, text, timestamptz),
-  app.greeting_list(), app.greeting_save(jsonb), app.greeting_people(), app.greeting_code(text, text, integer, bigint, timestamptz, timestamptz), app.greeting_points(text, integer, text, text) from public, anon, authenticated;
-grant execute on function app.greeting_may(text), app.greeting_open(timestamptz), app.greeting_next(integer, timestamptz), app.greeting_done(uuid, text, timestamptz),
-  app.greeting_list(), app.greeting_save(jsonb), app.greeting_people(), app.greeting_code(text, text, integer, bigint, timestamptz, timestamptz), app.greeting_points(text, integer, text, text) to service_role;
+revoke all on function app.greeting_may(text), app.greeting_open(timestamptz), app.greeting_next(integer, timestamptz), app.greeting_queue(uuid, text, text, text, text, text, timestamptz),
+  app.greeting_list(), app.greeting_save(jsonb), app.greeting_people(), app.greeting_code(text, text, integer, bigint, timestamptz, timestamptz), app.greeting_points(text, integer, text, text), app.greeting_gift(text, integer, text, text) from public, anon, authenticated;
+grant execute on function app.greeting_may(text), app.greeting_open(timestamptz), app.greeting_next(integer, timestamptz), app.greeting_queue(uuid, text, text, text, text, text, timestamptz),
+  app.greeting_list(), app.greeting_save(jsonb), app.greeting_people(), app.greeting_code(text, text, integer, bigint, timestamptz, timestamptz), app.greeting_points(text, integer, text, text), app.greeting_gift(text, integer, text, text) to service_role;
