@@ -1,13 +1,5 @@
-# Kit 0.71.3: what CleanGuys' and AdRunners' pictures showed (REQ-120)
+# Kit 0.71.3: the Guide me menu is alone on the screen (REQ-113)
 
-The widget (CleanGuys run 51760942518):
+`guide-me`: with a guide running, the ring and the step card stayed on top of the open Guide me menu and covered "Stop the guide". They are hidden while the menu is open and come back, on the same step, when it closes.
 
-- The medium size cut its second line ("Mon, Dec 28 · Gutter Clea..."). It shrinks a little now, and past 30 letters the time stands alone.
-- The large size was bare on an empty day. The brand's mark stands there now.
-
-The app (AdRunners, iPhone Duo):
-
-- A `Switch` in a row stood about 11 points above its label: React Native gives it `alignSelf: 'flex-start'` of its own. The kit's switches now have `alignSelf: 'center'`. A brand does the same with each `Switch` it draws itself.
-- On React Native 0.88 a view keeps the first `flexBasis` it was given. A value that changes while the view is on screen (the Duo opens, a panel appears) is not used. A brand uses `width` with `flexGrow: 0` and `flexShrink: 0`, or gives the view another `key` when the size class changes. A `flexBasis` that never changes for one view is fine.
-
-A brand takes the version and makes a new app build. Nothing changes on the server.
+Every brand: take the tag. No other step. Coming from an older version, read the notes in between (`kit-0.71.2.md` names them).
