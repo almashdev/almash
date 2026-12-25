@@ -57,3 +57,5 @@ npx almash-seo-audit http://localhost:3000 --site-types=Organization,WebSite --n
 ```
 
 Exit code 1 prints one `FAIL <path>  <reason>` line per problem.
+
+Pictures: `almash-image-audit` (from the app's root: public/ and src/) or `almash-image-audit https://site.example.test` (the sitemap's pages). Alt attribute, WebP or AVIF or SVG under 200 KB, a file name that says something, never under /api/. Icons, share images and email pictures (name ending -mail) may be PNG.

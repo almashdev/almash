@@ -11,12 +11,15 @@
 //                320px phone. Use max-width, min(), clamp(), % or a grid.
 //   ad-name      a class name that starts with "ad-". Ad blockers hide such names (.ad-card, .ad-head, .ad-table...), so the page looks
 //                empty although its data loaded. Portal pages use "adm-". Ids, test ids, slugs and other text are not looked at.
+//   client-value a page or part without 'use client' that imports a list, a string or a helper function from a 'use client' file. On the
+//                server it is a reference, not the value: the page breaks or a class attribute holds function text, and the build and the
+//                types are fine. Keep the value in a plain .ts file. No baseline: it always fails.
 //   placeholder-icon  the site builder's own logo left in public/ or src/app as the tab, phone or share icon (Almash REQ-090).
 //                Put the brand's real logo there. It has no baseline: it always fails.
 // A line (or the line above it) with "adaptive-allow" and a reason is let through: a table that scrolls in its own box, a drawing.
 import ts from 'typescript';
 import { readFileSync, realpathSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, relative, basename } from 'node:path';
+import { join, relative, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
@@ -120,6 +123,26 @@ export function adNames(src, kind) {
   return out;
 }
 
+const IS_CLIENT = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/;
+/** The values (not components, not types) a server file imports from 'use client' files. rel is the file's path from the app root,
+ *  '@/' is src/, read(path) gives a file's text or null. Exported for the unit test. */
+export function clientValues(rel, src, read) {
+  if (IS_CLIENT.test(src)) return [];
+  const out = [];
+  for (const m of src.matchAll(/import\s+(?:[\w$]+\s*,\s*)?\{([^}]+)\}\s*from\s+['"]((?:@\/|\.)[^'"]+)['"]/g)) {
+    const at = m[2].startsWith('@/') ? `src/${m[2].slice(2)}` : join(dirname(rel), m[2]);
+    const from = ['', '.tsx', '.ts', '/index.tsx', '/index.ts'].map((e) => (e || /\.tsx?$/.test(at) ? read(at + e) : null)).find((x) => x != null);
+    if (!from || !IS_CLIENT.test(from)) continue;
+    for (const raw of m[1].split(',')) {
+      const n = raw.trim().split(/\s+as\s+/)[0];
+      // a name like Act or SelfForm is a component: a server page may render it
+      if (!n || n.startsWith('type ') || /^[A-Z]\w*[a-z]/.test(n) || new RegExp(`export (type|interface) ${n}\\b`).test(from)) continue;
+      out.push(n);
+    }
+  }
+  return out;
+}
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const icons = ['public', 'src/app'].flatMap((d) => (existsSync(join(WEB, d)) ? readdirSync(join(WEB, d)).map((f) => join(d, f)) : []))
     .filter((f) => /\.(png|svg|ico)$/.test(f) && isPlaceholderIcon(readFileSync(join(WEB, f))));
@@ -130,9 +153,12 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const byName = new Map(); // component name -> files
   const found = new Map(); // key -> [{ where, text }]
   const add = (k, w) => found.set(k, [...(found.get(k) ?? []), w]);
+  const refs = [];
+  const read = (p) => { const f = join(WEB, p); return existsSync(f) && statSync(f).isFile() ? readFileSync(f, 'utf8') : null; };
   for (const f of walk(join(WEB, 'src'), '.tsx')) {
     const rel = relative(WEB, f);
     const src = readFileSync(f, 'utf8');
+    for (const n of clientValues(rel, src, read)) refs.push(`${rel}: ${n}`);
     if (!ROUTE.test(basename(f))) for (const n of new Set(componentNames(src, rel))) byName.set(n, [...(byName.get(n) ?? []), rel]);
     if (!WIDTH_EXEMPT.test(rel)) for (const b of fixedWidths(src, 'tsx')) add(`${rel}|fixed-width|${createHash('sha1').update(b.text).digest('hex').slice(0, 12)}`, { where: `${rel}:${b.line}`, text: b.text });
   }
@@ -157,6 +183,10 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     process.exit(0);
   }
   if (process.argv.includes('--list')) for (const [k, v] of found) for (const b of v) console.log(`${b.where}  ${rule(k)}  ${b.text}`);
+  if (refs.length) {
+    console.error(`${refs.join('\n')}\n\ncomponent-rules: a server file imports a value from a 'use client' file (client-value). Move the value to a plain .ts file.`);
+    process.exit(1);
+  }
   const fresh = [...found].filter(([k, v]) => count(k, v) > (base[k] ?? 0));
   if (fresh.length) {
     for (const [k, v] of fresh) console.error(`${v.map((b) => b.where).join(' | ')}  ${rule(k)}  ${v[0].text}`);
