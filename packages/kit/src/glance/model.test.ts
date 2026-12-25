@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atLeast, boardProps, boardTimeline, liveNow, lookOf, pathOk, pickLive, safeGlance, sayer, textProblem, timeWords, type Board, type GlanceView, type Live, type Vocab } from './model.ts';
+import { atLeast, boardProps, boardTimeline, liveNow, lookOf, fitPics, pathOk, PIC_MAX, pickLive, picOk, picsOf, safeGlance, sayer, textProblem, timeWords, type Board, type GlanceView, type Live, type Vocab } from './model.ts';
 
 const V: Vocab = { phrases: { way: 'Your crew is on the way', job: 'Job {ref}', left: '{n} jobs today', next: '{item} at {time}', none: 'Nothing booked', short: 'On the way', lead: 'Next visit' }, items: ['Window cleaning', 'Power washing'] };
 const NOW = Date.parse('2027-01-15T15:00:00Z');
@@ -69,4 +69,18 @@ test('widget props hold no null (a property list cannot), and the widget draws a
   assert.ok(Object.values(p).every((x) => typeof x === 'string'));
   assert.deepEqual(boardTimeline(p, NOW).map((e) => e.date.toISOString()), [at(0), at(30), at(20 * 60)]);
   assert.equal(boardTimeline(boardProps(null, 'out', look), NOW).length, 1);
+});
+
+test('a picture is a small public file of the brand\'s own site; another address goes and its row stays', () => {
+  for (const yes of ['/media/a-1.jpg', '/_next/image?url=%2Fmedia%2Fa.jpg&w=256&q=60']) assert.equal(picOk(yes), true, yes);
+  for (const no of ['https://x.example.test/a.jpg', '//x.example.test/a.jpg', '/\\x.example.test', '/../a.jpg', 'a.jpg', '/a.jpg?b="', 'data:image/png;base64,AA', '']) assert.equal(picOk(no), false, no);
+  const v: Vocab = { phrases: { t: 'Today' } };
+  const row = (pic?: string) => ({ title: 'Today', note: '', time: '', icon: 'job' as const, tone: 'quiet' as const, path: '/a', pic });
+  const b: Board = { title: 'Today', path: '/a', lead: { value: '2', label: 'Today', icon: 'job', tone: 'brand', until: null, path: '/a', pic: 'https://x.example.test/a.jpg' }, rows: [row('/media/a.jpg'), row('//x.example.test/b.jpg'), row()], nothing: '' };
+  const r = safeGlance({ at: '', board: b, live: [] }, v);
+  assert.equal(r.refused.length, 2); assert.equal(r.view.board!.rows.length, 3);
+  assert.deepEqual(picsOf(r.view.board), ['/media/a.jpg']);
+  assert.deepEqual(picsOf(null), []);
+  const big = 'x'.repeat(PIC_MAX);
+  assert.deepEqual(Object.keys(fitPics([['/1', big + 'x'], ['/2', big], ['/3', big], ['/4', big], ['/5', 'x']])), ['/2', '/3', '/5']);
 });

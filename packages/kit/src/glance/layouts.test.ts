@@ -12,9 +12,10 @@ function load(file: string, name: string): (p: unknown, env: unknown) => unknown
   const src = readFileSync(new URL(`../native-app/rn/glance/${file}`, import.meta.url), 'utf8');
   const names = [...src.matchAll(/^import \{([^}]+)\} from '@expo\/ui\/[^']+';$/gm)].flatMap((m) => m[1]!.split(',').map((x) => x.trim()));
   const body = src.slice(src.indexOf(`export const ${name} = `)).replace('export const', 'const');
-  const js = ts.transpileModule(body, { fileName: file, compilerOptions: { jsx: ts.JsxEmit.React, jsxFactory: 'h', target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
-  const scope: Record<string, unknown> = { h: (type: unknown, props: object | null, ...children: unknown[]) => (typeof type === 'function' && !(type as { part?: string }).part ? (type as (p: object) => unknown)({ ...props, children }) : { type: (type as { part: string }).part, props: props ?? {}, children: children.flat(9) }) };
+  const js = ts.transpileModule(body, { fileName: file, compilerOptions: { jsx: ts.JsxEmit.React, jsxFactory: 'jsxPart', target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
+  const scope: Record<string, unknown> = { jsxPart: (type: unknown, props: object | null, ...children: unknown[]) => (typeof type === 'function' && !(type as { part?: string }).part ? (type as (p: object) => unknown)({ ...props, children }) : { type: (type as { part: string }).part, props: props ?? {}, children: children.flat(9) }) };
   for (const n of names) scope[n] = /^[A-Z]/.test(n) ? Object.assign(() => null, { part: n }) : (...a: unknown[]) => ({ mod: n, a });
+  if ('shapes' in scope) scope.shapes = new Proxy({}, { get: (_, shape) => (p: object) => ({ shape, ...p }) });
   return vm.runInNewContext(`${js}\n;${name}`, scope) as never;
 }
 const words = (n: unknown): string[] => (typeof n === 'string' || typeof n === 'number' ? [String(n)] : n && typeof n === 'object' ? ((n as Node).children ?? []).flatMap(words) : []);
@@ -35,7 +36,7 @@ test('the widget draws in every size, light and dark, with a board, with none, s
     const full = Home(boardProps(board, 'in', look, new Date(T).toISOString()), env);
     assert.ok(words(full).length, widgetFamily);
     assert.equal(mods(full, 'widgetURL')[0]?.[0], 'brand://jobs', widgetFamily);
-    if (widgetFamily.startsWith('system')) assert.deepEqual(mods(full, 'containerBackground')[0], [colorScheme === 'dark' ? '#101010' : '#fefefe', 'widget']);
+    if (widgetFamily.startsWith('system')) assert.equal((mods(full, 'containerBackground')[0]![0] as { colors: string[] }).colors[0], colorScheme === 'dark' ? '#101010' : '#fefefe');
     assert.match(words(Home(boardProps(null, 'out', look), env)).join(' '), /Sign in/, widgetFamily);
     assert.match(words(Home(boardProps(null, 'new', look), env)).join(' '), /Open/, widgetFamily);
     assert.match(words(Home(boardProps({ ...board, rows: [] }, 'in', look), env)).join(' '), /9:30/, widgetFamily === 'accessoryCircular' ? 'no room' : widgetFamily);
@@ -80,6 +81,33 @@ test('nothing on the small and medium widget is said twice or cut: what the Simu
   // on the first pictures the large widget was the medium one's small words with the lower half empty
   const large = Home(boardProps(site, 'in', look, ''), { widgetFamily: 'systemLarge', colorScheme: 'light', date: new Date(T) });
   assert.ok((mods(large, 'frame') as Array<[{ width: number }]>).filter(([f]) => f.width === 32).length === 3, 'larger rows');
+});
+
+test('photos: beside the first thing and on the rows, never on the Lock Screen, and an icon where one is missing', () => {
+  const Home = load('home-ios.tsx', 'HomeIos'), Droid = load('home-android.tsx', 'HomeAndroid');
+  const withPics: Board = { ...board, lead: { ...board.lead, pic: '/media/a.jpg' }, rows: board.rows.map((r, i) => ({ ...r, pic: ['/media/a.jpg', '/media/b.jpg', '/media/gone.jpg'][i] })) };
+  const pics = { '/media/a.jpg': 'data:a', '/media/b.jpg': 'data:b' };
+  const shown = (widgetFamily: string, b: Board = withPics, env = {}) => [...all(Home(boardProps(b, 'in', look, '', pics), { widgetFamily, colorScheme: 'light', date: new Date(T), ...env })).filter((n) => n.props.uiImage).map((n) => n.props.uiImage)];
+  assert.deepEqual(shown('systemSmall'), ['data:a']);
+  assert.deepEqual(shown('systemMedium'), ['data:a', 'data:b']);
+  assert.deepEqual(shown('systemLarge'), ['data:a', 'data:a', 'data:b']);
+  assert.deepEqual(shown('systemMedium', { ...withPics, rows: withPics.rows.slice(0, 1) }), ['data:a'], 'one row: one large photo, not the same one twice');
+  assert.deepEqual(shown('systemMedium', { ...withPics, rows: [] }), ['data:a']);
+  for (const f of FAMILIES.filter((x) => x.startsWith('accessory'))) assert.deepEqual(shown(f), [], f);
+  const droid = all(Droid(boardProps(withPics, 'in', look, '', { '/media/b.jpg': 'file:///b' }), {})).filter((n) => n.type === 'Image');
+  assert.deepEqual(droid.map((n) => (n.props.source as { uri: string }).uri), ['file:///b']);
+  // what a widget of an older version left behind has no pictures at all
+  const { pics: _, ...old } = boardProps(withPics, 'in', look);
+  assert.ok(words(Home(old, { widgetFamily: 'systemLarge' })).length); assert.ok(words(Droid(old, {})).length);
+});
+
+test('a tinted Home Screen: no solid shape behind a word or an icon', () => {
+  const Home = load('home-ios.tsx', 'HomeIos');
+  for (const widgetFamily of ['systemSmall', 'systemMedium', 'systemLarge']) {
+    const n = Home(boardProps(board, 'in', look, ''), { widgetFamily, colorScheme: 'light', widgetRenderingMode: 'accented', date: new Date(T) });
+    const solid = [...all(n).filter((x) => x.type === 'Circle').flatMap((x) => mods({ ...x, children: [] }, 'foregroundStyle')), ...mods(n, 'background')].map((a) => a[0] as string);
+    assert.ok(solid.every((c) => /^#[0-9A-F]{8}$/i.test(c)), solid.join());
+  }
 });
 
 test('the Android widget draws with a board, with none and signed out', () => {
