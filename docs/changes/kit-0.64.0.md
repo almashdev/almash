@@ -1,11 +1,9 @@
-# Kit 0.64.0: stricter rules for the role agents (REQ-050)
+# Kit 0.64.0: icons on an app's tab bar, and a bar that reaches the screen's edges (REQ-120)
 
-For a business that adds the role agents (`sql/role-agents.sql.tmpl`) from now on. The seven sites that have them carry the same text in their own migration.
+- `PortalShell`: a tab takes an `icon` (22 names in `native-app/rn/TabIcon.tsx`, shapes from Lucide, ISC licence). It needs react-native-svg; without it the words stay as they are.
+- `PortalShell`: `edges={useSafeAreaInsets()}` lets the shell fill the screen at the left, right and bottom. The bar's colour then runs under the home indicator and to the side of an iPhone Duo or a phone on its side, and its buttons and the page stay clear of them. The app must not pad the shell itself on those sides.
+- A screen reader now hears which tab and which portal is chosen, and a tab's number.
 
-- An amount in a message must be one our own records show as money in this run, and a percentage one of percentages. A number a customer typed, or a field that holds what a customer asked for, is never our price. Amounts in words are refused.
-- Nothing is given away: no waived fee, half price, discount, "on us", "costs nothing". "Free" passes only when our published facts call that same thing free.
-- A day needs its month and comes from a record or the item. Everyday numbers pass: 3 nights, 1 to 2 business days, a street number from the record.
-- A link leads only to the business's own site, also when it is written with spaces or words. No account, handle or address of anyone else.
-- An answer to a waiting person goes only to that person, and a call that names two records is refused.
-- Text cannot hide in a nested value, a field name or an argument of another type.
-- `agents-sql.mjs` exports the sites of a business.
+A brand that passes neither gets only the last point. First used by TokenRocket.
+
+Looked at in the web build of TokenRocket's app as visitor, client and Admin, at the sizes of an iPhone, an iPhone on its side, an iPad and an iPhone Duo folded, open and open tall. Rollback: the previous version.
