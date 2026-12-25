@@ -1,12 +1,14 @@
 import { guardedFetch, type FetchOptions, type Page } from './guarded-fetch.ts';
 import type { SupplyKind } from './kinds.ts';
 import { confirms, factsIn, shut, structured, type Facts } from './site-facts.ts';
+import { businessPhotos, checkPhotos, forbidsPhotos, MAX_PHOTOS, noImages, type CheckOptions } from './site-photo.ts';
 
 // What a small business says on its own website: the email address it publishes, whether it asks not to be written to, what
-// it offers and its lowest advertised price. Facts only: no photo, no sentence and no logo is kept, because those are the
-// business's own work. Its robots.txt is obeyed. Six pages at most a site: the front page, then contact, prices, rooms or fleet, about, and rules.
+// it offers and its lowest advertised price. No sentence and no logo is kept, because those are the business's own work;
+// of its photos only the addresses (site-photo.ts). Its robots.txt is obeyed. Eight pages at most a site: the front page, then contact, prices, rooms or
+// fleet, about, rules, photos and terms.
 /** Goes up when the reader learns more, so that every site is read again once. The site's database has the same number (supply_reader). */
-export const READER = 2;
+export const READER = 3;
 export interface SiteFacts {
   /** gone: its web address no longer exists; closed: it says that it closed for good; down: no answer today */
   state: 'ok' | 'robots' | 'down' | 'gone' | 'closed' | 'parked' | 'moved';
@@ -16,6 +18,8 @@ export interface SiteFacts {
   offers: string[]; price: { cents: number; unit: PriceUnit; url: string } | null; pages: number;
   /** The site itself proves that the business is open and rents this kind of thing. */
   confirms: boolean; facts: Facts;
+  /** Its own photos of what it rents, on its own address, and the page they stand on. Empty when it does not want them shown. */
+  photos: string[]; photosUrl: string | null; /** Why it has none, for the job's counts. */ photosWhy?: string;
   /** Why a site was down, for the job's counts. */
   why?: string;
 }
@@ -154,7 +158,7 @@ export function dayPrice(text: string): { cents: number; unit: PriceUnit } | nul
 const PARKED = /(this|the) domain (name )?(is|may be) (for sale|available)|buy this domain|domain (is )?parked|parked (free|domain)|website coming soon|account (has been )?suspended|site (is )?(currently )?unavailable|ce domaine est [aà] vendre|hugedomains|sedo domain/i;
 const LINK = /<a\s[^<>]{0,800}?href\s?=\s?["']([^"'#<>]{1,300})["'][^<>]{0,800}>((?:[^<]|<(?!\/?a\b)){0,300})<\/a/gi;
 const CONTACT = /contact|nous[- ]?joindre|joindre|get[- ]in[- ]touch|coordonn/i, PRICES = /\brates?\b|pricing|prices|tarifs?|prix|rentals?\b|location|fleet|flotte|rooms?\b|chambres?/i,
-  THINGS = /fleet|flotte|boats?\b|bateaux?|rooms?\b|suites?\b|cottages?\b|cabins?\b|chalets?\b|chambres?|accommodations?|vehicles?|h[eé]bergement|tours?\b|charters?/i, ABOUT = /about|our[- ]story|history|[aà][- ]propos|histoire/i, RULES = /polic(y|ies)|faq|terms|information|check-?in|politiques?|r[eè]glements?/i;
+  THINGS = /fleet|flotte|boats?\b|bateaux?|rooms?\b|suites?\b|cottages?\b|cabins?\b|chalets?\b|chambres?|accommodations?|vehicles?|h[eé]bergement|tours?\b|charters?/i, ABOUT = /about|our[- ]story|history|[aà][- ]propos|histoire/i, RULES = /polic(y|ies)|faq|terms|information|check-?in|politiques?|r[eè]glements?/i, GALLERY = /galler(y|ies)|photos?\b|galeries?|pictures/i;
 
 /** A short, public word for why a site gave no answer. */
 export function whyDown(e: unknown): string {
@@ -162,10 +166,10 @@ export function whyDown(e: unknown): string {
   return code === 'ENOTFOUND' ? 'no_name' : /too slow/.test(m) || code === 'ETIMEDOUT' ? 'too_slow' : /CERT|SSL|TLS|ALTNAME|SELF_SIGNED|UNABLE_TO/.test(code) ? 'certificate' : /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|EAI_AGAIN/.test(code) ? 'no_connection' : /refused/.test(m) ? 'refused' : 'other';
 }
 
-/** Reads up to six pages of the business's own site. `fetchPage` is injected so tests need no network. */
-export async function readSite(url: string, kind: SupplyKind, o: { agent?: string; fetchPage?: (u: string, o: FetchOptions) => Promise<Page>; pauseMs?: number } = {}): Promise<SiteFacts> {
+/** Reads up to eight pages of the business's own site. `site` is our own address: with it, the photos are checked as our page would load them. `fetchPage` is injected so tests need no network. */
+export async function readSite(url: string, kind: SupplyKind, o: { agent?: string; fetchPage?: (u: string, o: FetchOptions) => Promise<Page>; pauseMs?: number; site?: string; fetchBytes?: CheckOptions['fetchBytes'] } = {}): Promise<SiteFacts> {
   const agent = o.agent ?? SITE_READER_AGENT, get = o.fetchPage ?? guardedFetch;
-  const out: SiteFacts = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0, confirms: false, facts: {} };
+  const out: SiteFacts = { state: 'down', email: null, emailUrl: null, noSolicit: false, offers: [], price: null, pages: 0, confirms: false, facts: {}, photos: [], photosUrl: null };
   // every request, each redirect included, first asks the robots.txt of the site it goes to. No answer means: do not read.
   const rules = new Map<string, Promise<string>>(), lost = new Map<string, unknown>();
   const robotsOf = (origin: string): Promise<string> => {
@@ -198,7 +202,7 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
   if (front.status !== 200 || !front.body) return front.status === 401 || front.status === 403 || front.status === 429 ? { ...out, state: 'robots' } : { ...out, why: front.status === 200 ? 'empty' : `status_${front.status}` };
   const text = pageText(front.body);
   if (PARKED.test(text.slice(0, 3000)) && text.length < 6000) return { ...out, state: 'parked', pages: 1 };
-  const pages: Array<{ url: string; html: string; text: string }> = [{ url: front.url, html: front.body, text }];
+  const pages: Array<{ url: string; html: string; text: string; robots?: string; things?: boolean }> = [{ url: front.url, html: front.body, text, robots: front.robots, things: true }];
   const links = [...stripBlocks(front.body).matchAll(LINK)].slice(0, 400);
   const pick = async (re: RegExp): Promise<string | null> => {
     for (const m of links) {
@@ -207,11 +211,11 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
     }
     return null;
   };
-  for (const re of [CONTACT, PRICES, THINGS, ABOUT, RULES]) {
+  for (const re of [CONTACT, PRICES, THINGS, ABOUT, RULES, GALLERY]) {
     const next = await pick(re);
     if (!next) continue;
     await new Promise((ok) => setTimeout(ok, o.pauseMs ?? 500));
-    try { const p = await read(next); if (p.status === 200 && p.body && new URL(p.url).origin === home.origin) pages.push({ url: p.url, html: p.body, text: pageText(p.body) }); } catch { /* the front page is enough */ }
+    try { const p = await read(next); if (p.status === 200 && p.body && new URL(p.url).origin === home.origin) pages.push({ url: p.url, html: p.body, text: pageText(p.body), robots: p.robots, things: re === PRICES || re === THINGS || re === GALLERY }); } catch { /* the front page is enough */ }
   }
   const all = pages.map((p) => p.text).join(' \n ');
   for (const p of pages) { const e = publishedEmail(p.html, p.text, home.hostname); if (e) { out.email = e; out.emailUrl = p.url.slice(0, 300); break; } }
@@ -220,5 +224,14 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
   if (!out.price) { const i = told.findIndex((t) => t.price !== null); if (i >= 0) out.price = { cents: told[i]!.price! * 100, unit: 'night', url: pages[i]!.url.slice(0, 300) }; }
   const facts = Object.assign(factsIn(all, kind), ...told.map((t) => t.facts)) as Facts;
   if (shut(pages[0]!.text)) return { ...out, state: 'closed', pages: pages.length };
+  if (o.site) {
+    // its terms are read before any photo is taken up
+    const terms = await pick(/\b(terms|conditions|legal|copyright|mentions)\b/i); let words = '';
+    if (terms) try { await new Promise((ok) => setTimeout(ok, o.pauseMs ?? 500)); words = pageText((await read(terms)).body); } catch { /* none to read */ }
+    const shown = pages.filter((p) => p.things && !noImages(p.html, p.robots)), found = forbidsPhotos(words) || pages.some((p) => forbidsPhotos(p.text)) ? null : businessPhotos(shown, told.flatMap((t) => t.images));
+    const good = found?.length ? await checkPhotos(found.map((p) => p.src), { agent, site: o.site, page: home.href, pauseMs: o.pauseMs ?? 200, ...(o.fetchBytes ? { fetchBytes: o.fetchBytes } : {}) }) : [];
+    out.photos = good.slice(0, MAX_PHOTOS); out.photosUrl = good.length ? (shown.find((p) => p.html.includes(new URL(good[0]!).pathname.split('/').at(-1)!)) ?? shown[0]!).url.slice(0, 300) : null;
+    if (!good.length) out.photosWhy = found === null ? 'terms' : !shown.length ? 'tag' : !found.length ? 'none' : 'refused';
+  }
   return { ...out, state: 'ok', noSolicit: asksNoMail(all), offers: offersIn(`${all} \n ${told.map((t) => t.words).join('. ')}`, kind), pages: pages.length, confirms: confirms(all, kind), facts };
 }

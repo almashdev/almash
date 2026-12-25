@@ -25,8 +25,9 @@ const guardedLookup = ((name: string, options: { all?: boolean }, cb: (e: Error 
   });
 }) as unknown as typeof dnsLookup;
 
-export interface Page { url: string; status: number; type: string; body: string }
-export interface FetchOptions { userAgent: string; timeoutMs?: number; maxBytes?: number; maxHops?: number; accept?: string; /** asked before every hop, the first one excepted */ allow?: (u: URL) => Promise<boolean>; /** read the body whatever its type */ anyType?: boolean; /** tests only */ allowPrivate?: boolean }
+export interface Page { url: string; status: number; type: string; body: string; /** the X-Robots-Tag header */ robots?: string }
+export interface BytesPage { url: string; status: number; type: string; /** the whole size the site states, or 0 */ length: number; robots: string; /** Cross-Origin-Resource-Policy */ corp: string; body: Uint8Array }
+export interface FetchOptions { userAgent: string; timeoutMs?: number; maxBytes?: number; maxHops?: number; accept?: string; /** the page that asks, said openly */ referer?: string; /** asked before every hop, the first one excepted */ allow?: (u: URL) => Promise<boolean>; /** read the body whatever its type */ anyType?: boolean; /** read the body only of this type */ want?: (type: string) => boolean; /** tests only */ allowPrivate?: boolean }
 
 function once(u: URL, o: FetchOptions, leftMs: number): Promise<IncomingMessage> {
   return new Promise((ok, no) => {
@@ -38,7 +39,7 @@ function once(u: URL, o: FetchOptions, leftMs: number): Promise<IncomingMessage>
     }
     if (u.username || u.password) return no(new Error('refused: sign-in in the address'));
     const req = (u.protocol === 'https:' ? httpsRequest : httpRequest)(u, {
-      headers: { 'user-agent': o.userAgent, accept: o.accept ?? 'text/html,application/xhtml+xml;q=0.9', 'accept-language': 'en-CA,en;q=0.9,fr;q=0.7', 'accept-encoding': 'gzip, deflate, br' },
+      headers: { 'user-agent': o.userAgent, accept: o.accept ?? 'text/html,application/xhtml+xml;q=0.9', 'accept-language': 'en-CA,en;q=0.9,fr;q=0.7', 'accept-encoding': 'gzip, deflate, br', ...(o.referer ? { referer: o.referer } : {}) },
       ...(o.allowPrivate ? {} : { lookup: guardedLookup }), agent: false
     }, ok);
     req.on('error', no); req.on('close', () => no(new Error('closed')));
@@ -49,8 +50,8 @@ function once(u: URL, o: FetchOptions, leftMs: number): Promise<IncomingMessage>
     req.end();
   });
 }
-/** One page as text, following up to three redirects. Throws when it is refused, too slow or not reachable. */
-export async function guardedFetch(url: string, o: FetchOptions): Promise<Page> {
+/** The first `maxBytes` of a file, following up to three redirects, with what its headers say. */
+export async function guardedBytes(url: string, o: FetchOptions): Promise<BytesPage> {
   let u = new URL(url);
   const until = Date.now() + (o.timeoutMs ?? 10_000) * 2;
   for (let hop = 0; ; hop++) {
@@ -62,8 +63,9 @@ export async function guardedFetch(url: string, o: FetchOptions): Promise<Page> 
       if (o.allow && !(await o.allow(u))) throw new Error('refused: robots.txt');
       continue;
     }
-    const type = String(r.headers['content-type'] ?? '').toLowerCase(), enc = String(r.headers['content-encoding'] ?? '').toLowerCase();
-    if (!o.anyType && !/^text\/|html|xml/.test(type)) { r.destroy(); return { url: u.href, status, type, body: '' }; }
+    const type = String(r.headers['content-type'] ?? '').toLowerCase(), enc = String(r.headers['content-encoding'] ?? '').toLowerCase(), robots = String(r.headers['x-robots-tag'] ?? '');
+    const head = { url: u.href, status, type, length: enc ? 0 : Number(r.headers['content-length'] ?? 0) || 0, robots, corp: String(r.headers['cross-origin-resource-policy'] ?? '') };
+    if (o.want && !o.want(type)) { r.destroy(); return { ...head, body: new Uint8Array() }; }
     const s = enc === 'br' ? r.pipe(createBrotliDecompress()) : enc === 'gzip' ? r.pipe(createGunzip()) : enc === 'deflate' ? r.pipe(createInflate()) : r;
     const max = o.maxBytes ?? 1_500_000, parts: Buffer[] = []; let size = 0;
     const late = setTimeout(() => { s.destroy(new Error('too slow')); r.destroy(); }, Math.max(1000, until - Date.now()));
@@ -71,8 +73,13 @@ export async function guardedFetch(url: string, o: FetchOptions): Promise<Page> 
     try {
       for await (const c of s as AsyncIterable<Buffer>) { parts.push(c); size += c.length; if (size > max) break; }
     } catch (e) { if (!size || (e as Error).message === 'too slow') throw e; } finally { clearTimeout(late); r.destroy(); }
-    const charset = /charset=["']?([\w-]+)/.exec(type)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(Buffer.concat(parts).subarray(0, 2048).toString('latin1'))?.[1] ?? 'utf-8';
-    let dec: TextDecoder; try { dec = new TextDecoder(charset); } catch { dec = new TextDecoder(); }
-    return { url: u.href, status, type, body: dec.decode(Buffer.concat(parts).subarray(0, max)) };
+    return { ...head, body: Buffer.concat(parts).subarray(0, max) };
   }
+}
+/** One page as text. Throws when it is refused, too slow or not reachable. */
+export async function guardedFetch(url: string, o: FetchOptions): Promise<Page> {
+  const p = await guardedBytes(url, { ...o, want: (t) => !!o.anyType || /^text\/|html|xml/.test(t) }), b = Buffer.from(p.body.buffer, p.body.byteOffset, p.body.byteLength);
+  const charset = /charset=["']?([\w-]+)/.exec(p.type)?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(b.subarray(0, 2048).toString('latin1'))?.[1] ?? 'utf-8';
+  let dec: TextDecoder; try { dec = new TextDecoder(charset); } catch { dec = new TextDecoder(); }
+  return { url: p.url, status: p.status, type: p.type, body: dec.decode(b), ...(p.robots ? { robots: p.robots } : {}) };
 }
