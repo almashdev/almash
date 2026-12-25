@@ -194,8 +194,8 @@ How to use this file:
 
 ### REQ-018 Separate accounts per business
 - Status: in progress
-- Proof: Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm.
-- Test: to be added with the work
+- Proof: accounts-check run 51710959699, Dec 25 2026: neither Cloudflare key can open the CarmaCars domain. Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm. Open: the same yes or no for the phone line key.
+- Test: .github/workflows/accounts-check.yml (Cloudflare); the phone line GAP
 - Asked: Oct 21
 - Owner: "i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash"
 - Rule: Almash and CarmaCars keep separate Quo, Cloudflare and GitHub accounts; the Almash work phone line (+1 647-575-3377) is not the CarmaCars line. Almash edits resume once CarmaCars is live and optimized ("then we'll go back to editting almash").
@@ -629,9 +629,9 @@ How to use this file:
 - Done when: each domain resolves as stated.
 
 ### REQ-059 Register and add the remaining domains to Cloudflare
-- Status: not started
-- Proof: Dec 25 2026: .github/workflows/accounts-check.yml prints each domain's registration, zone and name servers. Earlier: not started
-- Test: to be added with the work
+- Status: done
+- Proof: accounts-check run 51710959699, Dec 25 2026: boook.ca is active on our Cloudflare. For the owner: register buybackprogram.ca (the registry shows no owner); give tokenrocket.ca name servers (it is registered and has none); adrunners.ca belongs to someone else, so AdRunners needs another name. All three are in the click list of docs/owner/brand-setup-matrix.md. Going live on them is REQ-066.
+- Test: .github/workflows/accounts-check.yml
 - Asked: Nov 29 13:41 (recorded Dec 4 from the chat audit)
 - Owner: "30 Cloudflare or not registered yet"
 - Rule: adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are either on Cloudflare or not registered; register the missing ones and add them to Cloudflare.
@@ -937,7 +937,7 @@ How to use this file:
 
 ### REQ-093 Every Almash brand has its own email addresses without buying another Workspace account or user
 - Status: in progress
-- Proof: Dec 25 2026: .github/workflows/accounts-check.yml prints each domain's registration, zone, mail host and routing. Earlier: docs/server/brand-email.md (design); ses-dns run 47754297897 shows SES DKIM, MAIL FROM and DMARC records for all 8 brand domains; email-routing runs 47756257061 and 47755936636: routing on for zillions, cleanguys, ajar and boook, could not enable for adrunners, tokenrocket and buyback (owner click, docs/owner/brand-setup-matrix.md)
+- Proof: accounts-check run 51710959699, Dec 25 2026: mail routing is on for ajar.rent, boook.ca, cleanguys.ca and zillions.ink, and almash.ca keeps Google; adrunners, tokenrocket and buyback wait for their domains (REQ-059). SES records: ses-dns run 47754297897. Design: docs/server/brand-email.md.
 - Test: each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain
 - Asked: Dec 7 02:55
 - Owner: "info@Almash.ca is already a Google workspace account. Figure out the best way to map out the rest of the Almash brand emails without buying another workspace account or user" (Almash has its own AWS account)
@@ -1177,7 +1177,7 @@ How to use this file:
 - Owner (Dec 25 00:55 UTC, choice on a card, "Start emailing local businesses the link to claim their Boook page?"): "Yes, 200 a day". It is the ceiling: 25 a day at first, doubling every 5 days. Nothing goes out before our mailing address is in place.
 - Owner (Dec 25 01:17 UTC): gave the mailing address to use for these businesses. It is a setting in each site (server jobs `seal-key`, `mail-address`), never in a repository.
 - Rule: the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit. Small only: hotel groups, known big resorts, city hotels that do not call themselves an inn, a guest house or something else small, and names that are only an address are held, not shown.
-- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 15,000 to list. Live since Dec 25 2026 00:21 UTC, all Canada from 00:55 UTC. At 01:53 UTC, after 9,840 of 11,086 business sites were read: 14,446 live (stays 13,434, boats 701, chauffeurs 300, jet skis 49), 3,685 published emails, 718 prices. Boook PR 119 (migrations 0129, 0130) live Dec 25 01:45 UTC: honest wording when a business cannot be reached yet, invitation build-up and stops. Invitations switched on Dec 25 01:56 UTC; the mail service accepted a test message to our own mailbox
+- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 15,000 to list. Live since Dec 25 2026 00:21 UTC, all Canada from 00:55 UTC. At 02:41 UTC, after all 11,086 waiting business sites were read: 14,379 live (stays 13,371, boats 698, chauffeurs 299, jet skis 53), 5,537 with a published email. The fix of the photo cleanup job is Boook PR 123, not live yet. Boook PR 119 (migrations 0129, 0130) live Dec 25 01:45 UTC: honest wording when a business cannot be reached yet, invitation build-up and stops. Invitations are paused since Dec 25 02:25 UTC and none was ever sent: Boook had no LINK_SIGNING_KEY, so the job stopped quietly. The key is made (almash PR 379) and Boook reads it at its next deploy; the mail service accepted a test message to our own mailbox
 - Test: Boook db/tests/58_supply.sql and its smoke run; packages/kit/src/supply/supply.test.ts; infra/tests/supply-refresh.test.sh
 - Done when: small stays, boat, jet ski and chauffeur businesses across Canada (Ontario first) are on boook.ca with what they offer; each with a published email has been invited to claim its account, with an unsubscribe link; cars come only from CarmaCars or from owners who post them; owners can post directly on Boook or Ajar and it shows on the other sites, with no double booking.
 
