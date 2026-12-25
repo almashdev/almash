@@ -126,10 +126,18 @@ test('the site itself proves that a business rents this, or it stays out', () =>
 });
 test('facts are read, and an odd one is left out', () => {
   assert.deepEqual(factsIn('Check-in: 3:00 pm, check-out 11 am. Two night minimum on weekends. Open from mid-May to October. Family owned since 1987. Our 12 lakeside cottages', 'stay', 2026),
-    { checkin: '15:00', checkout: '11:00', min_nights: 2, season: { from: 5, to: 10 }, since: 1987, family: true, units: 12 });
+    { checkin: '15:00', checkout: '11:00', min_nights: 2, season: { from: 5, to: 10 }, since: 1987, family: true, units: 12, homes: ['cottage'] });
   assert.deepEqual(factsIn('Arriv\u00e9e : 16 h, d\u00e9part : 11 h 30. Ouvert de juin \u00e0 septembre. Depuis 1995', 'stay', 2026), { checkin: '16:00', checkout: '11:30', season: { from: 6, to: 9 }, since: 1995 });
   assert.deepEqual(factsIn('Up to 12 passengers. 3 hour minimum. Sleeps 4. Open year round', 'boat', 2026), { max_people: 12, min_hours: 3, year_round: true });
   assert.deepEqual(factsIn('Check in 2 nights. Copyright since 2009. Check-in 9 pm. Call 1 800 555 0101. Our 2 rooms. Since 2099', 'stay', 2026), {});
+});
+test('bedrooms, kinds of home and opening times', () => {
+  assert.deepEqual(factsIn('Two bedroom cottages and a 4-bedroom lakefront house. Housekeeping daily. Condo fees', 'stay', 2026), { bedrooms: { from: 2, to: 4 }, homes: ['house', 'cottage'] });
+  const f = structured('<script type="application/ld+json">{"@type":"LocalBusiness","openingHours":["Mo-Fr 09:00-17:00","Sa 10:00-16:00"]}</script>', 'boat').facts;
+  assert.deepEqual(f, { hours: [[1, 5, '09:00', '17:00'], [6, 6, '10:00', '16:00']] });
+  assert.deepEqual(structured('<script type="application/ld+json">{"@type":"BoatRentalBusiness","openingHoursSpecification":[{"dayOfWeek":["https://schema.org/Saturday","Sunday"],"opens":"08:00:00","closes":"20:00"}]}</script>', 'boat').facts, { hours: [[6, 7, '08:00', '20:00']] });
+  assert.deepEqual(factLines({ ...f, bedrooms: { from: 2, to: 4 }, homes: ['house', 'cottage'] }), [['Kinds of place', 'House, Cottage'], ['Bedrooms', '2 to 4'], ['Opening times', 'Mon to Fri 9 am to 5 pm, Sat 10 am to 4 pm']]);
+  assert.deepEqual(cleanFacts({ ...f, bedrooms: { from: 5, to: 2 }, homes: ['house', 'x'] }), { homes: ['house'], ...f });
 });
 test('what a page tells machines is read; a broken block is skipped', () => {
   const ld = (o: unknown) => `<script type="application/ld+json">${typeof o === 'string' ? o : JSON.stringify(o)}</script>`;
