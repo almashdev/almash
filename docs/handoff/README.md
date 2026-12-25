@@ -1,60 +1,12 @@
-# Handoff: one Claude Code project per business
+# Handoff: how the businesses share this platform
 
-Each Almash business is built in its own Claude Code project, fast, by copying code from the CarmaCars platform and adapting it. This folder holds one handoff set per business plus the cross-business pieces:
+Each business has its own repo with its own pack in `docs/handoff/` (build plan, open questions, SEO pages, setup). The first copies that stood here are gone since Dec 25, 2026 (REQ-128): the business repo is the one place. The old text is in git history (`git show c6e354306:docs/handoff/<slug>/BUILD_PLAN.md`).
 
-| Folder or file | What |
+| File | What |
 |---|---|
-| `<slug>/CLAUDE.md` | The project's standing instructions (copied to the business repo's root) |
-| `<slug>/FIRST_SESSION.md` | The exact prompt the owner pastes to start the project |
-| `<slug>/BUILD_PLAN.md` | Ordered releases; every inventory row for the business placed in a release |
-| `<slug>/SETUP.md` | Accounts, keys, DNS: "owner must click" vs "Claude does" |
-| `<slug>/OPEN_QUESTIONS.md` | At most 5 blocking decisions, each with a default so work never waits |
-| `<slug>/SEO_PAGES.md` | Programmatic SEO pages: families and counts, serving, quality gate, CarmaCars files to copy, releases (placed in BUILD_PLAN.md) |
+| `almash/` | The pack of this repo: almash.ca and the hub |
 | `SEO_STRATEGY.md` | Shared programmatic SEO approach: the one place set in `@almash/kit/places`, the shared generator, cross-site linking rules, totals per business |
 | `SHARED_TODO.md` | What the kit, hub or infra still lacks that two or more businesses need, with the CarmaCars files to port |
-
-Businesses: `almash`, `zillions`, `cleanguys`, `adrunners` (handoff batch A), `tokenrocket`, `ajar`, `boook`, `piggybank` (batch B), `buyback` (batch C). PiggyBank is a standalone build outside the Almash platform.
-
-## How the owner launches a project (about 5 minutes, once per business)
-
-1. In Claude Code, create a new project named after the business.
-2. Attach the repositories:
-   - the business repo, writable (`almashdev/<slug>`; for PiggyBank its own repo in its own account);
-   - `carmacars/carmacars`, read-only (never written to);
-   - `almashdev/almash`, read-only (kit, hub, infra, specs, these handoff files).
-3. Open `docs/handoff/<slug>/FIRST_SESSION.md`, copy the text between the two lines, paste it as the first message.
-4. Answer the one "owner must click" message Claude sends at the start of R1 (Stripe, nameservers, Search Console and the like). Everything else runs on defaults.
-
-Until the `almashdev` organisation exists, projects cannot start; the handoff files wait here.
-
-## Build order across businesses
-
-| # | Project | Starts when | Why this place |
-|---|---|---|---|
-| 0 | Hub (this repo, phases 0 to 2) | Now | Every business needs SSO, the internal API client, the comms gateway and the server before its R1 can deploy. |
-| 1 | `almash` | Hub phase 2 passed | Smallest site, no customers: proves the kit, the deploy path and the hub contract end to end (spec phase 3). |
-| 2 | `buyback` | `almash` R1 live | Quote and enquiry only at R1 (the estimator becomes a real quote, then a lead; no payments yet), so it carries the same low risk as TokenRocket and proves the quote-to-lead path with real customers early. Payouts, ID checks and inspection come in R2, after the hub comms gateway exists. |
-| 3 | `tokenrocket` | `buyback` R1 live | Enquiry-only at R1 (no bookings, no deposits, no supply side): the lowest-risk real business; first to prove email through SES, leads, signals and the phone lookup with customers. Spec 12.1 puts it second. |
-| 4 | `adrunners` | `tokenrocket` R1 live | Batch A plan; spec 12.1 order. |
-| 5 | `boook` | Hub comms gateway (phase 4) live | Single-sided inventory that maps almost one to one onto the CarmaCars booking engine (request, offer, sign, pay, deposit, handover, owners, statements), so it reuses the most code with the fewest changes. Its R2 builds the shared payments holds and e-sign pieces that Ajar then reuses. |
-| 6 | `cleanguys` | `boook` R1 live | Batch A plan; spec 12.1 order. |
-| 7 | `ajar` | `boook` R2 live | Two-sided marketplace: needs everything Boook proved plus Stripe Connect payouts, contact masking and trust and safety. Starting after Boook R2 means holds, e-sign, iCal and photo pipeline are already ported once. |
-| 8 | `zillions` | `ajar` R1 live | Largest (suppliers, white label, on-demand TLS); spec 12.1 cuts it over last. Batch A plan. |
-| 9 | `piggybank` | All Almash R1s live | Lowest priority and standalone: own server, accounts and sign-in, so nothing it needs comes from the hub. It copies the finished kit and infra, so starting last gets the most mature copies. |
-
-Projects 2 onward can overlap: a project starts when its "starts when" is met, not when the one before it is finished. Keep at most two projects in active release at once to respect the per-project helper and CI limits.
-
-## What the hub and kit must have before each business starts
-
-| Business | Must exist before its R1 deploys | Can be ported locally if missing (then listed in SHARED_TODO) |
-|---|---|---|
-| buyback | Hub phase 2 (sign-in, SSO endpoints, JWKS), server slot `buyback`, kit tag with `sso`, `internal`, `security`, `platform`, `email`, `track`, `alerts`, `seo`, `ui`, `storage` and the SQL templates; SES account (phase 3). R2 payouts need the hub comms gateway (phase 4) for texts | Email template builder, settings/events/status-flow SQL, lead pipeline extras, e-sign and PDF (bill of sale), identity review queue |
-| tokenrocket | Hub phase 2 (sign-in, SSO endpoints, JWKS), server slot `tokenrocket`, kit tag with `sso`, `internal`, `security`, `platform`, `email`, `track`, `alerts`, `seo`, `ui` and the SQL templates; SES account (phase 3) | Email template builder, settings/events/status-flow SQL, lead pipeline extras, cookie and unsubscribe pages |
-| boook | All of the above, plus hub comms gateway (phase 4: Quo webhooks, `comms/text`, caller lookup fan-out) and the hub `app.brand` row | Payments holds and pay links, e-sign and PDF, iCal sync job, places gazetteer, image pipeline |
-| ajar | All of the above, plus the Boook ports of payments holds, e-sign, iCal and image pipeline moved into the kit (or copied from the Boook repo) | Stripe Connect payouts, contact masking, ID read and review queue, risk panel |
-| piggybank | Nothing from the hub. A kit tag to vendor and the `infra/` folder to copy | Everything; it vendors and copies |
-
-Phone rule for every Almash business except PiggyBank: the hub owns the one shared Quo number; a business never holds a Quo key, answers `customers/lookup?phone=`, and sends texts through `POST hub/internal/v1/comms/text` (inventory section 10b).
 
 ## How projects share code (one page)
 

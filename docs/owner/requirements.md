@@ -1209,3 +1209,12 @@ How to use this file:
 - Proof: kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version
 - Test: packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts
 - Done when: every brand runs kit 0.60.0 or later, its CI runs `learn:check`, and its staff pop-up needs the scroll on the live site.
+
+### REQ-128 Every code base is about half its size, with nothing lost
+- Status: in progress
+- Asked: Dec 25 2026 (owner)
+- Owner (Dec 25 2026): "figure out how to reduce all of the code bases by about 50%."
+- Rule: lines are counted before and after with one script over the tracked text files, lock files left out; no page, feature or mandatory test is lost. One copy of a thing: a document lives in the repo it is about, code that two brands need lives in the kit, and what is not built stays in git history only. Continues REQ-078.
+- Proof: docs/handoff (the eight business packs live in their own repos only); Zillions `legacy/` and the CleanGuys patches for its old site removed. Measured: folding the migrations of a brand into one baseline saves nothing (Zillions: 22,364 lines become 22,806), so it is not done.
+- Test: GAP (a count, reported to the owner)
+- Done when: the count of every repo is reported before and after, and each repo's checks pass on what is left.
