@@ -75,8 +75,10 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
     </HStack>);
   // the raised chip: the one thing that needs somebody. The card's own colour on the tone reads as well as the tone on the card
   const Chip = () => (b?.chip ? (
-    <Text modifiers={[font({ size: 11, weight: 'bold' }), foregroundStyle(clear ? c.text : c.bg), lineLimit(1), layoutPriority(1), padding({ horizontal: 8, vertical: 3 }), background(clear ? spot : TONE[b.chip.tone], shapes.capsule()),
-      ...(clear || dark ? [] : [shadow({ color: '#00000033', radius: 3, y: 2 })])]}>{b.chip.text}</Text>) : null);
+    <Text modifiers={[font({ size: 11, weight: 'bold' }), foregroundStyle(clear ? c.text : c.bg), lineLimit(1), minimumScaleFactor(0.85), padding({ horizontal: 8, vertical: 3 }), background(clear ? spot : TONE[b.chip.tone], shapes.capsule()),
+      ...(clear || dark ? [] : [shadow({ color: '#00000033', radius: 3, y: 2 })]),
+      // last: under the padding it has no effect, and the chip was cut ("Appro...")
+      layoutPriority(1)]}>{b.chip.text}</Text>) : null);
   const Asof = () => (props.at && b ? (
     <HStack spacing={3}>
       <Image systemName="arrow.clockwise" size={8} color={c.dim} />
@@ -164,14 +166,15 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
   if (leadPic) {
     return (
       <VStack alignment="leading" spacing={4} modifiers={shell}>
-        <HStack alignment="top"><Photo src={leadPic} w={56} h={40} r={10} /><Spacer minLength={0} />{b?.chip ? <Chip /> : <Image systemName={mark} size={14} color={c.brand} />}</HStack>
+        <HStack alignment="top"><Photo src={leadPic} w={56} h={40} r={10} /><Spacer minLength={0} />{b?.chip && b.chip.text.length <= 10 ? <Chip /> : <Image systemName={mark} size={14} color={c.brand} />}</HStack>
         <Spacer minLength={0} />
         <Lead size={30} tight />
       </VStack>);
   }
   return (
     <VStack alignment="leading" spacing={4} modifiers={shell}>
-      <HStack spacing={4}><Brand /><Spacer minLength={0} /><Chip /></HStack>
+      {/* no room for both: the chip keeps its words, the title gives way to the brand's icon */}
+      <HStack spacing={4}>{b?.chip && b.chip.text.length * 6 + b.title.length * 5.4 > 92 ? <Image systemName={mark} size={14} color={c.brand} /> : <Brand />}<Spacer minLength={0} /><Chip /></HStack>
       <Spacer minLength={0} />
       <Lead size={40} />
       <Spacer minLength={0} />

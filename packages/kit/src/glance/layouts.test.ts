@@ -132,6 +132,16 @@ test('the chip stands on the Home Screen sizes only, see-through on a tinted one
   assert.ok(!mods(draw('systemSmall', { widgetRenderingMode: 'accented' }), 'background').some(([c]) => c === colours.bad));
 });
 
+test('the small widget: the chip keeps its words, a long title or a photo gives way or the chip is left out', () => {
+  const Home = load('home-ios.tsx', 'HomeIos');
+  const small = (title: string, text: string, pics = {}, lead = board.lead) => words(Home(boardProps({ ...board, title, lead, chip: { text, tone: 'warn' } }, 'in', look, '', pics), { widgetFamily: 'systemSmall', colorScheme: 'light', date: new Date(T) }));
+  assert.ok(small('Team', 'Approve 2').includes('Team') && small('Team', 'Approve 2').includes('Approve 2'));
+  assert.ok(small('Ajar today', '2 late').includes('Ajar today'));
+  assert.ok(!small('Your bookings', 'Approve 2').includes('Your bookings') && small('Your bookings', 'Approve 2').includes('Approve 2'));
+  const pic = { ...board.lead, pic: '/media/a.jpg' }, pics = { '/media/a.jpg': 'data:a' };
+  assert.ok(small('Team', '1 waiting', pics, pic).includes('1 waiting')); assert.ok(!small('Team', '12 to approve', pics, pic).includes('12 to approve'));
+});
+
 test('the Android widget draws with a board, with none and signed out', () => {
   const Home = load('home-android.tsx', 'HomeAndroid');
   const full = Home(boardProps(board, 'in', look, ''), { colorScheme: 'light' });
