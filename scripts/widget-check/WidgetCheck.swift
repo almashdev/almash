@@ -89,10 +89,20 @@ import XCTest
   /// the small widgets of the Lock Screen: added in the editor, then read on the Lock Screen itself
   func testLockAdd() {
     locked(); at(0.5, 0.45).press(forDuration: 2.5); wait(2)
-    XCTAssertTrue(tap(home.buttons["Customize"], 6), "no Customize button"); wait(2); shot("lock-edit-1", tree: true)
-    XCTAssertTrue(tap(home.buttons["grouped-widgets-reticle-view"], 6), "no place for widgets"); wait(2); shot("lock-edit-2", tree: true)
-    let rows = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", app))
-    func row() -> XCUIElement? { rows.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 300 } }
+    XCTAssertTrue(tap(home.buttons["Customize"], 6), "no Customize button"); wait(5); shot("lock-edit-1", tree: true)
+    // the editor and its list can belong to the wallpaper's own process: both are read
+    let mine = NSPredicate(format: "label BEGINSWITH %@", app), poster = XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")
+    func row() -> XCUIElement? { [home, poster].lazy.flatMap { $0.descendants(matching: .any).matching(mine).allElementsBoundByIndex }.first { $0.isHittable && $0.frame.minY > 300 } }
+    let place = home.buttons["grouped-widgets-reticle-view"].firstMatch
+    XCTAssertTrue(place.waitForExistence(timeout: 6), "no place for widgets")
+    let low = place.frame.minY
+    // a tap while the editor still moves is lost. When the list opens, the place for widgets moves up or goes
+    for n in 1...4 {
+      place.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1); wait(4)
+      shot("lock-edit-2-\(n)", tree: true)
+      if !place.exists || place.frame.minY < low - 20 || row() != nil { break }
+    }
+    try? poster.debugDescription.write(toFile: "\(env["OUT"] ?? "/tmp")/lock-poster.txt", atomically: true, encoding: .utf8)
     var found = row()
     for _ in 0..<8 where found == nil { at(0.5, 0.88).press(forDuration: 0.05, thenDragTo: at(0.5, 0.55)); wait(1.5); found = row() }
     shot("lock-edit-3", tree: true)
