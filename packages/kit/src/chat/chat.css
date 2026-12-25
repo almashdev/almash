@@ -30,10 +30,12 @@
 .akch-tabs{display:flex;gap:.25rem;flex-wrap:wrap;margin-bottom:.5rem}
 .akch-tabs button{background:var(--surface,#fff);color:var(--text,#111)}
 .akch-tabs button[aria-selected=true]{background:var(--brand,#111);color:var(--on-brand,#fff)}
+.akch-list li button .akch-st,.akch-list li button .akch-badge{align-self:flex-start;margin-left:0}
+.akch-list small{max-width:100%}
 .akch-st{font-size:.8rem;padding:.1rem .5rem;border-radius:999px;background:var(--soft,#eee)}
 .akch-st[data-status=waiting]{background:var(--alert,#b91c1c);color:#fff}
 .akch-thread{display:flex;flex-direction:column;border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);min-width:0}
 .akch-thread header{padding:.75rem 1rem;border-bottom:1px solid var(--line,#ddd)}
 .akch-thread h2{margin:0;font-size:1.1rem}
-@media (max-width:640px){.akch-inbox{grid-template-columns:1fr}.akch{right:.5rem;bottom:.5rem}}
+@media (max-width:640px){.akch-inbox{grid-template-columns:minmax(0,1fr);min-height:0}.akch{right:.5rem;bottom:.5rem}}
 @media (prefers-reduced-motion:no-preference){.akch-panel{animation:akch-in .15s ease-out}@keyframes akch-in{from{opacity:0;transform:translateY(8px)}}}
