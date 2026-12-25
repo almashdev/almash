@@ -12,13 +12,11 @@ export const NOTES: BlogConfig = {
     { id: 'desk', byline: 'Almash, from the office', voice: 'Plain and a little dry, like the person who keeps the company history straight and tells the same story the same way twice. Short paragraphs, concrete details, no hype.' },
     { id: 'team', byline: 'The Almash team', voice: 'Practical and candid about what worked and what did not. Talks about real customers and real questions that kept coming in, never about strategy for its own sake.' }
   ],
+  // only businesses whose site is open on an address of ours (the same list as app.brand.url): add one back when its site opens
   targets: [
     { key: 'cleanguys', name: 'CleanGuys', url: 'https://cleanguys.ca/', topics: ['cleaning'], anchors: ['a window and gutter cleaning crew', 'exterior property cleaning for homes and commercial buildings', 'cleanguys.ca'] },
-    { key: 'adrunners', name: 'AdRunners', url: 'https://adrunners.ca/', topics: ['door-hangers', 'marketing'], anchors: ['door hanger printing and distribution', 'door to door flyer distribution', 'adrunners.ca'] },
-    { key: 'zillions', name: 'Zillions', url: 'https://zillions.ca/', topics: ['merch'], anchors: ['custom merch with screen printing and embroidery', 'a custom merch supplier', 'zillions.ca'] },
-    { key: 'buyback', name: 'BuyBack Program', url: 'https://buybackprogram.ca/', topics: ['electronics'], anchors: ['a program that buys used phones', 'selling a batch of used phones', 'buybackprogram.ca'] },
-    { key: 'ajar', name: 'Ajar', url: 'https://ajar.rent/', topics: ['rentals'], anchors: ['a marketplace for renting things to people nearby', 'listing an item for rent', 'ajar.rent'] },
-    { key: 'tokenrocket', name: 'TokenRocket', url: 'https://tokenrocket.ca/', topics: ['web3'], anchors: ['marketing for token launches and community growth', 'a Web3 marketing team', 'tokenrocket.ca'] }
+    { key: 'zillions', name: 'Zillions', url: 'https://zillions.ink/', topics: ['merch'], anchors: ['custom merch with screen printing and embroidery', 'a custom merch supplier', 'zillions.ink'] },
+    { key: 'ajar', name: 'Ajar', url: 'https://ajar.rent/', topics: ['rentals'], anchors: ['a marketplace for renting things to people nearby', 'listing an item for rent', 'ajar.rent'] }
   ],
   topics: [
     { id: 'hoverboard-start', title: 'The hoverboard that started the company', brief: 'How the first business began in 2016 and what the test rides taught us.', tags: ['origin', 'events'],

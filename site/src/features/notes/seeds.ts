@@ -59,7 +59,7 @@ The shift changed what the business was for. Customers no longer wanted a finish
 
 ## Why it stuck
 
-It stuck because the demand was already there. We hadn't guessed at it, since customers were asking in writing. If you've ever wanted logos on shirts or caps and weren't sure where to begin, [custom merch with screen printing and embroidery](https://zillions.ca/) is the short version of where that question ended up.
+It stuck because the demand was already there. We hadn't guessed at it, since customers were asking in writing. If you've ever wanted logos on shirts or caps and weren't sure where to begin, [custom merch with screen printing and embroidery](https://zillions.ink/) is the short version of where that question ended up.
 `,
   'how-we-decide-a-business-is-worth-starting': `---
 title: "How we decide a business is worth starting"
@@ -179,7 +179,7 @@ Moving devices locally keeps the process short. Shipping across the country adds
 
 ## If you have a drawer
 
-The practical advice is dull but true. Gather the devices while they're still current, wipe them, find the chargers, and don't let a batch sit through another upgrade cycle. A tidy, complete batch is easier to price and easier to move. If you're holding a batch and want to know what it's worth, [a program that buys used phones](https://buybackprogram.ca/) is where we started, and the first question is always how many you have.
+The practical advice is dull but true. Gather the devices while they're still current, wipe them, find the chargers, and don't let a batch sit through another upgrade cycle. A tidy, complete batch is easier to price and easier to move. If you're holding a batch and want to know what it's worth, BuyBack Program is where we started, and the first question is always how many you have.
 `,
   'why-a-cleaning-crew-ended-up-selling-door-hangers': `---
 title: "Why a cleaning crew ended up selling door hangers"
