@@ -7,6 +7,7 @@ import { cleanItem, readFeed, type SupplyItem } from './feed.ts';
 import { guardedFetch, publicAddress } from './guarded-fetch.ts';
 import { dedupe, ownSite, pickLocal, regionOf } from './kinds.ts';
 import { inBox, looksWhole, ONTARIO_BOX, type OverturePlace } from './overture.ts';
+import { csvRows, registryRows } from './registry-qc.ts';
 import { cleanFacts, confirms, factsIn, structured } from './site-facts.ts';
 import { asksNoMail, dayPrice, lowestPrice, offersIn, pageText, publishedEmail, readSite, robotsAllows, tablePrice } from './site-read.ts';
 
@@ -225,4 +226,41 @@ test('the web half never reaches the parquet reader, not even through a type', (
   const seen = new Set<string>(), walk = (f: string) => { if (seen.has(f)) return; seen.add(f); for (const m of readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/from '(\.\/[^']+)'/g)) walk(m[1]!); };
   walk('./index.ts');
   assert.deepEqual([...seen].sort(), ['./fact-words.ts', './feed.ts', './index.ts', './kinds.ts', './site-facts.ts']);
+});
+
+// ---- Quebec's public tourism registry
+const HEAD = ['IdentifiantUnique', 'NumeroEnregistrementHebergement', 'CategorieEtablissementHebergementTouristique', 'GenreEtablissement', 'NomEtablissement', 'NumeroVoie', 'Municipalite', 'Environnement', 'Latitude', 'Longitude', 'TelephonePrincipal', 'SiteInternet', 'Courriel',
+  'PeriodeOuvertureTypeExploitation', 'PeriodeOuvertureDateDebut', 'PeriodeOuvertureDateFin', 'UnitesNombre', 'Sous-unitesChambresNombre', 'CapaciteMaximaleHebergementNombrePersonnes', 'ServicesAnimauxCompagnie', 'ServicesDisponibles'];
+const file = (head: string[], ...rows: Array<Record<string, string>>) => [head, ...rows.map((r) => head.map((h) => r[h] ?? ''))].map((l) => l.map((c) => `"${c.replace(/"/g, '""')}"`).join(';')).join('\r\n');
+const home = (n: number, x: Record<string, string> = {}) => ({ IdentifiantUnique: `u${n}`, NumeroEnregistrementHebergement: String(n), NomEtablissement: `Chalet du Lac ${n}`, NumeroVoie: '12 chemin Secret', Municipalite: 'Saint-Exemple', Latitude: '46.123456', Longitude: ' -74.654321', TelephonePrincipal: '+1 555 0101', SiteInternet: `https://lac${n}.example.test/`,
+  Courriel: 'someone@example.test', PeriodeOuvertureTypeExploitation: 'Annuelle', UnitesNombre: '1', 'Sous-unitesChambresNombre': '3', CapaciteMaximaleHebergementNombrePersonnes: '8', ...x });
+test('the registry: a quoted cell may hold the separator, a quote and a line end', () => {
+  assert.deepEqual(csvRows('\uFEFFa;"b"\r\n"x;""y""\n2"; z\r\n'), [{ a: 'x;"y"\n2', b: 'z' }]);
+});
+test('the registry: a home comes in with its facts, and never with its street, email or phone', () => {
+  const [r, ...more] = registryRows({ homes: file(HEAD, home(1, { ServicesAnimauxCompagnie: 'Animaux de compagnie admis payant', Environnement: "En forêt|Au bord d'une rivière, d'un lac ou du fleuve" })) });
+  assert.equal(more.length, 0);
+  assert.deepEqual(r, { id: 'qc-1', name: 'Chalet du Lac 1', region: 'QC', town: 'Saint-Exemple', lat: 46.123456, lng: -74.654321, website: 'https://lac1.example.test/', kind: 'stay', style: 'vacation_rental', phone: null, listed: true, ask: false,
+    facts: { homes: ['chalet'], bedrooms: { from: 3, to: 3 }, max_people: 8, year_round: true }, offers: ['pets', 'waterfront'] });
+});
+test('the registry: what is left out', () => {
+  const n = (...rows: Array<Record<string, string>>) => registryRows({ homes: file(HEAD, ...rows) }).length;
+  assert.equal(n(home(1, { SiteInternet: '' })), 0, 'a private home that nobody could check');
+  assert.equal(n(home(1, { SiteInternet: 'https://www.airbnb.ca/rooms/1' })), 0, 'only a page on a booking site');
+  assert.equal(n(home(1, { GenreEtablissement: 'Établissement de résidence principale' })), 0, 'somebody lives there');
+  assert.equal(n(home(1), home(2, { SiteInternet: 'http://www.lac1.example.test' })), 1, 'two homes on one address are one business');
+  assert.equal(n(...Array.from({ length: 26 }, (_, i) => home(i + 1, { SiteInternet: `https://portal.example.test/${i}` }))), 0, 'a site with more than 25 registrations is a booking site');
+  const hotel = (x: Record<string, string>) => registryRows({ hotels: file(HEAD, home(1, { NomEtablissement: 'Auberge du Lac', SiteInternet: '', ...x }), home(1, { NomEtablissement: 'Auberge du Lac', SiteInternet: '', UnitesNombre: '10' })) });
+  assert.deepEqual(hotel({ UnitesNombre: '12' }).map((r) => [r.style, r.phone, r.facts.units]), [['inn', '+1 555 0101', 22]], 'the lines of one hotel are added up, and a hotel may show its phone');
+  assert.equal(hotel({ UnitesNombre: '41' }).length, 0, 'more than 50 rooms is not small');
+  assert.equal(hotel({ NomEtablissement: 'Comfort Inn Saint-Exemple' }).length, 0, 'a chain');
+  assert.throws(() => registryRows({ homes: 'a;b\n1;2' }), /has no column/);
+});
+test('the registry: a cruise is sure, a paddle place must prove that it rents, a public park never comes in', () => {
+  const head = ['IdentifiantUnique', 'NomEtablissement', 'TypeEtablissement', 'Municipalite', 'Latitude', 'Longitude', 'TelephonePrincipal', 'SiteInternet', 'ActivitesRecreativesCulturelles', 'ActivitesSportivesNautiques'];
+  const out = (x: Record<string, string>) => registryRows({ outdoors: file(head, { ...home(1), TypeEtablissement: "Sport d'aventure et de plein-air", ...x }) }).map((r) => [r.style, r.listed, r.ask]);
+  assert.deepEqual(out({ ActivitesRecreativesCulturelles: 'Croisière / excursion en bateau' }), [['boat_tour', true, false]]);
+  assert.deepEqual(out({ ActivitesSportivesNautiques: 'Baignade|Kayak de mer' }), [['paddle_rental', false, true]]);
+  assert.deepEqual(out({ ActivitesSportivesNautiques: 'Baignade' }), []);
+  assert.deepEqual(out({ TypeEtablissement: 'Parc national du Québec', ActivitesSportivesNautiques: 'Kayak récréatif' }), []);
 });
