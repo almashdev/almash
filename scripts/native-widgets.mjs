@@ -54,8 +54,9 @@ for (const p of others) {
   await day(p.who); look(['testHome'], p.who, p.home);
   if (p.live) { look(['testIsland'], p.who, p.live); look(['testLock'], p.who, p.live); }
 }
-sim('ui', id, 'appearance', 'dark'); await sleep(3000);
-look(['testHome'], 'dark'); look(['testLockAdd'], 'dark');
+// with a day on it: an empty widget shows few of the dark colours
+sim('ui', id, 'appearance', 'dark'); await day(first.who);
+look(['testHome'], 'dark', first.home); look(['testLockAdd'], 'dark', first.home);
 await site.close();
 // what the phone says of the widget's data (GlanceStorage.swift) and of its drawing code
 const log = spawnSync('xcrun', ['simctl', 'spawn', id, 'log', 'show', '--last', '60m', '--style', 'compact', '--predicate', 'eventMessage CONTAINS "[Glance]" OR eventMessage CONTAINS "ExpoWidgets"'], { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180_000 });

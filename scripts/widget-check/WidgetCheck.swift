@@ -59,6 +59,9 @@ import XCTest
   func testHome() {
     XCUIDevice.shared.press(.home); wait(2); XCUIDevice.shared.press(.home); wait(3)
     shot("home-\(who)", tree: true); check("Home Screen, \(who)")
+    // the widget added in the middle size moved to the second page when the small one came
+    home.swipeLeft(); wait(2.5); shot("home-medium-\(who)", tree: true); check("Home Screen, page 2, \(who)")
+    XCUIDevice.shared.press(.home); wait(1)
   }
   func testIsland() {
     XCUIDevice.shared.press(.home); wait(3)
@@ -73,22 +76,37 @@ import XCTest
   }
   func testMenu() {
     XCUIDevice.shared.press(.home); wait(2)
-    let icon = home.icons.matching(NSPredicate(format: "label == %@", app)).firstMatch
-    for _ in 0..<3 where !icon.isHittable { home.swipeLeft(); wait(1.5) }
-    icon.press(forDuration: 1.6); wait(1.5)
+    // the widgets carry the app's name too: the icon is the small one
+    let named = home.icons.matching(NSPredicate(format: "label == %@", app))
+    func icon() -> XCUIElement? { named.allElementsBoundByIndex.first { $0.isHittable && $0.frame.width < 120 && ($0.value as? String) != "Widget" } }
+    var found = icon()
+    for _ in 0..<4 where found == nil { home.swipeLeft(); wait(2); found = icon() }
+    guard let found else { shot("menu", tree: true); return XCTFail("the app icon is on no page of the Home Screen") }
+    found.press(forDuration: 1.6); wait(1.5)
     shot("menu", tree: true); check("Icon menu")
     XCUIDevice.shared.press(.home); wait(1)
   }
-  /// the small widgets under the clock of the Lock Screen
+  /// the small widgets of the Lock Screen: added in the editor, then read on the Lock Screen itself
   func testLockAdd() {
     locked(); at(0.5, 0.45).press(forDuration: 2.5); wait(2)
-    tap(home.buttons["Customize"], 6); wait(2); shot("lock-edit-1", tree: true)
-    let lock = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Lock Screen'")).firstMatch
-    tap(lock, 3); shot("lock-edit-2", tree: true)
-    if !tap(home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Add Widgets'")).firstMatch, 4) { at(0.5, 0.33).tap() }
-    wait(2); shot("lock-edit-3", tree: true)
-    let row = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", app)).firstMatch
-    for _ in 0..<4 where !row.isHittable { home.swipeUp(); wait(1.5) }
-    tap(row, 4); wait(2); shot("lock-widgets", tree: true)
+    XCTAssertTrue(tap(home.buttons["Customize"], 6), "no Customize button"); wait(2); shot("lock-edit-1", tree: true)
+    XCTAssertTrue(tap(home.buttons["grouped-widgets-reticle-view"], 6), "no place for widgets"); wait(2); shot("lock-edit-2", tree: true)
+    let rows = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", app))
+    func row() -> XCUIElement? { rows.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 300 } }
+    var found = row()
+    for _ in 0..<8 where found == nil { at(0.5, 0.88).press(forDuration: 0.05, thenDragTo: at(0.5, 0.55)); wait(1.5); found = row() }
+    shot("lock-edit-3", tree: true)
+    guard let found else { return XCTFail("\(app) is not in the list of Lock Screen widgets") }
+    found.tap(); wait(2.5); shot("lock-widgets-1", tree: true)
+    // its sizes stand side by side: a tap adds the one in the middle
+    at(0.5, 0.8).tap(); wait(2); shot("lock-widgets-2", tree: true)
+    at(0.8, 0.8).press(forDuration: 0.05, thenDragTo: at(0.2, 0.8)); wait(2)
+    at(0.5, 0.8).tap(); wait(2); shot("lock-widgets-3", tree: true)
+    for l in ["Close", "close", "xmark"] where home.buttons[l].firstMatch.isHittable { home.buttons[l].firstMatch.tap(); wait(1.5); break }
+    if !home.buttons["Done"].isHittable { at(0.5, 0.3).tap(); wait(1.5) }
+    tap(home.buttons["Done"], 6); wait(2)
+    for l in ["Set as Wallpaper Pair", "Set as Wallpaper"] where home.buttons[l].exists { home.buttons[l].tap(); wait(2); break }
+    shot("lock-done", tree: true)
+    unlock(); locked(); shot("lock-widgets", tree: true); check("Lock Screen widgets")
   }
 }
