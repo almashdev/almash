@@ -102,7 +102,9 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
     const [circle, title, small, gap] = narrow ? [24, 12, 11, 7] : [32, 16, 13, 10];
     const under = r.time.length > 5 && (narrow || r.title.length + r.time.length > 24);
     const src = picOf(r.pic);
-    const note = [under ? r.time : '', r.note].filter(Boolean).join(' · ');
+    // the medium size holds about 30 small letters under a title: past that the time stands alone, whole
+    const both = [under ? r.time : '', r.note].filter(Boolean).join(' · ');
+    const note = narrow && under && both.length > 30 ? r.time : both;
     return (
     <Link destination={link(r.path)}>
       <HStack spacing={gap}>
@@ -113,7 +115,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
           </ZStack>)}
         <VStack alignment="leading" spacing={0}>
           <Text modifiers={[font({ size: title, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(note ? 1 : 2), minimumScaleFactor(0.85)]}>{r.title}</Text>
-          {note ? <Text modifiers={[font({ size: small }), foregroundStyle(c.dim), lineLimit(1)]}>{note}</Text> : null}
+          {note ? <Text modifiers={[font({ size: small }), foregroundStyle(c.dim), lineLimit(1), minimumScaleFactor(0.85)]}>{note}</Text> : null}
         </VStack>
         <Spacer minLength={4} />
         {under ? null : <Text modifiers={[font({ size: title - (narrow ? 0 : 1), weight: 'bold' }), foregroundStyle(r.tone === 'bad' ? c.bad : c.text), lineLimit(1), multilineTextAlignment('trailing'), monospacedDigit(), layoutPriority(1)]}>{r.time}</Text>}
@@ -153,7 +155,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
         <HStack spacing={12}>
           <Lead size={52} />
           <Spacer minLength={0} />
-          {leadPic && b ? <Link destination={link(b.lead.path)}><Photo src={leadPic} w={120} h={84} r={16} /></Link> : null}
+          {leadPic && b ? <Link destination={link(b.lead.path)}><Photo src={leadPic} w={120} h={84} r={16} /></Link> : b ? null : <Image systemName={mark} size={72} color={c.brand} />}
         </HStack>
         <Spacer minLength={0} />
         {rows.length ? <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 12, vertical: 11 }), ...raised]}>{rows.map((r, i) => <Row key={String(i)} r={r} />)}</VStack> : <Nothing />}
