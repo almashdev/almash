@@ -203,6 +203,27 @@
       "default": "./dist/agents/AgentsPanel.js"
     },
     "./agents/agents.css": "./src/agents/agents.css",
+    "./leads": {
+      "types": "./src/leads/index.ts",
+      "default": "./dist/leads/index.js"
+    },
+    "./leads/capture": {
+      "types": "./src/leads/capture.tsx",
+      "default": "./dist/leads/capture.js"
+    },
+    "./leads/gate": {
+      "types": "./src/leads/gate.tsx",
+      "default": "./dist/leads/gate.js"
+    },
+    "./leads/server": {
+      "types": "./src/leads/server.ts",
+      "default": "./dist/leads/server.js"
+    },
+    "./leads/leads.css": "./src/leads/leads.css",
+    "./native-app/PhoneBox": {
+      "types": "./src/native-app/rn/PhoneBox.tsx",
+      "default": "./dist/native-app/rn/PhoneBox.js"
+    },
     "./lead-dashboard": {
       "types": "./src/lead-dashboard/index.ts",
       "default": "./dist/lead-dashboard/index.js"

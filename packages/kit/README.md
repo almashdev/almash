@@ -8,6 +8,10 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.64.0 (REQ-120): an app's tab bar takes icons (`icon` on a tab) and its colour reaches the screen's edges (`edges` on `PortalShell`); src/native-app/README.md. A brand that passes neither changes nothing.
 
+0.63.0 (REQ-123): `leads`: an unfinished form becomes a lead, the phone box on photos and full availability, claims that end, outcomes, reminders and one "finish your request" email. `leads/capture` (`LeadsSetup`, `CaptureForm`, `captureSent`), `leads/gate` (`usePhotoGate`, `usePhoneBox`), `leads/server` (`createLeadsRoute`, `leadOp`), `leads/leads.css`, `native-app/PhoneBox` and `sql/leads.sql.tmpl` (after lead-dashboard). Wiring: src/leads/README.md.
+
+0.62.0 (REQ-125): `browse`, `browse/Browse`, `browse/browse.css` and `native-app/Browse`: one list with filters kept in the web address, with a count for each choice. Wiring: src/browse/README.md.
+
 0.62.1 (REQ-129): the photos of a business's own website. `supply/site-photo` (server jobs only) finds them, leaves out logos, stock photos, marketplaces and pictures that say they show people, obeys robots.txt, robots tags and the site's terms, and keeps only photos that the business serves to a page of ours (`checkPhotos`). `readSite(url, kind, { site })` answers `photos` and `photosUrl`; `SupplyItem.photo_from` is the credit and the link to show beside them. Load them with `referrerPolicy="strict-origin-when-cross-origin"`, never hidden. `READER` is 3. A stay also states how many people its largest place sleeps.
 
 0.61.1: `client-error/recover` and `client-error/StaleGuard`: a crashed page loads fresh once, then not again for 10 minutes, and never where the browser cannot remember it; a page that still shows is never reloaded, a line offers Refresh. `ui/tokens.css`: on screens over about 2300 px everything sized in rem grows with the screen.
