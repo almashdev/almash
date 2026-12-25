@@ -87,6 +87,10 @@ function changeSources(root, o) {
   if (quick) patch(path.join(quick, 'ios', QUICK[0]), QUICK[1], QUICK[2]);
 }
 
+// Expo's own plugins write 'development' where nothing stands, and an app from the store or TestFlight signed that way gets no
+// alert and no card. A value the brand sets itself stays.
+const alertsFromApple = (ios) => { ios.entitlements = { 'aps-environment': 'production', ...ios.entitlements }; };
+
 module.exports = function withGlance(config, options = {}) {
   const { withAndroidManifest, withDangerousMod, withEntitlementsPlist, withInfoPlist } = require('expo/config-plugins');
   const o = { name: word(options.name ?? config.name, 'name'), description: word(options.description, 'description'), symbol: word(options.symbol, 'symbol'), brand: hex(options.brand, 'brand'), back: hex(options.back, 'back') };
@@ -95,6 +99,7 @@ module.exports = function withGlance(config, options = {}) {
   const team = options.teamId || config.ios.appleTeamId || process.env.APP_APPLE_TEAM_ID || '';
   if (team && !/^[A-Z0-9]{10}$/.test(team)) throw new Error('glance-plugin: the Apple team id is 10 letters and digits');
   if (team) config.ios.appleTeamId = team;
+  alertsFromApple(config.ios);
   const prefix = team ? `${team}.` : '$(AppIdentifierPrefix)';
   const group = `${prefix}${app}.glance`;
   const ext = `${app}.${EXT}`;
@@ -155,4 +160,5 @@ module.exports = function withGlance(config, options = {}) {
   return config;
 };
 module.exports.patch = patch;
+module.exports.alertsFromApple = alertsFromApple;
 module.exports.PATCHES = PATCHES;

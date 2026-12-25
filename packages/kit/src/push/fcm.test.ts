@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { fcmAccessToken, fcmAssertion, fcmMessage, fcmOutcomeOf, parseFcmAccount, resetFcmToken, sendFcm, pushSender, type FcmAccount } from './fcm.ts';
+import { fcmAccessToken, fcmAssertion, fcmMessage, fcmOutcomeOf, parseFcmAccount, phoneAlertsRefused, resetFcmToken, sendFcm, sendFcmLive, pushSender, type FcmAccount } from './fcm.ts';
 
 const BRAND = { name: 'BOOOK', color: '#C9A84C' };
 
@@ -111,4 +111,22 @@ test('pushSender: Firebase with an account; else the fake only where allowed, el
   assert.deepEqual(await fake.send({ token: 'gone-1', payload: {} }), { outcome: 'gone' });
   assert.deepEqual(await fake.send({ token: 'refuse-1', payload: {} }), { outcome: 'refused', error: '400 INVALID_ARGUMENT' });
   assert.deepEqual(await fake.send({ token: 'ok', payload: {} }), { outcome: 'sent' });
+});
+
+test('phoneAlertsRefused: says whose key is refused until an alert goes through, an outage or a removed app is neither', async () => {
+  const { acc } = await account();
+  resetFcmToken();
+  let status = 200, body: unknown = {}, signIn = 200;
+  const f = (async (url: string) => (url === acc.token_uri ? Response.json(signIn === 200 ? { access_token: 'token-placeholder' } : { error: 'invalid_grant' }, { status: signIn }) : Response.json(body, { status }))) as unknown as typeof fetch;
+  const send = (platform: string | null) => sendFcm({ token: 'tok', platform, payload: {} }, acc, BRAND, f);
+  await send('ios'); assert.equal(phoneAlertsRefused(), null);
+  status = 503; body = { error: { status: 'UNAVAILABLE' } }; await send('ios'); assert.equal(phoneAlertsRefused(), null);
+  status = 403; body = { error: { status: 'PERMISSION_DENIED', details: [{ errorCode: 'SENDER_ID_MISMATCH' }] } }; await send('ios'); assert.equal(phoneAlertsRefused(), null);
+  status = 401; body = { error: { status: 'UNAUTHENTICATED', message: 'project boook-test', details: [{ errorCode: 'THIRD_PARTY_AUTH_ERROR' }] } }; await send('ios');
+  assert.match(phoneAlertsRefused()!, /^Apple refuses alerts to iPhones: .+ \(401 THIRD_PARTY_AUTH_ERROR\)\.$/);
+  status = 200; body = {}; await send('android'); assert.ok(phoneAlertsRefused(), 'an Android alert proves nothing about Apple');
+  assert.equal(phoneAlertsRefused(Date.now() + 25 * 3_600_000), null, 'a day old');
+  await sendFcmLive({ token: 'tok', live: 'l', payload: {} }, acc, f); assert.equal(phoneAlertsRefused(), null);
+  resetFcmToken(); signIn = 400; await send('android'); assert.match(phoneAlertsRefused()!, /^Firebase refuses our sign-in: .+ \(400\)\.$/);
+  signIn = 200; await send('android'); assert.equal(phoneAlertsRefused(), null);
 });
