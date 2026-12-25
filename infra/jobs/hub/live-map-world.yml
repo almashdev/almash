@@ -1,0 +1,73 @@
+# The live map's world file (REQ-112): the whole world at zoom 0 to 6 from Natural Earth (public domain), with the layer and
+# attribute names of the OpenMapTiles schema, so one map style draws this file and ontario.pmtiles. Built by infra/lib/tiles.sh
+# with Planetiler (generate-custom); --ne is the folder of the shapefiles. No OpenStreetMap planet file is needed.
+schema_name: Live map world
+schema_description: Water, borders and names of the world at low zoom
+attribution: <a href="https://www.naturalearthdata.com/">Natural Earth</a>
+args:
+  ne: /data/work/ne
+  maxzoom: 6
+sources:
+  ocean: {type: shapefile, local_path: '${ args.ne + "/ne_10m_ocean.shp" }'}
+  lakes: {type: shapefile, local_path: '${ args.ne + "/ne_10m_lakes.shp" }'}
+  borders: {type: shapefile, local_path: '${ args.ne + "/ne_10m_admin_0_boundary_lines_land.shp" }'}
+  states: {type: shapefile, local_path: '${ args.ne + "/ne_10m_admin_1_states_provinces_lines.shp" }'}
+  countries: {type: shapefile, local_path: '${ args.ne + "/ne_50m_admin_0_countries.shp" }'}
+  provinces: {type: shapefile, local_path: '${ args.ne + "/ne_50m_admin_1_states_provinces.shp" }'}
+  places: {type: shapefile, local_path: '${ args.ne + "/ne_10m_populated_places_simple.shp" }'}
+layers:
+  - id: water
+    buffer: 4
+    features:
+      - source: ocean
+        geometry: polygon
+        attributes: [{key: class, value: ocean}]
+      - source: lakes
+        geometry: polygon
+        min_zoom: '${ int(double(feature.tags.min_zoom)) }'
+        attributes: [{key: class, value: lake}]
+  - id: boundary
+    buffer: 4
+    features:
+      - source: borders
+        geometry: line
+        exclude_when: {FEATURECLA: [Overlay limit, Lease limit]}
+        attributes:
+          - {key: admin_level, value: 2}
+          - {key: maritime, value: 0}
+          - {key: disputed, value: '${ feature.tags.FEATURECLA.startsWith("International") ? 0 : 1 }'}
+      - source: states
+        geometry: line
+        include_when: {FEATURECLA: [Admin-1 boundary, Admin-1 region boundary]}
+        min_zoom: '${ double(feature.tags.MIN_ZOOM) <= 3.0 ? 3 : (double(feature.tags.MIN_ZOOM) <= 6.0 ? 5 : 6) }'
+        attributes:
+          - {key: admin_level, value: 4}
+          - {key: maritime, value: 0}
+          - {key: disputed, value: 0}
+  - id: place
+    buffer: 64
+    features:
+      - source: countries
+        geometry: innermost_point
+        min_zoom: '${ int(double(feature.tags.MIN_LABEL)) - 1 }'
+        attributes:
+          - {key: class, value: country}
+          - {key: name, tag_value: NAME_LONG}
+          - {key: 'name:en', tag_value: NAME_EN}
+          - {key: rank, tag_value: LABELRANK, type: integer}
+      - source: provinces
+        geometry: innermost_point
+        min_zoom: 3
+        attributes:
+          - {key: class, value: state}
+          - {key: name, tag_value: name}
+          - {key: 'name:en', tag_value: name_en}
+          - {key: rank, tag_value: labelrank, type: integer}
+      - source: places
+        geometry: point
+        min_zoom: '${ double(feature.tags.min_zoom) >= 7.0 ? 6 : int(double(feature.tags.min_zoom)) }'
+        attributes:
+          - {key: class, value: '${ double(feature.tags.adm0cap) == 1.0 || double(feature.tags.rank_max) >= 8.0 ? "city" : "town" }'}
+          - {key: name, tag_value: name}
+          - {key: 'name:en', tag_value: name}
+          - {key: rank, value: '${ int(double(feature.tags.scalerank)) + 1 }'}

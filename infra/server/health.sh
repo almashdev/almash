@@ -19,6 +19,7 @@ fi
 for s in $(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/live" 2>/dev/null || true); do
   if [ "$s" = hub ]; then h="hub.$(reg_field hub 8)"; else h=$(reg_field "$s" 8); fi
   [ -n "$h" ] || continue
+  : > "$out.body"   # a site that does not answer must not show the answer of the site before it
   r=$(curl -sS -o "$out.body" -w '%{http_code} %{time_total}' --max-time 15 "https://$h/api/health" 2>/dev/null || echo "000 15")
   if [ "${r%% *}" = 200 ] && jq -e '.ok == true and ((.schema | tostring | tonumber? // -1) == (.db_schema | tostring | tonumber? // -2))' "$out.body" > /dev/null 2>&1; then
     echo "::notice title=outside::$h ok in ${r##* } s"

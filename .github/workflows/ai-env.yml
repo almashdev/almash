@@ -21,9 +21,9 @@ jobs:
     steps:
       - name: Write ai.env on the server
         env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}
+          DEPLOY_HOST: ${{ secrets.SERVER_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_INFRA_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS || vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AI_API_BASE: ${{ secrets.AI_API_BASE }}

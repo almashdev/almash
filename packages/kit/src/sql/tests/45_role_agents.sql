@@ -75,6 +75,8 @@ select test.ok('nor by another way of writing to them', pg_temp.tool('text', '{"
 select test.ok('a subject is checked like the body', pg_temp.tool('text', '{"n": 3, "body": "Hello", "subject": "Call 416  555 0100"}') ->> 'message' like 'A message never carries%');
 insert into app.todo (title, source) values ('Send the payout', 'payout:x');
 select test.ok('a payout To do is closed by a person only', pg_temp.tool('todo_close', jsonb_build_object('id', (select id from app.todo where source = 'payout:x'))) ->> 'message' like 'This To do is about money%');
+insert into app.todo (title, source) values ('A refund waits', 'auto:refund_wait');
+select test.ok('a money To do is known by any word of its source', pg_temp.tool('todo_close', jsonb_build_object('id', (select id from app.todo where source = 'auto:refund_wait'))) ->> 'message' like 'This To do is about money%');
 select test.eq('a hand-back', pg_temp.op('finish', jsonb_build_object('id', pg_temp.item(), 'result', 'hand_back', 'summary', 'They ask for a refund.')) ->> 'status', 'handed_back');
 select test.eq('opens one To do for a person', (select count(*) from app.todo where source = 'agent_handback:sales:c:1' and done_at is null), 1::bigint);
 select test.throws('staff ask the agent of their own role only', $$select app.agent_desk_do(test.id('staff:AgSales'), 'ask', '{"role": "admin", "title": "Show me the money"}')$$, 'your own role');

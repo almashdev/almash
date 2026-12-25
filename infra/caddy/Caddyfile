@@ -18,6 +18,33 @@
 	}
 }
 
+# The live map's street files (REQ-112), the same on every site host: /opt/almash/tiles, read only, made by lib/tiles.sh.
+# Only the three known names; byte ranges and ETag are file_server's own. A missing file is a plain 404 here, never the
+# app's page (the map then draws its built-in outline). The browser keeps a file a day, then asks if it changed.
+(almash_map_tiles) {
+	handle_path /live-map/tiles/* {
+		root * /srv/live-map-tiles
+		@map {
+			path /ontario.pmtiles /world.pmtiles
+			file
+		}
+		header @map {
+			Content-Type application/vnd.pmtiles
+			Cache-Control "public, max-age=86400, must-revalidate"
+		}
+		@status {
+			path /status.json
+			file
+		}
+		header @status Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		header X-Robots-Tag noindex
+		@other not path /ontario.pmtiles /world.pmtiles /status.json
+		respond @other 404
+		file_server
+	}
+}
+
 # Shared by every site: the internal API is never public, Caddy's own header goes, compression on.
 (almash_common) {
 	encode zstd gzip
@@ -32,7 +59,14 @@
 	request_header @not_cloudflare -CF-Region-Code
 	request_header @not_cloudflare -CF-IPLatitude
 	request_header @not_cloudflare -CF-IPLongitude
+	request_header @not_cloudflare -CF-IPContinent
+	request_header @not_cloudflare -CF-Timezone
+	request_header @not_cloudflare -CF-Postal-Code
+	request_header @not_cloudflare -CF-Metro-Code
 	request_header @not_cloudflare -CF-Ray
+	# every service behind a site, the api ones too, gets the visitor's address as this server knows it
+	request_header CF-Connecting-IP {client_ip}
+	import almash_map_tiles
 }
 
 # The app behind a site, with the waiting that makes a deploy or a restart invisible to visitors (spec 8.2).
