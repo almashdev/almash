@@ -23,6 +23,8 @@ x-web: &web
     PORT: "3000"
     HOSTNAME: 0.0.0.0
     ALMASH_BIZ: ${SLUG}
+    # the one card processor (REQ-064); a site without its keys shows the e-Transfer steps. Set here, so no env file changes it
+    PAYMENTS_PROVIDER: airwallex
     NEXT_TELEMETRY_DISABLED: "1"
     # the heap stays inside the 1.5 GB cap (docs/server/RUNBOOK.md, "Memory")
     NODE_OPTIONS: --max-old-space-size=1152
