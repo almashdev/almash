@@ -7,19 +7,25 @@
 #   agents.sh status    container state, the month's ledger, which keys are set (never their values), the last log lines
 #   agents.sh academy   each agent takes every quiz of every business (needed before switching a role on in the hub)
 #   agents.sh once      the live test: each role signs in and takes one waiting item
+#   agents.sh switch-on   every agent that has passed its academy starts to take work (the hub's and the sites', REQ-050)
+#   agents.sh switch-off  all of them stop taking work
 #   agents.sh stop      stopped and kept stopped until install
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 SRC="$REPO_ROOT/agents"
 APP=/opt/almash/agents; ST=/opt/almash/state/agents
 ROLES="$(node -e "console.log(Object.keys(require('$SRC/roles.json')).join(' '))")"
-HIDE='s/hag_[0-9a-f]*/hag_(hidden)/g; s/sk-ant-[A-Za-z0-9_-]*/sk-ant-(hidden)/g'
+# The businesses whose own site is live here, as business=database=domain; a new one is added when its domain opens. PiggyBank is a
+# separate company on its own server: it is never listed here.
+SITES="ajar=ajar=ajar.rent boook=boook=boook.ca zillions=zillions=zillions.ink cleanguys=cleanguys=cleanguys.ca"
+CREDIT=10 # dollars a month for every Almash agent together (the plan's credit is shared with CarmaCars, which has the rest)
+HIDE='s/agk_[0-9a-f]*/agk_(hidden)/g; s/hag_[0-9a-f]*/hag_(hidden)/g; s/sk-ant-[A-Za-z0-9_-]*/sk-ant-(hidden)/g'
 
 install_agents() {
   local t="/tmp/almash-agents-$$-$RANDOM" k="${ALMASH_ANTHROPIC_KEY:-}"; k="${k//[$'\r\n ']/}"
   tar -C "$REPO_ROOT" -czf - --transform 's,^infra/agents/,,;s,^agents/,,' \
-    agents/package.json agents/package-lock.json agents/agent.mjs agents/sdk-runner.mjs agents/knowledge.mjs agents/roles.json agents/brands.json agents/briefs \
-    infra/agents/Dockerfile infra/agents/docker-compose.yml infra/agents/run.sh infra/agents/make-keys.sh infra/agents/.dockerignore \
+    agents/package.json agents/package-lock.json agents/agent.mjs agents/relay.mjs agents/sites.mjs agents/sdk-runner.mjs agents/knowledge.mjs agents/roles.json agents/brands.json agents/briefs \
+    infra/agents/Dockerfile infra/agents/docker-compose.yml infra/agents/run.sh infra/agents/make-keys.sh infra/agents/site-agents.sh infra/agents/.dockerignore \
     | srv "rm -rf $t && mkdir -p $t/src && tar -C $t/src -xzf -"
   [ -z "$k" ] || printf 'ALMASH_ANTHROPIC_KEY=%s\n' "$k" | srv "umask 077 && cat > $t/anthropic.env"
   srv "sudo ROLES='$ROLES' START=${AGENTS_START:-1} bash -s" <<REMOTE
@@ -31,7 +37,7 @@ for f in \$(cd $t/src && find . -type f | sed 's,^\./,,'); do
   install -d -m 755 "$APP/\$(dirname \$f)"
   cmp -s "$t/src/\$f" "$APP/\$f" || { install -m 644 "$t/src/\$f" "$APP/\$f"; changed=1; }
 done
-chmod 755 $APP/make-keys.sh
+chmod 755 $APP/make-keys.sh $APP/site-agents.sh
 touch $APP/agents.env; chmod 600 $APP/agents.env
 if [ -f $t/anthropic.env ] && grep -q '^ALMASH_ANTHROPIC_KEY=.' $t/anthropic.env \
    && ! grep -qxF "\$(grep '^ALMASH_ANTHROPIC_KEY=' $t/anthropic.env)" $APP/agents.env; then
@@ -39,10 +45,13 @@ if [ -f $t/anthropic.env ] && grep -q '^ALMASH_ANTHROPIC_KEY=.' $t/anthropic.env
   install -m 600 $APP/agents.env.new $APP/agents.env; rm -f $APP/agents.env.new; changed=1
   echo "[agents] Anthropic key updated on the server"
 fi
-for kv in ALMASH_HUB=https://hub.almash.ca ALMASH_CREDIT_USD=50; do
-  grep -q "^\${kv%%=*}=" $APP/agents.env || { echo "\$kv" >> $APP/agents.env; changed=1; }
-done
+grep -q '^ALMASH_HUB=' $APP/agents.env || { echo ALMASH_HUB=https://hub.almash.ca >> $APP/agents.env; changed=1; }
+# the month's limit is this file's, never an older value left on the server
+grep -qxF 'ALMASH_CREDIT_USD=$CREDIT' $APP/agents.env || { sed -i '/^ALMASH_CREDIT_USD=/d' $APP/agents.env; echo 'ALMASH_CREDIT_USD=$CREDIT' >> $APP/agents.env; changed=1; }
 grep -q '^ALMASH_KEY_' $APP/agents.env || { APP=$APP ROLES="\$ROLES" $APP/make-keys.sh; changed=1; }
+before="\$(sha256sum < $APP/agents.env)"
+APP=$APP SITES='$SITES' $APP/site-agents.sh keys
+[ "\$before" = "\$(sha256sum < $APP/agents.env)" ] || changed=1
 cd $APP
 if ! grep -q '^ALMASH_ANTHROPIC_KEY=.' agents.env; then
   docker compose build -q 2>&1 | tail -3 || true
@@ -58,8 +67,10 @@ cmd="${1:-}"
 case "$cmd" in
   install) install_agents ;;
   keys) srv "sudo bash -c 'cd $APP && APP=$APP ROLES=\"$ROLES\" ./make-keys.sh && { docker ps --format {{.Names}} | grep -qx almash-agents && docker compose up -d --force-recreate 2>&1 | tail -2 || true; }'" ;;
-  status) srv "sudo bash -c 'test -d $APP || { echo not installed; exit 0; }; echo keys set: \$(sed -n \"s/^\\(ALMASH_[A-Z_]*\\)=.\\+/\\1/p\" $APP/agents.env | tr \"\\n\" \" \"); echo ledger: \$(cat $ST/spend.json 2>/dev/null || echo no run yet); docker ps -a --format \"container: {{.Names}} {{.Status}}\" | grep almash-agents || echo container: not created; docker logs --tail 40 almash-agents 2>&1 | sed \"$HIDE\" || true'" ;;
+  status) srv "sudo bash -c 'test -d $APP || { echo not installed; exit 0; }; echo keys set: \$(sed -n \"s/^\\(ALMASH_[A-Z_]*\\)=.\\+/\\1/p\" $APP/agents.env | tr \"\\n\" \" \"); echo ledger: \$(cat $ST/spend.json 2>/dev/null || echo no run yet); docker ps -a --format \"container: {{.Names}} {{.Status}}\" | grep almash-agents || echo container: not created; docker logs --tail 40 almash-agents 2>&1 | sed \"$HIDE\" || true'"
+    srv "sudo test ! -x $APP/site-agents.sh || sudo env APP=$APP SITES='$SITES' $APP/site-agents.sh status" ;;
+  switch-on|switch-off) srv "sudo env APP=$APP SITES='$SITES' $APP/site-agents.sh ${cmd#switch-}" ;;
   academy|once) srv "sudo bash -c 'cd $APP && grep -q ^ALMASH_ANTHROPIC_KEY=. agents.env || { echo no Anthropic key yet; exit 1; }; was=0; docker ps --format {{.Names}} | grep -qx almash-agents && { was=1; docker compose stop >/dev/null 2>&1; }; docker compose run --rm -T agents --$cmd 2>&1 | sed \"$HIDE\"; rc=\${PIPESTATUS[0]}; [ \$was = 1 ] && docker compose start >/dev/null 2>&1; exit \$rc'" ;;
   stop) srv "sudo bash -c 'cd $APP 2>/dev/null && touch stopped && docker compose stop 2>&1 | tail -2 || echo not installed'" ;;
-  *) die "usage: agents.sh install | keys | status | academy | once | stop" ;;
+  *) die "usage: agents.sh install | keys | status | academy | once | switch-on | switch-off | stop" ;;
 esac

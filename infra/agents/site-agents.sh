@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Almash REQ-050: the role agents of the businesses' own sites, on the server (root). Each site's database holds its agents
+# (kit sql/role-agents.sql.tmpl); a site whose database does not have them yet is skipped and picked up by the next run.
+#   site-agents.sh keys     a key for every agent that has none, or whose key the site does not know; the other keys stay
+#   site-agents.sh on       switches on every agent that has passed its academy, on the sites and in the hub
+#   site-agents.sh off      switches all of them off
+#   site-agents.sh status   each agent: switched on, trained, and the items of the last 7 days (counts only)
+# An agk_ secret per agent; only its SHA-256 goes to the database, the secret only to $APP/agents.env (root, mode 600).
+# Usage: APP=/opt/almash/agents SITES="ajar=ajar=ajar.rent boook=boook=boook.ca" site-agents.sh keys   (business=database=domain)
+set -euo pipefail
+: "${APP:?}" "${SITES:?}"
+PSQL="${PSQL:-docker exec -i -u postgres postgres psql -X -q -At -v ON_ERROR_STOP=1 -h /var/run/postgresql -U supabase_admin}"
+ENVF="$APP/agents.env"
+sha() { printf %s "$1" | sha256sum | cut -d' ' -f1; }
+has() { [ "$($PSQL -d "$1" <<<"select to_regclass('app.agent_role') is not null" 2>/dev/null || true)" = t ]; }
+
+keys_of() { # business database domain
+  local biz="$1" db="$2" domain="$3" json="{" sep="" lines="" made="" role hash name old s
+  while IFS='|' read -r role hash; do
+    [ -n "$role" ] || continue
+    [[ "$role" =~ ^[a-z_]+$ ]] || { echo "[agents] bad role name" >&2; exit 1; }
+    name="ALMASH_SITEKEY_${biz^^}__${role^^}"
+    old="$(sed -n "s/^$name=//p" "$ENVF" | tail -1)"
+    if [ -n "$old" ] && [ "$(sha "$old")" = "$hash" ]; then continue; fi
+    s="agk_$(openssl rand -hex 32)"
+    json="$json$sep\"$role\":\"$(sha "$s")\""; sep=","; made="$made $role"
+    lines="$lines$name=$s"$'\n'
+  done < <($PSQL -d "$db" <<<"select role, coalesce(key_hash, '') from app.agent_role order by role")
+  if [ -n "$made" ]; then
+    $PSQL -d "$db" -v h="$json}" > /dev/null <<'SQL'
+select app._agent_setup_make(:'h'::jsonb);
+SQL
+  fi
+  umask 077
+  { awk -F= -v drop="$(printf %s "$lines" | cut -d= -f1 | tr '\n' ' ')ALMASH_SITE_${biz^^} " 'BEGIN { n = split(drop, d, " "); for (i = 1; i <= n; i++) x[d[i]] = 1 } !($1 in x)' "$ENVF"
+    printf 'ALMASH_SITE_%s=https://%s\n%s' "${biz^^}" "$domain" "$lines"; } > "$ENVF.new"
+  install -m 600 "$ENVF.new" "$ENVF"; rm -f "$ENVF.new"
+  echo "[agents] $biz: $([ -n "$made" ] && echo "new keys for$made" || echo "keys unchanged")"
+}
+
+touch "$ENVF"
+for x in $SITES; do
+  IFS='=' read -r biz db domain <<<"$x"
+  [[ "$biz" =~ ^[a-z]+$ && "$db" =~ ^[a-z_]+$ && "$domain" =~ ^[a-z0-9.-]+$ ]] || { echo "[agents] bad site: $x" >&2; exit 1; }
+  if ! has "$db"; then echo "[agents] $biz: its database has no agents yet, skipped"; continue; fi
+  case "${1:-}" in
+    keys) keys_of "$biz" "$db" "$domain" ;;
+    on) $PSQL -d "$db" > /dev/null <<<"select app._agent_switch(role, true) from app.agent_role where not enabled and key_hash is not null and app._agent_trained(role)"
+        echo "[agents] $biz switched on: $($PSQL -d "$db" <<<"select count(*) filter (where enabled) || ' of ' || count(*) from app.agent_role")" ;;
+    off) $PSQL -d "$db" > /dev/null <<<"select app._agent_switch(role, false) from app.agent_role where enabled"; echo "[agents] $biz: all switched off" ;;
+    status) $PSQL -d "$db" <<<"select '$biz ' || r.role || ': ' || case when r.enabled then 'on' else 'off' end || ', ' || case when app._agent_trained(r.role) then 'trained' else 'not trained' end || ', last 7 days: ' || coalesce((select string_agg(q.status || ' ' || q.n, ', ') from (select status, count(*) as n from app.agent_item i where i.role = r.role and i.created_at > now() - interval '7 days' group by 1 order by 1) q), 'nothing') from app.agent_role r order by r.role" ;;
+    *) echo "usage: site-agents.sh keys | on | off | status" >&2; exit 1 ;;
+  esac
+done
+case "${1:-}" in
+  on) $PSQL -d hub <<<"update hub.agent_role set enabled = true, updated_at = now() where not enabled and app._agent_trained(role)"; echo "[agents] hub switched on: $($PSQL -d hub <<<"select count(*) filter (where enabled) || ' of ' || count(*) from hub.agent_role")" ;;
+  off) $PSQL -d hub <<<"update hub.agent_role set enabled = false, updated_at = now() where enabled"; echo "[agents] hub: all switched off" ;;
+esac

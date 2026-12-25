@@ -26,10 +26,20 @@ status, install, keys, academy, once or stop.
    repository secret `ALMASH_ANTHROPIC_KEY`, then agents.yml install.
 3. The brand repos are public: the container keeps a docs-only copy of each in /state/brands and refreshes it every 6 hours.
 4. agents.yml academy until every quiz passes, agents.yml once (the live test), then switch each agent on in the hub.
-5. The plan's $200 credit is shared with CarmaCars: these agents pause at 90% of $50 (`ALMASH_CREDIT_USD`).
+5. The plan's $200 credit is shared with CarmaCars: all Almash agents together have $10 a month (`CREDIT` in infra/server/agents.sh, set again by
+   every install), and pause at 90% of it. The month is spent in even parts: near the day's part only urgent items are taken, after it none.
 A PC still works (`node --env-file=agent.env agents/agent.mjs`, with ALMASH_BRANDS_DIR pointing at the clones), but run one place only.
 
+## The agents of each business's own site (REQ-050)
+One agent for each staff role of each site. Its brief, its tools, its training and every rule live in the site's own database
+(`packages/kit/src/sql/role-agents.sql.tmpl`, one `agents.json` per business); the site answers `POST /api/agent`. The runner (`sites.mjs`) takes
+one item, starts one model run with the site's tools (`relay.mjs`, a local MCP server that only carries the calls), and reports the result.
+- An answer comes from code first: an agent sees only what the site's own rules could not settle, and hands back to a person what it cannot.
+- Every five minutes one agent of each site asks for the sweep: what waits is queued, at most 40 items a role a day.
+- install makes the keys (`infra/agents/site-agents.sh`); academy trains; switch-on starts every agent that passed; switch-off stops all.
+- A new site is one more entry in `SITES` in infra/server/agents.sh, after its domain is live.
+- PiggyBank is a separate company: same code, its own server, its own key and its own limit. It is never in `SITES`.
+
 ## Limits
-- The agents read what the hub holds (the line, notes, matches). There is no Admin connector for the Almash businesses, so they cannot look inside a business's own records.
-- Spend guard: `spend.json` counts what each run cost (the SDK's estimate; a run cut off by the time limit counts its full cap). At 75% of the credit the runner tells the hub (one alert per level and credit period, migration 0025); from 90% (`ALMASH_PAUSE_PERCENT`) it tells the hub again (urgent) and starts nothing new and hands each waiting item back to a person with the reason and the restart date. The Console usage page is the bill; keep its spend limit as the hard stop. The model is `ALMASH_AGENT_MODEL` (default `claude-haiku-5-5`).
-- Live run on the PC is untested until the PC, the API key and the keys exist.
+- The hub's agents read what the hub holds (the line, notes, matches), not a business's own records: the site's agents do that.
+- Spend guard: `spend.json` counts what each run cost (the SDK's estimate; a run cut off by the time limit counts its full cap). At 75% of the limit the runner tells the hub (one alert per level and credit period, migration 0025); from 90% (`ALMASH_PAUSE_PERCENT`) it tells the hub again (urgent) and starts nothing new and hands each waiting item back to a person with the reason and the restart date. The Console usage page is the bill; keep its spend limit as the hard stop. The model is `ALMASH_AGENT_MODEL` (default `claude-haiku-5-5`).
