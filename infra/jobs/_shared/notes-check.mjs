@@ -46,6 +46,13 @@ await one('sourcing_counts', () => sql`select (select count(*) from app.source_b
   (select count(*) from app.source_business b join app.account a on a.id = b.account_id where b.claimed_at is null and not app.is_placeholder_email(a.email))::int as unclaimed_with_own_address,
   (select count(*) from app.source_claim_mail where status <> 'held')::int as claim_mails_not_held,
   (select count(*) from app.notification_outbox where app.is_placeholder_email(lower(to_address)) and status <> 'suppressed')::int as mail_to_unclaimed`);
+// REQ-112: do the To do rules hold on the live list? Counts only: no title, person or address. `people_twice` and `admin_no_reason` should be 0.
+await one('todo_rules', () => sql`with t as (select x.*, app.todo_rule_of(to_jsonb(x)) k from app.todo x where x.done_at is null and (x.snoozed_until is null or x.snoozed_until <= now()))
+  select (select count(*) from app.todo_rule)::int as rules, count(*)::int as open, count(*) filter (where role = 'admin')::int as admin,
+    count(*) filter (where role = 'admin' and (k).admin_only is null)::int as admin_no_reason, count(*) filter (where merged <> '[]')::int as joined,
+    (select count(*) from (select 1 from t a where a.who is not null group by a.who, a.role having count(*) > 1) d)::int as people_twice from t`);
+await one('todo_admin_no_reason_kinds', () => sql`select split_part(coalesce(source, kind), ':', 1) as kind, count(*)::int as n from app.todo x
+  where done_at is null and role = 'admin' and (app.todo_rule_of(to_jsonb(x))).admin_only is null group by 1 order by 2 desc limit 20`);
 await one('now', () => sql`select now() as now`);
 await one('pdf_job_errors', () => sql`select kind, status, attempts, error from app.pdf_job where error is not null order by run_after desc limit 5`);
 await sql.end();
