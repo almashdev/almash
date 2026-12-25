@@ -1,15 +1,16 @@
 'use client';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { atEnd, prettyDate, type ReleaseNote } from './notes.ts';
+import { atEnd, markSeen, prettyDate, type ReleaseNote } from './notes.ts';
 
 // The menu link and the pop-up (from the reference build's whats-new, brand-neutral). The pop-up is a native modal dialog:
 // the page behind is inert, Tab stays inside and focus returns. With autoOpen it opens by itself and stays until the person
 // has scrolled to the end: before that the button is off and Esc, the back gesture and the backdrop do nothing (REQ-127).
 // `onSeen(release)` runs for every note shown when the person dismisses it, so a page left before that shows it again.
+// `onSeenAll(releases)` replaces those calls with one: queued server actions are lost when the person opens another page.
 // The link opens it again at any time, with nothing to scroll first.
-export function WhatsNew({ release, date, summary, items, older = [], autoOpen, onSeen, className = 'aknew-link', okClass = 'aknew__ok' }: ReleaseNote & {
+export function WhatsNew({ release, date, summary, items, older = [], autoOpen, onSeen, onSeenAll, className = 'aknew-link', okClass = 'aknew__ok' }: ReleaseNote & {
   older?: ReleaseNote[]; autoOpen: boolean;
-  onSeen: (release: string) => void | Promise<unknown>; className?: string; okClass?: string;
+  onSeen: (release: string) => void | Promise<unknown>; onSeenAll?: (releases: string[]) => void | Promise<unknown>; className?: string; okClass?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -29,7 +30,7 @@ export function WhatsNew({ release, date, summary, items, older = [], autoOpen, 
     if (locked) { open(); return; }
     if (!autoOpen || done === key) return;
     setDone(key);
-    for (const n of notes) void Promise.resolve(onSeen(n.release)).catch(() => undefined);
+    markSeen(notes.map((n) => n.release), onSeen, onSeenAll);
   };
   useEffect(() => {
     if (autoOpen) open();
