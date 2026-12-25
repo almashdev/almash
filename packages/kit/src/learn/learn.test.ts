@@ -76,6 +76,8 @@ test('deck: a figure names its source; updates from release notes, newest first'
   const u = releaseUpdate('r3', '# R3: operations\n\nBuilt on 2026-11-13. Turnovers and **guest ID**.\n\n| Area | What |\n|---|---|\n| Turnovers | A job per check-out |\n\n- One more\n');
   assert.deepEqual(u, { id: 'r3', title: 'R3: operations', date: '2026-11-13', summary: 'Built on 2026-11-13. Turnovers and guest ID.', points: ['Turnovers: A job per check-out', 'One more'] });
   assert.equal(releaseUpdate('r1', '# R1\n\nInvestor update: Launched.\n\nOther.').summary, 'Launched.');
+  assert.equal(releaseUpdate('r52', '# December 5, 2026: bundles\n\nBundles.').date, '2026-12-05');
+  assert.equal(releaseUpdate('r53', '# Bundles\n\nMay 5, 2026 is in the text only.').date, null);
   assert.deepEqual(['r1', 'r10', 'r2a', 'r2'].sort(releaseOrder), ['r10', 'r2a', 'r2', 'r1']);
 });
 
