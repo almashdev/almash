@@ -31,6 +31,8 @@ reset role;
 select test.eq('nothing again too soon', pg_temp.sync(:'rows', '2026-12-01 10:05Z'), '0 0 0');
 select test.eq('again after ten minutes', pg_temp.sync(:'rows', '2026-12-01 10:10Z'), '0 1 0');
 select test.eq('one line unread for a person, no agent', pg_temp.alerts(), '2 1');
+select app.watch_sync('t_start', '[{"key": "t:1", "code": "t_start", "title": "Not signed", "detail": "Only the form", "every": 10, "max": 3}]', '2026-12-01 10:15Z');
+select test.eq('the words of the To do follow what is still missing', (select detail from app.todo where source = 'watch:t_start:t:1'), 'Only the form');
 select test.eq('a third', pg_temp.sync(:'rows', '2026-12-01 10:20Z'), '0 1 0');
 select test.eq('and no fourth', pg_temp.sync(:'rows', '2026-12-01 10:30Z'), '0 0 0');
 select test.eq('gone: the To do closes and the alert is read', pg_temp.sync('[]', '2026-12-01 10:40Z') || ' ' || pg_temp.alerts(), '0 0 1 3 0');
