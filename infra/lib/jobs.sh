@@ -248,7 +248,7 @@ cmd_job() {
       # our mailing address at the foot of emails (REQ-118, REQ-119, REQ-130): sealed on the way in, stored as a setting, never printed
       [ -s "$STATE/seal.key" ] || die "run seal-key first"
       (umask 077; base64 -d <<<"$areas" | openssl pkeyutl -decrypt -inkey "$STATE/seal.key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 > "$dir/value") || die "the sealed value does not open"
-      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node mail-address.mjs $(case "$s" in boook) echo supply_mail_address ;; ajar) echo invite_mail_address ;; almash) echo mailing_address ;; cleanguys) echo mailing_address settings ;; *) echo brand.mailing_address ;; esac)" ;;
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node mail-address.mjs $(case "$s" in boook) echo supply_mail_address ;; ajar) echo invite_mail_address ;; almash) echo mailing_address ;; cleanguys) echo mailing_address settings ;; adrunners) echo mail_address ;; *) echo brand.mailing_address ;; esac)" ;;
     boook:link-key)
       # REQ-119: the key that signs unsubscribe links, made on the server when it is missing and never printed; the site reads it at
       # its next deploy or restart

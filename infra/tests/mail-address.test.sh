@@ -23,7 +23,7 @@ while read -r slug key; do
   is "$slug: the output never shows it" "$(grep -c 'Test Street' <<<"$out" || true)" 0
   is "$slug: both jobs are listed" "$(grep -cE "^$slug +(seal-key|mail-address) " "$ROOT/server/jobs.conf")" 2
 done <<'L'
-adrunners brand.mailing_address
+adrunners mail_address
 ajar invite_mail_address
 almash mailing_address
 boook supply_mail_address
