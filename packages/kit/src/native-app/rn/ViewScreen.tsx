@@ -84,7 +84,7 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
   );
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Frame>
+      <Frame wide={doc.wide}>
       <PullActionsList
         listRef={list as never}
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}

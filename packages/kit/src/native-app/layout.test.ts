@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { columnsFor, contentMax, hingeFrame, widthClass } from './layout.ts';
 test('width classes follow the website breakpoint', () => {
   assert.equal(widthClass(390), 'compact'); assert.equal(widthClass(768), 'medium'); assert.equal(widthClass(1180), 'expanded');
-  assert.equal(contentMax('compact'), undefined); assert.equal(contentMax('medium'), 720); assert.equal(columnsFor('expanded'), 3);
+  assert.equal(contentMax('compact'), undefined); assert.equal(contentMax('medium'), 720); assert.equal(contentMax('medium', true), 1400); assert.equal(contentMax('compact', true), undefined); assert.equal(columnsFor('expanded'), 3);
 });
 test('hinge frames keep content on the larger screen', () => {
   const win = { width: 1800, height: 1200 };

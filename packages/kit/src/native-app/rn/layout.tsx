@@ -13,9 +13,9 @@ export function useLayout(): { width: number; height: number; cls: WidthClass; c
   const cls = widthClass(width);
   return { width, height, cls, columns: columnsFor(cls), max: contentMax(cls) };
 }
-/** Fills the screen; its content is centred, at most `max` wide, and away from the hinge. */
-export function Frame({ children, style }: { children: ReactNode; style?: object }) {
-  const { width, height, max } = useLayout();
+/** Fills the screen; its content is centred, at most `max` wide (`wide`: a grid of pictures, which uses a tablet's width), and away from the hinge. */
+export function Frame({ children, style, wide }: { children: ReactNode; style?: object; wide?: boolean }) {
+  const { width, height, cls } = useLayout(), max = contentMax(cls, wide);
   const pad = hingeFrame({ width, height }, useContext(HingeCtx));
   return (
     <View style={[{ flex: 1, paddingLeft: pad?.left ?? 0, paddingRight: pad?.right ?? 0, paddingTop: pad?.top ?? 0, paddingBottom: pad?.bottom ?? 0 }, style]}>

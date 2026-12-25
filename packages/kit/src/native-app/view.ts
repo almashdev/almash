@@ -73,6 +73,8 @@ export type ViewDoc = {
   /** Pull-down tray (PullActionsList): New, Filter, and so on. Search shows on a short pull when `search` is set. */
   pull?: PullAct[];
   search?: boolean;
+  /** Mainly a grid of pictures: it uses the width of a tablet. Text and forms leave this out and keep a readable width. */
+  wide?: boolean;
   /** Reload every n seconds while the screen is open (live lists). */
   live?: number;
   /** Where the share sheet and deep links point (the matching website path). */
