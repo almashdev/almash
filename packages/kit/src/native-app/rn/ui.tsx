@@ -1,8 +1,10 @@
 // The shared native component set: every screen in every brand app uses these and nothing else (no one-off styles).
 // Motion matches the site (120, 200, 240 ms ease-in-out, press squash, 40 ms stagger); hit areas are at least 44 pt.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { usePullHold } from './hold';
 import { HIT, motion, radius, space, type, useTheme } from './theme';
 
 const ease = Easing.bezier(0.4, 0, 0.2, 1);
@@ -82,11 +84,12 @@ export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind
 /** A row in a list: title, optional detail and trailing text; the whole row is one tap target. */
 export function Row({ title, detail, trailing, onPress }: { title: string; detail?: string; trailing?: string; onPress?: () => void }) {
   const { c } = useTheme();
+  const lines = onPress ? 2 : undefined;   // a row that opens nothing is the only place its text can be read
   const body = (
     <View style={[s.row, { borderColor: c.line }]}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={2} style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{title}</Text>
-        {detail ? <Text numberOfLines={2} style={{ color: c.text2, fontSize: type.small }}>{detail}</Text> : null}
+        <Text numberOfLines={lines} style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{title}</Text>
+        {detail ? <Text numberOfLines={lines} style={{ color: c.text2, fontSize: type.small }}>{detail}</Text> : null}
       </View>
       {trailing ? <Text style={{ color: c.text2, fontSize: type.small }}>{trailing}</Text> : null}
     </View>
@@ -128,17 +131,25 @@ export function Empty({ title, body }: { title: string; body?: string }) {
   return <View style={{ paddingVertical: space.xxl, gap: space.s, alignItems: 'center' }}><H2>{title}</H2>{body ? <P quiet>{body}</P> : null}</View>;
 }
 
-/** A bottom sheet for pickers, filters and confirmations. */
+/** A bottom sheet for pickers, filters and confirmations. It scrolls when it is taller than the window (a half open iPhone Duo,
+ *  large text), keeps clear of the keyboard and the phone's edges, and stays a readable width on a wide screen. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const { c, reduce } = useTheme();
+  usePullHold(open);
   return (
-    <Modal visible={open} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={onClose} />
-      <View style={{ backgroundColor: c.card, padding: space.l, gap: space.m, borderTopLeftRadius: radius.outer, borderTopRightRadius: radius.outer }}>
-        <H2>{title}</H2>
-        {children}
-        <Button title="Close" kind="quiet" onPress={onClose} />
-      </View>
+    <Modal visible={open} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
+        <Pressable accessibilityLabel="Close" style={{ flex: 1, minHeight: HIT }} onPress={onClose} />
+        <View style={{ flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: radius.outer, borderTopRightRadius: radius.outer }}>
+          <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flexShrink: 1 }}>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: space.l, gap: space.m }} keyboardShouldPersistTaps="handled">
+              <H2>{title}</H2>
+              {children}
+              <Button title="Close" kind="quiet" onPress={onClose} />
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
