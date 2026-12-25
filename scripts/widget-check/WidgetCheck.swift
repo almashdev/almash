@@ -115,8 +115,14 @@ import XCTest
       b.tap(); wait(2); shot("lock-widgets-\(n + 2)", tree: true)
     }
     for l in ["Close", "close", "xmark"] where home.buttons[l].firstMatch.isHittable { home.buttons[l].firstMatch.tap(); wait(1.5); break }
-    if !home.buttons["Done"].isHittable { at(0.5, 0.3).tap(); wait(1.5) }
-    tap(home.buttons["Done"], 6); wait(2)
+    // the list of apps stays open and hides Done: it is pulled down by its grip, else the edit is never kept
+    let done = home.buttons["Done"].firstMatch
+    for _ in 0..<4 where !(done.exists && done.isHittable) {
+      let grip = home.buttons["Sheet Grabber"].firstMatch
+      let from = grip.exists ? grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) : at(0.5, 0.45)
+      from.press(forDuration: 0.1, thenDragTo: at(0.5, 0.98)); wait(2)
+    }
+    XCTAssertTrue(tap(done, 6), "no Done button: the Lock Screen edit is not kept"); wait(2)
     for l in ["Set as Wallpaper Pair", "Set as Wallpaper"] where home.buttons[l].exists { home.buttons[l].tap(); wait(2); break }
     shot("lock-done", tree: true)
     unlock(); locked(); shot("lock-widgets", tree: true); check("Lock Screen widgets")
