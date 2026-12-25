@@ -1,4 +1,5 @@
 name: server-job
+run-name: server-job ${{ inputs.slug }} ${{ inputs.job }}
 
 # One allowlisted data job on the Almash server (infra/server/jobs.conf, commands in infra/lib/jobs.sh), for example the
 # SEO place and book loads for Ajar. Nothing else runs. Needs
@@ -13,7 +14,7 @@ on:
       job:
         description: The job (must be listed in infra/server/jobs.conf)
         type: choice
-        options: [app-stats, app-restart, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-items, sourcing-refresh, supply-gta, supply-on, supply-ca, supply-sites, supply-counts, notes-check, outbox-check, tick-check, ses-test, seal-key, mail-address, health-check, ai-test]
+        options: [app-stats, app-restart, test-pay-check, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-items, sourcing-refresh, supply-gta, supply-on, supply-ca, supply-sites, supply-counts, notes-check, outbox-check, tick-check, ses-test, seal-key, mail-address, health-check, ai-test]
       areas:
         description: "Ajar sourcing jobs: province codes (ON,QC or all), empty means the Admin setting. mail-address: the value sealed with the key seal-key prints"
         type: string
@@ -22,12 +23,8 @@ on:
 permissions:
   contents: read
 
-# Long data jobs run one at a time. A short check or a restart runs beside them: GitHub keeps only the newest waiting run
-# of a group, so a short job in the long queue would drop the one already waiting.
-concurrency:
-  group: ${{ contains(fromJSON('["app-stats","app-restart","tick-check","notes-check","outbox-check","health-check"]'), inputs.job) && format('server-job-{0}-{1}', inputs.slug, inputs.job) || 'server-ops' }}
-  cancel-in-progress: false
-
+# No concurrency group: GitHub keeps only the newest waiting run of a group and drops the others. Long jobs take turns on
+# the server instead (cmd_job in infra/lib/jobs.sh), so every job that is started also runs.
 env:
   SERVER_HOST: ${{ secrets.SERVER_HOST }}
   SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
@@ -35,7 +32,7 @@ env:
 jobs:
   job:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 240
+    timeout-minutes: 350
     environment: production
     env:
       ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
