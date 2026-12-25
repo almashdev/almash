@@ -35,3 +35,8 @@ Tests: `npm test` (fake provider and a mocked fetch), and `npm run test:sql`, wh
 - The card button is `useAirwallexCard({ token, look, settle, onPaid, pay })` from `@almash/kit/payments/airwallex-card`; the business draws it. Pass the token of this drawing of the page, never one kept in a ref. An old page and a card window that stays empty for 15 seconds say so and offer one button, `LOAD_AGAIN`.
 - `look.onTrouble` is called once a page when the form did not load or stayed empty. The business's server action checks its rate limit, then calls `payLinkTrouble(db, token, word, tell)` for a pay link, or `cardTroubleAlert(tell, word, { reference })` for a payment that it knows is still open (`tell`: its `cardRefusedAlert(...)`, the adapter's `onRefused`): the same alert and To do as a refused payment, one for each payment and not one for each try.
 - The adapter's calls carry a signal so that the framework really sends each one: while a page is drawn, React and Next.js answer a repeated GET from memory, and a payment closed a moment ago would still look open.
+
+## Still to pay (REQ-112)
+
+- `payments/owed`: `OwedRow` (one open amount in the business's words), `owedTotal`, `owedDue`, and `owedBlocks` for an app that draws view documents. `payments/OwedList` draws the list on a website with the business's class names (`look`). A row with `href` links to the page that pays it, one without gets `renderPay(row)`, a form with the business's server action, and `how` replaces the button (cards are off, a payment is on its way).
+- The rows come from a function in the business's database that checks whose they are. The amount is worked out again when Pay is pressed, and once more just before the money is taken.
