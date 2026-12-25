@@ -151,7 +151,10 @@ for (const width of WIDTHS) {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   for (const u of urls) {
-    const r = await page.goto(u, { waitUntil: 'load', timeout: 60000 }).catch((e) => ({ status: () => String(e.message).slice(0, 80) }));
+    const open = () => page.goto(u, { waitUntil: 'load', timeout: 60000 }).catch((e) => ({ status: () => String(e.message).slice(0, 80) }));
+    let r = await open();
+    // the site's own crowd limit asks a fast reader to wait (429 with Retry-After): wait as asked, at most a minute, then go on
+    for (let i = 0; i < 3 && r?.status?.() === 429; i++) { await page.waitForTimeout(Math.min(60, Math.max(5, Number(r.headers?.()['retry-after']) || 20)) * 1000); r = await open(); }
     if (r?.status?.() !== 200) { fails.push(`${u} at ${width}: answered ${r?.status?.()}`); continue; }
     for (const b of await measure(page)) fails.push(`${u.replace(BASE, '')} at ${width}: ${b}`);
     // the worst text real data brings (a long web address, a part number): one unbroken 90-character word added to every

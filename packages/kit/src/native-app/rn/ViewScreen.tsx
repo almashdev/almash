@@ -97,6 +97,7 @@ export function ViewScreen({ path, extra, views, go: goOut, upload, startHandoff
         hasSearch={!!doc.search}
         onSearch={() => setFind(true)}
         header={err ? <View style={{ padding: space.l }}><Note kind="bad">{err.offline ? 'You are offline. Showing the last answer.' : err.text}</Note></View> : msg ? <View style={{ padding: space.l }}><Note kind={msg.ok ? 'ok' : 'bad'}>{msg.text}</Note></View> : null}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: space.xl }}
       />
       </Frame>
