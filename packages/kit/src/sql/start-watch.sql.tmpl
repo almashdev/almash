@@ -1,0 +1,102 @@
+-- The start of a rental, a stay or a job (kit 0.75.0, REQ-112; reference platform REQ-1084, 1274, 1275, 1381, 1384).
+-- After alerts.sql.tmpl. No placeholders.
+--   app.damage_words(text, more)  the words about damage in a message, or null. A deposit waits while a customer or staff
+--                                 message since the start has some, until a person says it is not damage to charge.
+--   app.says_here(text)           "I'm here", "nobody is here", "waiting outside": the customer stands at the door.
+--   app.watch_sync(kind, rows)    what is wrong right now, as the brand's own query sees it. Each thing opens one To do and
+--                                 an alert that comes back until somebody closes the To do; the To do closes by itself
+--                                 when the thing is no longer in the list.
+
+-- A quoted email, "no damage", "damage waiver" and "damage deposit" are not about damage. p_more: the brand's own words, a
+-- regular expression ('stain(s|ed)?|torn').
+create function app.damage_words(p_text text, p_more text default null) returns text
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with c as (
+    select regexp_replace(regexp_replace(regexp_replace(regexp_replace(translate(left(coalesce(p_text, ''), 20000), '’‘', ''''''),
+             '(\n|^)\s*(-{3,} ?(Original|Forwarded) ?[Mm]essage|_{10,}\s*\n|From: [^\n]*\n(Sent|Date): )[\s\S]*', ''),
+             '(^|\n)\s*On [^\n]*[0-9][^\n]*wrote:', '', 'g'),
+             '(^|\n)>[^\n]*', '', 'g'),
+             '\m(no|not any|without( any)?|zero|any) (new |visible |other )?(damages?|scratch(es)?|dents?|cracks?|marks?|accidents?)(,? ?(or |nor |and )?(any |new )?(damages?|scratch(es)?|dents?|cracks?|marks?|accidents?))*\M|\m(not|isn''t|wasn''t|aren''t|never|didn''t|nothing( is| was)?|did not|don''t) (damaged?|broken?|break|cracked|crack|scratched|scratch|dented|torn|ripped|bent)(,? (or |nor |and )?(damaged?|broken?|break|cracked|crack|scratched|scratch|dented|torn|ripped|bent))*\M|\m(accidental )?damage (waiver|protection|coverage|cover|policy|deposit|hold)\M|\mdamages? deposit\M|\mby accident\M|\mscratch that\M|\mtorn between\M', ' ', 'gi') as t),
+  m as (select t, regexp_instr(t, '\m(damag(e|es|ed|ing)|scratch(es|ed)?|dent(s|ed)?|scrap(ed|es)|crash(ed)? (it|into)|accidents?|crack(s|ed)?|shattered|smash(ed)?|broke|broken|snapped|bent|ripped|torn|chipped|leaking|burn(t|ed)|repair(s|ed|ing)?|stopped working|(it|item|unit|machine|tool|camera|battery|motor|engine|screen|button|switch) (does|did|do)(n''t| not) (work|turn on|start)' || coalesce('|' || nullif(p_more, ''), '') || ')\M', 1, 1, 0, 'i') as at from c)
+  select case when at > 0 then btrim(case when at > 71 then '...' else '' end || regexp_replace(substr(t, greatest(at - 70, 1), 200), '\s+', ' ', 'g')
+                                     || case when length(t) > greatest(at - 70, 1) + 199 then '...' else '' end) end from m $$;
+
+-- Said at the door, so the words end the thought: "I'm here", not "I'm here to help".
+create function app.says_here(p_text text) returns boolean
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with t as (select translate(left(coalesce(p_text, ''), 5000), '’‘', '''''') as x)
+  select x ~* ('\m(i''?m|i am|we''?re|we are)( already| just)? ((here|outside|downstairs)|at the (location|office|address|place|door|gate|entrance|building))( now| already| waiting)?\s*([.,!?\n]|$|(and|but|where|can|please|is|are)\M)'
+            || '|\m(i|we)(''?ve| have|''?ve just| have just| just)? arrived\M|\mjust arrived\M'
+            || '|\m(no ?one|nobody|noone)( is|''?s)? (here|there|around|answering|at the (location|office|address|place|door|gate|entrance|building))\M'
+            || '|\m(waiting|standing) (here|outside)\M(?! (of|for the) )|\mwaiting for (you|someone|anyone) (here|outside|at the (door|gate|entrance))') from t $$;
+
+create table app.watch_open (
+  kind       text not null,
+  key        text not null check (char_length(key) between 1 and 200),
+  todo_id    uuid references app.todo (id) on delete set null,
+  opened_at  timestamptz not null default now(),
+  alerted_at timestamptz,
+  alerts     integer not null default 0,
+  alert_ids  uuid[] not null default '{}',
+  primary key (kind, key)
+);
+create index watch_open_todo on app.watch_open (todo_id);
+alter table app.watch_open enable row level security;
+revoke all on app.watch_open from public, anon, authenticated, service_role;
+grant select on app.watch_open to service_role;
+
+-- p_rows, an array of: key (this one thing), code (its rule in app.alert_rule), title, detail, url, role (who does the To do),
+-- priority (1), every (minutes between two alerts, none: said once), max (alerts in all, 12), quiet (true: no alert now, the
+-- To do stands). Answers {opened: [keys], alerted: [keys], closed: n}. A To do a person closed means somebody took it: it is
+-- not opened again and nothing more is said while the thing lasts.
+create function app.watch_sync(p_kind text, p_rows jsonb, p_now timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare
+  x jsonb; w app.watch_open; r app.alert_rule; v_todo uuid; v_n integer; v_closed integer := 0;
+  v_opened jsonb := '[]'; v_alerted jsonb := '[]'; v_url text; c record;
+begin
+  perform pg_advisory_xact_lock(hashtext('watch:' || p_kind));
+  -- gone: the To do closes by itself
+  for w in delete from app.watch_open o where o.kind = p_kind
+             and not exists (select 1 from jsonb_array_elements(coalesce(p_rows, '[]')) e where e ->> 'key' = o.key) returning * loop
+    update app.todo set done_at = p_now where id = w.todo_id and done_at is null;
+    get diagnostics v_n = row_count; v_closed := v_closed + v_n;
+    update app.alert set read_at = p_now where id = any (w.alert_ids) and read_at is null;
+  end loop;
+  for x in select e from jsonb_array_elements(coalesce(p_rows, '[]')) e loop
+    v_url := case when x ->> 'url' ~ '^/[^/\\]' then left(x ->> 'url', 300) else '/staff' end;
+    select * into w from app.watch_open where kind = p_kind and key = x ->> 'key';
+    if not found then
+      insert into app.todo (title, priority, source, due) values (left(x ->> 'title', 300), coalesce((x ->> 'priority')::integer, 1), 'watch:' || p_kind || ':' || (x ->> 'key'), null) returning id into v_todo;
+      -- a business whose To dos have an owner role, a link and words gets them filled
+      for c in select attname from pg_attribute where attrelid = 'app.todo'::regclass and not attisdropped and attname in ('role', 'url', 'detail', 'kind') loop
+        execute format('update app.todo set %I = coalesce($2, %1$I) where id = $1', c.attname) using v_todo,
+          case c.attname when 'role' then x ->> 'role' when 'url' then v_url when 'detail' then left(x ->> 'detail', 1000) else p_kind end;
+      end loop;
+      insert into app.watch_open (key, kind, todo_id, opened_at) values (x ->> 'key', p_kind, v_todo, p_now) returning * into w;
+      v_opened := v_opened || to_jsonb(w.key);
+    elsif w.todo_id is null or exists (select 1 from app.todo t where t.id = w.todo_id and t.done_at is not null) then
+      continue;   -- somebody took it
+    else
+      update app.todo set title = left(x ->> 'title', 300) where id = w.todo_id and title is distinct from left(x ->> 'title', 300);
+    end if;
+    continue when coalesce((x ->> 'quiet')::boolean, false) or w.alerts >= coalesce((x ->> 'max')::integer, 12)
+      or exists (select 1 from app.todo t where t.id = w.todo_id and t.snoozed_until > p_now)
+      or (w.alerted_at is not null and (x ->> 'every' is null or w.alerted_at > p_now - make_interval(mins => (x ->> 'every')::integer)));
+    select * into r from app.alert_rule where rule = x ->> 'code' and enabled;
+    continue when r.rule is null;
+    -- the one before is read, so a person sees one line and not twelve
+    update app.alert set read_at = p_now where id = any (w.alert_ids) and read_at is null;
+    with a as (
+      insert into app.alert (staff_id, code, tier, title, body, url, grp)
+        select s.id, r.rule, r.tier, left(x ->> 'title', 200), left(x ->> 'detail', 400), v_url, r.grp
+          from app.staff s where s.active and s.email not like '%@agents.invalid' and (s.role = any (r.who) or (s.owner and 'admin' = any (r.who))) returning id)
+    update app.watch_open set alerted_at = p_now, alerts = alerts + 1, alert_ids = coalesce((select array_agg(id) from a), '{}') where kind = p_kind and key = w.key;
+    perform app.live_bump(array['alerts', 'todos', r.topic]);
+    v_alerted := v_alerted || to_jsonb(w.key);
+  end loop;
+  return jsonb_build_object('opened', v_opened, 'alerted', v_alerted, 'closed', v_closed);
+end $$;
+
+revoke all on function app.damage_words(text, text), app.says_here(text), app.watch_sync(text, jsonb, timestamptz) from public, anon, authenticated;
+grant execute on function app.damage_words(text, text), app.says_here(text), app.watch_sync(text, jsonb, timestamptz) to service_role;

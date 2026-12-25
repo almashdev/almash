@@ -1,0 +1,23 @@
+-- A deposit hold taken again before the bank lets it go (kit 0.75.0, REQ-112; reference platform REQ-0726). After payments.sql.tmpl.
+-- The site places the new hold first (kit payments renewHold), then calls this: the ledger lets the old one go and records the new one
+-- in one step, so a rental is never without a hold and never has two in the books. Only then is the old one cancelled at the
+-- processor. p_old: the old hold's processor id. p: as app.payment_record.
+create function app.hold_renewed(p_old text, p jsonb) returns uuid
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare v_old app.payment; v_id uuid; v_new app.payment;
+begin
+  select * into v_old from app.payment where intent_id = p_old and kind = 'hold' for update;
+  if not found then raise exception 'There is no hold with that processor id.' using errcode = 'P0002'; end if;
+  if v_old.reference <> p ->> 'reference' or p ->> 'kind' <> 'hold' or p #>> '{intent,id}' = p_old then raise exception 'The new hold must be for the same reference.' using errcode = '22023'; end if;
+  if v_old.status = 'released' then   -- the same answer when asked twice
+    select * into v_new from app.payment where intent_id = p #>> '{intent,id}' and status = 'authorized';
+    if found then return v_new.id; end if;
+  end if;
+  if v_old.status <> 'authorized' then raise exception 'This hold is not in place any more.' using errcode = '22023'; end if;
+  update app.payment set status = 'released', capture_before = null, updated_at = now(), note = left(concat_ws(' ', note, 'Replaced by a new hold.'), 300) where id = v_old.id;
+  v_id := app.payment_record(p);
+  if (select status from app.payment where id = v_id) <> 'authorized' then raise exception 'The new hold is not in place.' using errcode = '22023'; end if;
+  return v_id;
+end $$;
+revoke all on function app.hold_renewed(text, jsonb) from public, anon, authenticated;
+grant execute on function app.hold_renewed(text, jsonb) to service_role;

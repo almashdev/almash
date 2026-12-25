@@ -206,6 +206,8 @@ export async function holdCardOnFile(p: PaymentsAdapter, db: PaymentsDb, i: { re
   try {
     intent = await p.chargeOffSession({ amountCents: i.amountCents, customerId: i.card.customerId, paymentMethodId: i.card.paymentMethodId, capture: 'manual', extendedHold: i.extendedHold,
       description: `Deposit hold: ${i.reference}`, metadata: { reference: i.reference, purpose: 'hold_card_on_file' }, idempotencyKey: `hold:${i.holdKey}` });
+    // a repeated key can answer with the hold as it was the first time, one that was given back since: read what it is now
+    if (intent.status === 'requires_capture') intent = await p.retrieveIntent(intent.id);
   } catch (e) { error = e; }
   const step = autoHoldStep(intent, error);
   if (step.next === 'failed') {
@@ -219,6 +221,23 @@ export async function holdCardOnFile(p: PaymentsAdapter, db: PaymentsDb, i: { re
     await p.cancelIntent(intent!.id, `void:${intent!.id}`).catch(() => undefined);   // never a hold the ledger does not know
     return { ok: false, reason: 'not_recorded', message: words(e) };
   }
+}
+/** A deposit hold taken again before the bank lets the old one go, or for another amount (sql/hold-renew.sql.tmpl): the new hold
+ *  first, then the books in one step, then the old one is cancelled. A new hold that fails leaves the old one as it is.
+ *  `holdKey` must change with every new try, and stay the same for a try that is repeated. */
+export async function renewHold(p: PaymentsAdapter, db: PaymentsDb, i: { reference: string; partyId: string; card: CardOnFile; amountCents: number; extendedHold?: boolean; holdKey: string; oldIntentId: string }): Promise<FlowResult<{ paymentId: string; captureBefore: number | null; extended: boolean }>> {
+  const swap: PaymentsDb = { rpc: async <T>(fn: string, args?: Record<string, unknown>) => {
+    if (fn !== 'payment_record') return db.rpc<T>(fn, args);
+    const go = () => db.rpc<T>('hold_renewed', { p_old: i.oldIntentId, ...args });
+    try { return await go(); } catch { return go(); }   // an answer that was lost on the way: asked twice, it says the same
+  } };
+  const r = await holdCardOnFile(p, swap, i);
+  // the old one: a cancel that fails is tried once more, then the bank lets it go by itself on its last day
+  if (r.ok) {
+    const drop = () => p.cancelIntent(i.oldIntentId, `void:${i.oldIntentId}`);
+    await drop().catch(drop).catch(() => console.error(`hold ${i.reference}: the old hold could not be let go; it lapses by itself`));
+  }
+  return r;
 }
 /** Capture a hold (all, or part and release the rest), or release it. The processor first, then the ledger. */
 export async function captureHold(p: PaymentsAdapter, db: PaymentsDb, intentId: string, amountCents: number): Promise<{ paymentId: string }> {
