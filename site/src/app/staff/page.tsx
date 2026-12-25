@@ -27,7 +27,7 @@ export default async function Today() {
         <div className="tile"><b>{todos.length}</b>Open to-dos</div>
         <Link className="tile" href="/staff/health"><b>{alerts.length}</b>Open alerts</Link>
       </div>
-      {alerts.map((a) => <p key={a.code} className="msg"><strong>{a.title}.</strong> {a.detail} {a.url ? <Link href={a.url}>Open</Link> : null}</p>)}
+      {alerts.map((a) => <p key={a.code} className="msg"><strong>{a.title}.</strong> {a.detail ? `${a.detail}${/[.!?]$/.test(a.detail) ? '' : '.'} ` : ''}{a.url ? <Link href={a.url}>Open</Link> : null}</p>)}
       <section className="panel">
         <h2>To do</h2>
         {todos.length ? <ul>{todos.map((t) => <li key={t.id}>{t.lead_id ? <Link href={`/staff/enquiries/${t.lead_id}`}>{t.title}</Link> : t.title} <span className="note">{when(t.created_at)}</span></li>)}</ul> : <p className="note">Nothing waiting. New enquiries appear here.</p>}
