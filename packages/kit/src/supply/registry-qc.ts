@@ -53,7 +53,14 @@ const PUBLIC_PLACE = /^(parc |r[eé]serve |plage|piste|caverne|centre [eé]quest
 
 const int = (s: string | undefined, lo: number, hi: number): number | undefined => { const n = Number(s || NaN); return Number.isInteger(n) && n >= lo && n <= hi ? n : undefined; };
 const month = (s: string | undefined): number | undefined => int(/^\d{2}\/(\d{2})\/\d{4}$/.exec(s ?? '')?.[1], 1, 12);
-const nameOf = (s: string) => s.replace(/[\u0000-\u001f\u007f<>*\u2122\u00ae]/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim();
+const tidy = (s: string) => s.replace(/[\u0000-\u001f\u007f<>*\u2122\u00ae]/g, ' ').replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim();
+const SMALL = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'et', 'au', 'aux', 'en', 'sur', 'sous', 'dans', 'chez', 'à', 'a', 'un', 'une', 'the', 'of', 'by', 'and']);
+/** "CHALET LA MONTAGNE" is written "Chalet la Montagne"; a name with small letters, or a short one such as "KOA", stays as it is. */
+function nameOf(s: string): string {
+  const t = tidy(s);
+  if (t.length < 6 || /\p{Ll}/u.test(t)) return t;
+  return t.toLowerCase().split(' ').map((w, i) => (i > 0 && SMALL.has(w) ? w : w.replace(/(^|[-('"\u2019./&])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()).replace(/^([LD])(['\u2019])/, (_, a: string, b: string) => (i > 0 ? a.toLowerCase() : a) + b))).join(' ');
+}
 const HOME_OF: Array<[Home, RegExp]> = [['chalet', /\bchalets?\b/i], ['condo', /\b(condos?|appartements?|apartments?|lofts?)\b/i], ['house', /\b(maisons?|house)\b/i], ['yurt', /\byourtes?\b/i], ['dome', /\bd[oô]mes?\b/i], ['villa', /\bvillas?\b/i], ['tiny_home', /\bmini[- ]?maisons?\b/i]];
 const STYLE: Record<Exclude<RegistryFile, 'outdoors'>, string> = { homes: 'vacation_rental', inns: 'bed_and_breakfast', hotels: 'hotel', hostels: 'hostel', outfitters: 'lodge' };
 const hotelStyle = (name: string) => (/\bmotels?\b/i.test(name) && !/h[oô]tel/i.test(name) ? 'motel' : /\b(auberges?|inn)\b/i.test(name) ? 'inn' : 'hotel');
