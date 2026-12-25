@@ -1,4 +1,4 @@
-# Kit 0.54.1: app parts for the iPhone Duo (REQ-120)
+# Kit 0.55.1: app parts for the iPhone Duo (REQ-120)
 
 - A pull to refresh counts only for a touch that began with the list at its top, never while a sheet is open. Before, dragging inside a sheet could reload the page behind it.
 - `Sheet` scrolls when it is taller than the window, clears the keyboard and the phone's edges, and is at most 640 wide.

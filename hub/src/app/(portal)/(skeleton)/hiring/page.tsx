@@ -7,7 +7,7 @@ import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Hiring' };
 type Cand = { id: string; business: string; business_name: string; role: string; role_label: string; name: string; email: string; phone: string | null; source: string;
-  stage: string; score: number | null; next_step: string | null; next_at: string | null; created_at: string; staff_id: string | null; staff_status: string | null; enrolled: boolean | null;
+  stage: string; score: number | null; next_step: string | null; next_at: string | null; created_at: string; staff_id: string | null; staff_status: string | null; enrolled: boolean | null; referred: 'sent' | 'yes' | null; refer_to: string | null;
   notes: Array<{ at: string; text: string; by: string | null }> };
 type Role = { id: string; slug: string; business: string; business_name: string; grant_role: string; title: string; summary: string; duties: string[]; requirements: string[]; work_mode: string;
   employment: string | null; hours: string | null; schedule: string | null; pay: string | null; applicant_countries: string[]; brands: string[]; status: string; sort: number; candidates: number };
@@ -87,6 +87,8 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
                   <span className="row">
                     {(NEXT[st.key] ?? []).map(([to, l]) => <Act key={to} action="hire.move" payload={{ id: c.id, stage: to }} label={l} fields={[{ name: 'note', label: 'Note', type: 'textarea' }, { name: 'score', label: 'Score (0 to 100)', type: 'number' }, { name: 'next_step', label: 'Next step' }, { name: 'next_at', label: 'When', type: 'datetime' }]} done="Moved." />)}
                     {st.key === 'offer' && me.is_owner && <Act action="hire.make" payload={{ id: c.id }} label="Hire" variant="primary" confirm={`Hire ${c.name} as ${c.role_label} at ${c.business_name}? This makes their staff account.`} done="Hired." />}
+                    {c.referred ? <span className="small muted">{c.referred === 'yes' ? 'Said yes to the referral' : 'Referral sent'}</span>
+                      : c.refer_to && <Act action="hire.refer" payload={{ id: c.id }} label={`Refer to ${c.refer_to}`} confirm={`Email ${c.name} a one-click Yes for ${c.refer_to}?`} done="Email sent." />}
                     {['applied', 'screen', 'interview', 'offer'].includes(st.key) && <>
                       <Act action="hire.move" payload={{ id: c.id }} label="Note" fields={[{ name: 'note', label: 'Note', type: 'textarea', required: true }]} done="Noted." />
                       <Act action="hire.move" payload={{ id: c.id, stage: 'declined' }} label="Decline" confirm={`Decline ${c.name}?`} fields={[{ name: 'note', label: 'Why (kept in the notes)', type: 'textarea' }]} done="Declined." />

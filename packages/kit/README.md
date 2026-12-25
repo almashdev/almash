@@ -10,7 +10,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.50.0 (REQ-103, REQ-112): Lens page copies show again (an unclosed-looking tag no longer empties the page, stylesheet text is not masked, a short visit with clicks or a page copy is kept). `sql/chat-waiting.sql.tmpl` (next migration after chat, and after reply-watch where a brand has it) with `VisitorDeps.known` and `knownAnswer`: a chat that waits for a person still gets an answer the site already knows, and a bare "thanks" asks for no reply (chat README). `sql/learn-new-section.sql.tmpl` (next migration after learn, before the next content migration). The kit's class names `ad-*` are now `adm-*` (`.ad` is `.adm`): a brand that styles or uses them renames them with the bump, and `almash-component-rules` refuses new `ad-` class names. `almash-check-mail-auth --mail-from <host>` checks SPF on the MAIL FROM host, and the bin now runs through its npm link too.
 
-0.54.1 (REQ-120): app parts for the iPhone Duo: pulls, `Sheet`, `PortalShell`, long choices, full rows (src/native-app/README.md). No action for a brand but the bump.
+0.55.1 (REQ-120): app parts for the iPhone Duo: pulls, `Sheet`, `PortalShell`, long choices, full rows (src/native-app/README.md). No action for a brand but the bump.
 
 0.52.0 (REQ-114): `customer-login`, one Almash login for customers: `customerLoginRoutes` gives a brand its start and callback routes, `AlmashSignInButton` the button, `verifyCustomerAssertion` the check. Steps: docs/kit/customer-login.md.
 

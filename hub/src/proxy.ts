@@ -19,8 +19,8 @@ export function proxy(req: NextRequest) {
   // call insights on eventgw, the ringing tones on sdk.twilio.com; the microphone for this origin only. Sign-in and the
   // API keep the closed policy.
   const p = req.nextUrl.pathname;
-  // the customer's pages under /id (0033) keep it too
-  const voice = !(p === '/id' || p.startsWith('/id/') || p.startsWith('/sign-in') || p.startsWith('/sso') || p.startsWith('/api/') || p.startsWith('/internal/') || p.startsWith('/no-access'));
+  // the customer's pages under /id (0033) and an applicant's page (0036) keep it too
+  const voice = !(p === '/id' || p.startsWith('/id/') || p.startsWith('/careers/') || p.startsWith('/sign-in') || p.startsWith('/sso') || p.startsWith('/api/') || p.startsWith('/internal/') || p.startsWith('/no-access'));
   // 0017: the in-site call pages (the staff meeting, interviews, a candidate's link) reach the shared Almash LiveKit (its
   // wss address only when configured) and may open the camera and share the screen; every other page keeps them closed.
   const callPage = p.startsWith('/meeting/live') || p.startsWith('/hiring/interview/') || p.startsWith('/meet/i/');

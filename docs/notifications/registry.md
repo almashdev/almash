@@ -32,6 +32,7 @@ Source: this repo's email catalogue plus the kit investor emails. Reference: the
 | `staff_digest_morning_admin` | staff | staff | Morning digest, one per person across every business | yes (hub/db/migrations/0015_admin_inbox.sql) |
 | `staff_digest_eod_admin` | staff | staff | End-of-day digest | yes (hub/db/migrations/0015_admin_inbox.sql) |
 | `applicant_offer` | applicant | account | Staff move a candidate to offer (hub app.hire_move, 0021) | yes (hub/db/migrations/0021_hiring_decision_emails.sql) |
+| `applicant_referred` | applicant | account | An Admin refers a candidate to Sales (app.hire_refer, 0036); its button opens /careers/yes | yes (hub/db/migrations/0036_hire_refer.sql) |
 | `applicant_declined` | applicant | account | Staff move a candidate to declined, or decline at screening (0021) | yes (0021) |
 | `applicant_withdrawn` | applicant | account | Staff move a candidate to withdrawn (0021) | yes (0021) |
 | `staff_hired_welcome` | new hire | account | The owner hires a candidate (app.hire_make_staff, 0021) | yes (0021) |
