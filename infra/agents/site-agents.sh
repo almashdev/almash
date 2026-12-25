@@ -4,7 +4,7 @@
 #   site-agents.sh keys     a key for every agent that has none, or whose key the site does not know; the other keys stay
 #   site-agents.sh on       switches on every agent that has passed its academy, on the sites and in the hub
 #   site-agents.sh off      switches all of them off
-#   site-agents.sh status   each agent: switched on, trained, and the items of the last 7 days, and the steps of the last 12 items (tool names and counts only)
+#   site-agents.sh status   each agent: switched on, trained, and the items of the last 7 days, and the steps of the last 12 items (tool names, counts and why a step was refused: the rule's own words, with numbers, names, links and quotes taken out)
 # An agk_ secret per agent; only its SHA-256 goes to the database, the secret only to $APP/agents.env (root, mode 600).
 # HUB=0 leaves the hub's own agents as they are (a switch for one site).
 # Usage: APP=/opt/almash/agents SITES="ajar=ajar=ajar.rent boook=boook=boook.ca" site-agents.sh keys   (business=database=domain)
@@ -50,8 +50,8 @@ one_site() { # action business=database=domain
         echo "[agents] $biz switched on: $($PSQL -d "$db" <<<"select count(*) filter (where enabled) || ' of ' || count(*) from app.agent_role")" ;;
     off) $PSQL -d "$db" > /dev/null <<<"select app._agent_switch(role, false) from app.agent_role where enabled"; echo "[agents] $biz: all switched off" ;;
     status) $PSQL -d "$db" <<<"select '$biz ' || r.role || ': ' || case when r.enabled then 'on' else 'off' end || ', ' || case when app._agent_trained(r.role) then 'trained' else 'not trained' end || ', last 7 days: ' || coalesce((select string_agg(q.status || ' ' || q.n, ', ') from (select status, count(*) as n from app.agent_item i where i.role = r.role and i.created_at > now() - interval '7 days' group by 1 order by 1) q), 'nothing') from app.agent_role r order by r.role"
-        # what the last items did: tool names and counts only (these logs are public)
-        $PSQL -d "$db" <<<"select '$biz ' || i.number || ' ' || i.role || ', ' || i.source || ' ' || regexp_replace(i.kind, '[^a-z_]', '', 'g') || ', ' || i.status || ': ' || coalesce((select string_agg(q.state || ' ' || q.tool || ' ' || q.n, ', ' order by q.first) from (select c.state, c.tool, count(*) as n, min(c.id) as first from app.agent_call c where c.item_id = i.id group by 1, 2) q), 'no tool used') from app.agent_item i order by i.created_at desc limit 12" ;;
+        # what the last items did: tool names, counts and the rule that refused a step, never what somebody wrote (these logs are public)
+        $PSQL -d "$db" <<<"select '$biz ' || i.number || ' ' || i.role || ', ' || i.source || ' ' || regexp_replace(i.kind, '[^a-z_]', '', 'g') || ', ' || i.status || ': ' || coalesce((select string_agg(q.state || ' ' || q.tool || ' ' || q.n, ', ' order by q.first) from (select c.state, c.tool, count(*) as n, min(c.id) as first from app.agent_call c where c.item_id = i.id group by 1, 2) q), 'no tool used') || coalesce((select ' | why refused: ' || string_agg(left(regexp_replace(regexp_replace(regexp_replace(c.answer, '[:\"].*', ''), '\S*[0-9@/]\S*', '#', 'g'), '(?<=[a-z,] )[A-Z]\S*', '*', 'g'), 110), ' ; ' order by c.id) from app.agent_call c where c.item_id = i.id and c.state = 'refused'), '') from app.agent_item i order by i.created_at desc limit 12" ;;
   esac
 }
 hub_too() { case "$1" in
