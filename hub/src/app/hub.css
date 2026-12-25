@@ -40,7 +40,7 @@ h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0; }
 .h-nav a, .h-nav button { padding: var(--s2) var(--s3); border-radius: 8px; color: var(--text-2); text-decoration: none; white-space: nowrap; font: inherit; font-weight: 600; font-size: .9rem; border: 0; background: transparent; cursor: pointer; }
 .h-nav a[aria-current="page"] { background: var(--surface); color: var(--text); }
 .h-bell { position: relative; text-decoration: none; color: var(--text); padding: var(--s2); }
-.h-bell b { position: absolute; top: 0; right: -4px; background: var(--red); color: #fff; border-radius: 999px; font-size: .7rem; padding: 0 5px; }
+.h-bell b { position: absolute; top: 0; right: -4px; background: var(--red); color: #fff; border-radius: 999px; font-size: min(.7rem, 13px); line-height: 1.5; padding: 0 5px; }
 .h-main { max-width: 1280px; margin: 0 auto; padding: var(--s4); }
 .h-auth { max-width: 420px; margin: 8vh auto; padding: var(--s4); }
 
@@ -50,7 +50,7 @@ h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0; }
 .h-card--warn { border-color: var(--amber); }
 .h-card__head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); margin-bottom: var(--s3); flex-wrap: wrap; }
 .h-grid { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.h-tiles { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: var(--s3); }
+.h-tiles { display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); margin-bottom: var(--s3); }
 .h-tile { display: flex; flex-direction: column; padding: var(--s3); border-radius: 8px; background: var(--surface); color: var(--text); text-decoration: none; }
 .h-tile.is-warn { background: var(--amber-bg); }
 .h-tile__k { font-size: .8rem; color: var(--text-2); } .h-tile__v { font-size: 1.3rem; } .h-tile__s { font-size: .75rem; color: var(--text-2); }
@@ -238,15 +238,15 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 .h-views { margin-bottom: var(--s2); } .h-views .h-filters { margin-bottom: 0; }
 nav.h-filters + nav.h-filters { margin-top: 0; }
 .h-card + .h-filters { margin-top: var(--s4); }
-.h-tiles--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 640px; }
+.h-tiles--3 { grid-template-columns: repeat(auto-fit, minmax(5.8rem, 1fr)); max-width: 640px; }
 @media (min-width: 641px) { .h-table .btn, .h-table .h-biz { white-space: nowrap; } .h-table td.h-cardtitle { min-width: 170px; } .h-table td .row { flex-wrap: nowrap; } .h-table .h-more .row { flex-wrap: wrap; } }
-@media (max-width: 1100px) { .h-table td .row { flex-wrap: wrap; } .h-nav kbd { display: none; } }
+@media (max-width: 1280px) { .h-table td .row { flex-wrap: wrap; } .h-nav kbd { display: none; } }
 
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   /* the main pages at the thumb; everything else in the menu */
   .h-nav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; justify-content: space-around; gap: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 4px max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)); }
-  .h-nav a, .h-nav button { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; padding: 0 2px; font-size: .78rem; }
-  .h-nav a .h-count { position: absolute; top: 2px; right: 8%; margin: 0; padding: 0 5px; }
+  .h-nav a, .h-nav button { position: relative; flex: 1 1 0; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; padding: 0 2px; font-size: min(.78rem, 3.3vw); }
+  .h-nav a .h-count { position: absolute; top: 2px; right: 8%; margin: 0; padding: 0 5px; font-size: min(.7rem, 2.9vw); line-height: 1.5; }
   .h-nav a[aria-current="page"] { color: var(--accent); background: transparent; }
   .h-nav__all { display: none; } .h-nav__menu { display: inline; }
   .h-top__in { flex-wrap: nowrap; } .h-brand { margin-right: auto; min-height: 44px; display: inline-flex; align-items: center; }
@@ -283,6 +283,19 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
   .h-bulk { top: 60px; }
 }
 @media (prefers-reduced-motion: reduce) { .h-more > summary::after { transition: none; } }
+@media (min-width: 641px) and (max-width: 1000px) {
+  /* a tablet held upright: a row with buttons becomes a block, its facts side by side and the buttons on a line of their own */
+  .h-table:has(td[data-label=""] > .row .btn) thead { display: none; }
+  .h-table:has(td[data-label=""] > .row .btn), .h-table:has(td[data-label=""] > .row .btn) tbody { display: block; }
+  .h-table:has(td[data-label=""] > .row .btn) tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+  .h-table:has(td[data-label=""] > .row .btn) td { border: 0; padding: var(--s1) var(--s2); text-align: left; }
+  .h-table:has(td[data-label=""] > .row .btn) td:not(.h-cardtitle, .h-pickcell, [data-label=""])::before { content: attr(data-label); display: block; color: var(--text-2); font-size: .8rem; }
+  .h-table:has(td[data-label=""] > .row .btn) td.is-empty { display: none; }
+  .h-table:has(td[data-label=""] > .row .btn) td[data-label=""]:not(.h-pickcell) { grid-column: 1 / -1; }
+}
 
 /* a date stays on one line in a wide table */
-@media (min-width: 1101px) { .h-table td:is([data-label="Due"], [data-label="Came in"], [data-label="Last contact"], [data-label="Raised"], [data-label="When"]) { white-space: nowrap; } }
+@media (min-width: 1281px) { .h-table td:is([data-label="Due"], [data-label="Came in"], [data-label="Last contact"], [data-label="Raised"], [data-label="When"]) { white-space: nowrap; } }
+
+/* a wall screen: larger letters and a wider page */
+@media (min-width: 2200px) { html { font-size: max(15px, min(.7vw, 24px)); } body { font-size: 1rem; } .h-top__in, .h-main { max-width: 90rem; } }
