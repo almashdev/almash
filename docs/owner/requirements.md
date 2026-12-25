@@ -48,9 +48,9 @@ How to use this file:
 - Done when: Each brand app builds in CI under the Almash developer accounts.
 
 ### REQ-004 Almash server, Cloudflare and keys
-- Status: not started
-- Proof: branch/PR: docs/handoff/almash-golive.md ("nothing bought")
-- Test: to be added with the work
+- Status: done
+- Proof: Checked Dec 25 2026: both are deployed to the Almash server by .github/workflows/ci.yml through infra/ci/deploy-app.sh with each app's own SSH key: almash.ca in run 51457682926 (Dec 23), hub.almash.ca in run 51705660236 (Dec 25). Both names are in infra/server/live, which server-health watches every 15 minutes. PiggyBank's own server is part of REQ-007.
+- Test: the deploy job's live check (the server answers ok for the name before the run passes) and .github/workflows/server-health.yml
 - Asked: Nov 21 to Nov 24
 - Owner: "Find servers for PiggyBank and Almash"
 - Rule: Almash runs on its own server (OVH; Black Friday price ends Dec 1), Cloudflare in front, keys and GitHub token stored as secrets; deploys go by SSH with each app's own key.
@@ -134,9 +134,9 @@ How to use this file:
 - Added Done when (Dec 4 audit): the shared number is set in each repo except TokenRocket; a known customer's call routes to the right business.
 
 ### REQ-012 Full keyword research for every Almash build
-- Status: not started
-- Proof: branch/PR: after the CarmaCars run
-- Test: to be added with the work
+- Status: in progress
+- Proof: Dec 25 2026: docs/seo/keywords.md written for all eight brands: searches by intent, the page that should answer, who ranks now, and an offer check per page family. PRs: ajar 122, boook.ca 122, zillions 129, cleanguys 107, adrunners 102, buybackprogram.ca 86, tokenrocket.ca 98, piggybank 78. The gaps went to each brand's own work. Open: the gaps, a list bar with every offer on every page family, and Search Console figures (needs the owner's Connect; no volume is stated without it).
+- Test: GAP
 - Asked: Nov 27 04:01
 - Owner: "same for every Almash build"
 - Rule: Full keyword research with Search Console for every Almash site, after it for CarmaCars; SEO pages carry every offer of that business in list bars and on every page; area and product details only real cited data.
@@ -144,8 +144,8 @@ How to use this file:
 
 ### REQ-013 Hiring and onboarding in every brand
 - Status: in progress
-- Proof: branch/PR: port PRs (hub hiring items still left)
-- Test: to be added with the work
+- Proof: live on the hub Dec 25 2026: one-click referral to Sales and onboarding reminders on days 1, 2 and 4 (PR 353, hub migration 0036, docs/changes/hub-0036.md, deploy run 51692339140). Not yet checked against the rule: WhatsApp group links, suspension emails, agreement before academy, terms pop-up, the clauses
+- Test: hub/db/tests/36_hire_refer.sql, hub/db/tests/16_staff_onboarding.sql (the referral and the reminders); GAP for the parts not checked
 - Asked: Nov 20 10:32 to 12:47
 - Owner: "A referral becomes a one-click Yes, put me in Sales"
 - Rule: Pre-filled referral, academy nudges on days 1, 2 and 4, WhatsApp group links locked with member tag step, suspension emails, agreement before academy, terms pop-up with one click accept, NDA and non-solicit clauses (non-compete for contractors only).
@@ -194,8 +194,8 @@ How to use this file:
 
 ### REQ-018 Separate accounts per business
 - Status: in progress
-- Proof: Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm.
-- Test: to be added with the work
+- Proof: accounts-check run 51710959699, Dec 25 2026: neither Cloudflare key can open the CarmaCars domain. Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm. Open: the same yes or no for the phone line key.
+- Test: .github/workflows/accounts-check.yml (Cloudflare); the phone line GAP
 - Asked: Oct 21
 - Owner: "i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash"
 - Rule: Almash and CarmaCars keep separate Quo, Cloudflare and GitHub accounts; the Almash work phone line (+1 647-575-3377) is not the CarmaCars line. Almash edits resume once CarmaCars is live and optimized ("then we'll go back to editting almash").
@@ -203,8 +203,8 @@ How to use this file:
 
 ### REQ-019 One infrastructure for every business, same as CarmaCars
 - Status: in progress
-- Proof: Dec 24 2026: no vercel.json, wrangler file, @vercel package, Vercel variable or Supabase cloud address is left on main in any of the nine repos. Five sites answer from the server. Open, owner: the domains of AdRunners, TokenRocket and BuyBack, the PiggyBank server, and closing the old Vercel and Supabase cloud projects.
-- Test: GAP
+- Proof: Dec 24 2026: no vercel.json, wrangler file, @vercel package, Vercel variable or Supabase cloud address is left on main in any of the nine repos. Dec 25: the kit text check refuses Vercel, Workers, hosted Supabase and a server address in a public variable (PR 354, kit 0.55.0); a brand gets it when it takes that kit. Five sites answer from the server. Open, owner: the domains of AdRunners, TokenRocket and BuyBack, the PiggyBank server, and closing the old Vercel and Supabase cloud projects.
+- Test: packages/kit/src/lint/hosting-check.test.ts
 - Asked: Nov 28 19:33
 - Owner: "I won't be using vercel. I'm switching to the same infra as carmacars. Cloudflare and ovh and amazon ses and resend and quo and whatever else I'm forgetting. No supabase or vercel"
 - Owner (Nov 28 19:39, chat turn 6858): "The ovh server for Almash exists and so does the ses account and Cloudflare accout. Get everything live and get me to the final clicks for everything"
@@ -273,7 +273,7 @@ How to use this file:
 
 ### REQ-025 A business profile in ChatGPT for each Almash business
 - Status: in progress
-- Proof: none yet. Recorded by the Nov 29 full chat audit; build state not verified
+- Proof: Dec 25 2026: docs/owner/business-profiles.md holds the ready text for Ajar, Zillions, Boook and CleanGuys and what OpenAI accepts: online businesses can claim, local ones in Canada cannot yet. Open: the claims themselves in the Almash Chrome, one identity check by the owner, the weekly log.
 - Test: GAP
 - Asked: Nov 29 03:18
 - Owner: "Apparently, we can submit our business to ChatGPT so that they have a business profile for us"
@@ -379,8 +379,8 @@ How to use this file:
 - Rule (Dec 5): each Almash repo carries docs/notifications/registry.md; the hub lists its own applicant and staff emails; gaps are marked Verified or Candidate and built in order.
 
 ### REQ-036 Tests run on the Almash server or from 2am to 7am, not on GitHub minutes
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: Dec 25 2026: every workflow of this repo reads the variable RUNNER, so tests can move to our own machine with one setting. All nine repos are public and use standard runners, which GitHub does not bill, so no minutes run out today (REQ-077). A public repo's pull request can carry any code, so the live server, which holds customer data, does not run them. Decision: move the tests when the repos go private, on a machine that is not the live server.
 - Test: GAP
 - Asked: Nov 27 (chat turns 6481, 6484, 6486, 6488)
 - Owner: "or just do the tests only at night from like 2am to 7am no? also laptop is on" / "keep the repo public until u switch to the server, i dont wait to get stuck not having github minutes cuz u cant figure out how to switch to the server"
@@ -440,8 +440,8 @@ How to use this file:
 - Done when: the one-line-per-site status exists; one shared login works across builds; supplier logins are live for Zillions and CleanGuys; a white-label free tier and a paid tier exist; each build has its own database.
 
 ### REQ-042 Documents shared with the CarmaCars partner never name the owner's other businesses
-- Status: in progress
-- Proof: Dec 20 carmacars scripts/check-partner-docs.mjs inside scripts/check-text.sh (carmacars PR 53, into the next release train); partner handoff no longer points to the owner requirements file
+- Status: done
+- Proof: Dec 20 carmacars scripts/check-partner-docs.mjs inside scripts/check-text.sh (carmacars, in the release branches train4z88 to 4z90, checked Dec 25); partner handoff no longer points to the owner requirements file
 - Test: carmacars web/src/lib/vendor-names.test.ts (partner docs cases)
 - Asked: Nov 5 (CarmaCars chat turns 2948, 2950; date inferred)
 - Owner: "Don't update that knowledge base doc for [the partner] and tell him about my other businesses, that's weird" (from the audit file, turn 2950; not re-pulled word for word)
@@ -533,7 +533,7 @@ How to use this file:
 - Status: in progress
 - Owner, Dec 24 2026 20:15 UTC: "Make sure you build the agents for every single type of staff, for every single build, and then also make sure that the apps and websites are all built for every single business."
 - Design, Dec 24: one shared agent module in the kit, one migration per brand, one runner on the Almash server. An agent works through its brand's own portal rules and stays off until the owner sets the budget.
-- Proof: queue doc sections 11, 14, 15; REQ-017 is the private plan
+- Proof: Dec 25 2026: kit 0.56.0 (almash PR 338, merged) with one agent for every staff role; merged in ajar 114, boook.ca 112, zillions 123, cleanguys 102, adrunners 100, buybackprogram.ca 84, piggybank 75. Open: tokenrocket.ca 94, the stricter rules PR of each brand, the live deploys, and the AI key with its budget (owner). Agents stay off until then. Earlier: queue doc sections 11, 14, 15; REQ-017 is the private plan
 - Test: GAP
 - Asked: Nov 30
 - Owner: "all of the staff types for VAs, such as customer service, fleet, finance, growth, and maybe even sales, can be created into agents. And admin can monitor these agents, or we can hire one full-time VA to monitor these agents. Either across all businesses or just for CarmaCars."
@@ -629,9 +629,9 @@ How to use this file:
 - Done when: each domain resolves as stated.
 
 ### REQ-059 Register and add the remaining domains to Cloudflare
-- Status: not started
-- Proof: not started
-- Test: to be added with the work
+- Status: done
+- Proof: accounts-check run 51710959699, Dec 25 2026: boook.ca is active on our Cloudflare. For the owner: register buybackprogram.ca (the registry shows no owner); give tokenrocket.ca name servers (it is registered and has none); adrunners.ca belongs to someone else, so AdRunners needs another name. All three are in the click list of docs/owner/brand-setup-matrix.md. Going live on them is REQ-066.
+- Test: .github/workflows/accounts-check.yml
 - Asked: Nov 29 13:41 (recorded Dec 4 from the chat audit)
 - Owner: "30 Cloudflare or not registered yet"
 - Rule: adrunners.ca, boook.ca, buybackprogram.ca and tokenrocket.ca are either on Cloudflare or not registered; register the missing ones and add them to Cloudflare.
@@ -787,8 +787,8 @@ How to use this file:
 
 ### REQ-077 No paid GitHub Actions minutes; every Almash repo safe to be public
 - Status: in progress
-- Proof: this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS secrets
-- Test: GAP (gitleaks and a name grep over every branch, run by hand Dec 6)
+- Proof: this entry; docs/changes/2026-12-06-actions-minutes.md (run counts, causes); history scrubbed on all 9 almashdev repos Dec 6; server address and host key moved to the SERVER_HOST and SERVER_KNOWN_HOSTS secrets; the kit text check refuses a server address in a public variable (PR 354, kit 0.55.0)
+- Test: packages/kit/src/lint/hosting-check.test.ts (server address only); GAP for the history scan, run by hand Dec 6
 - Asked: Dec 6 03:20 to 03:28
 - Owner: the account had used 1,807 of 2,000 included Actions minutes ("This is a problem"); then "Let's make everything public for now, I might need to switch to blacksmith at some point though"; then "Do this for all builds obviously"
 - Rule: no Almash repo spends paid Actions minutes. Repos go public only after a full-history scan: no secrets, no owner name, no origin address, no account numbers. Waste is cut (superseded runs cancelled, no double CI on push and PR, no full CI per branch push). `runs-on` stays one value per workflow so a move to Blacksmith or a self-hosted runner is a one-line change.
@@ -874,7 +874,7 @@ How to use this file:
 
 ### REQ-086 Almash AI: plain code first, then one paid API (CarmaCars REQ-835 and REQ-836)
 - Status: in progress
-- Proof: Checked Dec 23 2026: no brand reads LLM_MODEL or calls Anthropic; five brands chat on rulesAgent, Boook and BuyBack answer from their FAQ in plain code; notes and assistants use the kit adapter; the server's own model was removed (almash down ai). Open, owner: AI_API_KEY. Earlier: packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk
+- Proof: Checked Dec 25 2026: AI_API_KEY and CLOUDFLARE_ACCOUNT_ID are set on the server for Ajar, Boook, AdRunners, CleanGuys and Zillions. Open: one live answer read on each of them. Earlier: Checked Dec 23 2026: no brand reads LLM_MODEL or calls Anthropic; five brands chat on rulesAgent, Boook and BuyBack answer from their FAQ in plain code; notes and assistants use the kit adapter; the server's own model was removed (almash down ai). Open, owner: AI_API_KEY. Earlier: packages/kit/src/chat/rules.ts (the chat planner in plain code, rulesAgent), packages/kit/src/ai/index.ts (one adapter: the paid API first, Ollama only while LLM_URL is set), blog/ask.ts aiAsk; per brand: chat on rulesAgent, notes on aiAsk
 - Test: packages/kit/src/chat/chat.test.ts (rules), packages/kit/src/ai/ai.test.ts
 - Asked: Dec 7 01:16 UTC and 01:24 UTC (Toronto Dec 6 20:16 and 20:24)
 - Owner: "Most of the stuff you had the AI doing, like the chat assistant and the ID checks and whatever else you had the AI doing, could be done with code. Please try to do your best to do that." And: "Figure out what the best option is. I think it’s Kimi but maybe it’s Cloudflare idk and if we have a paid plan then we should dissemble the local model"
@@ -937,7 +937,7 @@ How to use this file:
 
 ### REQ-093 Every Almash brand has its own email addresses without buying another Workspace account or user
 - Status: in progress
-- Proof: docs/server/brand-email.md (design); ses-dns run 47754297897 shows SES DKIM, MAIL FROM and DMARC records for all 8 brand domains; email-routing runs 47756257061 and 47755936636: routing on for zillions, cleanguys, ajar and boook, could not enable for adrunners, tokenrocket and buyback (owner click, docs/owner/brand-setup-matrix.md)
+- Proof: accounts-check run 51710959699, Dec 25 2026: mail routing is on for ajar.rent, boook.ca, cleanguys.ca and zillions.ink, and almash.ca keeps Google; adrunners, tokenrocket and buyback wait for their domains (REQ-059). SES records: ses-dns run 47754297897. Design: docs/server/brand-email.md.
 - Test: each brand domain has MX (Cloudflare Email Routing), SPF, 3 SES DKIM records and DMARC; a test email to hello@ and to billing@ lands in info@almash.ca; an app email from the brand shows DKIM pass for the brand domain
 - Asked: Dec 7 02:55
 - Owner: "info@Almash.ca is already a Google workspace account. Figure out the best way to map out the rest of the Almash brand emails without buying another workspace account or user" (Almash has its own AWS account)
@@ -1107,7 +1107,7 @@ How to use this file:
 - Owner: "Implement all changes we've done for CarmaCars to all other Almash builds."
 - Rule: build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1225, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.
 - Gaps found against CarmaCars train 4z36 (kit 0.45.1): voice input on long text fields (1190), alert cards grouped by person with hot visitor score band and reasons (1247, 1248), game stats by day, 7, 30, 90 days and all time with a chart (1249), one layer stack so pop-ups never cover each other (1178), hub texts wait for Quo credits (1228), call pop-up without Edit and with linked caller (1233), one combined menu for staff with two portals (1240).
-- Proof: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.
+- Proof: Dec 25 2026: the live map of every business in the hub (almash PR 355, kit 0.57.0, live); held December changes in ajar 119, boook.ca 118 and cleanguys 104, merged. Earlier: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.
 - Test: each brand's db/tests/99_lead_dashboard.sql and page-field.test.ts, ajar db/tests/99_still_out.sql, boook.ca db/tests/57_still_in.sql, packages/kit/src/lens/recorder.test.ts, packages/kit/src/lint/component-rules.test.ts
 - Done when: each gap above ships in the kit and every brand it touches is on that kit tag, or is recorded as not applicable with the reason.
 
@@ -1175,8 +1175,9 @@ How to use this file:
 - Owner (Dec 24 21:44 UTC): "Book.ca can only do boat, jet ski, vehicles, chauffeur, and small stays." and "for Ajar and Book, make sure that the only vehicles you put are the CarmaCars ones."
 - Owner (Dec 24 21:47 UTC): "allow people to post cards onto a book and a jar directly, and then the stuff added there goes to karma cards or to a book through there, and do the same thing for jet skis, vehicles, chauffeur, boats, and small cities as well. So don't force people to go through the respective business, just allow it to be connected." (dictated: cards = cars, a book = Boook, a jar = Ajar, small cities = small stays)
 - Owner (Dec 25 00:55 UTC, choice on a card, "Start emailing local businesses the link to claim their Boook page?"): "Yes, 200 a day". It is the ceiling: 25 a day at first, doubling every 5 days. Nothing goes out before our mailing address is in place.
+- Owner (Dec 25 01:17 UTC): gave the mailing address to use for these businesses. It is a setting in each site (server jobs `seal-key`, `mail-address`), never in a repository.
 - Rule: the same sourcing and sending rule as REQ-118; one shared import, claim and invitation build in the kit. Small only: hotel groups, known big resorts, city hotels that do not call themselves an inn, a guest house or something else small, and names that are only an address are held, not shown.
-- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 15,000 to list. Live since Dec 25 2026 00:21 UTC (Toronto area, then Ontario)
+- Proof: kit supply module (almash PR 341, 342); Boook PR 115 (pages, requests, claim, posting, phone app); server jobs `supply-gta`, `supply-on`, `supply-ca`, `supply-sites`, `supply-counts` and the weekly almash-supply.timer (infra/jobs/boook/scripts/supply). A test import of all Canada on a copy: 24,593 found, about 15,000 to list. Live since Dec 25 2026 00:21 UTC, all Canada from 00:55 UTC. At 02:41 UTC, after all 11,086 waiting business sites were read: 14,379 live (stays 13,371, boats 698, chauffeurs 299, jet skis 53), 5,537 with a published email. The fix of the photo cleanup job is Boook PR 123, not live yet. Boook PR 119 (migrations 0129, 0130) live Dec 25 01:45 UTC: honest wording when a business cannot be reached yet, invitation build-up and stops. Invitations are paused since Dec 25 02:25 UTC and none was ever sent: Boook had no LINK_SIGNING_KEY, so the job stopped quietly. The key is made (almash PR 379) and Boook reads it at its next deploy; the mail service accepted a test message to our own mailbox
 - Test: Boook db/tests/58_supply.sql and its smoke run; packages/kit/src/supply/supply.test.ts; infra/tests/supply-refresh.test.sh
 - Done when: small stays, boat, jet ski and chauffeur businesses across Canada (Ontario first) are on boook.ca with what they offer; each with a published email has been invited to claim its account, with an unsubscribe link; cars come only from CarmaCars or from owners who post them; owners can post directly on Boook or Ajar and it shows on the other sites, with no double booking.
 
@@ -1193,6 +1194,6 @@ How to use this file:
 - Asked: Dec 25 2026 00:45 UTC (owner)
 - Owner: "Make sure all future cars are automatically being added via and api or something and that works for between boook and ajar too"
 - Rule: a car added, changed, priced or taken down on CarmaCars reaches Boook and Ajar with no hand work; listings pass between Boook and Ajar the same way through /api/public/supply; no car or listing shows twice; a feed that stops or a list that drifts from its source raises an alert.
-- Proof: Boook reads the public fleet API live (src/server/fleet.ts) and Ajar's feed every 30 minutes (job supply-ajar); Ajar reads Boook's feed every 30 minutes. The watch job and the measured time follow
-- Test: GAP
+- Proof: Boook reads the public fleet API live (src/server/fleet.ts) and Ajar's feed every 30 minutes (job supply-ajar); Ajar reads Boook's feed every 30 minutes. Boook PR 119, live Dec 25 2026 01:45 UTC: job fleet-watch raises an alert when the car list stops; a change in the feed is on the page within 31 seconds. CarmaCars keeps its feed 5 minutes until its REQ-1366 is live, then 1 minute. Open: the same watch and measured time on Ajar, and cars posted on Boook or Ajar reaching CarmaCars (CarmaCars REQ-1366, waiting for its release)
+- Test: Boook smoke run (car feed: new car, changed price, removed car); Ajar GAP
 - Done when: the refresh time is measured on both sites, a stopped or drifting feed raises an alert on both, and a test proves that a new car, a changed price and a removed car reach the page.

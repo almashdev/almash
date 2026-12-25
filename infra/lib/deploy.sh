@@ -22,13 +22,14 @@ web_image() { echo "almash/$1-web"; }
 
 # web_start <project> <tag>: starts the other colour with that image, waits until healthy, stops the old colour
 web_start() {
-  local p="$1" tag="$2" old new d i st
+  local p="$1" tag="$2" old new d i st kept
   old=$(web_color "$p"); if [ "$old" = blue ]; then new=green; else new=blue; fi
   d=$(compose_dir "$p")
   [ "$p" = hub ] || biz_render "$p"
   touch "$d/.env"; chmod 644 "$d/.env"
   env_set "$d/.env" "WEB_IMAGE_$(echo "$new" | tr '[:lower:]' '[:upper:]')" "$(web_image "$p"):$tag"
   chmod 644 "$d/.env"
+  if [ -n "$old" ] && [ "$p" != hub ]; then { files_probe "$p-web-$old" put && files_keep "$p" "$p-web-$old"; } || { say "$p: the uploaded files inside the old container could not be copied; it keeps serving"; return 1; }; fi
   compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true
   compose_project "$p" up -d --no-deps "web-$new"
   st=starting
@@ -44,8 +45,17 @@ web_start() {
     compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true
     return 1
   fi
+  if [ -n "$old" ] && [ "$p" != hub ]; then
+    if files_probe "$p-web-$new" take; then say "$p: a file written in the old container opens in the new one: yes"
+    else say "$p: a file written in the old container opens in the new one: NO; the old one keeps serving"; compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true; return 1; fi
+  fi
   echo "$new" > "$STATE/web-$p.color"
-  if [ -n "$old" ]; then compose_project "$p" stop -t 25 "web-$old" > /dev/null 2>&1 || true; compose_project "$p" rm -f "web-$old" > /dev/null 2>&1 || true; fi
+  if [ -n "$old" ]; then
+    # what came in while the new one started
+    if [ "$p" = hub ] || files_keep "$p" "$p-web-$old"; then kept=1; else kept=""; say "$p: the last uploaded files could not be copied; $p-web-$old is stopped and stays until the next release"; fi
+    compose_project "$p" stop -t 25 "web-$old" > /dev/null 2>&1 || true
+    if [ -n "$kept" ]; then compose_project "$p" rm -f "web-$old" > /dev/null 2>&1 || true; fi
+  fi
   say "$p: $(web_image "$p"):$tag serving as $p-web-$new"
 }
 
@@ -260,6 +270,7 @@ cmd_deploy() {
     ALMASH_ACTOR="deploy:$tag" cmd_migrate "$s" "$bundle/db" > /dev/null || die "migration failed; the old image keeps serving"
   fi
   # 5. the new container beside the old, then the switch
+  db_storage_rights "$s" || say "WARNING: the rights of the site's storage could not be set (almash db storage-rights)"
   if ! web_start "$s" "$tag"; then
     job_run deploy "$s" failed "{\"tag\":\"$tag\",\"stage\":\"health\"}"
     die "the new image did not become healthy; the old one keeps serving"

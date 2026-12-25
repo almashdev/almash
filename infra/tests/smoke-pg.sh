@@ -114,6 +114,19 @@ expect_fail "hub_app into zillions" q hub_app HUB_APP_PASSWORD zillions 'select 
 expect_fail "zil_app into hub" q zil_app ZIL_APP_PASSWORD hub 'select 1'
 "$ROOT/pg/test-isolation.sh" | tail -n 1 | grep -q ', 0 failed' && ok "test-isolation.sh passes"
 
+step "storage rights"
+# what the storage service makes on its first start: tables with row security on and no rule
+su_psql -d zillions -c "set role zil_storage; create table storage.buckets (id text primary key); alter table storage.buckets enable row level security;
+  grant all on storage.buckets to anon, authenticated, service_role"
+as() { PGOPTIONS="-c role=$1" q zil_storage ZIL_STORAGE_PASSWORD zillions "$2"; }
+expect_fail "the server key before the rule" as service_role "insert into storage.buckets values ('a')"
+for _ in 1 2; do "$AL" db storage-rights || fail "almash db storage-rights"; done
+as service_role "insert into storage.buckets values ('a')" > /dev/null; [ "$(as service_role 'select count(*) from storage.buckets')" = 1 ] || fail "the server key cannot keep files"
+ok "the server key keeps files"
+expect_fail "a visitor writing" as anon "insert into storage.buckets values ('b')"
+[ "$(as anon 'select count(*) from storage.buckets')$(as authenticated 'select count(*) from storage.buckets')" = 00 ] || fail "a visitor reads the storage tables"
+ok "visitors and signed-in people see nothing"
+
 step "drift"
 "$AL" db drift zillions "$M" 2> /dev/null && ok "no drift"
 su_psql -d zillions -c 'create table public.by_hand (id int)'

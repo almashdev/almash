@@ -47,6 +47,25 @@ bug_counts() { # bug_counts <slug>
     from (select status, count(*) n, string_agg(number::text, ' ' order by number) nums from $t group by status) x" 2>/dev/null || echo "unknown, the table could not be read"
 }
 
+# Are the uploaded files the records name on this server? Counts only.
+file_counts() { # file_counts <slug>
+  local s="$1" db dir c inside=0 d keys n=0 gone=0 k
+  db=$(reg_get "$s" db); dir=$(files_dir "$s"); c="$s-web-$(web_color "$s")"
+  for d in $(files_inside "$c" 2>/dev/null); do inside=$((inside + $(docker exec "$c" find "$d" -type f ! -name '*.type' | wc -l))); done
+  keys=$(pg_super "$db" -At 2>/dev/null <<<"select unnest(xpath('/table/row/k/text()', query_to_xml(format('select storage_key as k from %I.%I where storage_key is not null%s', c.table_schema, c.table_name,
+      case when exists (select from information_schema.columns p where p.table_schema = c.table_schema and p.table_name = c.table_name and p.column_name = 'purged_at') then ' and purged_at is null' else '' end), false, false, '')))::text
+    from information_schema.columns c join information_schema.tables t using (table_schema, table_name) where c.column_name = 'storage_key' and t.table_type = 'BASE TABLE'") || { echo "unknown, the database does not answer"; return 0; }
+  while IFS= read -r k; do [ -n "$k" ] || continue; n=$((n + 1)); [ -f "$dir/$k" ] || gone=$((gone + 1)); done < <(sort -u <<<"$keys")
+  echo "$([ -d "$dir" ] && find "$dir" -type f ! -name '*.type' | wc -l || echo 0) on the server, $inside inside the container; records name $n, $gone of them not on the server"
+}
+# Records of a card processor other than the live one, by table. Counts only.
+processor_counts() { # processor_counts <slug>
+  pg_super "$(reg_get "$1" db)" -At 2>/dev/null <<<"select coalesce(string_agg(t || ' ' || p || ' ' || n, ', ' order by t, p), 'none') from (
+    select c.table_name t, unnest(xpath('/table/row/p/text()', x))::text p, unnest(xpath('/table/row/n/text()', x))::text n from information_schema.columns c join information_schema.tables b using (table_schema, table_name),
+      lateral query_to_xml(format('select provider as p, count(*) as n from %I.%I where provider is not null group by 1', c.table_schema, c.table_name), false, false, '') x
+     where c.column_name = 'provider' and c.table_name ~ '(pay|tip|hold|deposit|refund|charge)' and c.data_type = 'text' and b.table_type = 'BASE TABLE') q" || echo "unknown, the database does not answer"
+}
+
 # The card payments of a site as counts by kind, state and what they were for. No amount, no number of a job and no name.
 payment_counts() { # payment_counts <slug>
   local db t; db=$(reg_get "$1" db)
@@ -65,7 +84,7 @@ cmd_job() {
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | hub-link | owner-link | mail-address | ses-test | ai-test) ;;
+    app-stats | app-restart | *-check | hub-link | owner-link | mail-address | ses-test | ai-test | invites-* | link-key) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -88,6 +107,10 @@ cmd_job() {
       done ;;
     *:storage-check)
       # writes, reads and removes one test file through the site's own storage, from inside its web container; prints yes or no
+      # and what the server role may do in the storage's own tables, the usual reason for a no
+      pg_super "$(reg_get "$s" db)" -At <<<"select 'server role: passes row security ' || r.rolbypassrls || ', may write ' || c.relname || ' ' || has_table_privilege('service_role', c.oid, 'insert, update, delete')
+          || ', row security ' || c.relrowsecurity || ', policies for it ' || (select count(*) from pg_policy p where p.polrelid = c.oid and r.oid = any (p.polroles))
+        from pg_class c, pg_roles r where c.relnamespace = to_regnamespace('storage') and c.relname in ('buckets', 'objects') and r.rolname = 'service_role' order by c.relname"
       docker exec -i "$s-web-$(web_color "$s")" node --input-type=module - < "$dir/storage-check.mjs" ;;
     *:app-restart)
       # the same version starts beside the old one with the server's current settings, then takes over; a failure keeps the old
@@ -111,6 +134,7 @@ cmd_job() {
       else echo "keys set: unknown, the web container does not answer"; fi
       # how many staff bug reports wait: counts by state and nothing a person wrote (a site without the table says so)
       echo "bug reports: $(bug_counts "$s")"
+      if [ "$s" != hub ]; then echo "uploaded files: $(file_counts "$s")"; echo "card records by processor: $(processor_counts "$s")"; fi
       echo "card payments: $(payment_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
       docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
@@ -222,6 +246,13 @@ cmd_job() {
       [ -s "$STATE/seal.key" ] || die "run seal-key first"
       (umask 077; base64 -d <<<"$areas" | openssl pkeyutl -decrypt -inkey "$STATE/seal.key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 > "$dir/value") || die "the sealed value does not open"
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node mail-address.mjs $([ "$s" = boook ] && echo supply_mail_address || echo invite_mail_address)" ;;
+    boook:link-key)
+      # REQ-119: the key that signs unsubscribe links, made on the server when it is missing and never printed; the site reads it at
+      # its next deploy or restart
+      cmd_secret new "$s/LINK_SIGNING_KEY" ;;
+    boook:invites-check|boook:invites-hold|boook:invites-go)
+      # REQ-119: the invitations to local businesses: counts, pause, or on again
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/invites.mjs ${name#invites-}" ;;
     zillions:ai-test)
       # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
       [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"

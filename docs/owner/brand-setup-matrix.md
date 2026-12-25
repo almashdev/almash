@@ -83,6 +83,7 @@ Cell words: **Done** (evidence named), **Code done** (the site has it; a server 
 
 Do these in the Almash Chrome profile (info@almash.ca) unless the line says PiggyBank. Claude does everything after each click.
 
+0. **Domains** (checked Dec 25 2026): register buybackprogram.ca, it has no owner today; at the registrar of tokenrocket.ca set the two Cloudflare name servers, it has none today; choose and buy a name for AdRunners, adrunners.ca belongs to someone else.
 1. **Cloudflare Email Routing** (3 domains): Cloudflare > adrunners.ca > Email > Email Routing > Get started > Enable. Same for buybackprogram.ca and tokenrocket.ca (tokenrocket.ca first needs its nameservers, REQ-034). Then say "done" in the thread.
 2. **Search Console** (3 domains): search.google.com/search-console > Add property > Domain > buybackprogram.ca > Continue > paste the TXT value in the thread. Same for adrunners.ca and tokenrocket.ca. Press Verify after Claude says the record is in. Then Allow on each brand's Admin > SEO > Connect Search Console.
 3. **Bing Webmaster** (all 9 sites): bing.com/webmasters > Add site > Import from Google Search Console > Allow > select all properties > Import. PiggyBank: the same with its own Google account.

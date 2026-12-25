@@ -260,6 +260,11 @@ done
 # the local language model is gone (REQ-086): remove what an earlier bootstrap left
 if [ -f "$A/state/ai.on" ] || [ -d "$A/compose/ai" ] || docker inspect almash-llm > /dev/null 2>&1; then "$A/bin/almash" down ai || say "WARNING: almash down ai failed"; fi
 
+# the sites' server keys may keep files in their Storage (lib/db.sh); nothing to do before Postgres runs
+if docker inspect -f '{{.State.Running}}' postgres 2>/dev/null | grep -q true; then
+  "$A/bin/almash" db storage-rights || say "WARNING: almash db storage-rights failed"
+fi
+
 if [ -n "$UP" ]; then
   "$A/bin/almash" up pg
   "$A/bin/almash" up edge

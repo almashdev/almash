@@ -131,6 +131,37 @@ cmd_db_create() {
   say "database $(reg_get "$s" db) ready: roles $(db_role_suffixes "$s" | sed "s/\([a-z_]*\)/$(reg_get "$s" code)_\1/g")"
 }
 
+# db_storage_rights <slug>: the site's server key may keep files in its own Storage. Storage turns row security on for its tables
+# and adds no rule, so every write was refused. One rule per table, for service_role only: visitors and signed-in people stay
+# out. Not BYPASSRLS on the role: service_role is shared by every database. Safe to run again; the tables exist only after the
+# storage service has started once, so each site deploy and each infra deploy runs it.
+db_storage_rights() {
+  local s="$1"
+  reg_has_service "$s" storage || return 0
+  pg_super "$(reg_get "$s" db)" > /dev/null <<'SQL'
+set client_min_messages = warning;
+set lock_timeout = '5s';
+do $$
+declare t regclass;
+begin
+  for t in select c.oid::regclass from pg_class c
+    where c.relnamespace = to_regnamespace('storage') and c.relkind in ('r', 'p') and c.relrowsecurity and has_table_privilege('service_role', c.oid, 'insert')
+      and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'almash_server')
+  loop
+    execute format('create policy almash_server on %s for all to service_role using (true) with check (true)', t);
+  end loop;
+end $$;
+SQL
+}
+# almash db storage-rights: the same for every business whose database exists
+cmd_db_storage_rights() {
+  local s dbs rc=0; dbs=$(pg_super postgres -Atc 'select datname from pg_database')
+  for s in $(reg_slugs biz); do
+    if grep -qxF "$(reg_get "$s" db)" <<<"$dbs"; then db_storage_rights "$s" || { say "$s: the rights of its storage could not be set"; rc=1; }; fi
+  done
+  return "$rc"
+}
+
 cmd_db_psql() {
   local s="${1:-}"; reg_check "$s"; shift
   # For reading (spec 4): the migrator does not inherit the owner's rights, so the session starts as the owner, and
@@ -146,8 +177,9 @@ cmd_db() {
     hba) db_hba ;;
     render) reg_check "${1:-}"; db_render "$1" ;;
     hba-render) db_hba_render ;;
+    storage-rights) cmd_db_storage_rights ;;
     drift) cmd_db_drift "$@" ;;
-    *) die "usage: almash db create|psql|hba|render|drift <slug>" ;;
+    *) die "usage: almash db create|psql|hba|render|drift <slug>, or almash db storage-rights" ;;
   esac
 }
 

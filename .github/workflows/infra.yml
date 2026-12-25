@@ -52,6 +52,7 @@ jobs:
           bash tests/mail-auth.test.sh
           bash tests/public-logs.test.sh
           bash tests/health-waits.test.sh
+          bash tests/files-kept.test.sh
           node --test 'hosts/*.test.mjs'
       - name: White label end to end (the real Caddyfile and Caddy, almash-hosts, two made-up businesses)
         run: |
