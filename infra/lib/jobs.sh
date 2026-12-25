@@ -169,6 +169,10 @@ cmd_job() {
       # one live SES send from hello@zillions.ink to info@almash.ca with the server's ses.env keys (REQ-093); prints the SES answer only
       [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
       docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs hello@zillions.ink info@almash.ca ;;
+    boook:ses-test|ajar:ses-test)
+      # the same from the address that writes to local businesses (REQ-119)
+      [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
+      docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs "hello@listings.$(reg_get "$s" domain)" info@almash.ca ;;
     zillions:ai-test)
       # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
       [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"
