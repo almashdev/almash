@@ -38,6 +38,15 @@ monthly_import() { # monthly_import <slug> <job> <alert name> <dir> <script> <wh
   echo "$out"
 }
 
+# The staff bug reports of a site by state, as "new 2, fixed 14", with the report numbers of the open ones. Never their words.
+bug_counts() { # bug_counts <slug>
+  local db t; db=$(reg_get "$1" db)
+  t=$(pg_super "$db" -At <<<"select coalesce(to_regclass('app.bug_report'), to_regclass('hub.bug_report'))::text" 2>/dev/null) || { echo "unknown, the database does not answer"; return 0; }
+  [ -n "$t" ] || { echo "no such table"; return 0; }
+  pg_super "$db" -At <<<"select coalesce(string_agg(status || ' ' || n || case when status in ('new', 'triaged') then ' (numbers ' || nums || ')' else '' end, ', ' order by status), 'none ever')
+    from (select status, count(*) n, string_agg(number::text, ' ' order by number) nums from $t group by status) x" 2>/dev/null || echo "unknown, the table could not be read"
+}
+
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
@@ -72,6 +81,8 @@ cmd_job() {
       if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
         echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET_KEY|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
       else echo "keys set: unknown, the web container does not answer"; fi
+      # how many staff bug reports wait: counts by state and nothing a person wrote (a site without the table says so)
+      echo "bug reports: $(bug_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
       docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
     hub:hub-check)
