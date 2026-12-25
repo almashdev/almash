@@ -771,6 +771,10 @@
       "types": "./src/supply/site-read.ts",
       "default": "./dist/supply/site-read.js"
     },
+    "./supply/site-photo": {
+      "types": "./src/supply/site-photo.ts",
+      "default": "./dist/supply/site-photo.js"
+    },
     "./ai/spend": {
       "types": "./src/ai/spend.ts",
       "default": "./dist/ai/spend.js"
