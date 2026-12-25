@@ -5,7 +5,7 @@
 #   npx almash-check-text            (or: bash node_modules/@almash/kit/bin/check-text.sh)
 #
 # Covers every tracked file under src/, db/, docs/ (except docs/source/), supabase/, packages/ and README.md. Prints
-# file:line for each hit and exits 1 if there is any. `gitleaks` still runs in CI on the diff; this is the cheap first line.
+# file:line for each hit and exits 1 if there is any. It also refuses other hosting (Vercel, Workers, hosted Supabase). `gitleaks` still runs in CI on the diff; this is the cheap first line.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT"
@@ -35,6 +35,18 @@ done < <(git ls-files -z -- src db docs supabase packages README.md 2>/dev/null)
 
 if [ "$HITS" -gt 0 ]; then
   echo "TEXT CHECK FAILED: $HITS line(s): long dash, focused test or secret"
+  exit 1
+fi
+
+# Hosting (almash REQ-019, REQ-077): every site runs on the Almash server, so no Vercel, Workers or hosted Supabase in the
+# repo, and a workflow takes the server's address from a secret (a repository variable prints it in the public log).
+HOST_FILES="$(git ls-files 2>/dev/null | grep -E '(^|/)(vercel\.json|\.vercelignore|wrangler\.(toml|jsonc?)|open-next\.config\.[a-z]+)$|(^|/)\.vercel/' || true)"
+HOST_LINES="$( { git grep -nIE '"(vercel|wrangler|@vercel/[a-z0-9-]+|@opennextjs/[a-z0-9-]+)" *:' -- '*package.json'
+  git grep -nIE 'vars\.(DEPLOY|SERVER)_HOST' -- .github '*/ci/*.yml'
+  git grep -nIE 'https?://([a-z0-9]{20}\.supabase\.co|[a-z0-9.-]+\.workers\.dev)' -- src infra .github; } 2>/dev/null || true)"
+if [ -n "$HOST_FILES$HOST_LINES" ]; then
+  printf '%s\n' "$HOST_FILES" "$HOST_LINES" | sed '/^$/d'
+  echo "HOSTING CHECK FAILED: sites run on the Almash server only, and its address comes from a secret"
   exit 1
 fi
 # a business adds its own checks in scripts/check-text.extra.sh (brand spelling, release notes, SEO copy)
