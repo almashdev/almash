@@ -10,6 +10,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.60.4 (REQ-081, REQ-085): a row of the SEO board that is not full shares its width, so no card stands beside an empty space; the notes pages keep their own layout next to the loader's `.bl` (they stood against the left edge on a wide screen).
 
+0.61.1 (REQ-057): `airwallexRecordCalls` turns a refund or dispute message from Airwallex into its database call; a refund the bank returns later opens a To do for Finance; a dispute of an unknown payment is ignored.
+
 0.60.3 (REQ-057): an Airwallex refund asked for again with the same key returns the refund made the first time; `airwallexRefundOf` reads a refund Airwallex lists.
 
 0.60.2 (REQ-127): What's new takes `onSeenAll(releases)` to save every dismissed note in one call.
