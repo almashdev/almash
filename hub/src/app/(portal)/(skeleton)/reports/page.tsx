@@ -4,6 +4,7 @@ import { SavedViews } from '@/components/SavedViews';
 import { Biz, Filters, PageHead, Table, label, type Col } from '@/components/ui';
 import { spark } from '@/lib/ui/earnings';
 import type { Me } from '@/app/(portal)/layout';
+import { isoDay } from '../../../../../../packages/kit/src/time/clock.ts';
 
 export const metadata = { title: 'Reports' };
 type R = { now: Array<{ business: string; business_name: string; metric: string; value: number; synced_at: string }>;
@@ -18,7 +19,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const s = await requireStaff('/reports');
   const days = RANGES.find(([k]) => k === (sp.range ?? ''))?.[2] ?? 7;
   // the last N days in Toronto, the businesses' own days
-  const toDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+  const toDay = isoDay();
   const from = new Date(Date.parse(`${toDay}T12:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const [r, me] = await Promise.all([call<R>('portal_reports', s.staff_id, from, toDay), call<Me>('portal_me', s.staff_id)]);
   const order = me.businesses.filter((b) => r.names[b.slug]);

@@ -30,7 +30,7 @@ test('the feed never names a sister business, a vendor, a cost or build talk', (
   assert.deepEqual(feed.map((f) => f.id), ['r3', 'r48'], 'dated first, then the releases not live yet; empty ones dropped');
   assert.deepEqual(feed[0]!.points, ['Book online in a minute.']);
   assert.deepEqual(feed[1]!.points, ['The app for iPhone and Android.']);
-  assert.equal(feed[1]!.title, 'the app');
+  assert.equal(feed[1]!.title, 'The app');
 });
 
 test('emails are in the business branding and carry the link', () => {

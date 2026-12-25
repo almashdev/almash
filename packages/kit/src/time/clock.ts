@@ -25,6 +25,9 @@ export function torontoAt(t: string | number | Date): TorontoParts | null {
 const two = (n: number) => String(n).padStart(2, '0');
 const hm = (p: TorontoParts, seconds = false) => `${((p.hour + 11) % 12) + 1}:${two(p.minute)}${seconds ? `:${two(p.second)}` : ''} ${p.hour < 12 ? 'a.m.' : 'p.m.'}`;
 
+/** "2026-12-25", the business day of an instant (default now). Never read it from Intl's own words: 'en-CA' writes
+ *  12/25/2026 in some browsers (Chromium 111, Samsung Internet 22). */
+export function isoDay(t: string | number | Date = new Date()): string { const p = torontoAt(t); return p ? `${p.year}-${two(p.month)}-${two(p.day)}` : ''; }
 /** "3:05 p.m." */
 export function clockTo(t: string | number | Date): string { const p = torontoAt(t); return p ? hm(p) : ''; }
 /** "3:05:09 p.m." */
