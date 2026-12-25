@@ -41,7 +41,8 @@ monthly_import() { # monthly_import <slug> <job> <alert name> <dir> <script> <wh
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
-  [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"
+  if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
+  else [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
   dir=$(readlink -f "$dir")
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
@@ -178,6 +179,15 @@ cmd_job() {
       # the same from the address that writes to local businesses (REQ-119)
       [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
       docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs "hello@listings.$(reg_get "$s" domain)" info@almash.ca ;;
+    boook:seal-key|ajar:seal-key)
+      # the public half of a key kept on the server: a value sealed with it can pass through a public log
+      [ -s "$STATE/seal.key" ] || (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$STATE/seal.key" 2>/dev/null)
+      openssl pkey -in "$STATE/seal.key" -pubout ;;
+    boook:mail-address|ajar:mail-address)
+      # our mailing address at the foot of invitations (REQ-118, REQ-119): sealed on the way in, stored as a setting, never printed
+      [ -s "$STATE/seal.key" ] || die "run seal-key first"
+      (umask 077; base64 -d <<<"$areas" | openssl pkeyutl -decrypt -inkey "$STATE/seal.key" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 > "$dir/value") || die "the sealed value does not open"
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node mail-address.mjs $([ "$s" = boook ] && echo supply_mail_address || echo invite_mail_address)" ;;
     zillions:ai-test)
       # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
       [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"
