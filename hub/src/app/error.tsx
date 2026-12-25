@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { recoverInBrowser } from '@/lib/client-error/recover.ts';
+import { recoverInBrowser } from '../../../packages/kit/src/client-error/recover.ts';
 
 // A page that failed: a page of an older deploy or a busy server reloads once by itself (CarmaCars Release 46); any
 // other failure offers Try again.

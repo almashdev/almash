@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { lintPost, lintLinks, planLinks, linkBudget, writeNextPost, memoryStore, parseSeed, slugOf, type BlogConfig, type Post } from './index.ts';
 
 const cfg: BlogConfig = {
@@ -111,4 +112,10 @@ test('seed texts sync once, keep an unpublished post unpublished, and the tick n
   assert.equal((await store.get('one'))!.status, 'draft');
   const r = await blogTick({ cfg, store, seeds: { bad: 'no front matter' }, ask: async () => ({ ok: false, message: 'x' }) });
   assert.equal(r.write.done, 'error');
+});
+
+test('the pages keep their own layout beside the loader, which uses .bl for its mark (REQ-085)', () => {
+  const css = readFileSync(new URL('./blog.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bl\.bl--index, \.bl\.bl--post \{ display: block;/);
+  assert.doesNotMatch(css, /^\.bl \{/m);
 });

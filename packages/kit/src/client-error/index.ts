@@ -46,3 +46,4 @@ P.removeChild=function(c){if(c&&c.parentNode!==this){w.__almashDomGuard.rescued+
 P.insertBefore=function(n,r){if(r&&r.parentNode!==this){w.__almashDomGuard.rescued++;return ib.call(this,n,null);}return ib.apply(this,arguments);};
 }catch(e){}})(window);`;
 export * from './server.ts';
+export * from './recover.ts';

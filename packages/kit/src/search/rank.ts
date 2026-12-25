@@ -14,7 +14,8 @@ export interface Item {
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** The items that match every word typed, best first: a title that starts with the query, then a title word that does,
- *  then a title containing it, then the other words. Sign-in words lift the 'portals' group. At most `max`. */
+ *  then a title containing it, then the other words. When fewer than three match every word ("toronto boat"), those that
+ *  match some of them follow, the most words first. Sign-in words lift the 'portals' group. At most `max`. */
 export function rankItems(items: Item[], query: string, max = 20): Item[] {
   const q = norm(query);
   if (!q) return [];
@@ -23,8 +24,9 @@ export function rankItems(items: Item[], query: string, max = 20): Item[] {
   items.forEach((it, i) => {
     const t = norm(it.t);
     const all = `${t} ${norm(it.s ?? '')} ${norm(it.w ?? '')}`;
-    if (!words.every((w) => all.includes(w))) return;
-    let score = 0;
+    const missing = words.filter((w) => !all.includes(w)).length;
+    if (missing === words.length) return;
+    let score = -1000 * missing;
     if (t.startsWith(q)) score += 100;
     else if ((' ' + t).includes(' ' + q)) score += 60;
     else if (t.includes(q)) score += 40;
@@ -32,7 +34,8 @@ export function rankItems(items: Item[], query: string, max = 20): Item[] {
     if (it.g === 'portals' && /sign|login|log in|portal/.test(q)) score += 15;
     scored.push([score, i, it]);
   });
-  return scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, max).map((x) => x[2]);
+  const whole = scored.filter((x) => x[0] >= 0);
+  return (whole.length < 3 ? scored : whole).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, max).map((x) => x[2]);
 }
 
 /** Checks a brand's list: local paths only, each once, every group named. Returns the problems (empty = fine). */

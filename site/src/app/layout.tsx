@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import { StaleGuard } from '@/lib/client-error/StaleGuard.tsx';
+import { StaleGuard } from '@kit/client-error/StaleGuard.tsx';
 import { connection } from 'next/server';
 import '@fontsource-variable/dm-sans';
 import '@fontsource/pacifico';
