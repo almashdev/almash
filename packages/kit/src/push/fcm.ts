@@ -116,7 +116,7 @@ export async function fcmAccessToken(acc: FcmAccount, f: typeof fetch = fetch, n
 }
 
 /** Forget the access token (tests, and a run after the service account changed). */
-export function resetFcmToken(): void { cached = null; }
+export function resetFcmToken(): void { cached = null; refused.clear(); }
 
 const text = (v: unknown, n: number) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
 
@@ -153,6 +153,29 @@ export function fcmOutcomeOf(status: number, body?: unknown): FcmOutcome {
   return { outcome: 'retry', error };
 }
 
+// What Firebase or Apple refuses because of our own keys, since when, until an alert goes through again. Kept by the running
+// server: after a restart the next refused alert says it again.
+const refused = new Map<'apple' | 'firebase', { at: number; answer: string }>();
+const DAY = 86_400_000;
+
+function note(o: FcmOutcome, iphone: boolean, now = Date.now()): FcmOutcome {
+  if (o.outcome === 'sent') { refused.delete('firebase'); if (iphone) refused.delete('apple'); }
+  else if (o.outcome === 'retry' && /^40[13] |^Firebase sign-in refused \(40/.test(o.error ?? '')) {
+    // only the code: the rest of Firebase's answer can name the project
+    refused.set(/THIRD_PARTY_AUTH_ERROR/.test(o.error!) ? 'apple' : 'firebase', { at: now, answer: /^\d{3} [A-Z_]+|\(\d{3}/.exec(o.error!)?.[0].replace('(', '') ?? '' });
+  }
+  return o;
+}
+
+/** REQ-120: null, or what refuses the phone alerts and what to do. The minute job that sends them ends with
+ *  `const why = phoneAlertsRefused(); if (why) throw new Error(why);`, also on a minute with nothing due: a failed job is what
+ *  self-healing brings to an Admin (alert, To do), and it closes by itself with the first alert that goes. */
+export function phoneAlertsRefused(now = Date.now()): string | null {
+  const says = { apple: 'Apple refuses alerts to iPhones: check the Apple push key in Firebase, Project settings, Cloud Messaging', firebase: 'Firebase refuses our sign-in: check the service account in the server settings' };
+  const out = [...refused].filter(([, r]) => now - r.at < DAY).map(([k, r]) => `${says[k]} (${r.answer}).`);
+  return out.length ? out.sort().join(' ') : null;
+}
+
 async function post(acc: FcmAccount, message: Record<string, unknown>, f: typeof fetch): Promise<FcmOutcome> {
   try {
     const token = await fcmAccessToken(acc, f);
@@ -165,7 +188,7 @@ async function post(acc: FcmAccount, message: Record<string, unknown>, f: typeof
     return { outcome: 'retry', error: (e instanceof Error ? e.message : 'network').slice(0, 300) };
   }
 }
-export const sendFcm = (d: FcmDue, acc: FcmAccount, brand: FcmBrand, f: typeof fetch = fetch): Promise<FcmOutcome> => post(acc, fcmMessage(d, brand), f);
+export const sendFcm = async (d: FcmDue, acc: FcmAccount, brand: FcmBrand, f: typeof fetch = fetch): Promise<FcmOutcome> => note(await post(acc, fcmMessage(d, brand), f), d.platform === 'ios');
 
 /** REQ-120: starts, updates or ends a Live Activity (Lock Screen, Dynamic Island) through Firebase, which already holds Apple's push key:
  *  https://firebase.google.com/docs/cloud-messaging/customize-messages/live-activity. `token` is the phone's Firebase token;
@@ -173,7 +196,7 @@ export const sendFcm = (d: FcmDue, acc: FcmAccount, brand: FcmBrand, f: typeof f
 export interface FcmLive { token: string; live: string; payload: Record<string, unknown> }
 export const fcmLiveMessage = (d: FcmLive): Record<string, unknown> =>
   ({ message: { token: d.token, apns: { live_activity_token: d.live, headers: { 'apns-priority': '10' }, payload: d.payload } } });
-export const sendFcmLive = (d: FcmLive, acc: FcmAccount, f: typeof fetch = fetch): Promise<FcmOutcome> => post(acc, fcmLiveMessage(d), f);
+export const sendFcmLive = async (d: FcmLive, acc: FcmAccount, f: typeof fetch = fetch): Promise<FcmOutcome> => note(await post(acc, fcmLiveMessage(d), f), true);
 
 export interface PushSender { name: 'fcm' | 'fake'; send(d: FcmDue): Promise<FcmOutcome>; sendLive(d: FcmLive): Promise<FcmOutcome> }
 

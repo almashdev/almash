@@ -17,6 +17,8 @@ check() { # bundle, label, keys...
   [ -n "$team" ] && grep -qF "<string>$team.$id.glance</string>" <<<"$ent" || { echo "::error::$label has no keychain group <team>.$id.glance"; fail=1; }
 }
 check "$app" "the app" keychain-access-groups aps-environment
+grep -A1 '<key>aps-environment</key>' <<<"$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - - 2>/dev/null || true)" | grep -q '<string>production</string>' \
+  || { echo "::error::the app is not signed for alerts from the store (aps-environment is not production)"; fail=1; }
 ext="$app/PlugIns/ExpoWidgetsTarget.appex"
 if [ -d "$ext" ]; then check "$ext" "the widget" keychain-access-groups; else echo "::error::the widget is not in the app"; fail=1; fi
 [ "$fail" = 0 ] && echo "The app and the widget are signed for the shared data."
