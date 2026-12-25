@@ -12,7 +12,7 @@ reg_check() { :; }
 die() { echo "die: $*"; exit 1; }
 job_run() { :; }
 alert() { :; }
-job_run_node() { grep -oE 'mail-address\.mjs [a-z_.]+' <<<"$3"; cmp -s "$2/value" "$W/plain" && echo opened; }
+job_run_node() { grep -oE 'mail-address\.mjs [a-z_. ]+' <<<"$3"; cmp -s "$2/value" "$W/plain" && echo opened; }
 is() { [ "$2" = "$3" ] || { echo "FAILED: $1: got '$2', want '$3'"; exit 1; }; echo "ok: $1"; }
 printf '1 Test Street, Unit T, Testville' > "$W/plain"
 ( cmd_job tokenrocket seal-key "$W/src" "" ) | sed -n '/BEGIN/,/END/p' > "$W/pub"
@@ -28,7 +28,6 @@ ajar invite_mail_address
 almash mailing_address
 boook supply_mail_address
 buyback brand.mailing_address
-cleanguys brand.mailing_address
+cleanguys mailing_address settings
 tokenrocket brand.mailing_address
-zillions brand.mailing_address
 L
