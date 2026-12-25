@@ -1245,6 +1245,7 @@ How to use this file:
 - Asked: Dec 24 2026 and Dec 25 2026 (owner)
 - Owner (Dec 24 2026): "make sure that when you're updating the Academy, you're not forcing people to redo it... staff have to scroll through the what's new in order to move forward so they can see the changes that have been made."
 - Owner (Dec 25 2026): "make sure all these changes that you're making are reflecting each business's guide and academy and stuff like that. And investor decks."
+- Owner (Dec 25 2026 04:39Z): "when you're done all of these changes, make sure that you are doing the Academy and Guide and Investor Deck changes as well."
 - Rule: in every business, the What's new pop-up cannot be closed before its end was reached and shows every unseen note; an academy section keeps its slug, so a pass is kept; a change to the screens ships with its guide, What's new note, release note (the investor deck reads it) and corrected academy text, or a line that says why not.
 - Proof: kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version
 - Test: packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts
