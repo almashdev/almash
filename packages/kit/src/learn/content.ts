@@ -235,12 +235,20 @@ export function checkDeck(d: Deck): string[] {
 const plain = (s: string) => s.replace(/`([^`]+)`/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 const clip = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 3).replace(/\s+\S*$/, '')}...`);
 
-/** One investor update from a release note: its # title, the first date written in it, its first paragraph (or the
+/** A date written in words in a title ("December 25, 2026: Bundles"), as 2026-12-25. */
+function titleDate(title: string): string | null {
+  const m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d\d)\b/i.exec(title);
+  if (!m) return null;
+  const month = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[1]!.toLowerCase()) / 3 + 1;
+  return `${m[3]}-${String(month).padStart(2, '0')}-${m[2]!.padStart(2, '0')}`;
+}
+
+/** One investor update from a release note: its # title, the first 2026-12-25 date in it (or the date in its title), its first paragraph (or the
  *  line "Investor update: ..." when the note has one) and up to six points from its first table or list. */
 export function releaseUpdate(id: string, md: string): DeckUpdate {
   const text = md.replace(/\r/g, '');
   const title = plain(/^#\s+(.+)$/m.exec(text)?.[1] ?? id);
-  const date = /\b(20\d\d-\d\d-\d\d)\b/.exec(text)?.[1] ?? null;
+  const date = /\b(20\d\d-\d\d-\d\d)\b/.exec(text)?.[1] ?? titleDate(title);
   const override = /^Investor update:\s*(.+)$/im.exec(text)?.[1];
   const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !/^(#|\||[-*] |\d+\. |>|```)/.test(p));
   const summary = clip(plain(override ?? paras[0] ?? ''), 400);

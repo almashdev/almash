@@ -12,8 +12,8 @@ The staff portal of almash.ca is where enquiries from the contact form land. You
 
 1. Open `almash.ca/staff`. The site sends you to the hub to sign in with your password and your authenticator code.
 2. After sign-in you land on **Today**: new enquiries, enquiries in conversation, your open to-dos and open alerts.
-3. Use the menu at the top: **Enquiries**, **Visitors**, **Live chat**, **Careers**, **Emails**, **SEO**, **Health**, **Guide**, **Academy** and **Bug reports**. Admins also see **Settings**, **Academy setup** and **Investor deck**.
-4. Press **Sign out** when you finish on a shared computer.
+3. Press **Menu** in the bar at the top for every page. It has three groups: **Every day** (Today, Enquiries, Visitors, Live chat, Emails), **The site** (Careers, SEO, Health) and **Learn and report** (Guide, Academy, Bug reports). Admins also see **Settings**, **Investor deck** and **Academy setup**. On a computer the pages of **Every day** are also in the bar itself.
+4. When you finish on a shared computer, open **Menu** and press **Sign out**.
 
 > Tip: The pages refresh by themselves. You do not need to reload to see a new enquiry.
 
