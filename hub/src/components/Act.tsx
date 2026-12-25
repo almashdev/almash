@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { act } from '@/app/actions';
 import { choices } from '@/lib/ui/choices';
-import { reloadIfStale } from '@/lib/client-error/recover.ts';
+import { tellIfStale } from '../../../packages/kit/src/client-error/recover.ts';
 
 // The portal's action control (the shared admin-shell pattern): one button, optionally a dialog with typed fields or a
 // confirmation; the server and the database decide, and a refusal is shown as written. A result the person must copy
@@ -80,7 +80,7 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
     start(async () => {
       let r: Result;
       try { r = (await act(action, { ...payload, ...out })) as Result; }
-      catch (x) { if (!reloadIfStale(x)) setRes({ ok: false, message: 'That did not go through. Check your connection and try again.' }); return; }
+      catch (x) { if (!tellIfStale(x)) setRes({ ok: false, message: 'That did not go through. Check your connection and try again.' }); return; }
       setRes(r);
       if (!r.ok && r.fieldErrors) setErrs(r.fieldErrors);
       if (r.ok) {

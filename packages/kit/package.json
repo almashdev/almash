@@ -256,6 +256,10 @@
       "types": "./src/client-error/index.ts",
       "default": "./dist/client-error/index.js"
     },
+    "./client-error/StaleGuard": {
+      "types": "./src/client-error/StaleGuard.tsx",
+      "default": "./dist/client-error/StaleGuard.js"
+    },
     "./blog": {
       "types": "./src/blog/index.ts",
       "default": "./dist/blog/index.js"

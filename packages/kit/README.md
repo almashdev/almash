@@ -8,7 +8,11 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.62.0 (REQ-123): `leads`: an unfinished form becomes a lead, the phone box on photos and full availability, claims that end, outcomes, reminders and one "finish your request" email. `leads/capture` (`LeadsSetup`, `CaptureForm`, `captureSent`), `leads/gate` (`usePhotoGate`, `usePhoneBox`), `leads/server` (`createLeadsRoute`, `leadOp`), `leads/leads.css`, `native-app/PhoneBox` and `sql/leads.sql.tmpl` (after lead-dashboard). Wiring: src/leads/README.md.
 
+0.61.1: `client-error/recover` and `client-error/StaleGuard`: a crashed page loads fresh once, then not again for 10 minutes, and never where the browser cannot remember it; a page that still shows is never reloaded, a line offers Refresh. `ui/tokens.css`: on screens over about 2300 px everything sized in rem grows with the screen.
+
 0.60.4 (REQ-081, REQ-085): a row of the SEO board that is not full shares its width, so no card stands beside an empty space; the notes pages keep their own layout next to the loader's `.bl` (they stood against the left edge on a wide screen).
+
+0.61.1 (REQ-057): `airwallexRecordCalls` turns a refund or dispute message from Airwallex into its database call; a refund the bank returns later opens a To do for Finance; a dispute of an unknown payment is ignored.
 
 0.60.3 (REQ-057): an Airwallex refund asked for again with the same key returns the refund made the first time; `airwallexRefundOf` reads a refund Airwallex lists.
 
