@@ -25,3 +25,6 @@ body:has([data-ak-float][data-open="true"], [data-ak-panel]) [data-ak-float]:not
   body:has([data-ak-float][data-ak-slot="2"]) [data-ak-card] { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem) !important; } }
 body:has([data-ak-float][data-open="true"], [data-ak-panel]) [data-ak-card] { display: none !important; }
 [data-ak-modal] { z-index: var(--ak-z-modal, 80); }
+/* Room under the page's footer, so its last line scrolls clear of the corner launchers. A see-through border keeps the
+   footer's own colour and padding, whatever its layout. */
+@media screen { body:has([data-ak-float]) footer:not(main footer, dialog footer, [role="dialog"] footer) { border-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) solid transparent; } }

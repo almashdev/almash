@@ -5,6 +5,7 @@ import { rotateSigningKeys } from './keys.ts';
 import { env } from './env.ts';
 import { digests, sendCustomerMail, sendOutbox, sendPush } from './notify.ts';
 import { quoMinute } from './quo.ts';
+import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
@@ -32,7 +33,7 @@ const deps: SyncDeps = {
     customers: (b, rows, c) => call('sync_customers', b, json(rows), c)
   },
   failed: (b, s, e) => call('sync_failed', b, s, e),
-  today: () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+  today: () => isoDay()
 };
 
 /** Asks each business that is due whether it is up, and keeps the answer (0035): the health line on Today. */

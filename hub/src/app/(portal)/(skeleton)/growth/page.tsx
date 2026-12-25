@@ -2,6 +2,7 @@ import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
 import { Badge, Card, Filters, More, PageHead, Table, Tabs, type Col } from '@/components/ui';
+import { isoDay } from '../../../../../../packages/kit/src/time/clock.ts';
 
 export const metadata = { title: 'Growth' };
 type Person = { id: string; name: string };
@@ -28,7 +29,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const mine = <T extends { business: string }>(rows: T[]) => rows.filter((r) => !sp.business || r.business === sp.business);
   const href = (x: string) => { const q = new URLSearchParams({ ...(x === 'sites' ? {} : { view: x }), ...(sp.business ? { business: sp.business } : {}) }).toString(); return q ? `/growth?${q}` : '/growth'; };
   const business = { name: 'business', label: 'Business', type: 'select' as const, required: true, value: sp.business ?? v.businesses[0]!.slug, options: v.businesses.map((b) => [b.slug, b.name] as [string, string]) };
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date());
+  const today = isoDay();
   const targets = mine(v.targets), promos = mine(v.promos);
 
   const sites: Array<Col<Target>> = [

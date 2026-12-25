@@ -6,6 +6,7 @@
 import { createServer } from 'node:http';
 import { H, verifySignature } from '../../../packages/kit/src/internal/sign.ts';
 import { parseApprovalAction } from '../../../packages/kit/src/internal/bridge.ts';
+import { isoDay } from '../../../packages/kit/src/time/clock.ts';
 
 export const BRANDS = [
   ['almash', 'Almash', 'enquiry'], ['zillions', 'Zillions', 'order'], ['cleanguys', 'CleanGuys', 'job'], ['adrunners', 'AdRunners', 'booking'],
@@ -18,7 +19,7 @@ const person = (i) => `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / FIRST.le
 const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
 const ahead = (min) => new Date(Date.now() + min * 60_000).toISOString();
 const DAY = 1440;
-const ymd = (n) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date(Date.now() - n * DAY * 60_000));
+const ymd = (n) => isoDay(Date.now() - n * DAY * 60_000);
 
 function build(slug, kind, b) {
   const leads = Array.from({ length: 18 }, (_, i) => ({ id: `L${b}${i}`, created_at: ago(35 + i * i * 47 + b * 13), status: ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost'][i % 6],

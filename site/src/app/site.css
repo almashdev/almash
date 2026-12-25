@@ -19,7 +19,7 @@ body { margin: 0; font-family: var(--font-text); font-size: var(--fs-body); line
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 2px; }
 img { max-width: 100%; height: auto; }
-h1, h2, h3 { font-family: var(--font-display); line-height: var(--lh-tight); margin: 0; letter-spacing: -0.02em; }
+h1, h2, h3 { font-family: var(--font-display); line-height: var(--lh-tight); margin: 0; letter-spacing: -0.02em; overflow-wrap: break-word; }
 p { margin: 0; }
 .skip { position: absolute; left: -999px; top: 0; background: var(--alm-cream); color: #000; padding: var(--s-3) var(--s-4); z-index: 20; }
 .skip:focus { left: var(--s-4); top: var(--s-4); }
@@ -47,10 +47,11 @@ p { margin: 0; }
 .section--cream { background: var(--alm-cream); color: #111; --focus: #A93226; }
 .kicker { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--alm-red-text); margin-bottom: var(--s-3); }
 .section--cream .kicker { color: #A93226; }
-.h-hero { font-size: var(--fs-hero); line-height: var(--lh-display); max-width: 16ch; }
-.h-1 { font-size: var(--fs-d1); }
-.h-2 { font-size: var(--fs-d2); }
-.h-3 { font-size: var(--fs-d3); }
+/* the vw cap keeps the longest word inside a small phone when somebody doubles the text size */
+.h-hero { font-size: min(var(--fs-hero), 13vw); line-height: var(--lh-display); max-width: 16ch; }
+.h-1 { font-size: min(var(--fs-d1), 12vw); }
+.h-2 { font-size: min(var(--fs-d2), 11vw); }
+.h-3 { font-size: min(var(--fs-d3), 10vw); }
 .lead { font-size: var(--fs-lead); color: rgb(245 240 235 / 0.82); max-width: 60ch; margin-top: var(--s-5); }
 .section--cream .lead, .section--cream .muted { color: #4A4540; }
 .muted { color: rgb(245 240 235 / 0.72); }
@@ -66,7 +67,7 @@ p { margin: 0; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .hero-names { animation: none; } html { scroll-behavior: auto; } }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
-.btn-a { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--s-5); border-radius: var(--r-pill); font-weight: 700; text-decoration: none; border: var(--bw) solid transparent; cursor: pointer; font: inherit; font-weight: 700; }
+.btn-a { max-width: 100%; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--s-5); border-radius: var(--r-pill); font-weight: 700; text-decoration: none; border: var(--bw) solid transparent; cursor: pointer; font: inherit; font-weight: 700; }
 .btn-a--solid { background: var(--alm-red); color: #fff; }
 .btn-a--solid:hover { background: #A93226; }
 .btn-a--line { border-color: rgb(245 240 235 / 0.4); color: var(--alm-cream); background: transparent; }
