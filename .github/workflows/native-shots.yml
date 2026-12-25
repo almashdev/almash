@@ -135,12 +135,7 @@ jobs:
           node tools/scripts/native-shots.mjs --kind "${{ matrix.device }}" --app "$(ls -d app/*.app | head -1)" --bundle "$(cat app/bundle.txt)" --scheme "$SCHEME" --settle "$SETTLE" --out shots
       - name: Crash reports
         if: failure()
-        run: &crashes |
-          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -2); do echo "== $f"; node -e '
-            const t = require("fs").readFileSync(process.argv[1], "utf8"), r = JSON.parse(t.slice(t.indexOf("\n") + 1)), im = r.usedImages ?? [];
-            const say = (n, fs) => console.log(n + "\n" + (fs ?? []).slice(0, 25).map((x) => "  " + (im[x.imageIndex]?.name ?? "?") + "  " + (x.symbol ?? "+" + x.imageOffset)).join("\n"));
-            console.log(JSON.stringify({ exception: r.exception, asi: r.asi }));
-            say("thrown at", r.lastExceptionBacktrace); say("stopped at", r.threads?.[r.faultingThread]?.frames);' "$f"; done
+        run: bash tools/scripts/native-crashes.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'shots-${{ matrix.device }}', path: shots, if-no-files-found: warn }
@@ -176,7 +171,7 @@ jobs:
           node --experimental-strip-types --no-warnings tools/scripts/native-widgets.mjs --app "$(ls -d app/*.app | head -1)" --bundle "$(cat app/bundle.txt)" --name "$(cat app/name.txt)" --scheme "$SCHEME" --site "$SITE" --out shots
       - name: Crash reports
         if: failure()
-        run: *crashes
+        run: bash tools/scripts/native-crashes.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: shots-widgets, path: shots, if-no-files-found: warn }
