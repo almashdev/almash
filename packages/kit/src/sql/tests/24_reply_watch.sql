@@ -44,6 +44,13 @@ create table pg_temp.msg2 (conv text, sender text, source text, at timestamptz n
 create trigger rw2 after insert on pg_temp.msg2 for each row execute function app.reply_watch_row('chat', 'conv', 'sender', 'visitor', '', 'bot', 'staff', '', 'at', 'source', 'handoff,rule');
 insert into pg_temp.msg2 values ('t7', 'visitor', null, '2026-03-05T09:00:00Z'), ('t7', 'bot', 'handoff', '2026-03-05T09:00:05Z'), ('t8', 'visitor', null, '2026-03-05T09:00:00Z'), ('t8', 'bot', 'faq', '2026-03-05T09:00:05Z');
 select test.eq('hand-off lines leave the message open, a real answer closes it', (select string_agg(ref || '=' || coalesce(replied_by, 'open'), ' ' order by ref) from app.reply_event where ref in ('t5', 't7', 't8')), 't5=open t7=open t8=assistant');
+-- an automatic answer, then a tap on "Talk to a person": the conversation waits again from the tap
+insert into pg_temp.msg (conv, sender, at) values ('t9', 'visitor', '2026-03-05T09:00:00Z');
+insert into pg_temp.msg (conv, sender, at) values ('t9', 'ai', '2026-03-05T09:00:05Z');
+insert into pg_temp.msg (conv, sender, meta, at) values ('t9', 'ai', '{"handoff": true}', '2026-03-05T09:03:00Z');
+select test.eq('a visitor who asks for a person after an automatic answer waits again', (select replied_at is null and received_at = '2026-03-05T09:03:00Z' from app.reply_event where ref = 't9'), true);
+insert into pg_temp.msg2 values ('t8', 'bot', 'handoff', '2026-03-05T09:03:00Z');
+select test.eq('the same where the hand-off is a source, not a meta key', (select replied_at is null and received_at = '2026-03-05T09:03:00Z' from app.reply_event where ref = 't8'), true);
 -- 0.39.0: the To do hooks. A reply after the watch opened a To do closes it; a reply before it leaves no To do.
 select app.reply_in('{"channel": "sms", "ref": "h1", "at": "2026-03-06T09:00:00Z"}');
 select app.reply_watch('2026-03-06T09:30:00Z');
