@@ -1,5 +1,5 @@
 /* The leads dashboard (kit lead-dashboard/LeadDashboard.tsx). A brand sets --akld-* to match its colours; the defaults suit a light
-   page. Wide tables scroll inside their own box; the page never scrolls sideways at 360 px. */
+   page. A phone shows one block per row of a table; the page never scrolls sideways at 360 px. */
 .akld { display: grid; gap: 16px; min-width: 0; color: var(--akld-ink, #111); }
 .akld-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
 .akld-ranges a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--akld-line, #d9d9de); border-radius: 999px; color: inherit; font-size: .9rem; font-weight: 600; text-decoration: none; }
@@ -32,6 +32,16 @@
 .akld-table thead th { border-top: 0; font-weight: 600; color: var(--akld-muted, #55555d); }
 .akld-table th:first-child { text-align: left; white-space: normal; min-width: 8rem; }
 .akld-table tbody th { font-weight: 600; }
+/* a phone: one block per source, its figures under each other */
+@media (max-width: 47.99rem) {
+  .akld-table, .akld-table tbody, .akld-table tr { display: block; }
+  .akld-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .akld-table tr { padding: 10px 14px; } .akld-table tr + tr { border-top: 1px solid var(--akld-line, #d9d9de); }
+  .akld-table tbody th, .akld-table tbody td { padding: 3px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .akld-table tbody th { display: block; } .akld-table tbody td { display: flex; justify-content: space-between; gap: 12px; }
+  .akld-table tbody td:empty { display: none; }
+  .akld-table tbody td::before { content: attr(data-l); color: var(--akld-muted, #55555d); text-align: left; }
+}
 .akld-games { display: grid; gap: 10px; }
 .akld-games summary { min-height: 40px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 .akld-games .akld-scroll { margin-top: 10px; }

@@ -30,7 +30,7 @@ function Chart({ d, words }: { d: LeadDashboardData; words: DashWords }) {
 function Games({ rows, name, head, win }: { rows: GameRow[]; name: (r: GameRow) => string; head: string; win: string }) {
   return (
     <div className="akld-scroll" tabIndex={0} role="group" aria-label={head}><table className="akld-table"><thead><tr><th scope="col">{head}</th><th scope="col">Plays</th><th scope="col">Claims</th><th scope="col">{win}</th></tr></thead>
-      <tbody>{rows.map((r) => <tr key={name(r)}><th scope="row">{name(r)}</th><td>{r.plays}</td><td>{r.claims}</td><td>{r.booked}</td></tr>)}</tbody></table></div>);
+      <tbody>{rows.map((r) => <tr key={name(r)}><th scope="row">{name(r)}</th><td data-l="Plays">{r.plays}</td><td data-l="Claims">{r.claims}</td><td data-l={win}>{r.booked}</td></tr>)}</tbody></table></div>);
 }
 
 export function LeadDashboard({ d, base, words = { request: 'Requests', win: 'Bookings' }, currency = 'CAD', gameNames = {} }:
@@ -49,7 +49,7 @@ export function LeadDashboard({ d, base, words = { request: 'Requests', win: 'Bo
       {d.sources.length === 0 ? <p className="akld-empty">No leads in this range.</p> : (
         <div className="akld-scroll" tabIndex={0} role="group" aria-label="Leads by source"><table className="akld-table" data-testid="lead-dashboard-sources">
           <thead><tr><th scope="col">Source</th>{games && <th scope="col">Plays</th>}<th scope="col">Leads</th><th scope="col">Followed up</th><th scope="col">{words.request}</th><th scope="col">{words.win}</th><th scope="col">{words.money ?? 'Revenue'}</th>{off && <th scope="col">{words.off ?? 'Discounts'}</th>}</tr></thead>
-          <tbody>{d.sources.map((s) => <tr key={s.label}><th scope="row">{s.label}</th>{games && <td>{s.seen || ''}</td>}<td>{s.captured}</td><td>{s.followed}</td><td>{s.requested}</td><td>{s.booked}</td><td>{money(s.revenue_cents, currency)}</td>{off && <td>{money(s.discount_cents, currency)}</td>}</tr>)}</tbody>
+          <tbody>{d.sources.map((s) => <tr key={s.label}><th scope="row">{s.label}</th>{games && <td data-l="Plays">{s.seen || ''}</td>}<td data-l="Leads">{s.captured}</td><td data-l="Followed up">{s.followed}</td><td data-l={words.request}>{s.requested}</td><td data-l={words.win}>{s.booked}</td><td data-l={words.money ?? 'Revenue'}>{money(s.revenue_cents, currency)}</td>{off && <td data-l={words.off ?? 'Discounts'}>{money(s.discount_cents, currency)}</td>}</tr>)}</tbody>
         </table></div>)}
       {games && (
         <details className="akld-games" data-testid="lead-dashboard-games"><summary>Discount games: {d.games.plays} plays, {d.games.claims} claimed</summary>
