@@ -41,3 +41,4 @@
 .akch-thread h2{margin:0;font-size:1.1rem}
 @media (max-width:640px){.akch-inbox{grid-template-columns:minmax(0,1fr);min-height:0}.akch{right:.5rem;bottom:.5rem}}
 @media (prefers-reduced-motion:no-preference){.akch-panel{animation:akch-in .15s ease-out}@keyframes akch-in{from{opacity:0;transform:translateY(8px)}}}
+.akch-msg--sending{opacity:.6}

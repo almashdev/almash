@@ -25,3 +25,11 @@ test('mail auth: SPF with SES, DMARC and each DKIM selector must exist', async (
   const noSes = dnsOf({ 'example.test': ['v=spf1 -all'], '_dmarc.example.test': ['v=DMARC1; p=none'] });
   assert.match((await mailAuthProblems('example.test', ['abc'], noSes)).join('|'), /lacks include:amazonses\.com.*no DKIM CNAME for abc/);
 });
+
+// REQ-131: a mistyped email says what is wrong.
+import { emailHint } from './email-hint.ts';
+test('REQ-131: the email hint names the mistake and passes a good address', () => {
+  assert.equal(emailHint('alex@gmailcom'), 'Missing a dot after the @');
+  assert.equal(emailHint('alex.example.test'), 'Missing the @');
+  assert.equal(emailHint('alex@example.test'), null);
+});

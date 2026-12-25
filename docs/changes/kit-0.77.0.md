@@ -1,18 +1,8 @@
-# Kit 0.77.0: the kit's app parts take the brand's corners and typefaces (REQ-113)
+# Kit: three tips from a UX reel (REQ-131)
 
-What was wrong: in the Zillions app every box is square and every button has the brand's own letters, and the photo picker of the kit stood between them with round corners and the phone's letters. A brand could give the kit its colours only.
+- `motion/runtime`: a mistyped email says what is wrong under the field (`mo-hint`), and a phone number left in a `tel` field
+  is set out as (416) 555-0100 (`data-mo-noformat` opts a field out). The words are in `forms/email-hint`.
+- `search`: an empty box lists the last five pages picked, on that device only. Records are never kept.
+- `chat/Inbox`: a reply shows the moment Send is pressed, marked Sending, and comes back to the box if it fails.
 
-What changed: `BrandTheme` has an optional `look`:
-
-- `corner`: the corners of buttons, boxes and sheets; `inner`: of fields and small pictures.
-- `words`, `strong`, `button`: the text style of plain words, of labels and headings, and of the words on a button.
-
-Buttons, fields, cards, rows, notes, badges, sheets, the live map, `MultiPhoto` and `UploadTray` use it. A brand that gives no `look` sees no change.
-
-A brand with typefaces of its own: `look: { corner: 0, inner: 0, words: { fontFamily: 'body' }, strong: { fontFamily: 'bold' }, button: { fontFamily: 'sub' } }`. Leave `fontWeight` out when the typeface file is already bold: Android draws the phone's own letters otherwise.
-
-A row of the live map, on the site and in the app, says its kind once: "Order 12", not "Order, Order 12" (`rowWords`).
-
-A bug report of the app that waits on a session that has ended says "Sign in again" and stops trying (`sendBugForm`).
-
-A refused photo has Retry and Remove side by side under its words.
+A brand does nothing: take the tag. It needs `motion/motion.css` and `chat/chat.css` as before, and no migration.
