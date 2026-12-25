@@ -140,7 +140,7 @@
     "owner_quote": "\"same for every Almash build\"",
     "rule": "Full keyword research with Search Console for every Almash site, after it for CarmaCars; SEO pages carry every offer of that business in list bars and on every page; area and product details only real cited data.",
     "done_when": "Each Almash site has a keyword report and its offers on every SEO page.",
-    "proof": "Dec 25 2026 07:00 UTC: Zillions gaps live since 05:24 UTC (PR 131), CleanGuys done but for Search Console, TokenRocket gaps on the server (run 51727727409), Ajar filters and offers live (PR 126). PiggyBank document is in its PR 79. Open: BuyBack and PiggyBank gaps, Search Console figures (owner). Earlier: Dec 25 2026: the document is on main in ajar, boook.ca, zillions, cleanguys, adrunners and tokenrocket.ca; buybackprogram.ca 86 and piggybank 78 wait for their next release. Gaps built: CleanGuys (live), AdRunners (PR 104: printing, delivery or both on every page family, grid now 820m addresses, not live), TokenRocket (PR 99, merged). Open: the gaps in the other five, and Search Console figures. Earlier: Dec 25 2026: docs/seo/keywords.md written for all eight brands: searches by intent, the page that should answer, who ranks now, and an offer check per page family. PRs: ajar 122, boook.ca 122, zillions 129, cleanguys 107, adrunners 102, buybackprogram.ca 86, tokenrocket.ca 98, piggybank 78. The gaps went to each brand's own work. Open: the gaps, a list bar with every offer on every page family, and Search Console figures (needs the owner's Connect; no volume is stated without it).",
+    "proof": "Dec 25 2026 10:10 UTC: PiggyBank document and gaps merged (PR 79, migration 0089, db/tests/89_missing_facts.sql), not live. Zillions live. Open: the BuyBack document (PR 86). Earlier: Dec 25 2026 07:00 UTC: Zillions gaps live since 05:24 UTC (PR 131), CleanGuys done but for Search Console, TokenRocket gaps on the server (run 51727727409), Ajar filters and offers live (PR 126). PiggyBank document is in its PR 79. Open: BuyBack and PiggyBank gaps, Search Console figures (owner). Earlier: Dec 25 2026: the document is on main in ajar, boook.ca, zillions, cleanguys, adrunners and tokenrocket.ca; buybackprogram.ca 86 and piggybank 78 wait for their next release. Gaps built: CleanGuys (live), AdRunners (PR 104: printing, delivery or both on every page family, grid now 820m addresses, not live), TokenRocket (PR 99, merged). Open: the gaps in the other five, and Search Console figures. Earlier: Dec 25 2026: docs/seo/keywords.md written for all eight brands: searches by intent, the page that should answer, who ranks now, and an offer check per page family. PRs: ajar 122, boook.ca 122, zillions 129, cleanguys 107, adrunners 102, buybackprogram.ca 86, tokenrocket.ca 98, piggybank 78. The gaps went to each brand's own work. Open: the gaps, a list bar with every offer on every page family, and Search Console figures (needs the owner's Connect; no volume is stated without it).",
     "test": "cleanguys db/tests/99_every_service_linked.sql, src/lib/seo/cost.test.ts; adrunners tests/unit/seo-grid.test.ts, tests/e2e/routes.spec.ts; tokenrocket.ca src/site.test.ts; the other five GAP"
   },
   {
@@ -195,13 +195,13 @@
     "id": "REQ-017",
     "title": "Plan AI agents for the VA jobs",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "done",
     "asked": "Nov 26 07:06",
     "owner_quote": "brainstorm only",
     "rule": "A private plan (not in any CarmaCars doc) for AI agents doing the VA jobs.",
     "done_when": "The plan exists as a private doc.",
-    "proof": "branch/PR: low priority",
-    "test": "to be added with the work"
+    "proof": "Dec 25 2026 10:10 UTC: the plan is the private document \"Almash staff agents: jobs and monthly cost\" (claude.ai, not in this repo). Earlier: branch/PR: low priority",
+    "test": "GAP (a plan)"
   },
   {
     "id": "REQ-018",
@@ -596,8 +596,8 @@
     "owner_quote": "\"all of the staff types for VAs, such as customer service, fleet, finance, growth, and maybe even sales, can be created into agents. And admin can monitor these agents, or we can hire one full-time VA to monitor these agents. Either across all businesses or just for CarmaCars.\"",
     "rule": "role agents (customer service, operations, finance, growth, maybe remote sales) take escalations for every business, shared across brands or under an Almash master agent (owner to decide); field and in-person staff stay human; money stays a To do for a person. Final priority.",
     "done_when": "the owner has chosen the setup and the agents run with a monitor view. Also: every staff role in all eight brands has a tested agent.",
-    "proof": "Dec 25 2026 07:00 UTC: the stricter rules PR is merged in boook.ca 120, zillions 132, adrunners 101, buybackprogram.ca 85 and 87, tokenrocket.ca 94; open in ajar 120, cleanguys 105, piggybank 77 and 80. Kit 0.65.0 (almash PR 404) and one runner for every site with one shared monthly limit (almash PR 405). Earlier: Dec 25 2026: AdRunners and CleanGuys have an agent per staff role merged, off until the key and the budget are set (owner). Earlier: Dec 25 2026: kit 0.56.0 (almash PR 338, merged) with one agent for every staff role; merged in ajar 114, boook.ca 112, zillions 123, cleanguys 102, adrunners 100, buybackprogram.ca 84, piggybank 75. Open: tokenrocket.ca 94, the stricter rules PR of each brand, the live deploys, and the AI key with its budget (owner). Agents stay off until then. Earlier: queue doc sections 11, 14, 15; REQ-017 is the private plan",
-    "test": "adrunners db/tests/74_role_agents.sql, tests/unit/agents.test.ts; cleanguys db/tests/68_role_agents.sql; other brands GAP"
+    "proof": "Dec 25 2026 10:10 UTC: 20 brand agents are on (Boook 6, Ajar 5, Zillions 5, CleanGuys 4). PiggyBank agents merged (PR 77), waiting for its server; BuyBack, AdRunners and TokenRocket wait for their domains. Nine real items all ended with a person; no agent has answered a real customer yet. Earlier: Dec 25 2026 07:00 UTC: the stricter rules PR is merged in boook.ca 120, zillions 132, adrunners 101, buybackprogram.ca 85 and 87, tokenrocket.ca 94; open in ajar 120, cleanguys 105, piggybank 77 and 80. Kit 0.65.0 (almash PR 404) and one runner for every site with one shared monthly limit (almash PR 405). Earlier: Dec 25 2026: AdRunners and CleanGuys have an agent per staff role merged, off until the key and the budget are set (owner). Earlier: Dec 25 2026: kit 0.56.0 (almash PR 338, merged) with one agent for every staff role; merged in ajar 114, boook.ca 112, zillions 123, cleanguys 102, adrunners 100, buybackprogram.ca 84, piggybank 75. Open: tokenrocket.ca 94, the stricter rules PR of each brand, the live deploys, and the AI key with its budget (owner). Agents stay off until then. Earlier: queue doc sections 11, 14, 15; REQ-017 is the private plan",
+    "test": "infra/tests/site-agents.test.sh, agents/sites.test.mjs, each brand role agent database test"
   },
   {
     "id": "REQ-051",
@@ -800,7 +800,7 @@
     "owner_quote": "\"Make sure they're well trained on all Almash businesses too\"",
     "rule": "the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff \"Ask an agent\"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.",
     "done_when": "an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.",
-    "proof": "hub migration 0019, hub/src/app/api/agent, agents/ (runner, build-knowledge, roles); CarmaCars REQ-781 is the model.",
+    "proof": "Dec 25 2026 10:10 UTC: the three hub agents are on and passed their quizzes. No real shared-line item has been seen yet. Earlier: hub migration 0019, hub/src/app/api/agent, agents/ (runner, build-knowledge, roles); CarmaCars REQ-781 is the model.",
     "test": "hub/db/tests/21_role_agents.sql, agents/agent.test.mjs"
   },
   {
@@ -1148,8 +1148,8 @@
     "owner_quote": "\"Yes\"",
     "rule": "reverses the \"subscription only, no API key\" line of REQ-067 for these agents only. Model is a setting (`ALMASH_AGENT_MODEL`, default `claude-haiku-5-5`); the key is `ALMASH_ANTHROPIC_KEY` (the owner pastes it). Credits do not roll over and requests stop when they run out, so the runner alerts the hub at 75% and 90% (migration 0025), stops new work at 90% and hands waiting items to people. Role limits are unchanged: the agents write a note and a draft only.",
     "done_when": "with the key set, `node --env-file=agent.env agents/agent.mjs --once` takes a waiting item on Haiku and finishes it; at 90% of the credit a waiting item is handed back with the reason. Owner steps open: claim the credits, make the key, set the $190 Console spend limit, paste the key.",
-    "proof": "agents/sdk-runner.mjs (shared runner and spend ledger, identical to the CarmaCars file), agents/agent.mjs, agents/package.json, agents/README.md, agents/agent.env.example",
-    "test": "agents/sdk-runner.test.mjs, agents/agent.test.mjs"
+    "proof": "Dec 25 2026 10:10 UTC: running on the Almash server with one limit of $10 a month for all of Almash, enforced in code (almash PR 405, status run 51753940323). Earlier: agents/sdk-runner.mjs (shared runner and spend ledger, identical to the CarmaCars file), agents/agent.mjs, agents/package.json, agents/README.md, agents/agent.env.example",
+    "test": "agents/sdk-runner.test.mjs, agents/agent.test.mjs; agents/sites.test.mjs"
   },
   {
     "id": "REQ-100",
@@ -1184,7 +1184,7 @@
     "owner_quote": "\"Since we're using the Claude Agents SDK with Claude API credits, can't it run on the cloud?\"",
     "rule": "the hub role agents (REQ-067, REQ-099) run as the container almash-agents on the Almash server. .github/workflows/agents.yml runs install, keys, status, academy, once and stop (infra/server/agents.sh). The agents' staff accounts and hub keys are made on the server (hub 0027 app._agent_setup_make: one non-admin role in each live business, no password that can match, never CarmaCars or PiggyBank) and the keys never leave it. The brand repos the agents learn from are public and are kept current inside the container every 6 hours. The only owner step is the Anthropic key as the repository secret ALMASH_ANTHROPIC_KEY (the same key as CarmaCars). The plan's $200 monthly credit is shared: the Almash agents pause at 90% of $50 (ALMASH_CREDIT_USD), CarmaCars at 90% of $150. Role limits are unchanged: a note and a draft on the thread, never a send, money or a setting.",
     "done_when": "agents.yml status shows the container up with every key set, agents.yml academy passes every quiz, agents.yml once takes an item, and each role is switched on in the hub.",
-    "proof": "hub/db/migrations/0027_agent_setup.sql, infra/agents/ (Dockerfile, docker-compose.yml, run.sh, make-keys.sh), infra/server/agents.sh, .github/workflows/agents.yml, agents/agent.mjs (ALMASH_STATE_DIR)",
+    "proof": "Dec 25 2026 10:10 UTC: the agents run in the almash-agents container on the Almash server (status run 51753940323). Earlier: hub/db/migrations/0027_agent_setup.sql, infra/agents/ (Dockerfile, docker-compose.yml, run.sh, make-keys.sh), infra/server/agents.sh, .github/workflows/agents.yml, agents/agent.mjs (ALMASH_STATE_DIR)",
     "test": "hub/db/tests/21_role_agents.sql (0027 block)"
   },
   {
@@ -1304,7 +1304,7 @@
     "owner_quote": "\"Implement all changes we've done for CarmaCars to all other Almash builds.\"",
     "rule": "build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1275, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.",
     "done_when": "each gap above ships in the kit and every brand it touches is on that kit tag, or is recorded as not applicable with the reason.",
-    "proof": "Dec 25 2026: AdRunners live map merged (adrunners docs/changes/0102_live_map.md); CleanGuys live map live. Earlier: Dec 25 2026: the live map of every business in the hub (almash PR 355, kit 0.57.0, live); held December changes in ajar 119, boook.ca 118 and cleanguys 104, merged. Earlier: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.",
+    "proof": "Dec 25 2026 10:10 UTC: Zillions added unfinished forms, the last gap it found. Earlier: Dec 25 2026: AdRunners live map merged (adrunners docs/changes/0102_live_map.md); CleanGuys live map live. Earlier: Dec 25 2026: the live map of every business in the hub (almash PR 355, kit 0.57.0, live); held December changes in ajar 119, boook.ca 118 and cleanguys 104, merged. Earlier: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.",
     "test": "each brand's db/tests/99_lead_dashboard.sql and page-field.test.ts, ajar db/tests/99_still_out.sql, boook.ca db/tests/57_still_in.sql, packages/kit/src/lens/recorder.test.ts, packages/kit/src/lint/component-rules.test.ts"
   },
   {
@@ -1328,7 +1328,7 @@
     "owner_quote": "\"And do all of the ideas that I've previously noted, implement them all right now.\" (the shared login of REQ-041)",
     "rule": "the hub issues the sign-in, one kit module reads it, each brand adds a small hook. Not CarmaCars and not PiggyBank. Marketing consent stays per brand.",
     "done_when": "a test customer signs in once and opens their account on every live hub brand, and a suspended one is refused on all of them.",
-    "proof": "Dec 25 2026 07:00 UTC: the shared login is on in the hub for Ajar (almash PR 397, hub 0038). Left: one sign-in with the emailed code, typed by the owner, then Zillions and TokenRocket. Earlier: Dec 25 2026: merged in AdRunners (not tried against the live hub), CleanGuys (switches on with the sign-in address) and TokenRocket (PR 96, not live). Earlier: almash PR 343 (hub 0033_customer_login, kit 0.52.0 customer-login); each brand adopts it from docs/kit/customer-login.md",
+    "proof": "Dec 25 2026 10:10 UTC: Ajar sign-in live (0167, db/tests/99_z146_almash_login.sql); one real sign-in by the owner is still owed. Earlier: Dec 25 2026 07:00 UTC: the shared login is on in the hub for Ajar (almash PR 397, hub 0038). Left: one sign-in with the emailed code, typed by the owner, then Zillions and TokenRocket. Earlier: Dec 25 2026: merged in AdRunners (not tried against the live hub), CleanGuys (switches on with the sign-in address) and TokenRocket (PR 96, not live). Earlier: almash PR 343 (hub 0033_customer_login, kit 0.52.0 customer-login); each brand adopts it from docs/kit/customer-login.md",
     "test": "hub/db/tests, packages/kit/src/customer-login, hub/scripts/e2e/buttons.mjs; adrunners db/tests/99_login.sql, almash-login.test.ts, login.spec.ts; hub/db/tests/33_customer_login.sql"
   },
   {
@@ -1400,8 +1400,8 @@
     "owner_quote": "\"make sure the app builds for each of the businesses is thoroughly done, including the widgets, the lock screen widget as well, the notifications, the dynamic island, and any other iPhone touches.\"",
     "rule": null,
     "done_when": "each brand app has home and Lock Screen widgets, Live Activities with the Dynamic Island where the brand has something in progress to follow, and every event mapped per role to what it sends, where it shows and what a tap opens, with tests. Store release waits on the Almash Apple and Google accounts.",
-    "proof": "Dec 25 2026 07:00 UTC: CleanGuys: iPhone (116), iPad (127) and Duo (194) pictures looked at one by one, faults fixed and live (runs 51714777780, 51722050240; second runs after the fixes wait for a Mac). AdRunners: 19 public and 28 signed-in screens on the three Simulators (PR 106). TokenRocket signed-in tour is PR 101. Earlier: Dec 25 2026: phone layouts for iPhone, iPad and Duo built in CleanGuys and checked in a browser build in AdRunners; Simulator pictures wait for a Mac machine (cleanguys runs 51714777780 and 51714780094). Widgets and Live Activities open.",
-    "test": "cleanguys apps/cleanguys-native/scripts/sim; adrunners apps/adrunners-native/scripts/saved-site.mjs; widgets and Live Activities GAP"
+    "proof": "Dec 25 2026 10:10 UTC: shared widgets, Lock Screen card, Dynamic Island, quick actions, alert taps and the notification map (almash PR 407, kit 0.66.0), seen on the iPhone Simulator. Site side live on Ajar (0168), Boook (0174) and Zillions (kit 0.70.0); Android walked for Zillions. Open: each app on the kit, signed-in Simulator looks, iPad, Duo and widget pictures, and a store build (needs the Almash Apple account). Earlier: Dec 25 2026 07:00 UTC: CleanGuys: iPhone (116), iPad (127) and Duo (194) pictures looked at one by one, faults fixed and live (runs 51714777780, 51722050240; second runs after the fixes wait for a Mac). AdRunners: 19 public and 28 signed-in screens on the three Simulators (PR 106). TokenRocket signed-in tour is PR 101. Earlier: Dec 25 2026: phone layouts for iPhone, iPad and Duo built in CleanGuys and checked in a browser build in AdRunners; Simulator pictures wait for a Mac machine (cleanguys runs 51714777780 and 51714780094). Widgets and Live Activities open.",
+    "test": "cleanguys apps/cleanguys-native/scripts/sim; adrunners apps/adrunners-native/scripts/saved-site.mjs; widgets and Live Activities GAP; packages/kit/src/glance, src/sql/tests/38_glance.sql, ajar db/tests/99_zzzzzzzzzz_glance.sql, boook.ca db/tests/72_glance.sql, zillions db/tests/99_glance.sql"
   },
   {
     "id": "REQ-121",
@@ -1424,8 +1424,8 @@
     "owner_quote": null,
     "rule": null,
     "done_when": "every listing shows price, live calendar, who you rent from, photos and details, or says plainly what we don't have, on site and app.",
-    "proof": "Dec 25 2026 07:00 UTC: Ajar live (PR 126, 0159): gallery, all prices, six-month calendar, who rents it out, what is included, area map, questions. Boook built in PR 125, not live.",
-    "test": "ajar database suite and browser tests of PR 126; Boook GAP until PR 125 merges"
+    "proof": "Dec 25 2026 10:10 UTC: live on ajar.rent (0159) and boook.ca (PR 125). The phone app side waits for the next store build. Earlier: Dec 25 2026 07:00 UTC: Ajar live (PR 126, 0159): gallery, all prices, six-month calendar, who rents it out, what is included, area map, questions. Boook built in PR 125, not live.",
+    "test": "ajar db/tests/99_zzzzzzzz_complete_listings.sql; boook.ca database suite and smoke run of PR 125"
   },
   {
     "id": "REQ-123",
@@ -1436,8 +1436,8 @@
     "owner_quote": null,
     "rule": null,
     "done_when": "a form left unfinished with a contact makes a lead with the CarmaCars follow-up, and opening the photos asks for a phone number.",
-    "proof": "Dec 25 2026 07:00 UTC: Ajar live (PR 126, 0160; kit 0.63.0, almash PR 402). Boook waits for its next release.",
-    "test": "ajar database suite of PR 126; Boook GAP"
+    "proof": "Dec 25 2026 10:10 UTC: live on ajar.rent (0160), boook.ca (PR 127, 0171; the staff lead row is still to be seen) and Zillions (0127, tried live). Earlier: Dec 25 2026 07:00 UTC: Ajar live (PR 126, 0160; kit 0.63.0, almash PR 402). Boook waits for its next release.",
+    "test": "ajar tests/browser/leads.spec.ts, boook.ca db/tests/70_leads_unsent.sql, zillions db/tests/99_unfinished_forms.sql, tests/e2e/unfinished-forms.spec.ts"
   },
   {
     "id": "REQ-124",
@@ -1455,25 +1455,25 @@
     "id": "REQ-125",
     "title": "Boook: one list with filters",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "in progress",
+    "status": "done",
     "asked": "Dec 25 2026 (owner)",
     "owner_quote": null,
     "rule": null,
     "done_when": "cars, boats, jet skis, stays and chauffeurs are in one list, with filters for category, place, home type, bedrooms and more.",
-    "proof": "Dec 25 2026 07:00 UTC: kit 0.61.0 and 0.62.0 browse; Boook PR 125 open, not live.",
-    "test": "GAP"
+    "proof": "Dec 25 2026 10:10 UTC: boook.ca /book shows one list of 13,994 with filters, on phone and desktop, since 07:15 UTC (PR 125). Earlier: Dec 25 2026 07:00 UTC: kit 0.61.0 and 0.62.0 browse; Boook PR 125 open, not live.",
+    "test": "boook.ca database suite and smoke run of PR 125"
   },
   {
     "id": "REQ-126",
     "title": "Ajar: categories and filters",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "in progress",
+    "status": "done",
     "asked": "Dec 25 2026 (owner)",
     "owner_quote": null,
     "rule": null,
     "done_when": "every Ajar list has them.",
-    "proof": "Dec 25 2026 07:00 UTC: live on ajar.rent, database 0163 (PRs 126 to 128, 0161): kind, days, price, distance, condition, rating and what fits each category, with counts, website and app. Open: the Ajar thread confirms every list by eye.",
-    "test": "ajar browser tests of PRs 126 to 128"
+    "proof": "Dec 25 2026 10:10 UTC: ajar.rent has one feed with filters (0155, 0161). Earlier: Dec 25 2026 07:00 UTC: live on ajar.rent, database 0163 (PRs 126 to 128, 0161): kind, days, price, distance, condition, rating and what fits each category, with counts, website and app. Open: the Ajar thread confirms every list by eye.",
+    "test": "ajar src/features/feed/feed.test.ts, browser tests of PRs 126 to 128"
   },
   {
     "id": "REQ-127",
@@ -1508,7 +1508,19 @@
     "owner_quote": "\"So what's the real pictures whenever they're available on that respective website and do that for a jar and for book, and make sure that the sorting of the feed and the sample photos is applicable to both as well.\"",
     "rule": "read as \"show the real pictures\". An item shows, in this order, the business's own upload, one picture from its own website with a credit and a link, a labelled example photo, a drawing. No picture comes from a marketplace or from a site that forbids it, and a business can have its picture removed with one click. Feed sorting and example photos are one kit module used by both sites. Replaces the earlier rule that photos are not copied (REQ-119).",
     "done_when": "both live sites show website pictures where a business has them, with credit, link and removal, the same feed sorting, and labelled example photos elsewhere.",
-    "proof": "Dec 25 2026 07:00 UTC: kit reader of a business website, credited (almash PR 398). Only addresses are kept, each photo loads from the business, one click removes it. Boook PR 126 (0170) and Ajar PR 125 (0164) open, not live.",
-    "test": "boook.ca db/tests/58_supply.sql; ajar db/tests/99_zzzzzzzz_site_photos.sql, scripts/sourcing/photos.test.ts"
+    "proof": "Dec 25 2026 10:10 UTC: website photos are live on ajar.rent (0164) and the code on boook.ca (0170); 1,998 Boook businesses show real photos so far and reading continues. The example photo library still shows drawings. Earlier: Dec 25 2026 07:00 UTC: kit reader of a business website, credited (almash PR 398). Only addresses are kept, each photo loads from the business, one click removes it. Boook PR 126 (0170) and Ajar PR 125 (0164) open, not live.",
+    "test": "ajar db/tests/99_zzzzzzzz_site_photos.sql, boook.ca db/tests/58_supply.sql"
+  },
+  {
+    "id": "REQ-130",
+    "title": "One mailing address for every Almash build",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 25 2026 10:09 UTC (owner)",
+    "owner_quote": "\"yes, all of the Almash builds can use the Queensway address.\"",
+    "rule": "every Almash build that needs a mailing address (for example the footer of marketing emails) uses the Queensway address the owner gave for the invitations. It lives in settings or environment values, never in a repository. It does not turn any marketing email on. PiggyBank is left out: it is standalone and must not be linked to the other brands.",
+    "done_when": "each brand that sends marketing email shows the address from its settings, with no address in code.",
+    "proof": "none yet",
+    "test": "GAP"
   }
 ]
