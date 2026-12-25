@@ -54,3 +54,14 @@ export function checkItems(items: Item[], groups: Record<string, string>): strin
 
 /** The index route's answer: items cached by the brand; `mine` is the optional signed-in records search. */
 export interface RecordGroup { key: string; label: string; rows: Array<{ title: string; sub: string; href: string }> }
+
+/** Recognition over recall (reel DhUZ49IRRj7): the last five pages picked, shown when the box is empty. Pages only,
+ *  never a person's records. */
+export interface Recent { label: string; sub?: string; href: string }
+export const addRecent = (list: Recent[], r: Recent): Recent[] => [r, ...list.filter((x) => x.href !== r.href)].slice(0, 5);
+export function readRecent(raw: string | null): Recent[] {
+  try {
+    const v: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(v) ? (v as Recent[]).filter((x) => typeof x?.label === 'string' && typeof x.href === 'string' && /^\/(?![\/\\])/.test(x.href)).slice(0, 5) : [];
+  } catch { return []; }
+}
