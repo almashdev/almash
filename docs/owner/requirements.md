@@ -1186,3 +1186,12 @@ How to use this file:
 - Proof: none yet
 - Test: GAP
 - Done when: each brand app has home and Lock Screen widgets, Live Activities with the Dynamic Island where the brand has something in progress to follow, and every event mapped per role to what it sends, where it shows and what a tap opens, with tests. Store release waits on the Almash Apple and Google accounts.
+
+### REQ-121 New cars and listings pass between CarmaCars, Boook and Ajar by themselves
+- Status: in progress
+- Asked: Dec 25 2026 00:45 UTC (owner)
+- Owner: "Make sure all future cars are automatically being added via and api or something and that works for between boook and ajar too"
+- Rule: a car added, changed, priced or taken down on CarmaCars reaches Boook and Ajar with no hand work; listings pass between Boook and Ajar the same way through /api/public/supply; no car or listing shows twice; a feed that stops or a list that drifts from its source raises an alert.
+- Proof: Boook reads the public fleet API live (src/server/fleet.ts) and Ajar's feed every 30 minutes (job supply-ajar); Ajar reads Boook's feed every 30 minutes. The watch job and the measured time follow
+- Test: GAP
+- Done when: the refresh time is measured on both sites, a stopped or drifting feed raises an alert on both, and a test proves that a new car, a changed price and a removed car reach the page.
