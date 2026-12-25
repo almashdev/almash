@@ -1,4 +1,4 @@
-# Kit 0.78.0: Still to pay, one list of what a customer owes (REQ-112)
+# Kit 0.81.0: Still to pay, one list of what a customer owes (REQ-112)
 
 No database change.
 

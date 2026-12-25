@@ -77,3 +77,7 @@ html[data-mo-draw="play"] .mo-draw__fill { opacity: 0; animation: mo-fade 300ms 
 @keyframes mo-toast-in { from { opacity: 0; transform: translateY(12px); } }
 @keyframes mo-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* A mistyped email says what is wrong under the field (reel DhUZ49IRRj7). */
+.mo-hint { display: block; margin-top: 0.25rem; font-size: 0.85rem; line-height: 1.3; color: var(--mo-err, #b42318); }
+input[data-mo-invalid] { border-color: var(--mo-err, #b42318); }

@@ -4,7 +4,7 @@
 // words and (in CSS) its colours. The map engine loads only when this is on a page. Wiring: README.md.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AGE_NOTE_MS, ASSETS, ATTRIBUTION, SOUTHERN_ONTARIO, STREETS, filesAt, inBounds, overlaps, type Bounds } from './config.ts';
-import { LAYERS, ago, busiest, kindWords, inLayer, pageOf, placeOf, sortPins, sourceWords, spent, weight, type Layer, type LivePin } from './model.ts';
+import { LAYERS, ago, busiest, kindWords, inLayer, pageOf, placeOf, rowWords, sortPins, sourceWords, spent, weight, type Layer, type LivePin } from './model.ts';
 import { readPalette } from './palette.ts';
 import type { MapView, Spot, ViewMode } from './engine.ts';
 import { useLiveMap } from './use-live-map.ts';
@@ -200,7 +200,7 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
           </div>}
           {tab === 'people' || wall ? <ul className="lm-list" aria-label="People">
             {rows.map((p) => <li key={p.id}><button type="button" aria-current={one?.id === p.id || undefined} onClick={(e) => choose(p, e.currentTarget)}>
-              <Dot p={p} /><span className="lm-row"><b>{placeOf(p, homeCountry)}</b><small>{[p.brand, kindWords(p, w), pageOf(p)].filter(Boolean).join(' · ')}</small></span>
+              <Dot p={p} /><span className="lm-row"><b>{placeOf(p, homeCountry)}</b><small>{[p.brand, ...rowWords(p, w)].filter(Boolean).join(' · ')}</small></span>
               <time>{p.live ? spent(p.seconds) ?? 'now' : ago(p.at, clock)}</time></button></li>)}
             {!rows.length && data ? <li className="lm-none">No one to list yet.</li> : null}
             {!wall && shown.length > LIST ? <li className="lm-none">The {LIST} newest of {shown.length}.</li> : null}

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createRepo } from '../db/repo.ts';
 import { postgresClient } from '../db/postgres.ts';
 import { fakePayments } from './fake.ts';
-import { applyEventOnce, captureHold, chargeCardOnFile, connectOnboarding, connectRefresh, createPayLink, holdCardOnFile, payLinkFacts, paymentsDb, releaseHold, runPayouts, settlePayLink } from './flows.ts';
+import { applyEventOnce, captureHold, chargeCardOnFile, connectOnboarding, connectRefresh, createPayLink, holdCardOnFile, payLinkFacts, paymentsDb, releaseHold, renewHold, runPayouts, settlePayLink } from './flows.ts';
 import { paymentEventCalls } from './steps.ts';
 
 // The flows end to end: the fake provider on one side, the real SQL of sql/payments.sql.tmpl on the other, through the
@@ -95,6 +95,23 @@ test('payments and payouts end to end on the fake provider', { skip: !url && 'KI
     const holdIntent = p.intents().find((i) => i.status === 'requires_capture')!;
     await captureHold(p, db, holdIntent.id, 12000);
     assert.deepEqual(await one(`select status, captured_cents::int as c from app.payment where intent_id = $1`, [holdIntent.id]), { status: 'succeeded', c: 12000 });
+    // a hold taken again before the bank lets it go: the new one stands, the old one is let go, and never two in the books
+    const r1 = await holdCardOnFile(p, db, { reference: ref('renew'), partyId: party.id, card: onFile, amountCents: 30000, holdKey: `${ref('renew')}:a` });
+    assert.equal(r1.ok, true);
+    const holds = () => sql.query<{ intent_id: string; status: string; amount_cents: string }>(`select intent_id, status, amount_cents::text from app.payment where reference = $1 order by created_at, amount_cents`, [ref('renew')]);
+    const first = (await holds())[0]!.intent_id;
+    const again2 = { reference: ref('renew'), partyId: party.id, card: onFile, amountCents: 35000, holdKey: `${ref('renew')}:b`, oldIntentId: first };
+    assert.equal((await renewHold(p, db, again2)).ok, true);
+    assert.deepEqual((await holds()).map((h) => [h.status, h.amount_cents]).sort(), [['authorized', '35000'], ['released', '30000']]);
+    assert.equal((await p.retrieveIntent(first)).status, 'canceled');
+    const second = (await holds()).find((h) => h.status === 'authorized')!.intent_id;
+    // the swap refused by the books: the new hold is given back and the one in place stays
+    const wrong = await renewHold(p, db, { ...again2, oldIntentId: first, holdKey: `${ref('renew')}:c` });
+    assert.equal(wrong.ok, false);
+    assert.equal((await p.retrieveIntent(second)).status, 'requires_capture');
+    assert.equal((await holds()).filter((h) => h.status === 'authorized').length, 1);
+    await releaseHold(p, db, second);
+
     const h3 = await holdCardOnFile(p, db, { reference: ref('2'), partyId: party.id, card: onFile, amountCents: 20000, holdKey: `${ref('2')}:deposit` });
     assert.equal(h3.ok, true);
     await releaseHold(p, db, p.intents().find((i) => i.status === 'requires_capture')!.id);
