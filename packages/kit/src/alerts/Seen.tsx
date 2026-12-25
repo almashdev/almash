@@ -7,6 +7,14 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 // again when one did. A failure changes nothing on the page.
 export type SeenAction = (ids: string[], path: string) => Promise<number>;
 
+let settled: Promise<void> | undefined;
+/** Once per visit: the first page is loaded and React has taken it over. Before that a refresh makes React draw the part it has not
+ *  reached yet again, and a file the person already chose there is gone. */
+const pageSettled = () => (settled ??= new Promise((done) => {
+  const wait = () => setTimeout(() => ('requestIdleCallback' in window ? window.requestIdleCallback(() => done(), { timeout: 3000 }) : done()), 1000);
+  if (document.readyState === 'complete') wait(); else window.addEventListener('load', wait, { once: true });
+}));
+
 /** In the portal's frame: the page a person has in front of them reads the alerts that point at it. `unread` is the menu's
  *  number: nothing is asked while it is 0, and an alert that arrives about the open page is read too. A tab in the background
  *  reads nothing until it is looked at. Needs a Suspense boundary around it. */
@@ -20,7 +28,7 @@ export function PageSeen({ seen, unread }: { seen: SeenAction; unread?: number }
     const look = () => {
       if (document.visibilityState !== 'visible') return;
       document.removeEventListener('visibilitychange', look);
-      act.current([], query ? `${path}?${query}` : path).then((n) => { if (n > 0) router.refresh(); }).catch(() => undefined);
+      pageSettled().then(() => act.current([], query ? `${path}?${query}` : path)).then((n) => { if (n > 0) router.refresh(); }).catch(() => undefined);
     };
     document.addEventListener('visibilitychange', look);
     look();
