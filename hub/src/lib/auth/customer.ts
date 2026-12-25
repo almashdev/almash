@@ -10,7 +10,8 @@ export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 export const SESSION_SECONDS = 30 * 86400;
 export const CODE_SECONDS = 600;
 
-export const newCode = (): string => String(randomInt(0, 1_000_000)).padStart(6, '0');
+/** 8 digits: with 5 tries a code, guessing over many addresses at once stays hopeless (0037). */
+export const newCode = (): string => String(randomInt(0, 100_000_000)).padStart(8, '0');
 /** The code as the database keeps it: keyed with the server's secret and tied to the browser that asked, so neither a
  *  copy of the table nor the code alone is of use anywhere else. */
 export const codeHash = (secret: string, browser: string, code: string): string => hmacHex(secret, `customer-code:${browser}:${code}`);

@@ -29,7 +29,7 @@ export function SignIn({ waiting }: { waiting: { email: string; resend_in: numbe
         <label className="label" htmlFor="email">Email address</label>
         <input className="input" id="email" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} required
           value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={sendError ? true : undefined} aria-describedby={sendError ? 'email-err' : 'email-hint'} />
-        <p className="hint" id="email-hint">We send a 6 digit code to it. No password needed.</p>
+        <p className="hint" id="email-hint">We send an 8 digit code to it. No password needed.</p>
       </div>
       {sendError && <p className="alert" role="alert" id="email-err">{sendError}</p>}
       <button className="btn btn--primary" type="submit" disabled={sending}>{sending ? 'Sending the code' : 'Email me a code'}</button>
@@ -41,9 +41,9 @@ export function SignIn({ waiting }: { waiting: { email: string; resend_in: numbe
       <p role="status">We sent a code to <strong>{email}</strong>. It works for 10 minutes, in this browser.</p>
       <form action={submitCode} className="stack" noValidate>
         <div>
-          <label className="label" htmlFor="code">6 digit code</label>
+          <label className="label" htmlFor="code">8 digit code</label>
           <input className="input id-code" id="code" name="code" ref={codeBox} inputMode="numeric" autoComplete="one-time-code" required
-            value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-invalid={error ? true : undefined} aria-describedby={error ? 'code-err' : undefined} />
+            value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} aria-invalid={error ? true : undefined} aria-describedby={error ? 'code-err' : undefined} />
         </div>
         {error && <p className="alert" role="alert" id="code-err">{error}</p>}
         <button className="btn btn--primary" type="submit" disabled={checking}>{checking ? 'Checking' : 'Sign in'}</button>
