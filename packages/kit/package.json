@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.65.2",
+  "version": "0.66.1",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -609,6 +609,10 @@
     "./data/*": "./data/*",
     "./bin/*": "./bin/*",
     "./package.json": "./package.json",
+    "./glance": {
+      "types": "./src/glance/index.ts",
+      "default": "./dist/glance/index.js"
+    },
     "./native-app/pull-actions": {
       "types": "./src/native-app/pull-actions.ts",
       "default": "./dist/native-app/pull-actions.js"
@@ -717,6 +721,15 @@
       "types": "./src/native-app/rn/problem.tsx",
       "default": "./dist/native-app/rn/problem.js"
     },
+    "./native-app/glance": {
+      "types": "./src/native-app/glance-sync.ts",
+      "default": "./dist/native-app/glance-sync.js"
+    },
+    "./native-app/useGlance": {
+      "types": "./src/native-app/rn/glance/useGlance.ts",
+      "default": "./dist/native-app/rn/glance/useGlance.js"
+    },
+    "./native-app/glance-plugin": "./src/native-app/glance-plugin/index.cjs",
     "./native-app/layout": {
       "types": "./src/native-app/layout.ts",
       "default": "./dist/native-app/layout.js"
@@ -844,7 +857,8 @@
     "almash-ledger-render": "./bin/ledger-render.mjs",
     "almash-native-parity": "bin/native-parity-check.mjs",
     "almash-native-words": "./bin/native-words-check.mjs",
-    "almash-live-map-assets": "./bin/live-map-assets.mjs"
+    "almash-live-map-assets": "./bin/live-map-assets.mjs",
+    "almash-notification-map": "./bin/notification-map.mjs"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -866,6 +880,8 @@
     "react-native-svg": ">=15",
     "@expo/app-integrity": ">=0.1.0",
     "expo-crypto": ">=15",
+    "expo-widgets": ">=58",
+    "@expo/ui": ">=58",
     "hyparquet": ">=1.35",
     "@maplibre/maplibre-react-native": ">=11"
   },
@@ -904,6 +920,12 @@
       "optional": true
     },
     "expo-crypto": {
+      "optional": true
+    },
+    "expo-widgets": {
+      "optional": true
+    },
+    "@expo/ui": {
       "optional": true
     },
     "hyparquet": {

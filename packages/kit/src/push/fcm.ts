@@ -8,7 +8,7 @@
 export type FcmOutcome = { outcome: 'sent' | 'gone' | 'refused' | 'retry'; error?: string };
 export interface FcmAccount { project_id: string; client_email: string; private_key: string; private_key_id?: string; token_uri: string }
 /** The brand on the alert: its name when the alert has no title, its colour on Android. */
-export interface FcmBrand { name: string; color: string }
+export interface FcmBrand { name: string; color: string; /** REQ-120: the alert also wakes the closed app for a moment, so its widget is read again (the app needs the remote-notification background mode, which the glance plugin adds) */ refresh?: boolean }
 export interface FcmDue { token: string; urgent?: boolean; platform?: string | null; payload: { title?: unknown; body?: unknown; url?: unknown; tag?: unknown; code?: unknown } }
 
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
@@ -134,7 +134,7 @@ export function fcmMessage(d: FcmDue, brand: FcmBrand): Record<string, unknown> 
       android: { priority: 'HIGH', ttl: d.urgent ? '3600s' : '86400s',
         notification: { channel_id: 'alerts', color: brand.color, ...(tag ? { tag } : {}), default_sound: true } },
       apns: { headers: { 'apns-priority': '10', 'apns-push-type': 'alert', ...(tag ? { 'apns-collapse-id': tag } : {}) },
-        payload: { aps: { sound: 'default', ...(d.urgent ? { 'interruption-level': 'time-sensitive' } : {}) } } }
+        payload: { aps: { sound: 'default', ...(brand.refresh ? { 'content-available': 1 } : {}), ...(d.urgent ? { 'interruption-level': 'time-sensitive' } : {}) } } }
     }
   };
 }
@@ -153,27 +153,37 @@ export function fcmOutcomeOf(status: number, body?: unknown): FcmOutcome {
   return { outcome: 'retry', error };
 }
 
-export async function sendFcm(d: FcmDue, acc: FcmAccount, brand: FcmBrand, f: typeof fetch = fetch): Promise<FcmOutcome> {
+async function post(acc: FcmAccount, message: Record<string, unknown>, f: typeof fetch): Promise<FcmOutcome> {
   try {
     const token = await fcmAccessToken(acc, f);
     const r = await f(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(acc.project_id)}/messages:send`, {
       method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(fcmMessage(d, brand)), signal: AbortSignal.timeout(10_000)
+      body: JSON.stringify(message), signal: AbortSignal.timeout(10_000)
     });
     return fcmOutcomeOf(r.status, await r.json().catch(() => null));
   } catch (e) {
     return { outcome: 'retry', error: (e instanceof Error ? e.message : 'network').slice(0, 300) };
   }
 }
+export const sendFcm = (d: FcmDue, acc: FcmAccount, brand: FcmBrand, f: typeof fetch = fetch): Promise<FcmOutcome> => post(acc, fcmMessage(d, brand), f);
 
-export interface PushSender { name: 'fcm' | 'fake'; send(d: FcmDue): Promise<FcmOutcome> }
+/** REQ-120: starts, updates or ends a Live Activity (Lock Screen, Dynamic Island) through Firebase, which already holds Apple's push key:
+ *  https://firebase.google.com/docs/cloud-messaging/customize-messages/live-activity. `token` is the phone's Firebase token;
+ *  `live` is Apple's token of the running card, or the phone's push-to-start token; `payload` is made by glance/live-push.ts. */
+export interface FcmLive { token: string; live: string; payload: Record<string, unknown> }
+export const fcmLiveMessage = (d: FcmLive): Record<string, unknown> =>
+  ({ message: { token: d.token, apns: { live_activity_token: d.live, headers: { 'apns-priority': '10' }, payload: d.payload } } });
+export const sendFcmLive = (d: FcmLive, acc: FcmAccount, f: typeof fetch = fetch): Promise<FcmOutcome> => post(acc, fcmLiveMessage(d), f);
+
+export interface PushSender { name: 'fcm' | 'fake'; send(d: FcmDue): Promise<FcmOutcome>; sendLive(d: FcmLive): Promise<FcmOutcome> }
 
 /** Phone alerts: Firebase when the service account (FCM_SERVICE_ACCOUNT) is set. Without it, where `fake` is allowed (not
  *  production) a fake accepts every alert, a token starting "gone-" answers gone and "refuse-" refused, so the outcomes can
  *  be tested; otherwise null and the queue waits (docs/apps/native-publish.md says what to add). */
 export function pushSender(serviceAccount: string | null | undefined, brand: FcmBrand, opts: { fake: boolean }): PushSender | null {
   const acc = parseFcmAccount(serviceAccount);
-  if (acc) return { name: 'fcm', send: (d) => sendFcm(d, acc, brand) };
+  if (acc) return { name: 'fcm', send: (d) => sendFcm(d, acc, brand), sendLive: (d) => sendFcmLive(d, acc) };
   if (!opts.fake) return null;
-  return { name: 'fake', send: async (d) => (d.token.startsWith('gone-') ? { outcome: 'gone' } : d.token.startsWith('refuse-') ? { outcome: 'refused', error: '400 INVALID_ARGUMENT' } : { outcome: 'sent' }) };
+  const answer = async (token: string): Promise<FcmOutcome> => (token.startsWith('gone-') ? { outcome: 'gone' } : token.startsWith('refuse-') ? { outcome: 'refused', error: '400 INVALID_ARGUMENT' } : { outcome: 'sent' });
+  return { name: 'fake', send: (d) => answer(d.token), sendLive: (d) => answer(d.live) };
 }

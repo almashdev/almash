@@ -16,6 +16,8 @@ name: native-shots
 # through is in scripts/native-shots.mjs: folded, opened with a screen up, open wide and tall, half open, dark, large text.
 # A brand without a live site gives `saved_site`, its own script in the app folder: `prepare` points the app at a saved copy of the
 # public pages before the build, `serve` answers on this Mac while the pictures are taken (adrunners scripts/saved-site.mjs).
+# With `site` it looks at the widgets instead: Home Screen, Lock Screen, Dynamic Island and icon menu, with the day of made-up
+# people (scripts/native-widgets.mjs says what the brand's saved site exports). `kit_ref` builds with a kit that is not released yet.
 # No secrets: the build is for the Simulator (signed for this Mac only, so the keychain works) and the Firebase file is a placeholder written on the runner only.
 # Pictures: the `shots-<device>` artifacts, and <brand repo>/app-shots/<run id>/<device>/. Never point it at private data.
 # Macs with the label `xcode-27` are short and a job that waits about 15 minutes is dropped: run it again. `macos-26` starts
@@ -30,6 +32,8 @@ on:
       runner: { description: Runner label, type: string, default: xcode-27 }
       settle: { description: Seconds to wait after opening a screen, type: number, default: 5 }
       saved_site: { description: 'A script in the app folder with the commands prepare and serve, for a brand without a live site', type: string, default: '' }
+      site: { description: The brand's saved site for the widget check (a path in its repository), type: string, default: '' }
+      kit_ref: { description: An almash branch or commit to take the kit from in place of the pinned version, type: string, default: '' }
       tools_ref: { description: The almash branch or commit the script comes from, type: string, default: main }
 
 jobs:
@@ -49,6 +53,21 @@ jobs:
         if: inputs.saved_site != ''
         env: { SAVED: '${{ inputs.saved_site }}' }
         run: node "$SAVED" prepare
+      - uses: actions/checkout@v4
+        if: inputs.kit_ref != ''
+        with: { repository: almashdev/almash, ref: '${{ inputs.kit_ref }}', path: .kit, sparse-checkout: packages/kit, persist-credentials: false }
+      - name: The kit of that branch
+        if: inputs.kit_ref != ''
+        env: { KIT: '${{ github.workspace }}/.kit/packages/kit' }
+        run: |
+          (cd "$KIT" && npm ci --no-audit --no-fund && npm run build && rm -rf node_modules)
+          rm -rf node_modules/@almash/kit && cp -R "$KIT" node_modules/@almash/kit && rm -rf "$GITHUB_WORKSPACE/.kit"
+      - name: The app reads the saved site on this Mac
+        if: inputs.site != ''
+        # its error reports too: a fault in a picture belongs in this log, not in the live site's error list
+        run: |
+          node -e 'const f = require("fs"), a = JSON.parse(f.readFileSync("app.json", "utf8")); a.expo.extra.apiBase = "http://localhost:4602/api/m/v1"; f.writeFileSync("app.json", JSON.stringify(a, null, 2))'
+          sed -i '' -E 's#https://[^/]+/api/client-error#http://localhost:4602/api/client-error#' index.ts && grep -q 'localhost:4602/api/client-error' index.ts
       # Firebase closes the app at start when the key does not look like one: 39 characters, the first an A.
       - name: Placeholder Firebase file (simulator only, never a real key)
         run: |
@@ -79,12 +98,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/sim-app"
           tar -czf "$RUNNER_TEMP/sim-app/app.tgz" -C "$(dirname "$APP")" "$(basename "$APP")"
           node -p 'require("../app.json").expo.ios.bundleIdentifier' > "$RUNNER_TEMP/sim-app/bundle.txt"
+          node -p 'require("../app.json").expo.name' > "$RUNNER_TEMP/sim-app/name.txt"
       - uses: actions/upload-artifact@v4
         with: { name: 'simulator-app-${{ inputs.runner }}', path: '${{ runner.temp }}/sim-app', retention-days: 1, if-no-files-found: error }
 
   # On another Mac than the build: these have 7 GB, and a build beside a Simulator's first start stands still.
   look:
     needs: build
+    if: inputs.site == ''
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 75
     permissions: { contents: read }
@@ -114,7 +135,7 @@ jobs:
           node tools/scripts/native-shots.mjs --kind "${{ matrix.device }}" --app "$(ls -d app/*.app | head -1)" --bundle "$(cat app/bundle.txt)" --scheme "$SCHEME" --settle "$SETTLE" --out shots
       - name: Crash reports
         if: failure()
-        run: |
+        run: &crashes |
           for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -2); do echo "== $f"; node -e '
             const t = require("fs").readFileSync(process.argv[1], "utf8"), r = JSON.parse(t.slice(t.indexOf("\n") + 1)), im = r.usedImages ?? [];
             const say = (n, fs) => console.log(n + "\n" + (fs ?? []).slice(0, 25).map((x) => "  " + (im[x.imageIndex]?.name ?? "?") + "  " + (x.symbol ?? "+" + x.imageOffset)).join("\n"));
@@ -124,20 +145,56 @@ jobs:
         if: always()
         with: { name: 'shots-${{ matrix.device }}', path: shots, if-no-files-found: warn }
 
+  widgets:
+    needs: build
+    if: inputs.site != ''
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 75
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: almashdev/almash, ref: '${{ inputs.tools_ref }}', path: tools, sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: almashdev/almash, ref: "${{ inputs.kit_ref || 'main' }}", path: .kit, sparse-checkout: packages/kit, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Newest Xcode on the Mac, and the kit for the saved site
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)" && xcodebuild -version
+          command -v xcodegen >/dev/null || brew install -q xcodegen
+          (cd .kit/packages/kit && npm ci --no-audit --no-fund && npm run build && rm -rf node_modules)
+          mkdir -p node_modules/@almash && cp -R .kit/packages/kit node_modules/@almash/kit
+      - uses: actions/download-artifact@v4
+        with: { name: 'simulator-app-${{ inputs.runner }}', path: app }
+      - name: Widgets, Lock Screen card, Dynamic Island and icon menu
+        env: { SITE: '${{ inputs.site }}', SCHEME: '${{ inputs.scheme }}' }
+        run: |
+          tar -xzf app/app.tgz -C app
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
+          node --experimental-strip-types --no-warnings tools/scripts/native-widgets.mjs --app "$(ls -d app/*.app | head -1)" --bundle "$(cat app/bundle.txt)" --name "$(cat app/name.txt)" --scheme "$SCHEME" --site "$SITE" --out shots
+      - name: Crash reports
+        if: failure()
+        run: *crashes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots-widgets, path: shots, if-no-files-found: warn }
+
   # No `permissions` here on purpose: it takes the caller's, so a caller that gives only read still runs and keeps the artifacts.
   publish:
-    needs: look
-    if: always() && needs.look.result != 'skipped'
+    needs: [look, widgets]
+    if: always() && (needs.look.result != 'skipped' || needs.widgets.result != 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: 'shots-{duo,iphone,ipad}', path: all }
+        with: { pattern: 'shots-{duo,iphone,ipad,widgets}', path: all }
       - name: Small pictures to the app-shots branch
         env: { REPO: 'https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}' }
         run: |
           git clone -q --depth 1 --branch app-shots "$REPO" out 2>/dev/null || { git init -q -b app-shots out; git -C out remote add origin "$REPO"; }
-          for d in all/shots-*; do t="out/${{ github.run_id }}/${d#all/shots-}"; mkdir -p "$t"; cp "$d"/*.jpg "$d"/result.json "$t"/ 2>/dev/null || true; done
+          for d in all/shots-*; do t="out/${{ github.run_id }}/${d#all/shots-}"; mkdir -p "$t"; cp "$d"/*.jpg "$d"/*.txt "$d"/result.json "$t"/ 2>/dev/null || true; done
           cd out; git add -A; git diff --cached --quiet && exit 0
           git -c user.name=app-shots -c user.email=app-shots@example.test commit -qm "Simulator pictures, run ${{ github.run_id }} [skip ci]"
           for i in 1 2 3; do git push -q origin app-shots && exit 0; git pull -q --rebase origin app-shots || true; sleep $((i * 5)); done
