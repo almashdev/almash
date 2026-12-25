@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.56.0",
+  "version": "0.57.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -177,6 +177,19 @@
       "types": "./src/alerts/index.ts",
       "default": "./dist/alerts/index.js"
     },
+    "./agents": {
+      "types": "./src/agents/index.ts",
+      "default": "./dist/agents/index.js"
+    },
+    "./agents/model": {
+      "types": "./src/agents/model.ts",
+      "default": "./dist/agents/model.js"
+    },
+    "./agents/view": {
+      "types": "./src/agents/AgentsPanel.tsx",
+      "default": "./dist/agents/AgentsPanel.js"
+    },
+    "./agents/agents.css": "./src/agents/agents.css",
     "./lead-dashboard": {
       "types": "./src/lead-dashboard/index.ts",
       "default": "./dist/lead-dashboard/index.js"
@@ -764,6 +777,7 @@
     "./personal-page/personal-page.css": "./src/personal-page/personal-page.css"
   },
   "bin": {
+    "almash-agents-sql": "bin/agents-sql.mjs",
     "almash-contract-test": "./bin/contract-test.mjs",
     "almash-check-migrations": "./bin/check-migrations.mjs",
     "almash-check-notification-registry": "./bin/check-notification-registry.mjs",
