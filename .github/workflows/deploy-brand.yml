@@ -124,10 +124,10 @@ jobs:
           [ -f infra/pages.txt ] && cp infra/pages.txt "$b/pages.txt"
           [ -n "$APP_SECRETS" ] && { install -m 600 /dev/null "$b/env.add"; printf '%s\n' "$APP_SECRETS" > "$b/env.add"; }
           echo "::notice::bundle: $(cd "$b" && find . -type f | grep -c .) files, $(find "$b/db/migrations" -name "*.sql" 2>/dev/null | wc -l) migrations"
-      - name: Is the public name on this server already
+      - name: Does the server know the name already
         id: before
         if: inputs.action == 'deploy'
-        run: echo "public=$(bash "$RUNNER_TEMP/live-check.sh" public)" >> "$GITHUB_OUTPUT"
+        run: echo "named=$(bash "$RUNNER_TEMP/live-check.sh" named)" >> "$GITHUB_OUTPUT"
       - name: ${{ inputs.action }} on the server
         run: |
           gate() { ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
@@ -141,7 +141,7 @@ jobs:
       - name: Live check from outside (rolls back on failure)
         if: inputs.action == 'deploy'
         env:
-          WAS_PUBLIC: ${{ steps.before.outputs.public }}
+          NAMED: ${{ steps.before.outputs.named }}
         run: |
           # the server itself, by name (before the DNS switch the public name still reaches the old host): infra/ci/live-check.sh
           if ! bash "$RUNNER_TEMP/live-check.sh" release; then

@@ -15,13 +15,14 @@ want() { # want <exit code> <what> [NAME=value ...]
   [ "$rc" = "$code" ] || { echo "FAIL: $what: exit $rc, expected $code"; fail=1; }
 }
 want 0 "the release answers" FAKE_BODY="$good"
-want 0 "no certificate yet, never public" FAKE_RC=35
-want 1 "no certificate, but the name was public before" FAKE_RC=35 WAS_PUBLIC=1
+want 0 "no certificate, before or now" FAKE_RC=35
+want 1 "the release lost the certificate" FAKE_RC=35 NAMED=1
 want 1 "the server cannot be reached" FAKE_RC=7
 want 1 "another version answers" FAKE_BODY="${good/abcdef123456/0123456789ab}"
 want 1 "the database is at another schema" FAKE_BODY="${good/:12/:13}"
 want 1 "an error page" FAKE_BODY="Bad gateway"
-[ "$(FAKE_BODY='x-almash-schema: 0012' bash ci/live-check.sh public)" = 1 ] || { echo "FAIL: a public name is not seen"; fail=1; }
-[ -z "$(FAKE_RC=6 bash ci/live-check.sh public)" ] || { echo "FAIL: a name that is not public counts as public"; fail=1; }
+[ -z "$(FAKE_RC=35 bash ci/live-check.sh named)" ] || { echo "FAIL: a name without a certificate counts as known"; fail=1; }
+[ "$(FAKE_RC=0 bash ci/live-check.sh named)" = 1 ] || { echo "FAIL: a name the server serves is not seen"; fail=1; }
+[ "$(FAKE_RC=28 bash ci/live-check.sh named)" = 1 ] || { echo "FAIL: a server that did not answer opens the exception"; fail=1; }
 [ "$fail" = 0 ] && echo "live check test passed"
 exit "$fail"

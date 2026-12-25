@@ -1,26 +1,31 @@
 #!/usr/bin/env bash
 # The live check of a release from outside the server (called by .github/workflows/deploy-brand.yml).
 #
-#   live-check.sh public    prints 1 when the public name serves an Almash app already, else nothing (asked before the release)
+#   live-check.sh named     asked before the release: prints nothing when the server has no certificate for the name, else 1
 #   live-check.sh release   the server, asked by name, must serve GITHUB_SHA with a matching schema
 #
 # release ends with 0 (live) or 1 (roll back). A brand whose domain is not ours yet has no certificate on the server, so
 # the name cannot be asked at all (curl 35: no TLS). The server's own check inside (almash deploy: version, schema, pages)
-# passed by then, so that is a warning and the release stays. A name that was public before never gets this exception.
+# passed by then, so that is a warning and the release stays. A name the server knew before the release never gets
+# this exception, and neither does one it could not be asked about.
 #
-# Environment: PUBLIC_HOST, DEPLOY_HOST, GITHUB_SHA, WAS_PUBLIC (what `public` printed), TRIES and PAUSE for the test.
+# Environment: PUBLIC_HOST, DEPLOY_HOST, GITHUB_SHA, NAMED (what `named` printed), TRIES and PAUSE for the test.
 set -uo pipefail
+ask() { curl -sk --max-time 15 --resolve "$PUBLIC_HOST:443:$DEPLOY_HOST" "https://$PUBLIC_HOST/api/health"; }
 case "${1:-}" in
-  public)
-    head=$(curl -sS --max-time 15 -D - -o /dev/null "https://$PUBLIC_HOST/api/health" 2>/dev/null)
-    grep -qi '^x-almash-schema' <<<"$head" && echo 1
+  named)
+    for _ in 1 2 3; do
+      rc=0; ask > /dev/null || rc=$?
+      [ "$rc" = 35 ] || { echo 1; exit 0; }
+      sleep "${PAUSE:-5}"
+    done
     exit 0 ;;
   release) ;;
-  *) echo "usage: live-check.sh public|release" >&2; exit 2 ;;
+  *) echo "usage: live-check.sh named|release" >&2; exit 2 ;;
 esac
 no_tls=1
 for _ in $(seq 1 "${TRIES:-12}"); do
-  rc=0; h=$(curl -sk --max-time 15 --resolve "$PUBLIC_HOST:443:$DEPLOY_HOST" "https://$PUBLIC_HOST/api/health") || rc=$?
+  rc=0; h=$(ask) || rc=$?
   [ "$rc" = 35 ] || no_tls=""
   # shellcheck disable=SC2016
   if [ -n "$h" ] && jq -e --arg v "$GITHUB_SHA" '.ok == true and ((.version // "") as $x | ($v | startswith($x)) and ($x | length) >= 7)
@@ -30,7 +35,7 @@ for _ in $(seq 1 "${TRIES:-12}"); do
   fi
   sleep "${PAUSE:-5}"
 done
-if [ -n "$no_tls" ] && [ -z "${WAS_PUBLIC:-}" ]; then
+if [ -n "$no_tls" ] && [ -z "${NAMED:-}" ]; then
   echo "::warning::the server has no certificate for https://$PUBLIC_HOST, so the domain is not set up yet. The release is on the server and passed its check there; nobody can open it until the domain is ours and server-provision made its certificate."
   exit 0
 fi
