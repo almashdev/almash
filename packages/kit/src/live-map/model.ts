@@ -2,6 +2,7 @@
 // (live-map/server.ts over app.live_map, sql/live-map.sql.tmpl): places, pages and levels only, never a name, an email or a
 // phone. Tested in Node; no browser needed.
 import { CHANNEL_LABEL } from '../lens/model.ts';
+import { NOW_MAX } from './config.ts';
 export type PinKind = 'visitor' | 'lead' | 'order';
 export type Level = 'hot' | 'warm' | 'cool';
 export interface LivePin {
@@ -28,12 +29,9 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 const degrees = (v: unknown, max: number): number | null => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max ? v : null);
 /** A link of this site, or an https one (the hub's links into a brand); anything else is dropped. */
 export const safeHref = (v: unknown): string | null => (typeof v === 'string' && /^(\/(?![\/\\])|https:\/\/)[^\s\\]*$/.test(v) ? v.slice(0, 500) : null);
-/** The route's answer as the page uses it: unknown kinds dropped, numbers checked, links safe. Null when it is not one. */
-export function readLiveData(raw: unknown): LiveData | null {
-  const r = raw as Partial<LiveData> | null;
-  if (!r || typeof r !== 'object' || !Array.isArray(r.pins) || typeof r.at !== 'string' || !Number.isFinite(Date.parse(r.at))) return null;
+function readPins(list: unknown): LivePin[] {
   const pins: LivePin[] = [];
-  for (const p of r.pins as unknown as Array<Record<string, unknown>>) {
+  for (const p of (Array.isArray(list) ? list : []) as Array<Record<string, unknown>>) {
     if (!p || typeof p !== 'object' || !text(p.id, 100) || !['visitor', 'lead', 'order'].includes(p.kind as string)) continue;
     const lat = degrees(p.lat, 90), lng = degrees(p.lng, 180), placed = lat !== null && lng !== null;
     pins.push({
@@ -43,10 +41,40 @@ export function readLiveData(raw: unknown): LiveData | null {
       brand: text(p.brand, 40), colour: typeof p.colour === 'string' && /^#[0-9a-f]{6}$/i.test(p.colour) ? p.colour : null
     });
   }
+  return pins;
+}
+/** The route's answer as the page uses it: unknown kinds dropped, numbers checked, links safe. Null when it is not one. */
+export function readLiveData(raw: unknown): LiveData | null {
+  const r = raw as Partial<LiveData> | null;
+  if (!r || typeof r !== 'object' || !Array.isArray(r.pins) || typeof r.at !== 'string' || !Number.isFinite(Date.parse(r.at))) return null;
+  const pins = readPins(r.pins);
   return {
     at: r.at, stale: r.stale === true, live_now: count(r.live_now), today: count(r.today), unplaced: count(r.unplaced), pins,
     days: (Array.isArray(r.days) ? r.days : []).filter((d) => d && typeof d.day === 'string').slice(-7).map((d) => ({ day: d.day.slice(0, 10), n: count(d.n) }))
   };
+}
+
+/** The small answer between two whole ones: who is on the site at this moment. `mark` moves when a lead or an order came in. */
+export interface NowData { at: string; mark: string; live_now: number; now: LivePin[] }
+export function readNowData(raw: unknown): NowData | null {
+  const r = raw as Partial<NowData> | null;
+  if (!r || typeof r !== 'object' || !Array.isArray(r.now) || typeof r.at !== 'string' || !Number.isFinite(Date.parse(r.at))) return null;
+  return { at: r.at, mark: typeof r.mark === 'string' ? r.mark.slice(0, 200) : '', live_now: count(r.live_now), now: readPins(r.now) };
+}
+/** The map after a small answer: a new visitor gets a pin, one who is known moves to their page, one who left stands as an
+ *  earlier visit. A lead or an order the map does not have yet waits for the whole read (the mark brings it). An answer older
+ *  than the map changes nothing. */
+export function mergeNow(view: LiveData, now: NowData): LiveData {
+  if (Date.parse(now.at) < Date.parse(view.at)) return view;
+  const here = new Map(now.now.map((p) => [p.id, p])), whole = now.now.length < NOW_MAX, had = new Set(view.pins.map((p) => p.id));
+  const pins = view.pins.map((p): LivePin => {
+    const n = here.get(p.id);
+    if (!n) return p.live && whole ? { ...p, live: false, at: p.kind === 'visitor' ? now.at : p.at } : p;
+    const place = p.lat === null && n.lat !== null ? { lat: n.lat, lng: n.lng, city: n.city, region: n.region, country: n.country } : {};
+    return { ...p, ...place, live: true, path: n.path ?? p.path, seconds: n.seconds ?? p.seconds, device: p.device ?? n.device, at: p.kind === 'visitor' ? n.at ?? now.at : p.at };
+  });
+  for (const n of now.now) if (!had.has(n.id) && n.kind === 'visitor') pins.push({ ...n, live: true });
+  return { ...view, at: now.at, live_now: now.live_now, today: Math.max(view.today, now.live_now), pins, unplaced: pins.filter((p) => p.lat === null).length };
 }
 
 /** The three layers a person turns on and off. */

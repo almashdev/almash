@@ -33,6 +33,8 @@ export interface LiveMapProps {
   now?: () => number;
 }
 const LIST = 60;
+/** Where a floating card stands beside its pin, inside the map. */
+const floatAt = (at: Spot) => ({ left: Math.max(12, Math.min(at.x + 330 > at.w ? at.x - 316 : at.x + 20, at.w - 308)), top: Math.max(12, Math.min(at.y - 60, at.h - 290)) });
 
 export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountry = 'CA', words, theme = 'auto', assets = ASSETS, layers, wall: startWall = false, now = Date.now }: LiveMapProps) {
   const w = { ...WORDS, ...words };
@@ -52,11 +54,22 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
   const pins = useMemo(() => sortPins(data?.pins ?? []), [data]);
   const shown = useMemo(() => pins.filter((p) => on.some((l) => inLayer(p, l))), [pins, on]);
   const placed = useMemo(() => shown.filter((p) => p.lat !== null && p.lng !== null), [shown]);
+  /** the browser took the map's graphics away: the plain canvas draws from then on */
+  const [flat, setFlat] = useState(false);
   const latest = useRef({ placed, heat, mode, dark }); latest.current = { placed, heat, mode, dark };
 
   useEffect(() => { tick(now()); const t = setInterval(() => tick(now()), 10_000); return () => clearInterval(t); }, [data, now]);
 
   const give = useCallback((m: MapView, list: LivePin[]) => m.setPins(list.map((p) => ({ id: p.id, lng: p.lng!, lat: p.lat!, kind: p.kind, live: p.live, level: p.level, colour: p.colour ?? null, score: weight(p) }))), []);
+  /** an open card goes along with its pin: straight to its style while the map moves, in the state when it rests */
+  const open = useRef<string | null>(null); open.current = picked?.at ? picked.id : null;
+  const follow = useCallback((rest: boolean) => {
+    const id = open.current, at = id ? view.current?.spotOf(id) : null;
+    if (!id || !at) return;
+    if (rest) { pick((o) => (o?.id === id ? { id, at } : o)); return; }
+    const f = at.w >= 640 ? floatAt(at) : null, el = card.current;
+    if (f && el) { el.style.left = `${f.left}px`; el.style.top = `${f.top}px`; }
+  }, []);
   /** the theme the map was last drawn in */
   const painted = useRef(dark);
   // ---- the engine: WebGL, or a plain canvas when it is missing or fails to start
@@ -66,14 +79,16 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
     let gone = false, mine: MapView | null = null;
     setEngine('loading');
     void (async () => {
-      const [gl, flat] = [await import('./engine.ts'), () => import('./canvas.ts')];
+      const [gl, plain] = [await import('./engine.ts'), () => import('./canvas.ts')];
       if (gone) return;
       const bounds = homeKey.split(',').map(Number) as Bounds, size = wall ? Math.max(1, Math.min(2, Math.min(box.clientWidth / 1100, box.clientHeight / 640))) : 1;
-      const o = { files: filesAt(assets), home: bounds, detail: !worldly && overlaps(bounds, STREETS), palette: readPalette(root.current!, latest.current.dark), scale: size, wall };
+      // on a phone the full screen is held in a hand: it moves, with one finger
+      const full = wall && !startWall && matchMedia('(pointer: coarse)').matches;
+      const o = { files: filesAt(assets), home: bounds, detail: !worldly && overlaps(bounds, STREETS), palette: readPalette(root.current!, latest.current.dark), scale: full ? 1 : size, wall: wall && !full, full };
       painted.current = latest.current.dark;
-      const ev = { select: (id: string | null, at: Spot | null) => pick(id ? { id, at } : null), moved: (b: Bounds | null) => setSeen(b) };
+      const ev = { select: (id: string | null, at: Spot | null) => pick(id ? { id, at } : null), moved: (b: Bounds | null) => { setSeen(b); follow(true); }, moving: () => follow(false), lost: () => { if (!gone) setFlat(true); } };
       const open = async (m: MapView) => { mine = m; if (await m.start()) return true; m.destroy(); mine = null; box.replaceChildren(); box.className = 'lm-stage'; return false; };
-      const ok = (gl.hasWebGL() && (await open(new gl.MapEngine(box, ev, o)))) || (!gone && (await open(new (await flat()).CanvasMap(box, ev, o))));
+      const ok = (!flat && gl.hasWebGL() && (await open(new gl.MapEngine(box, ev, o)))) || (!gone && (await open(new (await plain()).CanvasMap(box, ev, o))));
       if (gone) { (mine as MapView | null)?.destroy(); return; }
       setEngine(ok ? 'ready' : 'none');
       const m = mine as MapView | null;
@@ -86,7 +101,7 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
     return () => { gone = true; view.current = null; mine?.destroy(); box.replaceChildren(); };
     // the palette alone is swapped below without starting again
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assets, homeKey, worldly, wall, give]);
+  }, [assets, homeKey, worldly, wall, flat, give]);
   useEffect(() => { if (view.current && root.current && painted.current !== dark) { painted.current = dark; view.current.restyle(readPalette(root.current, dark)); } }, [dark, engine]);
   useEffect(() => { if (view.current) give(view.current, placed); }, [placed, give, engine]);
   useEffect(() => { view.current?.setHeat(heat); }, [heat, engine]);
@@ -106,7 +121,10 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
   const opener = useRef<HTMLElement | null>(null);
   const choose = (p: LivePin, from: HTMLElement) => { opener.current = from; if (p.lat !== null && view.current) { if (mode === 'globe') pick({ id: p.id, at: null }); view.current.focus(p.id); } else pick({ id: p.id, at: null }); };
   const close = () => { pick(null); opener.current?.focus(); opener.current = null; };
-  const one = picked ? pins.find((p) => p.id === picked.id) ?? null : null;
+  // an open card is still read when its person leaves
+  const was = useRef<LivePin | null>(null), found = picked ? pins.find((p) => p.id === picked.id) ?? null : null;
+  if (!picked) was.current = null; else if (found) was.current = found;
+  const one = found ?? (picked && was.current?.id === picked.id ? { ...was.current, live: false } : null);
   useEffect(() => { if (one && opener.current) card.current?.focus(); /* only when it opens */ }, [one?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const out = seen && mode !== 'globe' ? placed.filter((p) => ![0, 360, -360].some((d) => inBounds(p.lng! + d, p.lat!, seen))) : [];
@@ -117,7 +135,7 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
   const label = (l: Layer) => (l === 'leads' ? w.leads : LAYERS.find((x) => x.layer === l)!.label);
   const total = (l: Layer) => pins.filter((p) => inLayer(p, l)).length;
   const box = stage.current;
-  const floats = picked?.at && box && box.clientWidth >= 640 ? { left: Math.max(12, picked.at.x + 330 > picked.at.w ? picked.at.x - 316 : picked.at.x + 20), top: Math.max(12, Math.min(picked.at.y - 60, picked.at.h - 290)) } : null;
+  const floats = picked?.at && box && box.clientWidth >= 640 ? floatAt(picked.at) : null;
 
   return (
     <section ref={root} className="lm" data-theme={dark ? 'dark' : 'light'} data-wall={wall || undefined} data-engine={engine} aria-label={w.title}>
@@ -131,7 +149,7 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
         <button type="button" className="lm-btn lm-full" onClick={wall ? leave : enter}>{wall ? 'Close full screen' : 'Full screen'}</button>
       </header>
       <p className="lm-sr" role="status">{data ? `${data.live_now} on the site now` : ''}</p>
-      {late ? <p className="lm-note" data-late>{failed || data!.stale ? 'New data is not coming in. ' : ''}Shown as of {ago(data!.at, clock)}.</p> : null}
+      {data && (late || refused) ? <p className="lm-note" data-late role={refused ? 'alert' : undefined}>{refused ? `${refused} ` : failed ? 'The connection is away. Trying again. ' : data.stale ? 'New data is not coming in. ' : ''}Shown as of {ago(data.at, clock)}.</p> : null}
 
       <div className="lm-bar">
         <div className="lm-chips" role="group" aria-label="What the map shows">
@@ -145,7 +163,7 @@ export function LiveMap({ endpoint, initial, home = SOUTHERN_ONTARIO, homeCountr
         <div className="lm-map">
           <div ref={stage} className="lm-stage" />
           {engine === 'none' ? <p className="lm-over">The map cannot be drawn in this browser. The list has everything it shows.</p>
-            : refused ? <p className="lm-over" role="alert">{refused}</p>
+            : refused && !data ? <p className="lm-over" role="alert">{refused}</p>
             : !data ? <p className="lm-over" role="status">{failed ? 'The visitors could not be loaded. Trying again.' : 'Loading the map'}</p>
             : on.length === 0 ? <p className="lm-over">Turn on a layer to see people on the map.</p>
             : shown.length === 0 ? <p className="lm-over">{w.empty}</p> : null}

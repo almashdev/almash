@@ -156,6 +156,8 @@ export class Outbox {
   private now(): number { return (this.dev.now ?? Date.now)(); }
   private mine(): boolean { return this.user !== null && (this.dev.current?.(this.user) ?? true); }
   on(l: () => void): () => void { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
+  /** Does the brand's queue know this sender and this save? */
+  handles(sender: string, kind?: string): boolean { return !!this.opt.senders[sender] && (kind === undefined || !!this.opt.finishers?.[kind]); }
   /** Called when a waiting save went through, or when files that need no save have all arrived: read the page again. */
   onSaved(l: (group: string) => void): () => void { this.savedListeners.add(l); return () => { this.savedListeners.delete(l); }; }
   private emit(): void { this.rev += 1; for (const l of this.listeners) l(); }

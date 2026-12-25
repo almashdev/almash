@@ -36,6 +36,13 @@ export const DETAIL_ZOOM = 5;
 /** A screen asks every 30 seconds (live/poll.ts slows it when nobody touches the page); the server keeps one answer 20 seconds. */
 export const REFRESH_MS = 30_000;
 export const CACHE_MS = 20_000;
+/** Between two whole reads a screen asks only who is on the site now: a small answer every 5 seconds, every 15 when nobody
+ *  touches the page, kept 3 seconds on the server for everyone. A lead or an order that came in brings the whole map at once. */
+export const NOW_MS = 5000;
+export const NOW_IDLE_MS = 15_000;
+export const NOW_CACHE_MS = 3000;
+/** The database names at most this many people in the small answer. */
+export const NOW_MAX = 600;
 /** The last good answer stands in for a failed read this long, marked stale. */
 export const STALE_MS = 5 * 60_000;
 /** Older than this the page says how old its data is. */

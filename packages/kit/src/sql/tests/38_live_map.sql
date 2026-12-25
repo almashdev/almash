@@ -14,10 +14,11 @@ create function pg_temp.topic() returns bigint language sql as $$ select coalesc
 select test.throws('without the second step', $$ select app.live_map('{"by": "00000000-0000-4000-8000-0000000038a1", "aal": "aal1"}') $$, 'second step');
 select test.throws('another role', $$ select app.live_map('{"by": "00000000-0000-4000-8000-0000000038a2", "aal": "aal2"}') $$, 'access');
 select test.throws('a person who left', $$ select app.live_map('{"by": "00000000-0000-4000-8000-0000000038a3", "aal": "aal2"}') $$, 'access');
+select test.throws('the small read asks for the same access', $$ select app.live_map('{"by": "00000000-0000-4000-8000-0000000038a2", "aal": "aal2", "part": "now"}') $$, 'access');
 select test.throws('nobody', $$ select app.live_map('{"aal": "aal2"}') $$, 'access');
 select test.eq('Sales reads it', app.live_map('{"by": "00000000-0000-4000-8000-0000000038a1", "aal": "aal2"}') ? 'pins', true);
 select test.eq('a browser never calls any of it', (select bool_or(has_function_privilege(x, f, 'execute')) from unnest(array['anon', 'authenticated']) x,
-  unnest(array['app.visit_seen(jsonb)', 'app.live_map(jsonb)', 'app.live_map_data()', 'app.visit_live_purge()', 'app.live_map_pins(timestamptz)']) f), false);
+  unnest(array['app.visit_seen(jsonb)', 'app.live_map(jsonb)', 'app.live_map_data()', 'app.visit_live_purge()', 'app.live_map_now()', 'app.live_map_pins(timestamptz)']) f), false);
 select test.eq('the visits are closed to browsers', has_table_privilege('anon', 'app.visit_live', 'select') or not (select relrowsecurity from pg_class where oid = 'app.visit_live'::regclass), false);
 
 -- what is stored
@@ -56,6 +57,18 @@ insert into app.lead (id, name, email, visitor, created_at) values ('00000000-00
 select test.eq('one person is live once', (select count(*) filter (where (x ->> 'live')::boolean) = 1 and bool_or((x ->> 'live')::boolean and x ->> 'id' = 'lead:00000000-0000-4000-8000-0000000038b1') and count(*) = 2
   from jsonb_array_elements(app.live_map_data() -> 'pins') x where x ->> 'id' like 'lead:00000000-0000-4000-8000-0000000038b%'), true);
 select test.eq('no name, email or key leaves the database', (select d::text ~* 'ann|example\.test|visitor-|session-' from m), false);
+
+-- the small read: the same people under the same pins, nobody else, and a mark that moves with a new lead
+create temp table n as select app.live_map('{"by": "00000000-0000-4000-8000-0000000038a1", "aal": "aal2", "part": "now"}') as d;
+select test.eq('it names exactly the pins that are live', (select array_agg(x ->> 'id' order by x ->> 'id') from n, jsonb_array_elements(d -> 'now') x),
+  (select array_agg(x ->> 'id' order by x ->> 'id') from jsonb_array_elements(app.live_map_data() -> 'pins') x where (x ->> 'live')::boolean));
+select test.eq('and counts them the same', (select (d ->> 'live_now')::int from n), (app.live_map_data() ->> 'live_now')::int);
+select test.eq('no key leaves in it', (select d::text ~* 'ann|example\.test|visitor-|session-' from n), false);
+insert into app.lead (id, name, email, visitor, created_at) values ('00000000-0000-4000-8000-0000000038b3', 'Bea Person', 'bea.person@example.test', null, now() - interval '3 hours');
+select test.eq('the mark moves with a lead, also one that is not the newest', app.live_map_now() ->> 'mark' <> (select d ->> 'mark' from n), true);
+select pg_temp.seen('one', 'end', '/');
+select test.eq('who left is not in it', not exists (select 1 from jsonb_array_elements(app.live_map_now() -> 'now') x where x ->> 'id' = 'lead:00000000-0000-4000-8000-0000000038b1'), true);
+delete from app.lead where id = '00000000-0000-4000-8000-0000000038b3';
 
 -- kept 8 days
 update app.visit_live set last_seen = now() - interval '9 days', first_seen = now() - interval '9 days' where visitor = 'visitor-two';

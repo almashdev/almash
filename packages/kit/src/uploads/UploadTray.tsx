@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Outbox } from './core.ts';
-import { useUploads, useUploadUser } from './use.ts';
+import { useDrawn, useUploads, useUploadUser } from './use.ts';
 
 /**
  * The one line, on every page, that says what is still on its way, and lists only what needs the person: a refused file or
@@ -13,13 +13,14 @@ export function UploadTray({ box, user, onSaved, link }: {
   box: Outbox; user?: string | null; onSaved?: (group: string) => void; link?: (href: string, text: string, className: string) => ReactNode;
 }) {
   useUploads(box);
+  const drawn = useDrawn();
   useUploadUser(box, user);
   const saved = useRef(onSaved);
   useEffect(() => { saved.current = onSaved; });
   useEffect(() => box.onSaved((g) => saved.current?.(g)), [box]);
   const w = box.words;
   const { going, refused, waiting, bad } = box.tray();
-  if (!going.length && !refused.length && !waiting.length && !bad.length) return null;
+  if (!drawn || (!going.length && !refused.length && !waiting.length && !bad.length)) return null;
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   const line = [going.length ? `${w.tray(going.length)}${offline ? `: ${w.noConnection}` : ''}.` : '', ...waiting.slice(0, 1).map((f) => `${w.saves(f.label)}.`)].filter(Boolean).join(' ');
   const cls = 'akup-btn akup-btn--sm';

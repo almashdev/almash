@@ -52,8 +52,9 @@ type BlockShape =
   /** A world map of visitors (rn/VisitorMap.tsx): one dot a country on a w by h latitude and longitude grid. Tap a dot for its numbers. */
   | { t: 'map'; w: number; h: number; alt: string; dots: MapDot[]; caption?: string;
       /** the real Live map (rn/LiveMap.tsx) for staff, where the app has MapLibre: the site's address, the area framed first and
-       *  the answer of live-map/server.ts. An app without it draws the dots. */
-      live?: { site: string; home?: [number, number, number, number]; area?: string; data: unknown } }
+       *  the answer of live-map/server.ts. `ask` is the app API's own path to the staff route (`/live-map`): the map then asks by itself,
+       *  who is here every 5 seconds and everything every 30. An app without MapLibre draws the dots. */
+      live?: { site: string; home?: [number, number, number, number]; area?: string; data: unknown; ask?: string } }
   /** Marketing blocks (first built in the AdRunners app): the page opener, a feature strip, a scrolling ticker, a map of
    *  places, a dated timeline and the site footer. `to` follows the same rules as Item.to. */
   | { t: 'hero'; eyebrow?: string; title: string; lead?: string; image?: string; alt?: string; ctas?: { label: string; to: To; kind?: 'primary' | 'quiet' }[] }
@@ -66,6 +67,9 @@ type BlockShape =
   | { t: 'footer'; links: { label: string; to: To }[]; rows?: { label: string; to: To }[][]; phone?: string; copy: string };
 export type MapDot = { code: string; name: string; x: number; y: number; r: number; live: number; day: number; hot: number };
 
+/** A button of this page in the app's bar (rn/bar.tsx), where the brand has the bar on. `key` is its name in the brand's map (bar-map.ts):
+ *  `primary` the page's main one, `page` one for the menu. `to` may be a tel: link (keys `call` and `callthem`, only in an app with a phone line) or `share:https://...`, which opens the phone's share sheet. */
+export type BarButton = { key: string; label: string; to?: To; act?: Act; badge?: number };
 export type PullAct = { id: string; label: string; to?: To; act?: Act };
 export type ViewDoc = {
   title: string;
@@ -73,6 +77,8 @@ export type ViewDoc = {
   /** Pull-down tray (PullActionsList): New, Filter, and so on. Search shows on a short pull when `search` is set. */
   pull?: PullAct[];
   search?: boolean;
+  /** This page's own buttons in the app's bar. An app without the bar does not show them: put nothing here that is nowhere else on the page. Left out, the pull actions stand in the bar's menu. */
+  bar?: BarButton[];
   /** Mainly a grid of pictures: it uses the width of a tablet. Text and forms leave this out and keep a readable width. */
   wide?: boolean;
   /** Reload every n seconds while the screen is open (live lists). */

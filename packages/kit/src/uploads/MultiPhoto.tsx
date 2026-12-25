@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Job, Outbox, Result } from './core.ts';
-import { useUploads } from './use.ts';
+import { useDrawn, useUploads } from './use.ts';
 
 export interface MultiPhotoProps {
   /** the brand's queue (createUploads) */
@@ -32,11 +32,12 @@ export interface MultiPhotoProps {
 export function MultiPhoto({ box, group, sender, args, label, hint, max = 40, already = 0, accept = 'image/*', maxMb = 25, shrink = true, keep = true, alone = false,
   camera = true, chooseLabel, disabled, buttonClass, onChange, testId = 'multi-photo' }: MultiPhotoProps) {
   useUploads(box);
+  const drawn = useDrawn();
   const w = box.words;
   const id = useId();
   const roll = useRef<HTMLInputElement>(null), shot = useRef<HTMLInputElement>(null), first = useRef<HTMLButtonElement>(null), list = useRef<HTMLUListElement>(null);
   const [note, setNote] = useState('');
-  const jobs = box.group(group);
+  const jobs = drawn ? box.group(group) : [];
   const room = Math.max(0, max - already - jobs.length);
   const btn = buttonClass ?? 'akup-btn';
 
@@ -73,7 +74,7 @@ export function MultiPhoto({ box, group, sender, args, label, hint, max = 40, al
       </div>
       <input ref={roll} type="file" multiple={max > 1} accept={accept} hidden tabIndex={-1} aria-hidden="true" onChange={(e) => add(e.currentTarget)} data-testid={`${testId}-input`} />
       {camera ? <input ref={shot} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(e) => add(e.currentTarget)} /> : null}
-      <p className="akup-note" role="status">{[note, box.line(group)].filter(Boolean).join(' ')}</p>
+      <p className="akup-note" role="status">{[note, drawn ? box.line(group) : ''].filter(Boolean).join(' ')}</p>
       {jobs.length ? (
         <ul className="akup-list" ref={list}>
           {jobs.map((j, i) => {

@@ -1,10 +1,12 @@
 // Pull-down actions on a list (spec: pull-down-actions). One shared component; each list passes its actions.
 // Short pull with a search field: search shows. Past the first threshold: refresh. Pull further and hold: the tray opens
 // and the action under the thumb runs on release. Only for a touch that began with the list at its top, never while a sheet is open.
-import { useRef, useState, type ReactNode, type Ref } from 'react';
-import { Animated, FlatList, PanResponder, Text, View, type FlatListProps, type LayoutChangeEvent } from 'react-native';
+import { useCallback, useContext, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Animated, FlatList, PanResponder, Text, View, type FlatListProps, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { defaultPull, onRelease, pullPhase, resist, trayIndex, type PullAction, type PullPhase } from '../pull-actions';
+import { BarTop, ScrollOff, useBarScroll } from './bar-head';
+import { BarTitle, GlideScroll } from './bar-title';
 import { pullHeld } from './hold';
 import { HIT, radius, space, type, useTheme } from './theme';
 
@@ -22,6 +24,8 @@ type Props<T> = Omit<FlatListProps<T>, 'refreshControl' | 'onScroll'> & {
 export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearch = false, onSearch, header, listRef, ...list }: Props<T>) {
   const { c, reduce } = useTheme();
   const top = useRef(true);
+  // with the bar on (bar.tsx): the large title and the search stand above the rows, and the bar follows the list
+  const { head, under, onY } = useBarScroll(), barTop = useContext(BarTop);
   const heldSince = useRef<number | null>(null);
   const width = useRef(360), left = useRef(0), box = useRef<{ measureInWindow: (f: (x: number, y: number, w: number) => void) => void } | null>(null);
   const y = useRef(new Animated.Value(0)).current;
@@ -67,10 +71,12 @@ export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearc
     })
   ).current;
 
+  const glide = useCallback((q: ScrollViewProps) => <GlideScroll {...q} shift={y} />, [y]);
+  const L = list.ListHeaderComponent, Own = typeof L === 'function' ? <L /> : L ?? null;
   return (
     <View ref={box as never} style={{ flex: 1 }} onLayout={(e: LayoutChangeEvent) => { width.current = e.nativeEvent.layout.width; box.current?.measureInWindow((x) => { left.current = x || 0; }); }} {...pan.panHandlers}>
       {phase === 'tray' ? (
-        <View accessibilityLiveRegion="polite" style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2, flexDirection: 'row', gap: space.s, padding: space.m }}>
+        <View accessibilityLiveRegion="polite" style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2, flexDirection: 'row', gap: space.s, padding: space.m, marginTop: under ? barTop : 0 }}>
           {actions.map((a, i) => (
             <View key={a.id} style={{ flex: 1, minHeight: HIT, alignItems: 'center', justifyContent: 'center', borderRadius: radius.inner, backgroundColor: i === slot ? c.ink : c.surface }}>
               <Text numberOfLines={1} style={{ color: i === slot ? c.onInk : c.text, fontSize: type.small, fontWeight: '600' }}>{a.label}</Text>
@@ -78,10 +84,10 @@ export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearc
           ))}
         </View>
       ) : phase === 'refresh' ? (
-        <Text style={{ position: 'absolute', top: space.s, alignSelf: 'center', color: c.text2, fontSize: type.small }}>Release to refresh</Text>
+        <Text style={{ position: 'absolute', top: space.s + (under ? barTop : 0), alignSelf: 'center', color: c.text2, fontSize: type.small }}>Release to refresh</Text>
       ) : null}
-      <Animated.View style={{ flex: 1, transform: [{ translateY: y }] }}>
-        <FlatList<T> ref={listRef} {...list} ListHeaderComponent={header ? <>{header}</> : list.ListHeaderComponent} onScroll={(e) => { top.current = e.nativeEvent.contentOffset.y <= 0; }} scrollEventThrottle={16} />
+      <Animated.View style={{ flex: 1, transform: under ? undefined : [{ translateY: y }] }}>
+        <ScrollOff.Provider value={true}><FlatList<T> ref={listRef} {...list} ListHeaderComponent={head ? <><BarTitle />{header ?? Own}</> : header ? <>{header}</> : list.ListHeaderComponent} onScroll={(e) => { top.current = onY(e.nativeEvent.contentOffset.y) <= (head ? 1 : 0); }} scrollEventThrottle={16} {...(under ? { bounces: false, contentInsetAdjustmentBehavior: 'automatic' as const, renderScrollComponent: glide } : {})} /></ScrollOff.Provider>
       </Animated.View>
     </View>
   );

@@ -42,7 +42,7 @@
 .lm-map { position: relative; height: min(var(--lm-height), 62vh); min-height: 380px; overflow: hidden; border: 1px solid var(--lm-line); border-radius: var(--lm-radius); background: var(--lm-water); isolation: isolate; }
 .lm-stage, .lm-stage.maplibregl-map { position: absolute; inset: 0; font: inherit; background: var(--lm-water); }
 .lm-stage[data-view="globe"], .lm-stage[data-view="globe"].maplibregl-map { background: var(--lm-surface); }
-.lm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; }
 .lm .lm-over { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 48px)); padding: 14px 18px; border-radius: var(--lm-radius); background: var(--lm-panel); border: 1px solid var(--lm-line); text-align: center; pointer-events: none; }
 .lm-views { position: absolute; left: 10px; top: 10px; display: flex; border: 1px solid var(--lm-line); border-radius: 10px; overflow: hidden; background: var(--lm-panel); }
 .lm-views button { min-height: 40px; padding: 0 13px; border: 0; background: transparent; font-size: 14px; font-weight: 600; color: var(--lm-ink-2); }

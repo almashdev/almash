@@ -15,8 +15,12 @@ export interface MapEvents {
   select(id: string | null, at: Spot | null): void;
   /** the view settled: what it shows now (null on the globe) */
   moved(view: Bounds | null): void;
+  /** the view is moving: an open card goes along (spotOf) */
+  moving?(): void;
+  /** the browser took the graphics away and did not give them back: the caller draws the canvas map instead */
+  lost?(): void;
 }
-export interface MapOptions { files: Files; home: Bounds; detail: boolean; palette: Palette; /** pixel size: 1, up to 2 on a wall screen */ scale: number; /** a wall screen never moves by hand */ wall: boolean }
+export interface MapOptions { files: Files; home: Bounds; detail: boolean; palette: Palette; /** pixel size: 1, up to 2 on a wall screen */ scale: number; /** a wall screen never moves by hand */ wall: boolean; /** full screen on a phone: one finger moves the map, there is no page to scroll */ full?: boolean }
 export interface MapView {
   start(): Promise<boolean>;
   destroy(): void;
@@ -29,7 +33,11 @@ export interface MapView {
   focus(id: string): void;
   flyTo(lng: number, lat: number): void;
   restyle(p: Palette): void;
+  /** where a pin is in the box now; null on the globe or when it is not drawn */
+  spotOf(id: string): Spot | null;
 }
+/** How soon the street tiles are asked for again after they did not answer; the bundled map is drawn meanwhile. */
+export const TILES_AGAIN_MS = 60_000;
 /** Pins closer than this many pixels gather into one bubble; from CLUSTER_UNTIL up they never do. */
 export const CLUSTER_UNTIL = 12.5;
 export const radiusAt = (z: number, k: number) => (z >= CLUSTER_UNTIL ? 0 : (z < 10 ? 34 : 28) * k);
@@ -74,12 +82,12 @@ function loadLibrary(f: Files): Promise<any> {
   })().catch(() => { library = null; return null; });
   return library;
 }
-/** Which tile files this site has (status.json, written with them on the server). None on any failure: the bundled map is drawn. */
-export async function tilesReady(f: Files): Promise<TilesReady> {
+/** Which tile files this site has (status.json, written with them on the server). Null when the server did not say. */
+export async function tilesReady(f: Files): Promise<TilesReady | null> {
   try {
     const r = await fetch(f.status, { signal: AbortSignal.timeout(5000) });
-    return r.ok ? readStatus(await r.json()) : NO_TILES;
-  } catch { return NO_TILES; }
+    return r.ok ? readStatus(await r.json()) : r.status === 404 ? NO_TILES : null;
+  } catch { return null; }
 }
 const collection = (features: unknown[]) => ({ type: 'FeatureCollection', features });
 const point = (lng: number, lat: number, properties: object) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties });
@@ -100,7 +108,12 @@ export class MapEngine implements MapView {
   private frames: number[] = [];
   private sway = 0;
   private dead = false;
-  private sized: ResizeObserver | null = null;
+  private watch: Array<{ disconnect(): void }> = [];
+  /** the map while the browser has its graphics back in hand */
+  private away: any = null;
+  private awake = true;
+  private timers: Record<'tiles' | 'lost', ReturnType<typeof setTimeout> | undefined> = { tiles: undefined, lost: undefined };
+  private wait = TILES_AGAIN_MS;
 
   private box: HTMLElement;
   private ev: MapEvents;
@@ -108,16 +121,15 @@ export class MapEngine implements MapView {
   constructor(box: HTMLElement, ev: MapEvents, o: MapOptions) { this.box = box; this.ev = ev; this.o = o; }
 
   async start(): Promise<boolean> {
+    // the bundled map is drawn at once; the street tiles go under the pins when they answer. Answers that are there by the
+    // time the library is are used from the first picture
+    const asked = tilesReady(this.o.files);
+    let early: TilesReady | null | undefined;
+    void asked.then((t) => { early = t; });
     const ml = await loadLibrary(this.o.files);
     if (!ml || this.dead) return false;
-    this.tiles = await tilesReady(this.o.files);
-    if (this.tiles.ontario || this.tiles.world) {
-      try {
-        const w = window as any;
-        if (!w.pmtiles) await script(this.o.files.pmtiles);
-        if (!w.__almashPmtiles) { ml.addProtocol('pmtiles', new w.pmtiles.Protocol().tile); w.__almashPmtiles = true; }
-      } catch { this.tiles = NO_TILES; }
-    }
+    this.ml = ml;
+    if (early) this.tiles = await this.withReader(early);
     if (this.dead) return false;
     try {
       const h = this.o.home, touch = matchMedia('(pointer: coarse)').matches;
@@ -127,7 +139,7 @@ export class MapEngine implements MapView {
         // the whole world fits on a phone: MapLibre alone would stop zooming out once the world is as tall as the box
         transformConstrain: (at: any, zoom: number) => ({ center: new ml.LngLat(at.lng, Math.max(-80, Math.min(80, at.lat))), zoom: Math.max(-1.5, Math.min(MAX_ZOOM, zoom ?? 0)) }),
         // on a phone one finger scrolls the page and two move the map
-        cooperativeGestures: touch && !this.o.wall,
+        cooperativeGestures: touch && !this.o.wall && !this.o.full,
         ...(this.o.wall ? { interactive: false } : {})
       });
       map.touchZoomRotate?.disableRotation?.();
@@ -137,21 +149,51 @@ export class MapEngine implements MapView {
         this.box.dataset.error = String(e?.error?.message ?? 'error').slice(0, 200);
         // a tile file that does not answer (moved, cut off): the bundled outlines take its place at once
         const s = e?.sourceId === 'streets' ? 'ontario' : e?.sourceId === 'world' ? 'world' : null;
-        if (s && this.tiles[s] && !seen.has(e.sourceId)) { this.tiles = { ...this.tiles, [s]: false }; this.setStyle(); }
+        if (s && this.tiles[s] && !seen.has(e.sourceId)) { this.tiles = { ...this.tiles, [s]: false }; this.setStyle(); this.askAgain(); }
       });
       const ok = await new Promise<boolean>((done) => { const t = setTimeout(() => done(false), 20_000); map.once('style.load', () => { clearTimeout(t); done(true); }); });
       if (!ok || this.dead) { map.remove(); return false; }
-      this.ml = ml; this.map = map;
+      this.map = map;
       this.box.dataset.tiles = this.tiles.ontario ? 'streets' : this.tiles.world ? 'world' : 'bundled';
       this.addPins();
       this.wire();
       this.breathe();
       // cards and side lists change the box after the map started
-      if (typeof ResizeObserver !== 'undefined') { this.sized = new ResizeObserver(() => { if (!this.held && !this.dead) this.frame(0); }); this.sized.observe(this.box); }
+      if (typeof ResizeObserver !== 'undefined') { const r = new ResizeObserver(() => { if (!this.held && !this.dead) this.frame(0); }); r.observe(this.box); this.watch.push(r); }
+      if (typeof IntersectionObserver !== 'undefined') { const i = new IntersectionObserver((x) => { this.awake = !!x[x.length - 1]?.isIntersecting; }); i.observe(this.box); this.watch.push(i); }
+      if (early) this.told(early); else void asked.then((t) => this.told(t));
       return true;
     } catch (e) { this.box.dataset.error = String(e instanceof Error ? e.message : e).slice(0, 200); this.map?.remove(); this.map = null; return false; }
   }
-  destroy() { this.dead = true; this.frames.forEach(cancelAnimationFrame); cancelAnimationFrame(this.sway); this.sized?.disconnect(); this.map?.remove(); this.map = null; }
+  destroy() {
+    this.dead = true; this.frames.forEach(cancelAnimationFrame); cancelAnimationFrame(this.sway); clearTimeout(this.timers.tiles); clearTimeout(this.timers.lost);
+    this.watch.forEach((w) => w.disconnect()); (this.map ?? this.away)?.remove(); this.map = this.away = null;
+  }
+  /** The tile files' reader, loaded only when there are any; without it there are none. */
+  private async withReader(t: TilesReady): Promise<TilesReady> {
+    if (!t.ontario && !t.world) return t;
+    try {
+      const w = window as any;
+      if (!w.pmtiles) await script(this.o.files.pmtiles);
+      if (!w.__almashPmtiles) { this.ml.addProtocol('pmtiles', new w.pmtiles.Protocol().tile); w.__almashPmtiles = true; }
+      return t;
+    } catch { this.askAgain(); return NO_TILES; }
+  }
+  private askAgain() {
+    if (this.dead) return;
+    clearTimeout(this.timers.tiles);
+    this.timers.tiles = setTimeout(() => void tilesReady(this.o.files).then((t) => this.told(t)), this.wait);
+    this.wait = Math.min(this.wait * 2, 15 * 60_000);
+  }
+  /** What the server said about its tiles; no answer is asked again, a site without tiles is not. */
+  private async told(t: TilesReady | null) {
+    if (this.dead) return;
+    if (!t) return this.askAgain();
+    const next = await this.withReader(t);
+    if (this.dead || (next.ontario === this.tiles.ontario && next.world === this.tiles.world)) return;
+    this.tiles = next;
+    this.setStyle();
+  }
 
   private style() {
     return mapStyle({ files: this.o.files, tiles: this.tiles, palette: this.o.palette, scale: this.o.scale, detail: this.o.detail, tileUrl: (p) => `pmtiles://${new URL(p, location.href).href}` });
@@ -165,6 +207,7 @@ export class MapEngine implements MapView {
 
   // ---------------------------------------------------------------- the pins
   private addPins() {
+    if (this.map.getSource('pins')) return this.sync(true);
     const m = this.map, k = this.o.scale, c = this.o.palette, col = ['get', 'c'], is = (key: string) => ['==', ['get', key], 1];
     for (const id of ['spider', 'pins', 'clusters', 'ripples']) m.addSource(id, { type: 'geojson', data: collection([]) });
     m.addLayer({ id: 'spider', type: 'line', source: 'spider', paint: { 'line-color': c['label-2'], 'line-width': k, 'line-opacity': 0.6 } });
@@ -219,7 +262,7 @@ export class MapEngine implements MapView {
     const src = this.map.getSource('ripples'), k = this.o.scale, t0 = performance.now();
     src.setData(collection(pins.map((p) => point(p.lng, p.lat, {}))));
     const step = (t: number) => {
-      if (this.dead || !this.map.getLayer('ripple')) return;
+      if (this.dead || !this.map?.getLayer('ripple')) return;
       const f = Math.min(1, (t - t0) / 1800);
       this.map.setPaintProperty('ripple', 'circle-radius', (6 + 42 * (1 - (1 - f) ** 3)) * k);
       this.map.setPaintProperty('ripple', 'circle-stroke-opacity', 0.7 * (1 - f));
@@ -228,13 +271,13 @@ export class MapEngine implements MapView {
     cancelAnimationFrame(this.frames[0] ?? 0);
     this.frames[0] = requestAnimationFrame(step);
   }
-  /** People on the site breathe: about 4 seconds a breath, 10 frames a second, only while someone is there. */
+  /** People on the site breathe: about 4 seconds a breath, 10 frames a second, only while someone is there and the map is on screen. */
   private breathe() {
     if (reducedMotion()) return;
     let last = 0;
     const step = (t: number) => {
       if (this.dead) return;
-      if (t - last > 100 && this.pins.some((p) => p.live) && this.map.getLayer('breath')) {
+      if (t - last > 100 && this.awake && this.pins.some((p) => p.live) && this.map?.getLayer('breath')) {
         last = t;
         const s = (Math.sin((t / 4000) * Math.PI * 2) + 1) / 2;
         this.map.setPaintProperty('breath', 'circle-radius', (10 + 7 * s) * this.o.scale);
@@ -259,7 +302,10 @@ export class MapEngine implements MapView {
       if (up && f.geometry.coordinates && m.project(f.geometry.coordinates).y > this.box.clientHeight * 0.35) { this.held = true; cancelAnimationFrame(this.sway); m.easeTo({ center: f.geometry.coordinates, offset: [0, -up], duration: reducedMotion() ? 0 : 350 }); }
       this.ev.select(id, this.spot(f.geometry.coordinates));
     });
-    m.on('movestart', (e: any) => { if (e?.originalEvent) { this.held = true; cancelAnimationFrame(this.sway); this.ev.select(null, null); } });
+    m.on('movestart', (e: any) => { if (e?.originalEvent) { this.held = true; cancelAnimationFrame(this.sway); } });
+    m.on('move', () => this.ev.moving?.());
+    m.on('webglcontextlost', () => { this.away = m; this.map = null; clearTimeout(this.timers.lost); this.timers.lost = setTimeout(() => { if (!this.dead) this.ev.lost?.(); }, 4000); });
+    m.on('webglcontextrestored', () => { clearTimeout(this.timers.lost); const back = () => { if (this.dead) return; this.map = m; this.away = null; this.addPins(); }; if (m.isStyleLoaded()) back(); else m.once('style.load', back); });
     m.on('zoomend', () => this.sync());
     m.on('moveend', () => this.tell());
     this.tell();
@@ -272,6 +318,13 @@ export class MapEngine implements MapView {
     this.ev.moved([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
   }
   private spot(ll: [number, number]): Spot { const p = this.map.project(ll); return { x: p.x, y: p.y, w: this.box.clientWidth, h: this.box.clientHeight }; }
+  spotOf(id: string): Spot | null {
+    const p = this.pins.find((x) => x.id === id);
+    if (!p || !this.map || this.mode === 'globe') return null;
+    const i = this.spider?.ids.indexOf(id) ?? -1;
+    if (this.spider && i >= 0) { const s = this.spot(this.spider.at), o = spiderOffsets(this.spider.ids.length, 30 * this.o.scale)[i]!; return { ...s, x: s.x + o[0], y: s.y + o[1] }; }
+    return this.spot([p.lng, p.lat]);
+  }
   /** A bubble: zoom in to where it splits, or, when its people share one spot, open it as a ring. */
   private open(key: string) {
     const x = this.bubbles.get(key), k = this.o.scale;
@@ -312,7 +365,7 @@ export class MapEngine implements MapView {
     let last = 0;
     const step = (t: number) => {
       if (this.dead || this.mode !== 'globe' || this.held) return;
-      if (t > t0 && t - last > 33) { last = t; this.map.jumpTo({ center: [lng + 35 * Math.sin((t - t0) / 9000), lat] }); }
+      if (this.map && this.awake && t > t0 && t - last > 33) { last = t; this.map.jumpTo({ center: [lng + 35 * Math.sin((t - t0) / 9000), lat] }); }
       this.sway = requestAnimationFrame(step);
     };
     this.sway = requestAnimationFrame(step);

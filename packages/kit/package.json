@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.73.6",
+  "version": "0.74.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -407,6 +407,14 @@
       "types": "./src/bug-report/BugReport.tsx",
       "default": "./dist/bug-report/BugReport.js"
     },
+    "./bug-report/queue": {
+      "types": "./src/bug-report/sender.ts",
+      "default": "./dist/bug-report/sender.js"
+    },
+    "./bug-report/route": {
+      "types": "./src/bug-report/route.ts",
+      "default": "./dist/bug-report/route.js"
+    },
     "./bug-report/bug-report.css": "./src/bug-report/bug-report.css",
     "./data-checks": {
       "types": "./src/data-checks/index.ts",
@@ -463,6 +471,10 @@
     "./native-app/uploads": {
       "types": "./src/native-app/rn/uploads.ts",
       "default": "./dist/native-app/rn/uploads.js"
+    },
+    "./native-app/BugReport": {
+      "types": "./src/native-app/rn/BugReport.tsx",
+      "default": "./dist/native-app/rn/BugReport.js"
     },
     "./native-app/upload-parts": {
       "types": "./src/native-app/rn/UploadParts.tsx",
@@ -679,6 +691,15 @@
       "types": "./src/native-app/rn/PullActions.tsx",
       "default": "./dist/native-app/rn/PullActions.js"
     },
+    "./native-app/bar": {
+      "types": "./src/native-app/rn/bar.tsx",
+      "default": "./dist/native-app/rn/bar.js"
+    },
+    "./native-app/bar-map": {
+      "types": "./src/native-app/bar-map.ts",
+      "default": "./dist/native-app/bar-map.js"
+    },
+    "./native-app/bar-plugin": "./src/native-app/bar-plugin/index.cjs",
     "./native-app/PortalShell": {
       "types": "./src/native-app/rn/PortalShell.tsx",
       "default": "./dist/native-app/rn/PortalShell.js"

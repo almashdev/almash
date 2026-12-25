@@ -21,6 +21,7 @@ export const uploads = createUploads({ name: 'brand-account',        // one queu
 - Replace the file input with `<MultiPhoto box={uploads} group={`checkin:${id}`} sender="photo" args={{ checkin: id }} label="Photos of the room" max={40} maxMb={25} already={photos.length} />`. Ids only in `group` and `args`.
 - A Save button: `if (uploads.unsent(group)) uploads.finishWhenSent({ group, kind: 'checkin', args, label: 'Check-in 1042', href })`, then go on. All there already: save with `uploads.results(group)` and `uploads.clear(group)`.
 - No Save button, the route stores the photo for good: add `alone`.
+- The Report a bug button takes the same queue: `bug-report/README.md`.
 - Identity documents: `keep={false} max={1}`. Memory only; the page warns before it closes, and a save that lost its file says so. Artwork: `shrink={false}`. A PDF: `accept="image/*,application/pdf"`.
 - A route that takes the bare bytes: `formSender((a) => `/api/upload?kind=checkin&visit=${a.visit}`, { raw: true })`. A sender may be any function (a server action, a storage link).
 - A sender's refusal is `throw new Refused('Plain words.')`; any other error is tried again by itself.

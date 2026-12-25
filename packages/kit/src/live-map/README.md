@@ -16,6 +16,8 @@ Without them the map draws the bundled outlines; without WebGL it draws on a pla
    orders (the columns are in the template's header, an example in `sql/tests/fixtures/live-map-brand.sql`). `title` is what was
    asked for, never a person's name. Add `app.visit_seen(jsonb)`, `app.live_map(jsonb)`, `app.live_map_data()`,
    `app.live_map_pins(timestamptz)` and `app.visit_live_purge()` to the pinned list in `db/tests/02_security.sql`.
+   Then copy `sql/live-map-now.sql.tmpl` as the file after it, with the same placeholders (see "A few seconds behind"), and add
+   `app.live_map_now()` to the pinned list. A brand that already has the map adds only this one, as its next migration.
 2. **Daily job.** Call `select app.visit_live_purge()` once a day: visits older than 8 days go.
 3. **The visits.** Where the brand has a beacon route, add one call for each page view, each heartbeat and each goodbye:
    ```ts
@@ -40,7 +42,7 @@ Without them the map draws the bundled outlines; without WebGL it draws on a pla
    export const GET = map.GET;
    ```
    `staff` reads the brand's own session on every request and returns `{ id, aal, role }`, or null. `roles` is the same list as
-   `{{LIVE_MAP_STAFF}}`: the database checks again. One read serves everyone for 20 seconds; when the database does not answer, the last good
+   `{{LIVE_MAP_STAFF}}`: the database checks again. One read serves everyone for 20 seconds (the small one for 3); when the database does not answer, the last good
    answer stands in for up to 5 minutes, marked stale. For the hub, the brand's signed internal route answers `await map.read(null)`.
    The contract test checks `GET /live-map` when the brand has it (optional). The hub's Visitors page puts every brand on one map.
    Keep `map` in one module when both routes use it.
@@ -58,12 +60,28 @@ Without them the map draws the bundled outlines; without WebGL it draws on a pla
    map opens): add `/public/live-map/` to `.gitignore`. The middleware must let `/live-map/` through.
 8. **CSP.** The kit's policy already fits (`worker-src 'self'`, `connect-src 'self'`, `img-src blob: data:`).
 
+## A few seconds behind
+
+Between two whole reads (every 30 seconds) the page asks `?now=1`: who is on the site at this moment, a read of the open visits only,
+every 5 seconds, every 15 when nobody touches the page, never on a hidden tab. A pin moves to its new page, a new visitor gets one, who left
+stands as an earlier visit. The answer's `mark` moves when a lead or an order came in: the page then reads everything at once
+(`?since=`, which passes by an answer kept from before that moment). `createLiveMapRoute` answers both by itself. Without
+`app.live_map_now()` in the database, or with a route of the brand's own that does not know `now`, the page finds out from the
+first answer and keeps to the whole read every 30 seconds.
+
+The map draws its bundled outlines at once and puts the street tiles under the pins when they answer; it asks for them again each
+minute (then less often) when they do not. When the browser takes the graphics away for 4 seconds it goes on as a plain canvas. When the
+connection, the server or the sign-in fails, the pins stay with a line that says why and how old they are; when access ended, they go.
+Full screen on a phone moves with one finger.
+
 ## The phone app
 
 `npx expo install @maplibre/maplibre-react-native`, add it to `plugins` in app.json and make a new app build. Then either draw
 `LiveMap` from `@almash/kit/native-app/LiveMap` (`site`, `data`, `home`, `onOpen`), or give the server's `map` block
 `live: { site: 'https://example.test', home, area: 'Ontario', data }`: `Blocks` draws the street map where the app has MapLibre
-and the dots of `VisitorMap` where it does not, so older builds keep working.
+and the dots of `VisitorMap` where it does not, so older builds keep working. With `ask: '/live-map'` in the block (a route of the app's
+API that answers what `map.GET` answers, in the API's `{ ok, data }`, with `now` and `since` passed on) the app's map keeps itself
+new like the website's; a component of the brand's own passes `ask={(query) => ...}`.
 
 ## Rules it keeps
 

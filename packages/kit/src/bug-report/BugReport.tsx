@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom';
 import { installBugRing, bugRingEntries } from './install.ts';
 import { capturePage, captureScreen } from './capture.ts';
 import { describeOverlays, topOverlay, type Overlay } from '../ui/bug-overlay.ts';
+import { BUG_REPORT, BUG_SHOT, bugGroup, bugQueue, bugSend, postBugReport, type BugArgs } from './queue.ts';
+import { MultiPhoto } from '../uploads/MultiPhoto.tsx';
+import { Refused, type Outbox } from '../uploads/core.ts';
 import { MAX_SHOTS, MAX_SHOT_BYTES, MIN_HAPPENED, SEVERITIES, type Severity } from './logs.ts';
 
 // Report a bug (reference platform release 37, 2340; r50 3900): the button for a portal's frame. Pressing it
@@ -13,11 +16,12 @@ import { MAX_SHOTS, MAX_SHOT_BYTES, MIN_HAPPENED, SEVERITIES, type Severity } fr
 // cleans it again with readBugReport in server.ts). The Admins see it in their Bug reports inbox (and the hub's inbox);
 // the reporter sees its status at `mineHref`. Styles: import '@almash/kit/bug-report/bug-report.css' once in the frame.
 // `buttonClass` and `primaryClass` let the business use its own button classes (its design kit); the defaults are the
-// kit's own neutral ones.
+// kit's own neutral ones. `uploads` is the brand's upload queue: with it pictures go out in the background, many from one pick,
+// and the person can close the form at once (queue.ts, README.md).
 type Pic = { blob: Blob; url: string; auto: boolean };
 
-export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report', buttonClass = 'akbr-btn', primaryClass = 'akbr-btn akbr-btn--primary', showLabel = true }: {
-  portal: string; mineHref: string; endpoint?: string; buttonClass?: string; primaryClass?: string; showLabel?: boolean }) {
+export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report', buttonClass = 'akbr-btn', primaryClass = 'akbr-btn akbr-btn--primary', showLabel = true, uploads }: {
+  portal: string; mineHref: string; endpoint?: string; buttonClass?: string; primaryClass?: string; showLabel?: boolean; uploads?: Outbox }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const idp = useId();
   const [busy, setBusy] = useState<'capture' | 'send' | null>(null);
@@ -28,6 +32,10 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
   const [severity, setSeverity] = useState<Severity | ''>('');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  /** the report's key while its pictures go through the queue; null: they go with the report */
+  const [key, setKey] = useState<string | null>(null);
+  /** the report waits for this many pictures */
+  const [waits, setWaits] = useState(0);
 
   const [canScreen, setCanScreen] = useState(false);
   // r50 (3900): while a pop-up, drawer or sheet is open (a native modal dialog makes everything outside it inert, and others can
@@ -53,15 +61,23 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
   useEffect(() => { installBugRing(); return () => live.current.forEach((p) => URL.revokeObjectURL(p.url)); }, []);
   const drop = (i: number) => setPics((x) => { const gone = x[i]; if (gone) URL.revokeObjectURL(gone.url); return x.filter((_, j) => j !== i); });
 
-  const add = (blob: Blob | null, auto = false) => {
+  const add = (blob: Blob | null, auto = false, into = key) => {
     if (!blob) return;
+    if (into && uploads) {
+      const group = bugGroup(into);
+      if (uploads.group(group).length >= MAX_SHOTS) return;
+      // the page's own picture stays sharp; a photo is made smaller by the queue
+      const id = uploads.add({ group, file: blob, name: blob instanceof File ? blob.name : '', sender: BUG_SHOT, args: { group: into, kind: auto ? 'auto' : 'upload' }, shrink: blob.type !== 'image/png' || blob.size > MAX_SHOT_BYTES, limit: { accept: 'image/*', bytes: MAX_SHOT_BYTES } });
+      if (!id) setError(uploads.words.signIn);
+      return;
+    }
     if (!/^image\/(png|jpeg|webp)$/.test(blob.type)) { setError('Pictures must be PNG, JPEG or WebP images.'); return; }
     if (blob.size > MAX_SHOT_BYTES) { setError('Each picture must be under 5 MB.'); return; }
     setPics((p) => (p.length >= MAX_SHOTS ? p : [...p, { blob, url: URL.createObjectURL(blob), auto }]));
   };
 
   async function open() {
-    setError(null); setSent(null);
+    setError(null); setSent(null); setWaits(0);
     // the pop-ups open now go with the report (their title and test id); the picture shows them as they are
     popup.current = describeOverlays(dlg.current);
     setBusy('capture');
@@ -70,9 +86,17 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
     setCanScreen(!!navigator.mediaDevices && 'getDisplayMedia' in navigator.mediaDevices);
     pics.forEach((p) => URL.revokeObjectURL(p.url));
     setPics([]);
-    if (shot) add(shot, true);
+    // what an earlier form left without sending goes; one that was sent keeps its pictures
+    const box = bugQueue(uploads), next = box ? crypto.randomUUID() : null;
+    if (key && !sentKey.current) uploads?.clear(bugGroup(key));
+    sentKey.current = false; setKey(next);
+    if (shot) add(shot, true, next);
     dlg.current?.showModal();
   }
+
+  /** the form was put away without sending: its pictures are not sent for nothing */
+  const sentKey = useRef(false);
+  const cancel = () => { if (key && !sentKey.current) { uploads?.clear(bugGroup(key)); setKey(null); } };
 
   async function grabScreen() {
     dlg.current?.close();
@@ -85,24 +109,42 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
     e.preventDefault();
     if (happened.trim().length < MIN_HAPPENED) { setError(`Describe what happened in at least ${MIN_HAPPENED} characters.`); return; }
     if (!severity) { setError('Choose how bad it is.'); return; }
+    const group = key && uploads ? bugGroup(key) : null, how = group ? bugSend(uploads!, group) : null, first = group ? uploads!.group(group)[0]?.args.kind === 'auto' : pics[0]?.auto === true, many = group ? uploads!.group(group).length : pics.length;
+    if (how === 'stuck') { setError('A picture was not sent. Retry it or remove it, then send the report.'); return; }
     setBusy('send'); setError(null);
-    const fd = new FormData();
-    fd.set('report', JSON.stringify({
-      happened, expected, steps, severity, portal, page: window.location.pathname + window.location.search, auto_shot: pics[0]?.auto === true,
+    const report = {
+      happened, expected, steps, severity, portal, page: window.location.pathname + window.location.search, auto_shot: first,
       logs: bugRingEntries(),
       context: { viewport: `${window.innerWidth}x${window.innerHeight}`, screen: `${window.screen?.width ?? 0}x${window.screen?.height ?? 0}`, dpr: window.devicePixelRatio,
         device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone or tablet' : 'computer', browser: navigator.userAgent,
         platform: (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform, language: navigator.language,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, online: navigator.onLine, title: document.title, tab: new URLSearchParams(window.location.search).get('tab') ?? '',
-        capture: pics[0]?.auto ? 'page' : pics.length ? 'upload' : 'none', popup: popup.current }
-    }));
+        capture: first ? 'page' : many ? 'upload' : 'none', popup: popup.current }
+    };
+    const clean = () => { setHappened(''); setExpected(''); setSteps(''); setSeverity(''); };
+    if (group && uploads) {
+      const args: BugArgs = { ...report, group: key! };
+      const later = () => {
+        // it waits on this device and goes by itself, also after the page was closed
+        if (!uploads.finishWhenSent({ group, kind: BUG_REPORT, args, label: 'Your bug report', href: mineHref })) { setError(uploads.words.signIn); return; }
+        sentKey.current = true; setWaits(uploads.unsent(group)); setSent('your report'); clean();
+      };
+      try {
+        if (how === 'later') { later(); return; }
+        const number = await postBugReport(endpoint, args, uploads.results(group));
+        sentKey.current = true; uploads.clear(group); setSent(number ?? 'your report'); clean();
+      } catch (e) { if (e instanceof Refused) setError(e.message); else later(); } finally { setBusy(null); }
+      return;
+    }
+    const fd = new FormData();
+    fd.set('report', JSON.stringify(report));
     pics.forEach((p, i) => fd.append('shot', p.blob, `shot-${i + 1}.${p.blob.type.split('/')[1]}`));
     try {
       const res = await fetch(endpoint, { method: 'POST', body: fd });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; data?: { number?: string } };
       if (!res.ok || !j.ok) { setError(j.message ?? 'The report was not sent. Try again.'); return; }
       setSent(j.data?.number ?? 'your report');
-      setHappened(''); setExpected(''); setSteps(''); setSeverity(''); pics.forEach((p) => URL.revokeObjectURL(p.url)); setPics([]);
+      clean(); pics.forEach((p) => URL.revokeObjectURL(p.url)); setPics([]);
     } catch { setError('The report was not sent (no connection). Try again.'); } finally { setBusy(null); }
   }
 
@@ -119,11 +161,12 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
       </button>
       {/* r50 (3900): the form lives at the end of the page, never inside a part another pop-up makes inert */}
       {mounted ? createPortal(
-      <dialog ref={dlg} className="akbr-dialog" aria-labelledby={`${idp}-t`} data-testid="bug-report-dialog" data-bug-report-ui
+      <dialog ref={dlg} className="akbr-dialog" aria-labelledby={`${idp}-t`} data-testid="bug-report-dialog" data-bug-report-ui onCancel={(e) => { if (e.target === e.currentTarget) cancel(); /* a closed file picker says cancel too */ }}
         onPaste={(e) => { for (const it of Array.from(e.clipboardData.items)) if (it.kind === 'file') add(it.getAsFile()); }}>
         {sent ? (
           <div className="akbr-stack">
-            <h2 id={`${idp}-t`} data-guide="bug-report-sent">Thank you: {sent} is sent</h2>
+            <h2 id={`${idp}-t`} data-guide="bug-report-sent">{waits ? 'Thank you: your report is on its way' : sent === 'your report' ? 'Thank you: your report is sent' : `Thank you: ${sent} is sent`}</h2>
+            {waits ? <p>{waits === 1 ? 'Its last picture is' : `Its last ${waits} pictures are`} still going out. The report follows by itself: you can carry on.</p> : null}
             <p>The Admins see it with the page, your browser and its last errors. {severity === 'blocks_work' ? 'They are alerted now.' : ''} You can follow its status in My bug reports.</p>
             <p className="akbr-actions"><a className={buttonClass} href={mineHref} data-testid="bug-report-mine">My bug reports</a><button type="button" className={primaryClass} onClick={() => dlg.current?.close()}>Close</button></p>
           </div>
@@ -144,7 +187,10 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
                 <label key={k} className="akbr-sev__opt"><input type="radio" name="severity" value={k} checked={severity === k} onChange={() => setSeverity(k)} required data-testid={`bug-report-sev-${k}`} /> {l}</label>
               ))}
             </fieldset>
-            <div className="akbr-field"><span>Pictures ({pics.length} of {MAX_SHOTS})</span>
+            {key && uploads ? <div className="akbr-field">
+              <MultiPhoto box={uploads} group={bugGroup(key)} sender={BUG_SHOT} args={{ group: key, kind: 'upload' }} label={`Pictures (${MAX_SHOTS} at most)`} hint="Choose as many as you like at once, or paste one here." max={MAX_SHOTS} maxMb={5} buttonClass={buttonClass} chooseLabel="Add pictures" testId="bug-report-photos" />
+              {canScreen ? <p className="akbr-actions"><button type="button" className={buttonClass} onClick={grabScreen}>Capture my screen</button></p> : null}
+            </div> : <div className="akbr-field"><span>Pictures ({pics.length} of {MAX_SHOTS})</span>
               <ul className="akbr-pics">{pics.map((p, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <li key={p.url}><img src={p.url} alt={p.auto ? 'Picture of this page' : `Picture ${i + 1}`} /><button type="button" className={buttonClass} onClick={() => drop(i)}>Remove</button></li>
@@ -154,10 +200,10 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
                 {canScreen ? <button type="button" className={buttonClass} onClick={grabScreen}>Capture my screen</button> : null}
                 <span className="akbr-muted">or paste one here</span>
               </p>
-            </div>
+            </div>}
             {error ? <p className="akbr-err" role="alert" data-testid="bug-report-error">{error}</p> : null}
             <p className="akbr-actions">
-              <button type="button" className={buttonClass} onClick={() => dlg.current?.close()}>Cancel</button>
+              <button type="button" className={buttonClass} onClick={() => { cancel(); dlg.current?.close(); }}>Cancel</button>
               <a className={buttonClass} href={mineHref}>My bug reports</a>
               <button type="submit" className={primaryClass} disabled={busy === 'send'} data-testid="bug-report-send" data-guide="bug-report-send">{busy === 'send' ? 'Sending…' : 'Send report'}</button>
             </p>
