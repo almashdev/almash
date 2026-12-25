@@ -76,7 +76,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   };
   const one = (f: F) => {
     if (f.kind === 'file') return <FileField key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
-    if (f.kind === 'switch') return <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}><Text style={{ flex: 1, color: c.text, fontSize: type.body }}>{f.label}</Text><Switch value={!!v[f.id]} onValueChange={(x) => setV({ ...v, [f.id]: x })} accessibilityLabel={f.label} /></View>;
+    if (f.kind === 'switch') return <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}><Text style={{ flex: 1, color: c.text, fontSize: type.body }}>{f.label}</Text><Switch style={{ alignSelf: 'center' }} value={!!v[f.id]} onValueChange={(x) => setV({ ...v, [f.id]: x })} accessibilityLabel={f.label} /></View>;
     if (f.kind === 'select' && f.options.length > LONG_SELECT) return <LongSelect key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
     if (f.kind === 'select') return (
       <View key={f.id} style={{ gap: space.xs }}><Text style={{ color: c.text2, fontSize: type.small, fontWeight: '600' }}>{f.label}</Text>
