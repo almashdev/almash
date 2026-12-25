@@ -11,10 +11,10 @@ export default async function Outbox() {
     <>
       <LiveRefresh />
       <h1 className="h-2">Emails</h1>
-      <div className="scroll"><table>
+      <div className="scroll"><table className="cards">
         <thead><tr><th>Queued</th><th>Subject</th><th>Kind</th><th>Status</th><th>Sent</th><th>Through</th><th>Problem</th></tr></thead>
         <tbody>
-          {rows.map((m) => <tr key={m.id}><td>{when(m.created_at)}</td><td>{m.subject}</td><td>{m.category}</td><td><span className={`chip${m.status === 'failed' ? ' chip--urgent' : ''}`}>{m.status}</span></td><td>{when(m.sent_at)}</td><td>{m.provider ?? ''}</td><td>{m.last_error ?? ''}</td></tr>)}
+          {rows.map((m) => <tr key={m.id}><td data-l="Queued">{when(m.created_at)}</td><td data-l="Subject">{m.subject}</td><td data-l="Kind">{m.category}</td><td data-l="Status"><span className={`chip${m.status === 'failed' ? ' chip--urgent' : ''}`}>{m.status}</span></td><td data-l="Sent">{when(m.sent_at)}</td><td data-l="Through">{m.provider ?? ''}</td><td data-l="Problem">{m.last_error ?? ''}</td></tr>)}
           {rows.length ? null : <tr><td colSpan={7} className="note">No emails yet.</td></tr>}
         </tbody>
       </table></div>

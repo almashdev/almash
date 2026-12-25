@@ -5,10 +5,10 @@ import { door, requireStaff } from '@/server/session';
 interface Visit { sid: string; started_at: string; last_at: string; landing: string | null; last_path: string | null; referrer: string | null; device: string | null; pages: number; country: string | null }
 function Rows({ rows, empty }: { rows: Visit[]; empty: string }) {
   return (
-    <div className="scroll"><table>
+    <div className="scroll"><table className="cards">
       <thead><tr><th>Last seen</th><th>On page</th><th>Landed on</th><th>Came from</th><th>Device</th><th>Country</th><th>Pages</th></tr></thead>
       <tbody>
-        {rows.map((v) => <tr key={v.sid}><td>{when(v.last_at)}</td><td>{v.last_path}</td><td>{v.landing}</td><td>{v.referrer ?? 'Direct'}</td><td>{v.device}</td><td>{v.country ?? ''}</td><td>{v.pages}</td></tr>)}
+        {rows.map((v) => <tr key={v.sid}><td data-l="Last seen">{when(v.last_at)}</td><td data-l="On page">{v.last_path}</td><td data-l="Landed on">{v.landing}</td><td data-l="Came from">{v.referrer ?? 'Direct'}</td><td data-l="Device">{v.device}</td><td data-l="Country">{v.country ?? ''}</td><td data-l="Pages">{v.pages}</td></tr>)}
         {rows.length ? null : <tr><td colSpan={7} className="note">{empty}</td></tr>}
       </tbody>
     </table></div>

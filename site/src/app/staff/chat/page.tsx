@@ -8,8 +8,8 @@ export const metadata = { title: 'Live chat', robots: { index: false, follow: fa
 export default async function Chat() {
   await requireStaff('/staff/chat');
   return (
-    <section>
-      <h1>Live chat</h1>
+    <section className="portal-stack">
+      <h1 className="h-2">Live chat</h1>
       <p className="note">Visitors from almash.ca. The assistant answers first and hands over when a person is needed.</p>
       <ChatInbox endpoint="/api/staff/chat" />
     </section>
