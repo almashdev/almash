@@ -57,6 +57,8 @@ export function factsIn(text: string, kind: SupplyKind, thisYear = new Date().ge
     const u = UNITS.exec(text), units = within(num(u?.[1]), 3, 150); if (units) out.units = units;
     const beds = [...text.matchAll(new RegExp(`\\b${N}[- ]?(?:bed ?rooms?|bdrms?)\\b|\\b${N} chambres? [aà] coucher\\b`, 'gi'))].slice(0, 200).map((m) => within(num(m[1] ?? m[2]), 1, 12)).filter((n) => n !== undefined);
     if (beds.length) out.bedrooms = { from: Math.min(...beds), to: Math.max(...beds) };
+    // the largest place they name: "sleeps 8"
+    const most = Math.max(0, ...[...text.matchAll(PEOPLE)].slice(0, 60).filter((m) => /sleeps|people|person|guest|adult/i.test(m[0])).map((m) => within(num(m[1]), 2, 30) ?? 0)); if (most) out.max_people = most;
     const homes = HOMES.filter(([, re]) => re.test(text)).map(([k]) => k); if (homes.length) out.homes = homes;
   } else {
     const n = new RegExp(`\\b${N}[- ]hours? min(?:imum)?\\b|\\bmin(?:imum)?(?: of| is|:)? ${N}[- ]hours?\\b|\\bminimum (?:de )?${N} heures?\\b`, 'i').exec(text), hours = within(num(n?.[1] ?? n?.[2] ?? n?.[3]), 2, 12);
@@ -91,8 +93,8 @@ function openTimes(o: Record<string, unknown>): Array<[number, number, string, s
   return out;
 }
 /** What the page tells machines (schema.org in JSON-LD): the same facts, and the words of its amenities. A broken block is skipped. */
-export function structured(html: string, kind: SupplyKind): { facts: Facts; words: string; price: number | null } {
-  const facts: Facts = {}, words: string[] = []; let price: number | null = null, seen = 0;
+export function structured(html: string, kind: SupplyKind): { facts: Facts; words: string; price: number | null; /** the `image` fields of the business's own data, as written */ images: unknown[] } {
+  const facts: Facts = {}, words: string[] = [], images: unknown[] = []; let price: number | null = null, seen = 0;
   const visit = (v: unknown, depth: number): void => {
     if (depth > 8 || ++seen > 3000 || !v || typeof v !== 'object') return;
     if (Array.isArray(v)) { for (const x of v) visit(x, depth + 1); return; }
@@ -108,6 +110,7 @@ export function structured(html: string, kind: SupplyKind): { facts: Facts; word
       if (p && Number(p[1]) >= 45 && Number(p[1]) <= 2500) price = Math.min(price ?? Infinity, Number(p[1]));
     }
     if (/Business|Lodging|Hotel|Motel|Organization|Inn|BedAndBreakfast/i.test(type) && typeof o.foundingDate === 'string') { const y = Number(o.foundingDate.slice(0, 4)); if (y >= 1850 && y <= new Date().getFullYear()) facts.since = y; }
+    if (o.image && images.length < 20 && /Business|Lodging|Hotel|Motel|Inn|BedAndBreakfast|Resort|VacationRental|Campground|Rental|Product/i.test(type)) images.push(o.image);
     if (!facts.hours && /Business|Lodging|Rental|Service|Store|Marina|Travel|Tour|Taxi/i.test(type)) { const h = openTimes(o); if (h.length) facts.hours = h; }
     if (Array.isArray(o.amenityFeature)) for (const f of o.amenityFeature.slice(0, 60)) { const a = f as { name?: unknown; value?: unknown } | null; if (a && typeof a.name === 'string' && a.value !== false && !/^(false|no)$/i.test(String(a.value))) words.push(a.name.slice(0, 80)); }
     for (const x of Object.values(o)) if (x && typeof x === 'object') visit(x, depth + 1);
@@ -119,7 +122,7 @@ export function structured(html: string, kind: SupplyKind): { facts: Facts; word
     if (close - open < 200_000) try { visit(JSON.parse(html.slice(open + 1, close).trim()), 0); } catch { /* not valid: skipped */ }
     at = low.indexOf('application/ld+json', close);
   }
-  return { facts, words: words.join('. '), price };
+  return { facts, words: words.join('. '), price, images };
 }
 
 const SHUT = /\b(permanently closed|closed permanently|no longer in (business|operation)|(have|has) closed (its|our) doors|we (are|have) (now )?(retired|closed for good)|ferm[eé]e? d[eé]finitivement)\b/i;
