@@ -1,4 +1,4 @@
-# Kit 0.64.0, glance: widgets, the Dynamic Island card, quick actions and the notification map (REQ-120)
+# Kit 0.66.0, glance: widgets, the Dynamic Island card, quick actions and the notification map (REQ-120)
 
 - New module `packages/kit/src/glance`: the board of the widget and the card of the thing in progress, with a check that lets only a brand's own phrases onto a Lock Screen, and `runLive`, which starts, changes and ends the card through Firebase while the app is closed.
 - `push/fcm.ts`: `sendLive` beside `send`, and `refresh` (an alert also wakes the app to renew the widget). Alerts are unchanged without it.
