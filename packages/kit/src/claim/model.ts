@@ -11,7 +11,7 @@ export interface ClaimState { business: string; slug: string; place: string | nu
 /** An email of a claim, as the database hands it back: `link`, `remind`, `refused`, or `told` (to the address on the website). */
 export interface ClaimMail { mail: 'link' | 'remind' | 'refused' | 'told'; email: string; business: string; slug: string; name?: string | null; place?: string | null; proven?: boolean; token?: string; n?: number; last?: boolean; by?: string }
 /** app.biz_claim_list */
-export interface ClaimRow { id: string; business: string; slug: string; place: string | null; website: string | null; email: string; name: string | null; via: string; status: ClaimStatus; proof: ClaimProof | null; proof_note: string | null; proven_at: string | null; step: string | null; doc: boolean; doc_at: string | null; reminders: number; why: string | null; terms_name: string | null; terms_at: string | null; created_at: string; done_at: string | null }
+export interface ClaimRow { id: string; business: string; slug: string; place: string | null; website: string | null; email: string; name: string | null; via: string; status: ClaimStatus; proof: ClaimProof | null; proof_note: string | null; /** not the website it was first listed with, or we cannot tell */ site_moved?: boolean | null; proven_at: string | null; step: string | null; doc: boolean; doc_at: string | null; reminders: number; why: string | null; terms_name: string | null; terms_at: string | null; created_at: string; done_at: string | null }
 export type ClaimAnswer = { ok: boolean; message?: string; go?: string; /** the key a document is sent with */ key?: string };
 
 export const PASSWORD_MIN = 10;
@@ -36,6 +36,7 @@ export const claimWords = (brand: string) => ({
   openTitle: (business: string) => `${business} on ${brand}`, openLead: 'Your address is confirmed when you press the button. Then you check your details and sign the terms.', open: 'Claim my business', goOn: 'Go on where I left off',
   againTitle: 'Get a new link', againLead: (mail: string) => `This link was used or is too old. What you filled in is saved. We can send a new link to ${mail}.`, again: 'Send a new link', againDone: 'Done. A new link is on its way to the same address.',
   doneTitle: 'This page is claimed', doneLead: 'Sign in to open your account.', endedTitle: 'This link has ended', endedLead: 'It was used, it is too old, or the page has an owner. If you already have an account, sign in. If not, open your business page and ask for a new link.',
+  check: 'Thank you. A person of our team checks this claim first and writes to you by email. A document that shows the business is yours makes it faster: you can send it from the claim form.',
   taken: 'Another person of this business is on these steps now. Our team finds out who runs the page, and writes to you.',
   stop: 'I did not ask for this', stopped: 'Done. We will not write to you about this again.',
   saved: 'Every step is saved. You can leave and come back with the link in our email.', signInWith: 'You sign in with', fixed: 'This is the address you confirmed, so it cannot be changed here.',
@@ -50,18 +51,20 @@ export const CLAIM_WORDS: Record<ClaimStatus, string> = { sent: 'Link sent', che
 /** One line under the business: who, by which proof, and what holds it up. */
 export function claimLine(c: ClaimRow): string {
   const proof = c.proof ? `${c.proven_at ? 'Proof' : 'Waiting on'}: ${PROOF_WORDS[c.proof]}${c.proof_note ? ` (${c.proof_note})` : ''}` : 'No proof yet';
-  return [c.email, c.name, proof, c.status === 'proven' ? `next step: ${c.step === 'details' ? 'their details' : 'the terms'}` : '', c.doc ? 'document sent' : '', c.reminders ? `${c.reminders} reminder${c.reminders === 1 ? '' : 's'}` : '', c.terms_name ? `terms signed by ${c.terms_name}` : '', c.why === 'second' ? 'a second person for this page' : c.why ?? ''].filter(Boolean).join('. ');
+  return [c.email, c.name, proof, c.status === 'proven' ? `next step: ${c.step === 'details' ? 'their details' : 'the terms'}` : '', c.site_moved && (c.status === 'check' || c.status === 'sent') ? 'its website changed after we listed it, so do not trust the phone number there' : '', c.doc ? 'document sent' : '', c.reminders ? `${c.reminders} reminder${c.reminders === 1 ? '' : 's'}` : '', c.terms_name ? `terms signed by ${c.terms_name}` : '', c.why === 'second' ? 'a second person for this page' : c.why ?? ''].filter(Boolean).join('. ');
 }
 export interface ClaimAct { do: 'call' | 'document' | 'refuse' | 'end' | 'undo'; label: string; note: string; admin?: boolean; quiet?: boolean; confirm?: string }
 /** What staff may do with a claim. `note` is the question the note answers. */
 export function claimActs(c: ClaimRow, admin: boolean): ClaimAct[] {
   const waits = c.status === 'check' || c.status === 'sent';
   const acts: ClaimAct[] = [
-    ...(waits ? [{ do: 'call', label: 'I called the business: send the link', note: 'Who answered, at which number from its own website?' } as ClaimAct] : []),
+    ...(waits ? [{ do: 'call', label: 'I called the business: send the link', note: c.site_moved ? 'Who answered, at which number, and where did you find it? Not on its website: that changed.' : 'Who answered, at which number from its own website?' } as ClaimAct] : []),
     ...(waits && c.doc ? [{ do: 'document', label: 'The document is right: send the link', note: 'What does the document show?' } as ClaimAct] : []),
     ...(waits ? [{ do: 'refuse', label: 'Refuse', note: 'Why? They are told only that we could not confirm it.', quiet: true } as ClaimAct] : []),
     ...(c.status === 'proven' ? [{ do: 'end', label: 'End this claim', note: 'Why?', quiet: true, confirm: `End the claim of ${c.email}? The page is free for another person.` } as ClaimAct] : []),
-    ...(c.status === 'done' ? [{ do: 'undo', label: 'Undo this claim', note: 'What was wrong?', admin: true, quiet: true, confirm: `Take ${c.business} back from ${c.email}? What they entered on the page is removed, and they are signed out of it.` } as ClaimAct] : [])
+    ...(c.status === 'done' ? [{ do: 'undo', label: 'Undo this claim', note: 'What was wrong?', admin: true, quiet: true, confirm: `Take ${c.business} back from ${c.email}? What they entered on the page is removed, and they are signed out of it.` } as ClaimAct] : []),
+    // the person deleted the account: the page is free already, and the next claims of it need a check from now on
+    ...(c.status === 'ended' && c.done_at ? [{ do: 'undo', label: 'This claim was wrong', note: 'What was wrong?', admin: true, quiet: true, confirm: `Mark this claim of ${c.business} as wrong? From now on a person of our team checks every claim of the page.` } as ClaimAct] : [])
   ];
   return acts.filter((a) => admin || !a.admin);
 }

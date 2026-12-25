@@ -7,7 +7,8 @@ insert into app.fx_shop (id, name, slug, place, website, site_ok, published_emai
   ('00000000-0000-4000-8000-000000470002', 'Lake Boats', 'lake', 'Orillia', 'https://lakeboats.example.test', true, null, null, encode(sha256('oldlake'::bytea), 'hex'), 'info@lakeboats.example.test', null),
   ('00000000-0000-4000-8000-000000470003', 'Chain East', 'chain-east', 'Toronto', 'https://chain.example.test/east', true, null, null, null, null, null),
   ('00000000-0000-4000-8000-000000470004', 'Chain West', 'chain-west', 'Toronto', 'https://chain.example.test/west', true, null, null, null, null, null),
-  ('00000000-0000-4000-8000-000000470005', 'Moved Site', 'moved', 'Toronto', 'https://moved.example.test', false, 'x@moved.example.test', 'https://moved.example.test', null, null, null),
+  ('00000000-0000-4000-8000-000000470005', 'Not Read', 'unread', 'Toronto', 'https://unread.example.test', false, 'x@unread.example.test', 'https://unread.example.test', null, null, null),
+  ('00000000-0000-4000-8000-000000470008', 'Moved Site', 'moved', 'Toronto', 'https://first.example.test', true, null, null, null, null, null),
   ('00000000-0000-4000-8000-000000470006', 'On A Host', 'hosted', 'Toronto', 'https://onahost.wordpress.com', true, null, null, null, null, null),
   ('00000000-0000-4000-8000-000000470007', 'Gone', 'gone', 'Toronto', 'https://gone.example.test', true, null, null, null, null, null);
 update app.fx_shop set gone = true where slug = 'gone';
@@ -19,10 +20,24 @@ select test.eq('an address at the domain of the website', pg_temp.proof('pine', 
 select test.eq('another free mail address, a look-alike, a longer or a shorter name, a part of it: none is a proof',
   (select string_agg(coalesce(pg_temp.proof('pine', e), '-'), '') from unnest(array['pine-rentals@gmail.com', 'info@pine-rental.example.test', 'info@pinerentals.example.test', 'info@pine-rentals.example.test.evil.test', 'info@x.pine-rentals.example.test', 'info@example.test', 'info@evil-pine-rentals.example.test', 'pine.rentals@gmail.com.evil.test']) e), '--------');
 select test.eq('a website two shops share proves nothing about one of them', pg_temp.proof('chain-east', 'info@chain.example.test'), null::text);
-select test.eq('a website we did not read, or that changed lately, proves nothing', coalesce(pg_temp.proof('moved', 'x@moved.example.test'), '-') || coalesce(pg_temp.proof('moved', 'y@moved.example.test'), '-'), '--');
+select test.eq('a website we did not read proves nothing', coalesce(pg_temp.proof('unread', 'x@unread.example.test'), '-') || coalesce(pg_temp.proof('unread', 'y@unread.example.test'), '-'), '--');
+select test.eq('the website of the first listing is a proof', pg_temp.proof('moved', 'y@first.example.test'), 'site_domain');
+update app.fx_shop set website = 'https://moved.example.test', published_email = 'x@moved.example.test', published_url = 'https://moved.example.test' where slug = 'moved';
+select test.eq('another website than that one never is, also when it shows the address itself', coalesce(pg_temp.proof('moved', 'x@moved.example.test'), '-') || coalesce(pg_temp.proof('moved', 'y@moved.example.test'), '-'), '--');
+update app.fx_shop set website = 'https://first.example.test' where slug = 'moved';
+select test.eq('nor after it changed back', pg_temp.proof('moved', 'y@first.example.test'), null::text);
+select test.eq('what counts as another website: another host, another page, one we cannot read, one where there was none', (select string_agg(app.biz_claim_moved(a, b)::text, ' ' order by n) from (values
+  (1, 'http://a.test', 'https://www.a.test/'), (2, 'https://a.test/shop/', 'https://a.test/shop'), (3, 'https://a.test/shop', 'https://a.test'), (4, 'a.test', 'https://b.test'), (5, 'https://a.test/~one', 'https://a.test/~two'),
+  (6, 'https://a.test', 'https://a.test:x@b.test/'), (7, null, 'https://a.test'), (8, 'https://a.test', null)) v (n, a, b)), 'false false false true true true true true');
 select test.eq('a page on a site builder proves nothing about its domain', coalesce(pg_temp.proof('hosted', 'x@wordpress.com'), '-') || coalesce(pg_temp.proof('hosted', 'x@onahost.wordpress.com'), '-'), '--');
-select test.eq('an address found on somebody else''s page is not published by the business', (select app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', 'https://a.example.test', true, true, 'me@evil.test', 'https://evil.test/a', 'open')::app.biz_claim_biz, 'me@evil.test')), null::text);
-select test.eq('the host is read past a name and a password in the address', app.biz_claim_host('https://pine-rentals.example.test@evil.test/'), 'evil.test');
+select test.eq('an address found on somebody else''s page is not published by the business', (select app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', 'https://a.example.test', true, false, true, 'me@evil.test', 'https://evil.test/a', 'open')::app.biz_claim_biz, 'me@evil.test')), null::text);
+select test.eq('an address that a browser may read in another way has no host at all', (select count(*) from unnest(array['https://pine.test:x@evil.test/', 'https://pine.test@evil.test/', E'https://evil.test\\@pine.test/', E'https://pine.test\\.evil.test', 'https:evil.test', 'https:/evil.test/pine.test', 'https:///evil.test', 'https://pine.test%2eevil.test', 'https://pine.test:', 'https://pine.test:80a',
+  E'https://ev\til.test', E'https://evil.test\n', 'https://evil .test', 'https://127.0.0.1', 'https://0x7f.1', 'https://[::1]/', 'https://localhost', 'https://-a.test', 'https://a..test', 'https://b' || chr(252) || 'cher.test', 'ftp://a.test', 'javascript:alert(1)//a.test', '']) u where app.biz_claim_host(u) is not null), 0::bigint);
+select test.eq('and plain ones do', (select string_agg(app.biz_claim_host(u), ' ') from unnest(array['https://WWW.Pine-Rentals.test/a@b', 'pine.test', 'http://pine.test:8080?x', 'https://pine.test./#y', ' https://www.pine.test ', 'https://www.ca']) u), 'pine-rentals.test pine.test pine.test pine.test pine.test www.ca');
+create function pg_temp.dom(p_site text) returns text language sql as $$ select coalesce(app.biz_claim_proof(row(gen_random_uuid(), 'A', 'a', 'b', p_site, true, false, true, null, null, 'open')::app.biz_claim_biz, 'me@' || app.biz_claim_host(p_site)), '-') $$;
+select test.eq('a website that is a page on a domain says nothing about the domain', pg_temp.dom('https://campus.example.test/~club') || pg_temp.dom('https://campus.example.test/?shop=1') || pg_temp.dom('https://campus.example.test/'), '--site_domain');
+select test.eq('mail and internet providers, hosts, schools and name endings are nobody''s own domain', (select string_agg(h, ' ') from unnest(array['yahoo.co.uk', 'yahoo.fr', 'outlook.fr', 'hotmail.co.uk', 'live.nl', 'gmx.at', 'aol.de', 'orange.fr', 'co.uk', 'com.au', 'qc.ca', 'on.ca', 'gc.ca', 'videotron.ca', 'xplornet.com', 'btinternet.com', 'student.example.edu', 'example.ac.uk', 'shop.square.site', 'sites.google.com', 'pine.pages.dev']) h where not app.biz_claim_shared(h)), null::text);
+select test.eq('names that only resemble them are', (select string_agg(h, ' ') from unnest(array['pine.on.ca', 'pine.co.uk', 'yahoorentals.ca', 'livesound.ca', 'outlookcabins.com', 'bell-tents.ca', 'com-rentals.ca', 'edu-rentals.ca', 'aceac.ca']) h where app.biz_claim_shared(h)), null::text);
 select test.eq('odd addresses are refused, the rest is lower case', (select string_agg(coalesce(app.biz_claim_mail_ok(e), '-'), ' ') from unnest(array['A@B.CA', 'a@b', 'a@b.ca,c@d.ca', 'a b@c.ca', 'a@b.ca>', 'ä@b.ca', 'a@b..ca', 'a@evil.test@b.ca', E'a@b.ca\nBcc: x@y.ca']) e), 'a@b.ca - - - - - - - -');
 
 -- ---------------------------------------------------------------- the same answer for everything
@@ -94,6 +109,37 @@ select test.eq('undo needs a reason', pg_temp.refused(format('select app.biz_cla
 select app.biz_claim_do(jsonb_build_object('id', :'wrong', 'do', 'undo', 'note', 'The owner called: not a member of the crew.'), null);
 select test.eq('undone: the page is free, as it was', (select coalesce(owner_id::text, '-') || name || coalesce(about, '-') from app.fx_shop where slug = 'lake') || (select status || details::text from app.biz_claim where id = :'wrong'), '-Lake Boats-undone{}');
 select test.eq('and the same address does not get back in by itself', pg_temp.start('lake', 'crew@lakeboats.example.test', 'f7') ->> 'send', null::text);
+select test.eq('nor another one at the same domain, nor the one on the website: a person looks', coalesce(pg_temp.start('lake', 'second@lakeboats.example.test', 'f7') ->> 'send', '-') || coalesce(pg_temp.start('lake', 'info@lakeboats.example.test', 'f7') ->> 'send', '-'), '--');
+select test.eq('both wait', (select string_agg(status, ' ') from app.biz_claim where email in ('second@lakeboats.example.test', 'info@lakeboats.example.test') and status <> 'ended'), 'check check');
+select test.ok('the To do says why', (select t.body from app.fx_todo t join app.biz_claim c on c.id = t.claim_id where c.email = 'second@lakeboats.example.test') like '%An earlier claim of this page was undone.%');
+update app.fx_shop set invite_hash = encode(sha256('newlake'::bytea), 'hex') where slug = 'lake';
+select test.eq('and an invitation does not go around it', app.biz_claim_enter('{"token": "newlake"}') - 'business', '{"ok": false, "check": true}'::jsonb);
+update app.biz_claim set updated_at = now() - interval '2 years', ended_at = now() - interval '2 years' where id = :'wrong';
+select test.eq('also years later', pg_temp.start('lake', 'third@lakeboats.example.test', 'f7') ->> 'send', null::text);
+select test.eq('a person who checked it lets the owner in', app.biz_claim_enter(jsonb_build_object('token', app.biz_claim_do(jsonb_build_object('id', (select id from app.biz_claim where email = 'second@lakeboats.example.test'), 'do', 'call', 'note', 'Kim answered at the registry number'), null) #>> '{send,token}')) ->> 'ok', 'true');
+select app.biz_claim_close('00000000-0000-4000-8000-000000470002', 'test');
+
+-- ---------------------------------------------------------------- a proof has to hold when the link is opened
+update app.rate_limit_hits set hits = 0;
+insert into app.fx_shop (id, name, slug, place, website) values ('00000000-0000-4000-8000-000000470012', 'Turned', 'turned', 'Barrie', 'https://turned.example.test'), ('00000000-0000-4000-8000-000000470013', 'Said No', 'said-no', 'Barrie', 'https://saidno.example.test');
+create temp table c47 as select pg_temp.start('turned', 'a@turned.example.test', 'h1') #>> '{send,token}' as t;
+update app.fx_shop set website = 'https://turned-evil.example.test' where slug = 'turned';
+select test.eq('the website changed after the link went out: a person looks', app.biz_claim_enter(jsonb_build_object('token', (select t from c47))) - 'business', '{"ok": false, "check": true}'::jsonb);
+select test.eq('with a To do', (select status || (select count(*) from app.fx_todo t where t.claim_id = c.id) from app.biz_claim c where email = 'a@turned.example.test'), 'check1');
+select test.ok('and is told not to trust the number on that website', (select t.body from app.fx_todo t join app.biz_claim c on c.id = t.claim_id where c.email = 'a@turned.example.test') like '%Do not use the phone number on that website%');
+
+-- a no from the team is not asked again with a proof in hand
+create temp table r47 as select pg_temp.start('said-no', 'one@saidno.example.test', 'h2') #>> '{send,token}' as one, pg_temp.start('said-no', 'two@saidno.example.test', 'h2') #>> '{send,token}' as two;
+select app.biz_claim_do(jsonb_build_object('id', (select id from app.biz_claim where email = 'one@saidno.example.test'), 'do', 'refuse', 'note', 'Let go last week'), null);
+select test.eq('refused: the same address gets nothing, though it is at the domain of the website', coalesce(pg_temp.start('said-no', 'one@saidno.example.test', 'h3') ->> 'send', '-') || (select count(*) from app.biz_claim where email = 'one@saidno.example.test'), '-1');
+select test.eq('another address there waits for a person, also with a link in hand', coalesce(pg_temp.start('said-no', 'three@saidno.example.test', 'h3') ->> 'send', '-') || (app.biz_claim_enter(jsonb_build_object('token', (select two from r47))) ->> 'check'), '-true');
+update app.biz_claim set ended_at = now() - interval '31 days', updated_at = now() - interval '31 days' where email = 'one@saidno.example.test';
+update app.rate_limit_hits set hits = 0;
+select test.ok('after a month it may be asked again', pg_temp.start('said-no', 'one@saidno.example.test', 'h4') #>> '{send,token}' is not null);
+select app.biz_claim_enter(jsonb_build_object('token', pg_temp.start('said-no', 'one@saidno.example.test', 'h4') #>> '{send,token}'));
+select app.biz_claim_do(jsonb_build_object('id', (select id from app.biz_claim where email = 'one@saidno.example.test' and status = 'proven'), 'do', 'end', 'note', 'Not the owner'), null);
+select test.eq('ended by the team on the steps: the next try waits for a person', pg_temp.start('said-no', 'one@saidno.example.test', 'h5') ->> 'send', null::text);
+select test.eq('it is on their list', (select count(*) from app.biz_claim where email = 'one@saidno.example.test' and status = 'check'), 1::bigint);
 
 -- ---------------------------------------------------------------- staff
 select id as asked from app.biz_claim where email = 'stranger@gmail.com' \gset
@@ -101,6 +147,7 @@ insert into app.biz_claim (id, business_id, email, via, status) values ('0000000
 select test.eq('a check without a note, or of a document that is not there, is no check', pg_temp.refused($q$select app.biz_claim_do('{"id": "00000000-0000-4000-8000-000000470099", "do": "call"}', null)$q$) || pg_temp.refused($q$select app.biz_claim_do('{"id": "00000000-0000-4000-8000-000000470099", "do": "document", "note": "seen it"}', null)$q$),
   'Write what you checked, for example who answered at which number.There is no document on this claim.');
 create temp table s47 as select app.biz_claim_do('{"id": "00000000-0000-4000-8000-000000470099", "do": "call", "note": "Lee answered at the number on the site"}', '00000000-0000-4000-8000-000000460001') as r;
+select test.eq('nobody who only typed a name in the form is greeted by it, before that inbox wrote it itself', (select count(*) from (select (select r from s47) #> '{send}' x union all select pg_temp.start('slow-x', 'a@example.test') -> 'send') y where x ->> 'name' is not null), 0::bigint);
 select test.eq('checked by phone: the link goes to the address of the claim, and says who checked', (select r #>> '{send,email}' from s47) || (select proof || (proof_by is not null)::text from app.biz_claim where id = '00000000-0000-4000-8000-000000470099'), 'east@example.testcalltrue');
 select test.eq('and that link works', app.biz_claim_enter(jsonb_build_object('token', (select r #>> '{send,token}' from s47))) ->> 'ok', 'true');
 select app.biz_claim_do('{"id": "00000000-0000-4000-8000-000000470099", "do": "refuse", "note": "Not theirs"}', null);
@@ -131,7 +178,18 @@ select test.eq('"I did not ask for this" ends it, and the link with it', (select
 select test.eq('and nobody can start it again there for a week', pg_temp.start('slow-two', 'info@slowtwo.example.test', 'f10') ->> 'send', null::text);
 
 -- ---------------------------------------------------------------- a person deletes the account
-select app.biz_claim_forget('00000000-0000-4000-8000-0000004700ff', 'Crew@lakeboats.example.test');
-select test.eq('what a claim keeps about the person goes; the signature stays as a fact', (select count(*) filter (where email = 'crew@lakeboats.example.test') || '/' || bool_and(name is null and terms_name is null and before is null and details = '{}' and terms_at is not null)::text from app.biz_claim where id = :'wrong' or email = 'crew@lakeboats.example.test'), '0/true');
+update app.rate_limit_hits set hits = 0;
+insert into app.fx_shop (id, name, slug, place, website) values ('00000000-0000-4000-8000-000000470014', 'Leaver', 'leaver', 'Barrie', 'https://leaver.example.test');
+truncate e47; insert into e47 select app.biz_claim_enter(jsonb_build_object('token', pg_temp.start('leaver', 'me@leaver.example.test', 'j1') #>> '{send,token}')) ->> 'session';
+select pg_temp.save('{"step": "details", "name": "Lee Leaver", "business": "Not The Name", "about": "x"}'); select pg_temp.save(jsonb_build_object('step', 'password', 'password_hash', repeat('h', 60))); select pg_temp.sign('{"signed": "Lee Leaver"}');
+select id as left_id, account_id as left_acc from app.biz_claim where email = 'me@leaver.example.test' and status = 'done' \gset
+select app.biz_claim_forget(:'left_acc', 'Me@leaver.example.test');
+select test.eq('what a claim keeps about the person goes; the signature stays as a fact', (select email || (name is null and terms_name is null and details = '{}' and terms_at is not null)::text from app.biz_claim where id = :'left_id'), 'deleted' || '@deleted.invalid' || 'true');
+select test.eq('the page is free, as it was before the claim', (select coalesce(owner_id::text, '-') || name || coalesce(about, '-') from app.fx_shop where slug = 'leaver') || (select status || (before ->> 'name') from app.biz_claim where id = :'left_id'), '-Leaver-endedLeaver');
+select test.ok('until somebody says it was wrong the page is claimed as any other', pg_temp.start('leaver', 'new@leaver.example.test', 'j2') #>> '{send,token}' is not null);
+select test.eq('deleting the account does not defeat the undo', (app.biz_claim_do(jsonb_build_object('id', :'left_id', 'do', 'undo', 'note', 'The owner phoned us'), null) -> 'cleaned')::text, '{"pages": 0, "wrong": true}');
+select test.eq('it is on record', (select status from app.biz_claim where id = :'left_id'), 'undone');
+select test.eq('and the next claims go to a person', pg_temp.start('leaver', 'new2@leaver.example.test', 'j3') ->> 'send', null::text);
+select test.throws('undone once is enough', format('select app.biz_claim_do(%L, null)', jsonb_build_object('id', :'left_id', 'do', 'undo', 'note', 'again again')));
 
 select test.eq('no browser role reaches any of it', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace, unnest(array['anon', 'authenticated']) r where n.nspname = 'app' and p.proname like 'biz\_claim%' and has_function_privilege(r, p.oid, 'execute')), 0::bigint);

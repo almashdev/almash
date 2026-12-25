@@ -64,12 +64,23 @@ const CAR_CLEAR = /\b(limo|limos|limousines?|chauffeur\w*|black car|airport (tra
 const CARS_ONLY = /\b(car|auto|van|truck|exotic|vehicle|automobile|rv|motorcycle|scooter) (rentals?|hire|leasing|location)\b|\brent[- ]a[- ](car|wreck|van)\b|\blocation d'autos?\b/i;
 
 const host = (u: string): string => { try { return new URL(/^https?:/i.test(u) ? u : `http://${u}`).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+/** A website as it was written, or null when a browser could open another host than a person reads: a name or password before an @, a
+ *  backslash, a space, a number for a name. Names with accents come back in their web form. The database asks the same (app.biz_claim_host). */
+export function plainSite(u: string | null | undefined): string | null {
+  const t = (u ?? '').trim();
+  if (!t || /[\s\\\u0000-\u001f]/.test(t)) return null;
+  try {
+    const x = new URL(/^https?:\/\/[^/]/i.test(t) ? t : `https://${t}`);
+    if (x.username || x.password || /^[^/?#]*@/.test(t.replace(/^https?:\/\//i, '')) || !/^([a-z0-9-]+\.)+[a-z][a-z0-9-]*\.?$/.test(x.hostname)) return null;
+    return /^[!-~]+$/.test(t) ? t : x.href;
+  } catch { return null; }
+}
 /** The business's own website, or null when the address is a booking site, a directory or a social page. */
 export function ownSite(urls: readonly string[] | null | undefined): string | null {
   for (const u of urls ?? []) {
     const h = host(u);
-    if (!h || !h.includes('.') || /^[\d.]+$/.test(h) || h.length > 100 || NOT_OWN_SITE.test(h) || CHAIN_SITE.test(h)) continue;
-    try { const x = new URL(/^https?:/i.test(u) ? u : `http://${u}`); if (x.port || x.username) continue; return `${x.protocol}//${x.hostname}${x.pathname.length <= 80 && !x.search ? x.pathname : '/'}`; } catch { continue; }
+    if (!plainSite(u) || !h || !h.includes('.') || /^[\d.]+$/.test(h) || h.length > 100 || NOT_OWN_SITE.test(h) || CHAIN_SITE.test(h)) continue;
+    try { const x = new URL(/^https?:/i.test(u) ? u : `http://${u}`); if (x.port) continue; return `${x.protocol}//${x.hostname}${x.pathname.length <= 80 && !x.search ? x.pathname : '/'}`; } catch { continue; }
   }
   return null;
 }

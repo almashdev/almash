@@ -10,11 +10,14 @@ test('staff: a finished claim is undone by an Admin only, a document is accepted
   assert.equal(names({ status: 'done', proof: 'invite' }), '');
   assert.equal(names({ status: 'done', proof: 'invite' }, true), 'undo');
   assert.equal(names({ status: 'proven', proof: 'invite' }), 'end');
+  assert.equal(names({ status: 'ended', done_at: 'x' }, true), 'undo', 'the person deleted the account: still undone by an Admin');
+  assert.equal(names({ status: 'ended' }, true), '');
 });
 test('staff see which proof was used, and that a link not yet opened is no proof', () => {
   assert.match(claimLine(row({ status: 'done', proof: 'site_domain', proven_at: 'x', terms_name: 'Pat' })), /Proof: link to an address at its website's domain\. terms signed by Pat/);
   assert.match(claimLine(row({ status: 'sent', proof: 'call', proof_note: 'Lee' })), /Waiting on: checked by phone \(Lee\)/);
   assert.match(claimLine(row({})), /No proof yet/);
+  assert.match(claimLine(row({ site_moved: true })), /do not trust the phone number there/);
 });
 test('the steps leave the password out for an address that has one', () => {
   assert.deepEqual(stepsOf({ asks_password: false }), ['details', 'terms']);

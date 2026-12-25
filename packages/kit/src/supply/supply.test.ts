@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { factLines } from './fact-words.ts';
 import { cleanItem, readFeed, type SupplyItem } from './feed.ts';
 import { guardedFetch, publicAddress } from './guarded-fetch.ts';
-import { dedupe, ownSite, pickLocal, regionOf } from './kinds.ts';
+import { dedupe, ownSite, pickLocal, plainSite, regionOf } from './kinds.ts';
 import { inBox, looksWhole, ONTARIO_BOX, type OverturePlace } from './overture.ts';
 import { csvRows, registryRows } from './registry-qc.ts';
 import { cleanFacts, confirms, factsIn, structured } from './site-facts.ts';
@@ -263,4 +263,10 @@ test('the registry: a cruise is sure, a paddle place must prove that it rents, a
   assert.deepEqual(out({ ActivitesSportivesNautiques: 'Baignade|Kayak de mer' }), [['paddle_rental', false, true]]);
   assert.deepEqual(out({ ActivitesSportivesNautiques: 'Baignade' }), []);
   assert.deepEqual(out({ TypeEtablissement: 'Parc national du Québec', ActivitesSportivesNautiques: 'Kayak récréatif' }), []);
+});
+
+test('a website that a browser reads in another way than a person is not taken in', () => {
+  for (const u of ['https://pine-rentals.example.test:x@evil.example.test/', 'https://pine.example.test@evil.example.test', 'pine.example.test:x@evil.example.test', 'https://evil.example.test\\@pine.example.test/', 'https:///evil.example.test', 'https:evil.example.test', 'https://ev il.example.test', 'https://127.0.0.1/', 'https://2130706433/', 'https://localhost', 'javascript:alert(1)', 'ftp://a.example.test', '', null]) assert.equal(plainSite(u), null, String(u));
+  for (const u of ['https://www.pine.example.test/shop?a=b@c', 'pine.example.test', 'HTTP://Pine.example.test:8080/']) assert.equal(plainSite(u), u);
+  assert.equal(plainSite('https://ch\u00e2let.example.test/'), 'https://xn--chlet-4qa.example.test/');
 });
