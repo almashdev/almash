@@ -70,6 +70,30 @@ select test.ok('at most 100 emails an hour', (select count(*) from app.lead_capt
 select app.lead_follow(now() + interval '181 days');
 select test.eq('a lead made of an unsent form that nobody contacted goes too; one that was won stays', (select count(*) from app.lead where source = 'unfinished_form' and last_contact_at is null) || '|' || (select status from app.lead where id = :'ann'), '0|won');
 select test.eq('what was typed is deleted in time', (select count(*) from app.lead_capture), 0::bigint);
+-- the faults a review found (0.68.1)
+create function pg_temp.lead46(p text) returns uuid language sql as $$ select id from app.lead where email = p or phone = p order by created_at desc limit 1 $$;
+select test.eq('an address no mail server can use is not kept', pg_temp.typed(20, '{"email": "josé46@example.test"}'), false);
+select pg_temp.typed(21, '{"email": "bad46@example.test"}'); select pg_temp.typed(22, '{"email": "good46@example.test"}');
+create function app.lead46_no() returns trigger language plpgsql as $$ begin if new.email = 'bad46@example.test' then raise exception 'no'; end if; return new; end $$;
+create trigger lead46_no before insert on app.lead for each row execute function app.lead46_no();
+select app.lead_follow(now() + interval '11 minutes');
+drop trigger lead46_no on app.lead; drop function app.lead46_no();
+select test.eq('one row that is refused never stops the others', (select count(*) from app.lead where email in ('bad46@example.test', 'good46@example.test')), 1::bigint);
+insert into app.lead (email, source, created_at) values ('late46@example.test', 'website', now() - interval '1 minute'); select pg_temp.typed(23, '{"email": "late46@example.test"}');
+select app.lead_follow(now() + interval '11 minutes');
+select test.eq('a save that comes after the form was sent is no second lead', (select count(*) from app.lead where email = 'late46@example.test'), 1::bigint);
+select pg_temp.typed(24, '{"email": "amy46@example.test", "phone": "+15550104624", "name": "Amy"}'); select app.lead_follow(now() + interval '11 minutes');
+select pg_temp.typed(25, '{"phone": "+15550104624", "name": "Bob"}'); select app.lead_follow(now() + interval '11 minutes'); select pg_temp.typed(25, '{"email": "bob46@example.test", "phone": "+15550104624", "name": "Bob"}');
+select test.eq('another device with the same number never overwrites the person', (select name || email from app.lead where phone = '+15550104624'), 'Amyamy46@example.test');
+select test.eq('what it typed is a note', (select count(*) from app.kit_lead_said where lead_id = pg_temp.lead46('+15550104624') and text like 'From another device: Bob, bob46@example.test%'), 1::bigint);
+select pg_temp.typed(26, '{"email": "least46@example.test"}'); select app.lead_follow(now() + interval '11 minutes'); select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460026"}');
+select test.eq('chose the least after it became a lead: the lead is gone too', (select count(*) from app.lead where email = 'least46@example.test'), 0::bigint);
+select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460025"}');
+select test.eq('but never the lead of another device', (select count(*) from app.lead where phone = '+15550104624'), 1::bigint);
+update app.lead set owner_id = '00000000-0000-4000-8000-000000460002' where owner_id is null and phone is distinct from '+15550104624';
+select app.lead_take('00000000-0000-4000-8000-000000460001', '{}'); select app.lead_follow(now() + interval '16 minutes');
+select test.eq('a claim that ends asks the team at once', (select count(*) from app.todo where source = 'lead:' || pg_temp.lead46('+15550104624') and done_at is null), 1::bigint);
 update app.kit_lead_opt set value = 0 where key = 'capture_on';
 select test.eq('switched off: nothing is kept', pg_temp.typed(8, '{"email": "off46@example.test"}'), false);
 drop function app.dash_wins(timestamptz);
+

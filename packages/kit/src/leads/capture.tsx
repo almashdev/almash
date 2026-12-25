@@ -12,9 +12,11 @@ const waiting = new Map<string, ReturnType<typeof setTimeout>>();
 let line: Promise<unknown> = Promise.resolve();
 const queue = (body: Record<string, unknown>) => (line = line.then(() => (body.op === 'typed' || marked() ? post(body) : undefined)).catch(() => undefined));
 
+// sent forms: what the page still says about them (a field that loses the focus as the form goes away) is not saved again
+const sent = new Set<string>();
 /** The form was sent: what was kept of it is closed, so nobody follows up on it. */
 export function captureSent(form: string): void {
-  clearTimeout(waiting.get(form)); waiting.delete(form);
+  clearTimeout(waiting.get(form)); waiting.delete(form); sent.add(form);
   void queue({ op: 'sent', form }); // it carries no contact, so it goes out whatever the visitor chose
 }
 /** The visitor chose only what is needed after typing: what this browser did not send is deleted. */
@@ -33,6 +35,7 @@ export function CaptureForm({ form, about, fields = FIELDS, started = false }: {
     if (!el) return;
     let last = '';
     const save = (now = false) => {
+      if (sent.has(form)) return;
       const c = contactFrom((k) => { const x = el.elements.namedItem(k); return x instanceof HTMLInputElement ? x.value : ''; }, JSON.parse(names) as ContactFields);
       const key = JSON.stringify(c);
       if ((!started && !reachable(c)) || key === last || !mayCapture()) return;
@@ -42,9 +45,10 @@ export function CaptureForm({ form, about, fields = FIELDS, started = false }: {
     };
     // `input` never saves by itself: a person who is still typing has not left the field
     const left = (e: Event) => { if (e.target instanceof HTMLElement && 'name' in e.target && (started || Object.values(JSON.parse(names) as ContactFields).flat().includes((e.target as HTMLInputElement).name))) save(); };
+    const again = () => { sent.delete(form); };   // typing again: a new one
     const gone = () => { if (document.visibilityState === 'hidden' && waiting.has(form)) save(true); };
-    el.addEventListener('change', left); if (!started) el.addEventListener('focusout', left); document.addEventListener('visibilitychange', gone);
-    return () => { el.removeEventListener('change', left); el.removeEventListener('focusout', left); document.removeEventListener('visibilitychange', gone); };
+    el.addEventListener('input', again); el.addEventListener('change', left); if (!started) el.addEventListener('focusout', left); document.addEventListener('visibilitychange', gone);
+    return () => { el.removeEventListener('input', again); el.removeEventListener('change', left); el.removeEventListener('focusout', left); document.removeEventListener('visibilitychange', gone); };
   }, [form, about, names, started]);
   return <span ref={at} hidden data-capture={form} />;
 }
