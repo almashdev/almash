@@ -1,6 +1,7 @@
 import { call } from '@/lib/db/repo';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
+import { AlertLink } from '@/components/AlertLink';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { Badge, Biz, Filters, PageHead, Table, when, type Col } from '@/components/ui';
 
@@ -13,7 +14,7 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<R
   const open = sp.show !== 'cleared';
   const rows = await call<Alert[]>('portal_alerts', s.staff_id, open);
   const cols: Array<Col<Alert>> = [
-    { key: 'title', label: 'Alert', className: 'h-cardtitle', render: (a) => <><a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> {!a.seen && open && <span className="h-chip h-chip--amber">new</span>}{a.detail && <div className="small muted">{a.detail}</div>}</> },
+    { key: 'title', label: 'Alert', className: 'h-cardtitle', render: (a) => <><AlertLink business={a.business} id={a.id} url={a.url} seen={a.seen || !open}>{a.title}</AlertLink> {!a.seen && open && <span className="h-chip h-chip--amber">new</span>}{a.detail && <div className="small muted">{a.detail}</div>}</> },
     { key: 'severity', label: 'Level', render: (a) => <Badge s={a.severity} /> },
     { key: 'business_name', label: 'Business', render: (a) => <Biz slug={a.business} name={a.business_name} /> },
     { key: 'raised_at', label: 'Raised', render: (a) => when(a.raised_at) },

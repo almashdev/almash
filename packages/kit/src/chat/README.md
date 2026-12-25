@@ -28,3 +28,7 @@ Apply `sql/chat-waiting.sql.tmpl` (after chat and reply-watch) and add one line 
 ## Reply by email when the visitor has left
 
 `StaffDb.away` (optional): `staffAction` calls it after a staff reply when the visitor is off the page and left an email. The brand queues its own `chat_reply` template with `once` as the send key (one email per 10 minutes). Web and app inboxes both go through `staffAction`, so both send it.
+
+## The number on Live chat
+
+`sql/alert-seen.sql.tmpl`: a chat any staff member opened counts for nobody (`app.chat_unread()`, also `unread` in `counts`), and its alerts are read for everybody. The list still says "Waiting for a person" or "Needs a reply" until somebody answers.
