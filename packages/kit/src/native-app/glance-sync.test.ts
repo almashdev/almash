@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardStep, createGlance, GLANCE_GAP_MS, quickItems, quickPath, type GlanceAnswer, type GlanceCard, type GlancePhone, type LiveCard } from './glance-sync.ts';
+import { cardStep, createGlance, GLANCE_GAP_MS, isPicture, picFile, quickItems, quickPath, type GlanceAnswer, type GlanceCard, type GlancePhone, type LiveCard } from './glance-sync.ts';
 import type { GlanceLook, Live } from '../glance/model.ts';
 
 const T = Date.parse('2026-06-10T14:00:00Z');
@@ -9,15 +9,15 @@ const look: GlanceLook = { name: 'Brand', scheme: 'brand', symbol: 'house.fill',
 const live = (id: string, over: Partial<Live> = {}): Live => ({ kind: 'job', id, icon: 'job', title: 'Job J-1', step: 'On site', short: 'On site', startsAt: new Date(T - 60_000).toISOString(), endsAt: null, staleAt: null, path: '/jobs/1', ...over });
 const answer = (l: Live[], showing: string | null = null, seen: string[] = []): GlanceAnswer => ({ view: { at: new Date(T).toISOString(), board: null, live: l }, showing, seen });
 
-function phone(first: GlanceAnswer, over: { keeps?: boolean; token?: string | null } = {}) {
+function phone(first: GlanceAnswer, over: { keeps?: boolean; token?: string | null; pictures?: (p: string[]) => Promise<Record<string, string>> } = {}) {
   let clock = T, n = 0;
   const on: Array<LiveCard & { id: string; props: unknown }> = [];
-  const log: string[] = [], cards: GlanceCard[] = [], reads: GlancePhone[] = [], tokens: Array<(e: { pushToken: string }) => void> = [];
+  const log: string[] = [], pics: string[] = [], cards: GlanceCard[] = [], reads: GlancePhone[] = [], tokens: Array<(e: { pushToken: string }) => void> = [];
   const state = { answer: first, keeps: over.keeps ?? true };
   let startToken: ((e: { activityPushToStartToken: string }) => void) | null = null;
   const g = createGlance({
     platform: 'ios', app: '1.1.0', look, now: () => clock,
-    home: { updateTimeline: (e) => { log.push(`board ${e[0]!.props.state}`); }, updateSnapshot: () => { log.push('snapshot'); }, getTimeline: async () => (state.keeps ? [1] : []) },
+    home: { updateTimeline: (e) => { log.push(`board ${e[0]!.props.state}`); pics.push(e[0]!.props.pics); }, updateSnapshot: () => { log.push('snapshot'); }, getTimeline: async () => (state.keeps ? [1] : []) },
     live: { getInstances: () => [...on], start: (props) => {
       const id = `a${++n}`; log.push(`start ${id}`);
       const c = { id, props: props as unknown, getId: () => id, update: async (p: unknown) => { c.props = p; log.push(`update ${id}`); }, end: async () => { log.push(`end ${id}`); on.splice(on.indexOf(c), 1); },
@@ -27,8 +27,9 @@ function phone(first: GlanceAnswer, over: { keeps?: boolean; token?: string | nu
     phone: async () => (over.token === undefined ? 'fcm-token' : over.token),
     read: async (p) => { reads.push(p); return state.answer; },
     card: async (c) => { cards.push(c); },
+    pictures: over.pictures,
   });
-  return { g, on, log, cards, reads, tokens, state, later: (ms: number) => { clock += ms; }, start: (t: string) => startToken?.({ activityPushToStartToken: t }) };
+  return { g, on, log, pics, cards, reads, tokens, state, later: (ms: number) => { clock += ms; }, start: (t: string) => startToken?.({ activityPushToStartToken: t }) };
 }
 
 test('starts one card, tells the server, then changes it in place', async () => {
@@ -108,4 +109,25 @@ test('quick actions: four at most, for the first role with a list, and only a pa
   assert.equal(quickPath({ params: { path: '/quote' } }), '/quote');
   for (const path of ['//evil.test', '/\\evil.test']) assert.equal(quickPath({ params: { path } }), null);
   assert.equal(quickPath(null), null);
+});
+
+test('the pictures go with the board; one that fails leaves the board, and signing out forgets them', async () => {
+  const asked: string[][] = [];
+  const row = { title: 'Job J-1', note: '', time: '', icon: 'job' as const, tone: 'quiet' as const, path: '/jobs/1', pic: '/media/a.jpg' };
+  const view = answer([]) as Exclude<GlanceAnswer, 'out' | null>;
+  view.view.board = { title: 'Today', path: '/', lead: { value: '1', label: 'Job J-1', icon: 'job', tone: 'brand', until: null, path: '/jobs/1' }, rows: [row], nothing: '' };
+  let fail = false;
+  const p = phone(view, { pictures: async (x) => { asked.push(x); if (fail) throw new Error('offline'); return Object.fromEntries(x.map((k) => [k, 'data:x'])); } });
+  await p.g.run(true); fail = true; await p.g.run(true); fail = false;
+  p.state.answer = 'out'; await p.g.run(true);
+  assert.deepEqual(p.pics, ['{"/media/a.jpg":"data:x"}', '{}', '{}']);
+  assert.deepEqual(asked, [['/media/a.jpg'], ['/media/a.jpg'], []]);
+});
+
+test('a file is named by its address, and a web page is no picture', () => {
+  assert.notEqual(picFile('/media/a.jpg'), picFile('/media/b.jpg'));
+  assert.match(picFile('/_next/image?url=%2Fmedia%2Fa.jpg&w=256'), /^glance-[a-z0-9]+-\d+\.img$/);
+  const b64 = (...x: number[]) => Buffer.from([...x, 0, 0, 0, 0]).toString('base64');
+  for (const yes of [b64(0xff, 0xd8, 0xff, 0xe0), b64(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a), b64(0x52, 0x49, 0x46, 0x46)]) assert.equal(isPicture(yes), true);
+  for (const no of ['', Buffer.from('<!DOCTYPE html>').toString('base64')]) assert.equal(isPicture(no), false);
 });

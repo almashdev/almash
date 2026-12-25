@@ -1,12 +1,13 @@
 import { Circle, HStack, Image, Link, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
-import { containerBackground, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, widgetURL } from '@expo/ui/swift-ui/modifiers';
+import { accessibilityHidden, aspectRatio, background, clipShape, containerBackground, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, resizable, shadow, shapes, widgetAccentedRenderingMode, widgetURL } from '@expo/ui/swift-ui/modifiers';
 import type { WidgetEnvironment } from 'expo-widgets';
 import type { Board, BoardProps, BoardRow, GlanceLook } from '../../../glance/model.ts';
 
 // REQ-120: the brand's widget on the iPhone Home Screen (small, medium, large) and Lock Screen (circular, rectangular, inline).
 // It draws the server's board (glance/model.ts): the one thing to read first and up to three rows, each opening its own page.
 // Everything it uses is declared inside: the phone runs this function by itself, away from the app, so it can reach nothing
-// outside it but the view parts and props. Only an app that has expo-widgets and @expo/ui imports this file.
+// outside it but the view parts and props. A row or the first thing may have a picture (an item's own public photo); a picture
+// never holds text and never shows on the Lock Screen sizes. Only an app that has expo-widgets and @expo/ui imports this file.
 export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
   'widget';
   const ICON = { clock: 'clock.fill', car: 'car.fill', home: 'house.fill', job: 'briefcase.fill', alert: 'exclamationmark.triangle.fill', done: 'checkmark.circle.fill', person: 'person.fill', box: 'shippingbox.fill',
@@ -14,8 +15,15 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
   type Symbol = (typeof ICON)[keyof typeof ICON];
   const look = JSON.parse(props.look) as GlanceLook;
   const b = (props.board ? JSON.parse(props.board) : null) as Board | null;
-  // a tinted Home Screen paints every colour the same, so nothing may be told by colour alone: the words say it too
-  const c = env.colorScheme === 'dark' ? look.dark : look.light;
+  const pics = JSON.parse(props.pics || '{}') as Record<string, string>;
+  const picOf = (p?: string) => (p ? pics[p] : undefined);
+  // a tinted or clear Home Screen paints every colour the same: nothing may be told by colour alone, and a solid shape behind
+  // a text would hide it, so shapes are see-through there
+  const clear = env.widgetRenderingMode === 'accented';
+  const dark = clear || env.colorScheme === 'dark';
+  const c = clear ? { bg: '#00000000', card: '#FFFFFF24', text: '#FFFFFF', dim: '#FFFFFFB3', brand: '#FFFFFF', good: '#FFFFFF', warn: '#FFFFFF', bad: '#FFFFFF' } : dark ? look.dark : look.light;
+  const panel = clear ? '#FFFFFF1F' : dark ? c.card : c.bg;
+  const spot = clear ? '#FFFFFF2E' : dark ? c.bg : c.card;
   const TONE = { brand: c.brand, good: c.good, warn: c.warn, bad: c.bad, quiet: c.dim } as const;
   const mark = look.symbol as Symbol;
   // with no board: what to do about it, in two or three words, and the line under it
@@ -66,28 +74,34 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
       <Image systemName="arrow.clockwise" size={8} color={c.dim} />
       <Text date={new Date(props.at)} dateStyle={now - Date.parse(props.at) >= 20 * 3600_000 ? 'date' : 'time'} modifiers={[font({ size: 10 }), foregroundStyle(c.dim), lineLimit(1)]} />
     </HStack>) : null);
-  const Lead = ({ size }: { size: number }) => {
+  /** `tight`: one line each, for the small widget with a photo above */
+  const Lead = ({ size, tight }: { size: number; tight?: boolean }) => {
     const value = b ? b.lead.value : empty.big;
     const long = value.length > 7;
     return (
       <VStack alignment="leading" spacing={2}>
-        <Text modifiers={[font({ size: long ? 20 : value.length > 4 ? Math.round(size * 0.68) : size, weight: 'bold', design: 'rounded' }), foregroundStyle(c.text), lineLimit(long ? 2 : 1), minimumScaleFactor(0.6), monospacedDigit()]}>{value}</Text>
-        <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(b ? TONE[b.lead.tone] : c.dim), lineLimit(2), minimumScaleFactor(0.8)]}>{b ? b.lead.label : empty.small}</Text>
+        <Text modifiers={[font({ size: long ? 20 : value.length > 4 ? Math.round(size * 0.68) : size, weight: 'bold', design: 'rounded' }), foregroundStyle(c.text), lineLimit(long && !tight ? 2 : 1), minimumScaleFactor(0.6), monospacedDigit()]}>{value}</Text>
+        <Text modifiers={[font({ size: 13, weight: 'semibold' }), foregroundStyle(b ? TONE[b.lead.tone] : c.dim), lineLimit(tight ? 1 : 2), minimumScaleFactor(0.8)]}>{b ? b.lead.label : empty.small}</Text>
         {until ? <Text date={until} dateStyle="relative" modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.7), monospacedDigit()]} /> : null}
       </VStack>);
   };
+  const Photo = ({ src, w, h, r }: { src: string; w: number; h: number; r: number }) => (
+    <Image uiImage={src} modifiers={[resizable(), widgetAccentedRenderingMode('desaturated'), aspectRatio({ contentMode: 'fill' }), frame({ width: w, height: h }), clipShape('roundedRectangle', r), accessibilityHidden(true)]} />);
+  const leadPic = b ? picOf(b.lead.pic) : undefined;
   // `narrow` (medium): a day or a clock time goes under the title, beside it the two cut each other; a count stays at the right. The large size has the room for larger words
   const Row = ({ r, narrow }: { r: BoardRow; narrow?: boolean }) => {
     const [circle, title, small, gap] = narrow ? [24, 12, 11, 7] : [32, 16, 13, 10];
     const under = narrow && r.time.length > 5;
+    const src = picOf(r.pic);
     const note = [under ? r.time : '', r.note].filter(Boolean).join(' · ');
     return (
     <Link destination={link(r.path)}>
       <HStack spacing={gap}>
-        <ZStack>
-          <Circle modifiers={[frame({ width: circle, height: circle }), foregroundStyle(c.card)]} />
-          <Image systemName={ICON[r.icon]} size={small} color={TONE[r.tone]} />
-        </ZStack>
+        {src ? <Photo src={src} w={narrow ? 32 : 46} h={narrow ? 26 : 34} r={narrow ? 7 : 9} /> : (
+          <ZStack>
+            <Circle modifiers={[frame({ width: circle, height: circle }), foregroundStyle(narrow ? c.card : spot)]} />
+            <Image systemName={ICON[r.icon]} size={small} color={TONE[r.tone]} />
+          </ZStack>)}
         <VStack alignment="leading" spacing={0}>
           <Text modifiers={[font({ size: title, weight: 'semibold' }), foregroundStyle(c.text), lineLimit(1)]}>{r.title}</Text>
           {note ? <Text modifiers={[font({ size: small }), foregroundStyle(c.dim), lineLimit(1)]}>{note}</Text> : null}
@@ -103,7 +117,9 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
       <Text modifiers={[font({ size: 12 }), foregroundStyle(c.dim), lineLimit(2)]}>{b.nothing}</Text>
       <Spacer minLength={0} />
     </HStack>) : null);
-  const shell = [widgetURL(url), containerBackground(c.bg, 'widget')];
+  // the brand's own card colours: a soft fall from one to the other, and the rows on a raised panel
+  const shell = [widgetURL(url), containerBackground(clear ? c.bg : { type: 'linearGradient', colors: [c.bg, dark ? c.bg : c.card], startPoint: { x: 0.5, y: 0 }, endPoint: { x: 0.5, y: 1 } }, 'widget')];
+  const raised = [background(panel, shapes.roundedRectangle({ cornerRadius: 16 })), ...(clear || dark ? [] : [shadow({ color: '#0000001F', radius: 5, y: 3 })])];
 
   if (fam === 'systemMedium') {
     if (!b) return <HStack modifiers={shell}><VStack alignment="leading" spacing={4}><Brand /><Spacer /><Lead size={40} /></VStack><Spacer /><Image systemName={mark} size={54} color={c.brand} /></HStack>;
@@ -114,19 +130,32 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment) => {
         </VStack>
         <VStack alignment="leading" spacing={8}>
           <Spacer minLength={0} />
-          {rows.length ? rows.slice(0, 3).map((r, i) => <Row key={String(i)} r={r} narrow />) : <Nothing />}
+          {leadPic && rows.length < 2 ? <Link destination={link(b.lead.path)}><Photo src={leadPic} w={150} h={rows.length ? 64 : 100} r={14} /></Link> : null}
+          {rows.length ? rows.slice(0, 3).map((r, i) => <Row key={String(i)} r={leadPic && rows.length < 2 ? { ...r, pic: undefined } : r} narrow />) : leadPic ? null : <Nothing />}
           <Spacer minLength={0} />
         </VStack>
       </HStack>);
   }
   if (fam === 'systemLarge' || fam === 'systemExtraLarge') {
     return (
-      <VStack alignment="leading" spacing={12} modifiers={shell}>
+      <VStack alignment="leading" spacing={8} modifiers={shell}>
         <HStack><Brand /><Spacer /><Asof /></HStack>
-        <Lead size={52} />
+        <HStack spacing={12}>
+          <Lead size={52} />
+          <Spacer minLength={0} />
+          {leadPic && b ? <Link destination={link(b.lead.path)}><Photo src={leadPic} w={120} h={84} r={16} /></Link> : null}
+        </HStack>
         <Spacer minLength={0} />
-        {rows.length ? rows.map((r, i) => <Row key={String(i)} r={r} />) : <Nothing />}
+        {rows.length ? <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 12, vertical: 11 }), ...raised]}>{rows.map((r, i) => <Row key={String(i)} r={r} />)}</VStack> : <Nothing />}
         <Spacer minLength={0} />
+      </VStack>);
+  }
+  if (leadPic) {
+    return (
+      <VStack alignment="leading" spacing={4} modifiers={shell}>
+        <HStack alignment="top"><Photo src={leadPic} w={56} h={40} r={10} /><Spacer minLength={0} /><Image systemName={mark} size={14} color={c.brand} /></HStack>
+        <Spacer minLength={0} />
+        <Lead size={30} tight />
       </VStack>);
   }
   return (

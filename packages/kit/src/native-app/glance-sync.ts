@@ -2,7 +2,7 @@
 // comes to the front, signs in or out, and when an alert reaches it while it is closed. It reads the person's view from the
 // brand's server, hands the board to the widget, and starts, changes or ends the one card. The phone's parts (expo-widgets, the
 // Firebase token) come in as arguments: nothing here imports them, so an app without them still builds, and Node tests this file.
-import { boardProps, boardTimeline, liveKey, liveProps, pickLive, staleTime, type Board, type BoardProps, type GlanceLook, type GlanceView, type Live, type LiveProps } from '../glance/model.ts';
+import { boardProps, boardTimeline, liveKey, liveProps, pickLive, picsOf, staleTime, type Board, type BoardProps, type GlanceLook, type GlanceView, type Live, type LiveProps } from '../glance/model.ts';
 
 /** The parts of expo-widgets used here. */
 export interface HomeWidget { updateTimeline(e: Array<{ date: Date; props: BoardProps }>): void; updateSnapshot(p: BoardProps): void; getTimeline(): Promise<unknown[]> }
@@ -26,11 +26,22 @@ export interface GlanceOptions {
   /** the phone's Firebase token, or null */ phone(): Promise<string | null>;
   /** POST the phone, answer the view. A throw counts as null */ read(p: GlancePhone): Promise<GlanceAnswer>;
   card(c: GlanceCard): Promise<unknown>;
+  /** the board's pictures, ready to draw (rn/glance/pictures.ts); called with none it forgets them. Without it every row keeps its icon */ pictures?(paths: string[]): Promise<Record<string, string>>;
   /** the app's own error list */ report?(e: unknown, part: string): void;
   now?(): number;
 }
 /** Not more often than this when the app only came to the front. */
 export const GLANCE_GAP_MS = 60_000;
+/** The file a picture is kept in: named by its address, so a new photo is read and an old one is not read twice. */
+export function picFile(path: string): string {
+  let h = 5381;
+  for (let i = 0; i < path.length; i++) h = ((h * 33) ^ path.charCodeAt(i)) >>> 0;
+  return `glance-${h.toString(36)}-${path.length}.img`;
+}
+/** The start of a JPEG, PNG or WebP as base64: a page that says "not found" is no picture. */
+export const isPicture = (base64: string): boolean => /^(?:\/9j\/|iVBORw0KGgo|UklGR)/.test(base64);
+/** A slow picture never holds the widget longer than this: the row shows its icon, and the picture is there the next time. */
+export const PICTURES_MS = 6_000;
 
 /** What to do with the card. `running`: how many are on the phone now. Pure. */
 export function cardStep(s: { running: number; showing: string | null; seen: readonly string[]; live: readonly Live[]; now: number }): { do: 'none' | 'start' | 'update' | 'end'; card: Live | null; /** the card the server knows of is not on the phone */ swiped: boolean } {
@@ -54,10 +65,16 @@ export function createGlance(o: GlanceOptions) {
   let shown: string | null = null;
   const listening = new Set<string>(), sent = new Set<string>();
 
+  async function pictures(board: Board | null): Promise<Record<string, string>> {
+    if (!o.pictures) return {};
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<Record<string, string>>((r) => { t = setTimeout(() => r({}), PICTURES_MS); });
+    try { return await Promise.race([o.pictures(picsOf(board)).catch(() => ({})), late]); } finally { clearTimeout(t); }
+  }
   async function hand(board: Board | null, state: BoardProps['state'], at = '') {
     if (!o.home) return;
     try {
-      const p = boardProps(board, state, o.look, at);
+      const p = boardProps(board, state, o.look, at, await pictures(board));
       if (o.platform === 'android') { o.home.updateSnapshot(p); return; }
       o.home.updateTimeline(boardTimeline(p, now()));
       // the phone says nothing when it did not keep the data: read back what was just written
