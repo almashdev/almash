@@ -12,12 +12,13 @@ end $$;
 select pg_temp.patch_fn('app.customer_code_request(text,text,text,text,text)'::regprocedure, $o$if p_code !~ '^[0-9]{6}$' then raise exception 'A code has 6 digits.'$o$, $n$if p_code !~ '^[0-9]{6}([0-9]{2})?$' then raise exception 'A code has 8 digits.'$n$);
 
 -- Codes run out after 5 wrong tries, so many wrong ones in an hour is somebody trying many addresses.
+-- One alert a day, so a new day's attempt shows as new to somebody who has seen the last one.
 select pg_temp.patch_fn('app.customer_code_use(text,text,text,text,text)'::regprocedure,
 $o$    update hub.customer_code set attempts = attempts + 1 where browser_hash = p_browser_hash;$o$,
 $n$    update hub.customer_code set attempts = attempts + 1 where browser_hash = p_browser_hash;
     if not app.rate_check('customer-wrong-all', coalesce((app._customer_cfg() ->> 'wrong_per_hour')::int, 60), interval '1 hour') then
       insert into hub.alert (business, ext_id, severity, title, detail, url, raised_at)
-      select b.slug, 'hub:customer-wrong-codes', 'urgent', 'Many wrong customer sign-in codes in one hour',
+      select b.slug, 'hub:customer-wrong-codes:' || to_char(now(), 'YYYY-MM-DD'), 'urgent', 'Many wrong customer sign-in codes in one hour',
              'Somebody may be guessing codes. Each code still ends after 5 wrong tries. The customer login can be switched off under Businesses.', '/businesses', now()
         from hub.business b order by (b.slug = 'almash') desc, b.sort, b.slug limit 1
       on conflict (business, ext_id) do update set cleared_at = null, raised_at = now();

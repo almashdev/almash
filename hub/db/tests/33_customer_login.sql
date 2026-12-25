@@ -99,7 +99,7 @@ begin
   perform app.customer_code_request('guess@example.test', pg_temp.h('guess'), pg_temp.h('right'), '12345678', 'ip-guess');
   perform app.customer_code_use(pg_temp.h('guess'), pg_temp.h('w1'), pg_temp.h('sg'), null, 'x');
   perform app.customer_code_use(pg_temp.h('guess'), pg_temp.h('w2'), pg_temp.h('sg'), null, 'x');
-  perform test.eq('many wrong codes raise an alert', (select count(*)::int from hub.alert where ext_id = 'hub:customer-wrong-codes' and cleared_at is null), 1);
+  perform test.eq('many wrong codes raise an alert', (select count(*)::int from hub.alert where ext_id like 'hub:customer-wrong-codes:%' and cleared_at is null), 1);
   update hub.setting set value = value - 'wrong_per_hour' where key = 'customer.login';
 end $$;
 select test.throws('a code of 7 digits is refused', 'select app.customer_code_request(''seven@example.test'', ''b'', ''c'', ''1234567'', ''ip-seven'')', '8 digits');
