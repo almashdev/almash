@@ -8,6 +8,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.60.3 (REQ-057): an Airwallex refund asked for again with the same key returns the refund made the first time; `airwallexRefundOf` reads a refund Airwallex lists.
 
+0.60.2 (REQ-127): What's new takes `onSeenAll(releases)` to save every dismissed note in one call.
+
 0.60.1 (REQ-127): the text of a locked What's new takes the keyboard focus (take it in place of 0.60.0).
 
 0.60.0 (REQ-127): the What's new pop-up stays until its notes were scrolled to the end, shows every unseen note and marks them seen on dismissal (src/whatsnew/README.md: browser tests that close it scroll first). `almash-learn check` has the release check: changed screens need their guide, What's new and release note, and an academy section never disappears (src/learn/README.md).
