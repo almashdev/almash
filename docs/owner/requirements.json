@@ -1520,7 +1520,7 @@
     "owner_quote": "\"yes, all of the Almash builds can use the Queensway address.\"",
     "rule": "every Almash build that needs a mailing address (for example the footer of marketing emails) uses the Queensway address the owner gave for the invitations. It lives in settings or environment values, never in a repository. It does not turn any marketing email on. PiggyBank is left out: it is standalone and must not be linked to the other brands.",
     "done_when": "each brand that sends marketing email shows the address from its settings, with no address in code.",
-    "proof": "Dec 25 2026 11:05 UTC: address set and live on almash.ca (footer and privacy page), CleanGuys (server job 51772979946, offer emails stay off, PR 117) and TokenRocket (job 51770819947). AdRunners shows it from its own setting (PR 109) and the server job was added (almash PR 428); Zillions job added (PR 429). BuyBack keeps it empty until its go-live step. Ajar and Boook had it for invitations. No marketing email started.",
+    "proof": "Dec 25 2026 11:26 UTC: AdRunners address live and set (release run 51773171747, 0118, server job 51777457519); no marketing email there. Open: confirm Zillions is set. Earlier: Dec 25 2026 11:05 UTC: address set and live on almash.ca (footer and privacy page), CleanGuys (server job 51772979946, offer emails stay off, PR 117) and TokenRocket (job 51770819947). AdRunners shows it from its own setting (PR 109) and the server job was added (almash PR 428); Zillions job added (PR 429). BuyBack keeps it empty until its go-live step. Ajar and Boook had it for invitations. No marketing email started.",
     "test": "cleanguys db/tests/12_notifications.sql; adrunners tests/unit/emails.test.ts; tokenrocket.ca emails/emails.test.ts"
   }
 ]
