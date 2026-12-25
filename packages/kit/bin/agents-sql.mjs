@@ -9,7 +9,7 @@ import { join } from 'node:path';
 export function seedSql(dir) {
   const read = (f) => readFileSync(join(dir, f), 'utf8').trim();
   const a = JSON.parse(read('agents.json'));
-  const seed = { business: a.business, rules: read('rules.md'), banned: a.banned ?? '', roles: a.roles.map((r) => ({ ...r, brief: read(`${r.role}.md`) })) };
+  const seed = { business: a.business, ...(a.sites ? { sites: a.sites } : {}), rules: read('rules.md'), banned: a.banned ?? '', roles: a.roles.map((r) => ({ ...r, brief: read(`${r.role}.md`) })) };
   const json = JSON.stringify(seed);
   if (json.includes('$agents$')) throw new Error('docs/agents may not contain $agents$');
   return `select app._agent_seed($agents$${json}$agents$);`;
