@@ -155,7 +155,7 @@ cmd_job() {
       job_run_node "$s" "$dir" "$shops; $run_ts scripts/sourcing/overture.mjs" ;;
     ajar:sourcing-items)
       # REQ-031: what those shops rent, from their own websites (robots.txt obeyed); bounded, goes on where it stopped; counts only
-      job_run_node "$s" "$dir" "$shops; MAX_MINUTES=50 HOSTS=24 $run_ts scripts/sourcing/items.mjs" ;;
+      job_run_node "$s" "$dir" "$shops; MAX_MINUTES=50 HOSTS=48 PAGES=50 $run_ts scripts/sourcing/items.mjs" ;;
     ajar:sourcing-refresh)
       # REQ-105, REQ-031: both by themselves (almash-sourcing.timer, once a week). The database knows which release is in and which
       # website was read when. The files come from the installed copy, so they are copied first. Off switches: Ajar's Admin
