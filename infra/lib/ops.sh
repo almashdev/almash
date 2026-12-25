@@ -77,7 +77,7 @@ biz_render() {
 files_dir() { echo "$A/data/storage/$1/site"; }
 
 # files_inside <container>: the folders of uploaded files that stand inside a web container, where a release would remove them
-files_inside() { docker exec "$1" sh -c 'for d in /tmp/*-files; do [ -d "$d" ] && echo "$d"; done; true'; }
+files_inside() { docker exec "$1" sh -c 'for d in /tmp/*-files "$PWD/.data/files"; do [ -d "$d" ] && echo "$d"; done; true'; }
 
 # files_keep <slug> <container>: copies those folders to the server's own; the names are random, so nothing is written over
 files_keep() {

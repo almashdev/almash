@@ -66,12 +66,28 @@ processor_counts() { # processor_counts <slug>
      where c.column_name = 'provider' and c.table_name ~ '(pay|tip|hold|deposit|refund|charge)' and c.data_type = 'text' and b.table_type = 'BASE TABLE') q" || echo "unknown, the database does not answer"
 }
 
+# The card payments of a site as counts by kind, state and what they were for. No amount, no number of a job and no name.
+payment_counts() { # payment_counts <slug>
+  local db t; db=$(reg_get "$1" db)
+  t=$(pg_super "$db" -At <<<"select to_regclass('app.payment')::text" 2>/dev/null) || { echo "unknown, the database does not answer"; return 0; }
+  [ -n "$t" ] || { echo "no such table"; return 0; }
+  pg_super "$db" -At <<<"select coalesce(string_agg(what || ' ' || n, ', ' order by what), 'none ever')
+    from (select kind || ' ' || status || ' ' || coalesce(substring(reference from '^[A-Z]+-([A-Z]+)-'), 'other') what, count(*) n from $t where method = 'card' group by 1) x" 2>/dev/null || echo "unknown, the table could not be read"
+}
+
 cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
   if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
   else [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
   dir=$(readlink -f "$dir")
+  # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
+  # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
+  case "$name" in
+    app-stats | app-restart | *-check | hub-link | owner-link | mail-address | ses-test | ai-test) ;;
+    *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
+       flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
+  esac
   local imp='node --experimental-strip-types --no-warnings scripts/seo/import.mjs'
   local ol='https://openlibrary.org/data'
   # Ajar's rental shops: the scripts import the kit's supply modules, which ship beside them (infra/jobs/ajar/kit-supply)
@@ -94,6 +110,9 @@ cmd_job() {
       [ "$s" != hub ] && [ -f "$STATE/web-$s.tag" ] || die "app-restart: $s is not a running site"
       ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "app-restart: $s did not start again; the old one keeps serving"
       echo "$s: restarted" ;;
+    *:test-pay-check)
+      # read only, counts only: rows made by the test card, and how mail left the site
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-pay-check.mjs" ;;
     *:app-stats)
       # read only: why is a site slow or unhealthy? Its containers, the machine, and 15 minutes of requests. Counts only: no
       # address, no query and no log line of the app is printed (the workflow's log is public)
@@ -109,6 +128,7 @@ cmd_job() {
       # how many staff bug reports wait: counts by state and nothing a person wrote (a site without the table says so)
       echo "bug reports: $(bug_counts "$s")"
       if [ "$s" != hub ]; then echo "uploaded files: $(file_counts "$s")"; echo "card records by processor: $(processor_counts "$s")"; fi
+      echo "card payments: $(payment_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
       docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
     hub:hub-check)
