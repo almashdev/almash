@@ -255,6 +255,9 @@ test('the registry: what is left out', () => {
   assert.equal(hotel({ UnitesNombre: '41' }).length, 0, 'more than 50 rooms is not small');
   assert.equal(hotel({ NomEtablissement: 'Comfort Inn Saint-Exemple' }).length, 0, 'a chain');
   assert.throws(() => registryRows({ homes: 'a;b\n1;2' }), /has no column/);
+  assert.throws(() => csvRows('a;b\n1;"2'), /came in short/);
+  assert.throws(() => csvRows('a;b\n1;2\n3'), /broken lines/);
+  assert.equal(registryRows({ inns: file(HEAD, home(1)) })[0]!.phone, null, 'a bed and breakfast is somebody\'s home');
 });
 test('the registry: a cruise is sure, a paddle place must prove that it rents, a public park never comes in', () => {
   const head = ['IdentifiantUnique', 'NomEtablissement', 'TypeEtablissement', 'Municipalite', 'Latitude', 'Longitude', 'TelephonePrincipal', 'SiteInternet', 'ActivitesRecreativesCulturelles', 'ActivitesSportivesNautiques'];

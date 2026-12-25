@@ -50,8 +50,11 @@ async function registry() {
     const rows = registryRows(files), live = await call(sql`select count(*)::int as v from app.supply_business where registry_id is not null`);
     if (!looksWhole(rows.length, live)) throw new Error(`the registry has only ${rows.length} businesses (${live} are known), nothing imported`);
     const mark = `qc ${new Date().toISOString().slice(0, 16)}`, sum = { new: 0, joined: 0, same: 0, skipped: 0 };
-    for (let i = 0; i < rows.length; i += 500) { const r = await call(sql`select app.supply_registry_import(${sql.json({ release: mark, rows: rows.slice(i, i + 500) })}) as v`); for (const k of Object.keys(sum)) sum[k] += r[k]; }
-    return { found: rows.length, ...sum, gone: await call(sql`select app.supply_registry_done(${mark}) as v`) };
+    // all or nothing: a read that the database refuses leaves the site as it was
+    return await sql.begin(async (tx) => {
+      for (let i = 0; i < rows.length; i += 500) { const r = (await tx`select app.supply_registry_import(${tx.json({ release: mark, rows: rows.slice(i, i + 500) })}) as v`)[0].v; for (const k of Object.keys(sum)) sum[k] += r[k]; }
+      return { found: rows.length, ...sum, gone: (await tx`select app.supply_registry_done(${mark}) as v`)[0].v };
+    });
   } catch (e) { return { failed: e instanceof Error ? e.message.slice(0, 200) : 'failed' }; }
 }
 /** Reads each business's own site, politely: robots.txt first, up to nine pages, one reader a site; then its photos, asked for as our page would (never of a business that said no to them). */

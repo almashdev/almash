@@ -64,7 +64,8 @@ export function Screen({ children, scroll = true, pad = true }: { children: Reac
   const { c } = useTheme();
   const inner = { padding: pad ? space.l : 0, gap: space.m };
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: c.bg }, inner]}>{children}</View>;
-  return <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
+  // iOS adds only the part the home bar covers, so the page runs under it and its last line still scrolls clear
+  return <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
 }
 export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
   const { c } = useTheme();
