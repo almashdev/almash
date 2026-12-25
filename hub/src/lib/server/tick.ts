@@ -69,6 +69,7 @@ async function minuteTick(s: State) {
     await call('voice_clean');
     await call('jobs_watch');
     await call('onboarding_nudges');
+    await call('staff_details_ask');
     await call('meeting_sweep');
     await call('reply_watch');
     await call('growth_tick');
