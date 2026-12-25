@@ -1200,6 +1200,46 @@ How to use this file:
 - Test: Boook smoke run (car feed: new car, changed price, removed car); Ajar GAP
 - Done when: the refresh time is measured on both sites, a stopped or drifting feed raises an alert on both, and a test proves that a new car, a changed price and a removed car reach the page.
 
+### REQ-122 Full listing pages on Boook and Ajar
+- Status: in progress
+- Asked: Dec 25 2026 (owner)
+- Owner (Dec 25 2026): "Boook and ajar need pricing, calendar, info about the person, photos, details, everything. Make it more complete and build it more like CarmaCars"
+- Proof: none yet
+- Test: GAP
+- Done when: every listing shows price, live calendar, who you rent from, photos and details, or says plainly what we don't have, on site and app.
+
+### REQ-123 Unfinished forms become leads on Boook and Ajar
+- Status: in progress
+- Asked: Dec 25 2026 (owner)
+- Owner (Dec 25 2026): "And the unfinished form stuff should be exactly like karma cars as well, right? They turn into a lead and they get added into that whole system of what a lead is, how to get contacted, stuff like that. And the same thing with photos. When the photos get looked at, it should, ask you what your phone number is. And any other features that you think should exist there should, exist as well."
+- Proof: none yet
+- Test: GAP
+- Done when: a form left unfinished with a contact makes a lead with the CarmaCars follow-up, and opening the photos asks for a phone number.
+
+### REQ-124 Many more businesses on Ajar and Boook
+- Status: in progress
+- Asked: Dec 25 2026 (owner)
+- Owner (Dec 25 2026): "And I think you can have way more businesses on a jar and way more stuff on book."
+- Proof: before, 14,379 live on Boook; almash PRs 382 and 384, Boook PR 124
+- Test: packages/kit/src/supply/supply.test.ts; Boook db/tests/58_supply.sql
+- Done when: both sites show clearly more real businesses than on Dec 25 2026, with counts.
+
+### REQ-125 Boook: one list with filters
+- Status: in progress
+- Asked: Dec 25 2026 (owner)
+- Owner (Dec 25 2026): "The book stuff is just laid out really weirdly. It shows cars as one section, and then it shows vehicles or like boats and jet skis and stays all as one other section, all grouped together. It's just not the right workflow. You should have everything together, all under one section, with filters allowing you to filter out by what you would like to book exactly. Like by category, and then by like location, or like by like condo or house, like stuff like that, like just, you know, accurate filters. And maybe like by bedroom, or by like just as many relevant filters as you can think of."
+- Proof: none yet
+- Test: GAP
+- Done when: cars, boats, jet skis, stays and chauffeurs are in one list, with filters for category, place, home type, bedrooms and more.
+
+### REQ-126 Ajar: categories and filters
+- Status: in progress
+- Asked: Dec 25 2026 (owner)
+- Owner (Dec 25 2026): "A jar also definitely needs filters and categories and stuff like that."
+- Proof: none yet
+- Test: GAP
+- Done when: every Ajar list has them.
+
 ### REQ-127 Staff read What's new to the end, never redo the academy, and every change reaches guides, academy and decks
 - Status: in progress
 - Asked: Dec 24 2026 and Dec 25 2026 (owner)
