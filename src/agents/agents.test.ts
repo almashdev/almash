@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { agentRoute, MAX_ANSWER } from './route.ts';
+import { agentState, deskAction } from './model.ts';
+
+const KEY = `agk_${'a'.repeat(64)}`;
+const post = (body: string, key: string | null = KEY) => new Request('https://x.test/api/agent', { method: 'POST', body, headers: key ? { authorization: `Bearer ${key}` } : {} });
+
+test('the address passes the hash of the key, never the key, and only the listed steps', async () => {
+  const seen: unknown[] = [];
+  const POST = agentRoute(async (...a) => { seen.push(a); return { ok: true, item: null }; }, { 'x-schema': '1' });
+  const r = await POST(post('{"op":"next","args":{"max_priority":3}}'));
+  assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.equal(r.headers.get('x-schema'), '1');
+  assert.deepEqual(seen, [[createHash('sha256').update(KEY).digest('hex'), 'next', { max_priority: 3 }]]);
+  assert.equal((await POST(post('{"op":"next"}', null))).status, 401);
+  assert.equal((await POST(post('{"op":"next"}', 'agk_short'))).status, 401);
+  assert.equal((await POST(post('{"op":"drop"}'))).status, 400);
+  assert.equal((await POST(post('null'))).status, 400);
+  assert.equal((await POST(post('nope'))).status, 400);
+  assert.equal((await POST(post('x'.repeat(100_001)))).status, 413);
+  assert.equal(seen.length, 1);
+});
+
+test('the database refusal keeps its status, a broken site says 503, a long answer is cut', async () => {
+  const run = async (f: () => Promise<unknown>) => { const r = await agentRoute(f)(post('{"op":"call"}')); return [r.status, await r.json()] as const; };
+  assert.deepEqual(await run(async () => ({ ok: false, status: 403, error: 'off' })), [403, { ok: false, error: 'off' }]);
+  assert.equal((await run(async () => { throw new Error('secret detail'); }))[0], 503);
+  const [, cut] = await run(async () => ({ ok: true, result: ['y'.repeat(50_000)] }));
+  assert.equal(cut.result.length, MAX_ANSWER); assert.match(cut.cut, /Ask for less/);
+});
+
+test('the panel form and the state words', () => {
+  const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+  assert.deepEqual(deskAction(fd({ action: 'switch', role: 'sales', on: 'true' })), { action: 'switch', p: { role: 'sales', on: true } });
+  assert.deepEqual(deskAction(fd({ action: 'ask', role: 'sales', title: ' Call back ', detail: '' })), { action: 'ask', p: { role: 'sales', title: 'Call back', detail: '' } });
+  assert.deepEqual(deskAction(fd({ action: 'retry', id: 'x', role: 'admin' })), { action: 'retry', p: { id: 'x' } });
+  assert.equal(deskAction(fd({ action: 'drop' })), null);
+  const a = { sections: 4, passed: 4, trained: true };
+  assert.equal(agentState({ enabled: true, has_key: true, academy: a }), 'On');
+  assert.match(agentState({ enabled: false, has_key: false, academy: a }), /key/);
+  assert.match(agentState({ enabled: false, has_key: true, academy: { ...a, passed: 1, trained: false } }), /1 of 4/);
+  assert.match(agentState({ enabled: true, has_key: true, academy: { ...a, trained: false } }), /^Paused/);
+});
