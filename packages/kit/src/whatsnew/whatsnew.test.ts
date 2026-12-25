@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { atEnd, checkNotes, pickRelease, prettyDate, type ReleaseNote } from './notes.ts';
+import { atEnd, checkNotes, markSeen, pickRelease, prettyDate, type ReleaseNote } from './notes.ts';
 
 const n = (release: string, date: string): ReleaseNote => ({ release, date, summary: 'Faster pages.', items: ['One thing'] });
 
@@ -28,3 +28,10 @@ test('checkNotes accepts a good list and names every problem', () => {
   assert.equal(bad.length, 6);
 });
 test('prettyDate', () => { assert.equal(prettyDate('2026-12-05'), 'December 5, 2026'); assert.equal(prettyDate('soon'), 'soon'); });
+test('dismissed notes are saved in one call when the brand takes them all', () => {
+  const one: string[] = [], all: string[][] = [];
+  markSeen(['r3', 'r2'], (r) => one.push(r), (r) => all.push(r));
+  assert.deepEqual([one, all], [[], [['r3', 'r2']]]);
+  markSeen(['r3', 'r2'], (r) => one.push(r));
+  assert.deepEqual(one, ['r3', 'r2']);
+});

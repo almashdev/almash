@@ -34,6 +34,13 @@ export function atEnd(b: { scrollTop: number; clientHeight: number; scrollHeight
   return b.clientHeight > 0 && b.scrollHeight - b.clientHeight - b.scrollTop <= 4;
 }
 
+/** Saves the dismissed notes: in one call when the brand can take them all, else one call each. A failed save shows the note again. */
+export function markSeen(releases: string[], one: (release: string) => unknown, all?: (releases: string[]) => unknown): void {
+  const save = (call: () => unknown) => void new Promise((done) => done(call())).catch(() => undefined);
+  if (all) save(() => all(releases));
+  else for (const r of releases) save(() => one(r));
+}
+
 export function prettyDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
