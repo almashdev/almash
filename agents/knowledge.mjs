@@ -49,8 +49,8 @@ export function ownerDocs(dir) {
 /**
  * Builds the knowledge for one role. Returns {sections, handbook, written}:
  *   sections: what to register with the hub [{business, section, hash, quiz, title}] and the quizzes to take (data)
- *   handbook: the compact text put in front of every run (lessons of every business, capped)
- * and writes knowledge/<slug>/{master-spec.md,owner-rules.md} for the agent to read on demand.
+ *   handbook: the lessons of every business as one text (the academy quizzes are taken from it)
+ * and writes knowledge/<slug>/{lessons.md,master-spec.md,owner-rules.md} for the agent to read on demand.
  */
 export function buildKnowledge({ root, brands, role, rolePaths, outDir }) {
   const sections = [], handbook = [], missing = [];
@@ -75,6 +75,7 @@ export function buildKnowledge({ root, brands, role, rolePaths, outDir }) {
       sections.push({ business: b.slug, section: 'handbook', hash: sha(docs.spec + docs.rules), quiz: false, title: 'Master spec and owner docs (no quiz)', questions: [] });
     }
     if (!acad.length && !docs.spec && !docs.rules) { missing.push(b.slug); continue; }
+    writeFileSync(join(bdir, 'lessons.md'), parts.join('\n'));
     handbook.push(parts.join('\n'));
   }
   return { sections, handbook: handbook.join('\n\n').slice(0, 180_000), missing };
