@@ -1416,6 +1416,66 @@
     "test": "Boook smoke run (car feed: new car, changed price, removed car); Ajar GAP"
   },
   {
+    "id": "REQ-122",
+    "title": "Full listing pages on Boook and Ajar",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 25 2026 (owner)",
+    "owner_quote": null,
+    "rule": null,
+    "done_when": "every listing shows price, live calendar, who you rent from, photos and details, or says plainly what we don't have, on site and app.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-123",
+    "title": "Unfinished forms become leads on Boook and Ajar",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 25 2026 (owner)",
+    "owner_quote": null,
+    "rule": null,
+    "done_when": "a form left unfinished with a contact makes a lead with the CarmaCars follow-up, and opening the photos asks for a phone number.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-124",
+    "title": "Many more businesses on Ajar and Boook",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 25 2026 (owner)",
+    "owner_quote": null,
+    "rule": null,
+    "done_when": "both sites show clearly more real businesses than on Dec 25 2026, with counts.",
+    "proof": "before, 14,379 live on Boook; almash PRs 382 and 384, Boook PR 124",
+    "test": "packages/kit/src/supply/supply.test.ts; Boook db/tests/58_supply.sql"
+  },
+  {
+    "id": "REQ-125",
+    "title": "Boook: one list with filters",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 25 2026 (owner)",
+    "owner_quote": null,
+    "rule": null,
+    "done_when": "cars, boats, jet skis, stays and chauffeurs are in one list, with filters for category, place, home type, bedrooms and more.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-126",
+    "title": "Ajar: categories and filters",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 25 2026 (owner)",
+    "owner_quote": null,
+    "rule": null,
+    "done_when": "every Ajar list has them.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
     "id": "REQ-127",
     "title": "Staff read What's new to the end, never redo the academy, and every change reaches guides, academy and decks",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
