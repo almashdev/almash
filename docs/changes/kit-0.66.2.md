@@ -1,4 +1,4 @@
-# Kit 0.65.2: leads, faults found in review (REQ-123)
+# Kit 0.66.2: leads, faults found in review (REQ-123)
 
 - `leads/capture`: a form that was sent is not saved again when its field loses the focus as the form goes away. Typing again starts a new one.
 - `sql/leads.sql.tmpl`: `lead_typed`, `lead_form_done`, `lead_forget`, `lead_give_back` and `lead_follow` changed. The database looks back ten minutes for the sent form.

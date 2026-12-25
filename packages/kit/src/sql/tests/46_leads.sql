@@ -70,7 +70,7 @@ select test.ok('at most 100 emails an hour', (select count(*) from app.lead_capt
 select app.lead_follow(now() + interval '181 days');
 select test.eq('a lead made of an unsent form that nobody contacted goes too; one that was won stays', (select count(*) from app.lead where source = 'unfinished_form' and last_contact_at is null) || '|' || (select status from app.lead where id = :'ann'), '0|won');
 select test.eq('what was typed is deleted in time', (select count(*) from app.lead_capture), 0::bigint);
--- the faults a review found (0.65.2)
+-- the faults a review found (0.66.2)
 create function pg_temp.lead46(p text) returns uuid language sql as $$ select id from app.lead where email = p or phone = p order by created_at desc limit 1 $$;
 select test.eq('an address no mail server can use is not kept', pg_temp.typed(20, '{"email": "josé46@example.test"}'), false);
 select pg_temp.typed(21, '{"email": "bad46@example.test"}'); select pg_temp.typed(22, '{"email": "good46@example.test"}');
