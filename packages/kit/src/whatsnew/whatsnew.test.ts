@@ -1,15 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkNotes, pickRelease, prettyDate, type ReleaseNote } from './notes.ts';
+import { atEnd, checkNotes, pickRelease, prettyDate, type ReleaseNote } from './notes.ts';
 
 const n = (release: string, date: string): ReleaseNote => ({ release, date, summary: 'Faster pages.', items: ['One thing'] });
 
-test('the newest release by date opens once, and not again after it was seen', () => {
-  const notes = [n('r1', '2026-11-01'), n('r3', '2026-12-05'), n('r2', '2026-11-20')];
-  assert.deepEqual(pickRelease(notes, []), { latest: notes[1], autoOpen: true });
-  assert.equal(pickRelease(notes, ['r3'])!.autoOpen, false);
-  assert.equal(pickRelease(notes, ['r1', 'r2'])!.autoOpen, true);
+test('every unseen note opens, newest first, and nothing opens once all are seen', () => {
+  const r1 = n('r1', '2026-11-01'), r3 = n('r3', '2026-12-05'), r2 = n('r2', '2026-11-20');
+  const notes = [r1, r3, r2];
+  assert.deepEqual(pickRelease(notes, []), { latest: { ...r3, older: [r2, r1] }, autoOpen: true });
+  assert.deepEqual(pickRelease(notes, ['r1', 'r2']), { latest: r3, autoOpen: true });
+  assert.deepEqual(pickRelease(notes, ['r3', 'r1']), { latest: r2, autoOpen: true }, 'a late note with an older date is not missed');
+  assert.deepEqual(pickRelease(notes, ['r1', 'r2', 'r3']), { latest: r3, autoOpen: false });
   assert.equal(pickRelease([], []), null);
+});
+test('the end is reached by scrolling, or at once when the notes fit', () => {
+  assert.equal(atEnd({ scrollTop: 0, clientHeight: 400, scrollHeight: 400 }), true);
+  assert.equal(atEnd({ scrollTop: 0, clientHeight: 400, scrollHeight: 900 }), false);
+  assert.equal(atEnd({ scrollTop: 498.6, clientHeight: 400, scrollHeight: 900 }), true);
+  assert.equal(atEnd({ scrollTop: 0, clientHeight: 0, scrollHeight: 0 }), false, 'a closed dialog has no size');
 });
 test('two notes on one day: the higher id is newer', () => {
   assert.equal(pickRelease([n('r2', '2026-12-05'), n('r3', '2026-12-05')], [])!.latest.release, 'r3');

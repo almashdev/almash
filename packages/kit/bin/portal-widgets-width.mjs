@@ -34,6 +34,12 @@ function measure(sel) {
   return out;
 }
 
+/** Close What's new as a person does: its button works only after the notes were scrolled to the end (REQ-127). */
+async function dismissNews(page) {
+  await page.locator('[data-testid="whats-new-body"]').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await page.locator('[data-testid="whats-new-dismiss"]').click();
+}
+
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const fails = [];
 for (const width of [360, 1440]) {
@@ -44,9 +50,9 @@ for (const width of [360, 1440]) {
   if (!r || r.status() >= 400) { fails.push(`${PAGE} at ${width}: answered ${r ? r.status() : 'nothing'}`); await ctx.close(); continue; }
   await page.waitForTimeout(400);
   // the What's new dialog may open by itself once; close it so both buttons can be pressed
-  if (await page.locator('[data-testid="whats-new"][open]').count()) await page.locator('[data-testid="whats-new-dismiss"]').click();
+  if (await page.locator('[data-testid="whats-new"][open]').count()) await dismissNews(page);
   for (const [label, button, dialog, close] of [
-    ["What's new", '[data-testid="whats-new-link"]', '[data-testid="whats-new"][open]', '[data-testid="whats-new-dismiss"]'],
+    ["What's new", '[data-testid="whats-new-link"]', '[data-testid="whats-new"][open]', dismissNews],
     ['Report a bug', '[data-testid="bug-report-open"], [data-testid="bug-report-float"]', '[data-testid="bug-report-dialog"][open]', null]
   ]) {
     const b = page.locator(button).filter({ visible: true }).first();
@@ -61,7 +67,7 @@ for (const width of [360, 1440]) {
     await page.waitForTimeout(300);
     const m = await page.evaluate(measure, dialog);
     if (m.length) fails.push(`${PAGE} at ${width}, ${label}: ${m.join('; ')}`);
-    if (close) await page.locator(close).click().catch(() => {}); else await page.keyboard.press('Escape');
+    if (close) await close(page).catch(() => {}); else await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
   }
   await ctx.close();

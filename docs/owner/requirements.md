@@ -69,7 +69,7 @@ How to use this file:
 
 ### REQ-006 PiggyBank is separate from Almash
 - Status: done
-- Proof: site/db/migrations/0017_remove_piggybank.sql removes the business row and the careers outside feed; the only PiggyBank words left in site/ are the guards that refuse it (site/src/features/notes/config.ts bannedTerms, the tests). Checked Dec 19 (REQ-1223 sweep).
+- Proof: site/db/migrations/0017_remove_piggybank.sql removes the business row and the careers outside feed; the only PiggyBank words left in site/ are the guards that refuse it (site/src/features/notes/config.ts bannedTerms, the tests). Checked Dec 19 (REQ-1273 sweep).
 - Test: site/db/tests/06_jobs.sql (no PiggyBank in brands_public, no business row); site/scripts/smoke.ts (/careers and the feed never name PiggyBank)
 - Asked: Nov 20 21:32
 - Owner: "Do NOT mention PiggyBank on the Almash public site (almash.ca)"
@@ -220,7 +220,7 @@ How to use this file:
 
 ### REQ-020 Remove OpenClaw
 - Status: done
-- Proof: Dec 19 (REQ-1223 sweep): OPENCLAW_API_KEY dropped from docs/security-hotfix/README.md and docs/handoff/almash/EXISTING.md, the master-spec row removed; a search of all 9 Almash repos finds only this entry and its copies in each brand's docs/owner. No workflow or server reads it. Owner step: delete the OPENCLAW_API_KEY variable in the old Vercel project if it still exists (REQ-019 deletes that project).
+- Proof: Dec 19 (REQ-1273 sweep): OPENCLAW_API_KEY dropped from docs/security-hotfix/README.md and docs/handoff/almash/EXISTING.md, the master-spec row removed; a search of all 9 Almash repos finds only this entry and its copies in each brand's docs/owner. No workflow or server reads it. Owner step: delete the OPENCLAW_API_KEY variable in the old Vercel project if it still exists (REQ-019 deletes that project).
 - Test: grep -ril openclaw in every Almash repo (Dec 19): requirements entries only
 - Asked: Nov 28 19:33
 - Owner: "Openclaw is no longer being used. You can remove whatever was set up for that"
@@ -590,7 +590,7 @@ How to use this file:
 
 ### REQ-055 Mobile text fits; What's new and Report a bug on every build
 - Status: done
-- Proof: Checked Dec 23 2026: the 360 px widget test runs in all eight; live on Ajar, Boook, CleanGuys and Zillions. Earlier: kit 0.38.1 (Dec 19, REQ-1223 sweep): bin/portal-widgets-width.mjs opens a signed-in portal page at 360 and 1440, checks the What's new and Report a bug buttons and fails when either dialog reaches past the window (0.38.1 signs in with __Host- cookies). Every brand runs it per staff role and is on the kit bug report: Ajar PR 87, CleanGuys 80, Zillions 99, TokenRocket 76, PiggyBank 57 (migration 0054), AdRunners 77 (0069, old table and door cases kept), BuyBack 62 (0084, native bug report screens, phone menu fix), Boook 92 (0081, crew can now see What's new), all merged Dec 19. Live after the brand deploys.
+- Proof: Checked Dec 23 2026: the 360 px widget test runs in all eight; live on Ajar, Boook, CleanGuys and Zillions. Earlier: kit 0.38.1 (Dec 19, REQ-1273 sweep): bin/portal-widgets-width.mjs opens a signed-in portal page at 360 and 1440, checks the What's new and Report a bug buttons and fails when either dialog reaches past the window (0.38.1 signs in with __Host- cookies). Every brand runs it per staff role and is on the kit bug report: Ajar PR 87, CleanGuys 80, Zillions 99, TokenRocket 76, PiggyBank 57 (migration 0054), AdRunners 77 (0069, old table and door cases kept), BuyBack 62 (0084, native bug report screens, phone menu fix), Boook 92 (0081, crew can now see What's new), all merged Dec 19. Live after the brand deploys.
 - Test: each brand's widget e2e or smoke step (for example zillions tests/e2e/portal-widgets.spec.ts, boook tests/smoke/run.ts) and its bug report DB test
 - Asked: Nov 14 (recorded Dec 4 from the chat audit)
 - Owner: "on mobile, there’s a bunch of things that don’t show up properly, like the what’s new and report a bug thing. The text is just going off on the sides. Make sure to implement all of these for all the Elmash builds."
@@ -1067,7 +1067,7 @@ How to use this file:
 
 ### REQ-108 Reply watch and Reply channels matrix on every brand (CarmaCars REQ-1173)
 - Status: done
-- Proof: Checked Dec 23 2026: the watch, its tick job and Admin > Reply channels are in all seven brands and the hub; live on Ajar, Boook, CleanGuys, Zillions and the hub. AdRunners, TokenRocket and BuyBack carry it to their first deploy. Earlier: kit 0.36.0 (PR 283: sql/reply-watch.sql.tmpl, reply-watch module); kit 0.37.0 (Dec 19, REQ-1223 sweep): app.reply_watch_row() trigger each brand configures on its chat_message and phone_message tables, a conversation reopens on a new message; brand wiring PRs follow. Hub texts (Dec 19): kit 0.39.0 To do hooks (app.reply_todo_open, app.reply_todo_close; a reply closes the To do) and comms noReplyNeeded (STOP, START, codes, automatic replies); hub migration 0028_reply_watch_texts (template applied, hooks write hub.todo, app.reply_watch_row on hub.comms_event, an answered call counts as a reply), minute tick runs app.reply_watch, owner page /reply-channels with ReplyChannelsTable, guide docs/guides/hub-reply-channels.md. Merged Dec 19: almash PR 291 (hub texts, kit 0.39.0); brand chat PRs Boook 91, Ajar 86, CleanGuys 79, Zillions 98, AdRunners 76, TokenRocket 75, BuyBack 61. Live after the hub and brand deploys. Earlier: source on the carmacars branch claude/project-thread-xoirlj: migration 7220 (app.reply_channel_matrix, reply_probes, daily probe, alert rule reply_channel_dead), migration 6780 (app.inbound_ack, app.lead_unanswered, job_lead_reply_watch), web/src/server/reply-channels.ts, web/src/features/reply-channels
+- Proof: Checked Dec 23 2026: the watch, its tick job and Admin > Reply channels are in all seven brands and the hub; live on Ajar, Boook, CleanGuys, Zillions and the hub. AdRunners, TokenRocket and BuyBack carry it to their first deploy. Earlier: kit 0.36.0 (PR 283: sql/reply-watch.sql.tmpl, reply-watch module); kit 0.37.0 (Dec 19, REQ-1273 sweep): app.reply_watch_row() trigger each brand configures on its chat_message and phone_message tables, a conversation reopens on a new message; brand wiring PRs follow. Hub texts (Dec 19): kit 0.39.0 To do hooks (app.reply_todo_open, app.reply_todo_close; a reply closes the To do) and comms noReplyNeeded (STOP, START, codes, automatic replies); hub migration 0028_reply_watch_texts (template applied, hooks write hub.todo, app.reply_watch_row on hub.comms_event, an answered call counts as a reply), minute tick runs app.reply_watch, owner page /reply-channels with ReplyChannelsTable, guide docs/guides/hub-reply-channels.md. Merged Dec 19: almash PR 291 (hub texts, kit 0.39.0); brand chat PRs Boook 91, Ajar 86, CleanGuys 79, Zillions 98, AdRunners 76, TokenRocket 75, BuyBack 61. Live after the hub and brand deploys. Earlier: source on the carmacars branch claude/project-thread-xoirlj: migration 7220 (app.reply_channel_matrix, reply_probes, daily probe, alert rule reply_channel_dead), migration 6780 (app.inbound_ack, app.lead_unanswered, job_lead_reply_watch), web/src/server/reply-channels.ts, web/src/features/reply-channels
 - Test: packages/kit/src/sql/tests/24_reply_watch.sql, hub/db/tests/27_reply_watch.sql, packages/kit/src/comms/comms.test.ts
 - Asked: Dec 15 2026 (owner, CarmaCars REQ-1173); passed on Dec 18 by the CarmaCars reply-channels thread
 - Owner: "Almash: the same ack and watch for each brand"
@@ -1083,7 +1083,7 @@ How to use this file:
 - Rule: one matrix lists every admin setup task for every brand; Claude does each task an API allows and lists only the real button clicks for the owner.
 - Done when: the matrix is complete and the click list fits on one page.
 
-### REQ-110 Keep every brand's pages fresh for Google's January 2027 core update (CarmaCars REQ-1229)
+### REQ-110 Keep every brand's pages fresh for Google's January 2027 core update (CarmaCars REQ-1279)
 - Status: done
 - Asked: Dec 21 2026 (owner sent instagram.com/p/DhFwa-djh_A, a carousel on Google's January 2027 core update, with the words "Follow this everywhere"; relayed by the coordinator for the Almash brands)
 - Owner: "Follow this everywhere". The post: Google grades (1) is it still true and (2) does it answer the full question. Do not just change the date: Google's helpful content guide asks if dates were changed to seem fresh when the content did not substantially change. Three moves: find old winners (pages that still get clicks but have not been touched in a while), fix what changed, answer the next question, then update the date.
@@ -1105,7 +1105,7 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 22 2026 02:54 UTC (owner)
 - Owner: "Implement all changes we've done for CarmaCars to all other Almash builds."
-- Rule: build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1225, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.
+- Rule: build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1275, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.
 - Gaps found against CarmaCars train 4z36 (kit 0.45.1): voice input on long text fields (1190), alert cards grouped by person with hot visitor score band and reasons (1247, 1248), game stats by day, 7, 30, 90 days and all time with a chart (1249), one layer stack so pop-ups never cover each other (1178), hub texts wait for Quo credits (1228), call pop-up without Edit and with linked caller (1233), one combined menu for staff with two portals (1240).
 - Proof: Dec 25 2026: the live map of every business in the hub (almash PR 355, kit 0.57.0, live); held December changes in ajar 119, boook.ca 118 and cleanguys 104, merged. Earlier: docs/almash-port/carmacars-port-dec22.md (every item with its state). Kit 0.46.0 dictation, 0.46.1 private links, 0.47.0 and 0.47.1 lead dashboard and grouped alerts, 0.48.0 Lens fixes and component rules; hub 0029 texts, layers and call pop-up. Brand PRs: ajar 99 and 100, boook.ca 103 to 105, zillions 112 to 115, buybackprogram.ca 75 to 78, adrunners 88 to 91, cleanguys 90 to 92, tokenrocket.ca 87 to 89, piggybank 68 to 70. Open: the HELD and WAITS rows of the table.
 - Test: each brand's db/tests/99_lead_dashboard.sql and page-field.test.ts, ajar db/tests/99_still_out.sql, boook.ca db/tests/57_still_in.sql, packages/kit/src/lens/recorder.test.ts, packages/kit/src/lint/component-rules.test.ts
@@ -1199,3 +1199,13 @@ How to use this file:
 - Proof: Boook reads the public fleet API live (src/server/fleet.ts) and Ajar's feed every 30 minutes (job supply-ajar); Ajar reads Boook's feed every 30 minutes. Boook PR 119, live Dec 25 2026 01:45 UTC: job fleet-watch raises an alert when the car list stops; a change in the feed is on the page within 31 seconds. CarmaCars keeps its feed 5 minutes until its REQ-1366 is live, then 1 minute. Open: the same watch and measured time on Ajar, and cars posted on Boook or Ajar reaching CarmaCars (CarmaCars REQ-1366, waiting for its release)
 - Test: Boook smoke run (car feed: new car, changed price, removed car); Ajar GAP
 - Done when: the refresh time is measured on both sites, a stopped or drifting feed raises an alert on both, and a test proves that a new car, a changed price and a removed car reach the page.
+
+### REQ-127 Staff read What's new to the end, never redo the academy, and every change reaches guides, academy and decks
+- Status: in progress
+- Asked: Dec 24 2026 and Dec 25 2026 (owner)
+- Owner (Dec 24 2026): "make sure that when you're updating the Academy, you're not forcing people to redo it... staff have to scroll through the what's new in order to move forward so they can see the changes that have been made."
+- Owner (Dec 25 2026): "make sure all these changes that you're making are reflecting each business's guide and academy and stuff like that. And investor decks."
+- Rule: in every business, the What's new pop-up cannot be closed before its end was reached and shows every unseen note; an academy section keeps its slug, so a pass is kept; a change to the screens ships with its guide, What's new note, release note (the investor deck reads it) and corrected academy text, or a line that says why not.
+- Proof: kit 0.60.0 (packages/kit/src/whatsnew, packages/kit/src/learn/release.ts, docs/changes/kit-0.60.0.md). Open: each brand takes the kit version
+- Test: packages/kit/src/whatsnew/whatsnew.test.ts, packages/kit/src/learn/release.test.ts
+- Done when: every brand runs kit 0.60.0 or later, its CI runs `learn:check`, and its staff pop-up needs the scroll on the live site.
