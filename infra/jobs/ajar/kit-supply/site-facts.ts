@@ -5,7 +5,10 @@ import type { SupplyKind } from './kinds.ts';
 export interface Facts {
   checkin?: string; checkout?: string; min_nights?: number; season?: { from: number; to: number }; year_round?: true;
   since?: number; family?: true; units?: number; max_people?: number; min_hours?: number;
+  /** the smallest and the largest number of bedrooms it rents; the kinds of home; opening times as [first day, last day, opens, closes], Monday is 1 */
+  bedrooms?: { from: number; to: number }; homes?: Home[]; hours?: Array<[number, number, string, string]>;
 }
+export type Home = 'house' | 'cottage' | 'cabin' | 'chalet' | 'condo' | 'suite' | 'room' | 'villa' | 'tiny_home' | 'yurt' | 'dome';
 type Group = 'stay' | 'boat' | 'chauffeur';
 const group = (k: SupplyKind): Group => (k === 'jet_ski' ? 'boat' : k === 'car' ? 'chauffeur' : k);
 
@@ -41,6 +44,9 @@ const month = (s: string) => MONTH.find(([re]) => re.test(s))![1];
 const UNITS = new RegExp(`\\b(?:our|has|have|with|offers?|offering|features?|featuring|of|nos|poss[eè]de|compte|offre) ${N} (?:[\\p{L}-]+ ){0,3}?(guest ?rooms|rooms|cottages|cabins|suites|units|chalets|chambres|villas|yurts|domes)\\b`, 'iu');
 const PEOPLE = new RegExp(`\\b(?:up to|maximum of|max\\.?|sleeps?(?: up to)?|accommodates?(?: up to)?|capacity(?: of|:)?|jusqu'[aà]|capacit[eé](?: de)?) ${N}(?: (?:people|persons?|passengers?|guests?|adults|personnes|passagers))?\\b`, 'gi');
 
+const own = (w: string) => new RegExp(`\\b(?:bed(?:room)?|our|private|entire|whole|rental|housekeeping|deluxe|lakefront|waterfront|lakeside|cozy|heated|nos|chambres) (?:${w})\\b|\\b(?:${w}) (?:rentals?|for rent|[aà] louer)\\b|\\blocations? (?:de |d['’])(?:${w})\\b`, 'i');
+const HOMES: Array<[Home, RegExp]> = [['house', own('houses?|homes?|guest ?houses?|farm ?houses?|maisons?')], ['cottage', /\bcottages\b/i], ['cabin', /\bcabins\b/i], ['chalet', /\bchalets\b/i], ['condo', own('condos?|condominiums?|apartments?|appartements?')], ['suite', /\bsuites\b/i],
+  ['room', /\b(guest ?rooms|motel rooms|hotel rooms|our rooms|(?:queen|king|double|single|standard|deluxe|kitchenette) rooms?|nos chambres)\b/i], ['villa', own('villas?')], ['tiny_home', /\btiny (?:homes|houses)\b|\bmini[- ]maisons\b/i], ['yurt', /\byurts?\b|\byourtes?\b/i], ['dome', /\b(?:geo)?domes\b/i]];
 /** Facts from the visible words. A fact that does not look right is left out: no fact is better than a wrong one. */
 export function factsIn(text: string, kind: SupplyKind, thisYear = new Date().getFullYear()): Facts {
   const g = group(kind), out: Facts = {};
@@ -49,6 +55,9 @@ export function factsIn(text: string, kind: SupplyKind, thisYear = new Date().ge
     const n = new RegExp(`\\b${N}[- ]nights? min(?:imum)?\\b|\\bmin(?:imum)?(?: stay)?(?: of| is|:)? ${N}[- ]nights?\\b|\\bminimum (?:de )?${N} nuits?\\b`, 'i').exec(text), nights = within(num(n?.[1] ?? n?.[2] ?? n?.[3]), 2, 14);
     if (nights) out.min_nights = nights;
     const u = UNITS.exec(text), units = within(num(u?.[1]), 3, 150); if (units) out.units = units;
+    const beds = [...text.matchAll(new RegExp(`\\b${N}[- ]?(?:bed ?rooms?|bdrms?)\\b|\\b${N} chambres? [aà] coucher\\b`, 'gi'))].slice(0, 200).map((m) => within(num(m[1] ?? m[2]), 1, 12)).filter((n) => n !== undefined);
+    if (beds.length) out.bedrooms = { from: Math.min(...beds), to: Math.max(...beds) };
+    const homes = HOMES.filter(([, re]) => re.test(text)).map(([k]) => k); if (homes.length) out.homes = homes;
   } else {
     const n = new RegExp(`\\b${N}[- ]hours? min(?:imum)?\\b|\\bmin(?:imum)?(?: of| is|:)? ${N}[- ]hours?\\b|\\bminimum (?:de )?${N} heures?\\b`, 'i').exec(text), hours = within(num(n?.[1] ?? n?.[2] ?? n?.[3]), 2, 12);
     if (hours) out.min_hours = hours;
@@ -66,6 +75,21 @@ export function factsIn(text: string, kind: SupplyKind, thisYear = new Date().ge
   return out;
 }
 
+const DAYS = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su'], dayNo = (v: unknown): number => DAYS.indexOf(String(v).replace(/^.*\//, '').slice(0, 2).toLowerCase()) + 1;
+const at = (v: unknown): string | null => { const m = /^(\d{1,2}):(\d{2})/.exec(String(v ?? '')); return m && Number(m[1]) < 25 && Number(m[2]) < 60 ? `${m[1]!.padStart(2, '0')}:${m[2]}` : null; };
+/** Opening times from openingHours or openingHoursSpecification: days that follow each other with the same times are one line. */
+function openTimes(o: Record<string, unknown>): Array<[number, number, string, string]> {
+  const day: Array<[string, string] | undefined> = [], put = (d: number, a: string | null, b: string | null) => { if (d > 0 && a && b && a !== b) day[d] = [a, b]; };
+  const spec = o.openingHoursSpecification, lines = o.openingHours;
+  for (const s of (Array.isArray(spec) ? spec : spec ? [spec] : []).slice(0, 14) as Array<Record<string, unknown> | null>) if (s && typeof s === 'object' && !s.validFrom) for (const d of Array.isArray(s.dayOfWeek) ? s.dayOfWeek : [s.dayOfWeek]) put(dayNo(d), at(s.opens), at(s.closes));
+  for (const l of (Array.isArray(lines) ? lines : lines ? [lines] : []).slice(0, 14)) {
+    const m = /^\s*((?:Mo|Tu|We|Th|Fr|Sa|Su)[a-z]*(?:\s?[-,]\s?(?:Mo|Tu|We|Th|Fr|Sa|Su)[a-z]*)*)\s+(\d{1,2}:\d{2})\s?-\s?(\d{1,2}:\d{2})/i.exec(String(l)); if (!m) continue;
+    for (const part of m[1]!.split(',')) { const [a, b] = part.split('-').map(dayNo) as [number, number | undefined]; for (let d = a; d > 0 && d <= (b ?? a); d++) put(d, at(m[2]), at(m[3])); }
+  }
+  const out: Array<[number, number, string, string]> = [];
+  for (let d = 1; d <= 7; d++) { const t = day[d], last = out.at(-1); if (!t) continue; if (last && last[1] === d - 1 && last[2] === t[0] && last[3] === t[1]) last[1] = d; else out.push([d, d, ...t]); }
+  return out;
+}
 /** What the page tells machines (schema.org in JSON-LD): the same facts, and the words of its amenities. A broken block is skipped. */
 export function structured(html: string, kind: SupplyKind): { facts: Facts; words: string; price: number | null } {
   const facts: Facts = {}, words: string[] = []; let price: number | null = null, seen = 0;
@@ -84,6 +108,7 @@ export function structured(html: string, kind: SupplyKind): { facts: Facts; word
       if (p && Number(p[1]) >= 45 && Number(p[1]) <= 2500) price = Math.min(price ?? Infinity, Number(p[1]));
     }
     if (/Business|Lodging|Hotel|Motel|Organization|Inn|BedAndBreakfast/i.test(type) && typeof o.foundingDate === 'string') { const y = Number(o.foundingDate.slice(0, 4)); if (y >= 1850 && y <= new Date().getFullYear()) facts.since = y; }
+    if (!facts.hours && /Business|Lodging|Rental|Service|Store|Marina|Travel|Tour|Taxi/i.test(type)) { const h = openTimes(o); if (h.length) facts.hours = h; }
     if (Array.isArray(o.amenityFeature)) for (const f of o.amenityFeature.slice(0, 60)) { const a = f as { name?: unknown; value?: unknown } | null; if (a && typeof a.name === 'string' && a.value !== false && !/^(false|no)$/i.test(String(a.value))) words.push(a.name.slice(0, 80)); }
     for (const x of Object.values(o)) if (x && typeof x === 'object') visit(x, depth + 1);
   };
@@ -123,6 +148,10 @@ export function cleanFacts(v: unknown): Facts {
   for (const [k, lo, hi] of [['min_nights', 1, 60], ['since', 1700, 2100], ['units', 1, 500], ['max_people', 1, 500], ['min_hours', 1, 24]] as const) { const n = o[k]; if (typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi) out[k] = n; }
   const s = o.season as { from?: unknown; to?: unknown } | undefined, m = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 12;
   if (s && m(s.from) && m(s.to)) out.season = { from: s.from, to: s.to };
+  const b = o.bedrooms as { from?: unknown; to?: unknown } | undefined, few = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 12;
+  if (b && few(b.from) && few(b.to) && b.from <= b.to) out.bedrooms = { from: b.from, to: b.to };
+  if (Array.isArray(o.homes)) { const h = HOMES.map(([k]) => k).filter((k) => (o.homes as unknown[]).includes(k)); if (h.length) out.homes = h; }
+  if (Array.isArray(o.hours)) { const h = o.hours.filter((x): x is [number, number, string, string] => Array.isArray(x) && x.length === 4 && [x[0], x[1]].every((d) => Number.isInteger(d) && d >= 1 && d <= 7) && [x[2], x[3]].every((t) => typeof t === 'string' && /^\d\d:\d\d$/.test(t))).slice(0, 7); if (h.length) out.hours = h; }
   if (o.year_round === true) out.year_round = true; if (o.family === true) out.family = true;
   return out;
 }
