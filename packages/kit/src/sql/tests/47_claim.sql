@@ -130,4 +130,8 @@ select app.biz_claim_stop((select t from n47));
 select test.eq('"I did not ask for this" ends it, and the link with it', (select status || why from app.biz_claim where email = 'info@slowtwo.example.test') || pg_temp.refused(format('select app.biz_claim_enter(%L)', jsonb_build_object('token', (select t from n47)))), 'endednot askedThis link has ended or was already used. Ask for a new one.');
 select test.eq('and nobody can start it again there for a week', pg_temp.start('slow-two', 'info@slowtwo.example.test', 'f10') ->> 'send', null::text);
 
+-- ---------------------------------------------------------------- a person deletes the account
+select app.biz_claim_forget('00000000-0000-4000-8000-0000004700ff', 'Crew@lakeboats.example.test');
+select test.eq('what a claim keeps about the person goes; the signature stays as a fact', (select count(*) filter (where email = 'crew@lakeboats.example.test') || '/' || bool_and(name is null and terms_name is null and before is null and details = '{}' and terms_at is not null)::text from app.biz_claim where id = :'wrong' or email = 'crew@lakeboats.example.test'), '0/true');
+
 select test.eq('no browser role reaches any of it', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace, unnest(array['anon', 'authenticated']) r where n.nspname = 'app' and p.proname like 'biz\_claim%' and has_function_privilege(r, p.oid, 'execute')), 0::bigint);
