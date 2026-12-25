@@ -53,11 +53,17 @@ select test.lives('after a release a new hold may be taken', $$select app.paymen
 select test.lives('a refund is recorded', $$select app.refund_event('{"refund_id": "re_1", "status": "succeeded", "amount": 2000, "intent_id": "pi_1"}')$$);
 select test.lives('the same refund again changes nothing', $$select app.refund_event('{"refund_id": "re_1", "status": "succeeded", "amount": 2000, "intent_id": "pi_1"}')$$);
 select test.eq('the payment shows what was refunded', (select refunded_cents from app.payment where intent_id = 'pi_1'), 2000::bigint);
+select test.lives('the bank refuses the refund later', $$select app.refund_event('{"refund_id": "re_1", "status": "failed", "amount": 2000, "intent_id": "pi_1", "failure_reason": "closed account"}')$$);
+select test.eq('the books keep it and Finance is asked, once', (select refunded_cents::text from app.payment where intent_id = 'pi_1') || ' ' || (select count(*) from app.todo where source like 'refund_returned:%'), '2000 1');
+select app.refund_event('{"refund_id": "re_1", "status": "failed", "amount": 2000, "intent_id": "pi_1"}');
+select test.eq('told again, still one To do', (select count(*) from app.todo where source like 'refund_returned:%'), 1::bigint);
 select test.throws('refunds cannot be more than what was taken', $$select app.refund_event('{"refund_id": "re_2", "status": "succeeded", "amount": 3001, "intent_id": "pi_1"}')$$, 'cannot be more');
 select test.eq('the refused refund left nothing', (select count(*) from app.payment where kind = 'refund'), 1::bigint);
 select test.lives('a running total adds only what is missing', $$select app.refund_event('{"refund_id": "ch_1:5000", "status": "succeeded", "amount": 5000, "charge_id": "ch_1", "total": true}')$$);
 select test.eq('now refunded in full', (select refunded_cents from app.payment where intent_id = 'pi_1'), 5000::bigint);
 select test.eq('a refund of an unknown payment is ignored', app.refund_event('{"refund_id": "re_x", "status": "succeeded", "amount": 5, "intent_id": "pi_unknown"}'), null::uuid);
+select app.dispute_event('{"dispute_id": "dp_x", "status": "needs_response", "amount": 5, "intent_id": "pi_unknown"}');
+select test.eq('a dispute of an unknown payment is ignored', (select count(*) from app.payment_dispute), 0::bigint);
 select test.lives('a dispute marks the payment', $$select app.dispute_event('{"dispute_id": "dp_1", "status": "needs_response", "amount": 5000, "intent_id": "pi_1"}')$$);
 select test.eq('disputed', (select disputed from app.payment where intent_id = 'pi_1'), true);
 

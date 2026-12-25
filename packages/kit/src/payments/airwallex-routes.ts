@@ -1,6 +1,6 @@
 import type { Intent } from './adapter.ts';
-import type { AirwallexAdapter } from './airwallex.ts';
-import { verifyAirwallexWebhook } from './airwallex-api.ts';
+import { refundOf, type AirwallexAdapter } from './airwallex.ts';
+import { verifyAirwallexWebhook, type AirwallexApi } from './airwallex-api.ts';
 
 /** What a route handler answers: the HTTP status and the JSON body. */
 export interface RouteAnswer { status: number; body: Record<string, unknown> }
@@ -22,7 +22,7 @@ export function intentAsEvent(i: Intent): { type: string; data: { object: Record
 //   POST /api/webhooks/airwallex          the signature is checked on the raw body (x-timestamp, x-signature, HMAC-SHA256 with
 //        the notification URL's secret, 10-minute tolerance), then the payment is read from Airwallex, never taken from the
 //        event body. The answer is a Stripe-shaped event, so the business runs it through the same `paymentEventCalls`.
-//        Refund and dispute events come back as `other` for the business to record once each (their own database step).
+//        Refund and dispute events come back as `other`: the business runs them through `airwallexRecordCalls`, once each.
 // The business's route checks its own same-origin guard and rate limit first, then calls these.
 
 export async function airwallexConfirm(a: AirwallexAdapter, raw: string): Promise<RouteAnswer> {
@@ -65,4 +65,26 @@ export async function airwallexWebhook(a: AirwallexAdapter, raw: string, headers
   // a payment still waiting on the person or the bank is not a failure: nothing to settle yet
   if (i.status === 'requires_action' || i.status === 'processing' || i.status === 'requires_confirmation') return { ok: true, eventId, event: null, ignored: `still ${i.status}` };
   return { ok: true, eventId, event: intentAsEvent(i) };
+}
+
+/** The database call for a refund or dispute event (`other` of `airwallexWebhook`), claimed once like every other event. The
+ *  object is read again from Airwallex: a refund made in its dashboard, one the bank refuses days later, and every dispute
+ *  are recorded as they are now. Another event answers no call. An object that cannot be found throws: answer 500, so
+ *  Airwallex sends it again. The Airwallex account is shared by the brands: the database ignores a payment it does not know. */
+export async function airwallexRecordCalls(api: Pick<AirwallexApi, 'refunds' | 'disputes'>, other: { name: string; object: Record<string, unknown> }): Promise<Array<{ fn: 'refund_event' | 'dispute_event'; args: { p: Record<string, unknown> } }>> {
+  const refund = other.name.startsWith('refund.');
+  if (!refund && !other.name.startsWith('payment_dispute.')) return [];
+  const { id, payment_intent_id: of } = other.object;
+  if (typeof id !== 'string' || !id || typeof of !== 'string' || !of) throw new Error('the event names no object');
+  if (refund) {
+    const r = (await api.refunds({ payment_intent_id: of, page_size: 100 })).items.find((x) => x.id === id);
+    if (!r) throw new Error('refund not found at Airwallex');
+    const f = refundOf(r);
+    return [{ fn: 'refund_event', args: { p: { refund_id: f.id, status: f.status, amount: f.amountCents, intent_id: of, charge_id: null, failure_reason: f.failureReason, metadata: r.metadata ?? {} } } }];
+  }
+  const d = (await api.disputes({ payment_intent_id: of, size: 100 })).items.find((x) => x.id === id);
+  if (!d) throw new Error('dispute not found at Airwallex');
+  // the words the database and the desks already know: money kept is won, money given up is lost
+  const said = String(d.status ?? 'unknown').toLowerCase(), s = ({ accepted: 'lost', reversed: 'won', requires_response: 'needs_response' } as Record<string, string>)[said] ?? said;
+  return [{ fn: 'dispute_event', args: { p: { dispute_id: d.id, status: s, amount: d.amount === undefined ? null : Math.round(d.amount * 100), reason: d.reason?.type ?? null, intent_id: of, charge_id: null, evidence_due_at: d.due_at ?? null } } }];
 }
