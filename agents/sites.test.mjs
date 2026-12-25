@@ -1,0 +1,151 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handle, mcpTools, post } from './relay.mjs';
+import { lessonText, siteAcademy, siteAgents, sitePrompt, siteSystem, siteWork } from './sites.mjs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { dayCap, dayStep, onlyIn, parseAnswers, parseResult } from './agent.mjs';
+import { SafeLedger } from './spend.mjs';
+
+const TOOLS = [{ name: 'read_note', about: 'Read a note.', write: false, params: { number: { type: 'integer' } }, required: ['number'] }, { name: 'reply', about: 'Answer.', write: true, params: { body: { type: 'string' } }, required: ['body'] }];
+
+/** A site that answers from a table of ops, and remembers what it was asked. */
+function site(t, ops) {
+  const asked = [], real = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { const { op, args } = JSON.parse(o.body); asked.push([op, args, url, o.headers]); const a = typeof ops[op] === 'function' ? ops[op](args) : ops[op]; return new Response(JSON.stringify(a ?? { ok: false, error: `no ${op}` })); };
+  t.after(() => { globalThis.fetch = real; });
+  return asked;
+}
+const A = { biz: 'shop', role: 'support', site: 'https://shop.example.test', key: 'k' };
+
+test('relay: the site\'s tools reach the model; only a changing tool takes confirm', () => {
+  const [r, w] = mcpTools(TOOLS);
+  assert.deepEqual(r.inputSchema, { type: 'object', properties: { number: { type: 'integer' } }, required: ['number'], additionalProperties: false });
+  assert.equal(r.annotations.readOnlyHint, true);
+  assert.equal(w.inputSchema.properties.confirm.type, 'boolean');
+  assert.deepEqual(w.inputSchema.required, ['body']);
+});
+
+test('relay: a call carries the item, and confirm only when it is true; a refusal is told as an error', async () => {
+  const calls = [];
+  const op = async (name, args) => { calls.push([name, args]); return args.args.body === 'no' ? { ok: true, refused: true, message: 'Not that.' } : args.args.body === 'bad' ? { ok: false, error: 'Switched off.' } : { ok: true, preview: true }; };
+  const call = (args) => handle({ id: 1, method: 'tools/call', params: { name: 'reply', arguments: args } }, 'item-1', op);
+  assert.equal((await call({ body: 'hi', confirm: 'yes' })).result.isError, false);
+  assert.deepEqual(calls[0], ['call', { id: 'item-1', tool: 'reply', args: { body: 'hi' }, confirm: false }]);
+  await call({ body: 'hi', confirm: true });
+  assert.equal(calls[1][1].confirm, true);
+  assert.equal((await call({ body: 'no' })).result.isError, true);
+  assert.match((await call({ body: 'bad' })).result.content[0].text, /Switched off/);
+  assert.equal(await handle({ method: 'notifications/initialized' }, 'x', op), null);
+  assert.equal((await handle({ id: 2, method: 'nope' }, 'x', op)).error.code, -32601);
+  const down = await handle({ id: 3, method: 'tools/call', params: { name: 'reply', arguments: {} } }, 'x', async () => { throw new Error('gone'); });
+  assert.match(down.result.content[0].text, /did not answer \(gone\)/);
+});
+
+test('relay: a dropped connection is tried again, a refusal is not', async () => {
+  let n = 0;
+  assert.deepEqual(await post('https://s.example.test', 'k', 'x', {}, { waits: [0, 0], f: async () => { if (++n < 3) throw new Error('reset'); return new Response('{"ok":true}'); } }), { ok: true });
+  assert.equal(n, 3);
+  n = 0;
+  assert.equal((await post('https://s.example.test', 'k', 'x', {}, { waits: [0, 0], f: async () => { n++; return new Response('{"ok":false,"error":"no"}', { status: 401 }); } })).error, 'no');
+  assert.equal(n, 1);
+});
+
+test('sites: the agents named by the environment, one role of each business in turn; a key with no address is left out', () => {
+  const env = { ALMASH_SITE_AA: 'https://aa.example.test/', ALMASH_SITEKEY_AA__SALES: 'k1', ALMASH_SITEKEY_AA__GUEST_SUPPORT: 'k2', ALMASH_SITE_BB: 'https://bb.example.test', ALMASH_SITEKEY_BB__ADMIN: 'k3', ALMASH_SITEKEY_CC__ADMIN: 'k4', ALMASH_SITEKEY_BB__SALES: '' };
+  assert.deepEqual(siteAgents(env).map((a) => `${a.biz}/${a.role}@${a.site}`), ['aa/sales@https://aa.example.test', 'bb/admin@https://bb.example.test', 'aa/guest_support@https://aa.example.test']);
+});
+
+test('sites: an item is taken, run with only the site\'s tools, and reported; the log names no customer', async (t) => {
+  const asked = site(t, { next: { ok: true, rules: 'RULES', brief: 'BRIEF', label: 'Support', preview_only: true, item: { id: 'i1', number: 'AG-7', source: 'inbox', attempt: 1, title: 'Chat with Dana Example', detail: 'hello' } }, tools: { ok: true, tools: TOOLS }, finish: { ok: true } });
+  const logs = [];
+  let opts;
+  const r = await siteWork(A, { step: { max_priority: 2 }, parse: parseResult, log: (...a) => logs.push(a.join(' ')), run: async (o) => { opts = o; return { code: 0, out: 'ok\nRESULT {"result":"done","summary":"Answered."}' }; } });
+  assert.equal(r, 'done');
+  assert.deepEqual(asked.map((x) => x[0]), ['next', 'tools', 'finish']);
+  assert.deepEqual(asked[0][1], { max_priority: 2 });
+  assert.equal(asked[0][3]['user-agent'], 'almash-agent/shop-support');
+  assert.deepEqual(asked[2][1], { id: 'i1', result: 'done', summary: 'Answered.' });
+  assert.deepEqual(opts.allowedTools, ['mcp__site__read_note', 'mcp__site__reply']);
+  assert.equal(opts.mcpServers.site.env.AGENT_ITEM, 'i1');
+  assert.match(opts.system, /RULES[\s\S]*BRIEF[\s\S]*only preview/);
+  assert.match(opts.prompt, /ITEM AG-7/);
+  assert.doesNotMatch(logs.join('\n'), /Dana/);
+});
+
+test('sites: a run whose tools never connected is started once more, and a run that stops is reported as failed', async (t) => {
+  const asked = site(t, { next: { ok: true, item: { id: 'i1', number: 'AG-8', source: 'todo', attempt: 1, title: 'x' } }, tools: { ok: true, tools: TOOLS }, finish: { ok: true } });
+  let n = 0;
+  await siteWork(A, { parse: parseResult, log: () => {}, run: async (o) => { n++; o.onInit([{ name: 'site', status: 'failed' }]); return { code: 1, out: '', err: 'broke' }; } });
+  assert.equal(n, 2);
+  assert.equal(asked.at(-1)[1].result, 'failed');
+});
+
+test('sites: nothing waiting, and an untrained agent', async (t) => {
+  let why = '';
+  site(t, { next: () => ({ ok: true, item: null, why }) });
+  assert.equal(await siteWork(A, {}), 'idle');
+  why = 'It has training to pass first.';
+  assert.equal(await siteWork(A, {}), 'untrained');
+});
+
+test('sites: the academy is the staff quiz: a wrong try is explained, three tries, then it stops', async (t) => {
+  const section = { slug: 's1', title: 'One', lessons: [{ title: 'L', scenes: [{ kind: 'steps', caption: 'Say hello.', points: ['First', 'Second'] }] }], questions: [{ prompt: 'Q?', options: ['a', 'b'] }] };
+  let right = false, tries = 0;
+  const asked = site(t, { academy: () => ({ ok: true, academy: { trained: right, passed: right ? 1 : 0, sections: 1 }, section: right ? null : section }), academy_submit: (x) => { tries++; right = x.answers[0] === 1; return { ok: true, result: { passed: right, correct: right ? 1 : 0, total: 1, results: [{ right, explain: 'Because.' }] } }; } });
+  const prompts = [];
+  const go = (answers) => siteAcademy(A, { answersOf: parseAnswers, log: () => {}, paused: () => false, run: async (o) => { prompts.push(o.prompt); return { code: 0, out: `ANSWERS {"1":${answers.shift()}}` }; } });
+  assert.equal(await go([0, 1]), true);
+  assert.equal(tries, 2);
+  assert.match(prompts[1], /question 1: Because\./);
+  assert.equal(asked.filter((x) => x[0] === 'academy').length, 2);
+  right = false; tries = 0;
+  assert.equal(await go([0, 0, 0, 1]), false);
+  assert.equal(tries, 3);
+  assert.equal(await siteAcademy(A, { paused: () => true, log: () => {} , answersOf: parseAnswers, run: async () => assert.fail('no run while paused') }), false);
+  assert.equal(lessonText(section.lessons[0]), '### L\nSay hello.. First. Second');
+});
+
+test('sites: the words of a run', () => {
+  assert.equal(siteSystem({ rules: 'R', brief: 'B', label: 'Sales', note: 'Be kind.' }, 'C'), 'C\n\nR\n\nB\n\nExtra instructions from the Admin for the Sales agent:\nBe kind.');
+  assert.match(sitePrompt({ number: 'AG-1', source: 'ask', attempt: 2, title: 'T' }), /RESULT \{/);
+});
+
+test('the month\'s limit in even parts: a day may take 1.5 times its part, and never less than one run', () => {
+  const now = new Date('2026-12-02T12:00:00Z'), end = new Date('2027-01-01T00:00:00Z');
+  assert.equal(dayCap({ limit: 9, spent: 0, today: 0 }, now, end), 0.45); // 30 days left
+  assert.equal(dayCap({ limit: 9, spent: 0.4, today: 0.4 }, now, end), 0.45, 'what today spent does not shrink today');
+  assert.equal(dayCap({ limit: 9, spent: 8.7, today: 0 }, now, end), 0.05);
+  assert.equal(dayCap({ limit: 9, spent: 3, today: 0 }, new Date('2026-12-31T12:00:00Z'), end), 9);
+});
+
+test('what may be taken: nothing when the month or the day is over, only what is urgent near the day\'s part', () => {
+  assert.equal(dayStep({ paused: true }), null);
+  assert.equal(dayStep({ dayOver: true }), null);
+  assert.deepEqual(dayStep({ dayNear: true }), { max_priority: 2 });
+  assert.deepEqual(dayStep({}), {});
+});
+
+test('the ledger counts what is unsure: a cut run at its full budget, an unreadable file as the whole month', () => {
+  const f = join(mkdtempSync(join(tmpdir(), 'spend-')), 'spend.json'), now = new Date('2026-12-10T12:00:00Z');
+  const L = () => new SafeLedger(f, { creditUsd: 10 });
+  assert.equal(L().status(now).spent, 0);
+  L().hold(0.15, 'x'); L().settle(0.02, now, 'x');
+  assert.equal(L().recover(now, 0.15), 0);
+  L().hold(0.15, 'x');
+  assert.equal(L().recover(now, 0.15), 0.15);
+  assert.equal(L().status(now).spent, 0.17);
+  writeFileSync(f, '{"per');
+  assert.equal(L().status(now).spent, 0.17, 'the copy stands in');
+  for (const bad of ['', '{}', 'null', '{"period":"2026-12-01"}', '{"period":"2026-12-01","usd":"x"}']) {
+    writeFileSync(f, bad); writeFileSync(`${f}.bak`, bad);
+    assert.equal(L().status(now).paused, true, bad);
+  }
+});
+
+test('the hub\'s agents read their own folder only', () => {
+  const g = onlyIn('/state/knowledge/line');
+  for (const [tool, input] of [['Read', { file_path: '/state/knowledge/line/ajar/lessons.md' }], ['Grep', { pattern: 'refund' }], ['Glob', { pattern: '**/*.md' }], ['Grep', { pattern: '../x', path: 'ajar' }]]) assert.equal(g(tool, input), null, JSON.stringify(input));
+  for (const [tool, input] of [['Read', { file_path: '/proc/1/environ' }], ['Read', { file_path: '../admin/x' }], ['Grep', { pattern: 'KEY', path: '/' }], ['Glob', { pattern: '/state/**' }], ['Read', { file_path: '/state/knowledge/line2/x' }]]) assert.match(g(tool, input), /handbook/, JSON.stringify(input));
+});

@@ -10,10 +10,10 @@ name: infra
 # The first build of the server is server-provision's (it runs before the deploy users exist).
 on:
   pull_request:
-    paths: ['infra/**', '.github/workflows/infra.yml', '.github/workflows/server-*.yml', '.github/workflows/deploy-brand.yml']
+    paths: ['infra/**', 'agents/**', '.github/workflows/infra.yml', '.github/workflows/server-*.yml', '.github/workflows/deploy-brand.yml']
   push:
     branches: [main]
-    paths: ['infra/**', '.github/workflows/infra.yml', '.github/workflows/server-*.yml', '.github/workflows/deploy-brand.yml']
+    paths: ['infra/**', 'agents/**', '.github/workflows/infra.yml', '.github/workflows/server-*.yml', '.github/workflows/deploy-brand.yml']
   workflow_dispatch:
     inputs:
       deploy:
@@ -38,7 +38,7 @@ jobs:
         run: |
           cd infra
           files=(bootstrap.sh bin/almash bin/almash-ssh-gate lib/*.sh pg/*.sh ci/*.sh tests/*.sh backup/*.sh compose/pg/wal-archive.sh
-            server/*.sh)
+            server/*.sh agents/*.sh)
           for f in "${files[@]}"; do bash -n "$f"; done
           shellcheck -x "${files[@]}"
           bash tests/sourcing-refresh.test.sh
@@ -52,10 +52,11 @@ jobs:
           bash tests/mail-auth.test.sh
           bash tests/public-logs.test.sh
           bash tests/health-waits.test.sh
+          bash tests/site-agents.test.sh
           bash tests/files-kept.test.sh
           bash tests/files-backup.test.sh
           bash tests/live-check.test.sh
-          node --test 'hosts/*.test.mjs'
+          node --test 'hosts/*.test.mjs' '../agents/*.test.mjs'
       - name: White label end to end (the real Caddyfile and Caddy, almash-hosts, two made-up businesses)
         run: |
           image=$(sed -n 's/^    image: \(caddy:.*\)/\1/p' infra/compose/edge/docker-compose.yml)
