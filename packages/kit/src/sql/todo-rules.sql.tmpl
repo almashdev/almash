@@ -3,7 +3,7 @@
 --   1. The right role. A To do written without a role gets the one its rule names. An Admin only gets a kind with a written reason.
 --   2. One To do per person. A second "contact this person" To do is added to the open one as a line, not as another To do.
 --      Not merged: anything about money, a missed call or a waiting chat (each stays until it is answered), a To do that is paused, or
---      that belongs to somebody else.
+--      that belongs to somebody else. When a job closes the first one, what joined it opens again.
 --   3. Work an agent handed back: a new note goes on the open To do. It closes once the person has their answer, the next daily check
 --      went through, or the month it was about is over. What was handed back only because the agents were paused goes back to them.
 --   4. A staff request is told to whoever decides, and the answer to whoever asked.
@@ -36,11 +36,13 @@ insert into app.todo_rule (src, role, admin_only) values
   ('payout_failed', 'admin', 'Only an Admin releases or cancels a payout.'),
   ('payout_wallet', 'admin', 'Only an Admin moves money to the payout account.'),
   ('payout_bank', 'admin', 'Only an Admin confirms the bank account a payout goes to.'),
-  ('staff', 'admin', 'A person chose an Admin for it.'),
-  ('manual', 'admin', 'A person chose an Admin for it.');
+  ('agent_handback', null, 'The agent of the Admins handed it back.'),
+  ('staff', null, 'A person chose an Admin for it.'),
+  ('manual', null, 'A person chose an Admin for it.');
 insert into app.todo_rule (src, role) values ('card_refused', 'finance'), ('payout', 'finance'), ('payout_settle', 'finance');
 
-alter table app.todo add column asked_by uuid, add column who text[];
+alter table app.todo add column asked_by uuid, add column who text[],
+  add column merged jsonb not null default '[]'::jsonb; -- the To dos that joined this one, whole
 create index todo_asked_by on app.todo (asked_by) where asked_by is not null;
 
 -- the rule of a To do, given as its row
@@ -50,9 +52,13 @@ language sql stable set search_path = pg_catalog, pg_temp as $$
       split_part(coalesce(t ->> 'subject', t ->> 'ref'), ':', 1), t ->> 'kind'] as keys) k
    where r.src = any (k.keys) order by array_position(k.keys, r.src) limit 1 $$;
 
+-- one line of the list of a To do that joined another
+create function app.todo_also(p_title text, p_detail text) returns text
+language sql immutable set search_path = pg_catalog, pg_temp as $$ select 'Also: ' || p_title || coalesce(': ' || nullif(btrim(p_detail), ''), '') $$;
+
 create function app.todo_rules() returns trigger
 language plpgsql set search_path = pg_catalog, pg_temp as $$
-declare j jsonb := to_jsonb(new); k app.todo_rule := app.todo_rule_of(j); o app.todo; v_same text[] := array['kind', 'source', 'subject', 'subject_id', 'ref', 'object_id', 'lead_id', 'url'];
+declare j jsonb := to_jsonb(new); k app.todo_rule := app.todo_rule_of(j); o app.todo; v_also text := app.todo_also(new.title, new.detail); v_same text[] := array['kind', 'source', 'subject', 'subject_id', 'ref', 'object_id', 'lead_id', 'url'];
 begin
   if new.role is null then
     new.role := case when new.source like 'agent_handback:%' and k.src is distinct from 'agent_spend' then split_part(new.source, ':', 2) else k.role end;
@@ -71,11 +77,25 @@ begin
   select * into o from app.todo t where t.done_at is null and t.who && new.who and (t.snoozed_until is null or t.snoozed_until <= now())
      and t.role is not distinct from new.role and t.{{TODO_PERSON}} is not distinct from new.{{TODO_PERSON}} order by t.created_at, t.id limit 1 for update;
   if o.id is null then return new; end if;
-  update app.todo t set priority = least(t.priority, new.priority), due = least(t.due, new.due),
-         detail = case when strpos(coalesce(t.detail, ''), 'Also: ' || new.title) > 0 or t.title = new.title then t.detail else left(concat_ws(E'\n', t.detail, 'Also: ' || new.title), 1900) end
-   where t.id = o.id;
+  -- raised again by its job: it is in there already
+  if exists (select 1 from jsonb_array_elements(o.merged) m where (select jsonb_agg(m -> c) from unnest(v_same || 'title'::text) c) = (select jsonb_agg(j -> c) from unnest(v_same || 'title'::text) c)) then return null; end if;
+  -- no room to show it: it stays a To do of its own
+  if length(concat_ws(E'\n', o.detail, v_also)) > 1900 then return new; end if;
+  update app.todo t set priority = least(t.priority, new.priority), due = least(t.due, new.due), detail = concat_ws(E'\n', t.detail, v_also), merged = t.merged || jsonb_build_array(j - 'id' - 'merged') where t.id = o.id;
   return null;
 end $$;
+
+-- A person who ticks a To do off did all of it. A job that closes one knows only about its own part, so the To dos that had joined it open
+-- again (as one, when there are more); the job of each closes it if it is done too.
+create function app.todo_unmerge() returns trigger
+language plpgsql set search_path = pg_catalog, pg_temp as $$
+begin
+  insert into app.todo select (jsonb_populate_record(null::app.todo, m.v || jsonb_build_object('id', gen_random_uuid(), 'merged', '[]'::jsonb))).*
+    from jsonb_array_elements(new.merged) with ordinality m (v, n) order by m.n on conflict do nothing;
+  return null;
+end $$;
+create trigger todo_unmerge after update of done_at on app.todo for each row
+  when (old.done_at is null and new.done_at is not null and new.merged <> '[]'::jsonb and nullif(current_setting('app.staff_id', true), '') is null) execute function app.todo_unmerge();
 drop trigger if exists todo_admin_role on app.todo;
 drop function if exists app.todo_admin_role();
 create trigger todo_rules before insert on app.todo for each row execute function app.todo_rules();
@@ -83,16 +103,16 @@ create trigger todo_rules before insert on app.todo for each row execute functio
 -- the To dos that are open when a business takes the rules: their role, whom they are about, and one for each person (the oldest stays)
 create function app.todo_rules_apply() returns integer
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare t app.todo; o uuid; n integer := 0;
+declare t app.todo; o app.todo; n integer := 0;
 begin
   update app.todo x set role = coalesce(x.role, case when x.source like 'agent_handback:%' and k.src is distinct from 'agent_spend' then split_part(x.source, ':', 2) else k.role end),
          url = coalesce(x.url, k.url), who = case when k.one_person and x.url is not null then app.alert_who(x.url) end
     from (select y.id, r.* from app.todo y left join lateral app.todo_rule_of(to_jsonb(y)) r on true where y.done_at is null) k where k.id = x.id;
   for t in select * from app.todo where done_at is null and who is not null and (snoozed_until is null or snoozed_until <= now()) order by created_at, id loop
-    select x.id into o from app.todo x where x.done_at is null and x.who && t.who and (x.snoozed_until is null or x.snoozed_until <= now()) and (x.created_at, x.id) < (t.created_at, t.id)
+    select x.* into o from app.todo x where x.done_at is null and x.who && t.who and (x.snoozed_until is null or x.snoozed_until <= now()) and (x.created_at, x.id) < (t.created_at, t.id)
        and x.role is not distinct from t.role and x.{{TODO_PERSON}} is not distinct from t.{{TODO_PERSON}} order by x.created_at, x.id limit 1;
-    continue when o is null;
-    update app.todo x set detail = case when x.title = t.title then x.detail else left(concat_ws(E'\n', x.detail, 'Also: ' || t.title), 1900) end, priority = least(x.priority, t.priority), due = least(x.due, t.due) where x.id = o;
+    continue when o.id is null or length(concat_ws(E'\n', o.detail, app.todo_also(t.title, t.detail))) > 1900;
+    update app.todo x set detail = concat_ws(E'\n', x.detail, app.todo_also(t.title, t.detail)), priority = least(x.priority, t.priority), due = least(x.due, t.due), merged = x.merged || jsonb_build_array(to_jsonb(t) - 'id' - 'merged') where x.id = o.id;
     update app.todo x set done_at = now(), detail = left(concat_ws(E'\n', 'Merged: one To do for each person.', x.detail), 1900) where x.id = t.id;
     n := n + 1;
   end loop;
@@ -104,8 +124,9 @@ create function app.todo_tell(p_to uuid[], p_code text, p_title text, p_body tex
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
   insert into app.alert (staff_id, code, tier, title, body, url, grp)
-  select s.id, p_code, 'normal', left(p_title, 140), left(p_body, 400), p_url, 'requests' from {{STAFF_TABLE}} s where s.id = any (p_to) and {{STAFF_ACTIVE}} and s.email not like '%@agents.invalid';
+  select s.id, p_code, 'normal', left(p_title, 140), left(p_body, 400), coalesce(p_url, '/'), 'requests' from {{STAFF_TABLE}} s where s.id = any (p_to) and {{STAFF_ACTIVE}} and s.email not like '%@agents.invalid';
   if found then perform app.live_bump(array['alerts']); end if;
+exception when others then raise warning 'staff request alert: %', sqlerrm; -- the request itself is never lost for its alert
 end $$;
 create function app.todo_ask_tell() returns trigger
 language plpgsql set search_path = pg_catalog, pg_temp as $$
@@ -167,8 +188,10 @@ begin
         select coalesce(array_agg(split_part(w.ref, '@', 1)), '{}') into v_waits from app._agent_work(v_role) w where w.source = 'inbox';
         v_seen := v_role;
       end if;
-      -- nobody waits any more: a person answered. The list of waits looks back 14 days, so an older one stays until somebody closes it
-      if i.source = 'inbox' then v_shut := i.finished_at < p_now - interval '10 minutes' and i.created_at > p_now - interval '13 days' and not v_key = any (v_waits);
+      -- nobody waits any more: a person answered. Not when the agent wrote to them itself ("the team is looking at it") before it handed
+      -- the work back: then the wait ended without an answer, and a person closes it. The list of waits looks back 14 days, so an older one stays until somebody closes it
+      if i.source = 'inbox' then v_shut := i.finished_at < p_now - interval '10 minutes' and i.created_at > p_now - interval '13 days' and not v_key = any (v_waits)
+              and not exists (select 1 from app.agent_call c where c.item_id = i.id and c.state = 'done');
       elsif i.source = 'routine' then v_shut := exists (select 1 from app.agent_item x where x.role = v_role and x.source = 'routine' and x.status = 'done' and x.finished_at > i.finished_at
               and regexp_replace(split_part(x.source_ref, '@', 1), '\d{4}-\d\d-\d\d$', '') = regexp_replace(v_key, '\d{4}-\d\d-\d\d$', ''));
       end if;
@@ -199,16 +222,16 @@ begin
 $n$);
 
 -- ------------------------------------------------------------------------------------------------ a fault that comes back
--- The report already filed about this fault. One marked fixed opens again when the fault is seen later than an hour after that (the time a
--- release needs); one an Admin decided not to fix stays as decided. Null: there is none yet.
+-- The report already filed about this fault. One marked fixed opens again when the fault is seen after that, once what the signal looks
+-- back on is all newer than the fix (emails a day, Google's pages 3 days, the rest 2 hours); one an Admin decided not to fix stays as decided. Null: there is none yet.
 create function app.heal_report_back(p_incident uuid, p_now timestamptz default now()) returns uuid
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare v_id uuid; v_status text; v_at timestamptz;
+declare v_id uuid; v_status text; v_at timestamptz; v_source text;
 begin
   if to_regclass('app.bug_report') is null then return null; end if;
-  select b.id, b.status, b.status_changed_at into v_id, v_status, v_at from app.heal_incident i join app.heal_incident h on h.fingerprint = i.fingerprint join app.bug_report b on b.id = h.bug_report_id
+  select b.id, b.status, b.status_changed_at, i.source into v_id, v_status, v_at, v_source from app.heal_incident i join app.heal_incident h on h.fingerprint = i.fingerprint join app.bug_report b on b.id = h.bug_report_id
    where i.id = p_incident order by b.created_at desc limit 1;
-  if v_status = 'fixed' and v_at < p_now - interval '1 hour' then
+  if v_status = 'fixed' and v_at < p_now - (case v_source when 'gsc' then interval '3 days' when 'queue' then interval '1 day' else interval '2 hours' end) then
     update app.bug_report set status = 'triaged', status_changed_at = p_now, status_changed_by = null, updated_at = p_now,
            admin_notes = right(concat_ws(E'\n', admin_notes, 'Opened again on ' || to_char(p_now at time zone '{{TIMEZONE}}', 'FMMonth FMDD') || ': the fault came back' || coalesce(' after ' || fixed_in, '') || '.'), 8000)
      where id = v_id;
@@ -224,7 +247,7 @@ select pg_temp.patch_fn('app.job_heal(timestamp with time zone)'::regprocedure, 
       continue;$n$);
 
 do $$ declare f text; begin
-  foreach f in array array['app.todo_rule_of(jsonb)', 'app.todo_rules()', 'app.todo_rules_apply()', 'app.todo_tell(uuid[], text, text, text, text)', 'app.todo_ask_tell()', 'app.ask_answered()',
+  foreach f in array array['app.todo_rule_of(jsonb)', 'app.todo_also(text, text)', 'app.todo_unmerge()', 'app.todo_rules()', 'app.todo_rules_apply()', 'app.todo_tell(uuid[], text, text, text, text)', 'app.todo_ask_tell()', 'app.ask_answered()',
                            'app._agent_handback_again(app.agent_item, text)', 'app._agent_handbacks_tick(timestamptz)', 'app.heal_report_back(uuid, timestamptz)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
