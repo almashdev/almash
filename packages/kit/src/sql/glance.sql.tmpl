@@ -84,6 +84,8 @@ begin
     -- the app hands the start token over when Apple gives it, which is not at every open
     start_token = case when v_draws then coalesce(excluded.start_token, t.start_token) end
   returning * into g;
+  -- ten phones a person, the ones opened last: nobody can fill the tick with phones
+  delete from app.glance_phone where token in (select token from app.glance_phone where who = v_who and token <> v_token order by opened_at desc, token offset 9);
   if g.activity_at < now() - interval '8 hours' then perform app.glance_over(v_token, 'eight_hours'); g.key := null; end if;
   return jsonb_build_object('showing', g.key, 'seen', (select coalesce(jsonb_agg(c.key order by c.given_at), '[]'::jsonb) from app.glance_card c where c.token = v_token));
 end $$;

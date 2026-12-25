@@ -70,3 +70,6 @@ update app.glance_phone set activity_at = now() - interval '9 hours', checked_at
 select test.eq('after 8 hours the phone is free for the next card, never the same one', (select jsonb_build_array(x -> 'key', x -> 'seen') from pg_temp.due('e') x), '[null, ["job:j5"]]'::jsonb);
 select test.eq('and it says why', pg_temp.ended('job:j5'), 'eight_hours');
 select test.eq('browser roles have no grant', has_function_privilege('anon', 'app.glance_due(integer)', 'execute') or has_table_privilege('authenticated', 'app.glance_phone', 'select'), false);
+select app.glance_phone_put(jsonb_build_object('who', 'client:9', 'token', pg_temp.tok('many' || n), 'platform', 'ios')) from generate_series(1, 12) n;
+select test.eq('a person has ten phones at most', (select count(*) from app.glance_phone where who = 'client:9'), 10::bigint);
+select test.eq('the phone just opened is one of them', (select count(*) from app.glance_phone where token = pg_temp.tok('many12')), 1::bigint);

@@ -79,3 +79,14 @@ test('runLive: one read per person, a person who cannot be read is left alone, e
   assert.deepEqual(kept.map((x) => [x.event, x.outcome, x.key]), [['start', 'sent', 'visit:a1'], ['start', 'refused', 'visit:a1'], ['end', 'sent', 'visit:a1']]);
   assert.deepEqual(r, { due: 5, started: 1, updated: 0, ended: 1, failed: 1 });
 });
+
+test('runLive: ten sends at a time, and a push service that hangs does not hold the tick', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  let open = 0, most = 0, n = 0; let kept: LiveResult[] = [];
+  const r = await runLive({
+    due: async () => Array.from({ length: 100 }, (_, i) => phone({ token: `fcm-${i}` })), view: async () => view(live()),
+    send: async () => { open++; n++; most = Math.max(most, open); await Promise.resolve(); open--; t.mock.timers.tick(1_000); return { outcome: 'retry' as const }; },
+    done: async (x) => { kept = x; }
+  }, CFG, NOW);
+  assert.equal(most, 10); assert.equal(n, 20); assert.equal(kept.length, 20); assert.equal(r.due, 100);
+});
