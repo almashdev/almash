@@ -1,0 +1,44 @@
+'use client';
+import { useEffect, useRef } from 'react';
+import { mayCapture, post, setupLeads, type LeadsOptions } from './client.ts';
+import { FIELDS, contactFrom, reachable, type ContactFields } from './model.ts';
+
+/** Once, in the public layout, before the pages: the brand's options for every form and box below it. */
+export function LeadsSetup(o: LeadsOptions) { setupLeads(o); return null; }
+
+const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+// one call at a time, in order: a save on its way can never arrive after "sent"
+let line: Promise<unknown> = Promise.resolve();
+const queue = (body: Record<string, unknown>) => (line = line.then(() => post(body)).catch(() => undefined));
+
+/** The form was sent: what was kept of it is closed, so nobody follows up on it. */
+export function captureSent(form: string): void {
+  clearTimeout(waiting.get(form)); waiting.delete(form);
+  if (mayCapture()) void queue({ op: 'sent', form });
+}
+/** Drop it inside a <form>. A name, an email address or a phone number is saved when the person leaves the field and it is
+ *  complete; nothing else that is typed is ever sent. `about` is the page the form is about. `started`: a form with no contact
+ *  fields says that it was started, and the server adds the contact when it knows the person (signed in, or gave a number here).
+ *  Call captureSent(form) when the form went through. */
+export function CaptureForm({ form, about, fields = FIELDS, started = false }: { form: string; about?: string; fields?: ContactFields; started?: boolean }) {
+  const at = useRef<HTMLSpanElement>(null), names = JSON.stringify(fields);
+  useEffect(() => {
+    const el = at.current?.closest('form');
+    if (!el) return;
+    let last = '';
+    const save = (now = false) => {
+      const c = contactFrom((k) => { const x = el.elements.namedItem(k); return x instanceof HTMLInputElement ? x.value : ''; }, JSON.parse(names) as ContactFields);
+      const key = JSON.stringify(c);
+      if ((!started && !reachable(c)) || key === last || !mayCapture()) return;
+      clearTimeout(waiting.get(form));
+      const go = () => { waiting.delete(form); last = key; void queue({ op: 'typed', form, about: about ?? null, ...c }); };
+      if (now) go(); else waiting.set(form, setTimeout(go, 600));
+    };
+    // `input` never saves by itself: a person who is still typing has not left the field
+    const left = (e: Event) => { if (e.target instanceof HTMLElement && 'name' in e.target && (started || Object.values(JSON.parse(names) as ContactFields).flat().includes((e.target as HTMLInputElement).name))) save(); };
+    const gone = () => { if (document.visibilityState === 'hidden' && waiting.has(form)) save(true); };
+    el.addEventListener('change', left); if (!started) el.addEventListener('focusout', left); document.addEventListener('visibilitychange', gone);
+    return () => { el.removeEventListener('change', left); el.removeEventListener('focusout', left); document.removeEventListener('visibilitychange', gone); };
+  }, [form, about, names, started]);
+  return <span ref={at} hidden data-capture={form} />;
+}

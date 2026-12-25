@@ -1,0 +1,25 @@
+/* The phone box (kit leads/gate.tsx). A brand sets --akpb-* to match its own look; the defaults suit a light page. A sheet at the
+   bottom of a phone, a card in the middle of a wide screen. */
+.akpb { width: min(420px, 100%); max-width: 100%; max-height: 100dvh; margin: auto; padding: 0; border: 0; border-radius: var(--akpb-radius, 18px); background: var(--akpb-surface, #fff); color: var(--akpb-ink, #111); overflow: auto; }
+.akpb::backdrop { background: rgb(0 0 0 / .55); }
+.akpb-in { position: relative; display: grid; gap: 12px; padding: 24px 22px 20px; }
+.akpb h2 { margin: 0; padding-right: 44px; font-size: 1.4rem; line-height: 1.2; }
+.akpb p { margin: 0; }
+.akpb-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.akpb-x:hover { background: var(--akpb-soft, #f1f1f3); }
+.akpb-f { display: grid; gap: 6px; font-size: .9rem; font-weight: 600; }
+.akpb-f input { width: 100%; min-height: 54px; box-sizing: border-box; padding: 0 14px; border: 1.5px solid var(--akpb-line, #767680); border-radius: var(--akpb-field, 12px); background: var(--akpb-surface, #fff); color: inherit; font: inherit; font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.akpb-f input[aria-invalid] { border-color: var(--akpb-bad, #b3261e); }
+.akpb-bad { color: var(--akpb-bad, #b3261e); font-size: .9rem; }
+.akpb-bad:empty { display: none; }
+.akpb-c { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; font-size: .9rem; line-height: 1.4; cursor: pointer; }
+.akpb-c input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--akpb-accent, #111); }
+.akpb-go { min-height: 52px; border: 0; border-radius: var(--akpb-button, 999px); background: var(--akpb-accent, #111); color: var(--akpb-on-accent, #fff); font: inherit; font-weight: 700; cursor: pointer; }
+.akpb-go[disabled] { opacity: .6; }
+.akpb-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.akpb-more a, .akpb-more button { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: .95rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.akpb-s { color: var(--akpb-muted, #55555d); font-size: .82rem; line-height: 1.45; }
+.akpb-s a { color: inherit; }
+.akpb :focus-visible { outline: 3px solid var(--akpb-focus, #2563eb); outline-offset: 2px; }
+@media (max-width: 600px) { .akpb { margin: auto 0 0; width: 100%; border-radius: var(--akpb-radius, 18px) var(--akpb-radius, 18px) 0 0; } .akpb-in { padding-bottom: calc(20px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: no-preference) { .akpb[open] { animation: akpb-in .22s cubic-bezier(.2, .8, .2, 1); } @keyframes akpb-in { from { transform: translateY(24px); opacity: 0; } } }
