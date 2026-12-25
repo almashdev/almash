@@ -12,3 +12,5 @@ Buttons, fields, cards, rows, notes, badges, sheets, the live map, `MultiPhoto` 
 A brand with typefaces of its own: `look: { corner: 0, inner: 0, words: { fontFamily: 'body' }, strong: { fontFamily: 'bold' }, button: { fontFamily: 'sub' } }`. Leave `fontWeight` out when the typeface file is already bold: Android draws the phone's own letters otherwise.
 
 A row of the live map, on the site and in the app, says its kind once: "Order 12", not "Order, Order 12" (`rowWords`).
+
+A bug report of the app that waits on a session that has ended says "Sign in again" and stops trying (`sendBugForm`).

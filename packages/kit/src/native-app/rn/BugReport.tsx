@@ -30,7 +30,7 @@ export const sendBugForm = (url: string, getToken: () => Promise<string | null>,
     const j = (await r.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string; data?: { number?: string } } | null;
     if (r.ok && j?.ok) return { ok: true, number: j.data?.number };
     return { ok: false, message: j?.message ?? j?.error ?? 'The report was not sent. Try again.', again: r.status === 429 || r.status >= 500 };
-  } catch { return { ok: false, message: 'No connection. Check your signal and try again.', again: true }; }
+  } catch (e) { return e instanceof Refused ? { ok: false, message: e.message } : { ok: false, message: 'No connection. Check your signal and try again.', again: true }; }
 };
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
