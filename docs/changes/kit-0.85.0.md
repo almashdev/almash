@@ -1,4 +1,4 @@
-# Kit 0.83.0: a greeting on every holiday, with a small code and points (REQ-132)
+# Kit 0.85.0: a greeting on every holiday, with a small code and points (REQ-132)
 
 A business that only takes the new version changes nothing.
 

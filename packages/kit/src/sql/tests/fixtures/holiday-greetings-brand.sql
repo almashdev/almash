@@ -1,4 +1,4 @@
--- the three functions a business writes (tests/50_holiday_greetings.sql)
+-- the three functions a business writes (tests/52_holiday_greetings.sql)
 create table app.fx_greet (email text primary key, name text, points integer not null default 0, profile boolean not null default true);
 create table app.fx_greet_code (code text primary key, bps integer, max_cents bigint, until_at timestamptz);
 create table app.fx_greet_key (key text primary key);
