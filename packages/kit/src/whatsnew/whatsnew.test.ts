@@ -35,3 +35,11 @@ test('dismissed notes are saved in one call when the brand takes them all', () =
   markSeen(['r3', 'r2'], (r) => one.push(r));
   assert.deepEqual(one, ['r3', 'r2']);
 });
+
+test('it waits on a page where something is under way, and on the business\'s own pages (REQ-112)', async () => {
+  const { mustWait } = await import('./notes.ts');
+  for (const p of ['/offer/abc', '/staff/offers/12', '/sign/x', '/account/orders/4/pay', '/checkout', '/account/verify?x=1', '/staff/check-ins/9', '/staff/handover']) assert.equal(mustWait(p), true, p);
+  for (const p of ['/staff', '/staff/offers', '/staff/quotes', '/admin/payouts', '/staff/signals', '/staff/check-ins', '/account/bookings']) assert.equal(mustWait(p), false, p);
+  assert.equal(mustWait('/staff/jobs/7', ['/staff/jobs/']), true);
+  assert.equal(mustWait('/staff/jobsheet', ['/staff/jobs']), false);
+});

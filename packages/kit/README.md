@@ -8,11 +8,13 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.91.1 (REQ-120): on an iPhone the keyboard no longer covers a field low on a page or in a list, and it leaves a page at its top where it stands: docs/changes/kit-0.91.1.md.
 0.91.0 (REQ-105): `sql/invite-who.sql.tmpl` `app.invite_turn`: two brands with overlapping lists never invite the same business within 30 days: docs/changes/kit-0.91.0.md.
+0.91.2 (REQ-112): the app asks before the first recording and says who turns it into words; spoken words never cut a long text: docs/changes/kit-0.91.2.md.
 0.88.1 (REQ-120): the widget's medium size drops the weekday before it cuts a name, and its refresh time is written like every other time: docs/changes/kit-0.88.1.md.
 0.88.0 (REQ-112): the phone app: pages opened before open with no signal (`native-app/saved-files`), voice in long forms (`native-app/Speak`, `dictation/spoken`), a tick when a job is done (`native-app/Done`) and directions in the phone's own maps: docs/changes/kit-0.88.0.md.
 0.87.1 (REQ-112): the app's bar in a brand's own letters and corners, clear of a side safe area, with Cart and Refresh; `useUnderBar` for a line of the brand's own above the page; a list keeps its own scroll view under an iPhone's bar: docs/changes/kit-0.87.1.md.
 0.87.0 (REQ-112): `sql/agent-undo.sql.tmpl` and `agents`: what every agent changed, with undo for an Admin: docs/changes/kit-0.87.0.md.
 0.86.0 (REQ-112): pages people found in search stay in search (`sql/seo-earned.sql.tmpl`, `seo` `earnedPages`) and a check of how much text sibling pages share (`almash-page-duplication`): docs/changes/kit-0.86.0.md.
+0.92.0 (REQ-112): `list` with `sql/list-sorts.sql.tmpl`: find, filter and sort above every staff list, each person's sort remembered; `almash-density-rules` (calm work pages); locks last in a new migration; What's new waits while something is under way; a crash names the part that failed; `platform` `tick` spreads the jobs: docs/changes/kit-0.92.0.md.
 0.85.1 (REQ-113): the app's Live map starts after its page has slid in, so the count and the list show at once: docs/changes/kit-0.85.1.md.
 0.84.0 (REQ-105): `sql/invite-who.sql.tmpl`: a first email to a business goes only to a shared mailbox at its own website: docs/changes/kit-0.84.0.md.
 0.82.0 (REQ-120): a store app is signed for real alerts (`native-app/glance-plugin`, `almash-check-ipa`), refused phone alerts are said (`push` `phoneAlertsRefused`), and an app reads once more while the site starts again (`native-app/api-core`): docs/changes/kit-0.82.0.md.
