@@ -1,0 +1,123 @@
+-- Six ways a customer was missed or told something wrong, closed for good (kit 0.112.0, REQ-143). Apply after answer-order, with
+-- pg_temp.patch_fn (patch-fn.sql.tmpl) in front. A site with refund asks applies refund-once.sql.tmpl too.
+--   1. They wrote again: an answer goes out only when it covers their last message. The record is read once more at the moment of sending
+--      (and rolled back); when their words changed since the agent read them, the answer is refused and the agent reads again. An item closed
+--      without an answer ("they only said thanks") comes back when they write more.
+--   2. Money of their own order: an amount said about "your total, balance, deposit, booking" is one of their order's own amounts, never one
+--      from a price list or our facts. "Paid" and "you owe" need the order open in this run, and may not say the opposite of it.
+--   3. Near the spend limit only the people who wait are served, and they all are: `next` takes {"waiting": true}.
+-- Tests: src/sql/tests/62_six_misses.sql.
+
+alter table app.agent_call add column theirs text, add column owes numeric[];
+
+-- Every word of the other side in a record, as one mark: lists of messages {sender | from | direction | who, body | message | text}. Null: no such list.
+create function app._agent_theirs(v jsonb) returns text
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with recursive w(path, node) as (
+    select '{}'::text[], v
+    union all
+    select w.path || o.key, o.value from w cross join lateral (
+      select x.key, x.value from jsonb_each(case when jsonb_typeof(w.node) = 'object' then w.node else '{}'::jsonb end) x
+        where x.key !~* '^(notes?|staff_notes|history|audit|activity|log|calls|steps)$'
+      union all select lpad(y.i::text, 6, '0'), y.value from jsonb_array_elements(case when jsonb_typeof(w.node) = 'array' then w.node else '[]'::jsonb end) with ordinality y(value, i)) o
+     where cardinality(w.path) < 6),
+  m as (select w.path, lower(coalesce(w.node ->> 'sender', w.node ->> 'direction', w.node ->> 'from', w.node ->> 'who')) as who, coalesce(w.node ->> 'body', w.node ->> 'message', w.node ->> 'text') as words
+          from w where jsonb_typeof(w.node) = 'object'),
+  k as (select m.*, who ~ '^(in|inbound|customer|visitor|client|user|lead|guest|renter|lister|owner|seller|buyer|advertiser|distributor|supplier|cardholder|enquirer|brand|company|subcontractor)$' as theirs from m where who is not null and words is not null)
+  select case when bool_or(theirs or who ~ '^(staff|agent|ai|bot|system|out|outbound|us|we|admin|site|(the )?office|.*assistant|.*team)$')
+    then count(*) filter (where theirs) || ':' || md5(coalesce(string_agg(words, E'\n' order by path) filter (where theirs), '')) end from k $$;
+
+-- What a person still owes, as their order says it, in dollars. Null: this record is nobody's order (it has no paid or owed field).
+create function app._agent_owes(v jsonb) returns numeric[]
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with l as (select x.key, x.value, regexp_replace(x.value, '[$,\s]|cad|usd', '', 'gi') as bare from app._agent_leaves(v) x
+     where x.key ~ '(^|_)(balance|owed|owing|outstanding|unpaid|due|to_pay|paid|paid_out)(_(cents|cad|usd))?$' and x.key !~ '(wallet|reward|payout|refund|commission|cash|(^|_)ad_|company|their_)'
+       and (x.value ~ '^(true|false)$' or x.value ~* '^\s*-?(ca|us|c)?\$?\s?\d[\d,]*(\.\d+)?(\s?(cad|usd))?\s*$'))
+  select case when count(*) > 0 then coalesce(array_agg(case when l.key ~ '_cents$' then regexp_replace(l.bare, '[^0-9.-]', '', 'g')::numeric / 100 else regexp_replace(l.bare, '[^0-9.-]', '', 'g')::numeric end)
+      filter (where l.key !~ '(^|_)paid(_out)?(_(cents|cad|usd))?$' and l.value !~ '^(true|false)$'), '{}') end from l $$;
+
+-- Did they write again since this run read the conversation? The same read once more, rolled back.
+create function app._agent_wrote_again(p_item app.agent_item, p_target text default null) returns boolean
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare c app.agent_call; t app.agent_tool; v_staff uuid; v_now text;
+begin
+  if p_item.source is distinct from 'inbox' then return false; end if;
+  select x.* into c from app.agent_call x where x.item_id = p_item.id and x.state = 'read' and x.theirs is not null and (p_target is null or p_target = any (x.opens)) order by x.id desc limit 1;
+  select x.* into t from app.agent_tool x where x.role = p_item.role and x.tool = c.tool;
+  select r.staff_id into v_staff from app.agent_role r where r.role = p_item.role;
+  if c.id is null or t.tool is null or v_staff is null then return false; end if;
+  begin
+    v_now := app._agent_theirs(app._agent_clean(case when t.call like 'own\_%' then app._agent_own(v_staff, t.name, c.args) else app._agent_door(v_staff, t.call, t.name, c.args) end));
+    raise exception 'looked' using errcode = 'AGPRE';
+  exception when sqlstate 'AGPRE' then null; when others then return false; -- it cannot be read now: the other checks decide
+  end;
+  return v_now is not null and v_now is distinct from c.theirs;
+end $$;
+
+-- Words about the money of this person, against their own order. p_item null: the website's AI, which never has an order open.
+create function app._agent_money_error(p_item uuid, p_body text) returns text
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare s text; m text[]; v_ok text[]; v_owes numeric[]; v_order boolean;
+  k_own constant text := '(\m(your|this|the) (\w+ ){0,2}(total|balance|deposit|booking|order|invoice|payment|stay|rental|job|project|sale|price)\M|\myou(''ve| have|''ll| will| still| already| now| only| just)* (need to pay|have to pay|must pay|owe|paid|pay)\M|\mleft to pay\M)';
+  k_clear constant text := '(\m(paid in full|fully paid|all paid|paid off|all settled|settled in full|no balance|zero balance)\M|\mnothing (is |more |else |further )*(left|due|owed|owing|to pay|outstanding|remaining)\M|\m(do not|don''t) owe\M|\m(is|are|has been|have been|was) (already )?(paid|settled)\M(?! (by|with|at|on|to|when|out)))';
+  k_owes constant text := '(\myou (still )?owe\M|\mstill (due|owing|unpaid|outstanding|to pay|left to pay|not paid)\M|\m(has|have) not been paid\M|\m(hasn''t|haven''t) been paid\M|\m(is|remains) (unpaid|outstanding|owing)\M|\m(have not|haven''t|did not|didn''t) (yet )?(received?|got|get|see|seen) (your|the|any) (\w+ )?(payment|deposit|e-?transfer|money)\M)';
+  k_got constant text := '(\m(your|the) (\w+ )?(payment|deposit|e-?transfer)\M.{0,30}\m(received|arrived|went through|cleared|came in)\M|\m(we|i)( have|''ve)? (received|got) your (\w+ )?(payment|deposit|e-?transfer|money)\M|\myou(''ve| have)? (already |fully )?paid\M)';
+begin
+  select bool_or(c.owes is not null), array_agg(distinct f) into v_order, v_ok from app.agent_call c left join lateral unnest(c.figures) f on true where c.item_id = p_item and c.state = 'read' and c.owes is not null and c.tag is distinct from 'facts';
+  select array_agg(o) into v_owes from app.agent_call c, unnest(c.owes) o where c.item_id = p_item and c.state = 'read' and c.tag is distinct from 'facts';
+  for s in select x from regexp_split_to_table(translate(lower(coalesce(p_body, '')), chr(8217), ''''), '(?<=[.!?;])\s+|\n+') x where x !~ '\?\s*$' loop
+    -- a rule ("the balance is due when you arrive") is no word about what they paid
+    if s !~ '\m(if|when|once|after|until|before|unless|as soon as|usually|normally|always)\M' and (s ~ k_clear or s ~ k_owes or s ~ k_got) and s ~ '\m(you|your|the|this|nothing|balance|all|it|we|i)\M' then
+      if not coalesce(v_order, false) then return 'Open their order, booking or invoice in this run before you say what is paid or still owed. When you cannot open it, leave that sentence out.'; end if;
+      if s ~ k_clear and s !~ k_owes and cardinality(v_owes) > 0 and (select min(o) from unnest(v_owes) o) > 0 then return 'Their record shows money still to pay. Copy what it says, or leave that sentence out.'; end if;
+      if s ~ k_owes and cardinality(v_owes) > 0 and (select max(o) from unnest(v_owes) o) <= 0 then return 'Their record shows nothing left to pay. Copy what it says, or leave that sentence out.'; end if;
+    end if;
+    if coalesce(v_order, false) and s ~ k_own and s !~ '\m(if|unless|would|could|instead|extra|per|each)\M' then
+      for m in select regexp_matches(s, '((?:us|ca|c)?[$€£]\s?)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(\s?(?:[$€£]|dollars?\M|bucks?\M|cad\M|usd\M|usdt\M|usdc\M))?', 'g') loop
+        continue when m[1] is null and m[3] is null or length(m[2]) > 30;
+        if not 'm:' || trim_scale(replace(m[2], ',', '')::numeric) = any (coalesce(v_ok, '{}')) then
+          return format('%s is not an amount of their own order. What is agreed counts: copy the amount from their order, not from a price list or our facts.', m[2]);
+        end if;
+      end loop;
+    end if;
+  end loop;
+  return null;
+end $$;
+
+select pg_temp.patch_fn('app._agent_text_error(uuid,text)'::regprocedure, $o$  return coalesce(app._agent_figure_error(p_item, t), $o$, $n$  return coalesce(app._agent_figure_error(p_item, t), app._agent_money_error(p_item, t), $n$);
+
+select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, $o$  if v_err is null then
+    perform set_config('app.agent_item', e.id::text, true);$o$, $n$  if v_err is null and v_write and coalesce(p_confirm, false) and t.body_key is not null and app._agent_wrote_again(e, v_target) then
+    v_err := 'They wrote again after you read this. Open the conversation again, then answer everything they wrote in one message.';
+  end if;
+  if v_err is null then
+    perform set_config('app.agent_item', e.id::text, true);$n$);
+select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, 'insert into app.agent_call (sent, ', 'insert into app.agent_call (theirs, owes, sent, ');
+select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, 'values (v_state = ''done'' and app._agent_outbound() > v_out,',
+  'values (case when v_state = ''read'' then app._agent_theirs(v) end, case when v_state = ''read'' then app._agent_owes(v) end, v_state = ''done'' and app._agent_outbound() > v_out,');
+
+-- closed without an answer while they wrote more: the item goes back to the queue
+select pg_temp.patch_fn('app._agent_finished(app.agent_item,text)'::regprocedure, $o$begin
+$o$, $n$begin
+  if e.status = 'done' and not app._agent_wrote(e) and app._agent_wrote_again(e) then
+    update app.agent_item set status = 'queued', claimed_at = null, finished_at = null, attempts = 0, outcome = null where id = e.id returning * into e;
+    return e;
+  end if;
+$n$);
+select pg_temp.patch_fn('app._agent_sweep(timestamp with time zone)'::regprocedure, $o$  for r in select * from app.agent_role where enabled and staff_id is not null order by role loop
+$o$, $n$  for r in select * from app.agent_role where enabled and staff_id is not null order by role loop
+    -- an item closed without an answer keeps its name while the same first message waits: more words from them open it again
+    for w in select i as item from app._agent_work(r.role) x join app.agent_item i on i.role = r.role and i.source = 'inbox' and i.source_ref = left(x.ref, 200)
+              where x.source = 'inbox' and i.status = 'done' and i.finished_at > p_now - interval '7 days' limit 50 loop
+      if not app._agent_wrote(w.item) and app._agent_wrote_again(w.item) then
+        update app.agent_item set status = 'queued', claimed_at = null, finished_at = null, attempts = 0, outcome = null where id = (w.item).id;
+      end if;
+    end loop;
+$n$);
+
+-- the people who wait, all of them, when the budget is nearly used
+select pg_temp.patch_fn('app.agent_op(text,text,jsonb)'::regprocedure, $o$status = 'queued' and priority <= v_max order by$o$, $n$status = 'queued'
+      and (source = 'inbox' or priority <= v_max and a -> 'waiting' is distinct from 'true'::jsonb) order by$n$);
+
+revoke all on function app._agent_theirs(jsonb), app._agent_owes(jsonb), app._agent_wrote_again(app.agent_item, text), app._agent_money_error(uuid, text) from public, anon, authenticated;
+grant execute on function app._agent_theirs(jsonb), app._agent_owes(jsonb), app._agent_wrote_again(app.agent_item, text), app._agent_money_error(uuid, text) to service_role;

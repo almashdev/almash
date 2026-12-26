@@ -25,7 +25,8 @@ const API_KEY = process.env.ALMASH_ANTHROPIC_KEY ?? '';
 const MODEL = process.env.ALMASH_AGENT_MODEL || DEFAULT_MODEL;
 const RUN_BUDGET = Number(process.env.ALMASH_RUN_BUDGET_USD ?? 0.15); // one run never spends more than this
 const MAX_TURNS = Number(process.env.ALMASH_MAX_TURNS ?? 20);
-const LEDGER = new SafeLedger(join(process.env.ALMASH_STATE_DIR || HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 10), minRunUsd: 0.03, pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
+const MIN_RUN = 0.03; // no run starts with less than this left: it would be cut off and fail
+const LEDGER = new SafeLedger(join(process.env.ALMASH_STATE_DIR || HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 10), minRunUsd: MIN_RUN, pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
 const POLL_MS = Number(process.env.ALMASH_POLL_SECONDS ?? 60) * 1000;
 const RUN_LIMIT_MS = Number(process.env.ALMASH_RUN_MINUTES ?? 20) * 60_000;
 const BRANDS_ROOT = resolve(process.env.ALMASH_BRANDS_DIR ?? join(HERE, '..', '..'));
@@ -72,14 +73,15 @@ function spend() {
   LEDGER.dailyUsd = dayCap(LEDGER.status(), new Date(), LEDGER.status().resumes);
   return LEDGER.status();
 }
-/** What may be taken now: null (nothing until tomorrow), only what is urgent (near the day's part), or anything. */
-export const dayStep = (st) => (st.paused || st.dayOver ? null : st.dayNear ? { max_priority: 2 } : {});
+/** What may be taken now (REQ-143: nobody who waits meets a silent agent). Anything; near the day's part who waits and what is urgent; with the
+ *  day's part used or the month near its limit, only who waits, out of the part of the credit kept for them; null when the credit itself is used. */
+export const dayStep = (st) => (st.credit - st.spent < MIN_RUN ? null : st.paused || st.dayOver ? { waiting: true, max_priority: 2 } : st.dayNear ? { max_priority: 2 } : {});
 
 /** One agent call on the API key, counted in the month's ledger. A run may not spend more than the credit that is left. */
 async function claude({ role = '', ...opts }) {
   beat();
   const st = LEDGER.status();
-  const budgetUsd = Math.min(RUN_BUDGET, Math.max(0.01, st.limit - st.spent));
+  const budgetUsd = Math.min(RUN_BUDGET, Math.max(0.01, st.credit - st.spent));
   LEDGER.hold(budgetUsd, role); // a stop in the middle of the run counts all of it
   const r = await ask({ apiKey: API_KEY, model: MODEL, budgetUsd, maxTurns: MAX_TURNS, timeoutMs: RUN_LIMIT_MS, ...opts });
   LEDGER.settle(r.cost, new Date(), role);
@@ -158,13 +160,13 @@ async function register(role) {
 async function work(role) {
   const st = spend();
   if (st.warn) await alertSpend(role, 'warn');
-  if (st.paused) {
-    await alertSpend(role, 'pause');
+  if (st.paused) await alertSpend(role, 'pause');
+  const step = dayStep(st);
+  if (!step) {
     await pausedFor(role, `Agents are paused: $${st.spent.toFixed(2)} of the $${st.credit} monthly API credit is used. ${HAND} They restart on ${st.resumes.toISOString().slice(0, 10)}, or when the Admin raises ALMASH_CREDIT_USD.`);
     return false;
   }
-  if (!dayStep(st)) { await pausedFor(role, `Agents are paused: today's part of the monthly API credit is used, they start again tomorrow. ${HAND}`); return false; }
-  const n = await hub(role, 'next');
+  const n = await hub(role, 'next', step.waiting ? { waiting: true } : {});
   if (!n.item) return false;
   log(role, 'takes', n.item.number); // the number only: these logs are public
   const dir = mkdtempSync(join(tmpdir(), `almash-${role}-`));
@@ -191,7 +193,7 @@ async function academy(role, k) {
       const dir = mkdtempSync(join(tmpdir(), `almash-academy-${role}-`));
       try {
         const text = `You are taking the ${brand?.name ?? s.business} academy quiz for the ${ROLES[role].title} role. Study the lessons, then answer every question from them. In every question one option is a joke: never choose it.\n\nSECTION: ${s.title}\n\n${lessons}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}`;
-        if (!dayStep(spend())) { log(role, 'academy: the limit of the day or the month is near, the rest waits'); return false; }
+        if (!dayStep(spend())) { log(role, 'academy: the budget of this month is used, the rest waits'); return false; }
         const run = await claude({ role, prompt: text, cwd: dir, timeoutMs: 10 * 60_000, maxTurns: 3 });
         if (run.code !== 0) { log(role, 'academy: the agent stopped:', String(run.err || run.out).slice(-300)); return false; }
         const answers = parseAnswers(run.out);
@@ -270,8 +272,7 @@ async function main() {
     for (const r of roles) { try { busy = (await work(r)) || busy; } catch (e) { log(r, 'error:', e.message); } }
     for (const a of sites) {
       const step = dayStep(spend());
-      if (!step) { await sitePause(a, { log, why: 'the budget for now is used, they start again by themselves.' }); continue; }
-      if (step.max_priority) await sitePause(a, { log, why: 'only what is urgent runs for the rest of the day.', above: step.max_priority });
+      if (!step) { await sitePause(a, { log, why: 'the budget of this month is used, they start again by themselves.' }); continue; }
       try { const w = await siteWork(a, { run: claude, parse: parseResult, log, step }); busy = !['idle', 'untrained'].includes(w) || busy; }
       catch (e) { if (!/switched off/.test(e.message)) log(`${a.biz} ${a.role}`, 'error:', e.message); }
     }

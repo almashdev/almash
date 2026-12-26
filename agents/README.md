@@ -27,7 +27,7 @@ status, install, keys, academy, once or stop.
 3. The brand repos are public: the container keeps a docs-only copy of each in /state/brands and refreshes it every 6 hours.
 4. agents.yml academy until every quiz passes, agents.yml once (the live test), then switch each agent on in the hub.
 5. The plan's $200 credit is shared with CarmaCars: all Almash agents together have $10 a month (`CREDIT` in infra/server/agents.sh, set again by
-   every install), and pause at 90% of it. The month is spent in even parts: near the day's part only urgent items are taken, after it none.
+   every install), and pause at 90% of it. The month is spent in even parts: near the day's part only who waits and urgent items are taken, after it only who waits, until the credit itself is used (REQ-143).
 A PC still works (`node --env-file=agent.env agents/agent.mjs`, with ALMASH_BRANDS_DIR pointing at the clones), but run one place only.
 
 ## The agents of each business's own site (REQ-050)
@@ -42,4 +42,4 @@ one item, starts one model run with the site's tools (`relay.mjs`, a local MCP s
 
 ## Limits
 - The hub's agents read what the hub holds (the line, notes, matches), not a business's own records: the site's agents do that.
-- Spend guard: `spend.json` counts what each run cost (the SDK's estimate; a run cut off by the time limit counts its full cap). At 75% of the limit the runner tells the hub (one alert per level and credit period, migration 0025); from 90% (`ALMASH_PAUSE_PERCENT`) it tells the hub again (urgent) and starts nothing new and hands each waiting item back to a person with the reason and the restart date. The Console usage page is the bill; keep its spend limit as the hard stop. The model is `ALMASH_AGENT_MODEL` (default `claude-haiku-5-5`).
+- Spend guard: `spend.json` counts what each run cost (the SDK's estimate; a run cut off by the time limit counts its full cap). At 75% of the limit the runner tells the hub (one alert per level and credit period, migration 0025); from 90% (`ALMASH_PAUSE_PERCENT`) it tells the hub again (urgent) and serves only people who wait; with the credit itself used it hands each waiting item to a person with the reason and the restart date. The Console usage page is the bill; keep its spend limit as the hard stop. The model is `ALMASH_AGENT_MODEL` (default `claude-haiku-5-5`).

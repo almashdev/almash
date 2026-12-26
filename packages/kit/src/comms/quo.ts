@@ -148,7 +148,8 @@ export function parseQuo(raw: string, deliveryId?: string | null, lineNumbers: r
   const callId = isCall ? str(r.callId) ?? str(r.id) : null;
   const quoId = isCall ? callId : str(r.id);
   let dir: 'in' | 'out' = str(r.direction) === 'outgoing' || str(r.direction) === 'outbound' ? 'out' : 'in';
-  if (type === 'call.missed') dir = 'in';
+  // our own call that nobody picked up is no missed call of theirs: with no direction, the side that dialled decides (REQ-143)
+  if (isCall && !str(r.direction) && isOurs(quoE164(r.from) ?? quoE164(c.senderIdentifier))) dir = 'out';
   let their: string | null = null, line: string | null = null;
   if (!isCall) {
     const sender = quoE164(c.senderIdentifier) ?? quoE164(r.from);
@@ -199,7 +200,7 @@ export function quoStatus(e: QuoEvent): string | null {
   switch (e.type) {
     case 'call.ringing': return 'ringing';
     case 'call.answered': return 'answered';
-    case 'call.missed': return 'missed';
+    case 'call.missed': return e.direction === 'out' ? 'ended' : 'missed';
     case 'call.completed': return e.missed ? 'missed' : 'ended';
     case 'message.received': return 'received';
     case 'message.delivered': return 'delivered';

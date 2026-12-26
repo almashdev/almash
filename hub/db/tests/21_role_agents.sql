@@ -119,3 +119,5 @@ select test.eq('a bad hash leaves the line agent''s key as it was', app.agent_op
 select app._agent_setup_make(jsonb_build_object('admin', encode(digest('hag_server_admin_test_key_second_0123456789', 'sha256'), 'hex')));
 select test.eq('a new key stops the earlier one', app.agent_op('hag_server_admin_test_key_0123456789abcdef', 'alive', '{}') ->> 'status', '401');
 select test.eq('running it again makes no second account', (select count(*)::integer from hub.staff where email = 'agent-admin@agents.invalid'), 1);
+-- near the spend limit only callers are served (REQ-143)
+select test.ok('next takes "waiting": the shared line first and only', pg_get_functiondef('app.agent_op(text,text,jsonb)'::regprocedure) like '%source = ''line'' or p_args -> ''waiting''%');
