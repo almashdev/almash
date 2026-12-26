@@ -28,6 +28,7 @@ create table app.lead_capture (
   finish     boolean not null default true,
   lead_id    uuid references app.lead (id) on delete cascade,
   made       boolean not null default false,   -- this row made that lead; another browser's contact only joined it
+  retired    boolean not null default false,   -- closed because another person used the form or the lead was over: never sent
   created_at timestamptz not null default now(),
   typed_at   timestamptz not null default now(),
   sent_at    timestamptz,
@@ -37,7 +38,6 @@ create table app.lead_capture (
 create unique index lead_capture_open on app.lead_capture (browser, form) where sent_at is null;
 create index lead_capture_waiting on app.lead_capture (typed_at) where sent_at is null;
 create index lead_capture_lead on app.lead_capture (lead_id);
-create index lead_capture_new on app.lead_capture (created_at);
 create index lead_capture_email on app.lead_capture (email);
 create index lead_capture_account on app.lead_capture (account_id);
 create table app.lead_box_day (
@@ -75,12 +75,12 @@ begin
     v_other := case when v_email is not null and o.email is not null then v_email <> o.email else coalesce(v_phone <> o.phone, false) end;
     v_over := exists (select 1 from app.lead l where l.id = o.lead_id and l.status in ('won', 'lost', 'spam', 'merged'));
     if o.lead_id is not null and (v_other or v_over) then
-      update app.lead_capture set sent_at = now() where id = o.id;
+      update app.lead_capture set sent_at = now(), retired = true where id = o.id;
       o := null; v_other := false;
     end if;
   end if;
   -- a new row: at most ten a day from one address and 300 a day in all, so nobody fills the list of leads
-  if o.id is null and ((select count(*) from app.lead_capture x where x.created_at > now() - interval '1 day' and x.visitor = p ->> 'visitor') >= 10 or (select count(*) from app.lead_capture x where x.created_at > now() - interval '1 day') >= 300) then
+  if o.id is null and not ((nullif(p ->> 'visitor', '') is null or app.rate_check('lead_new:' || (p ->> 'visitor'), 10, '1 day')) and app.rate_check('lead_new', 300, '1 day')) then
     return jsonb_build_object('ok', false);
   end if;
   insert into app.lead_capture as t (browser, form, about, name, email, phone, visitor, account_id, finish)
@@ -129,9 +129,9 @@ end $$;
 create function app.lead_forget(p jsonb) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare v_browser uuid := (p ->> 'browser')::uuid; v_leads uuid[]; v_lead uuid;
 begin
-  with gone as (delete from app.lead_capture where browser = v_browser and (sent_at is null or made) returning lead_id, made) select array_agg(distinct lead_id) into v_leads from gone where made;
+  with gone as (delete from app.lead_capture where browser = v_browser and (sent_at is null or retired) returning lead_id, made) select array_agg(distinct lead_id) into v_leads from gone where made;
   for v_lead in delete from app.lead x where x.id = any(v_leads) and x.source = 'unfinished_form' and x.status = 'new' and x.last_contact_at is null
-                 and not exists (select 1 from app.lead_capture y where y.lead_id = x.id and y.sent_at is null) returning x.id loop
+                 and not exists (select 1 from app.lead_capture y where y.lead_id = x.id and not y.retired) returning x.id loop
     perform app.lead_todo(v_lead, null);
   end loop;
   return jsonb_build_object('ok', true);
@@ -280,7 +280,7 @@ begin
 end $$;
 -- what a person typed into forms, for the lead's page
 create function app.lead_typed_of(p_lead uuid) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('form', form, 'about', about, 'at', typed_at, 'sent', sent_at is not null and form not in ('photo_box', 'dates_box'), 'asked_at', asked_at) order by typed_at desc), '[]'::jsonb) from app.lead_capture where lead_id = p_lead $$;
+  select coalesce(jsonb_agg(jsonb_build_object('form', form, 'about', about, 'at', typed_at, 'sent', sent_at is not null and not retired and form not in ('photo_box', 'dates_box'), 'asked_at', asked_at) order by typed_at desc), '[]'::jsonb) from app.lead_capture where lead_id = p_lead $$;
 create function app.lead_box_report(p_days integer default 30) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('day', day, 'gate', kind, 'shown', shown, 'given', given, 'skipped', skipped, 'closed', closed) order by day desc, kind), '[]'::jsonb) from app.lead_box_day where day > (now() at time zone '{{TIMEZONE}}')::date - p_days $$;
 do $$ declare f regprocedure; begin

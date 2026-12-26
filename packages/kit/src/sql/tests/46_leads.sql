@@ -106,6 +106,12 @@ select pg_temp.typed(32, jsonb_build_object('email', 'flood46n' || n || '@exampl
 select test.eq('ten new rows a day from one address', (select count(*) from app.lead_capture where visitor = 'v46-32'), 10::bigint);
 select app.lead_follow(now() + interval '11 minutes'); select app.lead_erase('FLOOD46n1@example.test', ''); select app.lead_erase(null, '(555) 010-4630');
 select test.eq('an erased person is gone, by address or by number, and nobody else', (select count(*) from app.lead where email in ('flood46n1@example.test', 'own46@example.test')) + (select count(*) from app.lead_capture where email in ('flood46n1@example.test', 'own46@example.test')) || '|' || (select count(*) from app.lead where email like 'flood46n%'), '0|9');
+-- a form that was sent stays, with its lead, when the visitor chooses the least afterwards; and typing and forgetting is no way around the limit
+select pg_temp.typed(33, '{"email": "sent46@example.test"}'); select app.lead_follow(now() + interval '11 minutes');
+update app.lead_capture set sent_at = now() where browser = '00000000-0000-4000-8000-000000460033'; select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460033"}');
+select test.eq('a sent form is not forgotten', (select count(*) from app.lead_capture where browser = '00000000-0000-4000-8000-000000460033') || '|' || (select count(*) from app.lead where email = 'sent46@example.test'), '1|1');
+select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460032"}');
+select test.eq('forgotten rows count too: no more today', pg_temp.typed(32, '{"email": "again46@example.test"}'), false);
 update app.kit_lead_opt set value = 0 where key = 'capture_on';
 select test.eq('switched off: nothing is kept', pg_temp.typed(8, '{"email": "off46@example.test"}'), false);
 drop function app.dash_wins(timestamptz);
