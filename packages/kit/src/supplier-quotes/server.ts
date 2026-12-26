@@ -50,8 +50,10 @@ export function createSupplierQuotes<S>(c: SupplierQuotesConfig<S>) {
       }
       return Response.json(await c.door(staff, 'staff_do', name, key ? { ...rest, file_key: key } : rest), { headers: HEAD });
     } catch (e) {
-      if (key) await (await c.store()).delete(key).catch(() => undefined);   // the quote was refused: its file goes too
-      if (c.isRefusal(e)) return say(422, (e as Error).message);
+      if (c.isRefusal(e)) {   // refused, so nothing points at its file; after any other error the save may have worked
+        if (key) await (await c.store()).delete(key).catch(() => undefined);
+        return say(422, (e as Error).message);
+      }
       console.error(`supplier quotes: ${e instanceof Error ? e.name : 'error'}`);
       return say(500, 'That did not save. Try again in a moment.');
     }

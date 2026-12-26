@@ -55,6 +55,21 @@ select pg_temp.ok(pg_temp.q('Paint the shop', 'Alpha Supply', '{"unit_price":"90
 select test.eq('work has one price, everything in it', (select q ->> 'price_terms' || coalesce(q ->> 'moq', '') from jsonb_array_elements(pg_temp.item('Paint the shop') -> 'quotes') q), 'all_in');
 select test.eq('and is best', pg_temp.best('Paint the shop'), 'Alpha Supply');
 
+-- what was confirmed, what was there, and who changed it meanwhile
+select test.ok('a product with quotes does not become work', pg_temp.refused($q$ select pg_temp.d('sourcing_item_save', jsonb_build_object('id', pg_temp.item('Blank hoodies') ->> 'id', 'work', true)) $q$) like 'It has quotes%');
+insert into s values ('f', pg_temp.q('Blank hoodies', 'Echo Supply', '{"asked":["unit_price"],"notes":"Ask Pat","lead_time":"5 days","source_text":"We answer Monday"}'));
+select pg_temp.q('Blank hoodies', 'Echo Supply', '{"unit_price":"13","currency":"CAD","notes":"","lead_time":"","source_text":"CAD 13 each"}');
+select test.eq('a price that arrives keeps what the waiting row said, and its first message', (select notes || lead_time || (earlier #>> '{0,source_text}') || source_text from app.sourcing_quote where id = (select v::uuid from s where k = 'f')), 'Ask Pat5 daysWe answer MondayCAD 13 each');
+select pg_temp.ok((select v from s where k = 'f')); select pg_temp.d('sourcing_quote_save', jsonb_build_object('id', (select v from s where k = 'f'), 'source_text', 'Another message'));
+select test.ok('another message takes the confirmation away', (select verified_at is null and jsonb_array_length(earlier) = 2 from app.sourcing_quote where id = (select v::uuid from s where k = 'f')));
+select pg_temp.d('sourcing_quote_save', jsonb_build_object('id', (select v from s where k = 'f'), 'valid_until', current_date + 5)); select pg_temp.ok((select v from s where k = 'f'));
+select pg_temp.d('sourcing_quote_save', jsonb_build_object('id', (select v from s where k = 'f'), 'valid_until', current_date + 50));
+select test.ok('so does a later last day', (select verified_at is null from app.sourcing_quote where id = (select v::uuid from s where k = 'f')));
+select test.ok('a form opened before a change is refused', pg_temp.refused($q$ select pg_temp.d('sourcing_quote_save', jsonb_build_object('id', (select v from s where k = 'f'), 'rev', '1', 'notes', 'x')) $q$) like 'Somebody changed it%');
+select test.ok('the version on the page is accepted', (pg_temp.d('sourcing_quote_save', jsonb_build_object('id', (select v from s where k = 'f'), 'rev', (select q ->> 'rev' from jsonb_array_elements(pg_temp.item('Blank hoodies') -> 'quotes') q where q ->> 'id' = (select v from s where k = 'f')), 'notes', 'x')) ->> 'ok')::boolean);
+insert into app.fx_printer (id, name) values ('00000000-0000-4000-8000-000000570013', 'Dogwood Press'); select pg_temp.q('Blank hoodies', 'dogwood press', '{"kind":"printer","unit_price":"14","currency":"CAD"}');
+select test.eq('our own supplier typed by hand is ours, once', (select count(*) from jsonb_array_elements(pg_temp.d('sourcing') -> 'suppliers') x where x ->> 'name' ilike 'dogwood press' and x ->> 'ref' is not null), 1::bigint);
+
 -- wrong input, in plain words
 select test.ok('no price and not asked', pg_temp.refused($q$ select pg_temp.q('Blank hoodies', 'New One', '{}') $q$) like 'Give the price%');
 select test.eq('a refused quote leaves no supplier behind', (select count(*) from app.sourcing_supplier where name = 'New One'), 0::bigint);

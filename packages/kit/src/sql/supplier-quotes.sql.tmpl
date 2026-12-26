@@ -75,6 +75,7 @@ create table app.sourcing_quote (
   asked          text[] not null default '{}' check (asked <@ array['unit_price', 'price_terms', 'moq', 'shipping', 'lead_time', 'samples']),
   source_text    text check (length(source_text) <= 20000),
   file_key       text check (file_key ~ '^quotes/[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.(jpg|png|pdf)$'),
+  earlier        jsonb not null default '[]',   -- the files and messages this quote was read from before: nothing is lost
   verified_at    timestamptz,
   verified_by    uuid references app.staff (id) on delete set null,
   set_aside_at   timestamptz,
@@ -123,7 +124,7 @@ end $$;
 create function app.sourcing_quote_json(q app.sourcing_quote) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select jsonb_build_object('id', q.id, 'item_id', i.id, 'supplier_id', s.id, 'supplier', s.name, 'kind', s.kind, 'supplier_url', s.url, 'card', s.card, 'other_payment', s.other_payment,
     'quoted_on', q.quoted_on, 'valid_until', q.valid_until, 'ended', q.valid_until < (now() at time zone '{{TIMEZONE}}')::date, 'currency', q.currency, 'unit_price', trim_scale(q.unit_price), 'price_terms', q.price_terms, 'moq', q.moq,
-    'shipping', q.shipping, 'lead_time', q.lead_time, 'samples', q.samples, 'link', q.link, 'notes', q.notes, 'asked', to_jsonb(q.asked), 'file', q.file_key is not null,
+    'shipping', q.shipping, 'lead_time', q.lead_time, 'samples', q.samples, 'link', q.link, 'notes', q.notes, 'asked', to_jsonb(q.asked), 'file', q.file_key is not null, 'rev', extract(epoch from q.updated_at)::text,
     'verified', q.verified_at is not null,
     'best', q.verified_at is not null and q.price_terms in ('all_in', 'exw', 'fob', 'cif', 'ddp') and (q.valid_until < (now() at time zone '{{TIMEZONE}}')::date) is not true and (q.moq <= i.quantity) is not false and not exists (
       select 1 from app.sourcing_quote x where x.item_id = q.item_id and x.currency = q.currency and x.price_terms = q.price_terms and x.verified_at is not null and x.set_aside_at is null
@@ -136,6 +137,8 @@ begin
   if v_id is not null then
     select * into i from app.sourcing_item where id = v_id for update;
     if i.id is null then raise exception 'That was not found. Open the page again.' using errcode = 'P0002'; end if;
+    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from i.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = '22023'; end if;
+    if (p ->> 'work')::boolean is distinct from i.work and p ? 'work' and exists (select 1 from app.sourcing_quote where item_id = i.id) then raise exception 'It has quotes. Add a new one for the %.', case when i.work then 'product' else 'work' end using errcode = '22023'; end if;   -- a price for one is not a price for the job
   else
     i.requested := true; i.work := false;
   end if;
@@ -163,9 +166,13 @@ end $$;
 create function app.sourcing_supplier_save(p jsonb, p_staff uuid) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare s app.sourcing_supplier; v_id uuid := app.sourcing_id(p, 'id'); v_ref uuid := app.sourcing_id(p, 'ref'); k record;
 begin
+  if v_id is null and v_ref is null then   -- a name typed by hand that is one of our own
+    v_ref := (select x.ref from app.sourcing_known() x where x.kind = p ->> 'kind' and lower(btrim(x.name)) = lower(btrim(p ->> 'name')) and not exists (select 1 from app.sourcing_supplier y where y.kind = x.kind and y.ref = x.ref) limit 1);
+  end if;
   if v_id is not null then
     select * into s from app.sourcing_supplier where id = v_id for update;
     if s.id is null then raise exception 'That supplier was not found.' using errcode = 'P0002'; end if;
+    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from s.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = '22023'; end if;
   elsif v_ref is not null then   -- one the business has already
     select * into k from app.sourcing_known() x where x.kind = p ->> 'kind' and x.ref = v_ref;
     if k.ref is null then raise exception 'That supplier was not found.' using errcode = 'P0002'; end if;
@@ -207,8 +214,8 @@ exception when unique_violation then raise exception 'That supplier is already i
 end $$;
 
 -- A quote added or changed. supplier_id is a supplier of the list; or ref and kind, one of the business's own; or supplier, a new
--- name (one already in the list under that name and kind is used). A changed price, currency, terms or smallest order takes the
--- confirmation away. A price from a supplier we were waiting on fills the row that waits. file_key comes from the server only.
+-- name (one already in the list under that name and kind is used). A changed price, currency, terms or smallest order,
+-- another file or message, or a later last day takes the confirmation away. rev: the version the person opened; a newer one refuses the save. A price from a supplier we were waiting on fills the row that waits. file_key comes from the server only.
 create function app.sourcing_quote_save(p jsonb, p_staff uuid) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare q app.sourcing_quote; o app.sourcing_quote; i app.sourcing_item; v_sup uuid := app.sourcing_id(p, 'supplier_id'); v_id uuid := app.sourcing_id(p, 'id'); v_pay jsonb; v_n numeric; v_name text;
 begin
@@ -216,6 +223,7 @@ begin
     select * into q from app.sourcing_quote where id = v_id for update;
     if q.id is null then raise exception 'That quote was not found.' using errcode = 'P0002'; end if;
     if q.set_aside_at is not null then raise exception 'That quote was set aside. Add a new one.' using errcode = '22023'; end if;
+    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from q.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = '22023'; end if;
   end if;
   select * into i from app.sourcing_item where id = coalesce(q.item_id, app.sourcing_id(p, 'item_id')) for share;
   if i.id is null then raise exception 'Choose what the quote is for.' using errcode = '22023'; end if;
@@ -232,7 +240,9 @@ begin
   end if;
   if not exists (select 1 from app.sourcing_supplier where id = v_sup) then raise exception 'That supplier was not found.' using errcode = 'P0002'; end if;
   if v_pay <> '{}' then perform app.sourcing_supplier_save(v_pay || jsonb_build_object('id', v_sup), p_staff); end if;
-  if q.id is null then select * into q from app.sourcing_quote where item_id = i.id and supplier_id = v_sup and set_aside_at is null and unit_price is null for update; end if;
+  if q.id is null then select * into q from app.sourcing_quote where item_id = i.id and supplier_id = v_sup and set_aside_at is null and unit_price is null for update;
+    if q.id is not null then p := (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(p) e(k, v) where v not in ('""', 'null')); end if;   -- what the waiting row says already stays
+  end if;
   o := q;
   if p ? 'quoted_on' then q.quoted_on := app.sourcing_day(p, 'quoted_on', 'The day of the quote'); end if;
   if p ? 'valid_until' then q.valid_until := app.sourcing_day(p, 'valid_until', 'The last day of the price'); end if;
@@ -265,13 +275,16 @@ begin
   if q.link !~* '^https?://' then raise exception 'The link starts with https://' using errcode = '22023'; end if;
   if q.quoted_on > (now() at time zone '{{TIMEZONE}}')::date then raise exception 'The day of the quote is in the future.' using errcode = '22023'; end if;
   if q.valid_until < q.quoted_on then raise exception 'The price ends before the day of the quote.' using errcode = '22023'; end if;
-  if (o.unit_price, o.currency, o.price_terms, o.moq) is distinct from (q.unit_price, q.currency, q.price_terms, q.moq) then q.verified_at := null; q.verified_by := null; end if;
+  if (o.file_key, o.source_text) is distinct from (q.file_key, q.source_text) and (o.file_key is not null or o.source_text is not null) then
+    q.earlier := q.earlier || jsonb_build_object('file_key', o.file_key, 'source_text', o.source_text, 'at', now()); end if;
+  if (o.unit_price, o.currency, o.price_terms, o.moq, o.file_key, o.source_text) is distinct from (q.unit_price, q.currency, q.price_terms, q.moq, q.file_key, q.source_text)
+    or coalesce(q.valid_until, 'infinity') > coalesce(o.valid_until, 'infinity') then q.verified_at := null; q.verified_by := null; end if;
   if q.id is null then
     insert into app.sourcing_quote (item_id, supplier_id, quoted_on, valid_until, currency, unit_price, price_terms, moq, shipping, lead_time, samples, link, notes, asked, source_text, file_key, created_by)
       values (i.id, v_sup, q.quoted_on, q.valid_until, q.currency, q.unit_price, q.price_terms, q.moq, q.shipping, q.lead_time, q.samples, q.link, q.notes, q.asked, q.source_text, q.file_key, p_staff) returning * into q;
   else
     update app.sourcing_quote set quoted_on = q.quoted_on, valid_until = q.valid_until, currency = q.currency, unit_price = q.unit_price, price_terms = q.price_terms, moq = q.moq, shipping = q.shipping, lead_time = q.lead_time,
-      samples = q.samples, link = q.link, notes = q.notes, asked = q.asked, source_text = q.source_text, file_key = q.file_key, verified_at = q.verified_at, verified_by = q.verified_by, updated_at = now() where id = q.id;
+      samples = q.samples, link = q.link, notes = q.notes, asked = q.asked, source_text = q.source_text, file_key = q.file_key, earlier = q.earlier, verified_at = q.verified_at, verified_by = q.verified_by, updated_at = now() where id = q.id;
   end if;
   perform app.sourcing_said(case when q.unit_price is null then 'waits for a quote: ' when o.id is null or o.unit_price is null then 'added a quote: ' else 'changed a quote: ' end || i.title, i.id, p_staff);
   return jsonb_build_object('ok', true, 'id', q.id);
@@ -305,14 +318,14 @@ end $$;
 -- every item with its quotes side by side, the ones with no price yet first; then the suppliers, the business's own among them
 create function app.sourcing_board(p jsonb) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select jsonb_build_object(
-    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'title', i.title, 'work', i.work, 'requested', i.requested, 'spec', i.spec, 'quantity', i.quantity, 'closed', i.closed_at is not null, 'needs_quote', n.needs,
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'title', i.title, 'work', i.work, 'requested', i.requested, 'spec', i.spec, 'quantity', i.quantity, 'closed', i.closed_at is not null, 'rev', extract(epoch from i.updated_at)::text, 'needs_quote', n.needs,
         'about', case when i.about_ref is not null then app.sourcing_about(i.about_kind, i.about_ref) end,
         'quotes', coalesce((select jsonb_agg(app.sourcing_quote_json(q) order by q.unit_price is null, q.currency, q.price_terms, q.unit_price, q.created_at) from app.sourcing_quote q where q.item_id = i.id and q.set_aside_at is null), '[]'))
         order by i.closed_at is not null, n.needs desc, i.closed_at desc, lower(i.title))
       from (select * from app.sourcing_item x where x.closed_at is null union all (select * from app.sourcing_item x where x.closed_at is not null order by x.closed_at desc limit 50)) i
       cross join lateral (select i.requested and i.closed_at is null and not exists (select 1 from app.sourcing_quote q where q.item_id = i.id and q.set_aside_at is null and q.unit_price is not null) needs) n), '[]'),
     'suppliers', coalesce((select jsonb_agg(s.j order by lower(s.j ->> 'name')) from (
-        select to_jsonb(x) - array['created_by', 'created_at', 'updated_at'] || jsonb_build_object('quotes', (select count(*) from app.sourcing_quote q where q.supplier_id = x.id and q.set_aside_at is null)) j from app.sourcing_supplier x
+        select to_jsonb(x) - array['created_by', 'created_at', 'updated_at'] || jsonb_build_object('rev', extract(epoch from x.updated_at)::text, 'quotes', (select count(*) from app.sourcing_quote q where q.supplier_id = x.id and q.set_aside_at is null)) j from app.sourcing_supplier x
         union all
         select jsonb_build_object('id', null, 'kind', k.kind, 'ref', k.ref, 'name', k.name, 'url', null, 'contact_name', k.contact_name, 'contact_email', k.contact_email, 'contact_phone', k.contact_phone, 'card', 'not_asked',
           'other_payment', null, 'next_action', null, 'next_action_on', null, 'notes', null, 'quotes', 0)

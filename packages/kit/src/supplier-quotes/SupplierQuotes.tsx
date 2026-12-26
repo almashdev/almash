@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { openPdf, readPages } from '../sign-docs/pdf-view.ts';
 import { post } from '../sign-docs/post.ts';
 import { ANSWERS, bestText, CURRENCIES, fillRead, gapText, missing, NEW, priceText, quotePayload, startVals, supplierKey, termLabel, TERMS, totalText, type Quote, type QuoteBoard, type QuoteItem, type QuoteStart, type QuoteSupplier, type QuoteWords, type Vals } from './model.ts';
@@ -19,31 +19,37 @@ function useSave(words: QuoteWords, done?: () => void) {
     setBusy(true); setError('');
     const r = await post(words.api, body);
     setBusy(false);
-    if (!r.ok) { setError(r.message); return }
-    done?.(); router.refresh();
+    if (r.ok) done?.(); else setError(r.message);
+    router.refresh();   // after a refusal too: somebody else may have changed it
   } };
 }
 const Said = ({ error }: { error: string }) => (error ? <p role="alert" className="sd-bad">{error}</p> : null);
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="sd-field">{label}{children}</label>;
+/** The keyboard goes into a form that opens, and back to its button when it closes. */
+function useFocus(on: boolean) {
+  const box = useRef<HTMLDivElement>(null), back = useRef<HTMLButtonElement>(null), was = useRef(on);
+  useEffect(() => { if (on !== was.current) (on ? box.current?.querySelector<HTMLElement>('input, select, textarea, button') : back.current)?.focus(); was.current = on; }, [on]);
+  return { box, back };
+}
 /** A form that opens in place and closes when it is saved. */
 function Open({ label, quiet, children, testId }: { label: ReactNode; quiet?: boolean; children: (close: () => void) => ReactNode; testId?: string }) {
-  const [on, setOn] = useState(false);
-  return on ? <div className="sq-form" data-testid={testId && `${testId}-form`}>{children(() => setOn(false))}<button type="button" className="sd-link" onClick={() => setOn(false)}>Close</button></div>
-    : <button type="button" className={quiet ? 'sd-link' : 'sd-btn sd-quiet'} onClick={() => setOn(true)} data-testid={testId}>{label}</button>;
+  const [on, setOn] = useState(false), { box, back } = useFocus(on);
+  return on ? <div ref={box} className="sq-form" data-testid={testId && `${testId}-form`}>{children(() => setOn(false))}<button type="button" className="sd-link" onClick={() => setOn(false)}>Close</button></div>
+    : <button ref={back} type="button" className={quiet ? 'sd-link' : 'sd-btn sd-quiet'} onClick={() => setOn(true)} data-testid={testId}>{label}</button>;
 }
 
 // ---------------------------------------------------------------- what we want
 /** What we want prices for: new, or changed. `start` opens it filled in, for an order or a job. */
 export function QuoteItemForm({ words, item, start, done }: { words: QuoteWords; item?: QuoteItem; start?: QuoteStart; done?: () => void }) {
-  const { busy, error, save } = useSave(words, done), [work, setWork] = useState(item?.work ?? words.buys === 'work');
+  const { busy, error, save } = useSave(words, done), [work, setWork] = useState(item?.work ?? words.buys === 'work'), [rev] = useState(item?.rev);
   const send = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget), t = (k: string) => String(f.get(k) ?? '');
-    void save({ what: 'item', ...(item ? { id: item.id } : { about_kind: start?.about_kind, about_ref: start?.about_ref }), title: t('title'), spec: t('spec'), work, ...(work ? {} : { quantity: t('quantity') }), requested: f.get('requested') === 'on' });
+    void save({ what: 'item', ...(item ? { id: item.id, rev } : { about_kind: start?.about_kind, about_ref: start?.about_ref }), title: t('title'), spec: t('spec'), work, ...(work ? {} : { quantity: t('quantity') }), requested: f.get('requested') === 'on' });
   };
   return (
     <form className="sd-stack" onSubmit={send}>
-      {words.buys === 'both' && <div className="sd-tabs" role="group" aria-label="What we need"><button type="button" aria-pressed={!work} onClick={() => setWork(false)}>Something to buy</button><button type="button" aria-pressed={work} onClick={() => setWork(true)}>Work to be done</button></div>}
+      {words.buys === 'both' && !item?.quotes.length && <div className="sd-tabs" role="group" aria-label="What we need"><button type="button" aria-pressed={!work} onClick={() => setWork(false)}>Something to buy</button><button type="button" aria-pressed={work} onClick={() => setWork(true)}>Work to be done</button></div>}
       <div className="sd-two">
         <Field label={work ? 'The work' : 'The product'}><input name="title" required minLength={2} maxLength={200} defaultValue={item?.title ?? start?.title} /></Field>
         {!work && <Field label="How many we want"><input name="quantity" type="number" min={1} step={1} inputMode="numeric" defaultValue={item?.quantity ?? start?.quantity ?? ''} /></Field>}
@@ -59,11 +65,11 @@ export function QuoteItemForm({ words, item, start, done }: { words: QuoteWords;
 // ---------------------------------------------------------------- one quote
 function QuoteForm({ words, item, quote, suppliers, done }: { words: QuoteWords; item: QuoteItem; quote: Quote | null; suppliers: QuoteSupplier[]; done: () => void }) {
   const { busy, error, setError, save } = useSave(words, done), id = useId();
-  const [v, setV] = useState<Vals>(() => startVals(quote)), [asked, setAsked] = useState<string[]>(quote?.asked ?? []), [text, setText] = useState(''), [file, setFile] = useState<File | null>(null);
+  const [base] = useState<Vals>(() => startVals(quote)), [rev] = useState(quote?.rev), [v, setV] = useState<Vals>(base), [asked, setAsked] = useState<string[]>(quote?.asked ?? []), [text, setText] = useState(''), [file, setFile] = useState<File | null>(null);
   const [reading, setReading] = useState(false), [notes, setNotes] = useState<string[]>([]), touched = useRef(new Set<string>());
   const set = (k: string, x: string) => { touched.current.add(k); setV((o) => ({ ...o, [k]: x })); };
   const bind = (k: string) => ({ value: v[k] ?? '', onChange: (e: { target: { value: string } }) => set(k, e.target.value) });
-  const read = (t: string) => { const r = readQuote(t, { today: today(), suppliers, work: item.work }); setV((o) => fillRead(o, r, suppliers, touched.current)); setNotes(r.problems); };
+  const read = (t: string) => { const r = readQuote(t, { today: today(), suppliers, work: item.work }); setV((o) => fillRead(o, r, suppliers, touched.current, base)); setNotes(r.problems); };
   async function pick(f: File | undefined) {
     if (!f) return;
     setFile(f); setNotes([]); setError('');
@@ -82,7 +88,7 @@ function QuoteForm({ words, item, quote, suppliers, done }: { words: QuoteWords;
   }
   const send = (e: FormEvent) => {
     e.preventDefault();
-    const p = quotePayload(v, { item: item.id, quote: quote?.id ?? null, asked, work: item.work, source: text });
+    const p = quotePayload(v, { item: item.id, quote: quote?.id ?? null, rev, asked, work: item.work, source: text });
     if (quote && !text) delete p.source_text;
     if (!file) { void save({ what: 'quote', ...p }); return }
     const f = new FormData(); f.set('quote', JSON.stringify(p)); f.set('file', file); void save(f);
@@ -137,7 +143,7 @@ function Aside({ words, q, done }: { words: QuoteWords; q: Quote; done: () => vo
 
 // ---------------------------------------------------------------- the comparison
 function Row({ words, item, q, suppliers }: { words: QuoteWords; item: QuoteItem; q: Quote; suppliers: QuoteSupplier[] }) {
-  const [form, setForm] = useState<'' | 'edit' | 'confirm' | 'aside'>(''), close = () => setForm('');
+  const [form, setForm] = useState<'' | 'edit' | 'confirm' | 'aside'>(''), edit = useRef<HTMLButtonElement>(null), close = () => { setForm(''); edit.current?.focus() };
   const link = q.link ?? q.supplier_url, total = item.work ? null : totalText(q, item.quantity), gap = (k: string) => <span className="sd-small">{gapText(q, k)}</span>;
   return (<>
     <tr data-testid="quote-row" data-best={q.best || undefined}>
@@ -151,7 +157,7 @@ function Row({ words, item, q, suppliers }: { words: QuoteWords; item: QuoteItem
       <td><div className="sd-row">
         {!q.verified && q.unit_price !== null && <button type="button" className="sd-btn sd-quiet" aria-expanded={form === 'confirm'} aria-label={`Confirm the price of ${q.supplier}`} onClick={() => setForm(form === 'confirm' ? '' : 'confirm')}>Confirm</button>}
         {q.file && <a href={`${words.api}?file=${q.id}`} target="_blank" rel="noopener" aria-label={`File of ${q.supplier}`}>File</a>}
-        <button type="button" className="sd-link" aria-expanded={form === 'edit'} aria-label={`Edit the quote of ${q.supplier}`} onClick={() => setForm(form === 'edit' ? '' : 'edit')}>Edit</button>
+        <button ref={edit} type="button" className="sd-link" aria-expanded={form === 'edit'} aria-label={`Edit the quote of ${q.supplier}`} onClick={() => setForm(form === 'edit' ? '' : 'edit')}>Edit</button>
         <button type="button" className="sd-link" aria-expanded={form === 'aside'} aria-label={`Set aside the quote of ${q.supplier}`} onClick={() => setForm(form === 'aside' ? '' : 'aside')}>Set aside</button></div></td>
     </tr>
     {(form || q.notes) && <tr className="sq-under"><td colSpan={item.work ? 5 : 7}>{q.notes && <p className="sd-note">{q.notes}</p>}
@@ -177,8 +183,8 @@ function Item({ words, item, suppliers }: { words: QuoteWords; item: QuoteItem; 
 }
 
 function SupplierForm({ words, s, done }: { words: QuoteWords; s?: QuoteSupplier; done: () => void }) {
-  const { busy, error, save } = useSave(words, done);
-  const send = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void save({ what: 'supplier', ...(s ? (s.id ? { id: s.id } : { ref: s.ref }) : {}), ...Object.fromEntries(new FormData(e.currentTarget)), ...(s?.ref ? { kind: s.kind } : {}) }) };
+  const { busy, error, save } = useSave(words, done), [rev] = useState(s?.rev);
+  const send = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void save({ what: 'supplier', ...(s ? (s.id ? { id: s.id, rev } : { ref: s.ref }) : {}), ...Object.fromEntries(new FormData(e.currentTarget)), ...(s?.ref ? { kind: s.kind } : {}) }) };
   const f = (name: keyof QuoteSupplier, label: string, type = 'text', max = 300) => <Field label={label}><input name={name} type={type} maxLength={type === 'date' ? undefined : max} defaultValue={String(s?.[name] ?? '')} required={name === 'name'} /></Field>;
   return (
     <form className="sd-stack" onSubmit={send}><div className="sd-two">{f('name', 'Name', 'text', 160)}
@@ -200,15 +206,15 @@ function Suppliers({ words, rows }: { words: QuoteWords; rows: QuoteSupplier[] }
 
 /** The whole page: what we asked for, side by side; what was offered unasked; what is closed; the suppliers. */
 export function SupplierQuotes({ board, words, start }: { board: QuoteBoard; words: QuoteWords; start?: QuoteStart }) {
-  const [tab, setTab] = useState<'compare' | 'suppliers'>('compare'), [adding, setAdding] = useState(!!start);
+  const [tab, setTab] = useState<'compare' | 'suppliers'>('compare'), [adding, setAdding] = useState(!!start), { box, back } = useFocus(adding);
   const open = board.items.filter((i) => !i.closed), asked = open.filter((i) => i.requested), offered = open.filter((i) => !i.requested), closed = board.items.filter((i) => i.closed);
   const list = (rows: QuoteItem[]) => rows.map((i) => <Item key={i.id} words={words} item={i} suppliers={board.suppliers} />);
   return (
     <div className="sd sd-stack" data-testid="supplier-quotes">
       <div className="sd-tabs" role="group" aria-label="Show"><button type="button" aria-pressed={tab === 'compare'} onClick={() => setTab('compare')}>Compare</button><button type="button" aria-pressed={tab === 'suppliers'} onClick={() => setTab('suppliers')}>Suppliers ({board.suppliers.length})</button></div>
       {tab === 'suppliers' ? <Suppliers words={words} rows={board.suppliers} /> : <>
-        {adding ? <section className="sd-card sd-now" aria-label="What we want prices for"><h2>What we want prices for</h2><QuoteItemForm words={words} start={start} done={() => setAdding(false)} /><button type="button" className="sd-link" onClick={() => setAdding(false)}>Close</button></section>
-          : <button type="button" className="sd-btn" onClick={() => setAdding(true)} data-testid="item-add">Compare prices for something new</button>}
+        {adding ? <div ref={box}><section className="sd-card sd-now" aria-label="What we want prices for"><h2>What we want prices for</h2><QuoteItemForm words={words} start={start} done={() => setAdding(false)} /><button type="button" className="sd-link" onClick={() => setAdding(false)}>Close</button></section></div>
+          : <button ref={back} type="button" className="sd-btn" onClick={() => setAdding(true)} data-testid="item-add">Compare prices for something new</button>}
         {list(asked)}{!asked.length && !adding && <p className="sd-card sd-note">Nothing to compare yet. Add what you want prices for, then each supplier&apos;s quote.</p>}
         {offered.length > 0 && <><h2>Offered to us, not asked for</h2>{list(offered)}</>}
         {closed.length > 0 && <details className="sd-more"><summary>Bought or dropped ({closed.length})</summary><div className="sd-stack">{list(closed)}</div></details>}

@@ -24,3 +24,9 @@ select test.eq('a step that comes back starts its own count', pg_temp.at(42) #>>
 delete from app.test_place where id = '00000000-0000-4000-8000-00000056a001';
 select test.eq('a subject that left is not reminded', jsonb_array_length(pg_temp.at(60)), 0);
 select test.ok('a browser role cannot call it', not has_function_privilege('anon', 'app.step_reminders(text, int[], timestamptz)', 'execute'));
+-- done since the last sweep, and a nudge after a reminder
+select test.ok('a nudge waits a day after a reminder', pg_get_functiondef('app.step_nudge(text, uuid, uuid)'::regprocedure) like '%greatest(p.last_nudge_at, p.last_reminder_at)%');
+insert into app.test_place (id, owner_id, name) values ('00000000-0000-4000-8000-00000056a003', '00000000-0000-4000-8000-00000056b003', 'Fir loft'); select app.step_sweep();
+update app.step_pipeline set since = (select noon from t0) - interval '3 days' where subject_id = '00000000-0000-4000-8000-00000056a003';
+update app.test_place set signed = true where id = '00000000-0000-4000-8000-00000056a003';
+select test.eq('done since the last sweep: no reminder', jsonb_array_length(pg_temp.at(0)), 0);
