@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # A deploy that GitHub ended long ago gives its lock back; a running one keeps it (infra/lib/deploy.sh).
+# shellcheck disable=SC2016  # the text in single quotes runs in the inner bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
 STATE=$(mktemp -d); export STATE; trap 'rm -rf "$STATE"' EXIT
