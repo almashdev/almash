@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { supportsRecording, useDictation } from './useDictation.ts';
-import { joinSpoken } from './core.ts';
+import { joinSpoken, voiceSpot, VOICE_ROOM } from './core.ts';
 
-// REQ-112 (CarmaCars REQ-1190): one "Speak" button for every long text box in the staff and Admin portals (notes, messages), without touching each form: when a text area is focused a button shows under it; the words
+// REQ-112 (CarmaCars REQ-1190): one "Speak" button for every long text box in the staff and Admin portals (notes, messages), without touching each form: when a text area is focused a button shows inside its foot; the words
 // are added to the end of what is typed, through the browser's own input event so the form's state sees them. A box opts out
 // with data-voice="off" (passwords, search); short boxes (under 3 rows and under 200 characters) are left alone.
 // Where a form already has its own Speak button (SpeakButton), data-voice="own" keeps this one away from it.
@@ -22,13 +22,27 @@ function put(el: HTMLTextAreaElement, text: string) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+/** Room for the button at the foot of the box, so it never stands on the words. The box keeps its height: nothing on the page moves. */
+function makeRoom(el: HTMLTextAreaElement): () => void {
+  const { height, paddingBottom } = el.style, held = `${el.offsetHeight}px`;
+  if (getComputedStyle(el).boxSizing === 'border-box') el.style.height = held;
+  el.style.paddingBottom = `${VOICE_ROOM}px`;
+  const follow = () => { if (el.selectionEnd === el.value.length) el.scrollTop = el.scrollHeight; }; // the line being typed stays above the button
+  el.addEventListener('input', follow); follow();
+  return () => { el.removeEventListener('input', follow); el.style.paddingBottom = paddingBottom; if (el.style.height === held) el.style.height = height; };
+}
+
 export function VoiceEnhancer({ endpoint = '/api/voice/transcribe', buttonClass = 'akbr-btn' }: { endpoint?: string; buttonClass?: string }) {
-  const [box, setBox] = useState<{ el: HTMLTextAreaElement; top: number; left: number } | null>(null);
+  const [box, setBox] = useState<{ el: HTMLTextAreaElement; foot: number; left: number; width: number } | null>(null);
   const target = useRef<HTMLTextAreaElement | null>(null);
   const dict = useDictation((t) => { if (target.current) put(target.current, t); }, endpoint);
   useEffect(() => {
     if (!supportsRecording()) return;
-    const place = (el: HTMLTextAreaElement) => { const r = el.getBoundingClientRect(); setBox({ el, top: Math.min(r.bottom + 4, window.innerHeight - 44), left: Math.max(8, r.left) }); };
+    // On a phone or tablet the menu bar takes the foot of the window.
+    const place = (el: HTMLTextAreaElement) => {
+      const at = voiceSpot(el.getBoundingClientRect(), window.innerHeight - (window.innerWidth < 1024 ? 64 : 0));
+      setBox(at && { el, ...at });
+    };
     const onIn = (e: FocusEvent) => { if (eligible(e.target)) { if (dict.state === 'idle') target.current = e.target; place(e.target); } };
     const onOut = (e: FocusEvent) => { const next = e.relatedTarget as HTMLElement | null; if (!next?.closest?.('[data-voice-button]') && dict.state === 'idle') setBox(null); };
     const onMove = () => { if (target.current && document.activeElement === target.current) place(target.current); };
@@ -36,13 +50,22 @@ export function VoiceEnhancer({ endpoint = '/api/voice/transcribe', buttonClass 
     window.addEventListener('scroll', onMove, true); window.addEventListener('resize', onMove);
     return () => { document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut); window.removeEventListener('scroll', onMove, true); window.removeEventListener('resize', onMove); };
   }, [dict.state]);
+  const el = box?.el;
+  const [read, setRead] = useState<string | null>(null); // a note goes away when the person types on
+  useEffect(() => {
+    if (!el) return;
+    const typed = () => setRead(dict.note);
+    el.addEventListener('input', typed);
+    return () => el.removeEventListener('input', typed);
+  }, [el, dict.note]);
+  useEffect(() => (el ? makeRoom(el) : undefined), [el]);
   if (!box || !document.contains(box.el)) return null;
   return (
-    <span data-voice-button style={{ position: 'fixed', top: box.top, left: box.left, zIndex: 40, display: 'flex', gap: '0.5rem', alignItems: 'center', maxWidth: 'calc(100vw - 1rem)' }} data-testid="voice-enhancer">
+    <span data-voice-button style={{ position: 'fixed', top: box.foot, left: box.left, transform: 'translateY(-100%)', margin: 0, zIndex: 40, display: 'flex', flexDirection: 'column-reverse', gap: '0.25rem', alignItems: 'flex-start', maxWidth: box.width, whiteSpace: 'nowrap' }} data-testid="voice-enhancer">
       {dict.state === 'listening'
         ? <button type="button" className={`${buttonClass} br-mic br-mic--on`} onClick={dict.stop} aria-pressed="true">Stop speaking</button>
-        : <button type="button" className={`${buttonClass} br-mic`} onClick={() => { target.current = box.el; dict.start(); }} disabled={dict.state === 'transcribing'}>{dict.state === 'transcribing' ? 'Turning your voice into text…' : 'Speak instead of typing'}</button>}
-      {dict.note ? <span className="small err" role="alert">{dict.note}</span> : null}
+        : <button type="button" className={`${buttonClass} br-mic`} onClick={() => { target.current = box.el; setRead(null); dict.start(); }} disabled={dict.state === 'transcribing'}>{dict.state === 'transcribing' ? 'Turning your voice into text…' : 'Speak instead of typing'}</button>}
+      {dict.note && dict.note !== read ? <span className="small err" role="alert" style={{ whiteSpace: 'normal', padding: '0.25rem 0.5rem', borderRadius: 6, background: '#fff', color: '#7f1d1d', fontSize: '0.875rem', lineHeight: 1.35 }}>{dict.note}</span> : null}
     </span>
   );
 }
