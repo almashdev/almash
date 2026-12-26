@@ -40,3 +40,23 @@ Source: CarmaCars release/train4z36 (REQ-1177 onward) plus the coordinator list.
 | 1210 | New company address | N/A | CarmaCars only. |
 | 1237 | Airwallex setup check | N/A for brands without Airwallex | See REQ-088 for the six brands that have it. |
 | 1357, 1358 | Missed calls and voicemails answered, a person at once when needed | BUILT (hub 0037) | One place for every brand on the shared line; TokenRocket and PiggyBank have no line. Alerts to staff are on, texts to callers are off until the owner turns them on (Phone, Missed calls). Not ported: booking facts and the assistant's answers (the hub holds no business records), the email instead of a paused text. |
+
+# Dec 24 to Dec 26 (REQ-112, REQ-103, REQ-120)
+
+State on Dec 26, 02:00 UTC. LIVE means the site answers with that migration or later. MERGED means it is on main of a site that has not launched. A number in brackets is the pull request.
+
+| Change | Ajar | Boook | CleanGuys | Zillions | AdRunners | BuyBack | TokenRocket | PiggyBank |
+|---|---|---|---|---|---|---|---|---|
+| Numbers that clear once seen, card pages that open again | LIVE (142) | LIVE (139, 135) | LIVE (121) | LIVE (147) | MERGED | MERGED (91) | MERGED (108) | MERGED (85) |
+| Businesses claim their page (kit `claim`) | LIVE (142) | LIVE (139) | N/A | N/A | N/A | N/A | N/A | N/A |
+| Many photos at once, sent in the background | LIVE (147) | LIVE (141) | LIVE (124) | LIVE (152) | MERGED | MERGED (92) | MERGED (110) | MERGED (88) |
+| To dos: one for each person, closed by itself | LIVE (149) | LIVE (143) | LIVE (127) | LIVE (155) | MERGED (120) | MERGED (93) | MERGED (111) | MERGED (90) |
+| Good to go before a start, exact ID fixes, deposits that wait for a person | LIVE (155) | LIVE (146) | LIVE (129) | LIVE (157, proofs) | MERGED (121) | MERGED (96) | MERGED (112, proposals) | N/A |
+| Live map within seconds, website and app | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | open (117) | MERGED |
+| One bar at the top of the app | in the next app build (159) | in the next app build (152) | in the next app build (135) | open (162) | in the next app build | in the next app build (99) | open (117) | in the next app build (95) |
+| Up to 6 bug pictures in the background | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | open (117) | MERGED (95) |
+| What the customer owes, a price that can change | open (157) | LIVE (152) | MERGED (133) | LIVE (161) | open (125) | not in this batch | MERGED (116) | N/A |
+
+Not seen: the signed-in live map and the sending of bug pictures on the live sites (threads cannot sign in), and the bar on a real phone. The iPhone build of BuyBack 99 waited for a Mac when it was merged.
+
+Still being built, one owner each: list filters and calm pages; sales follow-up; offline pages and voice in the apps; documents to sign; search page checks. Holiday greetings (REQ-132) follow in every brand, switched off until a STOP sent by text reaches the brand.
