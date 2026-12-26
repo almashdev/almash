@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.109.4",
+  "version": "0.110.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -653,6 +653,11 @@
       "default": "./dist/steps/StepsCard.js"
     },
     "./steps/steps.css": "./src/steps/steps.css",
+    "./request-steps": {
+      "types": "./src/request-steps/RequestSteps.tsx",
+      "default": "./dist/request-steps/RequestSteps.js"
+    },
+    "./request-steps/steps.css": "./src/request-steps/steps.css",
     "./heal": {
       "types": "./src/heal/index.ts",
       "default": "./dist/heal/index.js"
