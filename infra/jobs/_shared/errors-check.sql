@@ -9,6 +9,9 @@ set default_transaction_read_only = on;
 \echo == errors of 7 days: kind, times, newest, version of the words, where
 select kind, count(*), to_char(max(at), 'Mon DD HH24:MI') as newest, pg_temp.words(max(message)) as words, string_agg(distinct pg_temp.place(path), ' ') as pages
   from app.site_error where at > now() - interval '7 days' group by kind, signature order by count(*) desc limit 40;
+\echo == errors of 24 hours by the minute: a burst is one visitor or one release, a steady line is a fault
+select to_char(at, 'Mon DD HH24:MI') as minute, kind, count(*), count(distinct digest) as digests, max(digest) as digest, pg_temp.place(path) as page, left(pg_temp.words(message), 50) as words
+  from app.site_error where at > now() - interval '24 hours' group by date_trunc('minute', at), 1, kind, 6, 7 order by date_trunc('minute', max(at)) desc limit 40;
 \echo == self-heal: open or handed on, 7 days
 select source, pg_temp.words(title) as title, state, status, sum(seen_count) as seen, to_char(max(last_seen), 'Mon DD HH24:MI') as newest from app.heal_incident where last_seen > now() - interval '7 days' group by 1, 2, 3, 4 order by 5 desc limit 40;
 \echo == bug reports
