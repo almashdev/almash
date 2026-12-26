@@ -43,7 +43,7 @@ Source: CarmaCars release/train4z36 (REQ-1177 onward) plus the coordinator list.
 
 # Dec 24 to Dec 26 (REQ-112, REQ-103, REQ-120)
 
-State on Dec 26, 02:00 UTC. LIVE means the site answers with that migration or later. MERGED means it is on main of a site that has not launched. A number in brackets is the pull request.
+State on Dec 26, 09:00 UTC. LIVE means the site answers with that migration or later. MERGED means it is on main of a site that has not launched. A number in brackets is the pull request.
 
 | Change | Ajar | Boook | CleanGuys | Zillions | AdRunners | BuyBack | TokenRocket | PiggyBank |
 |---|---|---|---|---|---|---|---|---|
@@ -52,11 +52,19 @@ State on Dec 26, 02:00 UTC. LIVE means the site answers with that migration or l
 | Many photos at once, sent in the background | LIVE (147) | LIVE (141) | LIVE (124) | LIVE (152) | MERGED | MERGED (92) | MERGED (110) | MERGED (88) |
 | To dos: one for each person, closed by itself | LIVE (149) | LIVE (143) | LIVE (127) | LIVE (155) | MERGED (120) | MERGED (93) | MERGED (111) | MERGED (90) |
 | Good to go before a start, exact ID fixes, deposits that wait for a person | LIVE (155) | LIVE (146) | LIVE (129) | LIVE (157, proofs) | MERGED (121) | MERGED (96) | MERGED (112, proposals) | N/A |
-| Live map within seconds, website and app | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | open (117) | MERGED |
-| One bar at the top of the app | in the next app build (159) | in the next app build (152) | in the next app build (135) | open (162) | in the next app build | in the next app build (99) | open (117) | in the next app build (95) |
-| Up to 6 bug pictures in the background | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | open (117) | MERGED (95) |
-| What the customer owes, a price that can change | open (157) | LIVE (152) | MERGED (133) | LIVE (161) | open (125) | not in this batch | MERGED (116) | N/A |
+| Live map within seconds, website and app | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | MERGED (117) | MERGED |
+| One bar at the top of the app, with the iPhone fix of kit 0.95.1 | in the next app build (170) | in the next app build (162) | in the next app build (142) | in the next app build (171) | in the next app build (133) | in the next app build (107) | in the next app build (123) | in the next app build (102) |
+| Up to 6 bug pictures in the background | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | MERGED (117) | MERGED (95) |
+| What the customer owes, a price that can change | LIVE (157) | LIVE (152) | LIVE (133) | LIVE (161) | MERGED (125) | not in this batch | MERGED (116) | N/A |
+| Find, filter and sort every staff list, calm pages | LIVE | LIVE | LIVE | LIVE (168) | MERGED (128) | MERGED (102) | open (120) | MERGED (99) |
+| Sales follow-up, undo for agents | LIVE | LIVE | LIVE | LIVE | MERGED (129) | MERGED | MERGED | MERGED (100) |
+| App pages without a signal, typing by voice | in the next app build | in the next app build | in the next app build | in the next app build | in the next app build | in the next app build | open (118) | in the next app build |
+| Documents to sign | LIVE (165) | LIVE (158) | LIVE (141) | LIVE (170) | MERGED (130) | MERGED (103) | open (121) | N/A |
+| Supplier quotes side by side | N/A | LIVE | LIVE | LIVE | open (134) | N/A | N/A | N/A |
+| Every page offered to search | LIVE (162) | LIVE (153) | LIVE (136) | LIVE (164) | MERGED (127) | MERGED (101) | open (119) | MERGED (97) |
 
-Not seen: the signed-in live map and the sending of bug pictures on the live sites (threads cannot sign in), and the bar on a real phone. The iPhone build of BuyBack 99 waited for a Mac when it was merged.
+Seen: a Simulator build of Zillions with kit 0.95.1 opened 166 iPhone pages, every staff list among them, with no error (told by the Zillions thread).
 
-Still being built, one owner each: list filters and calm pages; sales follow-up; offline pages and voice in the apps; documents to sign; search page checks. Holiday greetings (REQ-132) follow in every brand, switched off until a STOP sent by text reaches the brand.
+Not seen: the signed-in live map and the sending of bug pictures on the live sites (threads cannot sign in), and the bar on a real phone.
+
+Left: TokenRocket 118, 119, 120 and 121 wait only for an iPhone build on a GitHub Mac or for the one before them; AdRunners 134 is in its checks. Holiday greetings (REQ-132) are switched off everywhere; TokenRocket 114 is still open.
