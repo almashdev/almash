@@ -54,11 +54,16 @@ function useField(f: BarSearch | null): SearchBarProps | null {
 /** react-native-screens leaves that part out of an app built without its switch (the app plugin sets it), and drawing it then fails.
  *  A page must not fail with it: it is drawn once more without the part, and the rest of the app does not try it again. */
 let known = !!marker;
-class Told extends Component<{ children: ReactNode; plain: ReactNode }, { bad: boolean }> {
-  state = { bad: false };
-  static getDerivedStateFromError() { return { bad: true }; }
-  componentDidUpdate() { if (this.state.bad) known = false; }   // the page itself is fine: the part was what failed
-  render() { return this.state.bad ? this.props.plain : this.props.children; }
+class Told extends Component<{ children: ReactNode; plain: ReactNode }, { bad?: { error: unknown } }> {
+  state: { bad?: { error: unknown } } = {};
+  begun = false;
+  static getDerivedStateFromError(error: unknown) { return { bad: { error } }; }
+  componentDidMount() { if (this.state.bad) known = false; else this.begun = true; }   // the page is on screen without it: the part was the fault
+  render() {
+    const { bad } = this.state;
+    if (bad && this.begun) throw bad.error;   // it had been drawn, so this fault is the page's own: its own guard answers
+    return bad ? this.props.plain : this.props.children;
+  }
 }
 /** The page's own scroll view: the bar is told which one it is, as it does not find it by itself under a tab, and a large title
  *  that does not know its list stays standing over it. */

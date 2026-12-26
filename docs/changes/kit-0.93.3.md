@@ -13,12 +13,14 @@ into an app only with its switch `RNS_GAMMA_ENABLED`. Without the switch it buil
 
 **A brand with the bar:**
 
-1. Takes this version, in the site and in the app, before its next iPhone build. Nothing else changes in its code.
+1. Takes this version, in the site and in the app, before its next iPhone build.
 2. Has `"@almash/kit/native-app/bar-plugin"` in the plugins of app.json.
-3. Opens a staff list page on the iPhone Simulator and looks at the picture. A walk that only asks "was the page shown" passes on the
+3. Adds this to the app's package.json, so a store build never takes Expo's ready-made copy of the library, which has neither the
+   switch nor the plugin's other changes: `"expo": { "autolinking": { "ios": { "buildFromSource": ["react-native-screens"] } } }`.
+4. Opens a staff list page on the iPhone Simulator and looks at the picture. A walk that only asks "was the page shown" passes on the
    error page too: let the walk's test server keep what the app posts to `/api/client-error`, and fail on it (Zillions
    `apps/zillions-native/scripts/preview/server.mjs` and `devices.mjs`).
-4. Draws its iPhone Duo clock strip inside each screen, not over the whole app: held wide, the Duo puts the bar's buttons there.
+5. Draws its iPhone Duo clock strip inside each screen, not over the whole app: held wide, the Duo puts the bar's buttons there.
 
 Checked by running the app's real iPhone code with the stand-in in place: the page failed before and opens now. The switch itself is
 proven only by a new Simulator build.
