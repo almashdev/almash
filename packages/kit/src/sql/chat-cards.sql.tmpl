@@ -20,7 +20,8 @@ create table app.chat_taste (
   primary key (conversation_id, item_id)
 );
 alter table app.chat_taste enable row level security;
-revoke all on app.chat_taste from public, anon, authenticated, service_role;
+revoke all on app.chat_taste from public, anon, authenticated;
+grant select on app.chat_taste to service_role;
 
 create function app.chat_tastes_json(p_conv uuid) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select jsonb_build_object('liked', coalesce(jsonb_agg(item_id order by at) filter (where liked), '[]'::jsonb),
@@ -49,8 +50,8 @@ begin
   return jsonb_build_object('ok', true) || app.chat_tastes_json(c.id);
 end $$;
 
-revoke all on function app.chat_tastes_json(uuid), app.chat_taste_set(text, jsonb) from public, anon, authenticated, service_role;
-grant execute on function app.chat_taste_set(text, jsonb) to service_role;
+revoke all on function app.chat_tastes_json(uuid), app.chat_taste_set(text, jsonb) from public, anon, authenticated;
+grant execute on function app.chat_tastes_json(uuid), app.chat_taste_set(text, jsonb) to service_role;
 
 select pg_temp.patch_fn('app.chat_messages_json(uuid, bigint, boolean)'::regprocedure,
   $old$'sender', m.sender, 'body', m.body,$old$, $new$'sender', m.sender, 'body', m.body, 'ui', m.meta -> 'ui',$new$);
