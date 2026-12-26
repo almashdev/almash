@@ -1,4 +1,4 @@
-# Kit 0.100.0: every drop-down list can be searched (REQ-137)
+# Kit 0.101.0: every drop-down list can be searched (REQ-137)
 
 The owner, Dec 26 2026: "the drop-down lists, which I've told you several times now to make very searchable, which they're still not".
 
@@ -24,6 +24,8 @@ show the search from six choices on and filter with `match` from `@almash/kit/se
 
 **Also.** `KeepPlace` gives typed words back only to the form about the same record: it compares hidden `id` values too. Before, a row that
 came in on top of a list within ten seconds of a refusal could receive the words of another record.
+
+A second reader went over it and found ten points, all put right (a tap on the shade pressed what was under it, see-through fields, a phone on its side, a Close button).
 
 Checked: unit tests (search, place on the screen, rule, KeepPlace), and by hand in a browser on a computer and at phone size: mouse, keyboard,
 touch, a list in a window, 900 choices, groups, choices that are off, the axe check. Not checked: Safari on a real iPhone, and the app sheet on a phone.

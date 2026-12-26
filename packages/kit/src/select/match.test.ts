@@ -16,6 +16,9 @@ test('words in any order, the best fit first, equal fits in the page\'s order', 
   assert.deepEqual(names(match(all, '')), names(all));
   assert.deepEqual(match(all, 'zzz'), []);
 });
+test('a full stop or an apostrophe does not hide a place', () => {
+  assert.deepEqual(names(match(list('St. John\'s', 'Paris'), 'st johns')), ['St. John\'s']);
+});
 test('a group name, other words and a missing space find it too', () => {
   const all: Choice[] = [{ at: 0, label: 'Drill', group: 'Tools', off: false }, { at: 1, label: 'T-shirt', group: '', off: false, words: 'tee' }];
   assert.deepEqual(names(match(all, 'tools')), ['Drill']);

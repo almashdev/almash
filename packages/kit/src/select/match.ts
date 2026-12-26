@@ -5,6 +5,9 @@ export interface Choice { /** its place among the options of the select */ at: n
 /** Lower case, no accents, one space between words: "Québec  City" is found by "quebec city". */
 export const plain = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}$%+.#]+/gu, ' ').trim();
 
+/** Letters and digits only: "st johns" finds "St. John's". */
+const bare = (s: string): string => s.replace(/[^\p{L}\p{N}]+/gu, '');
+
 /** Every word typed must stand somewhere in the choice, in any order. The best fit is first; equal fits keep the page's own order.
  *  Nothing typed: every choice, untouched. */
 export function match(all: Choice[], typed: string): Choice[] {
@@ -12,8 +15,8 @@ export function match(all: Choice[], typed: string): Choice[] {
   if (!ask.length) return all;
   const scored: Array<{ c: Choice; n: number }> = [];
   for (const c of all) {
-    const label = plain(c.label), hay = `${label} ${plain(c.group)} ${plain(c.words ?? '')}`, close = hay.replace(/ /g, '');
-    if (!ask.every((w) => hay.includes(w)) && !(q.length > 2 && close.includes(q.replace(/ /g, '')))) continue;
+    const label = plain(c.label), hay = `${label} ${plain(c.group)} ${plain(c.words ?? '')}`, close = bare(hay);
+    if (!ask.every((w) => hay.includes(w)) && !(bare(q).length > 2 && close.includes(bare(q)))) continue;
     const n = label === q ? 0 : label.startsWith(q) ? 1 : ` ${label}`.includes(` ${q}`) ? 2 : ask.every((w) => ` ${label}`.includes(` ${w}`)) ? 3 : ask.every((w) => label.includes(w)) ? 4 : 5;
     scored.push({ c, n });
   }

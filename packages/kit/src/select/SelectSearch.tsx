@@ -7,8 +7,8 @@ import { match, stand, step, type Choice } from './match.ts';
 // The <select> stays in the page and keeps its name, value, `required`, label and onChange, so no form, page or test has to change, and
 // without scripts the browser's own list still opens. A list box (multiple, or size over 1) is left alone, and so is <select data-plain>.
 
-export interface SelectWords { search: string; none: string; choose: string; more: (n: number) => string }
-const WORDS: SelectWords = { search: 'Search', none: 'Nothing fits. Try another word.', choose: 'Choose', more: (n) => `${n} more. Type to find one.` };
+export interface SelectWords { search: string; none: string; choose: string; close: string; more: (n: number) => string }
+const WORDS: SelectWords = { search: 'Search', none: 'Nothing fits. Try another word.', choose: 'Choose', close: 'Close', more: (n) => `${n} more. Type to find one.` };
 /** Up to this many choices are all in view, so the search box waits until a letter is typed. */
 export const FEW = 5;
 /** More rows than this are not drawn at once. */
@@ -31,10 +31,18 @@ function nameOf(s: HTMLSelectElement): string {
 function colours(s: HTMLElement): { bg: string; fg: string } {
   const fg = getComputedStyle(s).color;
   for (let e: HTMLElement | null = s; e; e = e.parentElement) {
-    const bg = getComputedStyle(e).backgroundColor, a = /^rgba\(.*,\s*([\d.]+)\)$/.exec(bg)?.[1];
+    const bg = getComputedStyle(e).backgroundColor, a = /(?:^rgba\(.*,|\/)\s*([\d.]+)\)$/.exec(bg)?.[1];   // rgba(0, 0, 0, .5) and oklab(1 0 0 / .05)
     if (bg !== 'transparent' && (a === undefined || Number(a) > 0.95)) return { bg, fg };
   }
-  return { bg: '#fff', fg };
+  return { bg: light(fg) ? '#16181d' : '#fff', fg };   // a page drawn by a picture or a gradient: what its words can be read on
+}
+/** Is this colour, in any notation, a light one? */
+function light(css: string): boolean {
+  const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+  if (!c) return false;
+  c.fillStyle = css; c.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0] = c.getImageData(0, 0, 1, 1).data;
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150;
 }
 
 const choices = (s: HTMLSelectElement): Choice[] => [...s.options].map((o, at) => ({ at, label: o.label || o.text, words: o.dataset.words, off: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled),
@@ -48,10 +56,10 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
 
   const open = (s: HTMLSelectElement, how: { touch: boolean; typed?: string }) => {
     close?.();
-    let all = choices(s), shown: Choice[] = [], on = -1;
+    let all = choices(s), shown: Choice[] = [], drawn: Choice[] = [], on = -1;
     const id = `ss-${++made}`, name = nameOf(s), el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string) => { const e = document.createElement(tag); e.className = cls; return e; };
-    const sheet = () => window.innerWidth <= 640;
-    const box = el('div', 'ss'), head = el('div', 'ss__head'), title = el('p', 'ss__name'), input = el('input', 'ss__find'), list = el('ul', 'ss__list'), note = el('p', 'ss__note');
+    const sheet = () => window.innerWidth <= 640 || window.matchMedia('(pointer: coarse) and (max-height: 500px)').matches;   // a phone, also on its side
+    const box = el('div', 'ss'), head = el('div', 'ss__head'), title = el('p', 'ss__name'), input = el('input', 'ss__find'), list = el('ul', 'ss__list'), note = el('p', 'ss__note'), shut = el('button', 'ss__shut');
     const tone = colours(s), type = getComputedStyle(s);
     box.style.setProperty('--ss-bg', tone.bg); box.style.setProperty('--ss-fg', tone.fg); box.style.fontFamily = type.fontFamily;
     title.textContent = name || w.choose; title.id = `${id}-name`;
@@ -61,7 +69,8 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
     input.setAttribute('aria-label', name ? `${w.search}: ${name}` : w.search);
     list.id = `${id}-list`; list.tabIndex = -1; list.setAttribute('role', 'listbox'); list.setAttribute('aria-labelledby', title.id);
     note.setAttribute('role', 'status');
-    head.append(title, input); box.append(head, note, list);
+    shut.type = 'button'; shut.textContent = w.close; shut.addEventListener('click', () => close?.());
+    head.append(title, shut, input); box.append(head, note, list);
 
     const mark = (i: number, see = true) => {
       on = i;
@@ -78,7 +87,8 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
       const now = s.selectedIndex, first = searching ? 0 : Math.max(0, shown.findIndex((c) => c.at === now));
       const rows = Math.max(ROWS, searching ? 0 : first + 20);
       let group = '';
-      shown.slice(0, rows).forEach((c, i) => {
+      drawn = shown.slice(0, rows);
+      drawn.forEach((c, i) => {
         if (c.group !== group && !searching) { group = c.group; if (group) { const g = el('li', 'ss__group'); g.setAttribute('role', 'presentation'); g.textContent = group; list.append(g); } }
         const li = el('li', 'ss__one');
         li.id = `${id}-${c.at}`; li.dataset.i = String(i); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(c.at === now));
@@ -89,7 +99,7 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
       });
       note.textContent = !shown.length ? w.none : shown.length > rows ? w.more(shown.length - rows) : '';
       list.hidden = !shown.length;
-      mark(shown[first] && !shown[first]!.off ? first : step(shown, first, 1));
+      mark(shown[first] && !shown[first]!.off ? first : step(drawn, first, 1));
     };
     const place = () => {
       if (!s.isConnected) { close?.(false); return; }
@@ -101,15 +111,16 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
         return;
       }
       const r = s.getBoundingClientRect();
+      const h = v ? Math.min(window.innerHeight, v.offsetTop + v.height) : window.innerHeight;   // what the keyboard of a tablet leaves
       if (r.bottom < 0 || r.top > window.innerHeight || !r.width) { close?.(false); return; }
-      const p = stand(r, { w: document.documentElement.clientWidth, h: window.innerHeight }, { h: 380 });
-      st.left = `${p.left}px`; st.right = 'auto'; st.width = `${p.width}px`; st.maxHeight = `${p.maxHeight}px`; st.top = p.top === null ? 'auto' : `${p.top}px`; st.bottom = p.bottom === null ? 'auto' : `${p.bottom}px`;
+      const p = stand(r, { w: document.documentElement.clientWidth, h }, { h: 380 });
+      st.left = `${p.left}px`; st.right = 'auto'; st.width = `${p.width}px`; st.maxHeight = `${p.maxHeight}px`; st.top = p.top === null ? 'auto' : `${p.top}px`; st.bottom = p.bottom === null ? 'auto' : `${p.bottom + window.innerHeight - h}px`;
     };
     const pick = (i: number) => {
       const c = shown[i];
       if (!c || c.off) return;
       close?.();
-      if (!s.isConnected || s.selectedIndex === c.at) return;
+      if (!s.isConnected || s.matches(':disabled') || s.selectedIndex === c.at) return;
       // the browser's own setter, then the two events a list sends: React and plain listeners hear it as if it were picked in the browser's list
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex')!.set!.call(s, c.at);
       s.dispatchEvent(new Event('input', { bubbles: true }));
@@ -122,12 +133,13 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
       // letters go to the search box, wherever the focus is; a page's own shortcuts hear nothing while the list is open
       e.stopPropagation();
       if (e.isComposing) return;
+      if (e.target === shut && (k === 'Enter' || k === ' ')) return;
       if (k === 'Escape') { e.preventDefault(); close?.(); }
       else if (k === 'Tab') { e.preventDefault(); close?.(); }
       else if (k === 'Enter' || (k === ' ' && e.target !== input)) { e.preventDefault(); pick(on); }
-      else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); mark(step(shown, on, k === 'ArrowDown' ? 1 : -1)); }
-      else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); mark(step(shown, on, k === 'PageDown' ? 8 : -8)); }
-      else if (e.target !== input && (k === 'Home' || k === 'End')) { e.preventDefault(); mark(step(shown, on, k === 'Home' ? -shown.length : shown.length)); }
+      else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); mark(step(drawn, on, k === 'ArrowDown' ? 1 : -1)); }
+      else if (k === 'PageDown' || k === 'PageUp') { e.preventDefault(); mark(step(drawn, on, k === 'PageDown' ? 8 : -8)); }
+      else if (e.target !== input && (k === 'Home' || k === 'End')) { e.preventDefault(); mark(step(drawn, on, k === 'Home' ? -drawn.length : drawn.length)); }
       else if (e.target !== input && k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); input.hidden = false; input.focus(); input.value += k; draw(); }
     });
     const row = (e: Event) => (e.target as Element).closest<HTMLElement>('[role=option]');
@@ -137,7 +149,7 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
     for (const t of ['pointerdown', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'focusin'] as const) box.addEventListener(t, (e) => e.stopPropagation());
     box.addEventListener('mousedown', (e) => { if (e.target !== input) e.preventDefault(); });   // the focus stays where it is
 
-    const outside = (e: Event) => { if (!(e.target instanceof Node) || box.contains(e.target)) return; const same = listed(e.target) === s; if (!same) close?.(false); };
+    const outside = (e: Event) => { if (!(e.target instanceof Node) || box.contains(e.target) || e.target === shade) return; const same = listed(e.target) === s; if (!same) close?.(false); };
     const moved = (e: Event) => { if (!(e.target instanceof Node) || !box.contains(e.target)) place(); };
     const gone = (e: Event) => { if (e.target instanceof Node && e.target.contains(box)) close?.(false); };   // the window it stands in was closed
     const watch = new MutationObserver((l) => { if (!s.isConnected || !box.isConnected) { close?.(false); return; } if (l.some((m) => s.contains(m.target))) { all = choices(s); draw(); } });
@@ -154,6 +166,8 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
     // inside the window or menu the field stands in: a page's own window makes everything outside it unreachable
     const home = s.closest<HTMLElement>('dialog, [popover], [role=dialog], [aria-modal=true], details') ?? document.body;
     const shade = el('div', 'ss-shade');
+    // the shade goes on the click, not on the press: gone earlier, the rest of the tap would land on what is under it
+    for (const t of ['pointerdown', 'mousedown', 'mouseup', 'touchstart', 'touchend'] as const) shade.addEventListener(t, (e) => e.stopPropagation());
     shade.addEventListener('click', (e) => { e.stopPropagation(); close?.(); });
     if (sheet()) home.append(shade);
     home.append(box);
@@ -170,7 +184,13 @@ export function installSelectSearch(w: SelectWords = WORDS): () => void {
   // The press only keeps the browser's list shut; the list opens on the click, once the button is up again. Opened earlier, the release would
   // land on the new panel and a window under it would take that for a press beside itself and close.
   const onMouse = (e: MouseEvent) => { const s = e.button === 0 ? listed(e.target) : null; if (s) { e.preventDefault(); s.focus({ preventScroll: true }); } };
-  const onClick = (e: MouseEvent) => { const s = listed(e.target); if (s) { e.preventDefault(); toggle(s, false); } };
+  let label: EventTarget | null = null;   // a press on a field's label only puts the focus there, as in the browser's own list
+  const onClick = (e: MouseEvent) => {
+    const s = listed(e.target), of = e.target instanceof Element && !s ? e.target.closest('label')?.control ?? null : null;
+    if (of) { label = of; setTimeout(() => { label = null; }); return; }
+    if (!s || s === label) return;
+    e.preventDefault(); toggle(s, false);
+  };
   let from: { x: number; y: number; s: HTMLSelectElement } | null = null;
   const onStart = (e: TouchEvent) => { const s = listed(e.target), t = e.touches[0]; from = s && t && e.touches.length === 1 ? { x: t.clientX, y: t.clientY, s } : null; };
   const onEnd = (e: TouchEvent) => {

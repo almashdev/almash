@@ -127,11 +127,17 @@ export function adNames(src, kind) {
 
 /** Can every drop-down of the site be searched? files: { path: text }. Gives the layout that lacks it, or null. Exported for the unit test. */
 export function noSelectSearch(files) {
-  const all = Object.entries(files), code = (s) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  if (!all.some(([, s]) => /<select[\s>]/.test(code(s)))) return null;
+  const all = Object.entries(files), tags = (f, tag) => {
+    if (!files[f].includes(`<${tag}`)) return 0;
+    let n = 0;
+    const visit = (x) => { if ((ts.isJsxOpeningElement(x) || ts.isJsxSelfClosingElement(x)) && x.tagName.getText() === tag) n++; ts.forEachChild(x, visit); };
+    visit(ts.createSourceFile(f, files[f], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+    return n;
+  };
+  if (!all.some(([f]) => tags(f, 'select'))) return null;
   // a layout may draw <html> more than once (a white-label store): each one needs it
-  for (const [f, s] of all) if (/(^|\/)layout\.tsx$/.test(f)) { const c = code(s), n = (c.match(/<html[\s>]/g) ?? []).length; if (n > (c.match(/<SelectSearch\s*\/>/g) ?? []).length) return f; }
-  return null;
+  for (const [f] of all) if (/(^|\/)layout\.tsx$/.test(f) && tags(f, 'html') > tags(f, 'SelectSearch')) return f;
+  return all.some(([f]) => tags(f, 'SelectSearch')) ? null : 'src/app/layout.tsx';
 }
 
 const IS_CLIENT = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/;
