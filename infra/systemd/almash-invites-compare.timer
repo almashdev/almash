@@ -1,0 +1,9 @@
+[Unit]
+Description=Almash: which businesses are on Ajar's list and on Boook's (REQ-105) (timer; before either sends invitations)
+
+[Timer]
+OnCalendar=*-*-* 12:40:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -14,7 +14,7 @@ on:
       job:
         description: The job (must be listed in infra/server/jobs.conf)
         type: choice
-        options: [app-stats, app-restart, storage-check,test-pay-check, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-again, sourcing-items, sourcing-refresh, supply-gta, supply-on, supply-ca, supply-sites, supply-counts, notes-check, outbox-check, test-people, test-people-off, tick-check, ses-test, invites-check, invites-hold, invites-go, invites-test, link-key, seal-key, mail-address, health-check, ai-test]
+        options: [app-stats, app-restart, storage-check,test-pay-check, owner-link, hub-check, hub-link, live-map-tiles, world, openlibrary, wikidata, wikidata-resolve, taxonomy, taxonomy-licence, shopify, partner-urls, wikidata-types, rank, page-counts, sourcing-overture, sourcing-again, sourcing-items, sourcing-refresh, supply-gta, supply-on, supply-ca, supply-sites, supply-counts, notes-check, outbox-check, test-people, test-people-off, tick-check, ses-test, invites-check, invites-compare, invites-hold, invites-go, invites-test, link-key, seal-key, mail-address, health-check, ai-test]
       areas:
         description: "Ajar sourcing jobs: province codes (ON,QC or all), empty means the Admin setting. mail-address: the value sealed with the key seal-key prints. test-people: the SHA-256 of three sign-in links"
         type: string
