@@ -8,8 +8,6 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.95.1 (REQ-120): pages with a list open again under the iPhone's bar: docs/changes/kit-0.95.1.md.
 
-0.93.3 (REQ-120): pages with a list open again under the iPhone's bar: docs/changes/kit-0.93.3.md.
-
 0.93.2 (REQ-112): bank payments pair themselves and emails file themselves: `mail-in` (the door, the reader, `MailList`), `payments` `interac-dkim`, `etransfer-notice`, `BankReceipts`, `sql/bank-receipts.sql.tmpl`, `sql/inbound-mail.sql.tmpl` and the mailbox script `assets/mail-in/mail-in.gs`: docs/changes/kit-0.93.2.md. Every page as sitemap files worked out from their number: `seo` `PagePart`, `fileResponse`, `indexResponse`, `sitemapLane`, and `almash-sitemap-check` (REQ-134).
 0.93.1 (REQ-112): `leads/call`: the result of a call in one tap; `agents` `changeRows`: what the agents changed, for an app: docs/changes/kit-0.93.1.md.
 0.93.0 (REQ-112): `sign-docs` with `sql/sign-docs.sql.tmpl` (after platform): staff upload any PDF, send it to one or more people, and everyone gets the signed PDF with its certificate: docs/changes/kit-0.93.0.md.
