@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { requestsToday } from './milestones.ts';
+import { requestsToday, saveEach } from './milestones.ts';
 import type { BizResult } from './bizclient.ts';
 
 const ok = (data: unknown, next_cursor: string | null = null): BizResult => ({ ok: true, status: 200, data, next_cursor, as_of: null });
@@ -20,4 +20,10 @@ test('requests are the orders placed today in Toronto, without unpaid checkouts'
 test('no list is none, and no answer is unknown', async () => {
   assert.equal(await requestsToday(async () => no(404, 'not_supported'), now), 0);
   assert.equal(await requestsToday(async () => no(0, 'timeout'), now), null);
+});
+
+test('a source that fails never stops the others', async () => {
+  const kept: string[] = [];
+  await saveEach([['bad', async () => { throw new Error('no key'); }], ['good', async () => ({ live: 1, requests: 2 })]], async (s) => { kept.push(s); });
+  assert.deepEqual(kept, ['good']);
 });

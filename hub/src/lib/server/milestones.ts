@@ -25,7 +25,7 @@ export async function requestsToday(get: Get, now: Date): Promise<number | null>
     if (!r.ok && r.status === 404 && r.code === 'not_supported') return 0;
     if (!r.ok || !Array.isArray(r.data)) return null;
     const rows = r.data as Order[];
-    n += rows.filter((o) => dayOf(o.placed_at) === today && !(o.kind === 'order' && o.status === 'new')).length;
+    n += rows.filter((o) => dayOf(o?.placed_at) === today && !(o?.kind === 'order' && o.status === 'new')).length;
     const last = dayOf(rows.at(-1)?.placed_at);
     if (!r.next_cursor || (last !== null && last < today)) return n;
     cursor = r.next_cursor;
@@ -58,14 +58,19 @@ async function carmacarsCounts(): Promise<Counts> {
   return { live: count(j.live_now), requests: count(j.requests_today) };
 }
 
+/** Reads and keeps every source. One that fails is logged and keeps its last numbers: the others are still counted. */
+export async function saveEach(sources: ReadonlyArray<[string, () => Promise<Counts>]>, save: (source: string, c: Counts) => Promise<unknown>): Promise<void> {
+  await Promise.all(sources.map(async ([name, read]) => {
+    try { await save(name, await read()); } catch (e) { console.error(`[hub] milestones, ${name}:`, (e as Error).message); }
+  }));
+}
+
 /** The minute step. */
 export async function readMilestones(): Promise<void> {
   const at = new Date().toISOString();
-  const save = (source: string, c: Counts) => call('milestone_save', source, c.live, c.requests, at);
   const brands = await call<string[]>('waiting_businesses');
-  await Promise.all([
-    ...brands.map(async (b) => save(b, await brandCounts(b))),
-    carmacarsCounts().then((c) => save('carmacars', c)).catch((e) => console.error('[hub] milestones:', (e as Error).message))
-  ]);
+  await saveEach(
+    [...brands.map((b): [string, () => Promise<Counts>] => [b, () => brandCounts(b)]), ['carmacars', carmacarsCounts]],
+    (source, c) => call('milestone_save', source, c.live, c.requests, at));
   await call('milestone_tick');
 }

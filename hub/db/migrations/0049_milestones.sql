@@ -55,6 +55,7 @@ begin
     select max(x::int) into v_step from hub.setting t, jsonb_array_elements_text(t.value) x where t.key = 'milestones.steps' and x::int <= r.total;
     continue when v_step is null or exists (select 1 from hub.milestone_hit h where h.scope = r.scope and h.metric = r.metric and h.day = v_day and h.step >= v_step);
     insert into hub.milestone_hit values (r.scope, r.metric, v_day, v_step, p_now) on conflict do nothing;
+    continue when not found;   -- another tick told it first
     v_lines := array_append(v_lines, r.name || ': ' || case r.metric
       when 'live' then format('%s visitors on the site at once (%s now).', v_step, r.total)
       else format('%s requests in one day (%s so far).', v_step, r.total) end);
