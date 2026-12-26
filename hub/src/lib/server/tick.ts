@@ -11,6 +11,7 @@ import { growthReads } from './growth-read.ts';
 import { pushTextStops } from './text-stops.ts';
 import { paymentPages } from './payment-pages.ts';
 import { readWaiting } from './waiting.ts';
+import { readMilestones } from './milestones.ts';
 import { runSteps, type Step } from '../tick-steps.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
@@ -22,6 +23,7 @@ import { runSteps, type Step } from '../tick-steps.ts';
 //                     the numbers on STOP to every business on the line (0042),
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
 //                     every person who waits in any business, with an email to the owner for each new one (0047),
+//                     the visitors now and requests today of every business, with an email at each milestone (0048),
 //                     the health of each business (0035, every 5 minutes; every minute while one is down),
 //                     and growth (0030): once a day per business from 9:00 Toronto, its listings, promos and their To dos,
 //                     and the pages that carry a listing or a link, each read once a week (0041)
@@ -74,6 +76,7 @@ const STEPS: readonly Step[] = [
   db('tick_clean'), db('voice_clean'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'),
   db('reply_watch'), db('reply_late_watch'), db('growth_tick'),
   { name: 'waiting', run: readWaiting },                     // before staff_alerts, which sends its email in the same minute
+  { name: 'milestones', run: readMilestones },               // before staff_alerts, which sends its email in the same minute
   { name: 'signing_keys', run: rotateSigningKeys },
   { name: 'digests', run: digests },
   { name: 'staff_alerts', run: () => sendStaffAlerts() },
