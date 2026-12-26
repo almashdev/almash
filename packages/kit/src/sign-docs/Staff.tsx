@@ -241,7 +241,7 @@ function Place({ f, who, many, on, pick, set, remove }: { f: Field; who: string;
   const text = us ? (f.kind === 'check' ? (f.value ? 'X' : '') : f.value ?? '') : f.kind === 'check' ? '' : many ? `${first}: ${f.kind === 'text' && f.label ? f.label : word}` : f.kind === 'name' ? who : f.label && f.kind === 'text' ? f.label : word;
   return (
     <div className="sd-at" style={boxAt(f)}>
-      <button type="button" data-testid="place" data-kind={f.kind} data-us={us || undefined} data-n={many && !us ? signerOf(f) % 5 : undefined} aria-pressed={on} aria-label={named(`${word}${f.label ? `, ${f.label}` : ''}${many && !us ? `, for ${who}` : ''}, page ${f.page}`, many ? null : text)} onClick={pick} onKeyDown={key}
+      <button type="button" data-testid="place" data-kind={f.kind} data-us={us || undefined} data-n={many && !us ? signerOf(f) % 5 : undefined} aria-pressed={on} aria-label={many && !us && text ? `${text}, for ${who}, page ${f.page}` : named(`${word}${f.label ? `, ${f.label}` : ''}${many && !us ? `, for ${who}` : ''}, page ${f.page}`, text)} onClick={pick} onKeyDown={key}
         onPointerDown={(e) => down(e, false)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="sd-place sd-grab"><PlaceText kind={f.kind} h={f.h}>{text}</PlaceText></button>
       {on && <span aria-hidden data-testid="place-corner" onPointerDown={(e) => down(e, true)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="sd-corner" />}
     </div>
