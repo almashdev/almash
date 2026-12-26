@@ -18,3 +18,7 @@ set role service_role;
 select test.eq('taken back', app.chat_taste_set(:'tok', '{"item": "tent", "liked": null}') ->> 'passed', '[]');
 reset role;
 select test.eq('not for browser roles', has_function_privilege('anon', 'app.chat_taste_set(text, jsonb)', 'execute') or has_table_privilege('authenticated', 'app.chat_taste', 'select'), false);
+update app.chat_conversation set email = 'gone@example.test' where id = (select conversation_id from app.chat_message where body = 'anything else?' limit 1);
+select test.eq('staff see that an address works', app.chat_thread('00000000-0000-4000-8000-0000000040f1', jsonb_build_object('id', (select id from app.chat_conversation where email = 'gone@example.test'))) ->> 'email_stopped', 'false');
+insert into app.email_suppression (address, reason) values ('gone@example.test', 'bounce');
+select test.eq('and that mail to it comes back', app.chat_thread('00000000-0000-4000-8000-0000000040f1', jsonb_build_object('id', (select id from app.chat_conversation where email = 'gone@example.test'))) ->> 'email_stopped', 'true');

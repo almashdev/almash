@@ -81,15 +81,16 @@ export interface StaffDb {
   /** A staff reply the visitor is not there to read, with their email: the brand queues its own template, once per `once`. */
   away?(m: ChatReplyAway): Promise<unknown>;
 }
-/** `once` changes every 10 minutes, so several quick replies send one email. */
+/** `once` belongs to one answer: every answer reaches the visitor, and the same one sent again within 10 minutes is one email. */
 export interface ChatReplyAway { chat: string; email: string; name: string | null; body: string; once: string }
 
+const sum = (s: string): string => { let h = 5381; for (const c of s) h = (h * 33 + c.codePointAt(0)!) >>> 0; return h.toString(36); };
 async function emailAway(db: StaffDb, by: string, id: string, body: string): Promise<void> {
   if (!db.away) return;
   try {
     const t = await db.thread(by, { id, after: Number.MAX_SAFE_INTEGER });
     if (typeof t.email !== 'string' || !t.email || t.visitor_online !== false) return;
-    await db.away({ chat: id, email: t.email, name: typeof t.name === 'string' && t.name ? t.name : null, body, once: `chat_reply:${id}:${Math.floor(Date.now() / 600_000)}` });
+    await db.away({ chat: id, email: t.email, name: typeof t.name === 'string' && t.name ? t.name : null, body, once: `chat_reply:${id}:${Math.floor(Date.now() / 600_000)}:${sum(body)}` });
   } catch (e) { console.error(`chat ${id}: reply email not queued (${e instanceof Error ? e.name : 'error'})`); }
 }
 const ACTIONS = new Set(['reply', 'take', 'release', 'note', 'typing', 'close', 'reopen']);

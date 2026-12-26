@@ -5,7 +5,7 @@ import { nameIn } from './rules.ts';
 import { askAbout, browseWords, matching } from './cards.ts';
 import { amountsIn, checkReply, escalationFor, tidy } from './guardrails.ts';
 import { localModel } from './model.ts';
-import { handoffFor } from './reply-path.ts';
+import { handoffFor, replyReach, tasteLine } from './reply-path.ts';
 
 const brand: BrandChat = {
   brand: 'ExampleCo', about: 'the ExampleCo assistant on example.test, a cleaning company.',
@@ -154,6 +154,13 @@ test('the page a chat was opened on is kept without a private key', async () => 
   assert.equal(page, '/pay/private');
 });
 
+test('the reply box says where an answer goes, and when nobody reads it', () => {
+  const at = { visitor_online: false, email: 'ana@example.test' };
+  assert.deepEqual([replyReach({ ...at, visitor_online: true }).ok, replyReach(at).ok, replyReach({ ...at, email_stopped: true }).ok, replyReach({ visitor_online: false }).ok], [true, true, false, false]);
+  assert.match(replyReach({ visitor_online: false, phone: '+1 555 0100' }).text, /Call or text/);
+  assert.equal(tasteLine([{ name: 'Tent', liked: false }, { name: 'Drill', liked: true }]), 'Likes: Drill. Not for them: Tent.');
+});
+
 test('a staff reply is emailed only when the visitor has left and gave an email; a failed email never fails the reply (REQ-035)', async () => {
   const sent: ChatReplyAway[] = [];
   let state: Record<string, unknown> = {};
@@ -165,7 +172,10 @@ test('a staff reply is emailed only when the visitor has left and gave an email;
   state = { email: 'ana@example.test', name: 'Ana', visitor_online: false }; await reply();
   assert.equal(sent.length, 1);
   assert.deepEqual([sent[0]!.chat, sent[0]!.email, sent[0]!.name, sent[0]!.body], ['c1', 'ana@example.test', 'Ana', 'Yes, Saturday works.']);
-  assert.match(sent[0]!.once, /^chat_reply:c1:\d+$/);
+  assert.match(sent[0]!.once, /^chat_reply:c1:\d+:\w+$/);
+  await staffAction(db, 'u', { action: 'reply', id: 'c1', body: 'And bring a truck.' });
+  assert.notEqual(sent[1]!.once, sent[0]!.once, 'a second answer is emailed too');
+  sent.pop();
   assert.equal((await reply({ ...db, away: async () => { throw new Error('down'); } })).ok, true);
   await staffAction(db, 'u', { action: 'note', id: 'c1', body: 'x' });
   assert.equal(sent.length, 1);

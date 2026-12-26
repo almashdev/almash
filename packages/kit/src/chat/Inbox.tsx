@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { chatInAddress } from './link.ts';
+import { replyReach } from './reply-path.ts';
 
 // Live chat, the staff inbox (from CarmaCars features/live/ChatInbox.tsx, brand-neutral). `endpoint` is the business
 // route that calls staffAction in ./server.ts as the signed-in staff member. Lists the open chats (waiting first),
@@ -9,7 +10,7 @@ type Row = { id: string; number: string; status: string; name: string | null; em
   assigned_to: string | null; last_body: string | null; unread: number; needs_reply: boolean };
 type Msg = { id: number; sender: string; body: string; staff: string | null; staff_only: boolean };
 type Thread = { id: string; number: string; status: string; name: string | null; email: string | null; phone: string | null; page: string | null; reason: string | null;
-  lead_ref: string | null; /** the cards of the chat the visitor liked or turned down */ tastes?: Array<{ name: string; liked: boolean }>; visitor_online: boolean; visitor_typing: boolean; messages: Msg[] };
+  lead_ref: string | null; /** the cards of the chat the visitor liked or turned down */ tastes?: Array<{ name: string; liked: boolean }>; /** mail to their address comes back */ email_stopped?: boolean; visitor_online: boolean; visitor_typing: boolean; messages: Msg[] };
 
 const WORDS: Record<string, string> = { ai: 'Assistant', waiting: 'Waiting for a person', human: 'With a person', closed: 'Closed' };
 
@@ -57,6 +58,7 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
     setSending(null);
   };
 
+  const reach = replyReach(thread ?? {});
   return (
     <div className="akch-inbox">
       <aside className="akch-list" aria-label="Chats">
@@ -102,6 +104,7 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
             {error && <p className="akch-error" role="alert">{error}</p>}
             {thread.status !== 'closed' && (
               <form className="akch-form" onSubmit={send}>
+                {!note && <p className={`akch-reach${reach.ok ? '' : ' akch-reach--no'}`} data-testid="chat-reach">{reach.text}</p>}
                 <textarea rows={2} value={text} aria-label={note ? 'Staff-only note' : 'Reply'} placeholder={note ? 'A note only staff see' : 'Reply to the visitor'}
                   onChange={(e) => { setText(e.target.value); if (!note) void act('typing'); }} />
                 <label><input type="checkbox" checked={note} onChange={(e) => setNote(e.target.checked)} /> Staff-only note</label>

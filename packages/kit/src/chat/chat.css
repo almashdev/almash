@@ -17,6 +17,7 @@
 .akch-msg--note{background:var(--note,#fff7d6);border:1px dashed var(--line,#bbb);color:var(--text,#111)}
 .akch-note,.akch-empty,.akch-reason{color:var(--akch-muted,color-mix(in srgb,currentColor 78%,transparent));font-size:.9rem;margin:.25rem 0;text-align:center}
 .akch-error{color:var(--alert,#b91c1c);margin:.25rem .75rem}
+.akch-reach{margin:0;font-size:.875rem;overflow-wrap:anywhere}.akch-reach--no{color:var(--alert,#b91c1c);font-weight:600}
 .akch-form{display:flex;flex-direction:column;gap:.5rem;padding:.75rem;border-top:1px solid var(--line,#ddd)}
 .akch-form textarea,.akch-contact input{width:100%;min-height:44px;padding:.5rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);font:inherit;resize:vertical}
 .akch-actions{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
