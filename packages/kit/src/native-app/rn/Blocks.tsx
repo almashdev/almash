@@ -14,6 +14,7 @@ import { useSavedFields } from './useSavedFields';
 import { afterSent } from '../fields-saved';
 import { blockKeys } from '../block-keys';
 import { foldRows } from '../form-rows';
+import { fit } from '../../select/match';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -54,16 +55,19 @@ function FileField({ f, value, set }: { f: Extract<F, { kind: 'file' }>; value: 
     </View>);
 }
 /** More options than this are one button that opens a list: 48 half hours as buttons fill three screens. */
-export const LONG_SELECT = 8;
+export const LONG_SELECT = 5;
 function LongSelect({ f, value, set }: { f: Extract<F, { kind: 'select' }>; value: unknown; set: (v: string) => void }) {
   const { c } = useTheme();
-  const [open, setOpen] = useState(false);
-  const chosen = f.options.find((o) => o.value === value);
+  const [open, setOpen] = useState(false), [find, setFind] = useState('');
+  const chosen = f.options.find((o) => o.value === value), close = () => { setOpen(false); setFind(''); };
+  const shown = fit(f.options, find, (o) => o.label);
   return (
     <View style={{ gap: space.xs }}><Text style={{ color: c.text2, fontSize: type.small, fontWeight: '600' }}>{f.label}</Text>
       <Button kind="quiet" title={chosen?.label ?? 'Choose'} onPress={() => setOpen(true)} />
-      <Sheet open={open} onClose={() => setOpen(false)} title={f.label}>
-        {f.options.map((o) => <Button key={o.value} kind={o.value === value ? 'primary' : 'quiet'} title={o.label} onPress={() => { set(o.value); setOpen(false); }} />)}
+      <Sheet open={open} onClose={close} title={f.label}>
+        <Field label="Search" value={find} onChangeText={setFind} autoCorrect={false} returnKeyType="search" />
+        {shown.map((o) => <Button key={o.value} kind={o.value === value ? 'primary' : 'quiet'} title={o.label} onPress={() => { set(o.value); close(); }} />)}
+        {shown.length ? null : <Text style={{ color: c.text2, fontSize: type.body }}>Nothing fits. Try another word.</Text>}
       </Sheet>
     </View>);
 }
