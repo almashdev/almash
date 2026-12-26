@@ -15,7 +15,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.93.1 (REQ-112): `leads/call`: the result of a call in one tap; `agents` `changeRows`: what the agents changed, for an app: docs/changes/kit-0.93.1.md.
 0.93.0 (REQ-112): `sign-docs` with `sql/sign-docs.sql.tmpl` (after platform): staff upload any PDF, send it to one or more people, and everyone gets the signed PDF with its certificate: docs/changes/kit-0.93.0.md.
 0.91.1 (REQ-120): on an iPhone the keyboard no longer covers a field low on a page or in a list, and it leaves a page at its top where it stands: docs/changes/kit-0.91.1.md.
-0.99.2 (REQ-135): `ui/keep-place`: a form whose action goes back to its own page no longer throws the person to the top; a forgotten field stops below a fixed bar: docs/changes/kit-0.99.2.md.
+ 0.99.3 (REQ-135): `ui/keep-place`: after a form was sent the page stays where the person is, and a refused form keeps what was typed; tick boxes and choices are easy to hit with a thumb; a forgotten field stops below a fixed bar: docs/changes/kit-0.99.3.md.
+0.99.2 (REQ-120): `native-app` on an iPhone: no empty strip between the bar and a page opened with no signal, and that line writes 3:10 p.m.: docs/changes/kit-0.99.2.md.
 0.99.1 (REQ-135): `dictation/enhancer`: the Speak button stands inside the text box, never over the Save or Send button under it: docs/changes/kit-0.99.1.md.
 0.99.0 (REQ-135): `native-app/hold-page`: the page stands still and does not go back while a finger draws, so a signature keeps every stroke on an iPhone: docs/changes/kit-0.99.0.md.
 0.97.0 (REQ-105): `sql/invite-who.sql.tmpl` `app.invite_may_write`: only a business on both brands' lists waits for its turn; `app.invite_step`: docs/changes/kit-0.97.0.md.

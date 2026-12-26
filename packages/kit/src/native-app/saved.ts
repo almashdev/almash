@@ -235,11 +235,11 @@ export function createSaved(o: SavedOptions) {
 }
 export type Saved = ReturnType<typeof createSaved>;
 
-/** "Weak or no signal. This page is from 3:10 PM." With the day when it is not today. `all`: one line over every screen. */
+/** "Weak or no signal. This page is from 3:10 p.m." With the day when it is not today. `all`: one line over every screen. */
 export function savedLine(at: number, now = Date.now(), zone?: string, all = false): string {
   const d = new Date(at), o = { timeZone: zone };
   const day = (x: Date) => x.toLocaleDateString('en-CA', o);
-  const time = d.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit' });
+  const time = d.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit' }).replace(/\s?([AP])M$/, (_m, x: string) => ` ${x.toLowerCase()}.m.`); // as the site and the rest of the app write it
   const when = day(d) === day(new Date(now)) ? time : `${d.toLocaleDateString('en-US', { ...o, weekday: 'long', month: 'short', day: 'numeric' })}, ${time}`;
-  return all ? `Weak or no signal. You see what was loaded ${when.includes(',') ? 'on' : 'at'} ${when}.` : `Weak or no signal. This page is from ${when}.`;
+  return all ? `Weak or no signal. You see what was loaded ${when.includes(',') ? 'on' : 'at'} ${when}` : `Weak or no signal. This page is from ${when}`;
 }

@@ -77,3 +77,8 @@ export function tabTitle(label: string, page?: string | null): { title: string; 
   const t = page?.trim() ?? '';
   return t && t.length <= 22 ? { title: t, said: true } : { title: label, said: false };
 }
+
+/** Whether a page keeps its place when the system's bar says it is lower now. A large title that goes into the bar, or a search that is
+ *  used, makes the bar lower for a while, and the list under it must not jump. An opened page without a search has neither: there the
+ *  first height can be one with room for a large title, and keeping it leaves an empty strip over the page. */
+export const keepsPlace = (page: { /** its list runs on under the bar */ under: boolean; tab: boolean; search: boolean }): boolean => page.under && (page.tab || page.search);
