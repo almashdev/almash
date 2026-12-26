@@ -39,6 +39,8 @@ export interface ListOptions {
   tools?: boolean;
   /** false: no box to type in, because the page has a search of its own */
   find?: boolean;
+  /** false: no order to pick, because the page has its own */
+  sort?: boolean;
   /** the fewest rows that get tools */
   min?: number;
 }
@@ -68,7 +70,7 @@ export function timeIn(text: string, now = Date.now(), ahead = 14): number | nul
   return [y + 1, y, y - 1].map(at).find((t) => t <= now + ahead * 86_400_000) ?? at(y);
 }
 
-const WORD_PROPS = ['children', 'word', 'label', 'text', 'title', 'value', 'status', 'state'] as const;
+const WORD_PROPS = ['children', 'word', 'label', 'text', 'title', 'value', 'status', 'state', 's'] as const;
 // of a record handed to a part (<Contact p={person} />), only what such a part shows
 const RECORD_KEYS = ['name', 'full_name', 'email', 'phone', 'title', 'label', 'number'] as const;
 const CAPS = [20, 30, 40, 50, 60, 100, 150, 200, 250, 300, 400, 500, 1000];
@@ -82,7 +84,11 @@ export function wordsIn(node: ReactNode, say?: ListOptions['say']): string {
     if (!isValidElement(n)) return;
     const p = n.props as Record<string, unknown>;
     if (typeof n.type === 'string' || n.type === Fragment) {
-      if (n.type === 'script' || n.type === 'style' || n.type === 'svg' || n.type === 'form') return;
+      if (n.type === 'script' || n.type === 'style' || n.type === 'svg' || n.type === 'form' || n.type === 'button') return;
+      if (n.type === 'select') { // only what is chosen in it, not every choice
+        const v = p.value ?? p.defaultValue, on = Children.toArray(p.children as ReactNode).find((c) => isValidElement(c) && (c.props as { value?: unknown }).value === v);
+        if (on) { out.push(' '); walk((on as ReactElement<{ children?: ReactNode }>).props.children); out.push(' '); } return;
+      }
       out.push(' '); walk(p.children as ReactNode); out.push(' '); return;
     }
     if (typeof p.action === 'function') return; // a form of the business's own
@@ -165,6 +171,7 @@ export function listData(rows: ReactNode, heads: readonly string[], o: ListOptio
   const def: ListSort = o.order ?? (falls(times) ? 'newest' : 'usual');
   const sorts: ListSort[] = def === 'newest' ? ['newest', 'oldest'] : new Set(times).size > 1 ? ['usual', 'newest', 'oldest'] : ['usual'];
   if (columns && at !== 0 && new Set(items.map((i) => i.n)).size > 1) sorts.push('az');
+  if (o.sort === false) sorts.splice(0, sorts.length, def);
   const id = slug(o.id ?? (heads.join('-') || 'list')).slice(0, 60).replace(/-+$/, '');
   return {
     id: LIST_ID.test(id) ? id : 'list', items, filters: filters.map(({ name, options }) => ({ name, options })), sorts, def, find: o.find !== false,

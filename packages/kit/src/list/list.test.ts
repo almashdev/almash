@@ -17,6 +17,7 @@ test('the words of a row: its text, a badge in the words on the screen, and of a
   assert.equal(wordsIn(h(Badge, { status: 'x' }), (s) => (s === 'x' ? 'Taken down' : undefined)), 'Taken down');
   assert.equal(wordsIn(h(Contact, { p: { name: 'Ada', email: 'ada@example.test', notes: 'private' } })), 'Ada ada@example.test');
   assert.equal(wordsIn(h('td', null, 'Bo', h('form', { action: '/x' }, h('button', null, 'Refund')))), 'Bo');
+  assert.equal(wordsIn(h('td', null, h('select', { defaultValue: 'b' }, h('option', { value: 'a' }, 'Won'), h('option', { value: 'b' }, 'Lost')), h('button', null, 'Save'))), 'Lost');
 });
 
 test('filters come from the headings, with the usual order unless the page says newest', () => {
@@ -55,6 +56,7 @@ test('no tools on a short list, on rows somebody fills in, or where the page say
   assert.equal(listData(field(h('input', { type: 'checkbox', name: 'pick' })), HEAD).tools, false);
   assert.equal(listData(field(h('form', null, h('input', { name: 'why' }))), HEAD).tools, true, 'a form of its own row is sent by itself');
   assert.equal(listData(rows, HEAD, { tools: false }).tools, false);
+  assert.deepEqual(listData(rows, HEAD, { sort: false }).sorts, ['usual']);
   assert.equal(listData([...rows, row('Total', '', 9)], HEAD).tools, false, 'a report keeps its sum at the foot');
   assert.deepEqual(listData(names.map((n, i) => h('tr', { key: n }, h('td', null, `Nov ${20 - i}, 2026`), h('td', null, n))), ['When', 'Who']).sorts, ['newest', 'oldest'], 'no A to Z of dates');
   const d = listData(h(Fragment, null, rows, h('tr', { key: 'all' }, h('td', { colSpan: 3 }, 'All 36'))), HEAD);

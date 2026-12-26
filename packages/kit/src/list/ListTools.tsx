@@ -58,6 +58,8 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
   // Show more goes away when it is pressed: the keyboard goes on at the first row it brought
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open) box.current?.querySelectorAll<HTMLElement>('tbody > tr, ul > li, ol > li')[FOLD]?.querySelector<HTMLElement>('a[href], button, summary, input, select')?.focus(); }, [open]);
+  // a link to one row (#id) that is folded away opens the list
+  useEffect(() => { const to = window.location.hash.slice(1); if (to && !document.getElementById(to)) setOpen(true); }, []);
   const clear = () => { setQ(''); keep(id, {}); };
   const pick = (name: string, v: string) => { const next = { ...picked }; if (v) next[name] = v; else delete next[name]; keep(id, next); };
   const count = (at: number, v: string) => items.reduce((n, i) => n + (i.f[at] === v ? 1 : 0), 0);

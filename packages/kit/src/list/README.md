@@ -17,7 +17,7 @@ export function Table({ head, children, list }: { head: string[]; children: Reac
 - Filters come from the headings Status, Type, Role, Source and the like (`list={{ filters: ['Shop'] }}` names others), when the column holds 2 to 12 short values.
 - The sort comes from the times in the rows (a column When, Date, Sent, Received and the like). A list whose times only go down opens as Newest first; any other keeps its own order, "Usual order", and offers the rest. `list={{ order: 'newest' }}` is for a list that shows no times.
 - `list={{ cap: 300 }}` when the read has a limit that is not a round number: the bar then says that only the first ones are loaded.
-- `list={{ find: false }}` where the page has a search of its own; `list={{ tools: false }}` where it also has filters, or pages of rows.
+- `list={{ find: false }}` where the page has a search of its own; `list={{ sort: false, filters: [] }}` where it orders and filters by itself; `list={{ tools: false }}` where it also has filters, or pages of rows.
 - A page with two tables under the same headings gives each its own `id`.
 
 The sort is remembered per person: apply `sql/list-sorts.sql.tmpl`, put `<SortPrefs saved={savedSorts(await rpc('list_sorts', { p_person: me.id }))}>` in the staff layout, and `POST = listSortRoute({ who, save })` in `app/api/list-sort/route.ts`. The filters stay on the device; typed words are kept nowhere. Styles: `@almash/kit/list/list.css`.
