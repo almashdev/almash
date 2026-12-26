@@ -79,12 +79,13 @@ cmd_job() {
   local s="${1:-}" name="${2:-}" dir="${3:-}" areas="${4:-}"
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
   if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
+  elif [ "$name" = test-people ]; then [[ "$areas" =~ ^[0-9a-f]{64}(,[0-9a-f]{64}){2}$ ]] || die "test-people needs the SHA-256 of three sign-in links"
   else [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
   dir=$(readlink -f "$dir")
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | hub-link | owner-link | seal-key | mail-address | ses-test | ai-test | invites-* | link-key) ;;
+    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | ses-test | ai-test | invites-* | link-key) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -264,6 +265,9 @@ cmd_job() {
     almash:notes-check|cleanguys:notes-check|zillions:notes-check|ajar:notes-check|boook:notes-check)
       # read only: the notes table, its post count, and the last run of every tick job (is the tick called every minute?)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node notes-check.mjs" ;;
+    cleanguys:test-people|cleanguys:test-people-off)
+      # made-up people with one-use sign-in links, to look at the signed-in pages of the live site; -off removes them
+      job_run_node "$s" "$dir" "export HASHES='$areas'; npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-people.mjs" ;;
     cleanguys:outbox-check|zillions:outbox-check|ajar:outbox-check|boook:outbox-check)
       # read only: outbox rows by status and age, before the tick is switched on
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node outbox-check.mjs" ;;

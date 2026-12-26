@@ -7,6 +7,7 @@
 slug="${1:?slug}"; name="${2:?job}"; areas="${3:-}"
 [[ "$slug" =~ ^[a-z0-9]+$ && "$name" =~ ^[a-z0-9_-]+$ ]] || die "bad slug or job name"
 if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
+elif [ "$name" = test-people ]; then [[ "$areas" =~ ^[0-9a-f]{64}(,[0-9a-f]{64}){2}$ ]] || die "test-people needs the SHA-256 of three sign-in links"
 else [[ "$areas" =~ ^(all|[A-Z,]*)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
 line=$(grep -vE '^[[:space:]]*(#|$)' "$SERVER_DIR/jobs.conf" | awk -v s="$slug" -v j="$name" '$1 == s && $2 == j' | head -n 1)
 [ -n "$line" ] || die "job '$name' for '$slug' is not in infra/server/jobs.conf"
