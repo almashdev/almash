@@ -14,7 +14,7 @@ test('whose turn, in each viewer\'s words', () => {
 });
 test('the one action of the current stage', () => {
   assert.equal(actionWords(stage({}), 'owner'), 'Sign the agreement');
-  assert.equal(actionWords(stage({}), 'staff'), 'Help: Remind them to sign');
+  assert.equal(actionWords(stage({}), 'staff'), 'You can help: remind them to sign');
   assert.equal(actionWords(stage({ actor: 'sales', staff_action: 'Send the agreement' }), 'staff'), 'Send the agreement');
   assert.equal(actionWords(stage({ state: 'done' }), 'owner'), null);
 });

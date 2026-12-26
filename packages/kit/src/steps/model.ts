@@ -26,7 +26,7 @@ export function waitsOn(actor: Actor | null, viewer: Viewer, brand: string): str
 export function actionWords(s: Stage | undefined, viewer: Viewer): string | null {
   if (!s || s.state !== 'current') return null;
   if (viewer === 'owner') return s.owner_action;
-  return s.actor === 'owner' ? `Help: ${s.staff_action}` : s.staff_action;
+  return s.actor === 'owner' ? `You can help: ${s.staff_action.charAt(0).toLowerCase()}${s.staff_action.slice(1)}` : s.staff_action;
 }
 
 /** The call script with its {{placeholders}} filled; an unknown one stays as it was. */

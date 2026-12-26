@@ -13,7 +13,7 @@ export function StepsCard({ t, viewer, brand, supplier = 'the supplier', script,
   if (viewer === 'staff') return (
     <div className="stp" data-testid="steps-card">
       <p><strong>{turn}</strong>{cur ? `. ${actionWords(cur, 'staff')}` : ''}</p>
-      {cur && cur.blockers.length > 0 && <><p className="stp-small">Still missing</p><ul>{cur.blockers.map((b) => <li key={b}>{b}</li>)}</ul></>}
+      {cur && cur.blockers.length > 0 && <><p className="stp-small">Still missing</p><ul>{cur.blockers.map((b) => <li key={b}>{b.replace(/^Your (.)/, (_, c: string) => c.toUpperCase())}</li>)}</ul></>}
       {bar}{list}
       {cur?.actor === 'owner' && <details><summary>What to say when you call</summary><p>{fillScript(cur.call_script, script ?? {})}</p></details>}
       {actions}

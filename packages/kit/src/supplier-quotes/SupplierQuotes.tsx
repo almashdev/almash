@@ -176,7 +176,7 @@ function Item({ words, item, suppliers }: { words: QuoteWords; item: QuoteItem; 
       <div className="sd-row">
         {!item.closed && <Open label="Add a quote" testId="quote-add">{(close) => <QuoteForm words={words} item={item} quote={null} suppliers={suppliers} done={close} />}</Open>}
         <Open label="Edit" quiet>{(close) => <QuoteItemForm words={words} item={item} done={close} />}</Open>
-        <button type="button" className="sd-link" disabled={busy} onClick={() => void save({ what: 'item', id: item.id, closed: !item.closed })}>{item.closed ? 'Open it again' : 'Bought or dropped'}</button>
+        <button type="button" className="sd-link" disabled={busy} onClick={() => void save({ what: 'item', id: item.id, closed: !item.closed })}>{item.closed ? 'Open it again' : item.work ? 'Decided or dropped' : 'Bought or dropped'}</button>
       </div>
     </section>
   );
@@ -217,7 +217,7 @@ export function SupplierQuotes({ board, words, start }: { board: QuoteBoard; wor
           : <button ref={back} type="button" className="sd-btn" onClick={() => setAdding(true)} data-testid="item-add">Compare prices for something new</button>}
         {list(asked)}{!asked.length && !adding && <p className="sd-card sd-note">Nothing to compare yet. Add what you want prices for, then each supplier&apos;s quote.</p>}
         {offered.length > 0 && <><h2>Offered to us, not asked for</h2>{list(offered)}</>}
-        {closed.length > 0 && <details className="sd-more"><summary>Bought or dropped ({closed.length})</summary><div className="sd-stack">{list(closed)}</div></details>}
+        {closed.length > 0 && <details className="sd-more"><summary>{words.buys === 'products' ? 'Bought' : 'Decided'} or dropped ({closed.length})</summary><div className="sd-stack">{list(closed)}</div></details>}
       </>}
     </div>
   );
