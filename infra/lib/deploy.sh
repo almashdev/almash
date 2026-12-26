@@ -17,7 +17,26 @@
 # keys made on the server: a deploy's env.add may not replace them (spec 10.2)
 SERVER_KEYS_RE='^(DATABASE_URL|INTERNAL_DATABASE_URL|SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY|JWT_SECRET|HUB_.*|.*_SECRET|.*_PASSWORD)$'
 
-deploy_lock() { install -d -m 700 "$STATE"; exec 7> "$STATE/deploy-$1.lock"; flock -w 600 7 || die "another deploy of $1 is running"; }
+# One deploy of a business at a time. GitHub ends a deploy job after 30 minutes, but not its process here: one that stood
+# still kept the lock on Dec 26 and stopped the next release. So what has held the lock for over 35 minutes is stopped.
+deploy_lock() {
+  install -d -m 700 "$STATE"; exec 7> "$STATE/deploy-$1.lock"
+  flock -n 7 && return 0
+  deploy_leftover "$(readlink -f "$STATE/deploy-$1.lock")" "$1"
+  flock -w 600 7 || die "another deploy of $1 is running"
+}
+deploy_leftover() {
+  local fd pid age old=()
+  for fd in /proc/[0-9]*/fd/7; do
+    [ "$(readlink "$fd" 2>/dev/null)" = "$1" ] || continue
+    pid="${fd#/proc/}"; pid="${pid%%/*}"; age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
+    [ "$pid" != "$$" ] && [ "${age:-0}" -gt "${LEFTOVER_AFTER:-2100}" ] && old+=("$pid")
+  done
+  [ ${#old[@]} -gt 0 ] || return 0
+  say "$2: a deploy that GitHub ended long ago still held the lock; it is stopped (${#old[@]} processes)"
+  kill "${old[@]}" 2>/dev/null || true; sleep 3; kill -9 "${old[@]}" 2>/dev/null || true
+  [ "$PG_MODE" = local ] || docker rm -f "almash-scratch-drift-$2" > /dev/null 2>&1 || true
+}
 web_image() { echo "almash/$1-web"; }
 
 # web_start <project> <tag>: starts the other colour with that image, waits until healthy, stops the old colour
