@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.107.1",
+  "version": "0.109.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -224,6 +224,14 @@
       "types": "./src/chat/Widget.tsx",
       "default": "./dist/chat/Widget.js"
     },
+    "./chat/visitor-state": {
+      "types": "./src/chat/visitor-state.ts",
+      "default": "./dist/chat/visitor-state.js"
+    },
+    "./chat/use-visitor-chat": {
+      "types": "./src/chat/useVisitorChat.ts",
+      "default": "./dist/chat/useVisitorChat.js"
+    },
     "./chat/use-chat-ui": {
       "types": "./src/chat/useChatUi.ts",
       "default": "./dist/chat/useChatUi.js"
@@ -335,6 +343,10 @@
     "./native-app/useSavedFields": {
       "types": "./src/native-app/rn/useSavedFields.ts",
       "default": "./dist/native-app/rn/useSavedFields.js"
+    },
+    "./native-app/ChatTalk": {
+      "types": "./src/native-app/rn/ChatTalk.tsx",
+      "default": "./dist/native-app/rn/ChatTalk.js"
     },
     "./native-app/ChatCards": {
       "types": "./src/native-app/rn/ChatCards.tsx",
