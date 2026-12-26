@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fit, match, plain, stand, step, type Choice } from './match.ts';
+import { fit as fits, match, plain, stand, step, type Choice } from './match.ts';
 
 const list = (...l: string[]): Choice[] => l.map((label, at) => ({ at, label, group: '', off: false }));
 const names = (c: Choice[]) => c.map((x) => x.label);
