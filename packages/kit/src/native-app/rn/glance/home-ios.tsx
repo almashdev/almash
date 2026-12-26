@@ -79,10 +79,14 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
       ...(clear || dark ? [] : [shadow({ color: '#00000033', radius: 3, y: 2 })]),
       // last: under the padding it has no effect, and the chip was cut ("Appro...")
       layoutPriority(1)]}>{b.chip.text}</Text>) : null);
+  // written as the server writes every other time ("6:51 p.m."), not the phone's "6:51 PM"
+  const read = new Date(props.at || 0);
+  const readAt = `${read.getHours() % 12 || 12}:${String(read.getMinutes()).padStart(2, '0')} ${read.getHours() < 12 ? 'a.m.' : 'p.m.'}`;
+  const small = [font({ size: 10 }), foregroundStyle(c.dim), lineLimit(1)];
   const Asof = () => (props.at && b ? (
     <HStack spacing={3}>
       <Image systemName="arrow.clockwise" size={8} color={c.dim} />
-      <Text date={new Date(props.at)} dateStyle={now - Date.parse(props.at) >= 20 * 3600_000 ? 'date' : 'time'} modifiers={[font({ size: 10 }), foregroundStyle(c.dim), lineLimit(1)]} />
+      {now - read.getTime() >= 20 * 3600_000 ? <Text date={read} dateStyle="date" modifiers={small} /> : <Text modifiers={small}>{readAt}</Text>}
     </HStack>) : null);
   /** `tight`: one line each, for the small widget with a photo above */
   const Lead = ({ size, tight }: { size: number; tight?: boolean }) => {
@@ -104,9 +108,10 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
     const [circle, title, small, gap] = narrow ? [24, 12, 11, 7] : [32, 16, 13, 10];
     const under = r.time.length > 5 && (narrow || r.title.length + r.time.length > 24);
     const src = picOf(r.pic);
-    // the medium size holds about 30 small letters under a title: past that the time stands alone, whole
+    // the medium size holds about 27 small letters under a title: past that a date gives up its weekday, then the note goes
     const both = [under ? r.time : '', r.note].filter(Boolean).join(' · ');
-    const note = narrow && under && both.length > 30 ? r.time : both;
+    const brief = both.replace(/^[A-Z][a-z]{2}, /, '');
+    const note = !narrow || !under || both.length <= 27 ? both : brief.length <= 27 ? brief : r.time;
     return (
     <Link destination={link(r.path)}>
       <HStack spacing={gap}>
