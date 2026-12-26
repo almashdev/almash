@@ -44,6 +44,13 @@ export async function link(sql, plan, mode, encKey, give = () => undefined) {
       const [p] = await sql`select sent_at, error from hub.text_stop_push where business = ${b.slug}`;
       report.stop_list = !p ? 'not sent' : p.error ? `refused, last taken ${p.sent_at?.toISOString?.() ?? 'never'}: ${reason(p.error)}` : `taken ${p.sent_at?.toISOString?.() ?? 'never'}`;
     }
+    // REQ-135: a save could once empty a business's call scripts. How many it has, and each time a save left fewer. Never their words.
+    const [c] = await sql`select jsonb_array_length(scripts -> 'situations') s, jsonb_array_length(scripts -> 'faq') f from hub.business_script where business = ${b.slug}`;
+    const fewer = await sql`select * from (select id, at, jsonb_array_length(detail #> '{before,scripts,situations}') s0, jsonb_array_length(detail #> '{after,scripts,situations}') s1,
+        jsonb_array_length(detail #> '{before,scripts,faq}') f0, jsonb_array_length(detail #> '{after,scripts,faq}') f1
+      from hub.audit_log where target_kind = 'business_script' and business = ${b.slug} and action = 'row_update') x where s1 < s0 or f1 < f0 order by id`;
+    report.call_scripts = !c ? 'none saved' : `${c.s} situations, ${c.f} questions`;
+    if (fewer.length) report.scripts_lost = fewer.map((r) => `${r.at.toISOString()}: situations ${r.s0} to ${r.s1}, questions ${r.f0} to ${r.f1}`);
     console.log(JSON.stringify(report));
   }
 }
