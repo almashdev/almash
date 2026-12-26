@@ -240,6 +240,12 @@ const H: Record<string, Handler> = {
     await call('customer_switch', s.staff_id, p.business ?? null, p.on);
     return ok();
   },
+  // 0045: a change on a pay page is ours; the causes the owner read go along, so a newer finding is never accepted unseen
+  'payment.accept': async (s, raw) => {
+    const p = z.object({ business: slug, path: z.string().max(200), causes: z.array(z.string().max(400)).min(1).max(12) }).parse(raw);
+    await call('payment_page_accept', s.staff_id, p.business, p.path, arr(p.causes));
+    return ok();
+  },
   'card.save': async (s, raw) => {
     const p = z.object({ slug, name: text(80), mode: z.enum(['contract', 'bearer']), summary_url: z.string().max(200).optional(), key: z.string().trim().min(16).max(300).optional() }).parse(raw);
     if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };

@@ -33,6 +33,7 @@ The one list of what only the owner can do (REQ-022). Written Dec 24 2026; the `
 | 15 | Twilio | Make the Almash account, pay the first top-up | Staff extensions on the shared line (REQ-065) |
 | 16 | The old Vercel and Supabase accounts | Say yes to deleting the projects: Claude lists them first, you press Delete | No more emails and bills from them (REQ-019) |
 | 17 | Shopify admin | Revoke the old access token of the first Zillions shop | Closes the last open point of REQ-010 |
+| 18 | The workflow `backup-drive`, connect, then google.com/device | Type the code it shows, choose the company's Google account, Allow. Before it, once: the Google Cloud client and three secrets, steps 1 to 5 of `docs/runbooks/second-backup-copy.md` | The second copy of every backup (REQ-139) |
 
 ## Decisions, with what is used until you answer
 
