@@ -26,7 +26,7 @@ other records (a To do it closed) stays as it is. Hooks: `app._agent_outbound()`
 `app._agent_undone(staff, table, id, text)` for a line on the record's own history. A guard that lets a status go only forward asks
 `app._agent_undoing(table, id)`, so an undo passes it. `"sent": true` in `undo` says "Already sent" for a tool whose name does not.
 
-Always an answer (kit 0.100.0): apply `sql/agents-always-answer.sql.tmpl` after agent-undo and todo-rules, with `patch-fn.sql.tmpl` on top. A
+Always an answer (kit 0.102.0): apply `sql/agents-always-answer.sql.tmpl` after agent-undo and todo-rules, with `patch-fn.sql.tmpl` on top. A
 person who wrote is never left without a word: when an agent hands back, fails, says "done" without an answer, or is paused, code sends one
 fixed text and a person gets one To do, told again after 4 hours. On the Agents page a person writes what they decided and the agent tells
 the customer, or keeps the agents out ("Only a person writes to them"). No message gives money or time away in any words, says that nobody is

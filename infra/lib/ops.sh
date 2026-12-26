@@ -257,7 +257,7 @@ agents_watch() {
 }
 
 cmd_health() {
-  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct a
+  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct x a
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
   for a in "$@"; do case "$a" in --quiet) quiet=1 ;; --no-alert) noalert=1 ;; *) die "health: unknown $a" ;; esac; done
   fault() { faults+=("$1|$2"); echo "FAULT $2"; }
@@ -291,7 +291,17 @@ cmd_health() {
   done
   # the minute tick: each deployed business with a TICK_SECRET ran its tick in the last 5 minutes
   for s in $(reg_slugs); do
-    [ "$s" != hub ] || continue   # the hub runs its own tick inside its process (hub/src/instrumentation.ts)
+    if [ "$s" = hub ]; then   # the hub runs its own tick inside its process (hub/src/instrumentation.ts) and records each step
+      [ -n "$(web_color hub)" ] || continue
+      if ! x=$(PGCONNECT_TIMEOUT=10 pg_super "$(reg_get hub db)" -Atc "select to_regprocedure('app.tick_last()') is not null" 2>/dev/null); then
+        fault "tick-stale-hub" "the last run of the hub's minute job could not be read"; continue
+      fi
+      [ "$x" = t ] || { okay "tick hub (this version keeps no record)"; continue; }
+      age=$(PGCONNECT_TIMEOUT=10 pg_super "$(reg_get hub db)" -Atc "select coalesce((extract(epoch from now() - app.tick_last()) / 60)::int, 999)" 2>/dev/null || echo "")
+      if [ -z "$age" ]; then fault "tick-stale-hub" "the last run of the hub's minute job could not be read"
+      elif [ "$age" -lt 10 ]; then okay "tick hub ${age}m"; else fault "tick-stale-hub" "the minute job of the hub last ran ${age} minutes ago"; fi
+      continue
+    fi
     [ -n "$(web_color "$s")" ] && [ -n "$(env_get "$(env_file "$s")" TICK_SECRET)" ] || continue
     f="$STATE/tick/$s.last"
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 60 )); else age=999; fi
@@ -323,6 +333,8 @@ cmd_health() {
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 3600 )); else age=999; fi
     if [ "$age" -lt 26 ]; then okay "files $s ${age}h"; else fault "files-$s" "the newest copy of the uploaded files of $s is ${age}h old"; fi
   done
+  # the second copy of the backups, on Google Drive (lib/drive.sh)
+  drive_health
   # certificates: over 14 days left on every host Caddy serves
   # (a business whose domain is not pointed here yet has no certificate: a note, so real faults stand out)
   local host end left

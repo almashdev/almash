@@ -6,6 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// @ts-ignore: a plain script
+import { noSelectSearch } from '../../bin/component-rules.mjs';
+
 const BIN = fileURLToPath(new URL('../../bin/component-rules.mjs', import.meta.url));
 
 test('a component defined twice or a fixed width of 320px fails; a scroll box with a reason and a baseline entry pass', () => {
@@ -75,4 +78,15 @@ test("a server file may render a component of a 'use client' file but not read a
   assert.match(bad.stderr, /src\/page\.tsx: sinput\n/);
   assert.match(bad.stderr, /src\/page\.tsx: field\n/);
   assert.doesNotMatch(bad.stderr, /: Act\n/);
+});
+
+test('a site with a drop-down mounts the searchable list in every html it draws (REQ-137)', () => {
+  const page = { 'src/app/page.tsx': '<select name="a"><option>1</option></select>' };
+  assert.equal(noSelectSearch({ ...page, 'src/app/layout.tsx': '<html><body>{children}</body></html>' }), 'src/app/layout.tsx');
+  assert.equal(noSelectSearch({ ...page, 'src/app/layout.tsx': 'if (shop) return <html lang="en"><body><SelectSearch /></body></html>; return <html><body /></html>' }), 'src/app/layout.tsx');
+  assert.equal(noSelectSearch({ ...page, 'src/app/layout.tsx': '<html><body><SelectSearch />{children}</body></html>' }), null);
+  assert.equal(noSelectSearch({ 'src/app/page.tsx': '// a <select> by hand', 'src/app/layout.tsx': '<html />' }), null);
+  // the site's words are read as code: a file type or an address does not hide what follows it
+  assert.equal(noSelectSearch({ 'src/app/page.tsx': 'const a = <><input accept="image/*" /><a href="https://x.test"><select /></a></>; /* */', 'src/app/layout.tsx': '<html><SelectSearch /></html>' }), null);
+  assert.equal(noSelectSearch({ ...page, 'src/app/layout.tsx': '<Shell>{children}</Shell>', 'src/ui/Shell.tsx': '<html><body /></html>' }), 'src/app/layout.tsx');
 });

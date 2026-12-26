@@ -1,4 +1,4 @@
-# Kit 0.100.0: an agent always answers (REQ-050)
+# Kit 0.102.0: an agent always answers (REQ-050)
 
 **Faults.**
 - An agent could close a conversation as done with no answer sent. Nobody then looked at it for 12 hours.
