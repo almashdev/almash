@@ -55,7 +55,7 @@ export interface AgentInput { /** ids of cards the visitor liked and turned down
 export interface AgentResult {
   reply?: string; handoff?: { reason: string; escalation?: Escalation; hold?: string }; model?: string; ok: boolean; error?: string;
   usage: Usage;
-  meta: { tools: Array<{ name: string; args: Record<string, unknown>; ok: boolean }>; refused?: string[]; cents?: number[]; faq?: string; ui?: ChatUi };
+  meta: { tools: Array<{ name: string; args: Record<string, unknown>; ok: boolean }>; refused?: string[]; cents?: number[]; faq?: string; ui?: ChatUi; /** the website's AI (site-ai.ts): 'answered', or why it did not */ site_ai?: string };
 }
 
 export const STEP_SCHEMA = {

@@ -35,4 +35,9 @@ the customer, or keeps the agents out ("Only a person writes to them"). No messa
 here, or tells anybody to wait with paying, booking or signing. Hook: `app._agent_hold_call(item)` for a business whose message tool asks for
 more than its target and its body, and `app._agent_person_wrote(conv, since)`: a person answered, so the To do closes.
 
+The website first (kit 0.111.0, REQ-142): apply `sql/answer-order.sql.tmpl` and pass a fourth argument to `agentRoute`:
+`async ({ record }) => { const text = askedIn(record); return text ? siteAnswer(brand, siteAi, { text }) : null; }` (`@almash/kit/chat`). Before an
+agent starts on a request, an email or a message, the runner asks the site. The site opens the same records as the agent, answers with its
+code or its AI when the facts answer it, and sends that through the agent's own message tool, so every check holds. Otherwise the agent runs.
+
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.

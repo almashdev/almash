@@ -63,10 +63,10 @@ test('sites: an item is taken, run with only the site\'s tools, and reported; th
   let opts;
   const r = await siteWork(A, { step: { max_priority: 2 }, parse: parseResult, log: (...a) => logs.push(a.join(' ')), run: async (o) => { opts = o; return { code: 0, out: 'ok\nRESULT {"result":"done","summary":"Answered."}' }; } });
   assert.equal(r, 'done');
-  assert.deepEqual(asked.map((x) => x[0]), ['next', 'tools', 'finish']);
+  assert.deepEqual(asked.map((x) => x[0]), ['next', 'site_first', 'tools', 'finish']);
   assert.deepEqual(asked[0][1], { max_priority: 2 });
   assert.equal(asked[0][3]['user-agent'], 'almash-agent/shop-support');
-  assert.deepEqual(asked[2][1], { id: 'i1', result: 'done', summary: 'Answered.' });
+  assert.deepEqual(asked[3][1], { id: 'i1', result: 'done', summary: 'Answered.' });
   assert.deepEqual(opts.allowedTools, ['mcp__site__read_note', 'mcp__site__reply']);
   assert.equal(opts.mcpServers.site.env.AGENT_ITEM, 'i1');
   assert.match(opts.system, /RULES[\s\S]*BRIEF[\s\S]*only preview/);
@@ -161,4 +161,17 @@ test('the hub\'s agents read their own folder only', () => {
   const g = onlyIn('/state/knowledge/line');
   for (const [tool, input] of [['Read', { file_path: '/state/knowledge/line/ajar/lessons.md' }], ['Grep', { pattern: 'refund' }], ['Glob', { pattern: '**/*.md' }], ['Grep', { pattern: '../x', path: 'ajar' }]]) assert.equal(g(tool, input), null, JSON.stringify(input));
   for (const [tool, input] of [['Read', { file_path: '/proc/1/environ' }], ['Read', { file_path: '../admin/x' }], ['Grep', { pattern: 'KEY', path: '/' }], ['Glob', { pattern: '/state/**' }], ['Read', { file_path: '/state/knowledge/line2/x' }]]) assert.match(g(tool, input), /handbook/, JSON.stringify(input));
+});
+
+test('sites: the website answers before an agent runs (REQ-142); what it cannot answer, and a To do, goes to the agent', async (t) => {
+  let answered = true, source = 'inbox', runs = 0;
+  const asked = site(t, { next: () => ({ ok: true, item: { id: 'i1', number: 'AG-9', source, attempt: 1, title: 'x' } }), site_first: () => (answered === null ? { ok: false, error: 'Unknown step' } : { ok: true, answered, by: 'ai' }), tools: { ok: true, tools: TOOLS }, finish: { ok: true } });
+  const go = () => siteWork(A, { parse: parseResult, log: () => {}, run: async () => { runs++; return { code: 0, out: 'RESULT {"result":"done","summary":"ok"}' }; } });
+  assert.equal(await go(), 'done');
+  assert.deepEqual(asked.map((x) => x[0]), ['next', 'site_first', 'finish']);
+  assert.equal(asked[2][1].customer, 'answered'); assert.equal(runs, 0);
+  answered = false; await go(); assert.equal(runs, 1);
+  answered = null; await go(); assert.equal(runs, 2);   // a site from before this step
+  answered = true; source = 'todo'; asked.length = 0; await go();
+  assert.equal(runs, 3); assert.ok(!asked.some((x) => x[0] === 'site_first'));
 });
