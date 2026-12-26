@@ -37,11 +37,23 @@ export function sitePrompt(item) {
   return `ITEM ${item.number} (${item.source}, attempt ${item.attempt})\nTitle: ${item.title}\n${item.detail ?? ''}\n\nEnd your last answer with exactly one line: RESULT {"result":"done|hand_back|failed","summary":"what you found and did, or what a person must do, in plain words","customer":"answered|no_answer_needed|not_answered"}\ncustomer: answered when your message went out in this run; no_answer_needed only when nobody waits for one (a person of the team already answered, or they only said thanks); else not_answered.`;
 }
 
+/** The steps before an agent (REQ-142): the site's own code, then the website's AI. True: they answered, and no agent runs. A site from before
+ *  this step, or one that cannot answer, leaves the item to the agent. */
+async function siteFirst(a, item, log) {
+  if (item.source !== 'inbox') return false;
+  const f = await op(a, 'site_first', { id: item.id }).catch(() => null);
+  if (!f?.answered) return false;
+  await op(a, 'finish', { id: item.id, result: 'done', summary: f.by === 'code' ? 'Answered by the website from its known answers, without an agent.' : 'Answered by the website\'s AI from our own facts, without an agent.', customer: 'answered' });
+  log(`${a.biz} ${a.role}`, 'finished', item.number, `by the website (${f.by})`);
+  return true;
+}
+
 /** One item of one agent. `run` is the metered model call; returns 'idle', 'untrained' or the result. */
 export async function siteWork(a, { run, parse, log, step = {} }) {
   const n = await op(a, 'next', step);
   if (!n.item) return /training/.test(n.why ?? '') ? 'untrained' : 'idle';
   log(`${a.biz} ${a.role}`, 'takes', n.item.number); // the number only: these logs are public, a title can name a customer
+  if (await siteFirst(a, n.item, log)) return 'done';
   const dir = mkdtempSync(join(tmpdir(), 'agent-'));
   try {
     const { tools } = await op(a, 'tools');

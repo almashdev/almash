@@ -878,8 +878,8 @@ How to use this file:
 - Test: packages/kit/src/chat/chat.test.ts (rules), packages/kit/src/ai/ai.test.ts
 - Asked: Dec 7 01:16 UTC and 01:24 UTC (Toronto Dec 6 20:16 and 20:24)
 - Owner: "Most of the stuff you had the AI doing, like the chat assistant and the ID checks and whatever else you had the AI doing, could be done with code. Please try to do your best to do that." And: "Figure out what the best option is. I think it’s Kimi but maybe it’s Cloudflare idk and if we have a paid plan then we should dissemble the local model"
-- Rule: code first. Live chat on every brand answers from escalation words, FAQ entries and the rules planner, never a model; a message no rule understands goes to a person. A model runs only where code cannot (blog writing, the staff assistant, photo reads). Provider is Cloudflare Workers AI (CarmaCars REQ-836 decision, docs/owner/ai-provider.md there); it is settings, never code: AI_API_KEY with CLOUDFLARE_ACCOUNT_ID, or AI_API_BASE for Kimi or any OpenAI-compatible provider, AI_TEXT_MODEL, AI_VISION_MODEL. The server's own model (LLM_URL) is only a fallback while it is still installed, then it is removed. No Anthropic or Gemini API.
-- Done when: no brand reads LLM_MODEL, calls Anthropic, or runs its chat on a model; every brand's notes job and assistant use the kit ai adapter; the Almash server runs no Ollama once AI_API_KEY is set.
+- Rule: code first. Live chat on every brand answers from escalation words, FAQ entries and the rules planner first; a message no rule understands goes to the website's AI, then the agents, then a person (REQ-142, Dec 26 2026). A model runs only where code cannot (blog writing, the staff assistant, photo reads). Provider is Cloudflare Workers AI (CarmaCars REQ-836 decision, docs/owner/ai-provider.md there); it is settings, never code: AI_API_KEY with CLOUDFLARE_ACCOUNT_ID, or AI_API_BASE for Kimi or any OpenAI-compatible provider, AI_TEXT_MODEL, AI_VISION_MODEL. The server's own model (LLM_URL) is only a fallback while it is still installed, then it is removed. No Anthropic or Gemini API.
+- Done when: no brand reads LLM_MODEL, calls Anthropic, or lets a model answer in chat before the code did (REQ-142); every brand's notes job and assistant use the kit ai adapter; the Almash server runs no Ollama once AI_API_KEY is set.
 
 ### REQ-087 Floating popups never overlap: the discount game popup and the chat popup (CarmaCars and every Almash brand)
 - Status: done
@@ -1378,3 +1378,12 @@ How to use this file:
 - Proof: being built in almash PR 590 (hub migration 0047), not live.
 - Test: GAP until that pull request lands (hub/db/tests/44_people_waiting.sql)
 - Done when: every new lead, request, live chat and unanswered message of every open brand is in one hub list within two minutes, with the brand, what they want, how long they have waited and a button to answer, and each new one emails him without a hub sign-in.
+
+### REQ-142 Every automatic answer goes code, then the website's AI, then the agents, then a person
+- Status: in progress
+- Proof: building in kit 0.111.0: packages/kit/src/chat/site-ai.ts (code, then the website's AI), packages/kit/src/agents/route.ts (the step site_first), packages/kit/src/sql/answer-order.sql.tmpl
+- Test: packages/kit/src/chat/site-ai.test.ts, packages/kit/src/agents/agents.test.ts, agents/sites.test.mjs
+- Asked: Dec 26 2026 19:02 UTC (Toronto Dec 26 14:02)
+- Owner: "Please ensure that all automatic responses are happening through a code based first, and then through the website's AI, and then through the agents, and then through humans."
+- Rule: a message moves on only when the step before it has no good answer. Code: the FAQ, the item cards, the rules planner. The website's AI (Workers AI, its own spend line): only from the business's own facts, each answer quotes them, checked by code and by the same money and promise check the agents have. Agents: what is about the person's own case or needs a record. A person: money, complaints, what an agent hands back. An escalation word or "talk to a person" skips the website's AI. It covers chat, request forms, messages and email in every business, and texts on the shared line.
+- Done when: on each live business a question the FAQ knows is answered by code, one only the facts know by the website's AI, one about their own case by an agent, and money by a person; the chat keeps which step answered; the three tests above pass.

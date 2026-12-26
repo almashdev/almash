@@ -70,3 +70,18 @@ test('a change in plain lines, and its undo', () => {
   const f = new FormData(); f.set('action', 'undo'); f.set('id', '12');
   assert.deepEqual(deskAction(f), { action: 'undo', p: { id: '12' } });
 });
+
+test('before an agent (REQ-142): the site answers through the agent\'s own tool, preview then confirm; a refusal leaves it to the agent', async () => {
+  const steps: unknown[] = [];
+  let refuse = false, call: unknown = { tool: 'lead_reply', body_key: 'body', kind: 'lead', args: { id: 'l1', body: 'fixed' }, reads: [{ tool: 'lead', args: { id: 'l1' } }, { tool: 'facts', args: {} }] };
+  const op = async (_k: string, o: string, a: Record<string, unknown>) => { steps.push([o, a.tool, a.confirm, (a.args as { body?: string } | undefined)?.body]); return o === 'site_call' ? { ok: true, call } : { ok: true, result: { message: 'Do you do gutters?' }, ...(refuse && a.tool === 'lead_reply' ? { refused: true, message: 'Not that.' } : {}) }; };
+  const first = async (m: { kind: string; record: unknown }) => ((m.record as { message: string }).message.includes('gutters') ? { reply: 'Yes, we do.', by: 'ai' as const } : null);
+  const run = async (f = first as Parameters<typeof agentRoute>[3]) => (await agentRoute(op, {}, undefined, f)(post('{"op":"site_first","args":{"id":"i1"}}'))).json();
+  assert.deepEqual(await run(), { ok: true, answered: true, by: 'ai' });
+  assert.deepEqual(steps, [['site_call', undefined, undefined, undefined], ['call', 'lead', false, undefined], ['call', 'facts', false, undefined], ['call', 'lead_reply', false, 'Yes, we do.'], ['call', 'lead_reply', true, 'Yes, we do.']]);
+  refuse = true; steps.length = 0;
+  assert.match((await run()).why, /Not that/); assert.equal(steps.length, 4);
+  assert.equal((await run(async () => null)).answered, false);
+  assert.equal((await run(undefined)).answered, false);
+  call = null; assert.equal((await run()).answered, false);
+});
