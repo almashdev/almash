@@ -38,6 +38,7 @@ test('one email: one header, one footer, every heading and button, all subjects 
     assert.equal(m.text.match(/Example Co/g)!.length, 1); assert.match(m.text, /two words/); assert.match(m.text, /Toronto\n$/);
   }
   assert.equal(combineEmails([mail('a'), mail('b')]).subject, 'Subject a, and 1 more update');
+  assert.equal(combineEmails([mail('a', { subject: 'We sent your request: Cordless drill with two batteries and a case' }), mail('b')]).subject, 'We sent your request: Cordless drill with two batteries..., and 1 more update');
   assert.throws(() => combineEmails([]));
 });
 test('only the same person, sender look, kind and answer address are joined', () => {
@@ -54,7 +55,8 @@ test('only the same person, sender look, kind and answer address are joined', ()
 test('the runner sends one and reports every email inside it, sent or failed', async () => {
   const ses = new FakeSender();
   let o = await runOutbox([mail('a'), mail('b'), mail('c', { to: 'sam@example.test' })], 'Shop <hi@example.test>', { ses }, state);
-  assert.equal(ses.sent.length, 2); assert.equal(ses.sent[0]!.subject, 'Subject a, and 1 more update');
+  assert.equal(ses.sent.length, 2); assert.equal(ses.sent[0]!.subject, 'Subject b, and 1 more update', 'the newest is on top');
+  assert.ok(ses.sent[0]!.html.indexOf('<h1>b</h1>') < ses.sent[0]!.html.indexOf('<h1>a</h1>'));
   assert.deepEqual(o.map((x) => [x.id, x.status, (x as { messageId?: string }).messageId]), [['a', 'sent', 'fake-1'], ['b', 'sent', 'fake-1'], ['c', 'sent', 'fake-2']]);
   ses.failWith = { error: 'busy' };
   o = await runOutbox([mail('a'), mail('b')], 'x', { ses }, state);

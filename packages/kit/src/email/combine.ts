@@ -49,9 +49,11 @@ const frameOf = (html: string): string => {
   return r ? html.slice(html.search(/<body/i), r[0]).replace(/>[^<]*/g, '>') : '';
 };
 
+/** One line that a phone shows whole: a long subject is cut at a word. */
+const brief = (s: string, max = 60): string => { const t = s.trim().replace(/[.]$/, ''); return t.length <= max ? t : `${t.slice(0, max - 3).replace(/\s+\S*$/, '').replace(/[,:;]$/, '')}...`; };
 /** The first email's subject, and how many more are inside. */
 export const togetherSubject = (parts: readonly RenderedPart[]): string =>
-  parts.length === 1 ? parts[0]!.subject : `${parts[0]!.subject.trim().replace(/[.]$/, '')}, and ${parts.length - 1} more ${parts.length === 2 ? 'update' : 'updates'}`;
+  parts.length === 1 ? parts[0]!.subject : `${brief(parts[0]!.subject)}, and ${parts.length - 1} more ${parts.length === 2 ? 'update' : 'updates'}`;
 
 /** One email from several, in the order given. Every part has its content marked. One part comes back as it is. */
 export function combineEmails(parts: readonly RenderedPart[]): RenderedPart {
@@ -77,7 +79,7 @@ export function combineEmails(parts: readonly RenderedPart[]): RenderedPart {
 }
 
 export interface DueMail extends RenderedPart { to: string; category: string; attempts: number; replyTo?: string | null; /** the From line, when one list holds emails of several senders */ sender?: string; unsubscribeUrl?: string | null; sendAfter?: number }
-/** The due emails, joined where they may be: `row` is what to send, `ids` the emails inside it. An email that failed
+/** The due emails, joined where they may be, the newest on top: `row` is what to send, `ids` the emails inside it. An email that failed
  *  once goes alone the next time, so one bad email never holds back the others. */
 export function joinDue<T extends DueMail>(due: readonly T[], now = Date.now()): Array<{ row: T; of: T[] }> {
   const out: Array<{ row: T; of: T[] }> = [], open = new Map<string, T[]>();
@@ -89,5 +91,5 @@ export function joinDue<T extends DueMail>(due: readonly T[], now = Date.now()):
     const of = [r];
     open.set(key, of); out.push({ row: r, of });
   }
-  return out.map((g) => (g.of.length === 1 ? g : { of: g.of, row: { ...g.row, ...combineEmails(g.of) } }));
+  return out.map((g) => (g.of.length === 1 ? g : { of: g.of, row: { ...g.row, ...combineEmails([...g.of].reverse()) } }));
 }
