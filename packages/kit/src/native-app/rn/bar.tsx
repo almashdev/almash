@@ -10,7 +10,7 @@ import { lookOf } from '../bar-look';
 import { BarCtx, BIG_EDGE, HeadCtx, live, makeHead, useBarActs, useHead, type BarConfig, type BarItem, type Head } from './bar-head';
 import { SYSTEM_BAR, SystemFrame, type Laid } from './system-bar';
 import { hasIcons, isIcon, TabIcon } from './TabIcon';
-import { HIT, radius, space, type, useTheme } from './theme';
+import { HIT, space, type, useTheme } from './theme';
 
 export { useBarActs, useBarSearch, useBarTitle, useUnderBar, type BarAct, type BarConfig, type BarItem, type BarSearch } from './bar-head';
 const ANDROID = Platform.OS === 'android';
