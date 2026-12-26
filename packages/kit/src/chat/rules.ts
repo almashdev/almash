@@ -55,7 +55,7 @@ export function slotsOf(input: AgentInput): { name?: string; email?: string; pho
 const words = (m: string[]) => (m.length > 1 ? `${m.slice(0, -1).join(', ')} and ${m[m.length - 1]}` : m[0]!);
 
 /** The next step for one visitor message. `faqs` already ran in runAgent, so a question they answer never reaches here. */
-export function planStep(input: AgentInput): Step {
+export function planStep(input: AgentInput, emailOnly = false): Step {
   const text = input.text.trim();
   const slots = slotsOf(input);
   const lastBody = lastAi(input.history)?.body ?? '';
@@ -65,7 +65,7 @@ export function planStep(input: AgentInput): Step {
   if (wants || asked || (offered && (slots.email || slots.phone))) {
     const missing: string[] = [];
     if (!slots.name) missing.push('your full name');
-    if (!slots.email && !slots.phone) missing.push('your email or phone number');
+    if (!slots.email && (emailOnly || !slots.phone)) missing.push(emailOnly ? 'your email' : 'your email or phone number');
     if (!missing.length) {
       const said = input.history.filter((t) => t.sender === 'visitor').map((t) => t.body).concat(text).join(' / ');
       return { action: 'start_request', name: slots.name, email: slots.email, phone: slots.phone, note: said.slice(0, 600) };
@@ -78,9 +78,9 @@ export function planStep(input: AgentInput): Step {
 }
 
 /** The agent's ModelCall for one turn: plans from the input, ignores the prompt text. No network, no model. */
-export function rulesModel(input: AgentInput): ModelCall {
-  return async () => ({ ok: true, data: planStep(input), usage: { inputTokens: 0, outputTokens: 0 }, model: 'rules' });
+export function rulesModel(input: AgentInput, emailOnly = false): ModelCall {
+  return async () => ({ ok: true, data: planStep(input, emailOnly), usage: { inputTokens: 0, outputTokens: 0 }, model: 'rules' });
 }
 
 /** One chat turn in plain code: escalation words, FAQ entries, then the planner. */
-export const rulesAgent = (b: BrandChat, input: AgentInput): Promise<AgentResult> => runAgent(b, rulesModel(input), input);
+export const rulesAgent = (b: BrandChat, input: AgentInput): Promise<AgentResult> => runAgent(b, rulesModel(input, b.emailOnly), input);

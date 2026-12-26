@@ -39,6 +39,8 @@ export interface BrandChat {
   escalate?: Array<[Escalation, RegExp]>;
   /** Instant reply: the fixed line a visitor reads at once for each escalation topic, in the brand's voice (overrides ESCALATION_HOLD). */
   hold?: Partial<Record<Escalation, string>>;
+  /** This business has no phone line: the assistant asks for an email and never for a number. Give the widget `emailOnly` too. */
+  emailOnly?: boolean;
   /** Said after a lead is stored. */
   leadThanks?(name: string | undefined, reference: string): string;
 }
@@ -60,12 +62,13 @@ export const STEP_SCHEMA = {
 } as const;
 
 export const CONTACT_ASK = 'In case we get cut off, what is the best phone number or email to reach you?';
+export const EMAIL_ASK = 'In case we get cut off, what is the best email to reach you?';
 const asksContact = (s: string) => /\b(phone|number|email|e-mail)\b/i.test(s);
 /** A reply with the contact question added, when it is the first answer and nothing asks it already. */
-export function withContactAsk(reply: string, input: Pick<AgentInput, 'email' | 'phone' | 'history'>): string {
+export function withContactAsk(reply: string, input: Pick<AgentInput, 'email' | 'phone' | 'history'>, emailOnly = false): string {
   if (input.email || input.phone || asksContact(reply)) return reply;
   if (input.history.some((t) => t.sender === 'ai' && !(t.meta as { greeting?: boolean } | undefined)?.greeting)) return reply;
-  return `${reply} ${CONTACT_ASK}`;
+  return `${reply} ${emailOnly ? EMAIL_ASK : CONTACT_ASK}`;
 }
 
 export function systemFor(b: BrandChat): string {
@@ -119,7 +122,7 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
   const faq = faqReply(b, input.text);
   if (faq) {
     const c = checkReply(faq.reply, replyContext(b, [], input.history));
-    if (c.ok) return { ok: true, usage, model: 'faq', reply: withContactAsk(c.text, input), meta: { ...meta, faq: faq.topic } };
+    if (c.ok) return { ok: true, usage, model: 'faq', reply: withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, faq: faq.topic } };
   }
   const notes: string[] = [];
   const toolValues: unknown[] = [];
@@ -157,7 +160,7 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
     const c = checkReply(s.reply ?? '', replyContext(b, toolValues, input.history));
     if (c.ok) {
       const cents = [...centsIn(toolValues)];
-      return { ok: true, usage, model: modelName, reply: withContactAsk(c.text, input), meta: { ...meta, ...(cents.length ? { cents } : {}) } };
+      return { ok: true, usage, model: modelName, reply: withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, ...(cents.length ? { cents } : {}) } };
     }
     meta.refused = [...(meta.refused ?? []), c.reason];
     return { ok: true, usage, model: modelName, meta, handoff: { reason: `the assistant could not answer safely (${c.reason})` } };

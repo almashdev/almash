@@ -107,6 +107,13 @@ test('rules: a request asks for the name, then starts once name and email are gi
   assert.deepEqual(slotsOf({ history, text: 'my name is Sam Lee, sam@example.test' }), { name: 'Sam Lee', email: 'sam@example.test', phone: undefined });
   assert.equal(planStep({ history: [], text: 'what is the meaning of life' }).action, 'handoff');
 });
+test('a business with no phone line asks for an email only', async () => {
+  const b = { ...brand, emailOnly: true };
+  const first = await rulesAgent(b, { history: [], text: 'I need a quote for my house, call 416 555 0199, my name is Sam Lee' });
+  assert.match(first.reply!, /your email\b/); assert.doesNotMatch(first.reply!, /phone/i);
+  assert.match(withContactAsk('We do that.', { history: [] }, true), /best email to reach you/);
+  assert.match(withContactAsk('We do that.', { history: [] }), /phone number or email/);
+});
 test('rules: escalation words still go to a person first', async () => {
   const r = await rulesAgent(brand, { history: [], text: 'I want a refund' });
   assert.equal(r.handoff?.escalation, 'payment');
@@ -162,7 +169,7 @@ test('a staff reply is emailed only when the visitor has left and gave an email;
   assert.equal(sent.length, 1);
 });
 
-import { knownAnswer } from './agent.ts';
+import { knownAnswer, withContactAsk } from './agent.ts';
 import { WAITING_TAIL } from './server.ts';
 test('a chat that waits for a person still gets the known answer, and only that (REQ-1145)', async () => {
   const b: BrandChat = { brand: 'X', about: 'x', facts: () => '', allowed: () => ({ cents: [], percents: [] }), tools: {}, lead: async () => { throw new Error('must not run'); },
