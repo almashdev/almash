@@ -16,6 +16,7 @@ import { afterSent } from '../fields-saved';
 import { blockKeys, onlyList } from '../block-keys';
 import { foldRows } from '../form-rows';
 import { fit } from '../../select/match';
+import { linkParts } from '../../links/parts';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -31,6 +32,8 @@ function QrBlock({ rows, alt }: { rows: string[]; alt: string }) {
     </View>
   );
 }
+/** Web addresses in a note or a message open in the browser. */
+const linked = (text: string) => { const parts = linkParts(text); return parts.some((p) => p.href) ? parts.map((p, i) => (p.href ? <Text key={i} accessibilityRole="link" style={{ textDecorationLine: 'underline' }} onPress={() => void Linking.openURL(p.href!)}>{p.text}</Text> : p.text)) : text; };
 /** What a brand app registers for a `custom` block: its own React component for that key. */
 export type CustomBlocks = Record<string, (props: Record<string, unknown>, ctx: { go: (to: string) => void; run: Run; busy: boolean }) => React.ReactNode>;
 const eyebrowOf = (text: string, color: string) => <Text style={{ color, fontSize: type.small, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>{text}</Text>;
@@ -132,8 +135,8 @@ export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks }: { 
         const h = b.t === 'h1' ? <H1>{b.text}</H1> : b.t === 'h2' ? <H2>{b.text}</H2> : <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{b.text}</Text>;
         return b.eyebrow ? <View key={i} style={{ gap: space.xs }}>{eyebrowOf(b.eyebrow, c.ink)}{h}</View> : <View key={i}>{h}</View>;
       }
-      case 'p': return <P key={i}>{b.text}</P>;
-      case 'quiet': return <P key={i} quiet>{b.text}</P>;
+      case 'p': return <P key={i}>{linked(b.text)}</P>;
+      case 'quiet': return <P key={i} quiet>{linked(b.text)}</P>;
       case 'note': return <Note key={i} kind={b.tone === 'accent' ? 'ok' : b.tone}>{b.text}</Note>;
       case 'badges': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{b.items.map((x, j) => <Badge key={j} kind={tone(x.tone)}>{x.text}</Badge>)}</View>;
       case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 1 }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 2, minWidth: 0, textAlign: 'right' }}>{v}</Text></View>)}</View>;
