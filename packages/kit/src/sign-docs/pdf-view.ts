@@ -19,9 +19,10 @@ function load(at: string): Promise<PdfJs> {
     document.head.append(s);
   });
 }
-export async function openPdf(url: string, at = VENDOR): Promise<PdfDoc> {
-  const r = await fetch(url, { cache: 'no-store' });
-  if (!r.ok) throw new Error('The PDF could not be opened. Reload the page.');
+/** A PDF by its address, or a file the person just chose (nothing is fetched then, so the CSP needs no blob:). */
+export async function openPdf(from: string | Blob, at = VENDOR): Promise<PdfDoc> {
+  const r = typeof from === 'string' ? await fetch(from, { cache: 'no-store' }) : from;
+  if ('ok' in r && !r.ok) { await r.body?.cancel(); throw new Error('The PDF could not be opened. Reload the page.') }   // an answer nobody reads keeps its connection open
   const data = new Uint8Array(await r.arrayBuffer());
   lib ??= load(at).catch((e) => { lib = null; throw e });
   return (await lib).getDocument({ data, isEvalSupported: false }).promise;

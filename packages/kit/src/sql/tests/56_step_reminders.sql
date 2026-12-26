@@ -1,0 +1,32 @@
+-- kit steps (step-reminders.sql.tmpl): a stage that waits on its owner is reminded after 2, 5 and 10 days, never at night.
+select test.suite('kit step reminders');
+delete from app.step_pipeline; delete from app.test_place; update app.step_def set why = 'We cannot list it without this.' where flow = 'owner' and code = 'sign';
+insert into app.test_place (id, owner_id, name) values ('00000000-0000-4000-8000-00000056a001', '00000000-0000-4000-8000-00000056b001', 'Birch loft'), ('00000000-0000-4000-8000-00000056a002', '00000000-0000-4000-8000-00000056b001', 'Cedar loft');
+select app.step_sweep();
+create temp table t0 as select (date_trunc('day', now() at time zone 'America/Toronto') + interval '10 hours') at time zone 'America/Toronto' as noon;
+update app.step_pipeline set since = (select noon from t0) - interval '1 day' where subject_id = '00000000-0000-4000-8000-00000056a001';
+update app.step_pipeline set since = (select noon from t0) - interval '1 hour' where subject_id = '00000000-0000-4000-8000-00000056a002';
+create function pg_temp.at(p_days numeric) returns jsonb language sql as $$ select app.step_reminders('owner', '{2,5,10}', (select noon from t0) + p_days * interval '1 day') $$;
+select test.eq('the stage says why', app.step_track('owner', '00000000-0000-4000-8000-00000056a001') -> 'stages' -> 1 ->> 'why', 'We cannot list it without this.');
+select test.eq('nothing on the first day', jsonb_array_length(pg_temp.at(0)), 0);
+select test.eq('nothing at night', jsonb_array_length(pg_temp.at(1.6)), 0);
+select test.eq('after two days one reminder', pg_temp.at(1) -> 0 ->> 'subject', '00000000-0000-4000-8000-00000056a001');
+select test.eq('not twice', jsonb_array_length(pg_temp.at(1.1)), 0);
+select test.eq('the other place of the same owner waits its day', pg_temp.at(2) #>> '{0,name}', 'Cedar loft');
+select test.ok('after a long pause one reminder, the last', (select jsonb_array_length(x) = 1 and x #>> '{0,last}' = 'true' and x #>> '{0,n}' = '3' from (select pg_temp.at(12) x) y));
+select pg_temp.at(13);
+select test.eq('then it is quiet', jsonb_array_length(pg_temp.at(15)), 0);
+update app.test_place set signed = true where id = '00000000-0000-4000-8000-00000056a001'; select app.step_sweep();
+select test.eq('no reminder on the team''s turn', jsonb_array_length(pg_temp.at(40)), 0);
+update app.test_place set signed = false; update app.step_override set code = code where false; select app.step_sweep();
+update app.step_pipeline set since = (select noon from t0) + interval '40 days' where subject_id = '00000000-0000-4000-8000-00000056a001';
+select test.eq('a step that comes back starts its own count', pg_temp.at(42) #>> '{0,n}', '1');
+delete from app.test_place where id = '00000000-0000-4000-8000-00000056a001';
+select test.eq('a subject that left is not reminded', jsonb_array_length(pg_temp.at(60)), 0);
+select test.ok('a browser role cannot call it', not has_function_privilege('anon', 'app.step_reminders(text, int[], timestamptz)', 'execute'));
+-- done since the last sweep, and a nudge after a reminder
+select test.ok('a nudge waits a day after a reminder', pg_get_functiondef('app.step_nudge(text, uuid, uuid)'::regprocedure) like '%greatest(p.last_nudge_at, p.last_reminder_at)%');
+insert into app.test_place (id, owner_id, name) values ('00000000-0000-4000-8000-00000056a003', '00000000-0000-4000-8000-00000056b003', 'Fir loft'); select app.step_sweep();
+update app.step_pipeline set since = (select noon from t0) - interval '3 days' where subject_id = '00000000-0000-4000-8000-00000056a003';
+update app.test_place set signed = true where id = '00000000-0000-4000-8000-00000056a003';
+select test.eq('done since the last sweep: no reminder', jsonb_array_length(pg_temp.at(0)), 0);
