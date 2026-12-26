@@ -16,3 +16,4 @@ Wire it up:
 5. A gallery: `const { show, locked, box } = usePhotoGate(photos.length)`; press or swipe calls `show(i, () => setAt(i))`; draw `{box}` once. A calendar: `const { ask, box } = usePhoneBox()` and `ask('dates', () => setAll(true))`.
 6. The phone app: `PhoneBox` from `native-app/PhoneBox`, `contactFrom` for its forms, and one act of its own API that calls `leadOp`.
 7. A line in the privacy policy, and the rates of the box and the source words (`sourceWords`, `heldLine`, `gateTotals`) on the staff leads page.
+8. The lead's page, beside the call button: `<CallResult id act />` from `leads/call`. The action passes `callTap(fd)` to `lead_outcome`. An app draws `CALL_TAPS`.

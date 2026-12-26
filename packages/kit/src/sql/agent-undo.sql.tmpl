@@ -82,7 +82,7 @@ begin
   if t.body_key is not null then return 'Already sent'; end if;
   if t.prepares then return 'A person decides it'; end if;
   if not coalesce(t.undo ? 'cols', false) then
-    return case when t.tool ~ '(^|_)note' then 'A note stays on the record' when t.tool ~ '(^|_)(add|make|draft|prepare|open|start|save)(_|$)' then 'It made something new: change it there' else 'Change it on the record' end;
+    return case when t.tool ~ '(^|_)(send|sent|remind|nudge|ask|email|text|message)(_|$)' then 'Already sent' when t.tool ~ '(^|_)note' then 'A note stays on the record' when t.tool ~ '(^|_)(add|make|draft|prepare|open|start|save)(_|$)' then 'It made something new: change it there' else 'Change it on the record' end;
   end if;
   if c.before is null or c.after is null then return 'The old values were not kept'; end if;
   if p_row is null then return 'The record is gone'; end if;
@@ -113,6 +113,8 @@ begin
   v_old := app._agent_typed(t.undo, c.before, v_row);
   v_out := app._agent_outbound();
   v_by := coalesce(t.undo ->> 'by', 'id');
+  -- a business whose steps only go forward lets this one go back (its own guard reads the setting)
+  perform set_config('app.agent_undo', c.id::text, true);
   begin
     execute format('update %1$s t set %2$s from (select (jsonb_populate_record(null::%1$s, $1)).*) r where t.%3$I = (jsonb_populate_record(null::%1$s, $2)).%3$I', to_regclass(t.undo ->> 'table'),
       (select string_agg(format('%I = r.%I', k, k), ', ') from jsonb_array_elements_text(t.undo -> 'cols') k), v_by) using v_row || v_old, v_row;
@@ -120,6 +122,7 @@ begin
   exception when unique_violation then raise exception 'The same one is already open again.' using errcode = 'P0001';
     when integrity_constraint_violation then n := 0;
   end;
+  perform set_config('app.agent_undo', '', true);
   -- the business's rules may set less, or something else: then it is no undo
   if n <> 1 or app._agent_cols(t.undo, app._agent_record(t.undo, c.args)) is distinct from v_old then raise exception 'It cannot be put back as it was: change it on the record.' using errcode = 'P0001'; end if;
   set constraints all immediate;

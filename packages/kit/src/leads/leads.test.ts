@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanContact, contactFrom, formatPhone, gateTotals, gateWords, heldLine, nextLine, phoneOf, photoLocked, sourceWords } from './model.ts';
+import { AGAIN, CALL_TAPS, callTap, cleanContact, contactFrom, formatPhone, gateTotals, gateWords, heldLine, LOST, nextLine, RESULTS, phoneOf, photoLocked, sourceWords } from './model.ts';
 import { createLeadsRoute, type LeadsDeps } from './server.ts';
 
 test('only a complete contact is kept', () => {
@@ -67,4 +67,14 @@ test('the phone box: a real number is a lead and the team is told; offers only w
 test('a signed-in person is never asked', async () => {
   const get = async (o: Partial<LeadsDeps>) => (await route(o).r.GET(new Request('https://a.test/api/leads'))).json();
   assert.deepEqual(await get({ account: async () => 'a1' }), { pass: true }); assert.deepEqual(await get({}), { pass: false }); assert.deepEqual(await get({ account: async () => { throw new Error('down'); } }), { pass: false });
+});
+
+test('a call in one tap', () => {
+  for (const t of CALL_TAPS) {
+    assert.ok(RESULTS.some(([k]) => k === t.result)); assert.ok(AGAIN.some(([k]) => k === t.again)); assert.equal(t.result === 'lost', LOST.some(([k]) => k === t.lost_why));
+  }
+  const id = '00000000-0000-4000-8000-000000000001', f = new Map([['id', id], ['tap', 'no_answer'], ['note', ' Rings out ']]);
+  assert.deepEqual(callTap(f), { id, how: 'call', result: 'no_answer', again: '240', lost_why: '', note: 'Rings out' });
+  assert.equal(callTap(new Map([['id', id], ['tap', 'won']])), null);
+  assert.equal(callTap(new Map([['id', 'x'], ['tap', 'reached']])), null);
 });

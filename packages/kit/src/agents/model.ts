@@ -45,6 +45,19 @@ export function changeLines(c: Pick<AgentChange, 'before' | 'after'>, when: (iso
     [b[k], a[k]].some((v) => typeof v === 'string' && UUID.test(v)) ? `${words(k.replace(/_id$/, ''))}: changed` : `${words(k)}: ${shown(b[k], when)} to ${shown(a[k], when)}`);
 }
 
+/** The moment, short, in the business's time zone. */
+export const day = (at: string, timeZone: string): string => new Intl.DateTimeFormat('en-CA', { timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
+/** One change in words: `undo` when an Admin can put it back, else `end` says why not, or who did. The page and every app show these. */
+export interface ChangeRow { id: string; meta: string; what: string; label: string | null; path: string | null; lines: string[]; undo: boolean; end: string | null }
+/** What each agent changed, newest first. Empty for staff, and in a brand without sql/agent-undo.sql.tmpl. */
+export function changeRows(d: Pick<AgentOverview, 'did' | 'roles'>, timeZone = 'America/Toronto'): ChangeRow[] {
+  const when = (iso: string) => day(iso, timeZone);
+  return (d.did ?? []).map((c) => ({
+    id: c.id, meta: `${d.roles.find((r) => r.role === c.role)?.label ?? c.role}, ${when(c.at)}, ${c.number}`, what: toolWords(c.tool), label: c.label, path: c.path, lines: changeLines(c, when), undo: !c.undone && !c.why,
+    end: c.undone ? `Undone${c.undone.by ? ` by ${c.undone.by}` : ''}, ${when(c.undone.at)}` : c.why ? `No undo: ${c.why.charAt(0).toLowerCase()}${c.why.slice(1)}.` : null
+  }));
+}
+
 const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo']);
 /** The panel's form as the arguments of app.agent_desk_do(staff, action, p). Null for anything the panel does not send. */
 export function deskAction(fd: FormData): { action: string; p: Record<string, unknown> } | null {
