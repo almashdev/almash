@@ -9,6 +9,8 @@ describe('dictation core', () => {
     assert.equal(joinSpoken('', 'hi'), 'hi');
     assert.equal(joinSpoken('abc', 'defgh', 5), 'abc d');
     assert.equal(joinSpoken('keep', '   '), 'keep');
+    assert.equal(joinSpoken('longer than the box', 'more', 5), 'longer than the box');
+    assert.equal(joinSpoken('a'.repeat(9000), 'more').length, 9005);
   });
   it('picks the first supported recorder type', () => {
     assert.equal(pickRecorderType((t) => t === 'audio/mp4'), 'audio/mp4');
