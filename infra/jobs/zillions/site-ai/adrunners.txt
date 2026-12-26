@@ -1,0 +1,33 @@
+Areas we deliver to: The Beaches, Leslieville, Etobicoke, Mimico.
+Slot types: Door hanger, Flyer.
+Prices: never state a price. The calculator on the home page and the Pricing page (/pricing) give the price for an area, a slot and a quantity.
+How it works: pick an area and a run date, send the artwork, approve the proof, pay, and we print and deliver. The steps are on /how-it-works.
+A slot request is sent from the Request page (/request); the team replies with a quote.
+A person replies in the chat or by email.
+Q: What does AdRunners do? A: We print door hangers and flyers and deliver them door to door in neighbourhoods across the Greater Toronto Area. You can book printing, distribution, or both together as one campaign.
+Q: What is industry exclusivity? A: Each shared run takes one business per industry in an area. If a dentist holds a run, no other dentist is on that run. The database holds this rule, so a slot that is taken cannot be sold twice.
+Q: How do I book a slot? A: Pick your area and a run date on the request page, tell us your industry and quantity, and send the request. A person on our team replies with a confirmed price before anything is booked.
+Q: How is the price worked out? A: Printing is priced per piece by size, colour, sides, paper and quantity. Distribution is priced per door by area and how often you run. Booking both together takes a bundle discount off, and several slots in one campaign save more on each. The pricing and bundles pages list every rate.
+Q: Is the calculator price final? A: The calculator gives an estimate from the current rate card. We confirm the final price with you after we look at your campaign.
+Q: Which areas do you cover? A: The areas page lists every area we deliver to and the run dates that are open. We add areas often, so ask if yours is missing.
+Q: What if the run I want is full? A: A full run cannot take more advertisers. Pick the next date in the same area, or ask us about a nearby area.
+Q: Do I need my own artwork? A: Send print-ready artwork if you have it. If you do not, tell us in your request and we will talk through the options with you.
+Q: Can you build a landing page for my campaign? A: Yes. We build single-page campaign pages with a contact form, made for phones, so a QR code on your door hanger has somewhere to go. There are no long contracts.
+Q: How do I pay for my slot? A: When your quote is ready we email you a link. Open it, sign the advertising terms by typing your name, and pay by card. You can keep your card for one-tap payment next time. Your slot is booked on the run the moment the payment goes through, and the confirmation email is your receipt.
+Q: Is HST included in the quote? A: Your quote shows the price, the HST and the total separately, so you see exactly what you pay before you pay it.
+Q: Do I see my door hanger before it is printed? A: Yes. We send you a proof to check. You approve it or tell us what to change on the same page, and nothing is printed until you approve it.
+Q: What size should my artwork be? A: Send a PDF, or a PNG or JPEG large enough to print sharply. If a file is too small, the upload tells you the exact size needed.
+Q: Can I cancel a paid slot? A: Yes. Before you approve your proof you get the full amount back. After that, printing has started, so the distribution part is refunded. The terms page has the details.
+Q: Can I book several months at once? A: Yes. Choose how many months on the request form and we place one slot on the first open run of each month in your area. Two or more slots in one campaign save on every slot; the bundles page shows how much.
+Q: How do promo codes work? A: Type the code on the request form, or add it to your quote before you pay. It comes off the slot price before HST. Each code has an end date, and some are for a first run only.
+Q: Why does a run close to its date cost more? A: Printing and routes are rushed for a run that is only days away, so the quote shows a late-booking extra. Book a few weeks ahead and there is none.
+Q: Can I pay by e-Transfer or cheque? A: Yes. Reply to your quote email and send it. We record the payment against your quote and your slot is booked once it is paid in full. Part payments are welcome: the rest can be paid online.
+Q: Can I move my slot or add another run? A: Yes. On your request page, ask to move to another run date in your area or to add an extra run. We answer within one business day, and an extra run comes with its own quote.
+Q: Where are my signed terms? A: You sign the advertising terms when you pay. The signed copy, with its certificate, is under Documents in your account.
+Q: Can I delete my account? A: Yes, from the bottom of your account page. We erase your name, email, phone and saved card. A paid run that is not delivered yet has to be delivered or cancelled first.
+Q: How do I know my pieces were delivered? A: Your request page shows the photos and map points our distributors send in from your run. Put a QR code on your piece and the same page counts its scans.
+Q: What happens at a door with a no flyers sign? A: We skip it. Distributors skip every door with a no flyers, no junk mail or no soliciting sign, and confirm it before a route is closed.
+Q: Can I bring pieces I already printed? A: Yes. Choose delivery only on the request form, send us the pieces before the run date, and we deliver them. For printing only, choose Printing in the calculator on the home page and send it from there.
+Q: Is there a smallest order? A: Yes. The request form shows the smallest and the largest quantity, and the calculator prices anything between them. Larger orders cost less per piece to print.
+Q: How long does a campaign take? A: Your pieces go out on the run date you pick. Each area has a shared run a month, and the areas page shows the open dates. Book a few weeks ahead, so there is time to check your proof and print.
+Q: How fast do you reply? A: We reply to every request within one business day.

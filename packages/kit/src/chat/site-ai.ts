@@ -123,12 +123,11 @@ export async function askSiteAi(b: BrandChat, ai: SiteAi, input: Pick<AgentInput
 
 /** One live chat turn: the code (rulesAgent) first, then the website's AI for what no rule understood. Without `ai` it is the code alone. */
 export async function codeThenAi(b: BrandChat, ai: SiteAi | null | undefined, input: AgentInput): Promise<AgentResult> {
-  // "Do I need a ladder?" is no request yet: known answers and cards, then the AI, and only then the planner, which asks for a name
-  const loose = !!ai && isLooseQuestion(input);
+  // "Do I need a ladder?" is a question, no request yet: known answers and cards, then the AI, then an agent. Our own question for a name is no answer.
+  const loose = isLooseQuestion(input);
   const r = loose ? await runAgent(b, async () => ({ ok: true, data: { action: 'handoff', reason: NO_RULE }, usage: { inputTokens: 0, outputTokens: 0 }, model: 'rules' }), input) : await rulesAgent(b, input);
   if (!ai || r.reply || r.handoff?.reason !== NO_RULE) return r;
   const a = await askSiteAi(b, ai, input);
-  if (!a.ok && loose) { const p = await rulesAgent(b, input); return { ...p, meta: { ...p.meta, site_ai: a.why } }; }
   if (!a.ok) return { ...r, meta: { ...r.meta, site_ai: a.why } };
   return { ok: true, usage: a.usage, model: a.model, reply: withContactAsk(a.reply, input, b.emailOnly), meta: { ...r.meta, site_ai: 'answered' } };
 }

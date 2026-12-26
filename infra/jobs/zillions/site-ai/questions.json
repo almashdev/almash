@@ -1,0 +1,26 @@
+{
+  "ajar": { "about": "the assistant in the live chat of ajar.rent, a marketplace where people rent items from each other.", "ask": [
+    ["Do you hold money on my card while I have the item?", true], ["When will the owner get back to me?", true], ["Will the lister see my email address?", true], ["Can my company put things up for rent?", true],
+    ["How far away is the place I collect it from?", true], ["What do you keep from what I earn?", true], ["If my plans change, do I lose my money?", true], ["If the thing I rented breaks while I have it, who takes care of that?", true],
+    ["Can I bring my dog when I pick up a canoe?", false], ["Do you have an office in Calgary?", false], ["Is a trailer hitch wired for seven pins?", false] ] },
+  "boook": { "about": "the assistant in the live chat of boook.ca, which rents out places to stay, cars and boats, and manages properties for their owners.", "ask": [
+    ["Is it ok if my little terrier stays in the house too?", true], ["Do you erase the ID pictures afterwards?", true], ["Can I live there for two or three months?", true], ["If my plane lands at midnight, will the place still let me in?", true],
+    ["Will there be extra costs after I pay?", true], ["Do you take money from my card as security?", true], ["Can you rent out my cottage for me?", true], ["Where can I leave my van overnight?", true],
+    ["Is there a gym near the condo?", false], ["Do you have a stay in Paris?", false], ["Does the kitchen have an air fryer?", false] ] },
+  "cleanguys": { "about": "the assistant in the live chat of cleanguys.ca, an exterior property maintenance company for homes and businesses in Toronto and the Greater Toronto Area.", "ask": [
+    ["Can you come out to Etobicoke?", true], ["Would you do the outside of my dental clinic?", true], ["Who pays if a worker falls off a ladder?", true], ["Can I show you what the yard looks like?", true],
+    ["Do I have to pay something up front?", true], ["Am I locked in once I ask for a price?", true], ["Can I give you a cheque?", true], ["How many times a year should the eavestroughs be done?", true],
+    ["Will I have to stay home while your people wash the windows?", false], ["Do you use a drone?", false], ["Do you paint fences?", false] ] },
+  "zillions": { "about": "the assistant in the live chat of zillions.ink, a custom merch company in Toronto, Ontario that prints and embroiders T-shirts, hoodies, hats and totes and ships across Canada.", "ask": [
+    ["Is there a smallest number of shirts I have to take?", true], ["Will you show me how it looks before you make it?", true], ["Can I send you a picture from my phone as the logo?", true], ["What if you make a mistake with the print?", true],
+    ["Can I pay with my Visa?", true], ["Do you send to Halifax?", true], ["I like stitching for our golf caps, is that a good idea?", true], ["For how many days is your offer good?", true],
+    ["Do you print on mugs?", false], ["Can I visit your shop on Sunday?", false], ["Are your shirts made in Canada?", false] ] },
+  "adrunners": { "about": "the assistant in the live chat of AdRunners, which sells door hanger and flyer ad slots to local businesses and prints and delivers them by area.", "ask": [
+    ["Will another plumber be on the same run as me?", true], ["Can you design it if I have no file?", true], ["How will I know the flyers really went out?", true], ["Can I drop off flyers I had printed somewhere else?", true],
+    ["Do you put them on doors with a sign that says no junk mail?", true], ["Can I get my money back if I change my mind?", true], ["Can I send you an e-transfer?", true], ["When do I hear back from you?", true],
+    ["Do you put up billboards?", false], ["How many people live on my street?", false], ["Can you drop them from a plane?", false] ] },
+  "tokenrocket": { "about": "the assistant in the live chat of tokenrocket.ca, a Web3 marketing agency.", "ask": [
+    ["We have no token yet, is it too early for us?", true], ["Can I pay you in USDC?", true], ["Can you promise us a listing?", true], ["Where do I see how the work is going?", true],
+    ["What happens if we want something added later?", true], ["Do I pay everything on day one?", true], ["Can I come back to the form tomorrow?", true], ["Do you help with Discord?", true],
+    ["Can you audit our smart contract?", false], ["Do you have people in Singapore?", false], ["Will you invest in our round?", false] ] }
+}

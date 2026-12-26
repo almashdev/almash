@@ -12,4 +12,6 @@ const r = await fetch(`${base}/chat/completions`, {
 const j = await r.json().catch(() => ({}));
 const text = String(j?.choices?.[0]?.message?.content ?? '').slice(0, 60);
 console.log(`${r.ok && text ? 'ok' : 'FAIL'} status ${r.status} model ${model} tokens ${j?.usage?.total_tokens ?? '?'} answer "${text}" ${r.ok ? '' : JSON.stringify(j?.errors ?? j).slice(0, 200)}`);
-process.exit(r.ok && text ? 0 : 1);
+if (!(r.ok && text)) process.exit(1);
+// then the website's AI on a set of ordinary questions per brand (infra/jobs/zillions/site-ai/try.mjs)
+await import('./site-ai/try.mjs').catch((e) => { console.log(`FAIL site AI: ${e.message}`); process.exitCode = 1; });
