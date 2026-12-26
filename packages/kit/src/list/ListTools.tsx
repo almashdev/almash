@@ -39,7 +39,7 @@ const parse = (s: string): Record<string, string> => {
 };
 
 export function ListTools({ data, children }: { data: ListData; children: ReactNode }) {
-  const { id, items, filters, sorts, def, find, cap } = data;
+  const { id, items, filters, sorts, def, find, cap, capGuess } = data;
   const tools = data.tools && (find || filters.length > 0 || sorts.length > 1);
   const prefs = useContext(Prefs);
   const uid = useId();
@@ -79,8 +79,8 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
                 {sorts.map((s) => <option key={s} value={s}>{LIST_SORT_LABEL[s]}</option>)}
               </select></label>)}
           <p className="lt__n" role="status" data-testid="list-count">
-            {narrowed ? (found.length ? `${found.length} of ${items.length}` : 'Nothing matches') : cap ? `The first ${items.length} are loaded` : `${items.length} in this list`}
-            {narrowed && cap ? `. Only the first ${items.length} are loaded` : ''}
+            {narrowed ? (found.length ? `${found.length} of ${items.length}` : 'Nothing matches') : cap ? (capGuess ? `${items.length} loaded, there may be more` : `The first ${items.length} are loaded`) : `${items.length} in this list`}
+            {narrowed && cap ? (capGuess ? ' loaded, there may be more' : `. Only the first ${items.length} are loaded`) : ''}
             {narrowed && <button type="button" className="lt__link" onClick={clear} data-testid="list-clear">Show all</button>}
           </p>
         </div>)}

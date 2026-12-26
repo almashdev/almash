@@ -13,7 +13,8 @@ const OWNER = [['staff.invite', { email: 'x@example.test', name: 'X' }], ['staff
   ['business.key', { business: 'zillions', direction: 'hub_to_biz' }], ['card.save', { slug: 'zillions', name: 'Z', mode: 'contract' }], ['hire.make', { id: cand.id }], ['audit.check', {}], ['quo.connect', {}],
   ['line.save', { id: 'main', e164: '+15550100009', label: 'No' }], ['growth.operator', { business: 'zillions', staff: u, on: true }], ['onboarding.links', { team: '', sales: '' }]];
 const ADMIN = [['meeting.save', { minutes: 45 }], ['agent.set', { role: 'admin' }], ['agent.key', { role: 'admin' }], ['script.save', { business: 'zillions', situations: 'A: b' }], ['onboarding.tag', { staff: u }], ['meeting.deck', { op: 'rebuild' }],
-  ['hire.add', { business: 'zillions', role: 'sales', name: 'X', email: 'x@example.test' }], ['growth.target', { business: 'zillions', name: 'A site', kind: 'directory', steps: 'Go there and add it.' }]];
+  ['hire.add', { business: 'zillions', role: 'sales', name: 'X', email: 'x@example.test' }], ['growth.target', { business: 'zillions', name: 'A site', kind: 'directory', steps: 'Go there and add it.' }],
+  ['growth.post', { business: 'zillions', code: 'one-shirt-answer', skip: true }]];
 for (const who of ROLES.filter((r) => r !== 'owner')) {
   const { ctx } = await signIn(browser, who);
   for (const [a, p] of OWNER) { const r = await actAs(ctx, a, p); check(`${who} may not ${a}`, !r.ok, JSON.stringify(r)); }

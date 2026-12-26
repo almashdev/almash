@@ -22,4 +22,6 @@ export function Table({ head, children, list }: { head: string[]; children: Reac
 
 The sort is remembered per person: apply `sql/list-sorts.sql.tmpl`, put `<SortPrefs saved={savedSorts(await rpc('list_sorts', { p_person: me.id }))}>` in the staff layout, and `POST = listSortRoute({ who, save })` in `app/api/list-sort/route.ts`. The filters stay on the device; typed words are kept nowhere. Styles: `@almash/kit/list/list.css`.
 
+A site that draws its tables page by page wraps each one: `<Listed id="orders" by={rows.map((r) => ({ Name: r.name, Status: r.status, Added: r.day }))}><table>...</table></Listed>` (`@almash/kit/list/listed`). `by` can be left out when the cells carry `data-l`.
+
 A table whose first cell says Total keeps its rows as they are: it is a report. A row with a form or a field in it is hidden, not taken away, when a filter leaves it out, so nothing typed is lost.

@@ -1,18 +1,13 @@
-# Kit 0.88.0: lists you can find things in, and calm work pages (REQ-112)
+# Kit 0.88.0: the phone app with no signal, by voice, and a tick when it is done (REQ-112)
 
-A business that only takes the new version changes nothing, except that What's new no longer opens by itself where something is under way, and the guide card folds to one line on another page.
+- **Opened before, opens again.** `native-app/saved-files` sits round the app's fetch. A page on the brand's list is kept on the phone for seven days, sealed (AES-256-GCM, the key in this phone's keychain), and shown when the site cannot be reached or takes over 6 seconds. A line says when it was loaded. The site is asked again every 20 seconds and the page renews itself. A refusal is never hidden behind a copy. A read that gets 502, 503 or 504 is asked once more first.
+- **One person's copies are only theirs.** They are found by a one-way hash of the sign-in, removed at sign-out, and an answer that arrives after it is not kept. A page that was refused or removed loses its copy. For a minute after a save, a slow signal waits for the new page. Codes, passwords, card, account and ID values are emptied in every copy.
+- **Voice in long forms.** `native-app/Speak`: "Speak instead of typing" under each long box and "Fill by voice" on a form with four or more fields. What was heard is shown first. `dictation/spoken` finds the fields in plain code. The clip is deleted. No button shows until the site says voice is on.
+- **A tick when a job is done.** `native-app/Done`, used by every view page and form.
+- **Directions.** One web link on the page (`native-app/directions`) opens Apple Maps on an iPhone and Google Maps on Android.
 
-- **`list`, `sql/list-sorts.sql.tmpl`.** Above every staff list of 8 rows or more: find in this list, a filter for each column like Status, Type or Source, and the sort, remembered per person on every device. Long lists open with 50 rows and Show more. A business wires its one Table.
-- **`almash-density-rules`.** Fails on a long line under a heading, a wall of text, a long empty text, more than 4 tiles in a row or more than 8 cards on one page.
-- **`almash-check-migrations`.** A new migration keeps its locks last: slow work after a lock on an existing table fails, unless the file says `-- locks-ok: <reason>`.
-- **`whatsnew`.** Waits on offer, checkout, signing, payment, ID, handover and onboarding pages. `waitOn` adds more.
-- **`client-error`.** `describeThrown` says what a thrown value that is no Error is; `withPart` adds the part of the site that failed. Both go into the message, so app.site_error keeps them.
-- **`platform`, `heal`.** `tick` and `tickWithHeal` take the business's slug as their last argument and spread the jobs of every N minutes over the minutes. A job with a set time keeps it.
+- **Photos, PDFs and recordings go up again.** Expo 58's fetch refuses React Native's way of naming a file in a form, so an app's direct uploads ended in "No connection". `startErrorReports` now makes such a part readable for every form in the app, the brand's own included (`native-app/rn/form-files`). The upload queue was not touched by this fault.
 
-## Steps for a business
+An app that starts none of these looks as before, except for the tick and the directions. How a brand takes it: src/native-app/README.md, last section.
 
-1. The next migration: `sql/list-sorts.sql.tmpl`, no placeholders. Add the two functions to the pinned list of `db/tests/02_security.sql` where there is one.
-2. The Table, the staff layout (`SortPrefs`), `app/api/list-sort/route.ts` and `@almash/kit/list/list.css`: src/list/README.md. The sort and the filters are read from the columns. Pages with their own search or pages of rows say `list={{ tools: false }}`.
-3. `almash-density-rules --update --init` once, then `almash-density-rules` in `npm run lint`. Shorten what it lists: the baseline only shrinks.
-4. `tick(JOBS, now, 0, '<slug>')`, or the same last argument of `tickWithHeal`.
-5. Where a browser error is sent: `describeThrown(e.reason)` for a rejected promise, and `withPart(message, stack, location.origin)` after `clientErrorKind`.
+Not proven on a real phone: the microphone and the sealed files. They are typed against the packages and tried with stand-ins in a browser at 375 px.

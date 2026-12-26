@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,9 @@ test('almash-density-rules: a long line, a wall of text or a stack of cards fail
     put(`export default () => ${s};`);
     const r = run(); assert.equal(r.status, 1, rule); assert.match(r.stderr, new RegExp(`staff/a/page\\.tsx:1  ${rule}`));
   }
+  // called by its short name, as npm does it: through a link
+  const link = join(app, 'almash-density-rules'); symlinkSync(bin('density-rules.mjs'), link);
+  assert.equal(spawnSync('node', [link], { cwd: app, encoding: 'utf8' }).status, 1, 'the short name checks too');
   put(`// density-allow: legal words\nexport default () => <p>${long}</p>;`); assert.equal(run().status, 0);
   put(`export default () => <p>${long}</p>;`); assert.equal(run('--update', '--init').status, 0); assert.equal(run().status, 0, 'known breaches pass');
   put(`export default () => <><p>${long}</p><p>${long}more</p></>;`); assert.equal(run().status, 1, 'a new one fails');

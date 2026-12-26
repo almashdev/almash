@@ -1,5 +1,5 @@
 // The invitations to local businesses (REQ-119), from the server's own shell. Prints counts only, never an address or a name.
-//   check  how many were invited and sent, and how many wait, bounced, complained or unsubscribed
+//   check  how many were invited and sent, how many wait, bounced, complained or unsubscribed, and how many may be written to and why the others are held (Boook 0205)
 //   hold   no new invitation, and those in the queue wait
 //   go     on again; the site itself leaves out an address that said no
 // Usage: node invites.mjs <check|hold|go>
@@ -28,6 +28,7 @@ try {
       min(o.sent_at) as first_sent, max(o.sent_at) as last_sent
     from app.notification_outbox o, (select value #>> '{}' as v from app.setting where key = 'supply_mail_address') a
     where o.template = 'supply_invite' group by 1 order by 1`;
-  console.log(JSON.stringify({ ...r, mail }));
+  const [w] = await sql`select app.supply_invite_counts() as may`;
+  console.log(JSON.stringify({ ...r, mail, may: w.may }));
 } catch (e) { console.log('failed:', e.code ?? e.message); process.exitCode = 1; }
 await sql.end();

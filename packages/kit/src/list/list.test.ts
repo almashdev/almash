@@ -68,12 +68,17 @@ test('the bar and the rows are drawn on the server in the saved order; a long li
   const many = Array.from({ length: 100 }, (_, i) => row(`N${i}`, 'paid', i));
   const page = (r: ReactNode, saved = {}) => renderToStaticMarkup(h(L.SortPrefs, { saved, children: h(L.ListTools, { data: listData(r, HEAD, { order: 'newest', id: 'orders' }), children: h('table', null, h('tbody', null, h(L.ListRows))) }) }));
   assert.match(page(many), /N0<.*N49<(?!.*N50<).*Show 50 more/s);
-  assert.match(page(many), /The first 100 are loaded/);
+  assert.match(page(many), /100 loaded, there may be more/);
   const Do = (_: { label: string; children?: ReactNode }) => null, typed = many.map((r, i) => (i < 98 ? r : h('tr', { key: `d${i}` }, h('td', null, `D${i}`), h('td'), h('td', null, i === 98 ? h(Do, { label: 'Hold' }) : h(Do, { label: 'Hold', children: h('input', { name: 'why' }) })))));
   assert.match(page(typed), /<tr hidden=""><td>D99/, 'a row somebody may have typed in is hidden, not taken away');
   assert.doesNotMatch(page(typed), /D98/);
   assert.match(page(rows, { orders: 'oldest' }), /Ivy.*Ada/s);
   assert.doesNotMatch(page(rows.slice(0, 3)), /list-find/);
+  const { Listed } = await import(new URL('../../dist/list/Listed.js', import.meta.url).href) as typeof import('./Listed.tsx');
+  const ul = h('div', null, h('h2', null, 'Jobs'), h('ul', { className: 'jobs' }, names.map((n) => h('li', { key: n }, n))));
+  const seen = renderToStaticMarkup(h(Listed, { id: 'jobs', by: names.map((n, i) => ({ Name: n, Status: i % 3 ? 'to_pay' : 'paid' })), children: ul }));
+  assert.match(seen, /Status: all.*To pay \(6\).*<h2>Jobs<\/h2><ul class="jobs"><li>Ada/s, 'a plain list keeps its look and gets the tools');
+  assert.match(renderToStaticMarkup(h(Listed, { id: 'jobs', by: [{ Name: 'x' }], children: ul })), /<li>Ivy/, 'columns that do not fit the rows are left out');
 });
 
 test('POST /api/list-sort: only a signed-in person of this site, a known sort, a small body', async () => {

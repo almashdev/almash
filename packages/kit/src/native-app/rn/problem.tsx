@@ -3,6 +3,7 @@
 // to the brand site's error list. Brand wiring is in ../README.md.
 import { Component, type ReactNode } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
+import { readableFormFiles } from './form-files';
 import { errorReport } from '../report-error';
 import { space, useTheme } from './theme';
 import { Button, H2, P } from './ui';
@@ -29,6 +30,7 @@ export function report(e: unknown, part?: string): void {
  *  Native closes the app on them unless a handler is set. A development build keeps its red screen. */
 export function startErrorReports(o: ErrorReports): void {
   to = o;
+  readableFormFiles();
   const g = globalThis as { ErrorUtils?: { setGlobalHandler(f: (e: unknown, fatal?: boolean) => void): void } };
   if (!__DEV__) g.ErrorUtils?.setGlobalHandler((e) => report(e));
 }

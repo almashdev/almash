@@ -14,7 +14,7 @@
 //   long     a page file that stacks more than 8 cards or sections: use tabs, or a page for each job
 // A line (or the line above it) with "density-allow" and a reason is let through: legal words a person must read, a signing page's terms.
 import ts from 'typescript';
-import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -93,7 +93,7 @@ export function breaches(src, name = 'x.tsx') {
 
 const key = (file, b) => `${file}|${b.rule}|${createHash('sha1').update(b.text).digest('hex').slice(0, 12)}`;
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const found = new Map();
   for (const root of ROOTS) for (const f of tsxFiles(join(WEB, root))) {
     const rel = relative(WEB, f);

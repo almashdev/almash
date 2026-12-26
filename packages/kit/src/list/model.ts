@@ -21,6 +21,8 @@ export interface ListData {
   find: boolean;
   /** the page's read stopped here: older rows may exist */
   cap: number | null;
+  /** the page did not say its limit: the number of rows only looks like one */
+  capGuess?: true;
 }
 export interface ListOptions {
   /** a short fixed name; without one it is made from the headings */
@@ -167,7 +169,8 @@ export function listData(rows: ReactNode, heads: readonly string[], o: ListOptio
   return {
     id: LIST_ID.test(id) ? id : 'list', items, filters: filters.map(({ name, options }) => ({ name, options })), sorts, def, find: o.find !== false,
     tools: o.tools !== false && all.length >= (o.min ?? 8) && !all.some(hasField) && !cells.some((c) => SUM_ROW.test(c[0] ?? '')),
-    cap: o.cap ? (all.length >= o.cap ? o.cap : null) : CAPS.includes(all.length) ? all.length : null
+    cap: o.cap ? (all.length >= o.cap ? o.cap : null) : CAPS.includes(all.length) ? all.length : null,
+    ...(!o.cap && CAPS.includes(all.length) ? { capGuess: true as const } : {})
   };
 }
 

@@ -7,6 +7,7 @@ import { digests, sendCustomerMail, sendStaffAlerts } from './notify.ts';
 import { quoMinute } from './quo.ts';
 import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 import { runMissedCalls } from './missed-calls.ts';
+import { growthReads } from './growth-read.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
@@ -16,7 +17,8 @@ import { runMissedCalls } from './missed-calls.ts';
 //                     missed calls and voicemails that are due (0037),
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
 //                     the health of each business (0035, every 5 minutes; every minute while one is down),
-//                     and growth (0030): once a day per business from 9:00 Toronto, its listings, promos and their To dos
+//                     and growth (0030): once a day per business from 9:00 Toronto, its listings, promos and their To dos,
+//                     and the pages that carry a listing or a link, each read once a week (0041)
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
   get: async (b, p) => {
@@ -78,7 +80,8 @@ async function minuteTick(s: State) {
     await sendStaffAlerts();
   } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); }
   try { await healthMinute(); } catch (e) { console.error('[hub] health check failed', (e as Error).message); }
-  try { await quoMinute(); } catch (e) { console.error('[hub] Quo minute failed', (e as Error).message); } finally { s.minute = false; }
+  try { await quoMinute(); } catch (e) { console.error('[hub] Quo minute failed', (e as Error).message); }
+  try { await growthReads(); } catch (e) { console.error('[hub] reading the listings failed', (e as Error).message); } finally { s.minute = false; }
 }
 
 export function startTicks(): void {
