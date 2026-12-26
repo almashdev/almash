@@ -144,6 +144,8 @@ test('the small widget: the chip keeps its words, a long title or a photo gives 
   const small = (title: string, text: string, pics = {}, lead = board.lead) => words(Home(boardProps({ ...board, title, lead, chip: { text, tone: 'warn' } }, 'in', look, '', pics), { widgetFamily: 'systemSmall', colorScheme: 'light', date: new Date(T) }));
   assert.ok(small('Team', 'Approve 2').includes('Team') && small('Team', 'Approve 2').includes('Approve 2'));
   assert.ok(small('Ajar today', '2 late').includes('Ajar today'));
+  // seen on an iPhone as "Your..." beside the chip
+  assert.ok(!small('Your jobs', 'New job').includes('Your jobs') && small('Your jobs', 'New job').includes('New job'));
   assert.ok(!small('Your bookings', 'Approve 2').includes('Your bookings') && small('Your bookings', 'Approve 2').includes('Approve 2'));
   const pic = { ...board.lead, pic: '/media/a.jpg' }, pics = { '/media/a.jpg': 'data:a' };
   assert.ok(small('Team', '1 waiting', pics, pic).includes('1 waiting')); assert.ok(!small('Team', '12 to approve', pics, pic).includes('12 to approve'));
