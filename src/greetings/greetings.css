@@ -1,0 +1,20 @@
+/* REQ-132: the Admin's list of holiday greetings. Uses the brand's own type, colours and .btn. */
+.hgr { min-width: 0; }
+.hgr__head { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; justify-content: space-between; }
+.hgr__head h2 { margin: 0; }
+.hgr__state { padding: 0.15rem 0.7rem; border: 1px solid currentColor; border-radius: 999px; font-weight: 600; font-size: 0.875rem; }
+.hgr__sum { margin: 0.35rem 0 0; }
+.hgr__list { list-style: none; margin: 1rem 0 0; padding: 0; }
+.hgr__list > li { margin: 0; padding: 0.7rem 0; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.hgr__row { display: flex; gap: 1rem; justify-content: space-between; }
+.hgr__row > span { min-width: 0; overflow-wrap: anywhere; }
+.hgr__row small { display: block; font-size: 0.875rem; }
+.hgr__when { flex: none; text-align: right; max-width: 50%; }
+.hgr__edit summary { display: inline-flex; align-items: center; min-height: 2.75rem; cursor: pointer; font-weight: 600; text-decoration: underline; }
+.hgr__edit form { display: grid; gap: 0.75rem 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); align-items: end; padding: 0.25rem 0 0.75rem; }
+.hgr__edit label { display: grid; gap: 0.25rem; min-width: 0; }
+.hgr__edit :is(input:not([type="checkbox"]), textarea) { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.65rem; font: inherit; font-size: max(1rem, 16px); color: inherit; background: transparent; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 0.5rem; }
+.hgr__edit .hgr__check { display: flex; gap: 0.6rem; align-items: center; min-height: 2.75rem; grid-column: 1 / -1; }
+.hgr__edit .hgr__check input { width: 1.25rem; height: 1.25rem; }
+.hgr__edit .hgr__wide { grid-column: 1 / -1; }
+.hgr__edit button { justify-self: start; min-height: 2.75rem; padding: 0.5rem 1.25rem; cursor: pointer; }
