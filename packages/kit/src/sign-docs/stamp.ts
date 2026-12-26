@@ -1,0 +1,180 @@
+import type { PDFFont, PDFPage } from 'pdf-lib';
+import { constants, inflateSync } from 'node:zlib';
+import { initialsOf, signerOf, type Field } from './model.ts';
+
+// The PDFs of a document to sign, made with pdf-lib on the server (loaded only when used): the copy everybody reads
+// (the upload with our values printed on it) and the pages of the signed copy (the values and signatures on top). The
+// certificate is the kit's (esign/pdf appendCertificate). The same input gives the same bytes.
+const lib = () => import('pdf-lib');
+const SAFE_NOTES = new Set(['/Text', '/FreeText', '/Line', '/Square', '/Circle', '/Polygon', '/PolyLine', '/Highlight', '/Underline', '/Squiggly', '/StrikeOut', '/Stamp', '/Caret', '/Ink']);
+export class PdfRefusal extends Error {}
+
+/** pdf-lib unpacks every object stream before anything can be counted, so a small file could fill the memory. Each is unpacked
+ *  here first with a limit: 24 MB in one, 60 MB together. A stream packed in another way than Flate is refused. */
+export function smallEnough(bytes: Uint8Array): boolean {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let total = 0;
+  for (let at = b.indexOf('stream'); at >= 0; at = b.indexOf('stream', at + 6)) {
+    if (b.toString('latin1', at - 3, at) === 'end') continue;
+    const from = Math.max(b.lastIndexOf('obj', at), at - 4000, 0), dict = b.toString('latin1', from, at).replace(/#([0-9a-f]{2})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+    if (!/\/(ObjStm|XRef)\b/.test(dict)) continue;
+    const filter = /\/Filter\s*(\[[^\]]*\]|\/\w+)/.exec(dict)?.[1];
+    if (!filter) { if (/\/Filter/.test(dict)) return false; continue }
+    if (!/^\[?\s*\/FlateDecode\s*\]?$/.test(filter)) return false;
+    const start = at + 6 + (b[at + 6] === 13 ? (b[at + 7] === 10 ? 2 : 1) : b[at + 6] === 10 ? 1 : 0);
+    const end = b.indexOf('endstream', start);
+    try { total += inflateSync(b.subarray(start, end < 0 ? undefined : end), { maxOutputLength: 24 << 20, finishFlush: constants.Z_SYNC_FLUSH }).length } catch (e) {
+      if ((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') return false;   // a broken one is pdf-lib's to refuse
+    }
+    if (total > 60 << 20) return false;
+  }
+  return true;
+}
+
+/** Opens an upload: locked, broken and empty files are refused in plain words. */
+export async function openUpload(bytes: Uint8Array): Promise<{ pages: number }> {
+  const { PDFDocument } = await lib();
+  let pages: number;
+  if (!smallEnough(bytes)) throw new PdfRefusal('This PDF is packed in a way we cannot open safely. Print it to a new PDF and upload that one.');
+  try { pages = (await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount() } catch (e) {
+    throw new PdfRefusal(/encrypt/i.test((e as Error).message) ? 'This PDF is locked with a password. Save a copy without the password and upload that one.' : 'This PDF could not be read. Save it again as a PDF and try once more.');
+  }
+  if (!pages) throw new PdfRefusal('This PDF has no pages.');
+  return { pages }
+}
+
+interface Spot { x: number; y: number; w: number; h: number; turn: number }
+/** A box from the top left of the page as people see it, to the page's own points: pages may be turned or cropped. */
+function spot(pg: PDFPage, f: Field): Spot & { at: (dx: number, dy: number) => { x: number; y: number } } {
+  const c = pg.getCropBox(), turn = ((pg.getRotation().angle % 360) + 360) % 360;
+  const W = turn % 180 ? c.height : c.width, H = turn % 180 ? c.width : c.height;
+  const x = f.x * W, w = f.w * W, h = f.h * H, bottom = (f.y + f.h) * H;
+  // dx to the right and dy up from the box's lower left corner, as seen
+  const at = (dx: number, dy: number) => {
+    const sx = x + dx, down = bottom - dy;
+    return turn === 90 ? { x: c.x + down, y: c.y + sx } : turn === 180 ? { x: c.x + c.width - sx, y: c.y + down } : turn === 270 ? { x: c.x + c.width - down, y: c.y + c.height - sx } : { x: c.x + sx, y: c.y + c.height - down }
+  }
+  return { ...at(0, 0), w, h, turn, at }
+}
+function lines(text: string, font: PDFFont, size: number, max: number): string[] | null {
+  const out: string[] = []; let cur = '';
+  for (const word of text.split(' ')) {
+    if (font.widthOfTextAtSize(word, size) > max) return null;
+    const next = cur ? `${cur} ${word}` : word;
+    if (font.widthOfTextAtSize(next, size) > max) { out.push(cur); cur = word } else cur = next;
+  }
+  return [...out, cur];
+}
+type Tools = { font: PDFFont; degrees: (n: number) => ReturnType<typeof import('pdf-lib').degrees>; ink: ReturnType<typeof import('pdf-lib').rgb> }
+/** Words in a box: as large as fits, on more lines when the box is tall. Words that do not fit are refused, never cut. */
+function write(pg: PDFPage, f: Field, text: string, t: Tools, max = 11) {
+  const s = spot(pg, f);
+  for (let size = Math.min(max, Math.max(6, s.h * 0.72)); size >= 5; size -= 0.5) {
+    const ls = lines(text, t.font, size, s.w - 4);
+    if (!ls || (ls.length > 1 && ls.length * size * 1.2 > s.h)) continue;
+    const up = Math.max(1.5, (s.h - ls.length * size * 1.2) / 2 + size * 0.28);
+    ls.forEach((l, i) => pg.drawText(l, { ...s.at(2, up + (ls.length - 1 - i) * size * 1.2), size, font: t.font, color: t.ink, rotate: t.degrees(s.turn) }));
+    return;
+  }
+  throw new PdfRefusal(`"${text.slice(0, 40)}" does not fit ${f.label ? `"${f.label}"` : 'its place'} on page ${f.page}. Write less${f.who === 'us' ? ', or make the place larger' : ''}.`);
+}
+function tick(pg: PDFPage, f: Field, t: Tools) {
+  const s = spot(pg, f), d = Math.min(s.w, s.h) * 0.8, l = (s.w - d) / 2, b = (s.h - d) / 2;
+  for (const [a, z] of [[s.at(l, b), s.at(l + d, b + d)], [s.at(l, b + d), s.at(l + d, b)]] as const) pg.drawLine({ start: a, end: z, thickness: Math.max(1, d / 9), color: t.ink });
+}
+
+/** The copy the signer reads: our values printed, the PDF's own form fields made part of the page, nothing in it that runs. */
+export async function sentPdf(upload: Uint8Array, fields: readonly Field[], at: Date): Promise<Uint8Array> {
+  const L = await lib();
+  const doc = await L.PDFDocument.load(upload, { updateMetadata: false });
+  for (const k of ['OpenAction', 'AA', 'AF']) doc.catalog.delete(L.PDFName.of(k));
+  const names = doc.catalog.lookup(L.PDFName.of('Names'));
+  if (names instanceof L.PDFDict) for (const k of ['JavaScript', 'EmbeddedFiles']) names.delete(L.PDFName.of(k));
+  if (doc.catalog.has(L.PDFName.of('AcroForm'))) {
+    const form = doc.getForm();
+    try { form.flatten() } catch {
+      // a field with no picture of its own cannot be made part of the page: it is taken off
+      for (const f of form.getFields()) try { form.removeField(f) } catch { /* it stays as it is */ }
+    }
+  }
+  const t: Tools = { font: await doc.embedFont(L.StandardFonts.Helvetica), degrees: L.degrees, ink: L.rgb(0.05, 0.05, 0.08) }
+  const pages = doc.getPages();
+  for (const pg of pages) {
+    pg.node.delete(L.PDFName.of('AA'));
+    const notes = pg.node.lookup(L.PDFName.of('Annots'));
+    if (!(notes instanceof L.PDFArray)) { pg.node.delete(L.PDFName.of('Annots')); continue }
+    // words and drawings added to the page stay; links, files, sound and anything with an action go
+    for (let i = notes.size() - 1; i >= 0; i--) {
+      const n = notes.lookup(i);
+      if (!(n instanceof L.PDFDict) || !SAFE_NOTES.has(String(n.lookup(L.PDFName.of('Subtype'))))) { notes.remove(i); continue }
+      for (const k of ['A', 'AA', 'PA', 'AF', 'FS']) n.delete(L.PDFName.of(k));
+    }
+  }
+  for (const f of fields) {
+    const pg = pages[f.page - 1];
+    if (!pg || f.who !== 'us' || !f.value) continue;
+    if (f.kind === 'check') tick(pg, f, t); else write(pg, f, f.value, t);
+  }
+  doc.setModificationDate(at);
+  return doc.save({ useObjectStreams: false });
+}
+
+export interface Signed { n: number; name: string; signedName: string; date: string; drawn?: Uint8Array | null; answers: Record<string, string> }
+/** The values and signatures of these signers on the copy they read. The places of anyone else stay as they are. */
+export async function signedPages(sent: Uint8Array, fields: readonly Field[], signers: readonly Signed[], o: { title: string; at: Date }): Promise<Uint8Array> {
+  const L = await lib();
+  const doc = await L.PDFDocument.load(sent, { updateMetadata: false });
+  const t: Tools = { font: await doc.embedFont(L.StandardFonts.Helvetica), degrees: L.degrees, ink: L.rgb(0.05, 0.05, 0.08) }
+  const script: Tools = { ...t, font: await doc.embedFont(L.StandardFonts.TimesRomanItalic), ink: L.rgb(0.05, 0.1, 0.4) }
+  const pages = doc.getPages();
+  for (const s of signers) {
+    const image = s.drawn ? await doc.embedPng(s.drawn) : null;
+    for (const f of fields) {
+      const pg = pages[f.page - 1];
+      if (!pg || f.who !== 'signer' || signerOf(f) !== s.n) continue;
+      if (f.kind === 'signature' && image) {
+        const b = spot(pg, f), k = Math.min(b.w / image.width, b.h / image.height);
+        pg.drawImage(image, { x: b.x, y: b.y, width: image.width * k, height: image.height * k, rotate: L.degrees(b.turn) });
+      } else if (f.kind === 'signature') write(pg, f, s.signedName, script, 26);
+      else if (f.kind === 'initials') write(pg, f, initialsOf(s.name), script, 16);
+      else if (f.kind === 'name') write(pg, f, s.name, t);
+      else if (f.kind === 'date') write(pg, f, s.date, t);
+      else if (s.answers[f.id]) { if (f.kind === 'check') tick(pg, f, t); else write(pg, f, s.answers[f.id]!, t) }
+    }
+  }
+  doc.setTitle(`${o.title}, signed`); doc.setModificationDate(o.at);
+  return doc.save({ useObjectStreams: false });
+}
+
+const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+/** The drawn signature as the page's canvas makes it: a PNG of up to 1200 by 600 with colour and transparency. Everything else
+ *  in the file is left out, and an empty pad is no signature. Null when it is not one. No picture library is needed. */
+export function drawnSignature(bytes: Uint8Array): Uint8Array | null {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (b.length > 600_000 || b.length < 60 || !b.subarray(0, 8).equals(PNG)) return null;
+  const keep: Buffer[] = [PNG], data: Buffer[] = [];
+  let w = 0, h = 0, ended = false;
+  for (let at = 8; at + 12 <= b.length && !ended;) {
+    const n = b.readUInt32BE(at), kind = b.toString('latin1', at + 4, at + 8), end = at + 12 + n;
+    if (end > b.length) return null;
+    if (kind === 'IHDR') {
+      if (w || n !== 13) return null;
+      w = b.readUInt32BE(at + 8); h = b.readUInt32BE(at + 12);
+      // 8 bits, colour with transparency, not interlaced: what a canvas writes
+      if (!w || !h || w > 1200 || h > 600 || b[at + 16] !== 8 || b[at + 17] !== 6 || b[at + 18] || b[at + 19] || b[at + 20]) return null;
+    } else if (!w) return null;
+    if (kind === 'IDAT') data.push(b.subarray(at + 8, at + 8 + n));
+    if (kind === 'IEND') ended = true;
+    if (kind === 'IHDR' || kind === 'IDAT' || kind === 'IEND') keep.push(b.subarray(at, end));
+    at = end;
+  }
+  if (!ended || !data.length) return null;
+  const size = h * (1 + w * 4);
+  let raw: Buffer;
+  try { raw = inflateSync(Buffer.concat(data), { maxOutputLength: size }) } catch { return null }
+  if (raw.length !== size) return null;
+  // a pad nobody drew on is all zeros, whatever the row filter
+  let ink = 0;
+  for (let y = 0; y < h && ink < 40; y++) for (let x = 1, o = y * (1 + w * 4); x <= w * 4 && ink < 40; x++) if (raw[o + x]) ink++
+  return ink < 40 ? null : new Uint8Array(Buffer.concat(keep));
+}

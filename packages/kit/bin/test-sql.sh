@@ -69,7 +69,7 @@ FAILED="$(psql -X -q -At "$DB_URL" -c "select count(*) from test.results where n
 
 echo "== through the real driver (jsonb parameters round-trip; the payment flows on the fake provider against this database)"
 if (cd "$KIT" && node -e "import('postgres')" >/dev/null 2>&1); then
-  for t in src/db/postgres.pg.test.ts src/payments/flows.pg.test.ts src/esign/esign.pg.test.ts src/learn/learn.pg.test.ts src/plans/plans.pg.test.ts; do
+  for t in src/db/postgres.pg.test.ts src/payments/flows.pg.test.ts src/esign/esign.pg.test.ts src/sign-docs/sign-docs.pg.test.ts src/learn/learn.pg.test.ts src/plans/plans.pg.test.ts; do
     (cd "$KIT" && KIT_TEST_PGURL="$DB_URL" node --test --experimental-strip-types --no-warnings "$t" > "${TMPDIR:-/tmp}/kit-pg-test.$$" 2>&1) || { cat "${TMPDIR:-/tmp}/kit-pg-test.$$"; rm -f "${TMPDIR:-/tmp}/kit-pg-test.$$"; echo "FAILED: $t"; exit 1; }
     grep -q '^# skipped 0' "${TMPDIR:-/tmp}/kit-pg-test.$$" || { cat "${TMPDIR:-/tmp}/kit-pg-test.$$"; rm -f "${TMPDIR:-/tmp}/kit-pg-test.$$"; echo "FAILED: $t was skipped"; exit 1; }
     rm -f "${TMPDIR:-/tmp}/kit-pg-test.$$"

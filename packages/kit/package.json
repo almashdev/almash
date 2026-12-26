@@ -93,6 +93,39 @@
       "types": "./src/esign/index.ts",
       "default": "./dist/esign/index.js"
     },
+    "./sign-docs": {
+      "types": "./src/sign-docs/index.ts",
+      "default": "./dist/sign-docs/index.js"
+    },
+    "./sign-docs/server": {
+      "types": "./src/sign-docs/server.ts",
+      "default": "./dist/sign-docs/server.js"
+    },
+    "./sign-docs/stamp": {
+      "types": "./src/sign-docs/stamp.ts",
+      "default": "./dist/sign-docs/stamp.js"
+    },
+    "./sign-docs/pdf-view": {
+      "types": "./src/sign-docs/pdf-view.ts",
+      "default": "./dist/sign-docs/pdf-view.js"
+    },
+    "./sign-docs/Staff": {
+      "types": "./src/sign-docs/Staff.tsx",
+      "default": "./dist/sign-docs/Staff.js"
+    },
+    "./sign-docs/SignForm": {
+      "types": "./src/sign-docs/SignForm.tsx",
+      "default": "./dist/sign-docs/SignForm.js"
+    },
+    "./sign-docs/SignDocsList": {
+      "types": "./src/sign-docs/SignDocsList.tsx",
+      "default": "./dist/sign-docs/SignDocsList.js"
+    },
+    "./sign-docs/sample": {
+      "types": "./src/sign-docs/sample.ts",
+      "default": "./dist/sign-docs/sample.js"
+    },
+    "./sign-docs/sign-docs.css": "./src/sign-docs/sign-docs.css",
     "./storage": {
       "types": "./src/storage/index.ts",
       "default": "./dist/storage/index.js"
@@ -930,6 +963,7 @@
     "./personal-page/personal-page.css": "./src/personal-page/personal-page.css"
   },
   "bin": {
+    "almash-vendor-pdfjs": "./bin/vendor-pdfjs.mjs",
     "almash-agents-sql": "bin/agents-sql.mjs",
     "almash-contract-test": "./bin/contract-test.mjs",
     "almash-check-migrations": "./bin/check-migrations.mjs",
@@ -1038,6 +1072,7 @@
   "devDependencies": {
     "@types/node": "^22",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "4.10.38",
     "postgres": "^3.4.9",
     "@types/react": "^19",
     "typescript": "^5",
