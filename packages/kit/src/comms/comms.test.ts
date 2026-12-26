@@ -4,6 +4,7 @@ import { callerTitle, greetingFor, itemsView, missedCallText, notesView, recordT
 import { greeting, lookupAll, routeCaller, type Brand, type BusinessRecord, type OpenItem } from './brand.ts';
 import { applyKeyword, composeText, inbox, isStart, isStop, maySend, noReplyNeeded, unreadTotal, type Thread } from './messages.ts';
 import { cleanLead } from '../track/leads.ts';
+import { readTextStops, textStopsRoute } from './text-stops.ts';
 
 const brands: Brand[] = [{ id: 'zillions', name: 'Zillions Cleaning' }, { id: 'cleanguys', name: 'CleanGuys', hoursLine: 'Mon to Fri 9 to 5' }];
 const NOW = Date.UTC(2026, 10, 12, 15, 0), DAY = 86_400_000;
@@ -132,4 +133,16 @@ test('texts that need no reply: STOP, START, codes and automatic replies; a cust
   assert.equal(noReplyNeeded('Use 4821 to sign in.'), 'code');
   assert.equal(noReplyNeeded('Use 4821 pounds of salt'), null);
   assert.equal(noReplyNeeded('The door code: 1234 fails'), null);
+});
+
+test('the STOP list from the hub: whole and clean, or nothing is saved', async () => {
+  assert.deepEqual(readTextStops({ numbers: ['+15550100144', '+15550100144'] }), ['+15550100144']);
+  assert.deepEqual(readTextStops({ numbers: [] }), []);
+  for (const bad of [null, {}, { numbers: '+15550100144' }, { numbers: ['+15550100144', '555'] }]) assert.throws(() => readTextStops(bad));
+  let saved: string[] | null = null;
+  const route = textStopsRoute(async (n) => { saved = n; });
+  await assert.rejects(route.handle({ body: { numbers: [1] } } as never));
+  assert.equal(saved, null);
+  assert.deepEqual(await route.handle({ body: { numbers: ['+15550100144'] } } as never), { data: { kept: 1 } });
+  assert.deepEqual(saved, ['+15550100144']);
 });

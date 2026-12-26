@@ -18,7 +18,7 @@ select test.eq('the functions hub_app may execute, exactly',
     'portal_staff,portal_team,portal_today,portal_todos,portal_unanswered,portal_whats_new,portal_work,push_device_drop,push_device_save,push_due,push_result,quo_state,quo_status,quo_webhook_save,rate_check,'
     'recovery_use,reply_channel_matrix,reply_watch,second_factor_reset,second_factor_since,service_key_add,service_key_for,service_key_lookup,session_get,session_revoke,setting_save,settings,setup_link_use,'
     'signin_finish,signin_start,signing_key_add,signing_key_current,signing_key_retire,signing_key_status,signout,sso_authorize,sso_check,sso_exchange,staff_birthday_set,staff_details_ask,staff_details_get,staff_details_save,staff_invite,staff_set_status,suggestion_decide,'
-    'suggestions_open,sync_approvals,sync_changes,sync_customers,sync_failed,sync_meta,sync_money,sync_plan,tick_clean,todo_after_action,todo_check,totp_enrol_secret,totp_fail,totp_material,totp_pass,view_drop,'
+    'suggestions_open,sync_approvals,sync_changes,sync_customers,sync_failed,sync_meta,sync_money,sync_plan,text_stops_done,text_stops_due,tick_clean,todo_after_action,todo_check,totp_enrol_secret,totp_fail,totp_material,totp_pass,view_drop,'
     'view_save,views_mine,voice_call_event,voice_call_get,voice_call_start,voice_clean,voice_intent_create,voice_intent_get,voice_presence,voice_ring,voice_settings,week_summary,weekly_queue,whatsapp_joined,'
     'whatsapp_tag');
 select test.eq('no function is executable by PUBLIC in app',
@@ -35,8 +35,8 @@ select test.eq('the internal helpers (_*) are not callable by the server',
 select test.eq('the tables without the audit trigger are exactly the listed logs and copies',
   (select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'hub' and c.relkind = 'r' and not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit_row')),
-  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_check,growth_log,growth_week,job_runs,meet_attendance,missed_call,money_day,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,todo,voice_call,voice_presence');
-select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 36::bigint);
+  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_check,growth_log,growth_week,job_runs,meet_attendance,missed_call,money_day,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,text_stop_push,todo,voice_call,voice_presence');
+select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 37::bigint);
 
 
 -- secrets never reach the log

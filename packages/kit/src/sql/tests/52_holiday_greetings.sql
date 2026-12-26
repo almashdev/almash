@@ -1,4 +1,6 @@
 -- kit holiday-greetings (REQ-132): once a person and holiday, only who agreed, points once, no gift on a day of remembrance.
+-- the greetings also wait for the list of STOP numbers (kit text-stop): the hub sent an empty one
+select app.text_stops_set('[]');
 select test.suite('kit holiday greetings');
 insert into app.brand (id, name) values ('greet', 'Greet') on conflict do nothing;
 insert into app.fx_greet (email, name, profile) values ('Ann@example.test', 'Ann Example', true), ('bob@example.test', 'Bob', false), ('out@example.test', 'Out', true),

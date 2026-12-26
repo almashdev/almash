@@ -1,4 +1,4 @@
-# Kit 0.94.0: supplier quotes and step reminders (REQ-112)
+# Kit 0.96.0: supplier quotes and step reminders (REQ-112)
 
 - `sql/supplier-quotes.sql.tmpl` and `@almash/kit/supplier-quotes` (from the reference platform, REQ-1340): prices of suppliers side by side, for a
   product or for work on one job. A PDF or a pasted email fills in the form; a person confirms the price before it counts. A range, a
