@@ -96,7 +96,7 @@ function Cards({ cards, tastes, onTaste, onSay, busy }: { cards: ChatCard[]; tas
         if (kept === false) return <li key={c.id} className="akch-card akch-card--no"><span><b>{c.name}</b> {CARD.passed}</span><button type="button" className="akch-link" aria-label={`${CARD.undo}: ${c.name}`} onClick={(e) => set(e, c.id, null)}>{CARD.undo}</button></li>;
         return (
           <li key={c.id} className="akch-card">
-            {c.photo && <img src={c.photo} alt="" width={84} height={84} loading="lazy" />}
+            {c.photo && <img src={c.photo} alt="" width={84} height={84} loading="lazy" onError={(e) => { e.currentTarget.hidden = true; }} />}
             <p className="akch-card__name">{c.name}</p>
             {c.meta && <p>{c.meta}</p>}
             {c.price && <p className="akch-card__price">{c.price}</p>}
