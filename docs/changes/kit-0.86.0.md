@@ -1,18 +1,20 @@
-# Kit 0.86.0: lists you can find things in, and calm work pages (REQ-112)
+# Kit 0.86.0: pages people found stay in search, and a check of shared text (REQ-112)
 
-A business that only takes the new version changes nothing, except that What's new no longer opens by itself where something is under way, and the guide card folds to one line on another page.
+- **Pages people found stay.** A brand keeps weak pages out of search with a gate. When a page that search already shows people falls under
+  that gate, it disappears and its place is lost. `sql/seo-earned.sql.tmpl` remembers, for good, every page with a click, or with 5
+  showings at average place 20 or better. A trigger on the Search Console table fills it, so the daily job needs no change.
+  `earnedPages` in `@almash/kit/seo` gives the page and the sitemap that list from memory (10 minutes); when the database does not answer
+  the last good list stays.
+- **Shared text.** `almash-page-duplication <site>` opens pages of each kind with the page beside them and says how many of their
+  three-word phrases both have. `--max=70` makes it a check, `--pairs=/a,/b` compares two pages.
 
-- **`list`, `sql/list-sorts.sql.tmpl`.** Above every staff list of 8 rows or more: find in this list, a filter for each column like Status, Type or Source, and the sort, remembered per person on every device. Long lists open with 50 rows and Show more. A business wires its one Table.
-- **`almash-density-rules`.** Fails on a long line under a heading, a wall of text, a long empty text, more than 4 tiles in a row or more than 8 cards on one page.
-- **`almash-check-migrations`.** A new migration keeps its locks last: slow work after a lock on an existing table fails, unless the file says `-- locks-ok: <reason>`.
-- **`whatsnew`.** Waits on offer, checkout, signing, payment, ID, handover and onboarding pages. `waitOn` adds more.
-- **`client-error`.** `describeThrown` says what a thrown value that is no Error is; `withPart` adds the part of the site that failed. Both go into the message, so app.site_error keeps them.
-- **`platform`, `heal`.** `tick` and `tickWithHeal` take the business's slug as their last argument and spread the jobs of every N minutes over the minutes. A job with a set time keeps it.
+## Steps for a brand
 
-## Steps for a business
+1. Take the tag in the site and in the app.
+2. Next migration: `sql/seo-earned.sql.tmpl`, `{{GSC_PAGES}}` replaced with the brand's table (`app.gsc_page_totals`).
+3. One module of its own: `earnedPages({ load: () => <call app.seo_earned_paths()> })`.
+4. Where a page decides index or noindex: a page the gate would hide stays open when `await earned.has(path)`. Never for a page that is
+   gone, private, moved, or a filter address. The sitemap adds the earned paths that still are such pages.
+5. Run `almash-page-duplication` and `almash-image-audit` on the site and fix what they say.
 
-1. The next migration: `sql/list-sorts.sql.tmpl`, no placeholders. Add the two functions to the pinned list of `db/tests/02_security.sql` where there is one.
-2. The Table, the staff layout (`SortPrefs`), `app/api/list-sort/route.ts` and `@almash/kit/list/list.css`: src/list/README.md. The sort and the filters are read from the columns. Pages with their own search or pages of rows say `list={{ tools: false }}`.
-3. `almash-density-rules --update --init` once, then `almash-density-rules` in `npm run lint`. Shorten what it lists: the baseline only shrinks.
-4. `tick(JOBS, now, 0, '<slug>')`, or the same last argument of `tickWithHeal`.
-5. Where a browser error is sent: `describeThrown(e.reason)` for a rejected promise, and `withPart(message, stack, location.origin)` after `clientErrorKind`.
+The list stays empty until the brand's Search Console is connected.
