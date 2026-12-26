@@ -34,7 +34,7 @@ export function siteSystem(n, common = readFileSync(join(HERE, 'briefs', 'site.m
 }
 
 export function sitePrompt(item) {
-  return `ITEM ${item.number} (${item.source}, attempt ${item.attempt})\nTitle: ${item.title}\n${item.detail ?? ''}\n\nEnd your last answer with exactly one line: RESULT {"result":"done|hand_back|failed","summary":"what you found and did, or what a person must do, in plain words"}`;
+  return `ITEM ${item.number} (${item.source}, attempt ${item.attempt})\nTitle: ${item.title}\n${item.detail ?? ''}\n\nEnd your last answer with exactly one line: RESULT {"result":"done|hand_back|failed","summary":"what you found and did, or what a person must do, in plain words","customer":"answered|no_answer_needed|not_answered"}\ncustomer: answered when your message went out in this run; no_answer_needed only when nobody waits for one (a person of the team already answered, or they only said thanks); else not_answered.`;
 }
 
 /** One item of one agent. `run` is the metered model call; returns 'idle', 'untrained' or the result. */
@@ -55,10 +55,17 @@ export async function siteWork(a, { run, parse, log, step = {} }) {
     // a run that started before its tools were connected could do nothing: one more go
     if (missing && parse(r.out).result !== 'done') { log(`${a.biz} ${a.role}`, 'tools were not connected, once more'); r = await go(); }
     const res = r.code === 0 ? parse(r.out) : { result: 'failed', summary: `The agent stopped (code ${r.code}). ${String(r.err).slice(-500)}` };
-    await op(a, 'finish', { id: n.item.id, result: res.result, summary: res.summary });
+    await op(a, 'finish', { id: n.item.id, result: res.result, summary: res.summary, ...(res.customer ? { customer: res.customer } : {}) });
     log(`${a.biz} ${a.role}`, 'finished', n.item.number, res.result);
     return res.result;
   } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** While the agents are paused nobody is left without a word: the site tells each person who waits that we have their message, and a colleague
+ *  gets the To do. A site from before this step has none: the wait stays where people see it. */
+export async function sitePause(a, { log, why, above }) {
+  try { const { held } = await op(a, 'pause_hold', { why, ...(above ? { above } : {}) }); if (held) log(`${a.biz} ${a.role}`, `paused: ${held} given to a person`); }
+  catch (e) { if (!/switched off|Unknown step/.test(e.message)) log(`${a.biz} ${a.role}`, 'pause failed:', e.message); }
 }
 
 const words = (v) => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(words) : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (k === 'kind' || k === 'icon' ? [] : words(x))) : [];
