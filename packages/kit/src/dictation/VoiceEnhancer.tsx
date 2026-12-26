@@ -18,7 +18,7 @@ const eligible = (el: EventTarget | null): el is HTMLTextAreaElement => {
 
 function put(el: HTMLTextAreaElement, text: string) {
   const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
-  set?.call(el, joinSpoken(el.value, text, el.maxLength > 0 ? el.maxLength : 4000));
+  set?.call(el, joinSpoken(el.value, text, el.maxLength > 0 ? el.maxLength : undefined));
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
