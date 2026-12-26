@@ -31,7 +31,8 @@ certificate, the consent words and the hashes from `esign`.
    blocked or the email could not be queued. If the outbox keeps the whole email, empty the body of the `document_*` ones once sent:
    the link in it opens the document.
 4. Pages: the staff list (`SignDocUpload` and `SignDocsList`), one document (`SignDoc`), and `/sign/[token]` (`open()`, then
-   `SignDocument` with `CONSENT_TEXT` from `esign`), private and not indexed. `sign-docs.css` once, with the brand's `--sd-*`.
+   `SignDocument` with `CONSENT_TEXT` from `esign`), private and not indexed. A
+   business whose `/sign/` is taken puts its own address in the two `'/sign/'` of the template (Zillions: `'/document/'`). `sign-docs.css` once, with the brand's `--sd-*`.
 5. The emails: `signMailWords(code, vars)` gives the words of the five, built with the brand's own template, and one row for
    each in the registry of notifications (`SIGN_MAILS`).
 6. `pdfjs-dist` as a dev dependency (4.10.38) and `almash-vendor-pdfjs` before each build. The CSP needs `worker-src 'self'`.

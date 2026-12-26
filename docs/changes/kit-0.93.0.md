@@ -1,4 +1,4 @@
-# Kit 0.89.0: documents to sign (REQ-112)
+# Kit 0.93.0: documents to sign (REQ-112)
 
 Staff upload any PDF. The tool finds the places to fill in, staff check them and send it to one or more people. Each gets a private
 link, reads, fills in, agrees and signs, typed or drawn, on a phone or a computer. When the last one has signed, everyone gets the
