@@ -79,11 +79,18 @@ test('nothing on the small and medium widget is said twice or cut: what the Simu
   for (const f of ['systemSmall', 'accessoryRectangular']) assert.equal(at(f, long).at(-1), 'Pay invoice TR-1204-3', f);
   assert.ok(at('systemLarge', long).includes('Thu, Dec 31 · Due'), 'a long title has the whole line');
   const medium = at('systemMedium');
-  assert.ok(medium.includes('Thu, Dec 24 · Window Cleaning') && !medium.includes('Thu, Dec 24'), 'a day stands under the title');
+  assert.ok(medium.includes('Dec 24 · Window Cleaning') && !medium.includes('Thu, Dec 24'), 'a day stands under the title');
   assert.ok(medium.includes('12'), 'a count stays at the right');
   assert.ok(at('systemLarge').includes('Thu, Dec 24'), 'the large size has the room');
   // CleanGuys' pictures: "Mon, Dec 28 · Gutter Clea..."
   assert.ok(at('systemMedium', { ...site, rows: [{ ...row(1, 'Mon, Dec 28'), note: 'Eavestrough and gutter cleaning' }] }).includes('Mon, Dec 28'), 'a line that would be cut keeps its time');
+  // "Mon, Dec 28 · Pressure Washi...": the weekday goes before the service's name does, and a short line keeps it
+  for (const [note, line] of [['Pressure Washing', 'Dec 28 · Pressure Washing'], ['Snow Removal', 'Mon, Dec 28 · Snow Removal']] as const) assert.ok(at('systemMedium', { ...site, rows: [{ ...row(1, 'Mon, Dec 28'), note }] }).includes(line), line);
+  // "12:41 AM" stood beside "6:51 p.m."
+  for (const [h, m, said] of [[0, 41, '12:41 a.m.'], [12, 5, '12:05 p.m.'], [18, 51, '6:51 p.m.']] as const) {
+    const read = new Date(2026, 11, 26, h, m);
+    assert.ok(words(Home(boardProps(site, 'in', look, read.toISOString()), { widgetFamily: 'systemLarge', colorScheme: 'light', date: read })).includes(said), said);
+  }
   // on the first pictures the large widget was the medium one's small words with the lower half empty
   const large = Home(boardProps(site, 'in', look, ''), { widgetFamily: 'systemLarge', colorScheme: 'light', date: new Date(T) });
   assert.ok((mods(large, 'frame') as Array<[{ width: number }]>).filter(([f]) => f.width === 32).length === 3, 'larger rows');
