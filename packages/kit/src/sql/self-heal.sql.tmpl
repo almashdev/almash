@@ -289,15 +289,17 @@ begin
              jsonb_build_object('count', count(*), 'window_minutes', $2, 'kinds', to_jsonb(array_agg(distinct e.kind)),
                'messages', (select jsonb_agg(m) from (select distinct left(y.message, 200) m from e y where y.pg = e.pg limit 5) mm))
         from e group by e.pg having count(*) >= $3$q$ using p_now, s.error_window_minutes, s.error_spike_count;
-    -- right after a deploy: server errors well above the hour before it (the agent goes back to the previous build)
+    -- right after a deploy: server errors well above the hour before it, in three minutes or more (the agent goes back to the
+    -- previous build). One visitor who sends broken requests makes a burst; a broken build fails minute after minute.
     if ss.deployed_at is not null and ss.deployed_at > p_now - make_interval(mins => s.rollback_window_minutes) and ss.previous_tag is not null then
       return query execute $q$
         select 'server'::text, 'deploy_errors'::text, 'server:deploy_errors:' || coalesce($2, '?'), format('Errors after the deploy of %s', coalesce($2, 'the new build')),
                format('%s server errors since the deploy (%s in the hour before)', n_after, n_before), 'spike'::text, null::text,
                jsonb_build_object('after', n_after, 'before', n_before, 'tag', $2, 'previous', $3)
-          from (select count(*) filter (where x.at >= $1) n_after, count(*) filter (where x.at < $1 and x.at >= $1 - interval '1 hour') n_before
+          from (select count(*) filter (where x.at >= $1) n_after, count(*) filter (where x.at < $1 and x.at >= $1 - interval '1 hour') n_before,
+                       count(distinct date_trunc('minute', x.at)) filter (where x.at >= $1) n_minutes
                   from app.site_error x where x.kind = 'server' and x.at >= $1 - interval '1 hour') q
-         where n_after >= $4 and n_after > 3 * n_before$q$ using ss.deployed_at, ss.web_tag, ss.previous_tag, s.error_spike_count;
+         where n_after >= $4 and n_after > 3 * n_before and n_minutes >= 3$q$ using ss.deployed_at, ss.web_tag, ss.previous_tag, s.error_spike_count;
     end if;
   end if;
   -- Search Console: pages Google reports with server errors (5xx) in the last 3 days
