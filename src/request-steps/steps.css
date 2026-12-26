@@ -1,0 +1,15 @@
+/* Kit request steps. The brand sets --rqs-accent and --rqs-line. */
+.rqs, .rqs-step { display: grid; gap: .75rem; min-width: 0; }
+.rqs { scroll-margin-top: 80px; }
+.rqs-step[hidden] { display: none; }
+.rqs-step > h3 { margin: 0; font-size: 1.1rem; }
+.rqs-step > h3:focus { outline: none; }
+.rqs-at { margin: 0; font-size: .875rem; opacity: .75; }
+.rqs-bar { display: flex; gap: 6px; }
+.rqs-bar > span { flex: 1; height: 6px; border-radius: 3px; background: var(--rqs-line, #d9dce3); }
+.rqs-bar > span[data-on] { background: var(--rqs-accent, #1f4fd8); }
+.rqs-missing { padding: .6rem .8rem; border: 1px solid #b3261e; border-radius: 8px; color: #8c1d18; background: #fdf1f0; }
+.rqs-nav { display: flex; gap: .5rem; }
+.rqs-nav > :last-child { flex: 1; justify-content: center; }
+.rqs-nav:empty { display: none; }
+form[data-rqs='mid'] .rqs-send { display: none; }
