@@ -1678,5 +1678,17 @@
     "done_when": "each of the six has a kit test (or a database test in each business where the rule is its own), and every live business carries it.",
     "proof": "packages/kit/src/sql/six-misses.sql.tmpl, packages/kit/src/sql/refund-once.sql.tmpl, packages/kit/src/comms/quo.ts, agents/agent.mjs, hub/db/migrations/0048_our_own_calls.sql",
     "test": "packages/kit/src/sql/tests/62_six_misses.sql, packages/kit/src/comms/quo.test.ts, agents/sites.test.mjs, hub/db/tests/37_missed_calls.sql"
+  },
+  {
+    "id": "REQ-144",
+    "title": "A notification at each milestone of visitors at once and requests in a day, per business and for all",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 26 2026 19:33 UTC (owner)",
+    "owner_quote": "\"there should be like a notification anytime there's a milestone for a number of visitors live or a number of requests in a day across all businesses and across each business.\"",
+    "rule": "milestones are 5, 10, 25, 50, 100, 250, 500, 1000 and up (CarmaCars starts at 10), each told once a day. Each Almash business and the all-business total (CarmaCars included) by email from the hub; CarmaCars' own by its Admin alert (CarmaCars REQ-1464). PiggyBank is kept apart from the hub and is not counted yet.",
+    "done_when": "live, and a real milestone email arrived at info@almash.ca.",
+    "proof": "none yet (hub migration 0049, CarmaCars migration 7860)",
+    "test": "hub/db/tests/45_milestones.sql, hub/src/lib/server/milestones.test.ts"
   }
 ]
