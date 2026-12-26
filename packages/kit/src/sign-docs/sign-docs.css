@@ -2,7 +2,7 @@
    of a field), --sd-card, --sd-soft, --sd-radius, --sd-top (the height of a bar that stays at the top). */
 .sd { color: var(--sd-ink, #16181d); min-width: 0; }
 .sd *, .sd *::before { box-sizing: border-box; }
-.sd h2 { margin: 0; font-size: 1.15rem; line-height: 1.3; }
+.sd h2 { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.3; }
 .sd p, .sd ul, .sd ol, .sd dl, .sd dd { margin: 0; padding: 0; }
 .sd ul, .sd ol { list-style: none; }
 .sd a:not(.sd-btn) { color: var(--sd-link, var(--sd-accent, #1f4fd8)); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
@@ -23,6 +23,8 @@
 .sd-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .7rem; align-items: start; min-height: 2.75rem; padding-top: .35rem; }
 .sd-check input { width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--sd-accent, #1f4fd8); }
 .sd-btn { display: inline-flex; align-items: center; justify-content: center; justify-self: start; min-height: 2.9rem; max-width: 100%; padding: .6rem 1.2rem; font: inherit; font-weight: 700; text-align: center; text-decoration: none; color: var(--sd-on, #fff); background: var(--sd-accent, #1f4fd8); border: 1px solid var(--sd-accent, #1f4fd8); border-radius: var(--sd-radius-in, 8px); cursor: pointer; }
+/* a link that looks like a button keeps its own colour where the site colours its links */
+.sd a.sd-btn:not(.sd-quiet) { color: var(--sd-on, #fff); }
 .sd-btn[disabled] { opacity: .6; cursor: not-allowed; }
 .sd-quiet { color: var(--sd-ink, #16181d); background: transparent; border-color: var(--sd-strong, #7d8493); font-weight: 600; }
 .sd-link { min-height: 2.75rem; padding: 0; justify-self: start; font: inherit; font-size: .92rem; font-weight: 600; color: var(--sd-link, var(--sd-accent, #1f4fd8)); background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; text-align: left; cursor: pointer; }

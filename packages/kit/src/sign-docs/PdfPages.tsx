@@ -22,7 +22,7 @@ export function PdfPages({ url, over, onReady, vendor }: { url: string; over: (p
     openPdf(url, vendor).then(async (pdf) => { const shapes = await pageShapes(pdf); if (!off) { setDoc({ pdf, shapes }); ready.current?.(pdf); } }).catch((e: unknown) => { console.error(`sign-docs: the PDF was not shown: ${(e as Error).message}`); if (!off) setFailed(true); });
     return () => { off = true; };
   }, [url, vendor]);
-  if (failed) return <p role="alert" className="sd-card sd-bad">The PDF could not be shown. Reload the page, or <a href={url}>download the PDF</a>.</p>;
+  if (failed) return <p role="alert" className="sd-card sd-bad"><span>The PDF could not be shown. Reload the page, or <a href={url}>download the PDF</a>.</span></p>;
   if (!doc) return <p role="status" className="sd-card sd-note">Opening the PDF</p>;
   return (
     <ol className="sd-pages" data-testid="pdf-pages">
