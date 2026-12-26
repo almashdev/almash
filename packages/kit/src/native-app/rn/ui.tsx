@@ -73,9 +73,10 @@ export function Screen({ children, scroll = true, pad = true }: { children: Reac
   const inner = { padding: pad ? space.l : 0, gap: space.m };
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: c.bg }, inner]}>{children}</View>;
   // iOS adds only the part the home bar covers, so the page runs under it and its last line still scrolls clear
+  // on an iPhone the field somebody types in moves above the keyboard, and the last line still scrolls clear of it
   // with the bar on (bar.tsx) the page starts with its large title and the bar follows it
-  if (head) return <PageScroll><ScrollView contentInsetAdjustmentBehavior="automatic" bounces={!under} scrollEventThrottle={16} onScroll={(e) => { onY(e.nativeEvent.contentOffset.y); }} style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled"><ScrollOff.Provider value={true}><BarTitle /><View style={inner}>{children}</View></ScrollOff.Provider></ScrollView></PageScroll>;
-  return <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
+  if (head) return <PageScroll><ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets bounces={!under} scrollEventThrottle={16} onScroll={(e) => { onY(e.nativeEvent.contentOffset.y); }} style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled"><ScrollOff.Provider value={true}><BarTitle /><View style={inner}>{children}</View></ScrollOff.Provider></ScrollView></PageScroll>;
+  return <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
 }
 export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
   const { c, look } = useTheme();
