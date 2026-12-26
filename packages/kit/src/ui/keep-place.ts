@@ -39,7 +39,7 @@ const said = () => [...document.querySelectorAll<HTMLElement>('main [role=alert]
  *  After a refusal the form also gets back what the person typed: kept in memory for ten seconds, never stored. */
 export function KeepPlace(): null {
   useEffect(() => {
-    let sent: Sent | null = null, before = '', watch = 0;
+    let sent: Sent | null = null, before = '', watch = 0, back = 0;
     const refusals = () => said().filter((e) => e.getAttribute('role') === 'alert').map((e) => e.innerText.trim()).join('\n');
     const restoreAfterRefusal = (f: HTMLFormElement) => {
       const key = place(f), was = typed(f), path = location.pathname, no = refusals(), until = Date.now() + 10_000;
@@ -49,9 +49,9 @@ export function KeepPlace(): null {
         if (Date.now() > until || location.pathname !== path) { window.clearInterval(watch); return; }
         const now = refusals(), all = [...document.forms].filter((x) => x.closest('main')), bare = (x: HTMLFormElement) => place(x).replace(/^\S+ /, '');
         if (!now || (now === no && !/[?&](error|problem)=/.test(location.search))) return;   // a new refusal, or the same one again
-        const back = all.find((x) => place(x) === key) ?? all.find((x) => bare(x) === key.replace(/^\S+ /, ''));
-        if (!back || JSON.stringify(typed(back)) === JSON.stringify(was)) return;   // nothing was lost (yet)
-        window.clearInterval(watch); putBack(back, was);
+        const twin = all.find((x) => place(x) === key) ?? all.find((x) => bare(x) === key.replace(/^\S+ /, ''));
+        if (!twin || JSON.stringify(typed(twin)) === JSON.stringify(was)) return;   // nothing was lost (yet)
+        window.clearInterval(watch); putBack(twin, was);
       }, 80);
     };
     const words = () => said().map((e) => e.innerText.trim()).join('\n');
@@ -61,13 +61,14 @@ export function KeepPlace(): null {
       if (!(f instanceof HTMLFormElement) || (f.method !== 'post' && !/^javascript:/i.test(f.getAttribute('action') ?? ''))) { sent = null; return; }
       restoreAfterRefusal(f);
       if (window.scrollY < 1) { sent = null; return; }
-      sent = { path: location.pathname, y: window.scrollY, at: Date.now() }; before = words();
+      sent = { path: location.pathname, y: window.scrollY, at: Date.now() }; before = words(); back = 0;
     };
     // The jump and this answer to it fall in one frame, so nothing is seen to move.
     const onScroll = () => {
       if (!sent) return;
       const news = words();
-      if (keepsPlace(sent, { path: location.pathname, y: window.scrollY, at: Date.now(), news: !!news && news !== before })) window.scrollTo({ top: sent.y, behavior: 'instant' });
+      if (back && Date.now() - back > 400) { sent = null; back = 0; return; } // put back once: any later move is the person's own (a tap on the clock of an iPhone)
+      if (keepsPlace(sent, { path: location.pathname, y: window.scrollY, at: Date.now(), news: !!news && news !== before })) window.scrollTo({ top: sent.y, behavior: 'instant' }), back ||= Date.now();
       else if (location.pathname !== sent.path || (news && news !== before)) sent = null;
     };
     // the person moves the page themselves; a tap on the next row does not count, so quick ticks keep their place too
