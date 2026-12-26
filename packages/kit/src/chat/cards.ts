@@ -12,6 +12,16 @@ export interface ChatCard {
 export interface ChatUi { cards?: ChatCard[]; choices?: string[] }
 export const CARD = { like: 'I like it', liked: 'Liked', pass: 'Not for me', passed: 'left out', undo: 'Undo', view: 'View', ask: 'Ask about this' };
 export const MAX_CARDS = 4;
+/** The ids this chat liked and turned down. */
+export type Tastes = { liked: string[]; passed: string[] };
+export const tasteOf = (t: Tastes | null, id: string): boolean | null => (t?.liked.includes(id) ? true : t?.passed.includes(id) ? false : null);
+export const setTaste = (t: Tastes | null, id: string, v: boolean | null): Tastes => ({
+  liked: [...(t?.liked ?? []).filter((x) => x !== id), ...(v === true ? [id] : [])], passed: [...(t?.passed ?? []).filter((x) => x !== id), ...(v === false ? [id] : [])] });
+/** The buttons to show now: those of the newest message only (an older question is answered already), or the greeting's in an empty chat. */
+export const choicesNow = (msgs: ReadonlyArray<{ sender: string; ui?: ChatUi | null }>, status: string, hello?: string[] | null): string[] => {
+  const newest = msgs.at(-1);
+  return !newest ? hello ?? [] : status === 'closed' || newest.sender === 'visitor' ? [] : newest.ui?.choices ?? [];
+};
 /** What "Ask about this" says for the visitor. The planner reads it as a wish and asks for a name and a way to answer. */
 export const askAbout = (c: Pick<ChatCard, 'name'>): string => `I am interested in ${c.name}.`;
 export const isAskAbout = (text: string): boolean => /^I am interested in .+\.$/.test(text.trim());
