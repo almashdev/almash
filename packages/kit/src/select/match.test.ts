@@ -39,5 +39,5 @@ test('the panel stays on the screen and opens upward near the bottom', () => {
   assert.equal(low.top, null); assert.equal(low.bottom, 104); assert.equal(low.left + low.width, 992);
 });
 test('rows of an app are searched by the same rules', () => {
-  assert.deepEqual(fit([['QC', 'Québec'], ['ON', 'Ontario']] as const, 'quebec', ([, l]) => l), [['QC', 'Québec']]);
+  assert.deepEqual(fits([['QC', 'Québec'], ['ON', 'Ontario']] as const, 'quebec', ([, l]) => l), [['QC', 'Québec']]);
 });
