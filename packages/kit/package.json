@@ -947,7 +947,35 @@
       "types": "./src/personal-page/domains.ts",
       "default": "./dist/personal-page/domains.js"
     },
-    "./personal-page/personal-page.css": "./src/personal-page/personal-page.css"
+    "./personal-page/personal-page.css": "./src/personal-page/personal-page.css",
+    "./native-app/saved": {
+      "types": "./src/native-app/saved.ts",
+      "default": "./dist/native-app/saved.js"
+    },
+    "./native-app/saved-files": {
+      "types": "./src/native-app/rn/saved-files.tsx",
+      "default": "./dist/native-app/rn/saved-files.js"
+    },
+    "./native-app/Speak": {
+      "types": "./src/native-app/rn/Speak.tsx",
+      "default": "./dist/native-app/rn/Speak.js"
+    },
+    "./native-app/voice-slot": {
+      "types": "./src/native-app/rn/voice-slot.tsx",
+      "default": "./dist/native-app/rn/voice-slot.js"
+    },
+    "./native-app/Done": {
+      "types": "./src/native-app/rn/Done.tsx",
+      "default": "./dist/native-app/rn/Done.js"
+    },
+    "./native-app/directions": {
+      "types": "./src/native-app/directions.ts",
+      "default": "./dist/native-app/directions.js"
+    },
+    "./dictation/spoken": {
+      "types": "./src/dictation/spoken.ts",
+      "default": "./dist/dictation/spoken.js"
+    }
   },
   "bin": {
     "almash-agents-sql": "bin/agents-sql.mjs",
@@ -1001,7 +1029,8 @@
     "expo-widgets": ">=58",
     "@expo/ui": ">=58",
     "hyparquet": ">=1.35",
-    "@maplibre/maplibre-react-native": ">=11"
+    "@maplibre/maplibre-react-native": ">=11",
+    "expo-audio": ">=1"
   },
   "peerDependenciesMeta": {
     "postgres": {
@@ -1053,6 +1082,9 @@
       "optional": true
     },
     "@maplibre/maplibre-react-native": {
+      "optional": true
+    },
+    "expo-audio": {
       "optional": true
     }
   },
