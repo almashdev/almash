@@ -1,4 +1,4 @@
-# Kit 0.86.1: the app's bar for a brand with its own letters (REQ-112)
+# Kit 0.87.1: the app's bar for a brand with its own letters (REQ-112)
 
 A brand that only takes the version changes nothing. An app without `<BarProvider>` looks as before.
 
