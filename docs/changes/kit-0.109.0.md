@@ -12,4 +12,4 @@ One part for the whole visitor side of the live chat, so a brand's app adds it w
 
 For a brand: nothing to do for the website. An app whose chat is its own code can drop it for `ChatTalk`. An app with no chat adds a page: Zillions `apps/zillions-native/src/screens/Chat.tsx` is the example. No migration.
 
-Tests: `src/chat/visitor-state.test.ts`; Zillions `tests/e2e/chat.spec.ts`.
+Tests: `src/chat/visitor-state.test.ts`; Zillions `tests/e2e/public.spec.ts`, "live chat".

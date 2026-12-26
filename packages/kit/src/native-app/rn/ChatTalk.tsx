@@ -17,7 +17,7 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
   const { bottom } = useSafeAreaInsets(); const { width } = useWindowDimensions();
   const box = useRef<ComponentRef<typeof View>>(null), list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [lift, setLift] = useState(0);   // how much of this view the keyboard covers; 0 where Android already made the window smaller
-  const { place, follow } = useChatScroll(list, s.msgs, `${s.typing}:${lift > 0}`, !reduce);
+  const { place, follow } = useChatScroll(list, s.msgs, s.msgs.at(-1)?.ui?.cards?.length ? '' /* somebody reads the cards: nothing moves them */ : `${s.typing}:${lift > 0}`, !reduce);
   useEffect(() => {
     const to = (n: number) => { if (!reduce) LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity')); setLift(n); };
     const ios = Platform.OS === 'ios';
