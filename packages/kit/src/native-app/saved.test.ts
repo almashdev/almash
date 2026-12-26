@@ -167,8 +167,21 @@ test('a copy ends after seven days or with a new version of the app', async () =
   await s.sweep(); assert.equal(p.files.size, 0);
 });
 
+test('a page with no copy is read again when the site answers', async () => {
+  for (const path of ['/home', '/bank']) {
+    const p = phone({ againMs: 10 }), s = p.make(), a = p.app(s, 'anna');
+    let backs = 0; s.onBack(() => { backs++; });
+    p.net.say = offline;
+    assert.equal((await a.get(path)).ok, false);
+    p.net.say = async () => reply({ ok: true, data: 1 });
+    await wait(40);
+    assert.equal(backs, 1, path);
+  }
+});
+
 test('the line says when the page was loaded', () => {
   const now = Date.parse('2026-12-26T20:30:00Z');
   assert.equal(savedLine(Date.parse('2026-12-26T20:10:00Z'), now, 'America/Toronto').replace(/\s/g, ' '), 'Weak or no signal. This page is from 3:10 PM.');
   assert.equal(savedLine(Date.parse('2026-12-24T20:10:00Z'), now, 'America/Toronto').replace(/\s/g, ' '), 'Weak or no signal. This page is from Thursday, Dec 24, 3:10 PM.');
+  assert.equal(savedLine(Date.parse('2026-12-26T20:10:00Z'), now, 'America/Toronto', true).replace(/\s/g, ' '), 'Weak or no signal. You see what was loaded at 3:10 PM.');
 });

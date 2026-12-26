@@ -64,6 +64,8 @@ function without(v: unknown, more?: RegExp): unknown {
 export function createSaved(o: SavedOptions) {
   const { now = Date.now, slowMs = 6_000, againMs = 20_000, pauseMs = 1_500 } = o;
   let from: number | null = null;
+  /** a page could not be read and had no copy: it is asked for again too */
+  let away = false;
   let all = 0;
   // each sign-out is a new turn for that person: an answer asked for before it is never kept
   const turns = new Map<string, number>();
@@ -74,14 +76,15 @@ export function createSaved(o: SavedOptions) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   // after a save the page before it would be wrong: for a minute only a missing signal shows a copy, not a slow one
   let wrote = -Infinity;
-  const calm = () => { from = null; if (timer) { clearTimeout(timer); timer = null; } for (const w of watchers) w(); };
+  const calm = () => { from = null; away = false; if (timer) { clearTimeout(timer); timer = null; } for (const w of watchers) w(); };
 
   const set = (v: number | null) => {
-    if (v === from) return;
-    const was = from; from = v;
+    const lost = from !== null || away, same = v === from;
+    if (v === null) away = false;
+    from = v;
     if (v === null && timer) { clearTimeout(timer); timer = null; }
-    for (const w of watchers) w();
-    if (was !== null && v === null) for (const b of backs) b();
+    if (!same) for (const w of watchers) w();
+    if (lost && v === null) for (const b of backs) b();
   };
   const turnOf = (who: string) => `${all}.${turns.get(who) ?? 0}`;
   const nameOf = async (who: string, path: string) => `${who.slice(0, 20)}-${(await o.hash(path)).slice(0, 24)}`;
@@ -122,12 +125,17 @@ export function createSaved(o: SavedOptions) {
       const body = await got.json().catch(() => null);
       return { body, good: isBody(body) && !down(got), r: { status: got.status, ok: got.ok, headers: got.headers, json: async () => body } };
     };
+    /** A page that is never kept, with no signal: only asked whether the site answers again. */
+    const later = (url: string, init: Init) => {
+      timer = setTimeout(() => { timer = null; if (away || from !== null) void live(url, init).then((x) => (x.good ? set(null) : later(url, init)), () => later(url, init)); }, againMs);
+      (timer as { unref?: () => void }).unref?.();
+    };
     const asked = async (url: string, init: Init = {}): Promise<Reply> => {
       const path = url.startsWith(o.base) ? url.slice(o.base.length) : url;
       const reading = (init.method ?? 'GET') === 'GET';
       if (!reading || !o.keep.some((k) => k.test(path))) {
         if (!reading) { wrote = now(); late.clear(); }
-        const x = await live(url, init);
+        const x = await live(url, init).catch((e: unknown) => { if (reading) { away = true; if (!timer) later(url, init); } throw e; });
         if (!reading) { wrote = now(); late.clear(); }
         if (x.good) set(null);
         return x.r;
@@ -153,9 +161,9 @@ export function createSaved(o: SavedOptions) {
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => {
           timer = null;
-          if (from === null || turn !== turnOf(who)) return;
+          if ((from === null && !away) || turn !== turnOf(who)) return;
           void live(url, init).catch(() => null).then(async (x) => {
-            if (from === null || turn !== turnOf(who)) return;
+            if ((from === null && !away) || turn !== turnOf(who)) return;
             if (!x?.good) { again(); return; }
             await settle(x);
             if (isBody(x.body) && x.body.ok === true) late.set(key, { at: now(), r: x.r });
@@ -203,6 +211,7 @@ export function createSaved(o: SavedOptions) {
       }
       if (c && turn === turnOf(who)) return show(c);
       if (x) return x.r;
+      away = true; again();
       throw why;
     };
     return asked as unknown as F;
@@ -226,11 +235,11 @@ export function createSaved(o: SavedOptions) {
 }
 export type Saved = ReturnType<typeof createSaved>;
 
-/** "Weak or no signal. This page is from 3:10 PM." With the day when it is not today. */
-export function savedLine(at: number, now = Date.now(), zone?: string): string {
+/** "Weak or no signal. This page is from 3:10 PM." With the day when it is not today. `all`: one line over every screen. */
+export function savedLine(at: number, now = Date.now(), zone?: string, all = false): string {
   const d = new Date(at), o = { timeZone: zone };
   const day = (x: Date) => x.toLocaleDateString('en-CA', o);
   const time = d.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit' });
   const when = day(d) === day(new Date(now)) ? time : `${d.toLocaleDateString('en-US', { ...o, weekday: 'long', month: 'short', day: 'numeric' })}, ${time}`;
-  return `Weak or no signal. This page is from ${when}.`;
+  return all ? `Weak or no signal. You see what was loaded ${when.includes(',') ? 'on' : 'at'} ${when}.` : `Weak or no signal. This page is from ${when}.`;
 }

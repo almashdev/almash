@@ -81,7 +81,7 @@ export function SavedLine({ at }: { at?: number | null }) {
   if (!t) return null;
   return (
     <View testID="saved-line" accessibilityLiveRegion="polite" style={{ paddingHorizontal: space.l, paddingVertical: space.s, backgroundColor: c.surface }}>
-      <Text style={[look.words, { color: c.text, fontSize: type.small }]}>{savedLine(t)}</Text>
+      <Text style={[look.words, { color: c.text, fontSize: type.small }]}>{savedLine(t, undefined, undefined, at === undefined)}</Text>
     </View>
   );
 }

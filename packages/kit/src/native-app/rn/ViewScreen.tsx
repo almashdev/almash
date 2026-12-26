@@ -80,8 +80,6 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
   }, [p, extra, views]);
   useEffect(() => { setHere(p); Promise.resolve().then(load); }, [load, p]);
   useSavedReload(savedAt !== null || !!err?.offline, load);
-  // no copy to show: asked again until there is a signal
-  useEffect(() => { if (!err?.offline) return; const t = setInterval(load, 20_000); return () => clearInterval(t); }, [err?.offline, load]);
   useEffect(() => { if (!doc?.live) return; const t = setInterval(load, doc.live * 1000); return () => clearInterval(t); }, [doc?.live, load]);
 
   const ask = useCallback<AskPath>(async (at) => {
