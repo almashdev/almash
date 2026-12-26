@@ -38,7 +38,7 @@ Apply the migration before `items` is set: without it the words show and the car
 3. `VisitorDeps.choices(page)`: the buttons under the greeting.
 Pass `liked` and `passed` on when `answer` builds the agent input (`{ ...st, text }` does). Staff see the likes above the thread. Give a card only what every visitor may see: no lister's name, no address, no price a role may not read.
 
-In a phone app: keep each message's `ui`, call `useChatUi` (`chat/use-chat-ui`), and draw `ChatCards` and `ChatChoices` (`native-app/ChatCards`) under the answer. `onOpen` opens the item's page in the app.
+In a phone app: `useVisitorChat` (`chat/use-visitor-chat`) holds the whole conversation and `ChatTalk` (`native-app/ChatTalk`) draws it: the talk with its cards, and the box to write in above the keyboard. The app gives it one request to its chat address, a place to keep the secret, a visitor id and `onOpen`, which opens an item's page in the app. An app with its own chat page can use `useChatUi`, `ChatCards` and `ChatChoices` alone.
 
 ## The number on Live chat
 

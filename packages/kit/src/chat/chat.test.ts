@@ -56,7 +56,7 @@ test('local model parses a step and reports bad JSON', async () => {
   assert.equal(bad.ok, false);
 });
 
-import { visitorAction, staffAction, type ChatDb, type ChatReplyAway, type StaffDb } from './server.ts';
+import { COMING, visitorAction, staffAction, type ChatDb, type ChatReplyAway, type StaffDb } from './server.ts';
 const tok = 'a'.repeat(64);
 const mkdb = (st: Record<string, unknown>) => {
   const calls: string[] = [];
@@ -76,6 +76,18 @@ test('visitor send: no reply hands over with a note', async () => {
   const { db, calls } = mkdb({ ok: true, ai: true, history: [] });
   await visitorAction({ db, answer: async () => ({ ok: false, error: 'timeout: slow', usage: { inputTokens: 0, outputTokens: 0 }, meta: { tools: [] } }) }, { action: 'send', token: tok, text: 'hi' });
   assert.deepEqual(calls, ['aiReply:null', 'note', 'handoff:the assistant is not available']);
+});
+test('a hand-over asks for a way to answer only when there is none, and words that are no contact are refused', async () => {
+  const said: Array<string | undefined> = []; let saved = 0;
+  const run = async (known: boolean, body: Record<string, unknown>) => {
+    const { db } = mkdb({ ok: true, ai: true, history: [], email: known ? 'a@example.test' : null });
+    const d = { ...db, poll: async () => ({ ok: true, has_contact: known }), handoff: async (_t: string, _r: string, m?: string) => { said.push(m); return { ok: true }; }, contact: async () => { saved += 1; return { ok: true }; } };
+    return visitorAction({ db: d, answer: async () => ({ ok: true, handoff: { reason: 'asked' }, usage: { inputTokens: 0, outputTokens: 0 }, meta: { tools: [] } }) }, { token: tok, ...body });
+  };
+  for (const known of [true, false]) { await run(known, { action: 'person' }); await run(known, { action: 'send', text: 'help' }); }
+  assert.deepEqual(said, [COMING, COMING, undefined, undefined]);
+  assert.equal((await run(false, { action: 'contact', phone: 'nonsense' })).ok, false); assert.equal(saved, 0);
+  assert.equal((await run(false, { action: 'contact', phone: '+1 555 010 0100' })).ok, true); assert.equal(saved, 1);
 });
 test('visitor send: a chat a person has taken is not answered by the assistant', async () => {
   const { db, calls } = mkdb({ ok: true, ai: false });

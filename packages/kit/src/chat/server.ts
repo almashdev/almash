@@ -3,6 +3,7 @@
 // JSON request onto the database functions of sql/chat.sql.tmpl (through the business's door) and the agent.
 import { pageField } from '../track/shared.ts';
 import { handoffFor } from './reply-path.ts';
+import { isContact } from './visitor-state.ts';
 import type { AgentResult, Turn } from './agent.ts';
 
 type J = Record<string, unknown>;
@@ -26,6 +27,8 @@ export interface VisitorDeps {
 }
 /** Ends the site's own answer in a chat that still waits for a person. */
 export const WAITING_TAIL = 'A team member will still get back to you.';
+/** The hand-over for a visitor who already left an email or a phone: it asks for nothing. Without one the database asks for it. */
+export const COMING = 'I am getting a team member for you. If you leave, we answer you at the email or phone you gave us.';
 const TOKEN = /^[0-9a-f]{64}$/;
 
 /** One visitor request: action open | hello | poll | typing | taste | send | contact | person. Never throws: a failure is `{ok:false}`. */
@@ -40,8 +43,9 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
     if (action === 'poll') return await d.db.poll(token, Number(body.after) || 0);
     if (action === 'taste') return d.db.taste ? await d.db.taste(token, { item: typeof body.item === 'string' ? body.item.slice(0, 120) : null, liked: typeof body.liked === 'boolean' ? body.liked : null }) : { ok: false, error: 'action' };
     if (action === 'typing') return { ok: await d.db.typing(token) };
+    if (action === 'contact' && !isContact(body)) return { ok: false, error: 'contact' };
     if (action === 'contact') return await d.db.contact(token, { name: body.name, email: body.email, phone: body.phone });
-    if (action === 'person') { await d.db.handoff(token, 'asked for a person'); return await d.db.poll(token, Number(body.after) || 0); }
+    if (action === 'person') { const known = (await d.db.poll(token, Number.MAX_SAFE_INTEGER)).has_contact === true; await d.db.handoff(token, 'asked for a person', known ? COMING : undefined); return await d.db.poll(token, Number(body.after) || 0); }
     if (action === 'send') {
       const text = String(body.text ?? '').trim().slice(0, 2000);
       const st = await d.db.visitorMessage(token, text);
@@ -59,7 +63,7 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
         const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
         await d.db.aiReply(token, { body: null, ok: false, error: `error: ${msg}` });
         await d.db.staffNote(token, `The assistant could not reply (${msg}). Please answer the visitor.`);
-        await d.db.handoff(token, 'the assistant is not available');
+        await d.db.handoff(token, 'the assistant is not available', st.email || st.phone ? COMING : undefined);
         return await d.db.poll(token, Number(body.after) || 0);
       }
       if (result.reply) await d.db.aiReply(token, { body: result.reply, meta: result.meta, model: result.model, ok: true });
@@ -68,7 +72,7 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
         await d.db.aiReply(token, { body: null, model: result.model, ok: result.ok, error: result.error });
         if (h.note) await d.db.staffNote(token, h.note);
         // Instant reply: a visitor we can reach later reads the fixed answer at once; the others read the default words.
-        await d.db.handoff(token, h.reason, h.hold && (st.email || st.phone) ? h.hold : undefined);
+        await d.db.handoff(token, h.reason, st.email || st.phone ? h.hold ?? COMING : undefined);
       }
       return await d.db.poll(token, Number(body.after) || 0);
     }
