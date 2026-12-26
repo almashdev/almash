@@ -4,7 +4,7 @@ export interface AgentRole {
   academy: { sections: number; passed: number; trained: boolean }; done_7d: number; handed_back_7d: number; failed_7d: number;
 }
 export interface AgentItem {
-  /** Only a person writes in this conversation (kit 0.102.0). */
+  /** Only a person writes in this conversation (kit 0.104.0). */
   person_only?: boolean;
   id: string; number: string; role: string; source: 'inbox' | 'todo' | 'routine' | 'staff'; title: string; status: 'queued' | 'running' | 'done' | 'handed_back' | 'failed' | 'cancelled';
   outcome: string | null; created_at: string; finished_at: string | null; asked_by: string | null; calls: Array<{ tool: string; state: 'read' | 'preview' | 'done' | 'refused' }> | null;

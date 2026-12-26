@@ -1,4 +1,4 @@
--- An agent always answers (kit 0.102.0, REQ-050; reference platform REQ-1409, 1443, 1444). Apply after role-agents, agent-undo and
+-- An agent always answers (kit 0.104.0, REQ-050; reference platform REQ-1409, 1443, 1444). Apply after role-agents, agent-undo and
 -- todo-rules, with pg_temp.patch_fn (patch-fn.sql.tmpl) in front.
 --   1. Nobody who wrote to us is left without an answer. When an agent hands back, fails, stops three times, or says "done" while the person
 --      still waits, code sends them one fixed text (app._agent_hold) and a person gets the To do.
