@@ -33,7 +33,8 @@ create table hub.waiting (
   title     text not null,
   detail    text,                      -- what they want, as far as the business said it
   url       text not null,
-  role      text,                      -- the role the business's To do is for; null: everyone in the business
+  role      text,                      -- the role the business's To do is for; null: see app.portal_waiting
+  assignee  uuid,                      -- the staff member a lead or request is with, when the business said so
   since     timestamptz not null,
   told_at   timestamptz,               -- when the owner's email about it was queued
   closed_at timestamptz,
@@ -54,29 +55,43 @@ language sql security definer set search_path = pg_catalog, public, pg_temp as $
       or (excluded.who is not null and w.who is distinct from excluded.who) or (excluded.detail is not null and w.detail is distinct from excluded.detail);
 $$;
 
--- What one business answered: its new leads, its new requests and the ids of its open To dos. A part that could not be read, or
--- not to its end, is null: it opens and closes nothing. p_at: when the reading began, so a row that arrived meanwhile stays.
-create function app.waiting_save(p_business text, p_leads jsonb, p_requests jsonb, p_open_todos jsonb, p_at timestamptz) returns void language plpgsql
+-- An address that names one record; a list's address ("/staff/leads") says nothing about who it is.
+create function app._waiting_page(p_url text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select p_url ~ '(/[^/?#]*[0-9][^/?#]*|\?.+)$';
+$$;
+
+-- What one business answered. p_leads and p_requests: {"rows": [...], "from": the oldest moment the reading reached, null when it
+-- read the whole list}. p_todos: {"ids": {id: status}, "whole": true}. A part that was not read is null: it opens and closes nothing.
+-- p_at: when the reading began, so a row that arrived meanwhile stays.
+create function app.waiting_save(p_business text, p_leads jsonb, p_requests jsonb, p_todos jsonb, p_at timestamptz) returns void language plpgsql
 security definer set search_path = pg_catalog, public, pg_temp as $$
-declare r jsonb; v_ids text[]; v_id text; v_kind text; v_rows jsonb;
+declare r jsonb; v_ids text[]; v_id text; v_kind text; v jsonb; v_url text;
 begin
   foreach v_kind in array array['lead', 'request'] loop
-    v_rows := case v_kind when 'lead' then p_leads else p_requests end;
-    continue when jsonb_typeof(v_rows) is distinct from 'array';
+    v := case v_kind when 'lead' then p_leads else p_requests end;
+    continue when jsonb_typeof(v -> 'rows') is distinct from 'array';
     v_ids := '{}';
-    for r in select * from jsonb_array_elements(v_rows) loop
+    for r in select * from jsonb_array_elements(v -> 'rows') loop
       continue when coalesce(r ->> 'id', '') = '';
-      v_id := left(v_kind || ':' || (r ->> 'id'), 200);
+      v_id := left(v_kind || ':' || (r ->> 'id'), 200); v_url := app._biz_url(p_business, r ->> 'url');
+      -- a business may give the same record as a lead and as an order: one person
+      continue when v_kind = 'request' and app._waiting_page(v_url) and exists (select 1 from hub.waiting w where w.business = p_business and w.url = v_url and w.kind = 'lead' and w.ext_id like 'lead:%' and w.closed_at is null);
       v_ids := v_ids || v_id;
       perform app._waiting_open(p_business, v_id, v_kind, r ->> 'name',
         case v_kind when 'lead' then 'New lead' || coalesce(' from ' || nullif(btrim(r ->> 'source'), ''), '') else 'New ' || replace(coalesce(nullif(r ->> 'kind', ''), 'request'), '_', ' ') || coalesce(' ' || nullif(r ->> 'number', ''), '') end,
-        r ->> 'next_step', app._biz_url(p_business, r ->> 'url'), null, coalesce(app._feed_time(r ->> 'at'), p_at));
+        r ->> 'next_step', v_url, null, coalesce(app._feed_time(r ->> 'at'), p_at));
+      update hub.waiting set assignee = app._staff_ref(r ->> 'assignee') where business = p_business and ext_id = v_id and assignee is distinct from app._staff_ref(r ->> 'assignee');
     end loop;
-    update hub.waiting set closed_at = greatest(now(), p_at) where business = p_business and kind = v_kind and ext_id like v_kind || ':%' and closed_at is null and since < p_at and ext_id <> all (v_ids);
+    update hub.waiting set closed_at = greatest(now(), p_at) where business = p_business and ext_id like v_kind || ':%' and closed_at is null and since < p_at and since >= coalesce(app._feed_time(v ->> 'from'), '-infinity') and ext_id <> all (v_ids);
   end loop;
-  if jsonb_typeof(p_open_todos) = 'array' then
-    update hub.todo t set status = 'done', closed_at = coalesce(t.closed_at, now()), synced_at = now()
-     where t.business = p_business and t.status = 'open' and t.ext_id not like 'hub:%' and t.synced_at < p_at and not (p_open_todos ? t.ext_id);
+  if jsonb_typeof(p_todos -> 'ids') = 'object' then
+    -- one that is open there is open here, also after a snooze ended or after it was closed here by mistake
+    update hub.todo t set status = 'open', closed_at = null, synced_at = now()
+     where t.business = p_business and t.status <> 'open' and t.ext_id not like 'hub:%' and t.synced_at < p_at and p_todos -> 'ids' ->> t.ext_id = 'open';
+    if p_todos ->> 'whole' = 'true' then
+      update hub.todo t set status = 'done', closed_at = coalesce(t.closed_at, now()), synced_at = now()
+       where t.business = p_business and t.status = 'open' and t.ext_id not like 'hub:%' and t.synced_at < p_at and not (p_todos -> 'ids' ? t.ext_id);
+    end if;
   end if;
 end $$;
 
@@ -97,26 +112,29 @@ create function app._waiting_kind(p_ext text, p_kind text, p_url text) returns t
     when p_kind in ('agent_handback', 'reply_unanswered') and p_url ~ '/(staff|admin)/(requests|quotes|enquiries|orders|bookings|jobs|rentals|sales)([/?#]|$)' then 'request' end;
 $$;
 
+-- Those To dos, each with the key of the person: several about one conversation share the page they open.
+create function app._waiting_todos() returns table (business text, key text, kind text, title text, detail text, url text, role text, opened_at timestamptz) language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select x.business, 'todo:' || case when app._waiting_page(x.url) then md5(x.url) else x.ext_id end, x.wk, x.title, x.detail, x.url, x.role, x.opened_at
+    from (select t.*, app._waiting_kind(t.ext_id, t.kind, t.url) as wk from hub.todo t join hub.business b on b.slug = t.business and b.status = 'live' where t.status = 'open') x where x.wk is not null;
+$$;
+
 -- Every minute, after the reading: the To dos into the list, then the email. It returns how many people the email names.
 create function app.waiting_tick(p_now timestamptz default now()) returns int language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
 declare r record; v_to text := (select value #>> '{}' from hub.setting where key = 'waiting.email'); v_day text := to_char(p_now at time zone 'America/Toronto', 'YYYY-MM-DD');
   v_new jsonb; v_old jsonb; v_n int; v_sent uuid;
 begin
-  -- several To dos about one conversation are one person: the key is the page they open, unless that page is only a list
-  for r in select distinct on (business, key) * from (
-             select t.business, app._waiting_kind(t.ext_id, t.kind, t.url) as kind, t.title, t.detail, t.url, t.role, t.opened_at,
-                    'todo:' || case when t.url ~ '(/[^/?#]*[0-9][^/?#]*|\?.+)$' then md5(t.url) else t.ext_id end as key
-               from hub.todo t join hub.business b on b.slug = t.business and b.status = 'live' where t.status = 'open') x
-            where x.kind is not null and not exists (select 1 from hub.waiting w where w.business = x.business and w.url = x.url and w.closed_at is null and w.ext_id not like 'todo:%')
-            order by business, key, (detail is null), opened_at loop
+  for r in select distinct on (x.business, x.key) x.* from app._waiting_todos() x
+            where not (app._waiting_page(x.url) and exists (select 1 from hub.waiting w where w.business = x.business and w.url = x.url and w.closed_at is null and w.ext_id not like 'todo:%'))
+            order by x.business, x.key, (x.role is not null), (x.detail is null), x.opened_at loop
     perform app._waiting_open(r.business, r.key, r.kind, null, r.title, r.detail, r.url, r.role, r.opened_at);
     -- the same person, told already as a new lead or request, whose To do was open before that: no second email
     update hub.waiting w set told_at = p_now where w.business = r.business and w.ext_id = r.key and w.told_at is null
-       and exists (select 1 from hub.waiting l where l.business = w.business and l.url = w.url and l.ext_id not like 'todo:%' and l.told_at is not null and l.closed_at >= w.since);
+       and exists (select 1 from hub.waiting l where l.business = w.business and l.url = w.url and app._waiting_page(w.url) and l.ext_id not like 'todo:%' and l.told_at is not null and l.closed_at >= w.since);
   end loop;
+  with k as materialized (select business, key from app._waiting_todos())
   update hub.waiting w set closed_at = p_now where w.closed_at is null and w.ext_id like 'todo:%'
-     and (not exists (select 1 from hub.todo t where t.business = w.business and t.status = 'open' and (w.ext_id = 'todo:' || t.ext_id or (t.url = w.url and w.ext_id = 'todo:' || md5(t.url))) and app._waiting_kind(t.ext_id, t.kind, t.url) is not null)
-          or exists (select 1 from hub.waiting l where l.business = w.business and l.url = w.url and l.closed_at is null and l.ext_id not like 'todo:%'));
+     and (not exists (select 1 from k where k.business = w.business and k.key = w.ext_id)
+          or (app._waiting_page(w.url) and exists (select 1 from hub.waiting l where l.business = w.business and l.url = w.url and l.closed_at is null and l.ext_id not like 'todo:%')));
   delete from hub.waiting where closed_at < p_now - interval '30 days';
   if nullif(btrim(v_to), '') is null then return 0; end if;
 
@@ -132,12 +150,12 @@ begin
   return 0;
 end $$;
 
--- The open rows with the words of the To do that is about the same page.
-create function app._waiting_lines() returns table (business text, business_name text, ext_id text, kind text, who text, title text, detail text, url text, role text, since timestamptz, told_at timestamptz)
+-- The open rows, a lead or request with the words of the To do about the same page when that To do is for everyone.
+create function app._waiting_lines() returns table (business text, business_name text, ext_id text, kind text, who text, title text, detail text, url text, role text, assignee uuid, since timestamptz, told_at timestamptz)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select w.business, b.name, w.ext_id, w.kind, w.who, w.title,
-         coalesce(w.detail, (select coalesce(t.detail, t.title) from hub.todo t where t.business = w.business and t.url = w.url and t.status = 'open' and w.ext_id not like 'todo:%' order by (t.detail is null), t.opened_at desc limit 1)),
-         case when w.url like '/%' then app._hub_url() || w.url else w.url end, w.role, w.since, w.told_at
+         coalesce(w.detail, (select coalesce(t.detail, t.title) from hub.todo t where t.business = w.business and t.url = w.url and t.status = 'open' and t.role is null and app._waiting_page(w.url) and w.ext_id not like 'todo:%' order by (t.detail is null), t.opened_at desc limit 1)),
+         case when w.url like '/%' then app._hub_url() || w.url else w.url end, w.role, w.assignee, w.since, w.told_at
     from hub.waiting w join hub.business b on b.slug = w.business and b.status = 'live' where w.closed_at is null;
 $$;
 
@@ -158,19 +176,21 @@ begin
   return app._mail_addr(p_to, null, p_template, v_head, v_head, v_paras, case when v_n = 1 then 'Open it' else 'Open the list' end, case when v_n = 1 then v_one ->> 'url' else app._hub_url() || '/waiting' end, p_dedupe);
 end $$;
 
--- The Waiting page and its number in the menu.
+-- The Waiting page and its number in the menu. A To do is seen by whom it is for, as on the To-dos page. A new lead or request is
+-- seen by an admin, and by the roles that answer customers when it is with nobody or with them.
 create function app.portal_waiting(p_staff uuid, p_business text default null) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('business', l.business, 'business_name', l.business_name, 'id', l.ext_id, 'kind', l.kind, 'who', l.who, 'title', l.title, 'detail', l.detail, 'url', l.url,
-           'since', l.since, 'told_at', l.told_at, 'minutes', floor(extract(epoch from now() - l.since) / 60)::int) order by l.since), '[]')
-    from app._vis(p_staff) v join app._waiting_lines() l on l.business = v.business and app._row_visible(l.role, v.role, v.is_admin)
+           'since', l.since, 'minutes', floor(extract(epoch from now() - l.since) / 60)::int) order by l.since), '[]')
+    from app._vis(p_staff) v join app._waiting_lines() l on l.business = v.business
+     and case when l.ext_id like 'todo:%' then app._row_visible(l.role, v.role, v.is_admin)
+              else v.is_admin or (v.role in ('sales', 'service', 'support', 'guest_support', 'marketing', 'dispatch', 'delivery') and (l.assignee is null or l.assignee = p_staff)) end
    where p_business is null or l.business = p_business;
 $$;
-select pg_temp.patch_fn('app.portal_badges(uuid)'::regprocedure, $o$'work', (select count(*)$o$,
-  $n$'waiting', (select count(*) from app._vis(p_staff) v join hub.waiting w on w.business = v.business and w.closed_at is null and app._row_visible(w.role, v.role, v.is_admin) join hub.business b on b.slug = w.business and b.status = 'live'),
+select pg_temp.patch_fn('app.portal_badges(uuid)'::regprocedure, $o$'work', (select count(*)$o$, $n$'waiting', jsonb_array_length(app.portal_waiting(p_staff)),
     'work', (select count(*)$n$);
 
 select app._lock_tables();
 select app.attach_audit();
-revoke all on function app._waiting_open(text,text,text,text,text,text,text,text,timestamptz), app.waiting_save(text,jsonb,jsonb,jsonb,timestamptz), app._waiting_kind(text,text,text), app.waiting_tick(timestamptz),
+revoke all on function app._waiting_open(text,text,text,text,text,text,text,text,timestamptz), app.waiting_save(text,jsonb,jsonb,jsonb,timestamptz), app._waiting_page(text), app._waiting_kind(text,text,text), app._waiting_todos(), app.waiting_tick(timestamptz),
   app._waiting_lines(), app._waiting_mail(text,text,jsonb,text), app.waiting_businesses(), app.portal_waiting(uuid,text) from public;
 grant execute on function app.waiting_save(text,jsonb,jsonb,jsonb,timestamptz), app.waiting_tick(timestamptz), app.waiting_businesses(), app.portal_waiting(uuid,text) to hub_app;

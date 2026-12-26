@@ -12,19 +12,21 @@ test('new leads and new requests are read, page by page', async () => {
   const w = await readBusiness(async (_, p) => {
     asked.push(p);
     if (p.startsWith('/leads')) return p.includes('cursor') ? ok([{ id: 'L2', status: 'new' }]) : ok([{ id: 'L1', status: 'new', name: 'Avery Sample', created_at: 't' }, { id: 'L0', status: 'won' }], 'a b');
-    if (p.startsWith('/orders')) return ok([{ id: 'O1', status: 'requested', status_group: 'new' }, { id: 'O2', status: 'quoted', status_group: 'new' }, { id: 'O3', status: 'paid', status_group: 'active' }]);
-    return ok([{ id: 'T1' }, null, { id: 5 }]);
+    if (p.startsWith('/orders')) return ok([{ id: 'O1', kind: 'booking', status: 'requested', status_group: 'new' }, { id: 'O2', kind: 'job', status: 'quoted', status_group: 'new' }, { id: 'O3', kind: 'booking', status: 'confirmed', status_group: 'active' },
+      { id: 'O4', kind: 'order', status: 'new', status_group: 'new' }, { id: 'O5', kind: 'order', status: 'paid', status_group: 'waiting' }]);
+    return ok([{ id: 'T1', status: 'open' }, null, { id: 5 }, { id: 'T2', status: 'snoozed' }]);
   }, 'shop');
-  assert.deepEqual([w.leads!.map((x) => x.id), w.requests!.map((x) => x.id), w.todos, w.tooLong], [['L1', 'L2'], ['O1'], ['T1'], []]);
-  assert.equal(w.leads![0]!.name, 'Avery Sample');
+  assert.deepEqual([w.leads!.rows.map((x) => x.id), w.leads!.from, w.todos], [['L1', 'L2'], null, { ids: { T1: 'open', T2: 'snoozed' }, whole: true }]);
+  assert.deepEqual(w.requests!.rows.map((x) => x.id), ['O1', 'O5'], 'no price given yet, and an order only once it is paid');
+  assert.equal(w.leads!.rows[0]!.name, 'Avery Sample');
   assert.ok(asked.includes('/leads?status=new&limit=200&cursor=a%20b'));
 });
 test('a part that fails is unknown, not empty', async () => {
-  let n = 0;
-  const w = await readBusiness(async (_, p) => (p.startsWith('/leads') ? no(404, 'not_supported') : p.startsWith('/orders') ? (n++ ? no(0, 'timeout') : ok([], 'more')) : ok('nonsense')), 'shop');
-  assert.deepEqual(w, { leads: [], requests: null, todos: null, tooLong: [] });
+  const w = await readBusiness(async (_, p) => (p.startsWith('/leads') ? no(404, 'not_supported') : p.startsWith('/orders') ? no(0, 'timeout') : ok('nonsense')), 'shop');
+  assert.deepEqual(w, { leads: { rows: [], from: null }, requests: null, todos: null });
 });
-test('a list without an end is said, not guessed', async () => {
-  const w = await readBusiness(async (_, p) => (p.startsWith('/todos') ? ok([{ id: 'T' }], 'again') : ok([])), 'shop');
-  assert.deepEqual([w.todos, w.tooLong], [null, ['To dos']]);
+test('a list that breaks off or never ends still gives what was read, and says how far', async () => {
+  let n = 0;
+  const w = await readBusiness(async (_, p) => (p.startsWith('/leads') ? (n++ ? no(0, 'timeout') : ok([{ id: 'L1', status: 'new', created_at: '2027-01-02' }, { id: 'L0', status: 'won', created_at: '2027-01-01' }], 'more')) : ok([{ id: 'T', status: 'open', placed_at: 'p' }], 'again')), 'shop');
+  assert.deepEqual([w.leads!.rows.length, w.leads!.from, w.requests!.from, w.todos!.whole], [1, '2027-01-01', 'p', false]);
 });
