@@ -88,7 +88,7 @@ export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearc
         <Text style={{ position: 'absolute', top: space.s + (under ? barTop : 0), alignSelf: 'center', color: c.text2, fontSize: type.small }}>Release to refresh</Text>
       ) : null}
       <Animated.View style={{ flex: 1, transform: under ? undefined : [{ translateY: y }] }}>
-        <ScrollOff.Provider value={true}><FlatList<T> ref={listRef} {...list} ListHeaderComponent={head ? <><BarTitle />{header ?? Own}</> : header ? <>{header}</> : list.ListHeaderComponent} onScroll={(e) => { top.current = onY(e.nativeEvent.contentOffset.y) <= (head ? 1 : 0); }} scrollEventThrottle={16} {...(under ? { bounces: false, contentInsetAdjustmentBehavior: 'automatic' as const, renderScrollComponent: glide } : {})} /></ScrollOff.Provider>
+        <ScrollOff.Provider value={true}><FlatList<T> ref={listRef} automaticallyAdjustKeyboardInsets {...list} ListHeaderComponent={head ? <><BarTitle />{header ?? Own}</> : header ? <>{header}</> : list.ListHeaderComponent} onScroll={(e) => { top.current = onY(e.nativeEvent.contentOffset.y) <= (head ? 1 : 0); }} scrollEventThrottle={16} {...(under ? { bounces: false, contentInsetAdjustmentBehavior: 'automatic' as const, renderScrollComponent: glide } : {})} /></ScrollOff.Provider>
       </Animated.View>
     </View>
   );
