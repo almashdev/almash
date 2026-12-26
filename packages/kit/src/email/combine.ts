@@ -16,9 +16,9 @@ export const TOGETHER_MAX_BYTES = 90_000;
 // A code is read word by word ("renter_payment_receipt"): one of these words and the email goes alone.
 const ALONE = new Set(('sign signed signing signin link magic code password reset pin confirm verify security privacy deletion deleted deleting export '
   + 'agreement document statement certificate terms contract investor investment identity id suspended access restore restored '
-  + 'dispute safety incident recall legal late overdue collection digest summary daily weekly greeting marketing campaign invite site').split(' '));
-// Money and claims stay on their own for the person they are about. Staff may read "a payment failed" in a joined email.
-const ALONE_CUSTOMER = new Set(('receipt payment paid pay payout refund refunded invoice deposit charge fee instalment claim damage licence bill credit etransfer').split(' '));
+  + 'dispute safety incident recall legal late overdue collection digest summary daily weekly greeting marketing campaign invite site key hold risk merged removed').split(' '));
+// Money, claims and a cancellation stay on their own for the person they are about. Staff may read "a payment failed" in a joined email.
+const ALONE_CUSTOMER = new Set(('receipt payment paid pay payout refund refunded invoice deposit charge fee instalment claim damage licence bill credit etransfer balance gift cancelled').split(' '));
 
 /** Whether an email of this kind always goes on its own. */
 export function standsAlone(code: string, category: MessageCategory | string): boolean {
