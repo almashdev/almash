@@ -12,7 +12,7 @@ import { SYSTEM_BAR, SystemFrame, type Laid } from './system-bar';
 import { hasIcons, isIcon, TabIcon } from './TabIcon';
 import { HIT, space, type, useTheme } from './theme';
 
-export { useBarActs, useBarSearch, useBarTitle, useUnderBar, type BarAct, type BarConfig, type BarItem, type BarSearch } from './bar-head';
+export { useBarActs, useBarMoved, useBarSearch, useBarTitle, useUnderBar, type BarAct, type BarConfig, type BarItem, type BarSearch } from './bar-head';
 const ANDROID = Platform.OS === 'android';
 const ROW = ANDROID ? 60 : 50;
 
