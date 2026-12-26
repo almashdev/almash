@@ -15,6 +15,7 @@
 //   BASE_URL=http://localhost:3000 npx almash-seo-overflow [--per-shape 3] [--max-pages 120] [--max-files 16] [--urls a,b] [--scope '.page-body, .seo']
 import fs from 'node:fs';
 import { chromium } from '@playwright/test'; // the brand's own e2e dependency
+import { shape, sitemapUrls } from './sitemap-urls.mjs';
 
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync('/opt/pw-browsers')) process.env.PLAYWRIGHT_BROWSERS_PATH = '/opt/pw-browsers';
 const BASE = (process.env.BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
@@ -26,46 +27,6 @@ const EXTRA = (arg('--urls', '') ?? '').split(',').filter(Boolean);
 const WIDTHS = [375, 1440];
 // the page parts whose text comes from data (the SEO and car page bodies): the long-word pass adds its word only here
 const SCOPE = ['.vz', '.vz-faq', ...(arg('--scope', '') ?? '').split(',').map((x) => x.trim()).filter(Boolean)].join(', ');
-
-const get = async (u) => { const r = await fetch(u, { redirect: 'follow' }); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.text(); };
-const locs = (xml) => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, '&'));
-// the site's own path for a sitemap URL (sitemaps name the live origin; the check runs against BASE)
-const local = (u) => { try { const x = new URL(u); return BASE + x.pathname + x.search; } catch { return null; } };
-
-// The sitemap files are sampled, not all read: round robin over their families (files of one family hold the same page
-// shapes), at most --max-files, 4 at a time, 60 s each. A brand with
-// millions of URLs is sampled in about a minute instead of reading every file (Dec 6: 106 files took 28 minutes).
-async function sitemapUrls() {
-  const robots = await get(`${BASE}/robots.txt`).catch(() => '');
-  let level = [...robots.matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => local(m[1])).filter(Boolean);
-  if (!level.length) level = [`${BASE}/sitemap.xml`];
-  const read = (f) => Promise.race([get(f), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 60000))]).catch(() => '');
-  // a family is the file's folder and the first two words of its name, digits dropped: sitemap-places-bodyshop.brake.1.xml and
-  // sitemap-places-detailing.wash.2.xml are "sitemap-places", sitemaps/core-7.xml is "sitemaps/core"
-  const family = (f) => { const p = new URL(f).pathname; const dir = p.slice(0, p.lastIndexOf('/') + 1); return dir + p.slice(dir.length).replace(/\d+/g, '').split(/[-._]+/).filter(Boolean).slice(0, 2).join('-'); };
-  const seen = new Set(); const pages = []; let files = 0;
-  // level by level: an index found among the files read adds its own files to the next round
-  for (let depth = 0; level.length && depth < 4 && files < MAX_FILES; depth++) {
-    // round robin over the families (the first file of each, then the second of each, ...), so a small budget still sees
-    // every family and a large one sees more of each
-    const by = new Map(); for (const f of level) if (!seen.has(f)) (by.get(family(f)) ?? by.set(family(f), []).get(family(f))).push(f);
-    const lists = [...by.values()]; const pick = [];
-    for (let r = 0; pick.length < MAX_FILES - files && lists.some((l) => l.length > r); r++) for (const l of lists) if (l[r] && pick.length < MAX_FILES - files) pick.push(l[r]);
-    files += pick.length; pick.forEach((f) => seen.add(f));
-    const next = [];
-    for (let i = 0; i < pick.length; i += 4) {
-      for (const xml of await Promise.all(pick.slice(i, i + 4).map(read))) {
-        const to = /<sitemapindex/.test(xml) ? next : pages;
-        for (const u of locs(xml)) { const l = local(u); if (l) to.push(l); }
-      }
-    }
-    level = next;
-  }
-  return pages;
-}
-
-// a shape is the path with every slug after the first segment as a wildcard: /cars/toyota/rav4/2023 -> /cars/*/*/*
-const shape = (u) => { const p = new URL(u).pathname.split('/').filter(Boolean); return '/' + p.map((s, i) => (i === 0 ? s : '*')).join('/'); };
 
 function sample(urls) {
   const by = new Map();
@@ -143,7 +104,7 @@ async function measureOnce(page) {
   } finally { await net?.evaluate((e) => e.remove()).catch(() => {}); }
 }
 
-const urls = [...EXTRA.map((u) => (u.startsWith('http') ? u : BASE + u)), ...sample(await sitemapUrls())];
+const urls = [...EXTRA.map((u) => (u.startsWith('http') ? u : BASE + u)), ...sample(await sitemapUrls(BASE, MAX_FILES))];
 if (!urls.length) { console.error('seo-overflow: no pages found in the sitemaps'); process.exit(1); }
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}); // CHROME_PATH: the runner's own Chrome, as the brands' e2e uses
 const fails = [];
