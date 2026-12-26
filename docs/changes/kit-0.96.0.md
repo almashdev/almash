@@ -13,5 +13,6 @@
 - `sign-docs`: `openPdf` also takes a file the person just chose; an answer nobody reads no longer holds its connection.
 - What these functions refuse is written for people and carries the code `P0001`, as in every other part, so each site shows it as written.
 - `QuoteStart.work`: a page opens the form for a piece of work.
+- Staff read "You can help: ..." beside a step that waits on the supplier, and what is missing without "Your". Work that is compared is "Decided or dropped", not "Bought or dropped".
 
 No change for a business that does not use these parts.

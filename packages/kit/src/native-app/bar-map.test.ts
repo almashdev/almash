@@ -47,3 +47,10 @@ test('the iPhone plugin changes the library once, and stops the build when the l
   assert.equal(barFollows(once), once);
   assert.throws(() => barFollows('another library'), /RNSScreen\.mm changed/);
 });
+
+test('the iPhone plugin has the part that names the list built into the app, once', () => {
+  const { podSwitch } = createRequire(import.meta.url)('./bar-plugin/index.cjs') as { podSwitch(s: string): string };
+  const once = podSwitch("require 'x'\n");
+  assert.equal(once, "ENV['RNS_GAMMA_ENABLED'] = '1'\nrequire 'x'\n");
+  assert.equal(podSwitch(once), once);
+});
