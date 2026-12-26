@@ -16,6 +16,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.93.1 (REQ-112): `leads/call`: the result of a call in one tap; `agents` `changeRows`: what the agents changed, for an app: docs/changes/kit-0.93.1.md.
 0.93.0 (REQ-112): `sign-docs` with `sql/sign-docs.sql.tmpl` (after platform): staff upload any PDF, send it to one or more people, and everyone gets the signed PDF with its certificate: docs/changes/kit-0.93.0.md.
 0.91.1 (REQ-120): on an iPhone the keyboard no longer covers a field low on a page or in a list, and it leaves a page at its top where it stands: docs/changes/kit-0.91.1.md.
+0.99.13 (REQ-135): investor updates never show the path of a build file, nor a release name such as "60-SUPPLIERS": docs/changes/kit-0.99.13.md.
 0.99.12 (REQ-135): `native-app` forms: a sent message leaves its box, a form keeps its words when the page around it changes, and `repeat` folds rows behind "Add a line": docs/changes/kit-0.99.12.md.
 0.99.11 (REQ-135): `dictation/VoiceEnhancer`: words typed while the page takes in new data are no longer lost beside the Speak button (every kit since 0.99.1): docs/changes/kit-0.99.11.md.
 0.99.10 (REQ-135): `native-app/useSavedFields`: an app form shows the values just saved, so a second save never puts the old ones back: docs/changes/kit-0.99.10.md.
