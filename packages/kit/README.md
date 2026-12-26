@@ -9,6 +9,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.112.0 (REQ-143): `sql/six-misses.sql.tmpl` and `sql/refund-once.sql.tmpl`: a second message, the money of their own order, the spend limit, the same refund twice and our own outgoing call: docs/changes/kit-0.112.0.md.
 0.111.0 (REQ-142): `chat/site-ai` with `sql/answer-order.sql.tmpl`: every automatic answer goes code, then the website's AI, then the agents, then a person, in the chat and for every other message: docs/changes/kit-0.111.0.md.
 Next tag (REQ-141): `sql/reply-words.sql.tmpl`: the To do for a waiting chat holds the person's last message and opens that chat: docs/changes/2026-12-26-reply-words.md.
+
+Next tag: on a phone the chat window grows to the full screen height (`src/chat/chat.css`), so a whole card fits.
 0.109.0 (REQ-136): the live chat for customers as one ready part for a phone app (`native-app/ChatTalk`), on the same code as the website's widget (`chat/use-visitor-chat`): docs/changes/kit-0.109.0.md.
 
 0.107.1 (REQ-050): `sql/agents-always-answer.sql.tmpl`: an agent that says a person will reply hands the work to that person, with a To do: docs/changes/kit-0.107.1.md.
