@@ -85,7 +85,7 @@ cmd_job() {
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | mail-in-key | ses-test | ai-test | invites-* | link-key) ;;
+    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | mail-in-key | mail-in-test | ses-test | ai-test | invites-* | link-key) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -251,6 +251,10 @@ cmd_job() {
       # the same from the address that writes to local businesses (REQ-119)
       [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
       docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs "hello@listings.$(reg_get "$s" domain)" info@almash.ca ;;
+    *:mail-in-test)
+      # REQ-142: our own team writes to the brand's desk like a customer; errors-check shows when and how it was answered
+      [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
+      docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs info@almash.ca "hello@$(reg_get "$s" domain)" 'How does it work?' 'Hello, this is a test by our own team. How does it work, and what does it cost to ask you for a price?' ;;
     *:seal-key)
       # the public half of a key kept on the server: a value sealed with it can pass through a public log
       [ -s "$STATE/seal.key" ] || (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$STATE/seal.key" 2>/dev/null)
