@@ -109,6 +109,8 @@ one database is dumped from it.
 - **The whole server:** `docs/runbooks/restore.md`, "The whole server".
 - **Checks:** `restore-test` restores every brand's newest dump on a runner every Sunday. Run `sudo almash backup pitr-test` once a month.
 
+- **The second copy:** every night the newest dumps, the uploaded files and the config also go, encrypted, to the company's Google Drive: `docs/runbooks/second-backup-copy.md`.
+
 The age private key and the wal-g key are only in the password manager and in the `BACKUP_*` secrets. Without them
 nothing in the bucket can be read.
 

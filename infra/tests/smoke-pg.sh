@@ -159,6 +159,31 @@ grep '"backup-restore-test"' "$W/opt/log/jobs.jsonl" | tail -n 1 | jq -e '.statu
 cp -r "$d" "$W/bad"; printf '\xff' | dd of="$W/bad/dump.pgc" bs=1 seek=1500 conv=notrunc 2> /dev/null
 expect_fail "a corrupted dump" "$AL" backup restore-test zillions --file "$W/bad/dump.pgc"
 "$AL" backup run 2> /dev/null && ok "backup run for every database"
+
+step "second backup copy: dumped, sent to a pretend Google Drive, fetched back, opened and restored (lib/drive.sh)"
+if [ -n "${RCLONE:-}" ]; then
+  [ -x "$RCLONE" ] || fail "no rclone at $RCLONE"
+  export RCLONE CLOUD="$W/cloud" GOOGLE="$W/google" FAKE_SERVER_ENV="$W/server.env" AL SERVER_IP=192.0.2.1 ALMASH_SSH_KEY=none
+  mkdir -p "$CLOUD" "$GOOGLE" "$W/opt/data/storage"
+  age-keygen 2> /dev/null > "$W/age.key"; age-keygen -y "$W/age.key" > "$W/opt/backup/age-recipient.txt"
+  printf "WALG_S3_PREFIX='s3://bucket/almash/_cluster/walg'\nAWS_ENDPOINT='https://store.example.test'\nWALG_LIBSODIUM_KEY='%s'\n" "$(openssl rand -hex 32)" > "$W/opt/backup/walg.env"
+  printf "DRIVE_CLIENT_ID='a'\nDRIVE_CLIENT_SECRET='b'\nDRIVE_REFRESH_TOKEN='made-up-refresh'\n" > "$W/opt/backup/drive.env"
+  echo '{"access_token": "made-up-access"}' > "$GOOGLE/token.json"; echo '{"storageQuota": {"usage": "0"}}' > "$GOOGLE/about.json"; echo '{}' > "$GOOGLE/shared.json"
+  real="$PATH"; export PATH="$ROOT/tests/fakes:$PATH"; export -p > "$W/server.env"
+  BACKUP_AGE_IDENTITY=$(grep AGE-SECRET "$W/age.key"); export BACKUP_AGE_IDENTITY
+  mkdir -p "$W/opt/compose"
+  "$AL" backup run > "$W/out" 2>&1 || { cat "$W/out"; fail "backup run with a first store"; }
+  "$AL" backup drive run > "$W/out" 2>&1 || { cat "$W/out" "$W/opt/log/drive-backup.log"; fail "drive run"; }
+  ok "$(tail -n 1 "$W/out")"
+  PG_BIN="$PG_BIN" bash "$ROOT/backup/drive-restore-test.sh" zillions > "$W/out" 2>&1 || { cat "$W/out"; fail "the restore test from Drive"; }
+  grep -q 'PASS: zillions .* all equal' "$W/out" && grep -q '^ok zillions' "$W/opt/state/drive.tested" || { cat "$W/out"; fail "no pass"; }
+  ok "$(grep -o 'PASS.*' "$W/out")"
+  BACKUP_AGE_IDENTITY=$(age-keygen 2> /dev/null | grep AGE-SECRET)
+  expect_fail "the wrong private key" bash "$ROOT/backup/drive-restore-test.sh" zillions
+  grep -q '^failed zillions' "$W/opt/state/drive.tested" && ok "the server knows of the failed test"
+  if grep -q AGE-SECRET -r "$W/opt"; then fail "the private key reached the server"; fi
+  export PATH="$real"
+else echo "skipped: set RCLONE to an rclone binary"; fi
 if pgrep -f "$W/tmp/almash-scratch" > /dev/null; then fail "a scratch server was left running"; fi
 ok "no scratch server left running"
 echo; echo "smoke: $pass checks passed"

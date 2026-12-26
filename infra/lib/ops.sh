@@ -312,6 +312,8 @@ cmd_health() {
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 3600 )); else age=999; fi
     if [ "$age" -lt 26 ]; then okay "files $s ${age}h"; else fault "files-$s" "the newest copy of the uploaded files of $s is ${age}h old"; fi
   done
+  # the second copy of the backups, on Google Drive (lib/drive.sh)
+  drive_health
   # certificates: over 14 days left on every host Caddy serves
   # (a business whose domain is not pointed here yet has no certificate: a note, so real faults stand out)
   local host end left
