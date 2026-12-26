@@ -9,6 +9,8 @@ test('after a save the form shows the saved values, never the ones from before, 
   assert.deepEqual(followSaved({ note: 'a', price: '1' }, { note: 'b', price: '2' }, { note: 'my words', price: '1' }), { note: 'my words', price: '2' });
   // a field that came or went with the page
   assert.deepEqual(followSaved({ a: '1', b: '2' }, { b: '2', c: '3' }, { a: '1', b: '2' }), { b: '2', c: '3' });
+  // a box the page holds no value for keeps its words when the page is read again
+  assert.deepEqual(followSaved<Record<string, string>>({ name: 'A' }, { name: 'B' }, { name: 'A', add: 'my words' }), { name: 'B', add: 'my words' });
 });
 
 test('a sent message leaves its box, a saved setting stays, and a form that asks for more keeps what was typed', () => {
