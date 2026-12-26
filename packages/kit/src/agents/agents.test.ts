@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { agentRoute, MAX_ANSWER } from './route.ts';
-import { agentState, deskAction } from './model.ts';
+import { agentState, changeLines, deskAction, toolWords } from './model.ts';
 
 const KEY = `agk_${'a'.repeat(64)}`;
 const post = (body: string, key: string | null = KEY) => new Request('https://x.test/api/agent', { method: 'POST', body, headers: key ? { authorization: `Bearer ${key}` } : {} });
@@ -41,4 +41,14 @@ test('the panel form and the state words', () => {
   assert.match(agentState({ enabled: false, has_key: false, academy: a }), /key/);
   assert.match(agentState({ enabled: false, has_key: true, academy: { ...a, passed: 1, trained: false } }), /1 of 4/);
   assert.match(agentState({ enabled: true, has_key: true, academy: { ...a, trained: false } }), /^Paused/);
+});
+
+test('a change in plain lines, and its undo', () => {
+  const when = () => 'Dec 26';
+  assert.deepEqual(changeLines({ before: { status: 'new', lost_why: null, done_at: '2026-12-26T01:00:00+00:00', owner_id: null, same: 1 }, after: { status: 'no_answer', lost_why: 'price', done_at: null, owner_id: '00000000-0000-4000-8000-000000000009', same: 1 } }, when),
+    ['Status: new to no answer', 'Lost why: empty to price', 'Done at: Dec 26 to empty', 'Owner: changed']);
+  assert.deepEqual(changeLines({ before: null, after: null }, when), []);
+  assert.equal(toolWords('lead_status'), 'Lead status');
+  const f = new FormData(); f.set('action', 'undo'); f.set('id', '12');
+  assert.deepEqual(deskAction(f), { action: 'undo', p: { id: '12' } });
 });

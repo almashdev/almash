@@ -1,18 +1,15 @@
-# Kit 0.87.0: lists you can find things in, and calm work pages (REQ-112)
+# Kit 0.87.0: what the agents changed, with undo (REQ-112)
 
-A business that only takes the new version changes nothing, except that What's new no longer opens by itself where something is under way, and the guide card folds to one line on another page.
+From CarmaCars 7560. An Admin could see that an agent did something, not what a record said before, and had to put it back by hand.
 
-- **`list`, `sql/list-sorts.sql.tmpl`.** Above every staff list of 8 rows or more: find in this list, a filter for each column like Status, Type or Source, and the sort, remembered per person on every device. Long lists open with 50 rows and Show more. A business wires its one Table.
-- **`almash-density-rules`.** Fails on a long line under a heading, a wall of text, a long empty text, more than 4 tiles in a row or more than 8 cards on one page.
-- **`almash-check-migrations`.** A new migration keeps its locks last: slow work after a lock on an existing table fails, unless the file says `-- locks-ok: <reason>`.
-- **`whatsnew`.** Waits on offer, checkout, signing, payment, ID, handover and onboarding pages. `waitOn` adds more.
-- **`client-error`.** `describeThrown` says what a thrown value that is no Error is; `withPart` adds the part of the site that failed. Both go into the message, so app.site_error keeps them.
-- **`platform`, `heal`.** `tick` and `tickWithHeal` take the business's slug as their last argument and spread the jobs of every N minutes over the minutes. A job with a set time keeps it.
+- `sql/agent-undo.sql.tmpl` (new): a confirmed change by an agent keeps the record's columns before and after. The Agents page lists
+  the newest 60 changes with what changed, a link to the record and Undo. An undo works once, for an Admin only, and is refused when the
+  record changed since, when the business's rules set something else, when the old values no longer fit, or when it would write to a customer. A change with no undo says
+  why: already sent, a person decides it, a note stays.
+- `agents`: `AgentsPanel` shows the list when `agent_overview` gives it; `changeLines` and `toolWords` say a change in words, for an app.
+- `sql/checks/role-agents.sql`: every undo names a table, columns and a field that exist.
 
-## Steps for a business
+Limits: what a tool did to other records (a To do it closed) stays as it is. Changes made before this version have no old values.
 
-1. The next migration: `sql/list-sorts.sql.tmpl`, no placeholders. Add the two functions to the pinned list of `db/tests/02_security.sql` where there is one.
-2. The Table, the staff layout (`SortPrefs`), `app/api/list-sort/route.ts` and `@almash/kit/list/list.css`: src/list/README.md. The sort and the filters are read from the columns. Pages with their own search or pages of rows say `list={{ tools: false }}`.
-3. `almash-density-rules --update --init` once, then `almash-density-rules` in `npm run lint`. Shorten what it lists: the baseline only shrinks.
-4. `tick(JOBS, now, 0, '<slug>')`, or the same last argument of `tickWithHeal`.
-5. Where a browser error is sent: `describeThrown(e.reason)` for a rejected promise, and `withPart(message, stack, location.origin)` after `clientErrorKind`.
+Brands: a migration with the template (patch-fn on top), `undo` on the tools that change one record in docs/agents/agents.json, and the
+seed again. A brand that only takes the tag sees no difference.
