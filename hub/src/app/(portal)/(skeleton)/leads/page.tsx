@@ -39,8 +39,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
     { key: 'actions', label: '', render: (r) => (
       <span className="row">
         {r.assignee_staff_id !== s.staff_id && <Act action="lead.assign" payload={{ business: r.business, id: r.id, staff_id: s.staff_id }} label="Take it" done="Assigned to you." />}
-        <Act action="lead.note" payload={{ business: r.business, id: r.id }} label="Note" fields={[{ name: 'text', label: 'Note', type: 'textarea', required: true }]} done="Noted." />
-        <Act action="lead.status" payload={{ business: r.business, id: r.id }} label="Status" fields={[{ name: 'status', label: 'Status', type: 'select', required: true, value: r.status,
+        <Act action="lead.note" payload={{ business: r.business, id: r.id }} label="Note" title={`Note on ${r.name || 'this lead'}`} submitLabel="Save" fields={[{ name: 'text', label: 'Note', type: 'textarea', required: true }]} done="Noted." />
+        <Act action="lead.status" payload={{ business: r.business, id: r.id }} label="Status" title={`Status of ${r.name || 'this lead'}`} submitLabel="Save" fields={[{ name: 'status', label: 'Status', type: 'select', required: true, value: r.status,
           options: LEAD_STATUSES.map((x) => [x, x.charAt(0).toUpperCase() + x.slice(1)] as [string, string]) }]} done="Saved." />
         {(team[r.business]?.length ?? 0) > 1 && <Act action="lead.assign" payload={{ business: r.business, id: r.id }} label="Give" title={`Give ${r.name || 'this lead'} to`} fields={[{ name: 'staff_id', label: 'Who follows it up', type: 'select', required: true, value: r.assignee_staff_id ?? team[r.business]![0]![0], options: team[r.business] }]} done="Given." />}
       </span>) }

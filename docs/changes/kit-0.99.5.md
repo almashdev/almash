@@ -8,4 +8,8 @@
 
 **Fix.** On a touch screen the button is hidden while a field of the page has the cursor, and comes back when the person leaves the field. The chat itself is not touched: its own fields stand outside `main`. A browser without `:has()` keeps the button as before.
 
+**Fault.** On a phone the Report a bug tab lay over the first letters of a pop-up's title and labels ("ote", "lose").
+
+**Fix.** The tab stands just above the pop-up, or below it. Beside a pop-up that fills the whole height it stays at the left edge.
+
 **A brand:** takes this version. Nothing else, when its page content stands in `<main>`.

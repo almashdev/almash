@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { installBugRing, bugRingEntries } from './install.ts';
 import { capturePage, captureScreen } from './capture.ts';
-import { describeOverlays, topOverlay, type Overlay } from '../ui/bug-overlay.ts';
+import { describeOverlays, placedOverlay, type Overlay } from '../ui/bug-overlay.ts';
 import { BUG_REPORT, BUG_SHOT, bugGroup, bugQueue, bugSend, postBugReport, type BugArgs } from './queue.ts';
 import { MultiPhoto } from '../uploads/MultiPhoto.tsx';
 import { Refused, type Outbox } from '../uploads/core.ts';
@@ -46,7 +46,7 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
   const popup = useRef<string>('');
   useEffect(() => {
     let raf = 0;
-    const check = () => { raf = 0; const o = topOverlay(trigger.current, dlg.current); setOver((was) => (was?.el === o?.el && was?.mode === o?.mode ? was : o)); };
+    const check = () => { raf = 0; const o = placedOverlay(trigger.current, dlg.current); setOver((was) => (was?.el === o?.el && was?.mode === o?.mode && was?.top === o?.top ? was : o)); };
     const later = () => { if (!raf) raf = requestAnimationFrame(check); };
     const mo = new MutationObserver(later);
     mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'aria-modal', 'hidden', 'class', 'inert'] });
@@ -152,7 +152,7 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
   return (
     <>
       {over && createPortal(
-        <button type="button" className="akbr-float" title="Report a bug" onClick={open} disabled={busy === 'capture'} data-testid="bug-report-float" data-bug-report-ui>
+        <button type="button" className="akbr-float" style={over.top === undefined ? undefined : { top: over.top }} title="Report a bug" onClick={open} disabled={busy === 'capture'} data-testid="bug-report-float" data-bug-report-ui>
           {bug}<span>{busy === 'capture' ? 'Capturing…' : 'Report a bug'}</span>
         </button>, over.mode === 'inside' ? over.el : document.body)}
       <button ref={trigger} type="button" className={buttonClass} title="Report a bug" onClick={open} disabled={busy === 'capture'} data-testid="bug-report-open" data-guide="bug-report-open" data-bug-report-ui>

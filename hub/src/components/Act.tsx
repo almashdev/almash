@@ -3,12 +3,15 @@ import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { act } from '@/app/actions';
 import { choices } from '@/lib/ui/choices';
+import { fitsPill } from '../../../packages/kit/src/ui/fits-pill.ts';
+import { showPill } from '../../../packages/kit/src/ui/pill.ts';
+import { keepUntilClosed } from '@/lib/ui/kept';
 import { tellIfStale } from '../../../packages/kit/src/client-error/recover.ts';
 
 // The portal's action control (the shared admin-shell pattern): one button, optionally a dialog with typed fields or a
 // confirmation; the server and the database decide, and a refusal is shown as written. A result the person must copy
-// (a setup password, a new key) stays on screen until they close it. Keyboard: Enter submits, Esc closes.
-export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'select' | 'bool' | 'email' | 'tel' | 'list';
+// (a setup password, a new key) stays on screen until they close it; every other success is one short line at the top. Keyboard: Enter submits, Esc closes.
+export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'time' | 'datetime' | 'select' | 'bool' | 'email' | 'tel' | 'list';
 export interface Field { name: string; label: string; type?: FieldType; options?: Array<[string, string]>; required?: boolean; hint?: string; value?: unknown; placeholder?: string }
 type Result = { ok: true; data?: unknown; show?: string } | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
@@ -22,7 +25,9 @@ export function convert(f: Field, raw: string | boolean): { v?: unknown; err?: s
   if (f.type === 'bool') return { v: Boolean(raw) };
   const s = String(raw ?? '').trim();
   if (!s) return f.required ? { err: 'Required.' } : { v: undefined };
-  if (f.type === 'number') { const n = Number(s); return Number.isFinite(n) ? { v: n } : { err: 'Enter a number.' }; }
+  if (f.type === 'number') { const n = Number(s.replace(/[$,\s]/g, '')); return Number.isFinite(n) ? { v: n } : { err: 'Enter a number.' }; }
+  if (f.type === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? { v: s } : { err: 'Enter an email address, such as name@example.com.' };
+  if (f.type === 'tel') { const d = s.replace(/\D/g, ''), n = s.startsWith('+') ? d : d.length === 10 ? `1${d}` : d; return n.length >= 8 && n.length <= 15 && (s.startsWith('+') || n.length === 11 && n[0] === '1') ? { v: `+${n}` } : { err: 'Enter the number with its area code, such as 416 555 0100.' }; }
   if (f.type === 'datetime') { const d = new Date(s); return Number.isNaN(d.getTime()) ? { err: 'Enter a date and time.' } : { v: d.toISOString() }; }
   if (f.type === 'list') return { v: s.split(',').map((x) => x.trim()).filter(Boolean) };
   return { v: s };
@@ -46,7 +51,7 @@ function Input({ f, value, set, err, idp }: { f: Field; value: string | boolean;
         <textarea className="input" rows={3} {...common} onChange={(e) => set(e.target.value)} />
       ) : (
         <input className="input" {...common} onChange={(e) => set(e.target.value)}
-          type={f.type === 'datetime' ? 'datetime-local' : f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined} />
+          type={f.type === 'datetime' ? 'datetime-local' : f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined} />
       )}
       {f.hint && <p className="hint" id={`${id}-hint`}>{f.hint}</p>}
       {err && <p className="error" role="alert" id={`${id}-err`}>{err}</p>}
@@ -62,7 +67,6 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
   const idp = useId().replace(/:/g, '');
   const [pending, start] = useTransition();
   const [res, setRes] = useState<Result | null>(null);
-  const [shown, setShown] = useState<string | null>(null);
   const fresh = () => Object.fromEntries(fields.map((f) => [f.name, initial(f)]));
   const [vals, setVals] = useState<Record<string, string | boolean>>(fresh);
   const [errs, setErrs] = useState<Record<string, string>>({});
@@ -85,7 +89,8 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
       if (!r.ok && r.fieldErrors) setErrs(r.fieldErrors);
       if (r.ok) {
         dlg.current?.close();
-        if (r.show) setShown(r.show);
+        const said = r.show ?? done;
+        if (!fitsPill(said)) keepUntilClosed(said, /shown once/.test(said)); else if (!inline) showPill({ message: said });
         router.refresh();
       }
     });
@@ -102,20 +107,12 @@ export function Act({ action, payload = {}, fields = [], label, confirm, variant
       </div>
     </form>
   );
-  const show = shown && (
-    <div className="h-show" role="status">
-      <p className="mono">{shown}</p>
-      <button className="btn btn--ghost btn--sm" type="button" onClick={() => setShown(null)}>I have copied it</button>
-    </div>
-  );
-  if (inline) return <div className="h-inline">{form}{res?.ok && !shown ? <p className="small" role="status">{done}</p> : null}{show}</div>;
+  if (inline) return <div className="h-inline">{form}{res?.ok ? <p className="small" role="status">{done}</p> : null}</div>;
   return (
     <>
       <button className={cls} type="button" disabled={pending} title={pending ? 'One moment: this is still working.' : undefined} data-testid={testId} data-guide={guide} aria-haspopup={needsDialog ? 'dialog' : undefined}
         onClick={() => { setRes(null); if (needsDialog) { setVals(fresh()); setErrs({}); setOpen(true); } else run(); }}>{pending ? 'Working' : label}</button>
       {!needsDialog && res && !res.ok && <span className="h-err" role="alert">{res.message}</span>}
-      {!needsDialog && res?.ok && !shown && <span className="vh" role="status">{done}</span>}
-      {show}
       {needsDialog && open && (
         <dialog ref={dlg} className="h-dialog" aria-labelledby={`${idp}-t`} onClose={() => { setRes(null); setOpen(false); }}>
           <h2 id={`${idp}-t`}>{title ?? label}</h2>

@@ -1,6 +1,8 @@
 import { phoneText } from '@/lib/ui/format';
 import Link from 'next/link';
 import { call } from '@/lib/db/repo';
+import { scriptText } from '@/lib/phone/script-text';
+import type { BrandScripts } from '../../../../../../packages/kit/src/comms/calls.ts';
 import { requireStaff } from '@/lib/server/session';
 import { Act } from '@/components/Act';
 import { CallView } from '@/components/CallView';
@@ -25,7 +27,8 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
   const s = await requireStaff('/phone');
   const me = await call<Me>('portal_me', s.staff_id);
   const channel = ['call', 'text'].includes(sp.channel ?? '') ? sp.channel! : null;
-  const [rows, counts, lines, onLine, quo, missed] = await Promise.all([
+  const [scripts, rows, counts, lines, onLine, quo, missed] = await Promise.all([
+    call<Record<string, BrandScripts>>('comms_scripts', s.staff_id),
     call<Thread[]>('comms_inbox', s.staff_id, sp.business || null, channel, null),
     call<Record<string, number>>('comms_counts', s.staff_id),
     call<Line[]>('comms_lines', s.staff_id),
@@ -72,9 +75,9 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
               {quo?.last_run?.error ? ` Last run: ${quo.last_run.error}` : ''}</span>
             <Act action="quo.connect" label={quo?.webhook ? 'Connect Quo again' : 'Connect Quo'} done="Done." />
           </div>
-          <Act action="line.save" label={lines.length ? 'Change the line' : 'Set up the line'} fields={[
+          <Act action="line.save" label={lines.length ? 'Change the line' : 'Set up the line'} submitLabel="Save" fields={[
             { name: 'id', label: 'Line id', value: lines[0]?.id ?? 'main', required: true },
-            { name: 'e164', label: 'Number (+1...)', type: 'tel', value: lines[0]?.e164 ?? '', required: true },
+            { name: 'e164', label: 'Number', type: 'tel', value: lines[0]?.e164 ?? '', required: true },
             { name: 'label', label: 'Name', value: lines[0]?.label ?? 'Almash main line', required: true }
           ]} done="Saved." />
         </Card>
@@ -83,9 +86,9 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
         <Card title="Scripts per business">
           <p className="small muted">Shown as tabs in the call pop-up, opening on the business that knows the caller.</p>
           <div className="row">{lineBiz.filter((b) => b.is_admin).map((b) => (
-            <Act key={b.slug} action="script.save" payload={{ business: b.slug }} label={`${b.name} scripts`} fields={[
-              { name: 'situations', label: 'One situation per line: "Title: step; step"', type: 'textarea' },
-              { name: 'faq', label: 'One question per line: "Question | Answer"', type: 'textarea' }
+            <Act key={b.slug} action="script.save" payload={{ business: b.slug }} label={`${b.name} scripts`} submitLabel="Save" fields={[
+              { name: 'situations', label: 'One situation per line: "Title: step; step"', type: 'textarea', value: scriptText(scripts[b.slug]).situations },
+              { name: 'faq', label: 'One question per line: "Question | Answer"', type: 'textarea', value: scriptText(scripts[b.slug]).faq }
             ]} done="Saved." />))}
           </div>
         </Card>

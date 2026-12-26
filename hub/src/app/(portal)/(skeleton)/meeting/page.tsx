@@ -64,10 +64,10 @@ export default async function Meeting() {
       {m.admin && <>
         <Card title="Schedule (Admin)" testId="meeting-admin">
           <div className="row">
-            <Act action="meeting.save" label="Change the schedule" variant="primary" done="Saved." fields={[
+            <Act action="meeting.save" label="Change the schedule" submitLabel="Save" variant="primary" done="Saved." fields={[
               { name: 'on', label: 'The meeting is on', type: 'bool', value: m.on },
               { name: 'dow', label: 'Day', type: 'select', options: DAYS, value: String(m.dow), required: true },
-              { name: 'at', label: 'Time (HH:MM, Toronto)', value: m.at, required: true },
+              { name: 'at', label: 'Time (Toronto)', type: 'time', value: m.at, required: true },
               { name: 'minutes', label: 'Minutes', type: 'number', value: m.minutes, required: true },
               { name: 'title', label: 'Title', value: m.title, required: true },
               { name: 'calls', label: 'Calls', type: 'select', options: [['in_site', 'In the hub'], ['link', 'The outside call link']], value: m.calls },

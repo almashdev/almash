@@ -1,3 +1,4 @@
+import { readScripts } from '../phone/script-text.ts';
 import { GROWTH_POSTS } from '@/content/growth-posts';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
@@ -374,11 +375,9 @@ const H: Record<string, Handler> = {
   'script.save': async (s, raw) => {
     // one situation per line, "Title: step; step"; one question per line, "Question | Answer"
     const p = z.object({ business: slug, situations: z.string().max(20000).optional().nullable(), faq: z.string().max(60000).optional().nullable() }).parse(raw);
-    const lines = (t?: string | null) => (t ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
-    const code = (t: string, i: number) => `${t.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30)}-${i}`;
-    const situations = lines(p.situations).slice(0, 40).map((l, i) => { const [title, steps = ''] = l.split(/:(.*)/s); return { code: code(title!, i), title: title!.trim().slice(0, 120), steps: steps.split(';').map((x) => x.trim()).filter(Boolean).slice(0, 20) }; });
-    const faq = lines(p.faq).slice(0, 200).flatMap((l, i) => { const [q, a] = l.split('|'); return q && a ? [{ code: code(q, i), q: q.trim().slice(0, 200), a: a.trim().slice(0, 1000), keywords: '' }] : []; });
-    await call('business_script_save', s.staff_id, p.business, json({ situations, faq }));
+    const r = readScripts(p.situations, p.faq);
+    if ('errors' in r) return { ok: false, message: 'Check the highlighted fields.', fieldErrors: r.errors };
+    await call('business_script_save', s.staff_id, p.business, json(r.scripts));
     return ok();
   },
   // 0018: file an unknown caller under a business, name the contact, reply from the thread, connect Quo
