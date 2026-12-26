@@ -29,6 +29,15 @@ Apply `sql/chat-waiting.sql.tmpl` (after chat and reply-watch) and add one line 
 
 `StaffDb.away` (optional): `staffAction` calls it after a staff reply when the visitor is off the page and left an email. The brand queues its own `chat_reply` template with `once` as the send key (one email per 10 minutes). Web and app inboxes both go through `staffAction`, so both send it.
 
+## Cards and buttons in the chat (REQ-136)
+`cards.ts`, `sql/chat-cards.sql.tmpl` (after chat and chat-waiting). Three parts for a business:
+Apply the migration before `items` is set: without it the words show and the cards do not.
+1. `BrandChat.items({ text, page, item, liked, passed })` answers with items from its own database when the message asks for some, else null. Give `reply` as a function of the cards still shown, so the words never name one the visitor turned down, and put every amount the words state in `cents`. Leave the ids in `passed` out of the query, so others take their place. Escalation words, a quote or booking wish, the visitor's own order, a message with an email or a number in it, and "I am interested in ..." never reach it.
+`browseWords(text)` gives the words to look for ([] for "what do you have?", null when the message asks for no items) and `matching(rows, words, of)` picks from a short list.
+2. `ChatDb.taste: (token, p) => app.chat_taste_set(token, p)`. Without it the cards have no "I like it" and no "Not for me".
+3. `VisitorDeps.choices(page)`: the buttons under the greeting.
+Pass `liked` and `passed` on when `answer` builds the agent input (`{ ...st, text }` does). Staff see the likes above the thread. Give a card only what every visitor may see: no lister's name, no address, no price a role may not read.
+
 ## The number on Live chat
 
 `sql/alert-seen.sql.tmpl`: a chat any staff member opened counts for nobody (`app.chat_unread()`, also `unread` in `counts`), and its alerts are read for everybody. The list still says "Waiting for a person" or "Needs a reply" until somebody answers.
