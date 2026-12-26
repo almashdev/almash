@@ -246,6 +246,16 @@ cmd_report() {
 }
 
 # ---------------------------------------------------------------- health (spec 11; almash-health.timer, every 2 min)
+# The role agents (infra/server/agents.sh) have their key, nobody stopped them by hand and no academy or single round runs in their place.
+agents_expected() { grep -qs '^ALMASH_ANTHROPIC_KEY=.' "$A/agents/agents.env" && [ ! -e "$A/agents/stopped" ] && [ -z "$(find "$A/agents" -maxdepth 1 -name busy -mmin -240)" ]; }
+# Their loop writes a time each round and at each run (agents/agent.mjs). One run takes 20 minutes at most and may start twice.
+agents_watch() {
+  local f="$STATE/agents/alive" age
+  [ -f "$f" ] || return 0
+  age=$(( ($(date +%s) - $(stat -c %Y "$f")) / 60 ))
+  if [ "$age" -lt 45 ]; then okay "agents at work ${age}m ago"; else fault agents-stale "the role agents last worked ${age} minutes ago"; fi
+}
+
 cmd_health() {
   local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct x a
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
@@ -261,6 +271,7 @@ cmd_health() {
     [ -f "$(compose_dir "$s")/docker-compose.yml" ] || continue
     for c in auth rest storage; do reg_has_service "$s" "$c" && want+=("$s-$c"); done
   done
+  if agents_expected; then want+=(almash-agents); agents_watch; fi
   for c in "${want[@]}"; do
     st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$c" 2>/dev/null || echo missing)
     case "$st" in running/healthy | running/none) okay "container $c" ;; *) fault "container-$c" "container $c is $st" ;; esac

@@ -9,14 +9,14 @@
 //      brief, the handbook of every business and the thread, and reports done, hand_back or failed with a note for the thread (op finish).
 // The hub's agents have no tool that sends a text, moves money or changes a setting: they read the knowledge folder and write words.
 // REQ-050: the agents of the businesses themselves (one for each staff role of each site) run in the same loop: sites.mjs.
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildKnowledge } from './knowledge.mjs';
 import { ask, DEFAULT_MODEL, nextPeriodStart } from './sdk-runner.mjs';
 import { SafeLedger } from './spend.mjs';
-import { siteAgents, siteWork, siteAcademy, op as siteOp } from './sites.mjs';
+import { siteAgents, siteWork, sitePause, siteAcademy, op as siteOp } from './sites.mjs';
 import { post } from './relay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -29,12 +29,15 @@ const LEDGER = new SafeLedger(join(process.env.ALMASH_STATE_DIR || HERE, 'spend.
 const POLL_MS = Number(process.env.ALMASH_POLL_SECONDS ?? 60) * 1000;
 const RUN_LIMIT_MS = Number(process.env.ALMASH_RUN_MINUTES ?? 20) * 60_000;
 const BRANDS_ROOT = resolve(process.env.ALMASH_BRANDS_DIR ?? join(HERE, '..', '..'));
-const KNOWLEDGE = join(process.env.ALMASH_STATE_DIR || HERE, 'knowledge');
+const STATE = process.env.ALMASH_STATE_DIR || HERE; // read once: main() clears the environment
+const KNOWLEDGE = join(STATE, 'knowledge');
 const ROLES = JSON.parse(readFileSync(join(HERE, 'roles.json'), 'utf8'));
 const BRANDS = JSON.parse(readFileSync(join(HERE, 'brands.json'), 'utf8')).brands;
 const KEYS = Object.fromEntries(Object.keys(ROLES).map((r) => [r, process.env[`ALMASH_KEY_${r.toUpperCase()}`]]).filter(([, k]) => k));
 const ONCE = process.argv.includes('--once');
 const ACADEMY = process.argv.includes('--academy');
+/** The server's health check reads this file (infra/lib/ops.sh): old means the loop stands still. */
+const beat = () => { try { writeFileSync(join(STATE, 'alive'), new Date().toISOString()); } catch (e) { log('no heartbeat:', e.message); } };
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 async function hub(role, op, args = {}) {
@@ -74,6 +77,7 @@ export const dayStep = (st) => (st.paused || st.dayOver ? null : st.dayNear ? { 
 
 /** One agent call on the API key, counted in the month's ledger. A run may not spend more than the credit that is left. */
 async function claude({ role = '', ...opts }) {
+  beat();
   const st = LEDGER.status();
   const budgetUsd = Math.min(RUN_BUDGET, Math.max(0.01, st.limit - st.spent));
   LEDGER.hold(budgetUsd, role); // a stop in the middle of the run counts all of it
@@ -93,6 +97,7 @@ async function alertSpend(role, level) {
   catch (e) { log(role, 'spend alert failed:', e.message); }
 }
 
+const HAND = 'A person must handle this.';
 /** Credits near the limit: nothing new is started. Waiting items go to people as hand-backs (the hub shows them). */
 async function pausedFor(role, why) {
   for (let i = 0; i < 50; i++) {
@@ -120,7 +125,7 @@ export function parseResult(out) {
   try {
     const r = JSON.parse(m[1]);
     if (!['done', 'hand_back', 'failed'].includes(r.result)) throw new Error('bad result');
-    return { result: r.result, summary: String(r.summary ?? '').slice(0, 3900) || 'No summary given.', note: r.note ? String(r.note).slice(0, 3800) : undefined, business: r.business ? String(r.business).slice(0, 12) : undefined };
+    return { result: r.result, summary: String(r.summary ?? '').slice(0, 3900) || 'No summary given.', note: r.note ? String(r.note).slice(0, 3800) : undefined, business: r.business ? String(r.business).slice(0, 12) : undefined, customer: ['answered', 'no_answer_needed', 'not_answered'].includes(r.customer) ? r.customer : undefined };
   } catch { return { result: 'failed', summary: `The agent's RESULT line could not be read: ${m[1].slice(0, 400)}` }; }
 }
 
@@ -155,10 +160,10 @@ async function work(role) {
   if (st.warn) await alertSpend(role, 'warn');
   if (st.paused) {
     await alertSpend(role, 'pause');
-    await pausedFor(role, `Agents are paused: $${st.spent.toFixed(2)} of the $${st.credit} monthly API credit is used. A person must handle this. They restart on ${st.resumes.toISOString().slice(0, 10)}, or when the Admin raises ALMASH_CREDIT_USD.`);
+    await pausedFor(role, `Agents are paused: $${st.spent.toFixed(2)} of the $${st.credit} monthly API credit is used. ${HAND} They restart on ${st.resumes.toISOString().slice(0, 10)}, or when the Admin raises ALMASH_CREDIT_USD.`);
     return false;
   }
-  if (!dayStep(st)) return false;
+  if (!dayStep(st)) { await pausedFor(role, `Agents are paused: today's part of the monthly API credit is used, they start again tomorrow. ${HAND}`); return false; }
   const n = await hub(role, 'next');
   if (!n.item) return false;
   log(role, 'takes', n.item.number); // the number only: these logs are public
@@ -258,13 +263,15 @@ async function main() {
   if (ACADEMY) return;
   let trained = Date.now(), swept = 0, busy = false;
   for (;;) {
+    beat();
     if (Date.now() - trained > DAY_MS) { trained = Date.now(); await trainAll(roles, sites); }
     if (Date.now() - swept > SWEEP_MS) { swept = Date.now(); await sweepSites(sites); }
     busy = false;
     for (const r of roles) { try { busy = (await work(r)) || busy; } catch (e) { log(r, 'error:', e.message); } }
     for (const a of sites) {
       const step = dayStep(spend());
-      if (!step) break; // the waits stay where people see them; the agents go on tomorrow, or next month
+      if (!step) { await sitePause(a, { log, why: 'the budget for now is used, they start again by themselves.' }); continue; }
+      if (step.max_priority) await sitePause(a, { log, why: 'only what is urgent runs for the rest of the day.', above: step.max_priority });
       try { const w = await siteWork(a, { run: claude, parse: parseResult, log, step }); busy = !['idle', 'untrained'].includes(w) || busy; }
       catch (e) { if (!/switched off/.test(e.message)) log(`${a.biz} ${a.role}`, 'error:', e.message); }
     }

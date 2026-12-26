@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, mcpTools, post } from './relay.mjs';
-import { lessonText, siteAcademy, siteAgents, sitePrompt, siteSystem, siteWork } from './sites.mjs';
+import { lessonText, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -80,6 +80,19 @@ test('sites: a run whose tools never connected is started once more, and a run t
   await siteWork(A, { parse: parseResult, log: () => {}, run: async (o) => { n++; o.onInit([{ name: 'site', status: 'failed' }]); return { code: 1, out: '', err: 'broke' }; } });
   assert.equal(n, 2);
   assert.equal(asked.at(-1)[1].result, 'failed');
+});
+
+test('sites: a run says whether the customer got an answer, and a pause gives who waits to a person', async (t) => {
+  const asked = site(t, { next: { ok: true, item: { id: 'i1', number: 'AG-9', source: 'inbox', attempt: 1, title: 'x' } }, tools: { ok: true, tools: TOOLS }, finish: { ok: true }, pause_hold: { ok: true, held: 2 } });
+  await siteWork(A, { parse: parseResult, log: () => {}, run: async () => ({ code: 0, out: 'RESULT {"result":"done","summary":"Said thanks.","customer":"no_answer_needed"}' }) });
+  assert.equal(asked.at(-1)[1].customer, 'no_answer_needed');
+  assert.equal(parseResult('RESULT {"result":"done","customer":"maybe"}').customer, undefined);
+  const logs = [];
+  await sitePause(A, { why: 'later', log: (...a) => logs.push(a.join(' ')) });
+  assert.deepEqual(asked.at(-1).slice(0, 2), ['pause_hold', { why: 'later' }]);
+  assert.deepEqual(logs, ['shop support paused: 2 given to a person']);
+  site(t, { pause_hold: { ok: false, error: 'Unknown step.' } });
+  await sitePause(A, { why: 'later', log: () => assert.fail('a site from before this step is quiet') });
 });
 
 test('sites: nothing waiting, and an untrained agent', async (t) => {

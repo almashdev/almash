@@ -16,6 +16,7 @@ test('the address passes the hash of the key, never the key, and only the listed
   assert.equal((await POST(post('{"op":"next"}', null))).status, 401);
   assert.equal((await POST(post('{"op":"next"}', 'agk_short'))).status, 401);
   assert.equal((await POST(post('{"op":"drop"}'))).status, 400);
+  assert.equal((await agentRoute(async () => ({ ok: true, held: 0 }))(post('{"op":"pause_hold"}'))).status, 200);
   assert.equal((await POST(post('null'))).status, 400);
   assert.equal((await POST(post('nope'))).status, 400);
   assert.equal((await POST(post('x'.repeat(100_001)))).status, 413);
@@ -30,11 +31,23 @@ test('the database refusal keeps its status, a broken site says 503, a long answ
   assert.equal(cut.result.length, MAX_ANSWER); assert.match(cut.cut, /Ask for less/);
 });
 
+test('a site that sends its own emails gets those of the fixed texts, after a step that can write one', async () => {
+  const mail = { tool: 'chat_reply', args: { id: 'c1', text: 'We have it' }, answer: { email: 'a@example.test' } }, sent: unknown[] = [], steps: string[] = [];
+  const POST = agentRoute(async (_k, op) => { steps.push(op); return op === 'held' ? { ok: true, mails: [mail, mail] } : { ok: op !== 'pause_hold' }; }, {}, async (m) => { sent.push(m); if (sent.length === 1) throw new Error('mail'); });
+  const r = await POST(post('{"op":"finish"}'));
+  assert.deepEqual([await r.json(), sent, steps], [{ ok: true }, [mail, mail], ['finish', 'held']]);
+  await POST(post('{"op":"alive"}')); await POST(post('{"op":"pause_hold"}'));
+  assert.deepEqual(steps, ['finish', 'held', 'alive', 'pause_hold']);
+  assert.equal((await POST(post('{"op":"held"}'))).status, 400);
+});
+
 test('the panel form and the state words', () => {
   const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
   assert.deepEqual(deskAction(fd({ action: 'switch', role: 'sales', on: 'true' })), { action: 'switch', p: { role: 'sales', on: true } });
   assert.deepEqual(deskAction(fd({ action: 'ask', role: 'sales', title: ' Call back ', detail: '' })), { action: 'ask', p: { role: 'sales', title: 'Call back', detail: '' } });
   assert.deepEqual(deskAction(fd({ action: 'retry', id: 'x', role: 'admin' })), { action: 'retry', p: { id: 'x' } });
+  assert.deepEqual(deskAction(fd({ action: 'answer', id: 'x', note: ' Yes, on Monday ' })), { action: 'answer', p: { id: 'x', note: 'Yes, on Monday' } });
+  assert.deepEqual(deskAction(fd({ action: 'person_only', id: 'x' })), { action: 'person_only', p: { id: 'x' } });
   assert.equal(deskAction(fd({ action: 'drop' })), null);
   const a = { sections: 4, passed: 4, trained: true };
   assert.equal(agentState({ enabled: true, has_key: true, academy: a }), 'On');
