@@ -131,7 +131,7 @@ try {
   // ---- the tick: careers from the hub feed
   const tick = await fetch(`${BASE}/api/tick?all=1`, { method: 'POST', headers: { authorization: 'Bearer smoke-t' + 'ick-sec' + 'ret-012' + '3456789' } });
   const tickBody = await tick.json() as { ok: boolean; jobs: Array<{ name: string; ok: boolean }> };
-  check('the tick runs every job', tick.status === 200 && tickBody.ok && tickBody.jobs.length === 8, JSON.stringify(tickBody));
+  check('the tick runs every job', tick.status === 200 && tickBody.ok && tickBody.jobs.length === 9, JSON.stringify(tickBody));
   const careersHtml = await (await get('/careers')).text();
   check('a role from the hub feed appears on /careers', careersHtml.includes('Field Crew') && careersHtml.includes('Operations Assistant'));
   check('a role tagged with its business filters by business', !(await (await get('/careers?business=cleanguys')).text()).includes('Operations Assistant</h2>'));
@@ -241,6 +241,10 @@ try {
   check('the tick sends the queued emails', queued[0]!.n === 0, `${queued[0]!.n} still queued`);
   const beacon = await fetch(`${BASE}/api/t`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36', origin: BASE }, body: JSON.stringify({ sid: crypto.randomUUID(), vid: crypto.randomUUID(), consent: 'essential', landing: '/', events: [{ k: 'page_view', path: '/brands' }] }) });
   check('the beacon stores a page view with a hashed visitor key', beacon.status === 204 && (await sql`select visitor from app.visitor_signal where path = '/brands'`).some((v) => /^[0-9a-f]{16}$/.test(v.visitor)));
+  const visit = await fetch(`${BASE}/api/visit`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (Macintosh) Safari/605' }, body: '{"e":"page","s":"smoke-session-1","p":"/brands"}' });
+  check('a sign of life counts for the hub as a visitor on the site now', visit.status === 204 && (await sql`select app.live_map_data() ->> 'live_now' as n`)[0]?.n === '1');
+  const quiet = await fetch(`${BASE}/api/visit`, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-gpc': '1', 'user-agent': 'Mozilla/5.0 (Macintosh) Safari/605' }, body: '{"e":"page","s":"smoke-session-2","p":"/brands"}' });
+  check('a browser that says not to track is not counted', quiet.status === 204 && (await sql`select count(*)::int as n from app.visit_live where session = 'smoke-session-2'`)[0]?.n === 0);
 
   // ---- SEO
   const audit = await runAudit({ base: BASE, siteTypes: ['Organization', 'WebSite'], noindexPaths: ['/staff', '/careers/operations-assistant/apply', '/unsubscribe', '/confirm'], mustDisallow: ['/staff', '/api/', '/internal/', '/sso'],
