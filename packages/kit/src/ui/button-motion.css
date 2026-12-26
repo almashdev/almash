@@ -60,8 +60,9 @@ input.switch.switch::after { content: none; }
 /* A field the browser jumps to (a tick box that was forgotten) stops below a bar fixed at the top and above one at the foot, never under it (REQ-135). */
 :where(input, select, textarea) { scroll-margin-block: 96px; }
 
-/* A tick box or a choice is easy to hit with a thumb: the box 20 px, its row 44 px. Lowest layer, so a brand's own size wins (REQ-135). */
-@layer base {
+/* A tick box or a choice is easy to hit with a thumb: the box 20 px, its row 44 px. Lowest layer, so a brand's own size wins (REQ-135). A layer inside
+   base: Tailwind 3 takes the bare word for its own and stops the build of a site that imports this file from its layout. */
+@layer base.kit {
   @media (pointer: coarse) {
     :where(input[type="checkbox"], input[type="radio"]):where(:not(.switch, [role="switch"])) { width: 1.25rem; height: 1.25rem; flex: none; }
     :where(label:has(> input[type="checkbox"], > input[type="radio"])) { min-height: 2.75rem; }
