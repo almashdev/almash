@@ -1396,3 +1396,13 @@ How to use this file:
 - Owner: "Make sure all of these misses and problems are being fixed permanently across all agents and across all businesses."
 - Rule: each of these is stopped by code with a test, never by a line in a brief. (1) Who writes again right after our answer is seen again. (2) An automatic text, or "a person will reply", is no answer: the work stays open until a person or a real answer comes. (3) An agent never says something about money that the confirmed order says otherwise. (4) Near the spend limit the agents keep answering people who wait; other work stops first. (5) A refund for the same order is asked once. (6) Our own outgoing call is never a missed call from the customer.
 - Done when: each of the six has a kit test (or a database test in each business where the rule is its own), and every live business carries it.
+
+### REQ-144 A notification at each milestone of visitors at once and requests in a day, per business and for all
+- Status: in progress
+- Asked: Dec 26 2026 19:33 UTC (owner)
+- Owner: "there should be like a notification anytime there's a milestone for a number of visitors live or a number of requests in a day across all businesses and across each business."
+- Rule: milestones are 5, 10, 25, 50, 100, 250, 500, 1000 and up (CarmaCars starts at 10), each told once a day. Each Almash business and the all-business total (CarmaCars included) by email from the hub; CarmaCars' own by its Admin alert (CarmaCars REQ-1464). PiggyBank is kept apart from the hub and is not counted yet.
+- Proof: none yet (hub migration 0049, CarmaCars migration 7860)
+- Test: hub/db/tests/45_milestones.sql, hub/src/lib/server/milestones.test.ts
+- Done when: live, and a real milestone email arrived at info@almash.ca.
+

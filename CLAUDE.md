@@ -95,7 +95,7 @@ This business is one of several under Almash. It must:
 
 ## Other businesses
 
-This repo is the one cross-business place: the hub reads each business only through its internal API. Do not copy any business's customer data, prices or plans into docs or commits here; the handoff packs in `docs/handoff/` describe what to build, not business figures. PiggyBank and CarmaCars are never touched (no membership, no data, no names).
+This repo is the one cross-business place: the hub reads each business only through its internal API. Do not copy any business's customer data, prices or plans into docs or commits here; the handoff packs in `docs/handoff/` describe what to build, not business figures. PiggyBank and CarmaCars are never touched (no membership, no data, no names). One exception (REQ-144): the hub reads two numbers from CarmaCars, visitors now and requests today, for the all-businesses milestone total.
 
 ## Almash facts
 
