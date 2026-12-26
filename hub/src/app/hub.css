@@ -86,8 +86,8 @@ h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0; }
 
 .h-dialog { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s4); width: min(520px, calc(100vw - 32px)); background: var(--bg); color: var(--text); }
 .h-dialog::backdrop { background: rgb(0 0 0 / .4); }
-.h-form h2 { margin-bottom: var(--s3); }
-.h-show { margin-top: var(--s2); padding: var(--s3); border-radius: 8px; background: var(--amber-bg); }
+.h-dialog > h2, .h-form h2 { margin-bottom: var(--s3); }
+.h-kept .mono { overflow-wrap: anywhere; } .h-kept .row { margin-top: var(--s3); }
 
 /* the incoming-call pop-up and the browser phone sit above the guide card and its menu (kit guide-me, 69 to 72) */
 .vd { z-index: 76; }

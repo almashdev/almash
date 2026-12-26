@@ -4,8 +4,8 @@ import { redirect } from 'next/navigation';
 import { requireStaff, tryDoor } from '@/server/session';
 
 // Staff writes. Each goes through the door: the database checks the person and the role and audits the change. A refusal
-// comes back as a plain sentence in the page address, so the page can show it.
-const back = (path: string, r: { ok: boolean; message?: string }) => redirect(r.ok ? path : `${path}${path.includes('?') ? '&' : '?'}problem=${encodeURIComponent(r.message ?? 'That did not work.')}`);
+// comes back as a plain sentence in the page address, so the page can show it; ok=1 shows "Saved." (the layout's SaidOnce).
+const back = (path: string, r: { ok: boolean; message?: string }) => redirect(`${path}?${r.ok ? 'ok=1' : `problem=${encodeURIComponent(r.message ?? 'That did not work.')}`}`);
 const id = (form: FormData) => String(form.get('id') ?? '');
 
 export async function setStatus(form: FormData) {
@@ -38,6 +38,5 @@ export async function saveSetting(form: FormData) {
 export async function disconnectGsc() {
   const s = await requireStaff();
   const r = await tryDoor(s, 'admin_do', 'gsc_disconnect', {});
-  revalidatePath('/staff/seo');
   back('/staff/seo', r);
 }

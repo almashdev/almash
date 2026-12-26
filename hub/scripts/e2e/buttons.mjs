@@ -16,9 +16,11 @@ const { ctx, page } = await signIn(browser, 'owner'); page.setDefaultTimeout(12_
 const w = watch(page); page.on('dialog', (d) => d.accept());
 const go = async (p) => { await page.goto(p); await page.waitForLoadState('networkidle').catch(() => {}); };
 /** Presses a button; fills its pop-up by label (true ticks, an array picks an option by its text) and submits. */
+const closeKept = async () => { const k = page.locator('.h-kept'); if (await k.count()) await k.getByRole('button', { name: /^(I have copied it|Close)$/ }).click(); };
 const press = async (where, name, fill, submit) => {
+  await closeKept();
   await where.getByRole('button', { name, exact: typeof name === 'string' }).first().click();
-  const d = page.locator('dialog.h-dialog[open]');
+  const d = page.locator('dialog.h-dialog:not(.h-kept)[open]');
   if (fill === undefined) return;
   await d.waitFor();
   for (const [l, v] of Object.entries(fill)) { const f = d.getByLabel(l).first(); if (v === true || v === false) await f.setChecked(v); else if (Array.isArray(v)) await f.selectOption(v[0] === undefined ? { index: 1 } : { label: v[0] }); else await f.fill(String(v)); }
@@ -125,7 +127,7 @@ await part('staff', async () => {
 
 await part('businesses', async () => {
   await go('/businesses'); const card = page.locator('section[aria-labelledby="b-ajar"]'); await press(card, 'Edit', { Name: 'Ajar Rentals' }); check('a business is renamed', (await until(async () => (await one(`select name as v from hub.business where slug = 'ajar'`)) === 'Ajar Rentals')));
-  await press(card, 'Edit', { Name: 'Ajar' }); await press(card, 'New business key', {}); await card.locator('.h-show').waitFor(); check('a new key is shown once', (await card.locator('.h-show').innerText()).length > 20); await card.getByRole('button', { name: 'I have copied it' }).click(); check('and gone after', (await card.locator('.h-show').count()) === 0);
+  await press(card, 'Edit', { Name: 'Ajar' }); await press(card, 'New business key', {}); await page.locator('.h-kept').waitFor(); check('a new key is shown once', (await page.locator('.h-kept').innerText()).length > 20); await closeKept(); check('and gone after', (await page.locator('.h-kept').count()) === 0);
 });
 
 await part('cards', async () => {
@@ -151,7 +153,7 @@ await part('money', async () => {
 });
 
 await part('meeting', async () => {
-  await go('/meeting'); await press(page, 'Change the schedule', { Day: ['Wednesday'], 'Time (HH:MM, Toronto)': '11:30' }); await page.getByText(/Wednesday at 11:30/).waitFor(); check('the schedule changes', true);
+  await go('/meeting'); await press(page, 'Change the schedule', { Day: ['Wednesday'], 'Time (Toronto)': '11:30' }); await page.getByText(/Wednesday at 11:30/).waitFor(); check('the schedule changes', true);
   await press(page, 'Skip the next meeting', { 'Why (everyone sees it)': 'Holiday' }); await page.getByRole('button', { name: /^Put back/ }).click(); await page.getByRole('button', { name: /^Put back/ }).waitFor({ state: 'detached' }); check('skipped and put back', true);
   await press(page, 'Add a tech update', { Title: 'Test update', 'What changed, in one or two sentences': 'Buttons are quicker.' }); await page.getByText('Buttons are quicker.').first().waitFor(); await press(page, 'Choose the top incident', { 'Or describe it yourself': 'Nothing broke' }); await page.getByRole('button', { name: 'Rebuild the slides' }).click();
   check('the slides are rebuilt', await until(() => one(`select count(*)::int as v from hub.meeting_deck`))); await press(page, 'Add my birthday', { Month: ['May'], Day: 4 }).catch(async () => { await page.keyboard.press('Escape'); throw new Error('the birthday form'); });
@@ -180,11 +182,11 @@ await part('header and settings', async () => {
   await go('/today'); await page.keyboard.press('Control+k'); await page.locator('#h-menu-q').fill('staff'); await page.keyboard.press('Enter'); await page.waitForURL(/\/staff/); check('Ctrl K finds a page', true); await page.getByRole('heading', { name: 'Staff', exact: true }).waitFor();
   await page.keyboard.press('Control+k'); await page.locator('#h-menu-q').fill('Harper'); await page.locator('.h-menu__found a').last().click(); await page.waitForURL(/\/search\?q=Harper/); await page.getByText('Leads and orders').waitFor(); check('and searches every business', /Harper/.test(await page.locator('main').innerText()));
   await page.getByTestId('bug-report-open').click(); const d = page.getByTestId('bug-report-dialog'); await d.waitFor(); await page.getByTestId('bug-report-happened').fill('The test pressed this button and nothing happened.'); await d.getByRole('radio').last().check(); await d.locator('.akbr-pics img').first().waitFor(); check('its picture shows', await d.locator('.akbr-pics img').first().evaluate((i) => i.complete && i.naturalWidth > 100)); await page.getByTestId('bug-report-send').click(); check('a bug report is kept', await until(() => one(`select count(*)::int as v from hub.bug_report`)));
-  await page.keyboard.press('Escape'); await go('/bug-reports'); await page.locator('main a[href^="/bug-reports/"]').first().click(); await page.waitForURL(/bug-reports\/.+/); await page.getByTestId('bug-update').click(); await page.locator('dialog.h-dialog[open]').getByLabel('Status').selectOption({ label: 'Fixed' }); await page.getByTestId('bug-update-submit').click(); check('and its status set', await until(async () => (await one(`select status as v from hub.bug_report limit 1`)) === 'fixed'));
+  await page.keyboard.press('Escape'); await go('/bug-reports'); await page.locator('main a[href^="/bug-reports/"]').first().click(); await page.waitForURL(/bug-reports\/.+/); await page.getByTestId('bug-update').click(); await page.locator('dialog.h-dialog:not(.h-kept)[open]').getByLabel('Status').selectOption({ label: 'Fixed' }); await page.getByTestId('bug-update-submit').click(); check('and its status set', await until(async () => (await one(`select status as v from hub.bug_report limit 1`)) === 'fixed'));
   await go('/today'); await page.getByRole('button', { name: /Guide me/ }).click(); await wait(500); check('Guide me opens its list', (await page.locator('[class^="gm-"]').count()) > 1); await page.keyboard.press('Escape');
   await go('/preferences'); await press(page, 'Change my digests', { 'The week, on Mondays': true }).catch(async () => { check('the digest form', false, await page.locator('dialog[open]').innerText()); await page.keyboard.press('Escape'); }); check('the weekly email is switched on', await until(() => one(`select count(*)::int as v from hub.notify_pref where digest_weekly`)));
   const other = await signIn(browser, 'owner'); await go('/preferences'); await press(page.locator('main .h-list'), 'Sign out', {}); await wait(800); await other.page.goto('/today'); check('the other device is signed out', /sign-in/.test(other.page.url()), other.page.url()); await other.ctx.close();
-  await go('/audit'); await page.getByRole('button', { name: 'Check the chain' }).click(); await page.locator('.h-show, .h-err').first().waitFor(); check('the audit chain is whole', !(await page.locator('.h-err').count()), await page.locator('.h-head').innerText());
+  await go('/audit'); await page.getByRole('button', { name: 'Check the chain' }).click(); await page.locator('.pill, .h-err').first().waitFor(); check('the audit chain is whole', !(await page.locator('.h-err').count()), await page.locator('.h-head').innerText());
 });
 
 await part('first sign-in', async () => {
@@ -198,7 +200,7 @@ await part('first sign-in', async () => {
 });
 
 await part('phone: swipe and tap', async () => {
-  const m = await signIn(browser, 'admin', 375); await m.page.goto('/today'); await m.page.waitForLoadState('networkidle'); const take = m.page.getByTestId('needs-now').getByRole('button').first(); const l = await take.innerText(); await take.click(); if (await m.page.locator('dialog.h-dialog[open]').count()) await m.page.locator('dialog.h-dialog[open] button[type=submit]').click(); await wait(1500);
+  const m = await signIn(browser, 'admin', 375); await m.page.goto('/today'); await m.page.waitForLoadState('networkidle'); const take = m.page.getByTestId('needs-now').getByRole('button').first(); const l = await take.innerText(); await take.click(); if (await m.page.locator('dialog.h-dialog:not(.h-kept)[open]').count()) await m.page.locator('dialog.h-dialog[open] button[type=submit]').click(); await wait(1500);
   check(`"${l}" on Today works on a phone`, !(await m.page.locator('.h-err').count())); await m.page.getByTestId('nav-menu').click(); check('the menu opens as a sheet', await m.page.locator('.h-menu[open]').isVisible()); await m.ctx.close();
 });
 

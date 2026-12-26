@@ -54,7 +54,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
             <li key={r.id}>
               <span><b>{r.title}</b> {r.business_name}, {r.status}, {r.candidates} in the pipeline<span className="small muted"><br />almash.ca/careers/{r.slug}</span></span>
               <span className="row">
-                <Act action="hire.role.save" payload={{ slug: r.slug, business: r.business, grant_role: r.grant_role }} label="Edit" fields={fields} done="Saved." />
+                <Act action="hire.role.save" payload={{ slug: r.slug, business: r.business, grant_role: r.grant_role }} label="Edit" submitLabel="Save" fields={fields} done="Saved." />
                 {r.status === 'open'
                   ? <><Act action="hire.role.status" payload={{ id: r.id, status: 'paused' }} label="Pause" confirm={`Pause ${r.title}? It leaves the careers pages.`} done="Paused." />
                       <Act action="hire.role.status" payload={{ id: r.id, status: 'filled' }} label="Filled" confirm={`Mark ${r.title} as filled?`} done="Filled." /></>
@@ -90,7 +90,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
                     {c.referred ? <span className="small muted">{c.referred === 'yes' ? 'Said yes to the referral' : 'Referral sent'}</span>
                       : c.refer_to && <Act action="hire.refer" payload={{ id: c.id }} label={`Refer to ${c.refer_to}`} confirm={`Email ${c.name} a one-click Yes for ${c.refer_to}?`} done="Email sent." />}
                     {['applied', 'screen', 'interview', 'offer'].includes(st.key) && <>
-                      <Act action="hire.move" payload={{ id: c.id }} label="Note" fields={[{ name: 'note', label: 'Note', type: 'textarea', required: true }]} done="Noted." />
+                      <Act action="hire.move" payload={{ id: c.id }} label="Note" submitLabel="Save" fields={[{ name: 'note', label: 'Note', type: 'textarea', required: true }]} done="Noted." />
                       <Act action="hire.move" payload={{ id: c.id, stage: 'declined' }} label="Decline" confirm={`Decline ${c.name}?`} fields={[{ name: 'note', label: 'Why (kept in the notes)', type: 'textarea' }]} done="Declined." />
                     </>}
                   </span>

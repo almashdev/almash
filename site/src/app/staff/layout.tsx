@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { gateAllows } from '@kit/learn/index.ts';
@@ -8,6 +8,9 @@ import '@kit/search/search.css';
 import { SiteSearch } from '@kit/search/SiteSearch.tsx';
 import { GROUPS } from '@/features/search/items';
 import { StaffNav } from '@/components/StaffNav';
+import { KeepPlace } from '@kit/ui/keep-place.ts';
+import { SaidOnce } from '@kit/ui/said.tsx';
+import '@kit/ui/pill.css';
 import { StaffHelp } from '@/features/guide-me/StaffHelp';
 
 export const metadata = { title: 'Almash staff', robots: { index: false, follow: false } };
@@ -36,6 +39,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
       <main className="portal-main" id="main">
         {s.grace ? <p className="msg">The sign-in service is not answering. You can keep working for up to 30 minutes.</p> : null}
         {children}
+        <Suspense fallback={null}><SaidOnce text="Saved." params={['ok']} /></Suspense>
+        <KeepPlace />
       </main>
     </div>
   );

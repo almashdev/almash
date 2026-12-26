@@ -3,6 +3,8 @@
 .akch-launch,.akch-form button[type=submit],.akch-actions button,.akch-contact button,.akch-tabs button{min-height:44px;padding:.5rem 1rem;border-radius:var(--radius,.5rem);border:1px solid var(--brand,#111);background:var(--brand,#111);color:var(--on-brand,#fff);cursor:pointer;font:inherit}
 .akch-launch{border-radius:999px;box-shadow:0 4px 16px #0003;position:relative}
 .akch-launch:focus-visible,.akch-panel button:focus-visible,.akch-inbox button:focus-visible{outline:3px solid var(--focus,#2563eb);outline-offset:2px}
+/* on a touch screen the button steps aside while a person types in a form of the page: it lay over the field and its send button */
+@media (pointer:coarse){body:has(main :is(textarea,select,input:not([type=checkbox],[type=radio],[type=range])):focus) .akch-launch{visibility:hidden}}
 .akch-badge{margin-left:.4rem;background:var(--alert,#b91c1c);color:#fff;border-radius:999px;padding:0 .45rem;font-size:.8rem}
 .akch-panel{position:absolute;right:0;bottom:3.5rem;width:min(22rem,calc(100vw - 2rem));max-height:min(32rem,calc(100dvh - 6rem));display:flex;flex-direction:column;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);box-shadow:0 12px 40px #0004;overflow:hidden}
 .akch-head{display:flex;justify-content:space-between;align-items:center;padding:.75rem 1rem;background:var(--brand,#111);color:var(--on-brand,#fff)}

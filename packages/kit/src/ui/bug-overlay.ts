@@ -6,7 +6,7 @@
 //   above:  any other pop-up (aria-modal, or a dialog covering the header's button); the button is rendered at the end of
 //           the page above everything (z-index), never inside a part a pop-up made inert
 // The app lock (data-app-lock) is left alone: it is a security screen, not a pop-up.
-export type Overlay = { el: HTMLElement; mode: 'inside' | 'above' };
+export type Overlay = { el: HTMLElement; mode: 'inside' | 'above'; top?: number };
 
 const SKIP = '[data-bug-report-ui], [data-app-lock]';
 
@@ -51,6 +51,21 @@ export function topOverlay(trigger: HTMLElement | null, own: HTMLDialogElement |
   const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   const by = covering.find((c) => hit && c.contains(hit));
   return by ? { el: by, mode: 'above' } : null;
+}
+
+/** Where the slim tab of a phone stands, in px from the top: just above the pop-up, else just below it, so it never lies
+ *  over the pop-up's title or a field. Undefined (the style sheet's own place) on a wide window or beside a pop-up that
+ *  fills the height. */
+export function tabTop(pop: { top: number; bottom: number }, w: number, h: number): number | undefined {
+  if (w > 768) return undefined;
+  if (pop.top >= 52) return Math.round(pop.top - 48);
+  return h - pop.bottom >= 52 ? Math.round(pop.bottom + 4) : undefined;
+}
+
+/** topOverlay with the tab's place. */
+export function placedOverlay(trigger: HTMLElement | null, own: HTMLDialogElement | null): Overlay | null {
+  const o = topOverlay(trigger, own);
+  return o && { ...o, top: tabTop(o.el.getBoundingClientRect(), window.innerWidth, window.innerHeight) };
 }
 
 function titleOf(el: HTMLElement): string {

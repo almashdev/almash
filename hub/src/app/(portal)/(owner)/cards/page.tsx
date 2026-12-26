@@ -30,7 +30,7 @@ export default async function Cards() {
             <Card key={r.slug} id={`k-${r.slug}`} title={r.name} tone={c.ok ? undefined : 'warn'}>
               {c.ok ? <Kv rows={[...(c.asOf ? [['As of', when(c.asOf)] as [string, string]] : []), ...c.rows]} /> : <p className="hint">{c.message}</p>}
               <p className="hint">{r.mode === 'bearer' ? `Read with a read-only key: ${r.has_key ? `set ${r.key_set_at ? when(r.key_set_at, false) : ''}` : 'not set yet'}.` : 'Read with the hub-signed call.'}</p>
-              <div className="row h-after"><Act action="card.save" label="Edit" fields={fields(r)} done="Saved." /></div>
+              <div className="row h-after"><Act action="card.save" label="Edit" submitLabel="Save" fields={fields(r)} done="Saved." /></div>
             </Card>);
         })}
       </div>
