@@ -131,7 +131,7 @@ declare v_browser uuid := (p ->> 'browser')::uuid; v_leads uuid[]; v_lead uuid;
 begin
   with gone as (delete from app.lead_capture where browser = v_browser and (sent_at is null or retired) returning lead_id, made) select array_agg(distinct lead_id) into v_leads from gone where made;
   for v_lead in delete from app.lead x where x.id = any(v_leads) and x.source = 'unfinished_form' and x.status = 'new' and x.last_contact_at is null
-                 and not exists (select 1 from app.lead_capture y where y.lead_id = x.id and not y.retired) returning x.id loop
+                 and not exists (select 1 from app.lead_capture y where y.lead_id = x.id and not y.retired and (y.sent_at is null or y.made or y.browser = v_browser)) returning x.id loop
     perform app.lead_todo(v_lead, null);
   end loop;
   return jsonb_build_object('ok', true);
