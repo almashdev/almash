@@ -41,6 +41,7 @@ jobs:
             server/*.sh agents/*.sh)
           for f in "${files[@]}"; do bash -n "$f"; done
           shellcheck -x "${files[@]}"
+          (cd .. && node --test --experimental-strip-types --no-warnings infra/cloudflare/mail-in/worker.test.mjs)
           bash tests/sourcing-refresh.test.sh
           bash tests/supply-refresh.test.sh
           bash tests/invites-compare.test.sh

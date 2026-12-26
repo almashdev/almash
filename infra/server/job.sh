@@ -19,6 +19,11 @@ cp -r "$REPO_ROOT/infra/jobs/$slug/." "$t/st/" 2>/dev/null || true
 [ -d "$REPO_ROOT/infra/jobs/_shared" ] && cp -r "$REPO_ROOT/infra/jobs/_shared/." "$t/st/"
 [ -d "$REPO_ROOT/packages/kit/data" ] && cp -r "$REPO_ROOT/packages/kit/data" "$t/st/packages/kit/data"
 for d in seo supply chat ai; do [ ! -d "$REPO_ROOT/packages/kit/src/$d" ] || { mkdir -p "$t/st/packages/kit/src"; cp -r "$REPO_ROOT/packages/kit/src/$d" "$t/st/packages/kit/src/$d"; }; done
+# mail-in-key (REQ-142): the secret the run made goes as a file, never as an argument
+if [ "$name" = mail-in-key ]; then
+  [[ "${MAIL_IN_SECRET:-}" =~ ^[0-9a-f]{64}$ ]] || die "mail-in-key runs from the email-routing workflow"
+  (umask 077; printf '%s' "$MAIL_IN_SECRET" > "$t/st/mail-in.key")
+fi
 # shellcheck disable=SC2086 # the file list splits on purpose
 tar -C "$t/st" -czf "$t/job.tgz" $files
 # a folder of its own on the server, so a short job never disturbs a long one that is still running

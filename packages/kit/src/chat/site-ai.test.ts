@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BrandChat } from './agent.ts';
-import { askedIn, codeThenAi, groundError, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
+import { askedIn, codeThenAi, groundError, numbered, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
 import { visitorAction, type ChatDb } from './server.ts';
 
 const FACTS = 'Visit price: from $120.00. We bring our own water and ladders. Booking closes 2 days before the visit. We work in the rain, but not in a storm. Read more at https://example.test/care';
@@ -11,16 +11,16 @@ const b: BrandChat = {
   lead: async () => ({ ok: true, reference: 'R-1' })
 };
 type J = Record<string, unknown>;
-/** The first call answers with `j`, the check with `proven`. */
+/** An answer call gets `j`, a check gets `proven`. */
 const ai = (j: J | string, o: { proven?: boolean; refuse?: string | null; wait?: number; ms?: number } = {}) => {
   const seen: string[] = [];
   const s: SiteAi = {
     timeoutMs: o.ms, refuse: async () => o.refuse ?? null,
-    ask: async (c) => { seen.push(c.user); if (o.wait) await new Promise((ok) => setTimeout(ok, o.wait)); return { ok: true, content: typeof j === 'string' ? j : JSON.stringify(seen.length % 2 ? j : { proven: o.proven ?? true }), promptTokens: 5, outputTokens: 2, model: 'stub' }; }
+    ask: async (c) => { seen.push(c.user); if (o.wait) await new Promise((ok) => setTimeout(ok, o.wait)); return { ok: true, content: typeof j === 'string' ? j : JSON.stringify(/^FACTS/.test(c.user) ? j : { proven: o.proven ?? true }), promptTokens: 5, outputTokens: 2, model: 'stub' }; }
   };
   return Object.assign(s, { seen });
 };
-const good = { sure: true, quotes: ['We bring our own water and ladders.'], answer: 'Yes, we bring our own water and ladders.' };
+const good = { sure: true, facts: [2], answer: 'Yes, we bring our own water and ladders.' };
 const ask = 'Is a ladder of mine used by the crew';
 const turn = (text: string) => ({ history: [], text, email: 'v@example.test' });
 
@@ -77,6 +77,16 @@ test('an amount, a discount and a promise are refused although the model is sure
   for (const answer of ['We bring our own ladders for $90.', 'We bring our own ladders with a discount.', 'We guarantee our own water and ladders.']) assert.ok(!(await codeThenAi(b, ai({ ...good, answer }), turn(ask))).reply, answer);
   // an amount of ours that these quotes do not name
   assert.ok(!(await codeThenAi(b, ai({ ...good, answer: 'We bring our own water and ladders from $120.00.' }), turn(ask))).reply);
+});
+test('facts are numbered one sentence at a time, with the question they answer; a refused answer gets one more try', async () => {
+  assert.deepEqual(numbered('Q: Are pets free? A: No. A pet is $20 a stay.\nWe work in Toronto.'), [{ text: 'No.', about: 'Are pets free?' }, { text: 'A pet is $20 a stay.', about: 'Are pets free?' }, { text: 'We work in Toronto.', about: '' }]);
+  // the question of an FAQ line lends words, never something free
+  assert.match(groundError('Q: Are pets free? A: The size of the pet decides.', 'Pets are free, the size decides.', ['The size of the pet decides.'], 'Is my dog free', 'Are pets free?')!, /free/);
+  const a = ai(good), first = a.ask; let n = 0;
+  a.ask = async (c, ms) => (n++ ? first(c, ms) : { ok: true, content: JSON.stringify({ ...good, answer: 'Yes, 14 ladders.' }), promptTokens: 5, outputTokens: 2, model: 'stub' });
+  assert.equal((await codeThenAi(b, a, turn(ask))).reply, good.answer);
+  assert.match(a.seen[0]!, /YOUR LAST ANSWER was refused: "Yes, 14 ladders\."/);
+  for (const facts of [[], [99], ['x']]) assert.ok((await codeThenAi(b, ai({ ...good, facts }), turn(ask))).handoff);
 });
 test('the facts hold each FAQ answer once', () => {
   assert.match(siteFacts(b, turn('x')), /We are open 9 to 5/);

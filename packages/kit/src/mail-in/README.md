@@ -7,6 +7,8 @@ new email to the site of the business it was sent to, signed with that business'
 - An Interac notice goes to `app.bank_receipt_take` (sql/bank-receipts.sql.tmpl), with the answer of `payments/interac-dkim`:
   only an email with Interac's own signature, sent to the address in `payTo`, can be recorded by itself. The email is not kept.
 - Every other email goes to `app.inbound_mail_take` (sql/inbound-mail.sql.tmpl), without card and insurance numbers and codes.
+- Emails to a desk are answered (REQ-142): `sortMail` says what each email is, `sql/mail-answer.sql.tmpl` makes a request of what a person wrote, and
+  the worker in infra/cloudflare/mail-in hands them over: docs/changes/kit-0.114.0.md.
 - Screens: `payments/BankReceipts`, `mail-in/MailList`.
 
 How a brand adds it: docs/changes/kit-0.93.2.md in the almash repository.

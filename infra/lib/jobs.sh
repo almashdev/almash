@@ -85,7 +85,7 @@ cmd_job() {
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | ses-test | ai-test | invites-* | link-key) ;;
+    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | mail-in-key | ses-test | ai-test | invites-* | link-key) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -118,6 +118,13 @@ cmd_job() {
       [ "$s" != hub ] && [ -f "$STATE/web-$s.tag" ] || die "app-restart: $s is not a running site"
       ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "app-restart: $s did not start again; the old one keeps serving"
       echo "$s: restarted" ;;
+    *:mail-in-key)
+      # REQ-142: the secret the site shares with its mail worker; made by the email-routing workflow, never printed. The site reads it at start
+      grep -qxE '[0-9a-f]{64}' "$dir/mail-in.key" || die "mail-in-key: no key came with the job"
+      env_set "$(env_file "$s")" MAIL_IN_SECRET "$(cat "$dir/mail-in.key")"; rm -f "$dir/mail-in.key"
+      [ -f "$STATE/web-$s.tag" ] || die "mail-in-key: $s is not a running site"
+      ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "mail-in-key: $s did not start again; the old one keeps serving"
+      echo "$s: takes its emails" ;;
     *:errors-check)
       # read only and fit for a public log: errors, waiting customers and quiet jobs of 7 days (values and names are taken out)
       pg_super "$(reg_get "$s" db)" < "$dir/errors-check.sql" ;;
