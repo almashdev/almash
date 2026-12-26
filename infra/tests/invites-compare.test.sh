@@ -18,7 +18,9 @@ pg_super() {
   case "$sql" in
     *to_regprocedure*) echo "${READY:-t}" ;;
     *'app.invite_domains()') if [ "$1" = ajar_db ]; then echo "{\"$A\": null}"; else echo "${OTHER:-{\"$B\": \"2026-12-01\"\}}"; fi ;;
-    *) echo "$1 $(grep -oE "tighten|replace" <<<"$sql" | tail -n 1)" >> "$W/log"
+    # words || jsonb asks Postgres to read the words as JSON, and it refused: the answer is made text first (Dec 26)
+    *) [[ "$sql" == *"')::text" ]] || { echo "ERROR: the answer is not text" >&2; return 3; }
+       echo "$1 $(grep -oE "tighten|replace" <<<"$sql" | tail -n 1)" >> "$W/log"
        [ "$1 $(grep -oE "tighten|replace" <<<"$sql" | tail -n 1)" != "${FAIL:-}" ] || { echo "ERROR" >&2; return 3; } ;;
   esac
 }
