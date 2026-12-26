@@ -48,6 +48,9 @@ for n in 1 2; do run "$DB_URL" -1 -c "set role kit_owner" -c "set client_min_mes
 echo "== upgrade-email-ses-only.sql.tmpl on top, twice (kit 0.3.0: marketing may go through SES)"
 for n in 1 2; do run "$DB_URL" -1 -c "set role kit_owner" -c "set client_min_messages = warning" -f "$SQL/upgrade-email-ses-only.sql.tmpl" >/dev/null; done
 
+echo "== text-stop.sql.tmpl after them (it changes app.email_may_send, which upgrade-email-routing writes whole)"
+cat "$SQL/tests/fixtures/text-stop-brand.sql" "$SQL/patch-fn.sql.tmpl" "$SQL/text-stop.sql.tmpl" | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
+
 echo "== upgrade-email-routing.sql.tmpl on an outbox as kit 0.1.1 made it (database ${DB}_old)"
 OLD_URL="${ADMIN_URL%/*}/${DB}_old"
 run "$ADMIN_URL" -c "set client_min_messages = warning" -c "drop database if exists ${DB}_old" -c "create database ${DB}_old owner kit_owner"

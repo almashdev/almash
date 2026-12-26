@@ -7,3 +7,4 @@ export * from './hub-call.ts';
 export * from './quo-api.ts';
 export * from './quo-contacts.ts';
 export * from './hub-history.ts';
+export * from './text-stops.ts';

@@ -1292,9 +1292,9 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 25 2026 22:19 UTC (owner)
 - Owner: "Send an email blast on every holiday that says Merry Christmas or Happy New Year, stuff like that, and offers them a small discount, as well as points on their profile." Then: "Implement that across all businesses and for all holidays."
-- Rule: on the day of each holiday every customer who agreed to marketing email of that business gets one greeting, in the business's own name and look, with one small capped code and points where the business has them. Once a person and holiday, never late, never to someone who unsubscribed. Days of remembrance have the words only. An Admin changes the words, the gift and the days. A business that is not live, or has no mailing address or marketing switched off, has it ready and off. Built once in the kit.
-- Proof: packages/kit/src/sql/holiday-greetings.sql.tmpl, packages/kit/src/greetings (kit 0.85.0)
-- Test: packages/kit/src/sql/tests/52_holiday_greetings.sql, packages/kit/src/greetings/greetings.test.ts
+- Rule: on the day of each holiday every customer who agreed to marketing email of that business gets one greeting, in the business's own name and look, with one small capped code and points where the business has them. Once a person and holiday, never late, never to someone who unsubscribed or texted STOP to the shared line. Days of remembrance have the words only. An Admin changes the words, the gift and the days. A business that is not live, or has no mailing address or marketing switched off, has it ready and off. Built once in the kit.
+- Proof: packages/kit/src/sql/holiday-greetings.sql.tmpl, packages/kit/src/greetings (kit 0.85.0); packages/kit/src/sql/text-stop.sql.tmpl (kit 0.95.0), hub/db/migrations/0042_text_stops.sql
+- Test: packages/kit/src/sql/tests/52_holiday_greetings.sql, packages/kit/src/sql/tests/54_text_stop.sql, packages/kit/src/greetings/greetings.test.ts, hub/db/tests/40_text_stops.sql
 - Done when: each live business sent its first greeting on a holiday and its Admin page shows how many people it reached; the others have it ready with the switch off.
 
 ### REQ-133 Every build checked, tried, reviewed and fixed before it is called done
