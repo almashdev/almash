@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Alert, Clipboard, Image, Linking, Switch, Text, View } from 'react-native';
 import type { Act, Block, Field as F, Tone } from '../view';
 import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row, Sheet } from './ui';
@@ -10,6 +10,10 @@ import { VisitorMap } from './VisitorMap';
 import { drawMarketing } from './Marketing';
 import { Done } from './Done';
 import { FormVoice } from './voice-slot';
+import { useSavedFields } from './useSavedFields';
+import { afterSent } from '../fields-saved';
+import { blockKeys } from '../block-keys';
+import { foldRows } from '../form-rows';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -28,7 +32,7 @@ function QrBlock({ rows, alt }: { rows: string[]; alt: string }) {
 /** What a brand app registers for a `custom` block: its own React component for that key. */
 export type CustomBlocks = Record<string, (props: Record<string, unknown>, ctx: { go: (to: string) => void; run: Run; busy: boolean }) => React.ReactNode>;
 const eyebrowOf = (text: string, color: string) => <Text style={{ color, fontSize: type.small, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' }}>{text}</Text>;
-export type Run = (a: Act, values?: Record<string, unknown>) => Promise<{ ok: boolean; message?: string }>;
+export type Run = (a: Act, values?: Record<string, unknown>) => Promise<{ ok: boolean; message?: string; /** the page was read again after the send */ read?: boolean }>;
 /** A PDF (or other file) from the phone's document picker, checked for size and type before it is kept in the form. */
 function FileField({ f, value, set }: { f: Extract<F, { kind: 'file' }>; value: unknown; set: (v: unknown) => void }) {
   const { c } = useTheme();
@@ -66,14 +70,22 @@ function LongSelect({ f, value, set }: { f: Extract<F, { kind: 'select' }>; valu
 const tone = (t?: Tone): 'accent' | 'ok' | 'warn' | 'bad' => t ?? 'accent';
 
 function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Run; busy: boolean }) {
-  const [v, setV] = useState<Record<string, unknown>>(() => Object.fromEntries(b.fields.map((f) => [f.id, f.kind === 'switch' ? !!f.value : (f as { value?: string }).value ?? ''])));
+  const saved: Record<string, unknown> = Object.fromEntries(b.fields.map((f) => [f.id, f.kind === 'switch' ? !!f.value : (f as { value?: string }).value ?? '']));
+  const [v, setV] = useState(saved);
+  const [sent, setSent] = useState<Record<string, unknown> | null>(null);
+  const [more, setMore] = useState<number[]>([]);   // rows opened by hand, for each set of rows
+  useSavedFields(saved, setV);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per send, with the page that came back
+  useEffect(() => { if (sent) { setV((x) => afterSent(sent, saved, x)); setMore([]); } }, [sent]);
+  const { hidden, after } = foldRows(b.repeat ?? [], more, saved, v);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const { c } = useTheme();
   const missing = b.fields.filter((f) => 'required' in f && f.required && !String(v[f.id] ?? '').trim()).map((f) => f.label);
   const send = async () => {
     const r = await run(b.submit, v);
-    // a file that went up is not sent twice; everything typed stays
-    if (r.ok) setV((x) => Object.fromEntries(Object.entries(x).map(([k, y]) => [k, isPicked(y) ? '' : y])));
+    // a file that went up is not sent twice, nor is a message once its page came back; a form that only answers (an estimate) keeps what was typed
+    if (r.ok && r.read) setSent(v);
+    else if (r.ok) setV((x) => Object.fromEntries(Object.entries(x).map(([k, y]) => [k, isPicked(y) ? '' : y])));
     setMsg(r.message ? { ok: r.ok, text: r.message } : null);
   };
   const one = (f: F) => {
@@ -91,7 +103,8 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   return (
     <View style={{ gap: space.m }}>
       <FormVoice fields={b.fields} values={v} onFill={(got) => setV((x) => ({ ...x, ...got }))} />
-      {b.fields.map(one)}
+      {b.fields.map((f) => { if (hidden.has(f.id)) return null; const k = after.indexOf(f.id), add = b.repeat?.[k]?.add;
+        return add ? <Fragment key={f.id}>{one(f)}<Button kind="quiet" title={add} onPress={() => setMore((m) => (b.repeat ?? []).map((_, j) => (m[j] ?? 0) + (j === k ? 1 : 0)))} /></Fragment> : one(f); })}
       {missing.length ? <Text style={{ color: c.text2, fontSize: type.small }}>Still needed: {missing.join(', ')}</Text> : null}
       <Button title={b.submit.label} onPress={send} busy={busy} disabled={missing.length > 0} />
       {msg ? msg.ok ? <Done key={msg.text} tap={false}>{msg.text}</Done> : <Note kind="bad">{msg.text}</Note> : null}
@@ -158,6 +171,7 @@ export function Blocks({ blocks, go, run, busy, custom, ask }: { blocks: Block[]
       case 'qr': return <QrBlock key={i} rows={b.rows} alt={b.alt} />;
     }
   };
-  return <View style={{ gap: space.m }}>{blocks.map(draw)}</View>;
+  const keys = blockKeys(blocks);
+  return <View style={{ gap: space.m }}>{blocks.map((b, i) => <Fragment key={keys[i]}>{draw(b, i)}</Fragment>)}</View>;
 }
 export const confirmAct = (a: Act): Promise<boolean> => (a.confirm ? new Promise((res) => Alert.alert(a.label, a.confirm, [{ text: 'Cancel', style: 'cancel', onPress: () => res(false) }, { text: a.label, style: a.kind === 'danger' ? 'destructive' : 'default', onPress: () => res(true) }])) : Promise.resolve(true));
