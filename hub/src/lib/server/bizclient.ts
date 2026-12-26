@@ -27,6 +27,6 @@ export async function callBusiness<T = unknown>(business: string, method: 'GET' 
     return { ok: true, status: r.status, data: j.data as T, next_cursor: j.next_cursor ?? null, as_of: j.as_of ?? null };
   } catch (e) {
     const timeout = (e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError';
-    return { ok: false, status: 0, code: timeout ? 'timeout' : 'unreachable', message: timeout ? 'The business did not answer within 3 seconds.' : 'The business could not be reached.' };
+    return { ok: false, status: 0, code: timeout ? 'timeout' : 'unreachable', message: timeout ? `The business did not answer within ${(o.timeoutMs ?? 3000) / 1000} seconds.` : 'The business could not be reached.' };
   }
 }

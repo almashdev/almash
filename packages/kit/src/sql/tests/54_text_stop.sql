@@ -9,6 +9,9 @@ select test.eq('the list is taken whole', app.text_stops_set('["+15550100144", "
 select test.eq('and we know it now', app.text_stops_known(), true);
 select test.eq('the waiting marketing email of that person is held, the other goes', (select string_agg(to_address || ' ' || status, ', ' order by to_address) from app.notification_outbox where to_address in ('stop@example.test', 'go@example.test')), 'go@example.test queued, stop@example.test suppressed');
 select test.eq('no marketing, however the number was typed', app.email_may_send(' STOP@example.test', 'marketing'), false);
+select test.eq('nor with an extension or a second number beside it', (select string_agg(app.text_stop_key(x), ',') from unnest(array['555-010-0144 ext 12', '1 555 010 0144 x9']) x), '5550100144,5550100144');
+update app.fx_stop set phone = '555-010-0145 / 555-010-0144 ext. 2' where email = 'stop@example.test';
+select test.eq('two numbers in one field: both count', app.email_may_send('stop@example.test', 'marketing'), false);
 select test.eq('a booking email still goes', app.email_may_send('stop@example.test', 'booking'), true);
 select test.eq('somebody without a number is not held', app.email_may_send('none@example.test', 'marketing'), true);
 insert into app.contact_consent (email, brand_id, channel, status, basis, at) select a, 'greet', 'email', 'granted', 'express', now() from unnest(array['stop@example.test', 'go@example.test']) a;
@@ -20,4 +23,7 @@ select test.throws('nor one with something else in it', $q$select app.text_stops
 select test.eq('the last list stays', (select count(*) from app.text_stop), 1::bigint);
 update app.text_stop_sync set synced_at = now() - interval '25 hours';
 select app.greeting_save('{"enabled": true}');
+insert into app.greeting_run (code, on_date) values ('christmas', '2033-12-25');
+insert into app.greeting_send (run_id, email, name) select id, 'go@example.test', 'Go' from app.greeting_run where on_date = '2033-12-25';
+select test.eq('and one already under way stops', app.greeting_next(25, '2033-12-25 10:30-05'), '[]'::jsonb);
 select test.eq('greetings wait when the hub was silent for a day', app.greeting_open('2032-12-25 10:30-05'), 'waiting for the STOP list');

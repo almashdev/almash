@@ -2,7 +2,7 @@
 -- sends every business the whole list of numbers on STOP within a minute of a change and again every hour
 -- (POST /internal/v1/comms/stops, textStopsRoute in @almash/kit/comms). After platform.sql.tmpl and
 -- upgrade-email-routing.sql.tmpl (which writes app.email_may_send whole). Put patch-fn.sql.tmpl above this
--- text. No placeholders.
+-- text. No placeholders. A business with the holiday greetings takes them first: this text changes three of their functions.
 -- THE BUSINESS WRITES ONE FUNCTION FIRST, in the same migration, above this text:
 --   app.text_stop_phones(p_email text) returns setof text
 --       every phone number it holds for that address (customers, leads), as stored; read by lower(btrim(p_email)), on an index.
@@ -19,13 +19,13 @@ alter table app.text_stop_sync enable row level security;
 revoke all on app.text_stop, app.text_stop_sync from public, anon, authenticated, service_role;
 grant select on app.text_stop, app.text_stop_sync to service_role;
 
--- a number however it was typed: its last ten digits (a shorter one whole, from seven)
+-- a number however it was typed: without its extension, its last ten digits (a shorter one whole, from seven)
 create function app.text_stop_key(p_phone text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select case when length(d) >= 7 then right(d, 10) end from (select regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g') as d) x $$;
+  select case when length(d) >= 7 then right(d, 10) end from (select regexp_replace(regexp_replace(coalesce(p_phone, ''), '(x|#|poste).*$', '', 'i'), '[^0-9]', '', 'g') as d) x $$;
 
 create function app.email_texted_stop(p_email text) returns boolean
 language sql stable security definer set search_path = app, pg_temp as $$
-  select exists (select 1 from app.text_stop_phones(p_email) p(phone) join app.text_stop s on s.phone_key = app.text_stop_key(p.phone)) $$;
+  select exists (select 1 from app.text_stop_phones(p_email) p(phone) cross join lateral regexp_split_to_table(p.phone, '[,;/]') n(one) join app.text_stop s on s.phone_key = app.text_stop_key(n.one)) $$;
 
 -- did the hub tell us lately who is on STOP? The greetings wait until it did.
 create function app.text_stops_known() returns boolean
@@ -69,4 +69,5 @@ begin
   perform pg_temp.patch_fn('app.greeting_open(timestamptz)'::regprocedure, $o$if not s.enabled then return 'off'; end if;$o$,
     $n$if not s.enabled then return 'off'; end if;
   if not app.text_stops_known() then return 'waiting for the STOP list'; end if;$n$);
+  perform pg_temp.patch_fn('app.greeting_next(integer,timestamptz)'::regprocedure, $o$and h.enabled and s.enabled$o$, $n$and h.enabled and s.enabled and app.text_stops_known()$n$);
 end $$;
