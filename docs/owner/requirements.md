@@ -1321,6 +1321,24 @@ How to use this file:
 - Asked: Dec 26 2026 05:55 UTC (owner)
 - Owner: "I need you to simulate every single button press that's ever possible across any of the views and whatever across the website and app for every single one of the builds to make sure that none of the processes are weird or broken or whatever. And also like make sure that you're simulating all the scrolls and like signing, like literally every single part of every single build, and then fixing all of the bugs that you come across, making everything smoother. And if you come across any stupid processes, make those smoother and easier as well."
 - Rule: whole processes, not single buttons: a finger that scrolls the long pages, signs with several strokes, types with the keyboard open, uploads, and goes back halfway, for every role, on test copies with made-up people. Every step that repeats, confuses or is not needed is shortened. One list holds what was done, what broke, what is fixed and what could not be tested. The CarmaCars half has its own number there.
-- Proof: none yet
+- Proof: Dec 26 2026 12:18 UTC, found by the button press work: safe discounts live on Ajar (0224) and Boook (0226), merged in Zillions, CleanGuys and AdRunners (PR 139), TokenRocket still to come.
 - Test: packages/kit/src/native-app/hold-page.test.ts
 - Done when: every process of every role in every business is done start to finish by hand on the fixed version, the faults found are fixed and live, and the list says what could not be tested.
+
+### REQ-136 Every business repeats the investigations, not only the fixes
+- Status: in progress
+- Asked: Dec 26 2026 11:48 UTC (owner)
+- Owner: "all the relevant edits that have been done to today. Make sure that none of the threads are dormant and none of the work has just been paused and left aside. And also make sure that any of the relevant changes have been done to all of the other businesses." And at 11:49: "any of the work that we did to Karma Cars that resulted in edits that were effective, don't just do the edits, do the work that you did that helped you find those edits as well."
+- Rule: each business and the hub repeats the investigations that found faults, then fixes what it finds, and keeps one list with: checked, found, fixed, live.
+- Proof: none yet
+- Test: GAP
+- Done when: a list-<business>.md in the project folder almash-port/dec26 exists for all eight businesses and the hub, and every fault on it is live, or merged where the site is not open yet, or has a written reason.
+
+### REQ-137 Every dropdown is searchable
+- Status: in progress
+- Asked: Dec 26 2026 11:29 UTC (owner)
+- Owner: "the drop-down lists, which I've told you several times now to make very searchable, which they're still not"
+- Rule: every dropdown in every site, portal and app can be searched by typing. Built once in the kit and switched on by each brand.
+- Proof: none yet
+- Test: GAP
+- Done when: on every live business, website and app, each dropdown can be searched by typing.
