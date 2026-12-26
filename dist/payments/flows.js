@@ -1,0 +1,336 @@
+import { StripeError } from "./adapter.js";
+import { isLinkToken, linkTokenHash, newLinkToken } from "./paylink.js";
+import { cardTroubleAlert, withoutIds } from "./refusal.js";
+import { autoHoldStep, cardAccepted, intentFacts, payCardStep, splitCharge } from "./steps.js";
+export const paymentsDb = (repo, schema = 'app') => ({ rpc: (fn, args) => repo.rpc(fn, args, { schema }) });
+const words = (e) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+/** Capture an authorization, and when the capture call fails ask the processor what became of the payment before
+ *  anyone marks it failed (ported from the reference platform's release 44): a retry or a second settlement may have
+ *  captured it already, and a paid record must never read as unpaid. Returns the intent as the processor has it; throws
+ *  the original error only when the payment really is not captured. */
+export async function captureChecked(p, intentId, key, amountCents) {
+    try {
+        return await p.captureIntent(intentId, key, amountCents);
+    }
+    catch (e) {
+        const now = await p.retrieveIntent(intentId).catch(() => null);
+        if (now?.status === 'succeeded')
+            return now;
+        throw e;
+    }
+}
+/** The person's processor customer: read from the database, made at the processor once. On Airwallex the id on file is
+ *  never used: one of an older processor or environment is refused with every payment that carries it, so the person's own
+ *  customer is asked for each time (createCustomer finds it, or makes it). */
+export async function ensureCustomer(p, db, party, known) {
+    if (known && p.name !== 'airwallex')
+        return known;
+    const c = await p.createCustomer({ email: party.email, name: party.name, partyId: party.id, idempotencyKey: `customer:${party.id}` });
+    if (c.id !== known)
+        await db.rpc('payment_customer_set', { p_party: party.id, p_customer: c.id });
+    return c.id;
+}
+/** Staff start a link. The token is returned once, to send to the person; the database keeps only its hash. */
+export async function createPayLink(p, db, i) {
+    const token = newLinkToken();
+    const id = await db.rpc('payreq_create', { p_staff: i.staffId, p: { token_sha256: await linkTokenHash(token), reference: i.reference, party_id: i.party.id, kind: i.kind, amount_cents: i.amountCents ?? 0, reason: i.reason ?? null, expires_in: i.expiresIn ?? null } });
+    const intent = await linkIntent(p, await ensureCustomer(p, db, i.party, i.customerId), id, i, `payreq:${id}`);
+    await db.rpc('payreq_attach', { p_id: id, p_intent: intent.id });
+    return { id, token, clientSecret: intent.clientSecret, intentId: intent.id };
+}
+function linkIntent(p, customerId, id, i, key) {
+    const metadata = { reference: i.reference, payment_request_id: id, purpose: `link_${i.kind}` };
+    if (i.kind === 'setup')
+        return p.createCardSetup({ customerId, description: `Card on file: ${i.reference}`, metadata, idempotencyKey: key });
+    // a charge is authorized first too (manual capture), so a card the business does not take is never charged
+    return p.createIntent({ amountCents: i.amountCents ?? 0, customerId, capture: 'manual', extendedHold: i.kind === 'hold' && i.extendedHold === true,
+        description: `${i.kind === 'hold' ? 'Deposit hold' : 'Payment'}: ${i.reference}`, metadata, idempotencyKey: key });
+}
+/** The pay page's facts by token; null for anything that is not a link (a malformed token is never looked up). */
+export async function payLinkFacts(db, token) {
+    if (!isLinkToken(token))
+        return null;
+    return (await db.rpc('payreq_facts', { p_token_sha256: await linkTokenHash(token) })) ?? null;
+}
+/** The money has moved, or is about to: such a payment is never followed by another one. */
+export const paymentMoved = (i) => i.status === 'succeeded' || i.status === 'requires_capture' || i.status === 'processing';
+/** The payment behind a pay page, open for the person (REQ-112, reference platform REQ-1309). A card form lasts about 50
+ *  minutes: when it is over and nothing was paid, the payment is asked for again under the key it was first made with, so the
+ *  page still takes it. The adapter closes the old one first and gives every caller the same new one; one that was paid,
+ *  authorized or is with the bank is handed back as it is. `attach` keeps the new payment's id: when it refuses (the link was
+ *  closed meanwhile) the new payment is closed again. Only for a payment the business still waits for. */
+export async function renewedIntent(p, intentId, key, attach) {
+    const old = await p.retrieveIntent(intentId);
+    if (paymentMoved(old) || (old.clientSecret && old.status !== 'canceled'))
+        return old;
+    const md = old.metadata;
+    const next = await p.createIntent({ amountCents: old.amountCents, currency: old.currency, customerId: old.customerId ?? '', capture: md.capture === 'manual' || md.capture === 'preauth' ? 'manual' : 'automatic',
+        extendedHold: md.capture === 'preauth', saveCard: md.save_card === 'true', description: md.description ?? 'Payment', metadata: md, idempotencyKey: key });
+    const drop = async () => { if (next.id !== old.id && !paymentMoved(next) && next.status !== 'canceled')
+        await p.cancelIntent(next.id, `unused:${next.id}`); };
+    if (next.id !== old.id) {
+        // the old one is closed by now, except when it was made under another key: read again, and never two that can be paid
+        let is = await p.retrieveIntent(old.id);
+        if (!paymentMoved(is) && is.status !== 'canceled') {
+            try {
+                is = await p.cancelIntent(old.id, `renewed:${old.id}:${Date.now()}`);
+            }
+            catch (e) {
+                is = await p.retrieveIntent(old.id);
+                if (!paymentMoved(is) && is.status !== 'canceled') {
+                    await drop();
+                    throw e;
+                }
+            }
+        }
+        if (paymentMoved(is)) {
+            await drop();
+            return is;
+        }
+        try {
+            await attach(next);
+        }
+        catch (e) {
+            await drop();
+            throw e;
+        }
+    }
+    if (!paymentMoved(next) && (!next.clientSecret || next.status === 'canceled'))
+        throw new Error('The payment could not be opened again.');
+    return next;
+}
+/** What a pay page (or the phone app) shows for an open link: the card form, opened again when it was over; or a payment that
+ *  went through and is settled now with the business's own `settle`; or that it is being checked. Never throws for the
+ *  processor: with no form the page says that it could not be shown. */
+export async function payLinkNow(p, db, token, f, settle) {
+    const read = async (x) => {
+        if (x.status !== 'open' || !x.intent_id)
+            return null;
+        try {
+            if (x.kind === 'setup')
+                return await p.retrieveCardSetup(x.intent_id);
+            return await renewedIntent(p, x.intent_id, `payreq:${x.id}`, (i) => db.rpc('payreq_attach', { p_id: x.id, p_intent: i.id }));
+        }
+        catch (e) {
+            console.error(`the card form of pay link ${x.id} could not be opened: ${withoutIds(words(e))}`);
+            return null;
+        }
+    };
+    let i = await read(f);
+    if (i && paymentMoved(i)) {
+        const was = i.id;
+        await settle().catch((e) => console.error(`pay link ${f.id} was not settled: ${withoutIds(words(e))}`));
+        f = (await payLinkFacts(db, token)) ?? f;
+        if (f.status !== 'open')
+            i = null;
+        else if (f.intent_id !== was)
+            i = await read(f); // the card was of a kind the business does not take: the link asks for another
+    }
+    return { facts: f, intent: i && !paymentMoved(i) && i.clientSecret ? i : null, checking: !!i && paymentMoved(i) };
+}
+/** The browser says that the card form of this link did not open (`what`: a CARD_TROUBLE word): staff are told while the link is
+ *  still open. The business's action checks its rate limit first. Never throws: the person's page goes on. */
+export async function payLinkTrouble(db, token, what, tell) {
+    try {
+        const f = await payLinkFacts(db, token);
+        return f?.status === 'open' && await cardTroubleAlert(tell, what, { reference: f.reference, what: f.reason });
+    }
+    catch (e) {
+        console.error(`a card form that did not open could not be told: ${withoutIds(words(e))}`);
+        return false;
+    }
+}
+/** After the browser confirmed (and from the webhook): read the intent from the processor again and settle the link. */
+export async function settlePayLink(p, db, f, o = {}) {
+    if (!f.intent_id)
+        return { ok: false, reason: 'no_intent', message: 'This link is not ready yet.' };
+    let i = f.kind === 'setup' ? await p.retrieveCardSetup(f.intent_id) : await p.retrieveIntent(f.intent_id);
+    if (i.status === 'canceled')
+        return { ok: false, reason: 'canceled', message: 'This payment was cancelled. Nothing was charged.' };
+    const step = payCardStep(f.kind, i.status, i.card ? cardAccepted(i.card.funding, o.acceptFunding) : true);
+    if (step === 'refuse') {
+        // the card is not one the business takes: the authorization is voided, and the same link asks for another card
+        await p.cancelIntent(i.id, `void:${i.id}`);
+        const fresh = await p.createIntent({ amountCents: i.amountCents, customerId: i.customerId ?? '', capture: 'manual', description: `Payment: ${i.metadata.reference ?? ''}`.trim(), metadata: { ...i.metadata }, idempotencyKey: `payreq:${f.id}:after:${i.id}` });
+        await db.rpc('payreq_attach', { p_id: f.id, p_intent: fresh.id });
+        return { ok: false, reason: 'card_not_accepted', message: 'That kind of card is not accepted here. Nothing was charged: please use another card.' };
+    }
+    if (step === 'capture') {
+        // the link may have closed while the card form was open (a new link, a new price, a cancelled order): asked before the
+        // money moves, so an authorization on a closed link is let go, never captured
+        const now = await db.rpc('payreq_settle', { p_id: f.id, p_intent: { ...intentFacts(i), error: null } });
+        if (!now.ok && ['canceled', 'expired', 'amount', 'other_intent'].includes(now.reason ?? '')) {
+            await p.cancelIntent(i.id, `void:${i.id}`);
+            return { ok: false, reason: 'closed', message: 'This payment link was replaced, so nothing was charged. Please open the payment page again.' };
+        }
+        i = await captureChecked(p, i.id, `capture:${i.id}`);
+    }
+    let res;
+    try {
+        res = await db.rpc('payreq_settle', { p_id: f.id, p_intent: intentFacts(i) });
+    }
+    catch (e) {
+        // a hold that cannot be recorded (one is already in place): the authorization is voided, so there are never two holds
+        if (f.kind === 'hold' && i.status === 'requires_capture')
+            await p.cancelIntent(i.id, `void:${i.id}`).catch(() => undefined);
+        throw e;
+    }
+    if (res.ok)
+        return { ok: true, paymentId: res.payment_id ?? null };
+    return { ok: false, reason: res.reason ?? 'not_settled', message: res.reason === 'declined' ? (i.lastError ?? 'The card was declined.') : res.reason === 'pending' ? 'The bank has not confirmed yet.' : 'This payment could not be recorded.' };
+}
+// ---- the webhook
+/** One webhook event, applied once: claimed first, marked done only when `apply` finished, and let go when it failed, so
+ *  the processor's next try applies it again (sql/payments-webhook-guards.sql.tmpl). Answer the processor with what it
+ *  returns. `apply` runs the event's database calls and settles the link, and must let a failure through: a caught one
+ *  marks the event done with the payment not settled. Running it again is safe: every step is keyed by the processor's ids. */
+export async function applyEventOnce(db, e, apply) {
+    const claim = await db.rpc('payment_event_claim', { p_id: e.id, p_type: e.type });
+    if (claim === 'done')
+        return { status: 200, body: { ok: true, repeat: true } };
+    if (claim !== 'apply')
+        return { status: 409, body: { error: 'in progress, retry' } };
+    try {
+        await apply();
+        await db.rpc('payment_event_done', { p_id: e.id });
+        return { status: 200, body: { ok: true } };
+    }
+    catch (err) {
+        console.error(`payment event ${e.id} was not applied and will be tried again: ${withoutIds(words(err))}`);
+        await db.rpc('payment_event_release', { p_id: e.id }).catch(() => undefined); // not let go: the claim lapses by itself
+        return { status: 500, body: { error: 'not applied, retry' } };
+    }
+}
+/** One charge of the card on file for everything open (the parts in order), recorded as one payment split across them. */
+export async function chargeCardOnFile(p, db, i) {
+    const split = splitCharge(i.parts, i.amountCents);
+    let intent;
+    try {
+        intent = await p.chargeOffSession({ amountCents: split.totalCents, customerId: i.card.customerId, paymentMethodId: i.card.paymentMethodId, description: i.description,
+            metadata: { reference: i.reference, purpose: 'card_on_file' }, idempotencyKey: `charge:${i.chargeKey}` });
+    }
+    catch (e) {
+        return { ok: false, reason: e instanceof StripeError ? (e.code ?? 'declined') : 'error', message: words(e) };
+    }
+    const paymentId = await db.rpc('payment_record', { p: { reference: i.reference, party_id: i.partyId, kind: 'charge', off_session: true, intent: intentFacts(intent), parts: split.allocations.map((a) => ({ part: a.part, amount_cents: a.amountCents })) } });
+    if (intent.status === 'succeeded')
+        return { ok: true, paymentId, amountCents: split.totalCents };
+    return { ok: false, reason: intent.status === 'requires_action' ? 'authentication_required' : 'declined', message: intent.lastError ?? 'The card was declined.' };
+}
+/** A deposit hold on the card on file, with the person away (the day of the service). A hold the bank wants approved
+ *  is voided: the caller sends the person a pay link instead. */
+export async function holdCardOnFile(p, db, i) {
+    let intent = null, error;
+    try {
+        intent = await p.chargeOffSession({ amountCents: i.amountCents, customerId: i.card.customerId, paymentMethodId: i.card.paymentMethodId, capture: 'manual', extendedHold: i.extendedHold,
+            description: `Deposit hold: ${i.reference}`, metadata: { reference: i.reference, purpose: 'hold_card_on_file' }, idempotencyKey: `hold:${i.holdKey}` });
+        // a repeated key can answer with the hold as it was the first time, one that was given back since: read what it is now
+        if (intent.status === 'requires_capture')
+            intent = await p.retrieveIntent(intent.id);
+    }
+    catch (e) {
+        error = e;
+    }
+    const step = autoHoldStep(intent, error);
+    if (step.next === 'failed') {
+        if (intent && step.cancel)
+            await p.cancelIntent(intent.id, `void:${intent.id}`).catch(() => undefined);
+        return { ok: false, reason: 'hold_failed', message: step.reason };
+    }
+    try {
+        const paymentId = await db.rpc('payment_record', { p: { reference: i.reference, party_id: i.partyId, kind: 'hold', off_session: true, intent: intentFacts(intent) } });
+        return { ok: true, paymentId, captureBefore: intent.captureBefore, extended: intent.extendedAuth };
+    }
+    catch (e) {
+        await p.cancelIntent(intent.id, `void:${intent.id}`).catch(() => undefined); // never a hold the ledger does not know
+        return { ok: false, reason: 'not_recorded', message: words(e) };
+    }
+}
+/** A deposit hold taken again before the bank lets the old one go, or for another amount (sql/hold-renew.sql.tmpl): the new hold
+ *  first, then the books in one step, then the old one is cancelled. A new hold that fails leaves the old one as it is.
+ *  `holdKey` must change with every new try, and stay the same for a try that is repeated. */
+export async function renewHold(p, db, i) {
+    const swap = { rpc: async (fn, args) => {
+            if (fn !== 'payment_record')
+                return db.rpc(fn, args);
+            const go = () => db.rpc('hold_renewed', { p_old: i.oldIntentId, ...args });
+            try {
+                return await go();
+            }
+            catch {
+                return go();
+            } // an answer that was lost on the way: asked twice, it says the same
+        } };
+    const r = await holdCardOnFile(p, swap, i);
+    // the old one: a cancel that fails is tried once more, then the bank lets it go by itself on its last day
+    if (r.ok) {
+        const drop = () => p.cancelIntent(i.oldIntentId, `void:${i.oldIntentId}`);
+        await drop().catch(drop).catch(() => console.error(`hold ${i.reference}: the old hold could not be let go; it lapses by itself`));
+    }
+    return r;
+}
+/** Capture a hold (all, or part and release the rest), or release it. The processor first, then the ledger. */
+export async function captureHold(p, db, intentId, amountCents) {
+    const i = await captureChecked(p, intentId, `capture:${intentId}`, amountCents);
+    return { paymentId: await db.rpc('hold_captured', { p_intent: intentId, p_amount_cents: i.amountReceivedCents || amountCents }) };
+}
+export async function releaseHold(p, db, intentId) {
+    await p.cancelIntent(intentId, `void:${intentId}`);
+    return { paymentId: await db.rpc('hold_released', { p_intent: intentId }) };
+}
+// ---- Connect Express payouts
+/** Start (or continue) onboarding: the account is made once per person, and a fresh one-use link is returned. */
+export async function connectOnboarding(p, db, i) {
+    let accountId = i.accountId ?? null;
+    if (!accountId) {
+        const a = await p.createConnectAccount({ email: i.party.email, partyId: i.party.id, country: i.country, idempotencyKey: `connect:${i.party.id}` });
+        accountId = a.id;
+        await db.rpc('connect_account_sync', { p: accountFacts(a, i.party.id) });
+    }
+    return { accountId, url: (await p.createAccountLink({ accountId, refreshUrl: i.refreshUrl, returnUrl: i.returnUrl })).url };
+}
+/** The return page: read the account from the processor and keep what it says (never trust the return URL itself). */
+export async function connectRefresh(p, db, accountId, partyId) {
+    const a = await p.retrieveConnectAccount(accountId);
+    await db.rpc('connect_account_sync', { p: accountFacts(a, partyId ?? a.metadata.party_id ?? null) });
+    return { payoutsEnabled: a.payoutsEnabled, currentlyDue: a.currentlyDue };
+}
+const accountFacts = (a, partyId) => ({ account_id: a.id, party_id: partyId, charges_enabled: a.chargesEnabled, payouts_enabled: a.payoutsEnabled, details_submitted: a.detailsSubmitted, country: a.country, currently_due: a.currentlyDue, disabled_reason: a.disabledReason });
+/** What the payee gets of a gross amount: the platform keeps a percentage (basis points) and a fixed fee. Whole cents;
+ *  the rounding goes to the payee, and a fee above the gross leaves nothing to pay rather than a negative payout. */
+export function payoutSplit(grossCents, feeBps, fixedFeeCents = 0) {
+    if (!Number.isInteger(grossCents) || grossCents < 0 || !Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10_000 || !Number.isInteger(fixedFeeCents) || fixedFeeCents < 0)
+        throw new Error('A payout split needs whole cents and a fee between 0 and 100%.');
+    const platformCents = Math.min(grossCents, Math.floor((grossCents * feeBps) / 10_000) + fixedFeeCents);
+    return { payeeCents: grossCents - platformCents, platformCents };
+}
+/** Owner rule 2026-11-24: no card processor runs Connect payouts, so a payout whose hold has passed becomes
+ *  an Admin To do (sql/manual-payout.sql.tmpl): the Admin sends the e-Transfer and marks the To do done, which records
+ *  the payout as sent by hand. Run it from the tick in place of runPayouts. Returns how many To dos were added. */
+export async function queueManualPayouts(db, o = {}) {
+    return Number((await db.rpc('payouts_manual_todos', { p_limit: o.limit ?? 50 })) ?? 0);
+}
+/** The tick: send every payout whose hold window has passed. The database claims each one once; the transfer's
+ *  idempotency key is the payout's id, so a run that died after Stripe answered sends nothing twice. A failure is
+ *  recorded on that payout and never stops the others. */
+export async function runPayouts(p, db, o = {}) {
+    // cards may be off: payouts stay queued (none is claimed or failed) until a Connect provider runs
+    if (p.name === 'off')
+        return { sent: 0, failed: 0, errors: [] };
+    const due = (await db.rpc('payout_claim', { p_limit: o.limit ?? 20 })) ?? [];
+    const out = { sent: 0, failed: 0, errors: [] };
+    for (const d of due) {
+        try {
+            const t = await p.createTransfer({ accountId: d.account_id, amountCents: Number(d.amount_cents), currency: d.currency, description: `Payout ${d.reference}`, metadata: { payout_id: d.id, reference: d.reference },
+                idempotencyKey: d.idempotency_key, sourceChargeId: o.fromCharge ? d.source_charge_id ?? undefined : undefined, transferGroup: d.reference });
+            await db.rpc('payout_sent', { p_id: d.id, p_transfer: t.id });
+            out.sent++;
+        }
+        catch (e) {
+            out.failed++;
+            out.errors.push({ id: d.id, error: words(e) });
+            await db.rpc('payout_failed', { p_id: d.id, p_error: words(e) }).catch(() => undefined);
+        }
+    }
+    return out;
+}
