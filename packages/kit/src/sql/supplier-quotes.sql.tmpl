@@ -107,18 +107,18 @@ create function app.sourcing_id(p jsonb, p_key text) returns uuid language plpgs
 declare v text := nullif(btrim(coalesce(p ->> p_key, '')), '');
 begin
   if v is null then return null; end if;
-  if v !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then raise exception 'That link is not right. Open the page again.' using errcode = '22023'; end if;
+  if v !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then raise exception 'That link is not right. Open the page again.' using errcode = 'P0001'; end if;
   return v::uuid;
 end $$;
 create function app.sourcing_num(p jsonb, p_key text, p_what text) returns numeric language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
 begin
   return nullif(btrim(coalesce(p ->> p_key, '')), '')::numeric;
-exception when others then raise exception '% is a number.', p_what using errcode = '22023';
+exception when others then raise exception '% is a number.', p_what using errcode = 'P0001';
 end $$;
 create function app.sourcing_day(p jsonb, p_key text, p_what text) returns date language plpgsql stable set search_path = pg_catalog, pg_temp as $$
 begin
   return nullif(btrim(coalesce(p ->> p_key, '')), '')::date;
-exception when others then raise exception '% is a date.', p_what using errcode = '22023';
+exception when others then raise exception '% is a date.', p_what using errcode = 'P0001';
 end $$;
 
 create function app.sourcing_quote_json(q app.sourcing_quote) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
@@ -136,22 +136,22 @@ declare i app.sourcing_item; v_id uuid := app.sourcing_id(p, 'id'); v_n numeric 
 begin
   if v_id is not null then
     select * into i from app.sourcing_item where id = v_id for update;
-    if i.id is null then raise exception 'That was not found. Open the page again.' using errcode = 'P0002'; end if;
-    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from i.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = '22023'; end if;
-    if (p ->> 'work')::boolean is distinct from i.work and p ? 'work' and exists (select 1 from app.sourcing_quote where item_id = i.id) then raise exception 'It has quotes. Add a new one for the %.', case when i.work then 'product' else 'work' end using errcode = '22023'; end if;   -- a price for one is not a price for the job
+    if i.id is null then raise exception 'That was not found. Open the page again.' using errcode = 'P0001'; end if;
+    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from i.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = 'P0001'; end if;
+    if (p ->> 'work')::boolean is distinct from i.work and p ? 'work' and exists (select 1 from app.sourcing_quote where item_id = i.id) then raise exception 'It has quotes. Add a new one for the %.', case when i.work then 'product' else 'work' end using errcode = 'P0001'; end if;   -- a price for one is not a price for the job
   else
     i.requested := true; i.work := false;
   end if;
   i.title := app.sourcing_txt(p, 'title', i.title, 200);
-  if length(coalesce(i.title, '')) < 2 then raise exception 'Say what we want to buy.' using errcode = '22023'; end if;
-  if v_n is not null and (v_n <> trunc(v_n) or v_n not between 1 and 100000000) then raise exception 'How many is a whole number above zero.' using errcode = '22023'; end if;
+  if length(coalesce(i.title, '')) < 2 then raise exception 'Say what we want to buy.' using errcode = 'P0001'; end if;
+  if v_n is not null and (v_n <> trunc(v_n) or v_n not between 1 and 100000000) then raise exception 'How many is a whole number above zero.' using errcode = 'P0001'; end if;
   i.requested := coalesce((p ->> 'requested')::boolean, i.requested);
   i.work := coalesce((p ->> 'work')::boolean, i.work);
   i.spec := app.sourcing_txt(p, 'spec', i.spec, 2000);
   if p ? 'quantity' then i.quantity := v_n; end if;
   if p ? 'closed' then i.closed_at := case when (p ->> 'closed')::boolean then coalesce(i.closed_at, now()) end; end if;
   if v_id is null then
-    if v_ref is not null and app.sourcing_about(v_kind, v_ref) is null then raise exception 'What this is for was not found. Open the page again.' using errcode = 'P0002'; end if;
+    if v_ref is not null and app.sourcing_about(v_kind, v_ref) is null then raise exception 'What this is for was not found. Open the page again.' using errcode = 'P0001'; end if;
     insert into app.sourcing_item (title, work, requested, spec, quantity, about_kind, about_ref, created_by)
       values (i.title, i.work, i.requested, i.spec, i.quantity, case when v_ref is not null then v_kind end, v_ref, p_staff) returning * into i;
     perform app.sourcing_said('asked for quotes: ' || i.title, i.id, p_staff);
@@ -160,7 +160,7 @@ begin
     perform app.sourcing_said('changed ' || i.title, i.id, p_staff);
   end if;
   return jsonb_build_object('ok', true, 'id', i.id);
-exception when unique_violation then raise exception 'There is an open one with that name. Use it, or give this one another name.' using errcode = '22023';
+exception when unique_violation then raise exception 'There is an open one with that name. Use it, or give this one another name.' using errcode = 'P0001';
 end $$;
 
 create function app.sourcing_supplier_save(p jsonb, p_staff uuid) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
@@ -171,11 +171,11 @@ begin
   end if;
   if v_id is not null then
     select * into s from app.sourcing_supplier where id = v_id for update;
-    if s.id is null then raise exception 'That supplier was not found.' using errcode = 'P0002'; end if;
-    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from s.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = '22023'; end if;
+    if s.id is null then raise exception 'That supplier was not found.' using errcode = 'P0001'; end if;
+    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from s.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = 'P0001'; end if;
   elsif v_ref is not null then   -- one the business has already
     select * into k from app.sourcing_known() x where x.kind = p ->> 'kind' and x.ref = v_ref;
-    if k.ref is null then raise exception 'That supplier was not found.' using errcode = 'P0002'; end if;
+    if k.ref is null then raise exception 'That supplier was not found.' using errcode = 'P0001'; end if;
     perform pg_advisory_xact_lock(hashtext('sourcing:' || v_ref));
     select * into s from app.sourcing_supplier where kind = k.kind and ref = v_ref for update;
     if s.id is null then   -- typed by hand earlier under the same name: that row becomes this supplier
@@ -187,16 +187,16 @@ begin
     end if;
   end if;
   s.kind := coalesce(app.sourcing_txt(p, 'kind', s.kind, 31), 'other');
-  if s.kind !~ '^[a-z][a-z_]{1,30}$' then raise exception 'Choose what kind of supplier it is.' using errcode = '22023'; end if;
+  if s.kind !~ '^[a-z][a-z_]{1,30}$' then raise exception 'Choose what kind of supplier it is.' using errcode = 'P0001'; end if;
   s.name := app.sourcing_txt(p, 'name', s.name, 160);
-  if length(coalesce(s.name, '')) < 2 then raise exception 'Give the supplier''s name.' using errcode = '22023'; end if;
+  if length(coalesce(s.name, '')) < 2 then raise exception 'Give the supplier''s name.' using errcode = 'P0001'; end if;
   s.url := app.sourcing_txt(p, 'url', s.url, 1000);
-  if s.url !~* '^https?://' then raise exception 'The supplier''s link starts with https://' using errcode = '22023'; end if;
+  if s.url !~* '^https?://' then raise exception 'The supplier''s link starts with https://' using errcode = 'P0001'; end if;
   s.contact_name := app.sourcing_txt(p, 'contact_name', s.contact_name, 160);
   s.contact_email := lower(app.sourcing_txt(p, 'contact_email', s.contact_email, 320));
   s.contact_phone := app.sourcing_txt(p, 'contact_phone', s.contact_phone, 60);
   s.card := coalesce(app.sourcing_txt(p, 'card', s.card, 10), 'not_asked');
-  if s.card not in ('yes', 'no', 'no_answer', 'not_asked') then raise exception 'Say whether they take a card.' using errcode = '22023'; end if;
+  if s.card not in ('yes', 'no', 'no_answer', 'not_asked') then raise exception 'Say whether they take a card.' using errcode = 'P0001'; end if;
   s.other_payment := app.sourcing_txt(p, 'other_payment', s.other_payment, 300);
   s.next_action := app.sourcing_txt(p, 'next_action', s.next_action, 300);
   if p ? 'next_action_on' then s.next_action_on := app.sourcing_day(p, 'next_action_on', 'The day of the next step'); end if;
@@ -210,7 +210,7 @@ begin
       other_payment = s.other_payment, next_action = s.next_action, next_action_on = s.next_action_on, notes = s.notes, updated_at = now() where id = s.id;
   end if;
   return jsonb_build_object('ok', true, 'id', s.id);
-exception when unique_violation then raise exception 'That supplier is already in the list.' using errcode = '22023';
+exception when unique_violation then raise exception 'That supplier is already in the list.' using errcode = 'P0001';
 end $$;
 
 -- A quote added or changed. supplier_id is a supplier of the list; or ref and kind, one of the business's own; or supplier, a new
@@ -221,24 +221,24 @@ declare q app.sourcing_quote; o app.sourcing_quote; i app.sourcing_item; v_sup u
 begin
   if v_id is not null then
     select * into q from app.sourcing_quote where id = v_id for update;
-    if q.id is null then raise exception 'That quote was not found.' using errcode = 'P0002'; end if;
-    if q.set_aside_at is not null then raise exception 'That quote was set aside. Add a new one.' using errcode = '22023'; end if;
-    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from q.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = '22023'; end if;
+    if q.id is null then raise exception 'That quote was not found.' using errcode = 'P0001'; end if;
+    if q.set_aside_at is not null then raise exception 'That quote was set aside. Add a new one.' using errcode = 'P0001'; end if;
+    if p ? 'rev' and p ->> 'rev' is distinct from extract(epoch from q.updated_at)::text then raise exception 'Somebody changed it since you opened it. Close it and look again.' using errcode = 'P0001'; end if;
   end if;
   select * into i from app.sourcing_item where id = coalesce(q.item_id, app.sourcing_id(p, 'item_id')) for share;
-  if i.id is null then raise exception 'Choose what the quote is for.' using errcode = '22023'; end if;
-  if q.id is null and i.closed_at is not null then raise exception '% is closed. Open it again to add a quote.', i.title using errcode = '22023'; end if;
+  if i.id is null then raise exception 'Choose what the quote is for.' using errcode = 'P0001'; end if;
+  if q.id is null and i.closed_at is not null then raise exception '% is closed. Open it again to add a quote.', i.title using errcode = 'P0001'; end if;
   -- how they can be paid is often in the quote itself: kept on the supplier. "Not asked" never wipes an answer.
   v_pay := (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(p) e(k, v) where k in ('card', 'other_payment') and v not in ('"not_asked"', '""', 'null'));
   if q.id is not null then v_sup := q.supplier_id;
   elsif v_sup is null and app.sourcing_id(p, 'ref') is not null then v_sup := (app.sourcing_supplier_save(jsonb_build_object('ref', p ->> 'ref', 'kind', p ->> 'kind'), p_staff) ->> 'id')::uuid;
   elsif v_sup is null then
     v_name := app.sourcing_txt(p, 'supplier', null, 160);
-    if v_name is null then raise exception 'Choose the supplier.' using errcode = '22023'; end if;
+    if v_name is null then raise exception 'Choose the supplier.' using errcode = 'P0001'; end if;
     select id into v_sup from app.sourcing_supplier where lower(btrim(name)) = lower(v_name) and kind = coalesce(app.sourcing_txt(p, 'kind', null, 31), 'other');
     if v_sup is null then v_sup := (app.sourcing_supplier_save(jsonb_build_object('name', v_name, 'kind', p ->> 'kind'), p_staff) ->> 'id')::uuid; end if;
   end if;
-  if not exists (select 1 from app.sourcing_supplier where id = v_sup) then raise exception 'That supplier was not found.' using errcode = 'P0002'; end if;
+  if not exists (select 1 from app.sourcing_supplier where id = v_sup) then raise exception 'That supplier was not found.' using errcode = 'P0001'; end if;
   if v_pay <> '{}' then perform app.sourcing_supplier_save(v_pay || jsonb_build_object('id', v_sup), p_staff); end if;
   if q.id is null then select * into q from app.sourcing_quote where item_id = i.id and supplier_id = v_sup and set_aside_at is null and unit_price is null for update;
     if q.id is not null then p := (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(p) e(k, v) where v not in ('""', 'null')); end if;   -- what the waiting row says already stays
@@ -249,7 +249,7 @@ begin
   if p ? 'unit_price' then q.unit_price := round(app.sourcing_num(p, 'unit_price', 'The price'), 4); end if;
   if p ? 'moq' then
     v_n := app.sourcing_num(p, 'moq', 'The smallest order');
-    if v_n is not null and (v_n <> trunc(v_n) or v_n not between 1 and 100000000) then raise exception 'The smallest order is a whole number above zero.' using errcode = '22023'; end if;
+    if v_n is not null and (v_n <> trunc(v_n) or v_n not between 1 and 100000000) then raise exception 'The smallest order is a whole number above zero.' using errcode = 'P0001'; end if;
     q.moq := v_n;
   end if;
   q.currency := upper(app.sourcing_txt(p, 'currency', q.currency, 3));
@@ -264,17 +264,17 @@ begin
   if i.work then q.price_terms := case when q.unit_price is not null then 'all_in' end; q.moq := null; q.shipping := null; q.samples := null; end if;   -- a piece of work has one price, everything in it
   if jsonb_typeof(p -> 'asked') = 'array' then q.asked := array(select distinct x from jsonb_array_elements_text(p -> 'asked') x order by x); end if;
   q.asked := coalesce(q.asked, '{}');
-  if not q.asked <@ array['unit_price', 'price_terms', 'moq', 'shipping', 'lead_time', 'samples'] then raise exception 'Say which answers you wait for.' using errcode = '22023'; end if;
+  if not q.asked <@ array['unit_price', 'price_terms', 'moq', 'shipping', 'lead_time', 'samples'] then raise exception 'Say which answers you wait for.' using errcode = 'P0001'; end if;
   if q.unit_price is null then
     q.currency := null;
-    if not 'unit_price' = any (q.asked) then raise exception 'Give the price, or mark that you asked for it and have no answer yet.' using errcode = '22023'; end if;
-  elsif q.unit_price <= 0 or q.unit_price > 1000000000 then raise exception 'The price is above zero.' using errcode = '22023';
-  elsif coalesce(q.currency, '') !~ '^[A-Z]{3}$' then raise exception 'Choose the currency the supplier quoted in.' using errcode = '22023';
+    if not 'unit_price' = any (q.asked) then raise exception 'Give the price, or mark that you asked for it and have no answer yet.' using errcode = 'P0001'; end if;
+  elsif q.unit_price <= 0 or q.unit_price > 1000000000 then raise exception 'The price is above zero.' using errcode = 'P0001';
+  elsif coalesce(q.currency, '') !~ '^[A-Z]{3}$' then raise exception 'Choose the currency the supplier quoted in.' using errcode = 'P0001';
   end if;
-  if q.price_terms not in ('all_in', 'exw', 'fob', 'cif', 'ddp', 'other') then raise exception 'Choose what the price includes.' using errcode = '22023'; end if;
-  if q.link !~* '^https?://' then raise exception 'The link starts with https://' using errcode = '22023'; end if;
-  if q.quoted_on > (now() at time zone '{{TIMEZONE}}')::date then raise exception 'The day of the quote is in the future.' using errcode = '22023'; end if;
-  if q.valid_until < q.quoted_on then raise exception 'The price ends before the day of the quote.' using errcode = '22023'; end if;
+  if q.price_terms not in ('all_in', 'exw', 'fob', 'cif', 'ddp', 'other') then raise exception 'Choose what the price includes.' using errcode = 'P0001'; end if;
+  if q.link !~* '^https?://' then raise exception 'The link starts with https://' using errcode = 'P0001'; end if;
+  if q.quoted_on > (now() at time zone '{{TIMEZONE}}')::date then raise exception 'The day of the quote is in the future.' using errcode = 'P0001'; end if;
+  if q.valid_until < q.quoted_on then raise exception 'The price ends before the day of the quote.' using errcode = 'P0001'; end if;
   if (o.file_key, o.source_text) is distinct from (q.file_key, q.source_text) and (o.file_key is not null or o.source_text is not null) then
     q.earlier := q.earlier || jsonb_build_object('file_key', o.file_key, 'source_text', o.source_text, 'at', now()); end if;
   if (o.unit_price, o.currency, o.price_terms, o.moq, o.file_key, o.source_text) is distinct from (q.unit_price, q.currency, q.price_terms, q.moq, q.file_key, q.source_text)
@@ -288,18 +288,18 @@ begin
   end if;
   perform app.sourcing_said(case when q.unit_price is null then 'waits for a quote: ' when o.id is null or o.unit_price is null then 'added a quote: ' else 'changed a quote: ' end || i.title, i.id, p_staff);
   return jsonb_build_object('ok', true, 'id', q.id);
-exception when unique_violation then raise exception 'That quote is already in the list.' using errcode = '22023';
+exception when unique_violation then raise exception 'That quote is already in the list.' using errcode = 'P0001';
 end $$;
 
 create function app.sourcing_quote_confirm(p jsonb, p_staff uuid) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare q app.sourcing_quote;
 begin
   select * into q from app.sourcing_quote where id = app.sourcing_id(p, 'id') and set_aside_at is null for update;
-  if q.id is null then raise exception 'That quote was not found.' using errcode = 'P0002'; end if;
-  if q.unit_price is null then raise exception 'There is no price to confirm.' using errcode = '22023'; end if;
+  if q.id is null then raise exception 'That quote was not found.' using errcode = 'P0001'; end if;
+  if q.unit_price is null then raise exception 'There is no price to confirm.' using errcode = 'P0001'; end if;
   -- the price the person saw: one changed meanwhile is looked at again
   if (app.sourcing_num(p, 'unit_price', 'The price'), p ->> 'currency', p ->> 'price_terms', app.sourcing_num(p, 'moq', 'The smallest order')) is distinct from (q.unit_price, q.currency, q.price_terms, q.moq::numeric) then
-    raise exception 'The quote changed. Look at it again.' using errcode = '22023'; end if;
+    raise exception 'The quote changed. Look at it again.' using errcode = 'P0001'; end if;
   update app.sourcing_quote set verified_at = coalesce(verified_at, now()), verified_by = coalesce(verified_by, p_staff), updated_at = now() where id = q.id;
   perform app.sourcing_said('confirmed a price: ' || (select title from app.sourcing_item where id = q.item_id), q.item_id, p_staff);
   return jsonb_build_object('ok', true, 'id', q.id);
@@ -308,9 +308,9 @@ end $$;
 create function app.sourcing_quote_aside(p jsonb, p_staff uuid) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare v_item uuid; v_why text := app.sourcing_txt(p, 'why', null, 300);
 begin
-  if v_why is null then raise exception 'Say why it is set aside.' using errcode = '22023'; end if;
+  if v_why is null then raise exception 'Say why it is set aside.' using errcode = 'P0001'; end if;
   update app.sourcing_quote set set_aside_at = now(), set_aside_by = p_staff, set_aside_why = v_why, updated_at = now() where id = app.sourcing_id(p, 'id') and set_aside_at is null returning item_id into v_item;
-  if v_item is null then raise exception 'That quote was not found.' using errcode = 'P0002'; end if;
+  if v_item is null then raise exception 'That quote was not found.' using errcode = 'P0001'; end if;
   perform app.sourcing_said('set a quote aside: ' || (select title from app.sourcing_item where id = v_item), v_item, p_staff);
   return jsonb_build_object('ok', true);
 end $$;

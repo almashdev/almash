@@ -88,9 +88,9 @@ declare f app.step_flow; fx jsonb; d app.step_def; o app.step_override; c jsonb;
   v_items jsonb; v_block jsonb;
 begin
   select * into f from app.step_flow where flow = p_flow;
-  if f.flow is null then raise exception 'No such pipeline.' using errcode = 'P0002'; end if;
+  if f.flow is null then raise exception 'No such pipeline.' using errcode = 'P0001'; end if;
   fx := app.step_facts(p_flow, p_subject);
-  if fx is null then raise exception 'No such subject.' using errcode = 'P0002'; end if;
+  if fx is null then raise exception 'No such subject.' using errcode = 'P0001'; end if;
   select * into p from app.step_pipeline where flow = p_flow and subject_id = p_subject;
   for d in select * from app.step_def where flow = p_flow order by sort loop
     c := coalesce(fx -> 'codes' -> d.code, '{}');
@@ -169,9 +169,9 @@ language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare p app.step_pipeline;
 begin
   select * into p from app.step_pipeline where flow = p_flow and subject_id = p_subject for update;
-  if p.flow is null or p.stage is null then raise exception 'Nothing is waiting on this one.' using errcode = 'P0002'; end if;
-  if p.actor <> 'owner' then raise exception 'It is the team''s turn, not the owner''s.' using errcode = '22023'; end if;
-  if p.last_nudge_at > now() - interval '20 hours' then raise exception 'A nudge went out in the last day. Wait before sending another.' using errcode = '22023'; end if;
+  if p.flow is null or p.stage is null then raise exception 'Nothing is waiting on this one.' using errcode = 'P0001'; end if;
+  if p.actor <> 'owner' then raise exception 'It is the team''s turn, not the owner''s.' using errcode = 'P0001'; end if;
+  if p.last_nudge_at > now() - interval '20 hours' then raise exception 'A nudge went out in the last day. Wait before sending another.' using errcode = 'P0001'; end if;
   update app.step_pipeline set nudges = nudges + 1, last_nudge_at = now(), updated_at = now() where flow = p_flow and subject_id = p_subject returning * into p;
   return app.step_track(p_flow, p_subject) || jsonb_build_object('nudged_by', p_by);
 end $$;
@@ -179,12 +179,12 @@ end $$;
 create function app.step_override_set(p_flow text, p_subject uuid, p_code text, p_status text, p_note text, p_by uuid) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
-  if not exists (select 1 from app.step_def where flow = p_flow and code = p_code) then raise exception 'No such stage.' using errcode = 'P0002'; end if;
+  if not exists (select 1 from app.step_def where flow = p_flow and code = p_code) then raise exception 'No such stage.' using errcode = 'P0001'; end if;
   if p_status is null then
     delete from app.step_override where flow = p_flow and subject_id = p_subject and code = p_code;
   else
-    if p_status not in ('done', 'not_needed') then raise exception 'A stage is marked done or not needed.' using errcode = '22023'; end if;
-    if char_length(btrim(coalesce(p_note, ''))) < 3 then raise exception 'Write why (it is kept with the stage).' using errcode = '22023'; end if;
+    if p_status not in ('done', 'not_needed') then raise exception 'A stage is marked done or not needed.' using errcode = 'P0001'; end if;
+    if char_length(btrim(coalesce(p_note, ''))) < 3 then raise exception 'Write why (it is kept with the stage).' using errcode = 'P0001'; end if;
     insert into app.step_override (flow, subject_id, code, status, note, by_staff) values (p_flow, p_subject, p_code, p_status, btrim(p_note), p_by)
     on conflict (flow, subject_id, code) do update set status = excluded.status, note = excluded.note, by_staff = excluded.by_staff, at = now();
   end if;

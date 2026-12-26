@@ -11,5 +11,7 @@
 - `steps`: `why` on a stage and `nextCard(track)`: the one thing to do now, why, how long, what to bring, what comes after.
 - `steps/StepsCard` with `steps/steps.css`: that card for the supplier's first page, and the same track for staff with what is missing and what to say.
 - `sign-docs`: `openPdf` also takes a file the person just chose; an answer nobody reads no longer holds its connection.
+- What these functions refuse is written for people and carries the code `P0001`, as in every other part, so each site shows it as written.
+- `QuoteStart.work`: a page opens the form for a piece of work.
 
 No change for a business that does not use these parts.
