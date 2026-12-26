@@ -8,6 +8,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.84.0 (REQ-105): `sql/invite-who.sql.tmpl`: a first email to a business goes only to a shared mailbox at its own website: docs/changes/kit-0.84.0.md.
 0.82.0 (REQ-120): a store app is signed for real alerts (`native-app/glance-plugin`, `almash-check-ipa`), refused phone alerts are said (`push` `phoneAlertsRefused`), and an app reads once more while the site starts again (`native-app/api-core`): docs/changes/kit-0.82.0.md.
+0.85.0 (REQ-132): a greeting on every holiday with a small code and points: `sql/holiday-greetings.sql.tmpl` and `greetings` (the minute job, the words of an email, the Admin's list): docs/changes/kit-0.85.0.md.
 0.80.0 (REQ-112): the start of a rental, a stay or a job: `ready` (Good to go or Not yet), `sql/start-watch.sql.tmpl` (damage words, "I am here", one To do with an alert that comes back until somebody takes it) and a deposit hold taken again before it lapses (`sql/hold-renew.sql.tmpl`, `payments` `renewHold`): docs/changes/kit-0.80.0.md.
 0.79.1 (REQ-112): `security`: an ID photo that is too dark, blurred or small is asked for again at once, with the reason: docs/changes/kit-0.79.1.md.
 0.77.0 (REQ-113): `native-app/theme`: a brand's corners, typefaces and button words (`look`) reach the kit's own buttons, fields, sheets, cards and photo picker: docs/changes/kit-0.77.0.md.
