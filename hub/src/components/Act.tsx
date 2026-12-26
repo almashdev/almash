@@ -48,7 +48,7 @@ function Input({ f, value, set, err, idp }: { f: Field; value: string | boolean;
           {choices(f.options ?? [], !!f.required, String(value)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       ) : f.type === 'textarea' ? (
-        <textarea className="input" rows={3} {...common} onChange={(e) => set(e.target.value)} />
+        <textarea className="input" rows={Math.min(12, Math.max(3, Math.ceil(String(f.value ?? '').length / 60)))} {...common} onChange={(e) => set(e.target.value)} />
       ) : (
         <input className="input" {...common} onChange={(e) => set(e.target.value)}
           type={f.type === 'datetime' ? 'datetime-local' : f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined} />
