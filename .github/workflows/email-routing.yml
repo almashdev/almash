@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       destination:
-        description: The one mailbox every desk forwards to
+        description: The one mailbox every desk forwards to. Empty - the verified one the account has (these logs are public)
         type: string
-        required: true
+        default: ''
       domains:
         description: Space separated domains, or all
         type: string
@@ -52,8 +52,8 @@ jobs:
           set -uo pipefail
           . infra/server/lib.sh
           CF=https://api.cloudflare.com/client/v4
-          case "$DEST" in *@*.*) ;; *) echo "::error::destination is not an email address"; exit 1 ;; esac
-          fail=0
+          case "$DEST" in ''|*@*.*) ;; *) echo "::error::destination is not an email address"; exit 1 ;; esac
+          fail=0; asked="$DEST"
           for d in almash.ca zillions.ink cleanguys.ca adrunners.ca tokenrocket.ca ajar.rent boook.ca buybackprogram.ca; do
             [ "$d" = almash.ca ] && { echo "$d: skipped (Google Workspace owns its mail)"; continue; }
             if [ "$DOMAINS" != all ] && ! grep -qw -- "$d" <<<"$DOMAINS"; then continue; fi
@@ -63,6 +63,12 @@ jobs:
             zone=$(jq -r '.result[0].id' <<<"$z"); acct=$(jq -r '.result[0].account.id' <<<"$z")
             # the destination address (once per account; Cloudflare mails it a verification link)
             addrs=$(api "$CF/accounts/$acct/email/routing/addresses")
+            DEST="$asked"
+            if [ -z "$DEST" ]; then
+              DEST=$(jq -r '[.result[]? | select(.verified) | .email] | if length == 1 then .[0] else empty end' <<<"$addrs")
+              [ -n "$DEST" ] || { echo "::error::$d: the account does not have exactly one verified mailbox, name it"; fail=1; continue; }
+              echo "::add-mask::$DEST"
+            fi
             state=$(jq -r --arg e "$DEST" '[.result[]? | select(.email == $e)][0] | if . == null then "none" elif .verified then "verified" else "pending" end' <<<"$addrs")
             if [ "$state" = none ]; then
               if api -X POST "$CF/accounts/$acct/email/routing/addresses" --data "$(jq -nc --arg e "$DEST" '{email: $e}')" | jq -e '.success' >/dev/null; then echo "$d: destination added, verification mail sent"; state=pending; else echo "::error::$d: could not add the destination (token needs Email Routing Addresses edit)"; fail=1; continue; fi
