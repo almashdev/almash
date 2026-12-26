@@ -26,11 +26,10 @@ export function SaidOnce({ text, params, className }: { text: string; params: st
     if (!had.length) return;
     showPill({ message: text });
     for (const n of had) next.delete(n);
-    // null, not the current state: Next reads the new address only from a state that is not its own, and would otherwise
-    // keep ?ok=1, so the next save to the same address would say nothing.
-    window.history.replaceState(null, '', `${path}${next.size ? `?${next}` : ''}${window.location.hash}`);
-    // a second save to the same address can arrive with the page as it was after the first: read it again
-    router.refresh();
+    // Through the router, never history.replaceState: while the page's data is still on its way, Next cannot match an address changed behind its
+    // back, loads the whole page anew, and the answer is gone. This also reads the page again: a second save to the same address can arrive
+    // with the page as it was after the first.
+    router.replace(`${path}${next.size ? `?${next}` : ''}${window.location.hash}`, { scroll: false });
   }, [text, q, path, names, router]);
   return fitsPill(text) ? null : <p role="status" className={className}>{text}</p>;
 }

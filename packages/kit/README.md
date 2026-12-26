@@ -15,6 +15,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.93.1 (REQ-112): `leads/call`: the result of a call in one tap; `agents` `changeRows`: what the agents changed, for an app: docs/changes/kit-0.93.1.md.
 0.93.0 (REQ-112): `sign-docs` with `sql/sign-docs.sql.tmpl` (after platform): staff upload any PDF, send it to one or more people, and everyone gets the signed PDF with its certificate: docs/changes/kit-0.93.0.md.
 0.91.1 (REQ-120): on an iPhone the keyboard no longer covers a field low on a page or in a list, and it leaves a page at its top where it stands: docs/changes/kit-0.91.1.md.
+0.99.9 (REQ-135): `ui/keep-place`: words spoken or filled in after a refusal stay, and a form that says the same refusal twice keeps what was typed. `ui/said`: a save no longer loads the whole page anew now and then: docs/changes/kit-0.99.9.md.
 0.99.8 (REQ-120): the app's Live map says what its pins are, and an account at zero shows $0.00 in the trial balance: docs/changes/kit-0.99.8.md.
 0.99.7 (REQ-135): `ui/keep-place`: the same refusal twice in a row keeps what was typed and is shown again, also where the page answers with `?ok=0`: docs/changes/kit-0.99.7.md.
 0.99.6 (REQ-135): `ui/button-motion.css` builds in a site on Tailwind 3 that imports it from its layout (Zillions): docs/changes/kit-0.99.6.md.
