@@ -1382,11 +1382,13 @@ How to use this file:
 ### REQ-142 Every automatic answer goes code, then the website's AI, then the agents, then a person
 - Status: in progress
 - Proof: building in kit 0.111.0: packages/kit/src/chat/site-ai.ts (code, then the website's AI), packages/kit/src/agents/route.ts (the step site_first), packages/kit/src/sql/answer-order.sql.tmpl
-- Test: packages/kit/src/chat/site-ai.test.ts, packages/kit/src/agents/agents.test.ts, agents/sites.test.mjs
+- Test: packages/kit/src/mail-in/mail-in.test.ts, packages/kit/src/sql/tests/after/mail-answer.sql, infra/cloudflare/mail-in/worker.test.mjs, each business's db/tests/*emails_answered.sql, packages/kit/src/chat/site-ai.test.ts, packages/kit/src/agents/agents.test.ts, agents/sites.test.mjs
 - Asked: Dec 26 2026 19:02 UTC (Toronto Dec 26 14:02)
 - Owner: "Please ensure that all automatic responses are happening through a code based first, and then through the website's AI, and then through the agents, and then through humans."
+- Asked again: Dec 26 2026 21:48 UTC: "Requests are coming in, leads are coming in, and they're not getting responded to. It should never be notifying you of this manually. It should all get auto responses from code, and then from out to AI, and then the agents, and then it should go to me." and 21:58 UTC: "Make sure Almash chats and messages and emails are being responded in the same manner that karma cars ones do."
 - Rule: a message moves on only when the step before it has no good answer. Code: the FAQ, the item cards, the rules planner. The website's AI (Workers AI, its own spend line): only from the business's own facts, each answer quotes them, checked by code and by the same money and promise check the agents have. Agents: what is about the person's own case or needs a record. A person: money, complaints, what an agent hands back. An escalation word or "talk to a person" skips the website's AI. It covers chat, request forms, messages and email in every business, and texts on the shared line.
-- Done when: on each live business a question the FAQ knows is answered by code, one only the facts know by the website's AI, one about their own case by an agent, and money by a person; the chat keeps which step answered; the three tests above pass.
+- Rule (Dec 26 21:58 UTC): an email to a brand's desk (hello, support, billing, privacy) is answered like a form: Cloudflare Email Routing hands it to infra/cloudflare/mail-in, the site makes it a lead (packages/kit/src/sql/mail-answer.sql.tmpl), and the same order answers it. A new lead, request or email is taken within two minutes. A second message never disappears behind an answered first one. A silent lister on Ajar: we step in after 4 hours.
+- Done when: on each live business a question the FAQ knows is answered by code, one only the facts know by the website's AI, one about their own case by an agent, and money by a person; the chat keeps which step answered; the three tests above pass. An own-team email to each open brand's desk gets a real answer.
 
 ### REQ-143 Today's misses fixed for good, for every agent and every business
 - Status: in progress

@@ -5,6 +5,7 @@ import { interacSigned } from '../payments/interac-dkim.ts';
 import { decodeWords, htmlToText, oneAddress, readMail } from './mime.ts';
 import { isSecret, redact } from './redact.ts';
 import { signMail, takeMail, type MailIn } from './route.ts';
+import { newWords, sortMail } from './sort.ts';
 
 const NOW = Date.parse('2026-12-20T15:00:00Z'), SECRET = 'a sentence of more than 32 characters for tests';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -105,4 +106,28 @@ test('only Google\'s own check proves a sender, and the text can always be store
 test('an email to another business of the same mailbox is left alone', async () => {
   const r = await call('From: zoe@example.com\r\nTo: desk@other.example\r\nMessage-ID: <q@e>\r\n\r\nHello');
   assert.equal(r.body.skipped, 'not to this business'); assert.equal(r.file, undefined);
+});
+
+test('an email is answered unless no customer wrote it; only their new words go on (REQ-142)', async () => {
+  const mail = (from: string, subject: string, text: string, more = '') => readMail(`From: ${from}\r\nTo: desk@shop.example\r\nSubject: ${subject}\r\nMessage-ID: <q@e>\r\n${more}\r\n${text}`)!;
+  const wants = /\b(book|rent|stay)\b/i;
+  for (const [m, why] of [
+    [mail('zoe@example.com', 'Question', 'Do you have parking?'), null],
+    [mail('zoe@example.com', 'Your invoice from last week', 'I want to book again, what did I pay?'), null],
+    [mail('Zoe <zoe@corp.example>', 'Stay in May', 'Can we stay for a week?', 'List-Id: <all.corp.example>\r\nPrecedence: list\r\n'), null],
+    [mail('zoe@example.com', 'Re: grow your business', 'Yes please'), null],
+    [mail('zoe@example.com', 'Out of office', 'I am away. You can book a time.', 'Auto-Submitted: auto-replied\r\n'), 'automatic'],
+    [mail('hello@shop.example.net', 'Weekend deals', 'Big sale', 'List-Unsubscribe: <https://x.example/u>\r\n'), 'automatic'],
+    [mail('no-reply@service.example', 'Your receipt from Service', 'Paid $5'), 'receipt'],
+    [mail('mailer-daemon@example.net', 'Undelivered', 'It came back'), 'automatic'],
+    [mail('sam@agency.example', 'Hello', 'We get you on the first page of Google with our SEO services'), 'pitch'],
+    [mail('notify@payments.interac.ca', 'Interac e-Transfer', 'You got money'), 'bank'],
+  ] as const) assert.equal(sortMail(m, wants), why, m.subject);
+  assert.equal(newWords('Yes, that works.\n\nOn Fri, Dec 26, 2026 at 3:10 PM Boook <hello@example.com>\nwrote:\n> Shall we?'), 'Yes, that works.');
+  assert.equal(newWords('Is it free?\r\nSent from my iPhone\r\n\r\nFrom: Desk <a@b.example>\r\nSent: Friday\r\nTo: Zoe\r\nold'), 'Is it free?');
+  assert.equal(newWords('On my way to you.\nWhere do I park?'), 'On my way to you.\nWhere do I park?');
+  assert.equal(newWords('> only a quote'), '> only a quote');
+  const r = await call('From: zoe@example.com\r\nTo: desk@shop.example\r\nMessage-ID: <q@e>\r\n\r\nMy card is 4111 1111 1111 1111, ok?\r\n\r\n-----Original Message-----\r\nold');
+  assert.equal(r.file?.words, 'My card is [card number removed], ok?'); assert.equal(r.file?.why, null);
+  assert.equal((await call('From: other@shop.example\r\nTo: desk@shop.example\r\nMessage-ID: <q@e>\r\n\r\nA copy')).file?.why, 'automatic');
 });
