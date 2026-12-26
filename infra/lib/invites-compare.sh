@@ -31,8 +31,8 @@ invites_compare_run() { # invites_compare_run <ajar db> <boook db> <work folder>
     jq -e 'length > 0 and all(to_entries[]; (.key | test("^[0-9a-f]{64}$")) and (.value == null or (.value | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))))' "$w/$one" > /dev/null || return 1
   done
   for step in tighten replace; do
-    { printf "select 'ajar %s ' || app.invite_compare('%s', '" "$step" "$step"; cat "$w/a"; printf "', '"; cat "$w/b"; echo "')"; } | mask_run pg_super "$a" -At || return 1
-    { printf "select 'boook %s ' || app.invite_compare('%s', '" "$step" "$step"; cat "$w/b"; printf "', '"; cat "$w/a"; echo "')"; } | mask_run pg_super "$b" -At || return 1
+    { printf "select 'ajar %s ' || app.invite_compare('%s', '" "$step" "$step"; cat "$w/a"; printf "', '"; cat "$w/b"; echo "')::text"; } | mask_run pg_super "$a" -At || return 1
+    { printf "select 'boook %s ' || app.invite_compare('%s', '" "$step" "$step"; cat "$w/b"; printf "', '"; cat "$w/a"; echo "')::text"; } | mask_run pg_super "$b" -At || return 1
   done
 }
 
