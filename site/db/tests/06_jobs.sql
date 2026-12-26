@@ -47,4 +47,12 @@ select app.watchdog();
 select test.ok('an email stuck for 30 minutes raises an urgent alert', exists (select 1 from app.site_alert where code = 'outbox_stuck' and severity = 'urgent' and cleared_at is null));
 select test.ok('open alerts reach the hub through changes', (app.internal_changes(null)->'alerts') @> '[{"id":"outbox_stuck"}]');
 select test.lives('housekeeping runs', $$select app.housekeeping()$$);
-select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 35);
+-- 0036: two write tries a day, and the write's own result is a job of its own
+reset role;
+select test.eq('two write tries a day, not a third', (select array_agg(app.notes_write_claim() order by i) from generate_series(1, 3) i), array[true, true, false]);
+select app.job_ran('notes_write', false, 'the model did not answer', 10);
+select test.eq('recording the result keeps the count', app.notes_write_claim(), false);
+select test.eq('the failure is on the job', (select last_error from app.job_state where name = 'notes_write'), 'the model did not answer');
+update app.job_state set tries_day = tries_day - 1 where name = 'notes_write';
+select test.eq('a new day has tries again', app.notes_write_claim(), true);
+select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 37);

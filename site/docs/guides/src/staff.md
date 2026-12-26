@@ -77,10 +77,12 @@ This page is for almash.ca only. To see every business at once on a live map, op
 ## Answer the live chat {#chat}
 > blurb: The assistant answers first. You take over when a person is needed.
 
-1. Open **Live chat**. Chats **Waiting for a person** come first.
+1. Open **Live chat**, or press the chat in the to-do list on **Today**. Chats **Waiting for a person** come first.
 2. Open a chat and press **Take this chat**, so nobody else answers it.
 3. Write under **Reply to the visitor** and press **Send**. Use **A note only staff see** for your colleagues.
-4. Press **Hand back** to give the chat back to the assistant, or **Close** when it is finished.
+4. Press **Hand back** to leave the chat waiting for a person again, or **Close** when it is finished.
+
+A chat that waits for a person stays open until a person answers or closes it. It makes a to-do on **Today**, and a reply or **Close** does the to-do. If the visitor left no email or phone and will not come back, press **Close**.
 
 > Good to know: A chat that waits for a person also raises an urgent alert in the hub.
 
@@ -98,7 +100,7 @@ Roles are added, paused and filled in the hub, not here. This page shows what th
 > blurb: Did an email go? Is the site well?
 
 1. Open **Emails** to see every email the site queued, newest first: the subject, the kind, the status and the provider that sent it. Addresses are never shown here.
-2. A failed email shows its problem in the last column. Tell an Admin when one fails.
+2. A failed email shows its problem in the last column. Tell an Admin when one fails. An email marked **expired** waited more than 48 hours and was not sent.
 3. Open **Health** to see the scheduled jobs, the email queue, the careers feed from the hub and any alerts.
 4. **Failures in a row** above zero means a job keeps failing: tell an Admin with the job name and the last error.
 
@@ -123,6 +125,6 @@ Roles are added, paused and filled in the hub, not here. This page shows what th
 | Saving a status or a note shows a red message | Read the message: it says what the database refused. Fix it and try again |
 | The same person wrote twice | Answer once, note both enquiries, mark the copy **Contacted** |
 | A careers page is **For people only** | Read **Why not**; the role needs its own facts or words in the hub |
-| An email shows failed on **Emails** | Tell an Admin; do not resend by hand |
+| An email shows failed or expired on **Emails** | Tell an Admin; do not resend by hand |
 | Something else looks broken | Press **Report a bug** in the header; follow it under **Bug reports** |
 | A page shows an error after an update | It reloads once by itself; if it stays, reload the page |
