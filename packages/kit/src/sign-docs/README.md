@@ -36,4 +36,6 @@ certificate, the consent words and the hashes from `esign`.
    each in the registry of notifications (`SIGN_MAILS`).
 6. `pdfjs-dist` as a dev dependency (4.10.38) and `almash-vendor-pdfjs` before each build. The CSP needs `worker-src 'self'`.
 
+7. The guide of the staff names the labels of these screens: add `node_modules/@almash/kit/src/sign-docs` to `ui` in `learn.config.json`.
+
 `sign-docs/sample` makes a made-up agreement for tests.

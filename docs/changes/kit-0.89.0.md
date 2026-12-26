@@ -15,7 +15,7 @@ signed PDF with its certificate. From the reference platform (REQ-1339) and AdRu
 
 ## Steps for a business
 
-`src/sign-docs/README.md` has the six steps. In short: five hooks and the template in the next migration, the door passes eight names on,
+`src/sign-docs/README.md` has the seven steps. In short: five hooks and the template in the next migration, the door passes eight names on,
 one server file, three routes, three lines in the tick, two staff pages and `/sign/[token]`, five emails, pdfjs-dist 4.10.38 as a dev
 dependency. Give the link of a signer to nobody else: keep `/sign/` out of robots, recordings and app links, and do not store it in an
 in-app inbox, because anyone can register an address they have not proven.
