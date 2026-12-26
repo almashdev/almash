@@ -1,4 +1,4 @@
-# Kit 0.98.3: the large title keeps its margin beside a tab rail or another page (REQ-120)
+# Kit 0.99.2: the large title keeps its margin beside a tab rail or another page (REQ-120)
 
 **Fault.** On an iPad, and wherever the bar does not begin at the edge of the screen, the large title of a tab ("Today", "Overview")
 touched the line at its left, while the page under it began 16 points in.

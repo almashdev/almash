@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { audioKind, joinSpoken, maskNumbers, pickRecorderType } from './core.ts';
+import { audioKind, joinSpoken, maskNumbers, pickRecorderType, voiceSpot } from './core.ts';
 import { appVoice, handleVoiceUpload } from './transcribe.ts';
 
 describe('dictation core', () => {
+  it('stands inside the foot of the box, never over the button under it (REQ-135)', () => {
+    assert.deepEqual(voiceSpot({ top: 270, bottom: 364, left: 37, width: 300 }, 812), { foot: 358, left: 43, width: 288 });
+    assert.deepEqual(voiceSpot({ top: 700, bottom: 900, left: 0, width: 300 }, 812), { foot: 804, left: 8, width: 288 });
+    assert.equal(voiceSpot({ top: -120, bottom: 20, left: 37, width: 300 }, 812), null);
+    assert.equal(voiceSpot({ top: 790, bottom: 900, left: 37, width: 300 }, 812), null);
+  });
   it('joins spoken text with one space and caps it', () => {
     assert.equal(joinSpoken('Hello  ', ' there   friend'), 'Hello there friend');
     assert.equal(joinSpoken('', 'hi'), 'hi');

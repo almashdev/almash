@@ -33,3 +33,13 @@ export function audioKind(b: Uint8Array): { ext: 'webm' | 'ogg' | 'm4a' | 'wav' 
   if (at(0, 'ID3') || (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0)) return { ext: 'mp3', mime: 'audio/mpeg' };
   return null;
 }
+
+/** The room kept free at the foot of a text box while its Speak button stands there, in pixels. */
+export const VOICE_ROOM = 48;
+
+/** Where the Speak button's lower edge goes: inside the foot of the box, never under it, where the button that saves or sends is.
+ *  A box that runs below the window keeps the button at the window's edge; null when the foot has gone above it. */
+export function voiceSpot(box: { top: number; bottom: number; left: number; width: number }, windowHeight: number): { foot: number; left: number; width: number } | null {
+  const foot = Math.min(box.bottom - 6, windowHeight - 8);
+  return foot < Math.max(0, box.top) + VOICE_ROOM - 6 ? null : { foot, left: Math.max(8, box.left + 6), width: box.width - 12 };
+}
