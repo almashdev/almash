@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runAgent, type BrandChat, type ModelCall, type Step } from './agent.ts';
 import { nameIn } from './rules.ts';
-import { askAbout } from './cards.ts';
+import { askAbout, browseWords, matching } from './cards.ts';
 import { amountsIn, checkReply, escalationFor, tidy } from './guardrails.ts';
 import { localModel } from './model.ts';
 import { handoffFor } from './reply-path.ts';
@@ -210,4 +210,11 @@ test('what somebody wants is never taken for their name', () => {
   for (const s of ['I am interested in Party tent.', "I'm looking for a cleaner", 'i am not sure', 'I am from Whitby']) assert.equal(nameIn(s, false), undefined, s);
   for (const [s, asked] of [['Happy Singh', true], ['David On', true], ['my name is Jane Free', false]] as const) assert.equal(nameIn(s, asked), s.replace('my name is ', ''));
   assert.equal(nameIn("I'm Maya Chen from Whitby", false), 'Maya Chen');
+});
+test('what a visitor wants to look at', () => {
+  assert.deepEqual(browseWords('What do you have?'), []);
+  assert.deepEqual(browseWords('do you have any party tents in Markham'), ['party', 'tent', 'markham']);
+  assert.deepEqual(browseWords('party tent'), ['party', 'tent']);
+  for (const s of ['how long does window cleaning take', 'when do you open', 'can I cancel my booking', '']) assert.equal(browseWords(s), null, s);
+  assert.deepEqual(matching(['Window Cleaning', 'Gutter Cleaning', 'Snow Removal'], ['gutter', 'cleaning'], (x) => x), ['Gutter Cleaning', 'Window Cleaning']);
 });
