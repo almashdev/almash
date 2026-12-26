@@ -215,6 +215,7 @@ test('what a visitor wants to look at', () => {
   assert.deepEqual(browseWords('What do you have?'), []);
   assert.deepEqual(browseWords('do you have any party tents in Markham'), ['party', 'tent', 'markham']);
   assert.deepEqual(browseWords('party tent'), ['party', 'tent']);
-  for (const s of ['how long does window cleaning take', 'when do you open', 'can I cancel my booking', '']) assert.equal(browseWords(s), null, s);
+  assert.deepEqual(browseWords('Do you clean windows?'), ['clean', 'window']);
+  for (const s of ['how long does window cleaning take', 'when do you open', 'can I cancel my booking', 'I want to cancel my cleaning', 'is window cleaning included', 'thank you', 'good morning', 'I want my money back', 'do you have a phone number', 'are you available this week', 'are you open today', 'what can I do', '']) assert.equal(browseWords(s), null, s);
   assert.deepEqual(matching(['Window Cleaning', 'Gutter Cleaning', 'Snow Removal'], ['gutter', 'cleaning'], (x) => x), ['Gutter Cleaning', 'Window Cleaning']);
 });
