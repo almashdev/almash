@@ -63,6 +63,14 @@ await one('waiting_chats', () => sql`select t.status, count(*)::int as n, min(t.
   where (select m.author from app.chat_message m where m.thread_id = t.id order by m.id desc limit 1) = 'guest' group by 1`);
 await one('waiting_chats_kit', () => sql`select c.status, count(*)::int as n, min(c.created_at) as oldest from app.chat_conversation c
   where c.status = 'waiting' or (c.status <> 'closed' and (select m.sender from app.chat_message m where m.conversation_id = c.id order by m.id desc limit 1) = 'visitor') group by 1`);
+// REQ-141 (Ajar's shape of the kit chat): each open To do about a chat, with the state of that chat. Yes, no, counts and codes only: no word, name, contact or link.
+await one('chat_todos', () => sql`select to_char(t.created_at, 'MM-DD HH24:MI') as todo, t.kind, t.role, c.number::int as chat, c.status, c.closed_reason, to_char(c.created_at, 'MM-DD HH24:MI') as began, to_char(c.last_visitor_at, 'MM-DD HH24:MI') as last_words,
+    m.visitor, m.ai, m.staff, m.last, m.chars, m.ours, (c.email is not null or c.phone is not null) as contact, coalesce(c.email ~* '@(almash[.]ca|ajar[.]rent|example[.](com|test|org))$', false) as our_contact, c.human_requested_at is not null as wants_person,
+    (select jsonb_agg(jsonb_build_object('status', i.status, 'tries', i.attempts, 'at', to_char(i.created_at, 'MM-DD HH24:MI'), 'calls', (select string_agg(k.tool || ' ' || k.state, ', ' order by k.id) from app.agent_call k where k.item_id = i.id)) order by i.created_at) from app.agent_item i where i.source_ref like 'chat:' || c.id || '%') as agent
+  from app.todo t join app.chat_conversation c on c.id::text = substring(t.url from 'c=([0-9a-f-]{36})')
+  cross join lateral (select count(*) filter (where sender = 'visitor')::int as visitor, count(*) filter (where sender = 'ai')::int as ai, count(*) filter (where sender = 'staff')::int as staff, sum(length(body)) filter (where sender = 'visitor')::int as chars,
+      (array_agg(sender order by id desc) filter (where sender <> 'system'))[1] as last, coalesce(bool_or(body ~* 'our own (team|test)|test by (our|the)|this is (just )?a test|please ignore|e2e|example[.]test') filter (where sender = 'visitor'), false) as ours from app.chat_message where conversation_id = c.id) m
+  where t.done_at is null order by t.created_at`);
 // who is told about a customer: staff rows and the staff emails of 30 days. Counts and template names only.
 await one('staff_active', () => sql`select role, count(*)::int as n from app.staff where active group by 1 order by 1`);
 await one('staff_mail_30_days', () => sql`select template, status, count(*)::int as n, count(distinct lower(to_address))::int as people, max(created_at) as last from app.notification_outbox
