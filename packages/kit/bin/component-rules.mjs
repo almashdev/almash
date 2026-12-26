@@ -16,6 +16,8 @@
 //                types are fine. Keep the value in a plain .ts file. No baseline: it always fails.
 //   placeholder-icon  the site builder's own logo left in public/ or src/app as the tab, phone or share icon (Almash REQ-090).
 //                Put the brand's real logo there. It has no baseline: it always fails.
+//   select-search  a site with a <select> whose root layout does not mount <SelectSearch /> (@almash/kit/select): its lists cannot be
+//                searched. It has no baseline: it always fails.
 // A line (or the line above it) with "adaptive-allow" and a reason is let through: a table that scrolls in its own box, a drawing.
 import ts from 'typescript';
 import { readFileSync, realpathSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -123,6 +125,15 @@ export function adNames(src, kind) {
   return out;
 }
 
+/** Can every drop-down of the site be searched? files: { path: text }. Gives the layout that lacks it, or null. Exported for the unit test. */
+export function noSelectSearch(files) {
+  const all = Object.entries(files), code = (s) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  if (!all.some(([, s]) => /<select[\s>]/.test(code(s)))) return null;
+  // a layout may draw <html> more than once (a white-label store): each one needs it
+  for (const [f, s] of all) if (/(^|\/)layout\.tsx$/.test(f)) { const c = code(s), n = (c.match(/<html[\s>]/g) ?? []).length; if (n > (c.match(/<SelectSearch\s*\/>/g) ?? []).length) return f; }
+  return null;
+}
+
 const IS_CLIENT = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/;
 /** The values (not components, not types) a server file imports from 'use client' files. rel is the file's path from the app root,
  *  '@/' is src/, read(path) gives a file's text or null. Exported for the unit test. */
@@ -148,6 +159,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     .filter((f) => /\.(png|svg|ico)$/.test(f) && isPlaceholderIcon(readFileSync(join(WEB, f))));
   if (icons.length) {
     console.error(`component-rules: placeholder-icon  ${icons.join(', ')}  the site builder's logo, not the brand's. Put the brand's real logo there.`);
+    process.exit(1);
+  }
+  const bare = noSelectSearch(Object.fromEntries([...walk(join(WEB, 'src'), '.tsx')].map((f) => [relative(WEB, f), readFileSync(f, 'utf8')])));
+  if (bare) {
+    console.error(`component-rules: select-search  ${bare}  people cannot search the site's drop-down lists. In every <body>: <SelectSearch /> from '@almash/kit/select', and import '@almash/kit/select/select.css'.`);
     process.exit(1);
   }
   const byName = new Map(); // component name -> files
