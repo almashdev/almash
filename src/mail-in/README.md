@@ -1,0 +1,12 @@
+# mail-in: emails that arrive (REQ-112)
+
+One Google mailbox may serve several businesses. `assets/mail-in/mail-in.gs` runs in that mailbox every 5 minutes and hands each
+new email to the site of the business it was sent to, signed with that business's own secret.
+
+- `takeMail(req, options)`: the door, for `app/api/inbound/mail/route.ts`. No secret set: every call is refused.
+- An Interac notice goes to `app.bank_receipt_take` (sql/bank-receipts.sql.tmpl), with the answer of `payments/interac-dkim`:
+  only an email with Interac's own signature, sent to the address in `payTo`, can be recorded by itself. The email is not kept.
+- Every other email goes to `app.inbound_mail_take` (sql/inbound-mail.sql.tmpl), without card and insurance numbers and codes.
+- Screens: `payments/BankReceipts`, `mail-in/MailList`.
+
+How a brand adds it: docs/changes/kit-0.93.2.md in the almash repository.
