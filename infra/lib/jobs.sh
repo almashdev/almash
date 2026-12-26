@@ -274,7 +274,7 @@ cmd_job() {
     cleanguys:test-people|cleanguys:test-people-off)
       # made-up people with one-use sign-in links, to look at the signed-in pages of the live site; -off removes them
       job_run_node "$s" "$dir" "export HASHES='$areas'; npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-people.mjs" ;;
-    cleanguys:outbox-check|zillions:outbox-check|ajar:outbox-check|boook:outbox-check)
+    cleanguys:outbox-check|zillions:outbox-check|ajar:outbox-check|boook:outbox-check|tokenrocket:outbox-check)
       # read only: outbox rows by status and age, before the tick is switched on
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node outbox-check.mjs" ;;
     *) die "no job '$name' for $s (allowlist: infra/lib/jobs.sh)" ;;
