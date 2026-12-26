@@ -68,6 +68,11 @@ export async function ownWork(sql) {
   const [people] = await sql`select count(*) filter (where status = 'active')::int active, count(*) filter (where status = 'active' and totp_confirmed_at is not null)::int two_step from hub.staff`;
   const digest = await sql`select key, coalesce((value ->> 'on')::boolean, false) as is_on from hub.setting where key like 'digest.%' order by key`;
   console.log(JSON.stringify({ staff: people, digests_on: digest.filter((r) => r.is_on).map((r) => r.key) }));
+  // which kinds of To do and counts each business sends, for the list of people who wait: kinds, page names and numbers only, never a title
+  const todos = await sql`select business, kind, regexp_replace(split_part(url, '/', 4) || '/' || split_part(split_part(url, '/', 5), '?', 1), '[0-9a-f-]{16,}|[0-9]{3,}', '#', 'g') page, count(*)::int n, min(opened_at) oldest from hub.todo where status = 'open' group by 1, 2, 3 order by 1, 4 desc`;
+  console.log(JSON.stringify({ open_todos: todos.map((r) => `${r.business} ${/^[a-z0-9_:.-]{1,40}$/.test(r.kind) ? r.kind : 'other'} ${r.page}: ${r.n}, oldest ${r.oldest.toISOString()}`) }));
+  const counts = await sql`select business, metric, value::int n from hub.count_now where metric in ('open_leads', 'open_orders', 'unanswered') order by 1, 2`;
+  console.log(JSON.stringify({ counts: counts.map((r) => `${r.business} ${r.metric} ${r.n}`) }));
   const mail = await sql`select status, count(*)::int n from hub.email_outbox where created_at > now() - interval '7 days' or status = 'queued' group by status order by status`;
   console.log(JSON.stringify({ hub_emails_7_days: Object.fromEntries(mail.map((r) => [r.status, r.n])) }));
 }
