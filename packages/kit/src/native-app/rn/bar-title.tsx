@@ -1,7 +1,7 @@
 // The first thing on a tab's page where the kit draws the bar: the large title, and the list's search field under it. They
 // scroll away with the page, and the small title comes into the bar (bar.tsx). On an iPhone the system has both itself.
 import { useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement } from 'react';
-import { Animated, Pressable, Text, TextInput, View, type ScrollViewProps, ScrollView } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, TextInput, View, type ScrollViewProps, ScrollView } from 'react-native';
 import { HeadCtx, setHead, useHead, type Head } from './bar-head';
 import { PageScroll, SYSTEM_BAR } from './system-bar';
 import { TabIcon } from './TabIcon';
@@ -37,6 +37,7 @@ function Title({ h }: { h: Head }) {
  *  moves inside it. A FlatList puts its rows and its ref on the one element it is given: that must be the scroll view itself.
  *  `draw`: the list's own scroll view (renderScrollComponent), when it has one. */
 export function GlideScroll({ shift, draw, children, ...q }: ScrollViewProps & { shift: Animated.Value; draw?: (p: ScrollViewProps) => ReactElement }) {
-  const rows = <Animated.View style={{ transform: [{ translateY: shift }] }}>{children}</Animated.View>;
+  const { gap, rowGap } = StyleSheet.flatten(q.contentContainerStyle) ?? {};   // the space between the rows: they are this view's children, no longer the content's
+  const rows = <Animated.View style={{ gap, rowGap, transform: [{ translateY: shift }] }}>{children}</Animated.View>;
   return <PageScroll>{draw ? draw({ ...q, children: rows }) : <ScrollView {...q}>{rows}</ScrollView>}</PageScroll>;
 }
