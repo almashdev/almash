@@ -69,6 +69,9 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
   const { data, refused, failed, touch } = useFeed(raw, ask);
   const pins = useMemo(() => sortPins(data?.pins ?? []), [data]);
   const [tiles, setTiles] = useState<TilesReady>(NO_TILES), [sel, setSel] = useState<string | null>(null), [world, setWorld] = useState(false);
+  // the native map takes the phone's drawing for a moment when it starts: the page slides in and shows its count and list first
+  const [up, setUp] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setUp(true), 450); return () => clearTimeout(t); }, []);
   const camera = useRef<CameraRef | null>(null), source = useRef<{ getClusterExpansionZoom(id: number): Promise<number> } | null>(null), files = useMemo(() => filesAt(`${site.replace(/\/$/, '')}/live-map`), [site]);
   const palette = useMemo<Palette>(() => (dark ? { ...DARK, ...colours?.dark } : { ...LIGHT, ...colours?.light }), [dark, colours]);
   useEffect(() => {
@@ -116,7 +119,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
     <View style={{ gap: space.m }} onTouchStart={touch}>
       {!ml ? (b ? <VisitorMap b={b} /> : null) : (
         <View style={{ height: 380, borderRadius: look.inner, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: palette.water }}>
-            <ml.Map style={{ flex: 1 }} mapStyle={style} attribution={false} logo={false} compass={false} touchRotate={false} touchPitch={false} accessibilityLabel={`${data.live_now} on the site now. The list below says the same.`}>
+            {up ? <ml.Map style={{ flex: 1 }} mapStyle={style} attribution={false} logo={false} compass={false} touchRotate={false} touchPitch={false} accessibilityLabel={`${data.live_now} on the site now. The list below says the same.`}>
               <ml.Camera ref={camera} initialViewState={{ bounds: home, padding: { top: 24, bottom: 24, left: 24, right: 24 } }} maxZoom={14} />
               <ml.GeoJSONSource ref={source} id="pins" data={shape} cluster clusterRadius={34} clusterMaxZoom={12} clusterProperties={{ hot: ['+', ['get', 'hot']], live: ['+', ['get', 'live']] }} onPress={press} hitbox={{ top: 22, right: 22, bottom: 22, left: 22 }}>
                 <ml.Layer id="pin-glow" type="circle" filter={['all', alone, is('live')]} paint={{ 'circle-color': col, 'circle-radius': 15, 'circle-opacity': 0.25 }} />
@@ -126,7 +129,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
                   'circle-stroke-color': ['case', ['>', ['get', 'hot'], 0], palette.hot, ['>', ['get', 'live'], 0], palette.visitor, palette.past] }} />
                 <ml.Layer id="cluster-n" type="symbol" filter={['has', 'point_count']} layout={{ 'text-field': ['to-string', ['get', 'point_count']], 'text-font': ['noto-medium'], 'text-size': 13, 'text-allow-overlap': true }} paint={{ 'text-color': palette['bubble-ink'] }} />
               </ml.GeoJSONSource>
-            </ml.Map>
+            </ml.Map> : null}
           <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(ATTRIBUTION.href)} hitSlop={12} style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.card, borderTopLeftRadius: 6 }}>
             <Text style={[look.words, { color: c.text2, fontSize: 11 }]}>{'\u00a9'} {ATTRIBUTION.text}</Text>
           </Pressable>
