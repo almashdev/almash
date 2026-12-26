@@ -49,3 +49,8 @@ test('with a spend guard: a paid call is recorded with its cost; background work
   const c = await aiChat(env, req, { fetch: f, spend, purpose: 'chat' });
   assert.equal(c.ok, true); assert.equal(rows.length, 2);
 });
+test('the second step of an answer: the site AI with the brand\'s own check, none without a model (REQ-142)', async () => {
+  const { siteAiOf } = await import('./index.ts');
+  assert.equal(siteAiOf({}, async () => null), null);
+  assert.equal(await siteAiOf({ AI_API_KEY: 'x', AI_API_BASE: 'https://ai.example.test' }, async (b) => `no: ${b}`)!.refuse('hi'), 'no: hi');
+});

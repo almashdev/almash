@@ -1387,3 +1387,12 @@ How to use this file:
 - Owner: "Please ensure that all automatic responses are happening through a code based first, and then through the website's AI, and then through the agents, and then through humans."
 - Rule: a message moves on only when the step before it has no good answer. Code: the FAQ, the item cards, the rules planner. The website's AI (Workers AI, its own spend line): only from the business's own facts, each answer quotes them, checked by code and by the same money and promise check the agents have. Agents: what is about the person's own case or needs a record. A person: money, complaints, what an agent hands back. An escalation word or "talk to a person" skips the website's AI. It covers chat, request forms, messages and email in every business, and texts on the shared line.
 - Done when: on each live business a question the FAQ knows is answered by code, one only the facts know by the website's AI, one about their own case by an agent, and money by a person; the chat keeps which step answered; the three tests above pass.
+
+### REQ-143 Today's misses fixed for good, for every agent and every business
+- Status: in progress
+- Proof: packages/kit/src/sql/six-misses.sql.tmpl, packages/kit/src/sql/refund-once.sql.tmpl, packages/kit/src/comms/quo.ts, agents/agent.mjs, hub/db/migrations/0048_our_own_calls.sql
+- Test: packages/kit/src/sql/tests/62_six_misses.sql, packages/kit/src/comms/quo.test.ts, agents/sites.test.mjs, hub/db/tests/37_missed_calls.sql
+- Asked: Dec 26 2026 19:24 UTC (Toronto Dec 26 14:24)
+- Owner: "Make sure all of these misses and problems are being fixed permanently across all agents and across all businesses."
+- Rule: each of these is stopped by code with a test, never by a line in a brief. (1) Who writes again right after our answer is seen again. (2) An automatic text, or "a person will reply", is no answer: the work stays open until a person or a real answer comes. (3) An agent never says something about money that the confirmed order says otherwise. (4) Near the spend limit the agents keep answering people who wait; other work stops first. (5) A refund for the same order is asked once. (6) Our own outgoing call is never a missed call from the customer.
+- Done when: each of the six has a kit test (or a database test in each business where the rule is its own), and every live business carries it.

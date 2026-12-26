@@ -142,3 +142,13 @@ test('payloads: bad times, huge durations and long ids never reach the database'
   assert.deepEqual([bad.answered_at, bad.duration], [null, null]);
   assert.equal(parseQuoEvent(JSON.parse(JSON.stringify(SAMPLES.messageReceived).replace('"AC-message"', JSON.stringify('A'.repeat(200)))), null, OUR), null);
 });
+
+test('our own call that nobody picked up is no missed call of theirs (REQ-143)', () => {
+  const LINE = '+16475550100';
+  const ev = (type: string, object: Record<string, unknown>) => parseQuo(JSON.stringify({ id: 'EV1', type, data: { object: { id: 'AC-out', status: 'no-answer', from: LINE, to: THEM, ...object } } }), null, [LINE])!;
+  for (const e of [ev('call.missed', { direction: 'outgoing' }), ev('call.missed', {}), ev('call.completed', { direction: 'outgoing' }), ev('call.completed', {})]) {
+    assert.deepEqual([e.direction, e.missed, e.their_number, quoStatus(e)], ['out', false, THEM, 'ended']);
+  }
+  const theirs = ev('call.missed', { from: THEM, to: LINE });
+  assert.deepEqual([theirs.direction, theirs.missed, theirs.their_number, quoStatus(theirs)], ['in', true, THEM, 'missed']);
+});

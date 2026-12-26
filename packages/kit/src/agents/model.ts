@@ -7,7 +7,7 @@ export interface AgentItem {
   /** Only a person writes in this conversation (kit 0.104.0). */
   person_only?: boolean;
   id: string; number: string; role: string; source: 'inbox' | 'todo' | 'routine' | 'staff'; title: string; status: 'queued' | 'running' | 'done' | 'handed_back' | 'failed' | 'cancelled';
-  outcome: string | null; created_at: string; finished_at: string | null; asked_by: string | null; calls: Array<{ tool: string; state: 'read' | 'preview' | 'done' | 'refused' }> | null;
+  outcome: string | null; created_at: string; finished_at: string | null; asked_by: string | null; calls: Array<{ tool: string; state: 'read' | 'preview' | 'done' | 'refused' | 'old' }> | null;
 }
 /** One change an agent made (sql/agent-undo.sql.tmpl): what it was before and after, and why it has no undo (`why`), for an Admin. */
 export interface AgentChange {

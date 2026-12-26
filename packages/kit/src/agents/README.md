@@ -35,6 +35,8 @@ the customer, or keeps the agents out ("Only a person writes to them"). No messa
 here, or tells anybody to wait with paying, booking or signing. Hook: `app._agent_hold_call(item)` for a business whose message tool asks for
 more than its target and its body, and `app._agent_person_wrote(conv, since)`: a person answered, so the To do closes.
 
+Nobody missed (kit 0.112.0, REQ-143): apply `sql/six-misses.sql.tmpl` after answer-order, `patch-fn.sql.tmpl` in front, and `sql/refund-once.sql.tmpl` where the site has `app.refund_ask`. It reads a conversation as lists of `{sender | from | direction | who, body | message | text}`, and an order by its `paid`, `balance`, `owed`, `due` fields: a read that shows neither gets no check.
+
 The website first (kit 0.111.0, REQ-142): apply `sql/answer-order.sql.tmpl` and pass a fourth argument to `agentRoute`:
 `async ({ record }) => { const text = askedIn(record); return text ? siteAnswer(brand, siteAi, { text }) : null; }` (`@almash/kit/chat`). Before an
 agent starts on a request, an email or a message, the runner asks the site. The site opens the same records as the agent, answers with its

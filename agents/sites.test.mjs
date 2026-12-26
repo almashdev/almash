@@ -5,7 +5,7 @@ import { lessonText, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem,
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dayCap, dayStep, onlyIn, parseAnswers, parseResult } from './agent.mjs';
+import { dayCap, dayStep, noStudy, onlyIn, parseAnswers, parseResult } from './agent.mjs';
 import { SafeLedger } from './spend.mjs';
 
 const TOOLS = [{ name: 'read_note', about: 'Read a note.', write: false, params: { number: { type: 'integer' } }, required: ['number'] }, { name: 'reply', about: 'Answer.', write: true, params: { body: { type: 'string' } }, required: ['body'] }];
@@ -133,11 +133,20 @@ test('the month\'s limit in even parts: a day may take 1.5 times its part, and n
   assert.equal(dayCap({ limit: 9, spent: 3, today: 0 }, new Date('2026-12-31T12:00:00Z'), end), 9);
 });
 
-test('what may be taken: nothing when the month or the day is over, only what is urgent near the day\'s part', () => {
-  assert.equal(dayStep({ paused: true }), null);
-  assert.equal(dayStep({ dayOver: true }), null);
-  assert.deepEqual(dayStep({ dayNear: true }), { max_priority: 2 });
-  assert.deepEqual(dayStep({}), {});
+test('what may be taken (REQ-143): who waits is served until the credit itself is used; other work stops first', () => {
+  const at = (o) => dayStep({ credit: 10, spent: 1, ...o }), people = { waiting: true, max_priority: 2 };
+  assert.deepEqual(at({}), {});
+  assert.deepEqual(at({ dayNear: true }), { max_priority: 2 });
+  assert.deepEqual(at({ dayNear: true, dayOver: true }), people);
+  assert.deepEqual(at({ spent: 9.2, paused: true }), people);
+  const study = (o) => !noStudy({ credit: 10, spent: 1, ...o });
+  assert.deepEqual([study({}), study({ dayOver: true }), study({ paused: true }), study({ spent: 9.75 })], [true, false, false, false], 'lessons never use what is kept for people');
+  assert.equal(at({ spent: 9.75, paused: true }), null, 'the $10 never moves: two runs of room stay unspent');
+  const l = new SafeLedger(join(mkdtempSync(join(tmpdir(), 'spend-')), 'spend.json'), { creditUsd: 10, minRunUsd: 0.03 });
+  l.add(9.5);
+  assert.deepEqual(dayStep(l.status()), people, 'over the pause percent, people are still served');
+  l.add(0.25);
+  assert.equal(dayStep(l.status()), null);
 });
 
 test('the ledger counts what is unsure: a cut run at its full budget, an unreadable file as the whole month', () => {

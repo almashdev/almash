@@ -20,7 +20,7 @@ Run a chat turn with `rulesAgent(brand, input)` instead of `runAgent(brand, loca
 `localModel` stays exported for a brand that still wants a model; it is not wired anywhere.
 
 ## Code, then the website's AI, then the agents, then a person (kit 0.111.0, REQ-142)
-Apply `sql/answer-order.sql.tmpl` (after agents-always-answer, `patch-fn.sql.tmpl` in front) and call `codeThenAi(brand, siteAi, input)` where the brand called `rulesAgent(brand, input)`. `siteAi` is `{ ask, refuse }`: `ask` is `aiChat` with the brand's env, spend guard, `background: true` and the purpose `site_chat`; `refuse` is `app.site_words_error`. Pass null when the brand has no AI key.
+Apply `sql/answer-order.sql.tmpl` (after agents-always-answer, `patch-fn.sql.tmpl` in front) and call `codeThenAi(brand, siteAi, input)` where the brand called `rulesAgent(brand, input)`. `siteAi` is `siteAiOf(env, refuse, aiSpend)` from `@almash/kit/ai`, with `refuse` = the brand's `app.site_words_error`; it is null when the brand has no AI key. 
 The AI answers only what no rule understood. It quotes the business's facts, code finds each quote, number and link back, a second short call checks that the quotes prove the answer, then the chat's checks and the database's money and promise check read it. One step takes at most 12 seconds. Without an answer the chat goes to the agents and then to a person, as before; `meta.site_ai` says why.
 While a chat waits: `known: (st, text) => siteAnswer(brand, siteAi, { text, history: st.history, waits: true })`. For a request form, an email or a message in an account see `src/agents/README.md`.
 

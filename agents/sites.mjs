@@ -75,8 +75,8 @@ export async function siteWork(a, { run, parse, log, step = {} }) {
 
 /** While the agents are paused nobody is left without a word: the site tells each person who waits that we have their message, and a colleague
  *  gets the To do. A site from before this step has none: the wait stays where people see it. */
-export async function sitePause(a, { log, why, above }) {
-  try { const { held } = await op(a, 'pause_hold', { why, ...(above ? { above } : {}) }); if (held) log(`${a.biz} ${a.role}`, `paused: ${held} given to a person`); }
+export async function sitePause(a, { log, why }) {
+  try { const { held } = await op(a, 'pause_hold', { why }); if (held) log(`${a.biz} ${a.role}`, `paused: ${held} given to a person`); }
   catch (e) { if (!/switched off|Unknown step/.test(e.message)) log(`${a.biz} ${a.role}`, 'pause failed:', e.message); }
 }
 
@@ -93,7 +93,7 @@ export async function siteAcademy(a, { run, answersOf, log, paused }) {
     const qs = s.questions.map((q, i) => `${i + 1}. ${q.prompt}\n${q.options.map((o, j) => `   ${j}: ${o}`).join('\n')}`).join('\n');
     let feedback = '', passed = false;
     for (let t = 1; t <= 3 && !passed; t++) {
-      if (paused()) { log(who, 'academy: the limit of the day or the month is near, the rest waits'); return false; }
+      if (paused()) { log(who, 'academy: the budget of this month is used, the rest waits'); return false; }
       const r = await run({ role: `${a.biz}_${a.role}`, maxTurns: 3, prompt: `You are taking the staff academy quiz of the ${a.role.replace(/_/g, ' ')} role. Study the lessons, then answer every question from them.\n\nSECTION: ${s.title}\n\n${s.lessons.map(lessonText).join('\n\n')}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}` });
       if (r.code !== 0) { log(who, 'academy: the agent stopped:', String(r.err).slice(-200)); return false; }
       const got = answersOf(r.out);

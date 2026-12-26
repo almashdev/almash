@@ -1666,5 +1666,17 @@
     "done_when": "on each live business a question the FAQ knows is answered by code, one only the facts know by the website's AI, one about their own case by an agent, and money by a person; the chat keeps which step answered; the three tests above pass.",
     "proof": "building in kit 0.111.0: packages/kit/src/chat/site-ai.ts (code, then the website's AI), packages/kit/src/agents/route.ts (the step site_first), packages/kit/src/sql/answer-order.sql.tmpl",
     "test": "packages/kit/src/chat/site-ai.test.ts, packages/kit/src/agents/agents.test.ts, agents/sites.test.mjs"
+  },
+  {
+    "id": "REQ-143",
+    "title": "Today's misses fixed for good, for every agent and every business",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 26 2026 19:24 UTC (Toronto Dec 26 14:24)",
+    "owner_quote": "\"Make sure all of these misses and problems are being fixed permanently across all agents and across all businesses.\"",
+    "rule": "each of these is stopped by code with a test, never by a line in a brief. (1) Who writes again right after our answer is seen again. (2) An automatic text, or \"a person will reply\", is no answer: the work stays open until a person or a real answer comes. (3) An agent never says something about money that the confirmed order says otherwise. (4) Near the spend limit the agents keep answering people who wait; other work stops first. (5) A refund for the same order is asked once. (6) Our own outgoing call is never a missed call from the customer.",
+    "done_when": "each of the six has a kit test (or a database test in each business where the rule is its own), and every live business carries it.",
+    "proof": "packages/kit/src/sql/six-misses.sql.tmpl, packages/kit/src/sql/refund-once.sql.tmpl, packages/kit/src/comms/quo.ts, agents/agent.mjs, hub/db/migrations/0048_our_own_calls.sql",
+    "test": "packages/kit/src/sql/tests/62_six_misses.sql, packages/kit/src/comms/quo.test.ts, agents/sites.test.mjs, hub/db/tests/37_missed_calls.sql"
   }
 ]
