@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# A pretend Google for the backup tests: answers $GOOGLE/<token|code|about|shared|revoke>.json; a token answer named token.1, token.2 is
+# used once, in order. What was asked goes to $GOOGLE/calls. A secret on the command line is a failure.
+set -euo pipefail
+[[ "$*" != *made-up* ]] || { echo "a secret is on the command line" >> "$GOOGLE/leak"; exit 1; }
+in=$(cat); url="${*: -1}"; for a in "$@"; do [[ "$a" != https://* ]] || url="$a"; done
+echo "$url $in" >> "$GOOGLE/calls"
+case "$url" in
+  */device/code) cat "$GOOGLE/code.json" ;;
+  */revoke) ;;
+  */token) for f in "$GOOGLE"/token.[0-9]; do [ -f "$f" ] && { cat "$f"; rm "$f"; exit 0; }; done; cat "$GOOGLE/token.json" ;;
+  *about*) cat "$GOOGLE/about.json" ;;
+  *files?*) cat "$GOOGLE/shared.json" ;;
+  *) exit 7 ;;
+esac

@@ -1,13 +1,19 @@
-import { composeText } from '../../../../packages/kit/src/comms/messages.ts';
+import { composeText, noReplyNeeded } from '../../../../packages/kit/src/comms/messages.ts';
 
 // What a business asks the shared line to send (POST /internal/v1/comms/text). Two shapes come in:
 //  - a person's text: signed_by (a first name) and about (the open job or booking); the hub signs it;
 //  - a business's automatic notice (Ajar, CleanGuys, Zillions, Boook, BuyBack, AdRunners outboxes): the key in the body and
 //    no signer. The hub refused every one of these until 0029. It is kept as written, and the brand's name is added when the
 //    text does not already carry it. A notice names no open item, so the database refuses it after STOP.
-export interface TextAsk { to: unknown; from: unknown; kind: 'transactional' | 'marketing'; signed_by: string; text_length: number; body: string; about: unknown }
+export interface TextAsk { to: unknown; from: unknown; kind: 'transactional' | 'marketing'; signed_by: string; text_length: number; body: string; about: unknown;
+  /** A notice nobody typed (0044): the hub never sends it late, never to a number on the never-text list, and at night only when it cannot wait. */
+  auto?: true; asked?: boolean; can_wait?: boolean; written_at?: string | null }
 export type TextRequest = { ok: true; key: string; ask: TextAsk } | { ok: false; status: number; code: string; message: string };
 const STOP_LINE = /reply stop to stop/i;
+// A notice that says nothing about `urgent` is read: these words are about something happening now.
+const NOW_WORDS = /\b(on (the|their|its|our|my) way|arriv(ed|ing|es)|running late|is late|locked? out|cancel(l?ed)|(door|access|entry|gate|lockbox) code|in \d{1,3} (min|minutes|hours?)|today|tonight|right now)\b/i;
+/** A business says who wrote a text: a staff member (staff_id, kind "reply" or written_by "person"), or nobody (a notice). */
+const byPerson = (b: Record<string, unknown>) => b.written_by === 'person' || b.kind === 'reply' || (typeof b.staff_id === 'string' && b.staff_id !== '');
 
 export function textRequest(b: Record<string, unknown>, headerKey: string | null, brand: string | null): TextRequest {
   const no = (status: number, code: string, message: string): TextRequest => ({ ok: false, status, code, message });
@@ -19,7 +25,10 @@ export function textRequest(b: Record<string, unknown>, headerKey: string | null
   if (signer !== null && !/^[\p{L}][\p{L}' -]{0,39}$/u.test(signer)) return no(422, 'bad_signer', 'A text is signed with a person\'s first name.');
   if (signer === null && !brand) return no(403, 'not_shared_line', 'That business does not send from the shared line.');
   const body = signer !== null ? composeText(b.body, signer, kind, brand) : notice(b.body.trim(), kind, brand!);
-  return { ok: true, key, ask: { to: b.to, from: b.from ?? null, kind, signed_by: signer ?? brand!.slice(0, 40), text_length: body.length, body, about: b.about ?? (signer === null ? { kind: 'notice', id: key } : null) } };
+  const written = typeof b.written_at === 'string' && Number.isFinite(Date.parse(b.written_at)) ? new Date(b.written_at).toISOString() : null;
+  const asked = noReplyNeeded(b.body) === 'code';
+  const auto = signer !== null || byPerson(b) ? {} : { auto: true as const, asked, can_wait: !asked && (typeof b.urgent === 'boolean' ? !b.urgent : !NOW_WORDS.test(b.body)), written_at: written };
+  return { ok: true, key, ask: { ...auto, to: b.to, from: b.from ?? null, kind, signed_by: signer ?? brand!.slice(0, 40), text_length: body.length, body, about: b.about ?? (signer === null ? { kind: 'notice', id: key } : null) } };
 }
 
 function notice(text: string, kind: TextAsk['kind'], brand: string): string {

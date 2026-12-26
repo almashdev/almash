@@ -1,4 +1,4 @@
-// Read only: is the notes table there, how many posts, and when did each tick job last run (app.job_run). Prints, changes nothing.
+// Read only: the notes table, when each tick job last ran (app.job_run), and the week in review: errors people met and who still waits. Prints, changes nothing.
 import postgres from 'postgres';
 const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 const one = async (label, q) => { try { console.log(label, JSON.stringify(await q())); } catch (e) { console.log(label, 'ERROR', String(e.message).slice(0, 200)); } };
@@ -53,6 +53,16 @@ await one('todo_rules', () => sql`with t as (select x.*, app.todo_rule_of(to_jso
     (select count(*) from (select 1 from t a where a.who is not null group by a.who, a.role having count(*) > 1) d)::int as people_twice from t`);
 await one('todo_admin_no_reason_kinds', () => sql`select split_part(coalesce(source, kind), ':', 1) as kind, count(*)::int as n from app.todo x
   where done_at is null and role = 'admin' and (app.todo_rule_of(to_jsonb(x))).admin_only is null group by 1 order by 2 desc limit 20`);
+// REQ-001: the week in review. Which errors did people meet in 7 days, and who still waits for an answer? Counts and kinds only: words in
+// quotes, addresses and numbers are taken out of a message, and of a page address only its first two parts are kept.
+const CLEAN = (c) => sql`left(regexp_replace(regexp_replace(regexp_replace(${sql(c)}, '"[^"]*"|''[^'']*''|\\([^)]*\\)', '..', 'g'), '\\S+@\\S+|https?://\\S+|\\+?\\d[\\d -]{6,}', '..', 'g'), '\\d+', '#', 'g'), 110)`;
+await one('week_site_errors', () => sql`select kind, '/' || split_part(path, '/', 2) || '/' || regexp_replace(split_part(split_part(path, '?', 1), '/', 3), '^.*[0-9A-F].*$|^.{24,}$', '..') as page, ${CLEAN('message')} as message,
+  count(*)::int as n, max(at) as last from app.site_error where at > now() - interval '7 days' group by 1, 2, 3 order by n desc limit 40`);
+await one('week_mail_refused', () => sql`select status, ${CLEAN('last_error')} as error, count(*)::int as n, max(created_at) as last from app.notification_outbox where created_at > now() - interval '7 days' and last_error is not null group by 1, 2 order by n desc limit 20`);
+await one('waiting_chats', () => sql`select t.status, count(*)::int as n, min(t.last_at) as oldest from app.chat_thread t
+  where (select m.author from app.chat_message m where m.thread_id = t.id order by m.id desc limit 1) = 'guest' group by 1`);
+await one('waiting_replies', () => sql`select channel, count(*)::int as n, min(received_at) as oldest from app.reply_event where replied_at is null group by 1`);
+await one('waiting_leads', () => sql`select status, count(*)::int as n, min(created_at) as oldest from app.lead where status = 'new' group by 1`);
 await one('now', () => sql`select now() as now`);
 await one('pdf_job_errors', () => sql`select kind, status, attempts, error from app.pdf_job where error is not null order by run_after desc limit 5`);
 await sql.end();

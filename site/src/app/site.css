@@ -36,11 +36,13 @@ p { margin: 0; }
 /* the search button sits after the nav; on a phone the nav drops to its own row under the wordmark and the button */
 .site-head .aksr-btn { order: 2; }
 @media (max-width: 40rem) {
-  .site-head .wrap { flex-wrap: wrap; row-gap: 0; }
+  .site-head .wrap { flex-wrap: wrap; row-gap: 0; padding-top: var(--s-2); }
   .site-head .wordmark { margin-right: auto; }
-  .site-nav { order: 3; flex-basis: 100%; justify-content: flex-start; gap: 0; margin-inline: calc(var(--s-3) * -1); }
+  .site-nav { order: 3; flex-basis: calc(100% + var(--s-3) * 2); justify-content: flex-start; gap: 0; margin-inline: calc(var(--s-3) * -1); }
   .site-nav a { padding-inline: var(--s-3); }
 }
+/* the narrowest phones: less room around each word keeps the four on one row */
+@media (max-width: 22rem) { .site-nav a { padding-inline: var(--s-2); } }
 
 /* sections */
 .section { padding: var(--section) 0; }
@@ -62,8 +64,9 @@ p { margin: 0; }
 .prose a { color: var(--alm-red-text); }
 .section--cream .prose a { color: #A93226; }
 
-.hero { position: relative; overflow: hidden; padding: clamp(5rem, 14vw, 10rem) 0 var(--section); }
-.hero-names { position: absolute; inset: auto 0 8% 0; white-space: nowrap; font-size: clamp(3rem, 9vw, 7rem); font-weight: 800; color: rgb(245 240 235 / 0.05); pointer-events: none; animation: drift 60s linear infinite; }
+.hero { overflow: hidden; padding: clamp(5rem, 14vw, 10rem) 0 var(--s-5); }
+/* the names have their own band under the buttons, so they never run behind them */
+.hero-names { margin-top: var(--s-7); line-height: 1.2; white-space: nowrap; font-size: clamp(3rem, 9vw, 7rem); font-weight: 800; color: rgb(245 240 235 / 0.05); pointer-events: none; animation: drift 60s linear infinite; }
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .hero-names { animation: none; } html { scroll-behavior: auto; } }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
