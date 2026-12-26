@@ -33,6 +33,12 @@ export const HeadCtx = createContext<Head | null>(null);
 export const ScrollOff = createContext(false);
 /** How far down the system's bar reaches over the page: a page under it starts there. 0 where the bar stands above the page. */
 export const BarTop = createContext(0);
+/** For a line of the brand's own above the page (no connection): how much of it the system's bar covers now, as a page's list runs on under that bar. */
+export function useUnderBar(): number {
+  const h = useContext(HeadCtx), top = useContext(BarTop);
+  useSyncExternalStore((f) => { h?.subs.add(f); return () => { h?.subs.delete(f); }; }, () => h?.v ?? 0, () => h?.v ?? 0);
+  return h?.under ? top : 0;
+}
 
 const bump = (h: Head) => { h.v += 1; h.subs.forEach((f) => f()); };
 const isPast = (h: Head) => h.at > (h.big ? BIG_EDGE : 4);

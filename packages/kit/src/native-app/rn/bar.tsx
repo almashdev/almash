@@ -12,7 +12,7 @@ import { SYSTEM_BAR, SystemFrame, type Laid } from './system-bar';
 import { hasIcons, isIcon, TabIcon } from './TabIcon';
 import { HIT, radius, space, type, useTheme } from './theme';
 
-export { useBarActs, useBarSearch, useBarTitle, type BarAct, type BarConfig, type BarItem, type BarSearch } from './bar-head';
+export { useBarActs, useBarSearch, useBarTitle, useUnderBar, type BarAct, type BarConfig, type BarItem, type BarSearch } from './bar-head';
 const ANDROID = Platform.OS === 'android';
 const ROW = ANDROID ? 60 : 50;
 
@@ -78,7 +78,7 @@ function BarButton({ item, onPress }: { item: BarItem; onPress?: () => void }) {
 }
 /** The menu that opens under a button of the bar, at the right as Android's own does. */
 function Menu({ open, groups, onClose }: { open: boolean; groups: BarItem[][]; onClose: () => void }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const insets = useSafeAreaInsets();
   const [inside, setInside] = useState<BarItem | null>(null);
   const close = () => { setInside(null); onClose(); };
@@ -86,7 +86,7 @@ function Menu({ open, groups, onClose }: { open: boolean; groups: BarItem[][]; o
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close the menu" />
-      <View accessibilityRole="menu" style={[s.menu, { top: insets.top + space.s, right: insets.right + space.s, backgroundColor: c.card, borderColor: c.line }]}>
+      <View accessibilityRole="menu" style={[s.menu, { top: insets.top + space.s, right: insets.right + space.s, borderRadius: look.corner, backgroundColor: c.card, borderColor: c.line }]}>
         <ScrollView bounces={false}>
           {(inside?.items ? [inside.items] : groups).map((g, n) => <View key={n} style={n ? { borderTopWidth: 1, borderColor: c.line, marginTop: 6, paddingTop: 6 } : null}>{g.map((i, k) => {
             const pic = icon(i);
@@ -94,7 +94,7 @@ function Menu({ open, groups, onClose }: { open: boolean; groups: BarItem[][]; o
               <Pressable key={`${i.label}${k}`} accessibilityRole="menuitem" accessibilityState={{ disabled: !!i.disabled, selected: !!i.on }} disabled={i.disabled} android_ripple={{ color: c.line }}
                 onPress={() => { if (i.items) { setInside(i); return; } close(); i.onPress?.(); }} style={({ pressed }) => [s.menuRow, !ANDROID && pressed && { backgroundColor: c.surface }]}>
                 <View style={{ width: 24 }}>{pic ? <TabIcon name={pic} size={22} color={i.danger ? c.bad : c.ink} /> : null}</View>
-                <Text style={{ flex: 1, fontSize: type.body, lineHeight: 21, fontWeight: i.on ? '700' : '400', color: i.danger ? c.bad : i.disabled ? c.text2 : c.text }}>{i.badge ? `${i.label} (${i.badge})` : i.label}</Text>
+                <Text style={[i.on ? look.strong : look.words, { flex: 1, fontSize: type.body, lineHeight: 21, color: i.danger ? c.bad : i.disabled ? c.text2 : c.text }]}>{i.badge ? `${i.label} (${i.badge})` : i.label}</Text>
                 {i.items ? <TabIcon name="next" size={16} color={c.text2} /> : null}
               </Pressable>);
           })}</View>)}
@@ -106,7 +106,7 @@ function Menu({ open, groups, onClose }: { open: boolean; groups: BarItem[][]; o
 
 /** Android's bar: the way back or a tab's first button, the title at the left, the buttons as plain icons and the rest behind the dots. */
 function Drawn({ head: h, bar, title, tab, back, children }: { head: Head; bar: Laid; title: string; tab: boolean; back: BarItem | null; children: ReactNode }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   const insets = useSafeAreaInsets();
   const [more, setMore] = useState(false);
   const large = h.big;
@@ -118,10 +118,10 @@ function Drawn({ head: h, bar, title, tab, back, children }: { head: Head; bar: 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top, backgroundColor: c.bg }}>
-        <View style={s.row}>
+        <View style={[s.row, { paddingLeft: insets.left + 6, paddingRight: insets.right + 6 }]}>
           {left.map((i) => <BarButton key={i.label} item={i} />)}
           <Animated.View pointerEvents="none" style={{ flex: 1, marginLeft: left.length ? 6 : 10, opacity: large ? come : 1 }} accessibilityElementsHidden={waits} importantForAccessibility={waits ? 'no-hide-descendants' : 'auto'}>
-            {title ? <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.25} style={{ fontSize: type.h2, lineHeight: 26, fontWeight: '700', color: c.text }}>{title}</Text> : null}
+            {title ? <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.25} style={[look.strong.fontFamily ? look.strong : { fontWeight: '700' }, { fontSize: type.h2, lineHeight: 26, color: c.text }]}>{title}</Text> : null}
           </Animated.View>
           {bar.main.map((i) => <BarButton key={i.label} item={i} />)}
           {bar.more.length ? <BarButton item={{ icon: 'dots', label: 'More' }} onPress={() => setMore(true)} /> : null}
@@ -135,9 +135,9 @@ function Drawn({ head: h, bar, title, tab, back, children }: { head: Head; bar: 
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', height: ROW, paddingHorizontal: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', height: ROW },
   btn: { minWidth: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 3, right: 2, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
-  menu: { position: 'absolute', minWidth: 232, maxWidth: 320, maxHeight: '80%', borderRadius: radius.outer, borderWidth: StyleSheet.hairlineWidth, paddingVertical: 6, elevation: 8 },
+  menu: { position: 'absolute', minWidth: 232, maxWidth: 320, maxHeight: '80%', borderWidth: StyleSheet.hairlineWidth, paddingVertical: 6, elevation: 8 },
   menuRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: space.l }
 });
