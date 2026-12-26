@@ -33,3 +33,20 @@ test('the DOM guard forgives a node that moved, once installed', () => {
   assert.equal(a.kids[0], b); assert.equal((w.__almashDomGuard as { rescued: number }).rescued, 2);
   new Function('window', DOM_GUARD_SCRIPT)(w); assert.equal((w.__almashDomGuard as { rescued: number }).rescued, 2);
 });
+
+test('a thrown value that is no Error says what it is, and a crash names the part that failed (REQ-112)', async () => {
+  const { describeThrown, withPart, clientErrorKind } = await import('./index.ts');
+  class Event { type = 'error'; target = { tagName: 'SCRIPT', src: 'https://example.test/sdk.js?key=1' }; }
+  assert.equal(describeThrown(new Event()), 'Non-error thrown: Event type=error target=script https://example.test/sdk.js');
+  assert.equal(describeThrown({ code: 4, status: 'failed' }), 'Non-error thrown: Object code=4 status=failed');
+  assert.equal(describeThrown({ a: 1, b: 2 }), 'Non-error thrown: Object keys=a,b');
+  assert.equal(describeThrown(undefined), 'Non-error thrown: undefined');
+  assert.equal(describeThrown(new TypeError('x is null')), 'x is null');
+  const o = 'https://site.test', stack = `TypeError: x\n    at t (https://cdn.example.test/a.js:1:2)\n    at n (${o}/_next/static/chunks/app/staff/page-1a.js?dpl=9:1:234)\n    at ${o}/_next/x.js:1:1`;
+  const m = withPart('x is null', stack, o);
+  assert.equal(m, 'x is null at /_next/static/chunks/app/staff/page-1a.js:1:234');
+  assert.equal(clientErrorKind({ message: m, stack, origin: o }), 'crash');
+  assert.equal(withPart('x is null', 'TypeError\n at https://cdn.example.test/a.js:1:2', o), 'x is null');
+  assert.equal(withPart('x is null', null, o), 'x is null');
+  assert.ok(withPart('y'.repeat(900), stack, o).length <= 500);
+});
