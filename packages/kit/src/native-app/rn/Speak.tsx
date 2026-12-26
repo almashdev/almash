@@ -3,9 +3,10 @@
 // them, and the clip is deleted. Both stay hidden until the site says voice is on (GET <base>/voice), so no button is dead.
 // expo-audio is an optional peer: a build without it shows no button.
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { Alert, AppState, Text, View } from 'react-native';
 import { MAX_RECORD_SECONDS, joinSpoken } from '../../dictation/core';
 import { spokenFields, type Find, type VoiceField } from '../../dictation/spoken';
+import { readableFormFiles } from './form-files';
 import { space, type, useTheme } from './theme';
 import { Button, Card, Note } from './ui';
 import { voice } from './voice-slot';
@@ -28,6 +29,7 @@ let known: { token: string; on: boolean; at: number } | null = null;
 /** Once, in the app's entry file. */
 export function startVoice(c: VoiceConfig): void {
   conf = c;
+  readableFormFiles(); // the clip leaves as a file in a form
   if (audio?.useAudioRecorder) voice.parts = { Speak: SpeakButton, Fill: VoiceFill };
 }
 async function send(method: 'GET' | 'POST', token: string, body?: FormData): Promise<{ ok?: boolean; data?: { on?: boolean; text?: string }; error?: string } | null> {
@@ -55,6 +57,18 @@ function useVoiceOn(): boolean {
     return () => { here = false; };
   }, []);
   return on;
+}
+
+/** App Store rule 5.1.2(i): before the first recording the app says what is sent and to whom, and asks. Allow is kept on this
+ *  phone; Not now records nothing and asks again the next time. */
+async function mayRecord(): Promise<boolean> {
+  const fs = require('expo-file-system') as typeof import('expo-file-system'), kept = new fs.File(fs.Paths.document, 'voice-allowed');
+  if (kept.exists) return true;
+  const yes = await new Promise<boolean>((done) => Alert.alert('Turn your voice into text with AI?',
+    `Your recording goes through ${conf!.name} to an AI service that Cloudflare runs for us, which writes down the words. We do not keep the recording.`,
+    [{ text: 'Not now', style: 'cancel', onPress: () => done(false) }, { text: 'Allow', onPress: () => done(true) }], { cancelable: true, onDismiss: () => done(false) }));
+  if (yes) try { kept.write('1'); } catch { /* asked again next time */ }
+  return yes;
 }
 
 type State = 'idle' | 'starting' | 'listening' | 'working';
@@ -103,6 +117,7 @@ function useSpeech(onWords: (t: string) => void) {
     setNote(null); to('starting');
     try {
       await talking?.();
+      if (!(await mayRecord())) { say('Nothing was recorded. Type it instead.'); to('idle'); return; }
       const g = await audio!.requestRecordingPermissionsAsync();
       if (!g.granted) { say(`${conf!.name} cannot use the microphone. Allow it in the phone's Settings, then try again.`); to('idle'); return; }
       await audio!.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });

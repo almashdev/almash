@@ -1305,3 +1305,12 @@ How to use this file:
 - Proof: Dec 26 2026 00:30 UTC: in CLAUDE.md on main of all nine Almash repos (almash 492, cleanguys 134, ajar 158, boook.ca 150, piggybank 94, buybackprogram.ca 98, adrunners 124, tokenrocket.ca 115, zillions 160). CarmaCars: its REQ-1411, carmacars PR 60, waiting for a release train.
 - Test: none, documentation only
 - Done when: the rule is written in the instructions of every build repo, CarmaCars included.
+
+### REQ-134 Every page is offered to Google, in every business
+- Status: in progress
+- Asked: Dec 26 2026 02:44 UTC (owner)
+- Owner: "Make sure Karma Cards is offering every single page, then use the same rules for the other Almash builds."
+- Rule: every page that answers at its own address says index and is in one sitemap file. Thin, small, empty, far away and coming soon pages are in, and coming soon is said honestly on the page. Out: synonym and removed addresses (one permanent redirect), private and signed-in pages, sample listings, unfinished translations, tools, and places a business may not serve by law. A sitemap file holds at most 50,000 addresses, an index at most 50,000 files, and robots.txt names every index. A big file is worked out from its number and a stored list, with no database read of its own, and at most two are made at once. The cap of 5 billion pages a business stays. This replaces "only strong pages" (Dec 14).
+- Proof: none yet
+- Test: GAP
+- Done when: on each live business, random addresses drawn from every kind of sitemap file answer 200, say index and name themselves as canonical, and no page is held back for being thin, empty or coming soon.
