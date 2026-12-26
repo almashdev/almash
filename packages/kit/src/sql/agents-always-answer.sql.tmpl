@@ -69,13 +69,13 @@ create function app._agent_wrote(p_item app.agent_item) returns boolean
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select exists (select 1 from app.agent_call c join app.agent_tool t on t.role = p_item.role and t.tool = c.tool and t.body_key is not null where c.item_id = p_item.id and c.state = 'done') $$;
 
+create function app._agent_hold_text() returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select 'Thank you for your message. We have it, and a person on our team will reply to you.' $$;
+
 -- Has a person of the team written in this conversation since then. The fixed text ends the wait on the site, so the list of waits cannot
 -- say it any more. Each business answers it from its own messages; without that a person closes the To do.
 create function app._agent_person_wrote(p_conv text, p_since timestamptz) returns boolean
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select false $$;
-
-create function app._agent_hold_text() returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select 'Thank you for your message. We have it, and a person on our team will reply to you.' $$;
 -- the call that carries the fixed text: the tool and its arguments. No row: this wait has no plain message
 create function app._agent_hold_call(p_item app.agent_item) returns table (tool text, args jsonb)
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
