@@ -2,7 +2,7 @@
 // Motion matches the site (120, 200, 240 ms ease-in-out, press squash, 40 ms stagger); hit areas are at least 44 pt.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ScrollOff, useBarScroll } from './bar-head';
 import { BarTitle } from './bar-title';
@@ -147,11 +147,12 @@ export function Empty({ title, body }: { title: string; body?: string }) {
  *  large text), keeps clear of the keyboard and the phone's edges, and stays a readable width on a wide screen. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const { c, reduce, look } = useTheme();
+  const { top } = useSafeAreaInsets();
   usePullHold(open);
   return (
     <Modal visible={open} transparent animationType={reduce ? 'none' : 'slide'} onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-        <Pressable accessibilityLabel="Close" style={{ flex: 1, minHeight: HIT }} onPress={onClose} />
+        <Pressable accessibilityLabel="Close" style={{ flex: 1, minHeight: Math.max(HIT, top + space.s) }} onPress={onClose} />{/* a tall sheet over the keyboard stays under the clock */}
         <View style={{ flexShrink: 1, width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: look.corner, borderTopRightRadius: look.corner }}>
           <SafeAreaView edges={['bottom', 'left', 'right']} style={{ flexShrink: 1 }}>
             <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: space.l, gap: space.m }} keyboardShouldPersistTaps="handled">

@@ -6,6 +6,7 @@ Each module has a README listing what a business must wire up. SQL templates are
 
 Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, alerts.sql.tmpl, telephony.sql.tmpl, then what the business needs of payments.sql.tmpl (payments and Connect payouts) with payments-webhook-guards.sql.tmpl right after it, manual-payout.sql.tmpl and airwallex-payout.sql.tmpl (payouts by an Admin To do or, once an Admin approves, through Airwallex), booking.sql.tmpl (request, offer, booking) esign.sql.tmpl (signatures and documents) and learn.sql.tmpl (guides and the staff academy), then the business's own tables. A database made from the templates before kit 0.1.1 takes `upgrade-grants.sql.tmpl` as its next migration, and one made before 0.1.2 takes `upgrade-email-routing.sql.tmpl`. Develop with `npm run typecheck` and `npm test` (Node 22, no build step). `npm run test:sql` applies every template to an empty database and checks grants, `search_path`, foreign key indexes, the rate check, email routing, payments, payouts, bookings and signatures, then runs the driver and flow tests against it (`KIT_TEST_PGURL=postgres://postgres@127.0.0.1:5432/postgres`, a superuser on a server you run).
 
+0.99.14 (REQ-120): a tall sheet over the keyboard stays under the phone's clock: docs/changes/kit-0.99.14.md.
 0.99.13 (REQ-120): the whole box somebody types in stands above the iPhone's keyboard: docs/changes/kit-0.99.13.md.
 0.98.2 (REQ-120): lists under the iPhone's bar keep the space between their cards: docs/changes/kit-0.98.2.md.
 
