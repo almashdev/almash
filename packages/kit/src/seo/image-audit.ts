@@ -29,7 +29,7 @@ export function fileProblem(url: string, r: { status: number; type: string; byte
   if (r.status !== 200) return `answers ${r.status}`;
   if (path.startsWith('/api/')) return 'its address is closed to crawlers (/api/)';
   if (r.bytes > IMAGE_MAX_BYTES) return `${Math.round(r.bytes / 1000)} KB, over ${IMAGE_MAX_BYTES / 1000}`;
-  if (!/^image\/(webp|avif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/.test(r.type) && !FIXED_FORMAT.test(path) && !/[-_](e?mail)\.png$/i.test(path)) return `${r.type || 'unknown type'}, not WebP`;
+  if (!/^image\/(webp|avif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/.test(r.type) && !FIXED_FORMAT.test(path) && !/[-_](e?mail)\.png$|(^|\/)emails?\/[^/]+\.png$/i.test(path)) return `${r.type || 'unknown type'}, not WebP`;
   if (/^(img|dsc|dscn|pxl|image)[_-]?\d+/i.test(name) || /^[0-9a-f-]{12,}\.\w+$/i.test(name)) return 'its file name says nothing';
   return null;
 }

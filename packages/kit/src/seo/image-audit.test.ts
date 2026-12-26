@@ -18,6 +18,7 @@ test('a picture keeps WebP, under 200 KB, a name that says something and an open
   assert.equal(fileProblem('/photos/red-mug.jpg', { ...webp, type: 'image/jpeg' }), 'image/jpeg, not WebP');
   assert.equal(fileProblem('/icon-192.png', { ...webp, type: 'image/png' }), null);
   assert.equal(fileProblem('/brand/wordmark-mail.png', { ...webp, type: 'image/png' }), null);
+  assert.equal(fileProblem('/email/logo.png', { ...webp, type: 'image/png' }), null);
   assert.equal(fileProblem('/iconic-van.png', { ...webp, type: 'image/png' }), 'image/png, not WebP');
   assert.equal(fileProblem('/photos/IMG_2041.webp', webp), 'its file name says nothing');
   assert.equal(fileProblem('/api/photo/1.webp', webp), 'its address is closed to crawlers (/api/)');
