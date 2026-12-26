@@ -53,8 +53,9 @@ export function VoiceEnhancer({ endpoint = '/api/voice/transcribe', buttonClass 
   const el = box?.el;
   const [read, setRead] = useState<string | null>(null); // a note goes away when the person types on
   useEffect(() => {
-    if (!el) return;
-    const typed = () => setRead(dict.note);
+    if (!el || !dict.note) return;
+    // after the event, never in it: this listener runs before the form's own, and a render in between puts the form's old words back over the new
+    const typed = () => window.setTimeout(() => setRead(dict.note));
     el.addEventListener('input', typed);
     return () => el.removeEventListener('input', typed);
   }, [el, dict.note]);
