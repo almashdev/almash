@@ -38,6 +38,8 @@ Apply the migration before `items` is set: without it the words show and the car
 3. `VisitorDeps.choices(page)`: the buttons under the greeting.
 Pass `liked` and `passed` on when `answer` builds the agent input (`{ ...st, text }` does). Staff see the likes above the thread. Give a card only what every visitor may see: no lister's name, no address, no price a role may not read.
 
+In a phone app: keep each message's `ui`, call `useChatUi` (`chat/use-chat-ui`), and draw `ChatCards` and `ChatChoices` (`native-app/ChatCards`) under the answer. `onOpen` opens the item's page in the app.
+
 ## The number on Live chat
 
 `sql/alert-seen.sql.tmpl`: a chat any staff member opened counts for nobody (`app.chat_unread()`, also `unread` in `counts`), and its alerts are read for everybody. The list still says "Waiting for a person" or "Needs a reply" until somebody answers.
