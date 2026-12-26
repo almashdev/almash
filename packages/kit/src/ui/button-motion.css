@@ -56,3 +56,14 @@ input.switch.switch::after { content: none; }
   html:not([data-motion="reduced"]) input.switch.switch:active:not(:disabled)::before { width: calc(1.6rem + 2px); }
   html:not([data-motion="reduced"]) input.switch.switch:checked:active:not(:disabled)::before { translate: calc(2.75rem - 1.6rem - 8px) 0; }
 }
+
+/* A field the browser jumps to (a tick box that was forgotten) stops below a bar fixed at the top and above one at the foot, never under it (REQ-135). */
+:where(input, select, textarea) { scroll-margin-block: 96px; }
+
+/* A tick box or a choice is easy to hit with a thumb: the box 20 px, its row 44 px. Lowest layer, so a brand's own size wins (REQ-135). */
+@layer base {
+  @media (pointer: coarse) {
+    :where(input[type="checkbox"], input[type="radio"]):where(:not(.switch, [role="switch"])) { width: 1.25rem; height: 1.25rem; flex: none; }
+    :where(label:has(> input[type="checkbox"], > input[type="radio"])) { min-height: 2.75rem; }
+  }
+}
