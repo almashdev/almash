@@ -25,6 +25,16 @@ select count(pg_temp.send('11', 'n', 'Message ' || n)) from generate_series(1, 6
 select test.eq('at most 60 an hour', pg_temp.send('11', 'n', 'One too many'), 'That is a lot of emails in one hour. Wait a little, then send the next one.');
 select test.eq('a visitor or a signed-in person never calls it', (select bool_or(has_function_privilege(x, f, 'execute')) from unnest(array['anon', 'authenticated']) x,
   unnest(array['app.lead_email_send(uuid,jsonb)', 'app.lead_email_to(uuid,text)', 'app.lead_email_put(text,text,text,text)', 'app.lead_email_done(uuid,text,text,text)']) f), false);
+-- an address that a lead who called says on the phone
+create function pg_temp.add(p_lead text, p_email text, p_staff text default '1') returns text language plpgsql as $$
+begin return app.lead_email_add(('00000000-0000-4000-8000-0000000e000' || p_staff)::uuid, jsonb_build_object('id', '00000000-0000-4000-8000-0000000e00' || p_lead, 'email', p_email))::text;
+exception when others then return sqlerrm; end $$;
+select test.eq('not an address', (select string_agg(distinct pg_temp.add('12', x), '|') from unnest(array['', 'noah', 'noah@', 'a b@example.test', 'noah@example', 'noah@ex..test', 'noah@example.test, ann@example.test', '<noah@example.test>']) x), 'That email address does not look right. Check it and type it again.');
+select test.eq('an address that bounced is not saved', pg_temp.add('12', 'dead@example.test'), 'Email to this address does not arrive. Check the spelling, or ask for another one.');
+select test.eq('Finance does not add one', pg_temp.add('12', 'noah@example.test', '2'), 'This is for sales staff.');
+select test.eq('a missing address is added, in small letters; tapped twice is one change', pg_temp.add('12', ' Noah@Example.test ') || pg_temp.add('12', 'noah@example.test') || (select email from app.lead where id = '00000000-0000-4000-8000-0000000e0012'), '{"ok": true}{"ok": true, "again": true}noah@example.test');
+select test.eq('an address that is there stays', pg_temp.add('12', 'other@example.test') || (select email from app.lead where id = '00000000-0000-4000-8000-0000000e0012'), 'This lead has an email address already. Load the page again.noah@example.test');
+select test.eq('a visitor or a signed-in person never adds one', (select bool_or(has_function_privilege(x, f, 'execute')) from unnest(array['anon', 'authenticated']) x, unnest(array['app.lead_email_add(uuid,jsonb)', 'app.lead_email_added(uuid,text,text)']) f), false);
 delete from app.notification_outbox where to_address = 'ann@example.test';
 delete from app.lead where id::text like '00000000-0000-4000-8000-0000000e00%';
 delete from app.email_suppression where address = 'dead@example.test';
