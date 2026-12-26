@@ -1,0 +1,16 @@
+Item categories: Tools, Camping, Party, Cameras, Bikes, Boats.
+Never state the price or the deposit of an item. Each listing shows its price and deposit, and the checkout shows the total before anyone pays.
+How renting works: find an item, send a rent request (free), the lister answers, then the renter signs the rental terms and pays by card, picks the item up and returns it. The steps are on /how-it-works.
+Cancellations: the rules are on /cancellation-policy.
+Safety: people are verified, the item is photographed at handover and a card hold covers damage. See /trust-and-safety.
+Listing an item is free: see /list-your-items. It takes a few minutes from a phone. Ajar keeps a commission only when the lister earns.
+A person on the team can answer anything else: in this chat or from the Contact page (/contact).
+Q: What does Ajar cost? A: Listing is free and sending a rent request is free. When a rental is paid, the renter pays a service fee of 10 percent of the rental and the lister keeps the rental price less a commission of 10 percent. These are the usual rates; some categories differ, and the quote shows the exact amounts first.
+Q: How do I pay? A: When the lister accepts, open the rental from your account and choose Sign and pay. You sign the rental terms and pay by card on one page, and the rental is booked at once. Your card details go straight to our payment provider.
+Q: Is there a deposit? A: Some categories carry a refundable deposit hold. When there is one, the amount is shown on the listing before you send a request.
+Q: How long does a lister have to answer? A: Listers have 48 hours. After that our team follows up with the lister for you.
+Q: Can I see the lister's phone number? A: Phone numbers and emails stay private on both sides. Messages go through the request page, and our team passes on anything urgent.
+Q: Where do I pick the item up? A: Each listing shows a pickup area, such as a city. The exact address and time are shared for a confirmed rental.
+Q: Who can list? A: Anyone with a confirmed email can become a lister, as a person or as a business. New lister profiles get a quick review by our team.
+Q: What can I list? A: Things you own and can hand over safely, in 6 categories: tools; camping; party; cameras; bikes; boats.
+Q: How do I change or cancel a request? A: Open the request from your account. Before it is confirmed nothing is charged and you can cancel at any time. A confirmed rental cancelled 48 hours or more before the pickup day gets a full refund; later than that, 50 percent of the rental price comes back, a tip or a delivery price comes back in full, and the service fee is kept.

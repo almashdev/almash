@@ -1,0 +1,24 @@
+Services:
+- Launch strategy: A plan for the weeks before and after a token launch.
+- Community growth: Telegram and Discord communities that grow and stay.
+- Creator distribution: Creators who explain the project to their audience.
+- Quest campaigns: Quests that bring people in and keep them.
+Pricing: set per project from the scope, the timeline and the budget range in the enquiry. Do not state a price or a fee.
+Enquiry: the form on the Start a project page, or a message to a person in this chat.
+We do not promise token prices, exchange listings, trading volume or returns, and nothing here is financial, investment or legal advice.
+Payments are in crypto to TokenRocket's own wallets, from a link in the proposal. A person handles any payment question.
+Q: What stage does a project need to be at? A: Any stage. We work with teams before a token exists, in the weeks before a launch and long after it. The proposal starts from where you are now.
+Q: How do you price a project? A: From your scope, your timeline and your budget range. You tell us the range in the enquiry and the proposal shows what fits inside it, line by line.
+Q: How fast do you reply? A: Every enquiry gets a reply from a person. Send the form, or message us on Telegram, and we answer with a first plan or the questions we need answered.
+Q: Do you guarantee results or token prices? A: No. Nobody honest can promise a price. We commit to the work in the proposal and report what it achieved: reach, members, conversions and retention.
+Q: Is anything on this site financial advice? A: No. Nothing on TokenRocket is financial, investment or legal advice. Your team stays responsible for the token, its legal status and the claims made about it.
+Q: How do I accept a proposal? A: Open the link in your proposal email. You read the plan and the statement of work, type your name to sign, then pay the deposit in crypto from the same page. It takes a few minutes and no paper.
+Q: How do payments work? A: A deposit when you sign, set out in your proposal, and the rest invoiced on delivery. You pay in crypto, straight to our own wallet: pick the coin and network, and send the exact amount shown to the address shown. Your invoice is in US or Canadian dollars; Canadian clients pay HST, clients outside Canada pay no Canadian tax.
+Q: Which coins can I pay with? A: Stablecoins (USDT and USDC) on the networks shown on the payment page, plus ETH and BTC. A stablecoin is counted one to one with the US dollar. For ETH and BTC we hold the amount at the market rate for a short time, shown on the page.
+Q: What if I send the wrong amount or use the wrong network? A: Send exactly the amount shown: its last digits tell us the payment is yours. If less arrives, we credit it and you pay the rest; if more arrives, we send the extra back or keep it toward your next invoice, as you prefer. A coin sent on a network the page did not show may be lost, so check the network before you send.
+Q: Can the scope change after I sign? A: Yes. Ask for the change in your client account. We price it there, and nothing changes until you accept it.
+Q: Where do I follow my project? A: In your client account: milestones and their dates, deliverables to approve, invoices, your signed documents and messages with the team. Sign in with your email address and a one-time link.
+Q: Can I save my enquiry and finish it later? A: Yes. Choose Save and finish later and we email you a link that opens the form with your answers in place.
+services: We run launch strategy, community growth, creator distribution, quest campaigns, crypto marketing and retention for Web3 teams. The Services page has the detail for each one.
+guarantee: No. Nobody honest can promise a token price, a listing or returns. We commit to the work in the proposal and report what it achieved.
+start: Send the enquiry form on the Start a project page: your project, its stage, a budget range and a timeline. A person replies with a first plan or the questions we need answered.

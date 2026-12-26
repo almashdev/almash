@@ -124,4 +124,9 @@ update app.refund_ask set decided_at = now() - interval '11 minutes' where amoun
 select test.eq('ten minutes later it is a new one', pg_temp.ask(1, 5000), 'ok');
 update app.refund_ask set status = 'declined' where amount_cents = 5000;
 select test.eq('after a no it may be asked again', pg_temp.ask(1, 5000), 'ok');
+alter table app.refund_ask add column price_credit boolean not null default false;
+insert into app.refund_ask (payment_id, amount_cents, asked_by, price_credit) values ('00000000-0000-0000-0000-000000000003', 7000, gen_random_uuid(), true);
+select test.eq('what a lower price gives back does not stop a refund a person asks for', pg_temp.ask(3, 7000), 'ok');
+insert into app.refund_ask (payment_id, amount_cents, asked_by, price_credit) values ('00000000-0000-0000-0000-000000000003', 7000, gen_random_uuid(), true);
+select test.eq('and is not stopped by one', (select count(*) from app.refund_ask where amount_cents = 7000), 3::bigint);
 drop table app.refund_ask; drop function app._refund_once();

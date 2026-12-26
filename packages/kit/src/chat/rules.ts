@@ -34,11 +34,15 @@ const WANTS = /\b(quote|estimate|book|booking|sign me up|sign up|get started|app
 const YES = /^(yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|sounds good|that works|perfect)\b/i;
 // "Do I need to be home?" asks something, although it holds "I need": an answer comes before our own questions (site-ai.ts)
 const QUESTION = /\?|^(so |and |hi,? |hello,? |hey,? )?(do|does|did|can|could|is|are|will|would|should|what|how|which|when|where|who|why|if)\b/i;
-const ASKS_FOR_IT = /\b(can|could|may|will|would) (i|we|you|someone|somebody|anyone) (please )?(get|have|book|request|order|send|give|call|email|come|help|make|do|write|prepare|tell me (how much|the price))\b|\b(possible|able|like|want|need|how do i|can i) to (get|book|order|request|have|hire|reserve)\b|\b(i|we)('d| would)? (want|need|like) (a|an|to (get|book|order|request|have)|my|some)\b|\b(sign me up|get started|call me back|contact me|reach me|send me)\b/i;
+const ASKS_FOR_IT = /\b(can|could|may|will|would) (i|we|you|someone|somebody|anyone) (please )?(get|have|book|request|order|send|give|call|email|come|help|make|do|write|prepare|tell me (how much|the price))\b|\b(possible|able|like|want|need|how do i|can i) to (get|book|order|request|have|hire|reserve)\b|\b(sign me up|get started|call me back|contact me|reach me|send me)\b/i;
+// "Looking for window cleaning. Do you do Oakville?", "I need help moving, is Friday ok?": a request with a question beside it stays a request
+const TELL_ME = /\b(want|need|like|looking|wanted) (to )?(know|ask|understand|check|see|find out|be sure)\b/i;
+const STARTS_WITH_A_WISH = /^((hi|hello|hey|good (morning|afternoon|evening))( there)?[ ,!]*)?((i|we)( am| are|'m|'re|'d| would| really| also)* )?(need|want|like|looking for|interested)\b/i;
+const wishBeside = (text: string) => text.split(/(?<=[.!?;,\n])\s*/).some((c) => WANTS.test(c) && !TELL_ME.test(c) && (STARTS_WITH_A_WISH.test(c.trim()) || !QUESTION.test(c.trim())));
 /** A question that the planner would take for a request, because of one of its words. */
 export function isLooseQuestion(input: AgentInput): boolean {
   const last = lastAi(input.history)?.body ?? '';
-  return WANTS.test(input.text) && QUESTION.test(input.text.trim()) && !ASKS_FOR_IT.test(input.text) && !/\b(full name|your name|email|phone number|best phone)\b/i.test(last) && !contactIn(input.text).email && !contactIn(input.text).phone;
+  return WANTS.test(input.text) && QUESTION.test(input.text.trim()) && !ASKS_FOR_IT.test(input.text) && !wishBeside(input.text) && !/\b(full name|your name|email|phone number|best phone)\b/i.test(last) && !contactIn(input.text).email && !contactIn(input.text).phone;
 }
 
 const THANKS = /^(thanks|thank you|thx|ty|great thanks|ok thanks|cool thanks|bye|goodbye|that'?s all|no thanks|all good)\b/i;

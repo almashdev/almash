@@ -37,13 +37,15 @@ test('a person, a complaint, their own case and "that is not what I asked" never
   for (const t of ['I want to talk to a person', 'You broke my window', 'I want a refund now', 'Where is my crew today', 'That did not answer my question at all']) assert.ok((await codeThenAi(b, a, turn(t))).handoff, t);
   assert.equal(a.seen.length, 0);
 });
-test('a question with a word of a request is answered first; unsure, or a real request, still asks for the name', async () => {
+test('a question with a word of a request is answered, or goes to an agent; only a real request asks for the name', async () => {
   const loose = 'Do I need to leave a ladder out for the crew?';
   assert.equal((await codeThenAi(b, ai(good), turn(loose))).reply, good.answer);
-  assert.match((await codeThenAi(b, ai({ sure: false }), turn(loose))).reply!, /still need your full name/);
-  assert.match((await codeThenAi(b, null, turn(loose))).reply!, /still need your full name/);
+  assert.equal((await codeThenAi(b, ai({ sure: false }), turn(loose))).handoff?.reason, 'no rule matched the question');
+  assert.equal((await codeThenAi(b, null, turn(loose))).handoff?.reason, 'no rule matched the question');
+  for (const t of ['Will I need to sign up before I see the crew?', 'I want to know, do your people carry a ladder?', 'If I need a ladder, do you bring one?', 'Do I need a ladder?', 'Do I have to book the crew lunch?']) assert.equal((await codeThenAi(b, ai({ sure: false }), turn(t))).handoff?.reason, 'no rule matched the question', t);
+  assert.ok((await codeThenAi(b, null, turn('Am I able to reach the crew by phone before a booking?'))).handoff);
   const a = ai(good);
-  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?', 'Could someone give me a quote?', 'Is it possible to book Monday?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
+  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?', 'Could someone give me a quote?', 'Is it possible to book Monday?', 'I need gutter cleaning, is Friday ok?', 'Looking for window cleaning. Do you do Oakville?', 'Hi, I need help moving, are you available Saturday?', 'Interested in gutters, is Friday ok?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
   assert.equal(a.seen.length, 0);
 });
 test('no AI, an unsure, slow, broken or refused AI: the chat moves on as before', async () => {
