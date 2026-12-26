@@ -118,6 +118,9 @@ cmd_job() {
       [ "$s" != hub ] && [ -f "$STATE/web-$s.tag" ] || die "app-restart: $s is not a running site"
       ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "app-restart: $s did not start again; the old one keeps serving"
       echo "$s: restarted" ;;
+    *:errors-check)
+      # read only and fit for a public log: errors, waiting customers and quiet jobs of 7 days (values and names are taken out)
+      pg_super "$(reg_get "$s" db)" < "$dir/errors-check.sql" ;;
     *:test-pay-check)
       # read only, counts only: rows made by the test card, and how mail left the site
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-pay-check.mjs" ;;
