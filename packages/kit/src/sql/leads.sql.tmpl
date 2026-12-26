@@ -222,7 +222,7 @@ declare c app.lead_capture; l app.lead; v jsonb; w app.lead_who; v_new jsonb := 
 begin
   perform pg_advisory_xact_lock(hashtextextended('app.lead_follow', 0));
   -- 1. typed, left alone and not sent: a lead, unless the person did it another way (up to ten minutes before: a late save after "sent")
-  for c in select * from app.lead_capture where sent_at is null and lead_id is null and typed_at < p_now - make_interval(mins => app.lead_opt('capture_minutes')) order by typed_at limit 200 loop
+  for c in select * from app.lead_capture where sent_at is null and lead_id is null and typed_at < p_now - make_interval(mins => app.lead_opt('capture_minutes')) order by typed_at limit 200 for update skip locked loop
     -- one row the brand's own rules refuse never stops the others
     begin
       w := row(c.name, c.email, c.phone, c.account_id, c.form, c.created_at - interval '10 minutes')::app.lead_who;
