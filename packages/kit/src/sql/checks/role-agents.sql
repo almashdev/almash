@@ -13,11 +13,11 @@ select test.eq('every record a write needs can be read', (select string_agg(t.ro
 select test.eq('every required field and message field is listed', (select string_agg(t.role || '.' || t.tool, ', ') from app.agent_tool t where not t.params ?& t.required or (t.body_key is not null and not (t.params ? t.body_key and (t.params ? t.target_key or t.fixed ? t.target_key)))), null);
 select test.eq('the administrators'' agent only previews', (select string_agg(role, ',') from app.agent_role where role in ('admin', 'super_admin') and not preview_only), null);
 select test.eq('the rules and briefs have no long dash, email address or phone number', (select string_agg(x, ',') from (select 'rules' x, rules b from app.agent_setting union all select role, brief from app.agent_role) q where b ~ ('[' || chr(8211) || chr(8212) || ']') or b ~* '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' or b ~ '\d{3}[ .-]\d{3}[ .-]\d{4}'), null);
--- to_jsonb: a business without sql/agent-undo.sql.tmpl has no such column yet
-select test.eq('every undo names a table and columns that exist', (select string_agg(format('%s.%s: %s', t.role, t.tool, x), ', ') from app.agent_tool t cross join lateral (select nullif(to_jsonb(t) -> 'undo', 'null') u) q
+-- to_jsonb: a business without sql/agent-undo.sql.tmpl has no such column yet. An undo with no table only says "already sent"
+select test.eq('every undo names a table and columns that exist', (select string_agg(format('%s.%s: %s', t.role, t.tool, x), ', ') from app.agent_tool t cross join lateral (select case when to_jsonb(t) #>> '{undo,table}' is not null then to_jsonb(t) -> 'undo' end u) q
   cross join lateral (select jsonb_array_elements_text(coalesce(q.u -> 'cols', '[]')) x union all select coalesce(q.u ->> 'by', 'id') union all select q.u ->> 'label') c
   where q.u is not null and x is not null and not exists (select 1 from pg_attribute a where a.attrelid = to_regclass(q.u ->> 'table') and a.attname = x and a.attnum > 0 and not a.attisdropped)), null);
-select test.eq('and is found by a field the tool takes', (select string_agg(t.role || '.' || t.tool, ', ') from app.agent_tool t where nullif(to_jsonb(t) -> 'undo', 'null') is not null and not t.params ? coalesce(to_jsonb(t) #>> '{undo,key}', 'id')), null);
+select test.eq('and is found by a field the tool takes', (select string_agg(t.role || '.' || t.tool, ', ') from app.agent_tool t where to_jsonb(t) #>> '{undo,table}' is not null and not t.params ? coalesce(to_jsonb(t) #>> '{undo,key}', 'id')), null);
 select app._agent_setup_make((select jsonb_object_agg(role, md5(role) || md5(role)) from app.agent_role));
 create function pg_temp.agent_tools() returns setof text language plpgsql as $$
 declare r app.agent_role; t app.agent_tool; e app.agent_item; v jsonb; m text;
