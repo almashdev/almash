@@ -66,7 +66,7 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
               <p className="akag-small">{i.number}, {label(i.role)}, {SOURCE_WORDS[i.source]}{i.asked_by ? ` (${i.asked_by})` : ''}, {day(i.finished_at ?? i.created_at, timeZone)}</p>
               <h3>{i.title}</h3>
               <p><strong className={`akag-status akag-status--${i.status}`}>{STATUS_WORDS[i.status]}</strong>{i.outcome && <> {i.outcome}</>}</p>
-              {i.calls && i.calls.length > 0 && <details><summary>{i.calls.length} steps</summary><ol className="akag-calls">{i.calls.map((c, n) => <li key={n}>{c.tool.replace(/_/g, ' ')}: {c.state}</li>)}</ol></details>}
+              {i.calls && i.calls.length > 0 && <details><summary>{i.calls.length} {i.calls.length === 1 ? 'step' : 'steps'}</summary><ol className="akag-calls">{i.calls.map((c, n) => <li key={n}>{c.tool.replace(/_/g, ' ')}: {c.state}</li>)}</ol></details>}
               {(i.status === 'queued' || i.status === 'running') && <form action={act}><input type="hidden" name="action" value="cancel" /><input type="hidden" name="id" value={i.id} /><button type="submit" aria-label={`Cancel ${i.number}`}>Cancel</button></form>}
               {d.admin && (i.status === 'failed' || i.status === 'handed_back') && <form action={act}><input type="hidden" name="action" value="retry" /><input type="hidden" name="id" value={i.id} /><button type="submit" aria-label={`Run again ${i.number}`}>Run again</button></form>}
             </li>))}
