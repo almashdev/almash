@@ -10,6 +10,7 @@
 .sd-sign { gap: 2.25rem; }
 .sd-card { padding: 1rem; background: var(--sd-card, #fff); border: 1px solid var(--sd-line, #d9dce3); border-radius: var(--sd-radius, 12px); }
 .sd-now { border: 2px solid var(--sd-accent, #1f4fd8); }
+.sd p.sd-card { padding: 1rem; }
 .sd-note, .sd-small, .sd-field small { color: var(--sd-muted, #565c69); font-size: .9rem; font-weight: 400; }
 .sd-small { font-size: .8rem; }
 .sd-break { overflow-wrap: anywhere; }

@@ -65,7 +65,7 @@ li.lr-row > .lr-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.
 .lr-figs dd.lr-small { font-size: 0.8rem; font-weight: 400; }
 .lr-notes { margin-top: 1rem; }
 .lr-update { border-top: 1px solid var(--border, #eee); padding: 0.6rem 0; }
-@media (max-width: 640px) { .lr-slide { padding: 1.2rem; min-height: 16rem; } .lr-slide-title { font-size: 1.4rem; } .lr-table { display: block; overflow-x: auto; } .lr-row:has(> .lr-form select) { display: block; } .lr-row:has(> .lr-form select) > .lr-form { margin-top: 0.4rem; } }
+@media (max-width: 640px) { .lr-slide { padding: 1.2rem; min-height: 16rem; } .lr-slide-title { font-size: 1.4rem; } .lr-table, .lr-table tbody { display: block; } .lr-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .lr-table tr { display: block; padding: 0.5rem 0; border-top: 1px solid var(--border, #eee); } .lr-table td { display: flex; gap: 0.75rem; padding: 0.15rem 0; border: 0; } .lr-table td:first-child { font-weight: 600; } .lr-table td[data-label]::before { content: attr(data-label); flex: 0 0 6rem; color: var(--text-2, #555); } .lr-row:has(> .lr-form select) { display: block; } .lr-row:has(> .lr-form select) > .lr-form { margin-top: 0.4rem; } }
 @media print { .lr-tabs, .lr-notes { display: none; } .lr-slide { break-after: page; min-height: 90vh; } }
 
 /* the guide Markdown's HTML (kit guides/markdown.ts): tasks, steps, tips, tables, screenshots with frames and pins */
@@ -83,6 +83,7 @@ li.lr-row > .lr-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.
 .gd .gd-box { border-left: 4px solid var(--border, #bbb); background: var(--bg, #f6f6f6); padding: 0.6rem 0.8rem; margin: 0 0 0.9rem; }
 .gd .gd-box--warn { border-left-color: var(--destructive, #b91c1c); }
 .gd .gd-lbl { font-weight: 700; margin-right: 0.3rem; }
+.gd .gd-lbl + div::first-letter { text-transform: uppercase; }
 .gd .gd-tablewrap { container-type: inline-size; overflow-x: auto; margin: 0 0 0.9rem; }
 .gd .gd-tablewrap:focus-visible { outline: 2px solid var(--accent, #1d4ed8); outline-offset: 2px; }
 .gd .gd-table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
