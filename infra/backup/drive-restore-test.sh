@@ -10,7 +10,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 : "${BACKUP_AGE_IDENTITY:?}" "${ALMASH_SSH_KEY:?}"
-want="${1:-}"; [[ "$want" =~ ^[a-z0-9]*$ ]] || { echo "::error::not a business: use a slug of infra/businesses.conf"; exit 1; }
+only="${1:-}"; [[ "$only" =~ ^[a-z0-9]*$ ]] || { echo "::error::not a business: use a slug of infra/businesses.conf"; exit 1; }
 PG_BIN="${PG_BIN:-/usr/lib/postgresql/17/bin}"
 W=$(mktemp -d /tmp/almash-drive-test.XXXXXX); chmod 755 "$W"; install -d -m 1777 "$W/tmp"; install -d -m 700 "$W/copy"
 # on the server, in a subshell: server/lib.sh and lib/common.sh both have say, die and an exit trap
@@ -18,7 +18,7 @@ W=$(mktemp -d /tmp/almash-drive-test.XXXXXX); chmod 755 "$W"; install -d -m 1777
 server() ( . "$ROOT/server/lib.sh"; srv "$1" )
 trap 'rm -rf "$W"' EXIT
 
-rc=0; server "sudo almash backup drive fetch $want" > "$W/copy.tar" || rc=$?
+rc=0; server "sudo almash backup drive fetch $only" > "$W/copy.tar" || rc=$?
 if [ "$rc" = 3 ]; then echo "::notice title=second backup copy::Google Drive is not connected yet: nothing to test"; exit 0; fi
 [ "$rc" = 0 ] || { echo "::error title=second backup copy::no copy could be fetched from Google Drive (the reason is above)"; exit 1; }
 tar -C "$W/copy" -xf "$W/copy.tar"; rm -f "$W/copy.tar"

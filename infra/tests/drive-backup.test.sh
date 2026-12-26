@@ -13,8 +13,8 @@ KEY=$(printf '%064d' 7)
 printf "WALG_S3_PREFIX='s3://bucket/almash/_cluster/walg'\nBACKUP_PREFIX='almash'\nAWS_ENDPOINT='https://store.example.test'\nWALG_LIBSODIUM_KEY='%s'\n" "$KEY" > "$A/backup/walg.env"
 echo age1test > "$A/backup/age-recipient.txt"
 printf "HUB_BACKUP_PASSWORD='x'\nALM_BACKUP_PASSWORD='x'\nZIL_BACKUP_PASSWORD='x'\n" > "$A/env/pg.env"
-is() { [ "$2" = "$3" ] || { echo "FAILED: $1: got '$2', want '$3'"; cat "$A/log/drive-backup.log" 2> /dev/null | tail -n 20; exit 1; }; echo "ok: $1"; }
-has() { [[ "$2" == *"$3"* ]] || { echo "FAILED: $1: '$2' does not say '$3'"; cat "$A/log/drive-backup.log" 2> /dev/null | tail -n 20; exit 1; }; echo "ok: $1"; }
+is() { [ "$2" = "$3" ] || { echo "FAILED: $1: got '$2', want '$3'"; tail -n 20 "$A/log/drive-backup.log" 2> /dev/null; exit 1; }; echo "ok: $1"; }
+has() { [[ "$2" == *"$3"* ]] || { echo "FAILED: $1: '$2' does not say '$3'"; tail -n 20 "$A/log/drive-backup.log" 2> /dev/null; exit 1; }; echo "ok: $1"; }
 drive() { rc=0; out=$("$ROOT/bin/almash" backup drive "$@" 2>&1) || rc=$?; }
 dc() { ( cd "$CLOUD"; env -i HOME=/ RCLONE_CONFIG_GD_TYPE=local RCLONE_CONFIG_DC_TYPE=crypt RCLONE_CONFIG_DC_REMOTE="gd:Almash backups" \
   RCLONE_CONFIG_DC_PASSWORD="$(printf %s "$KEY" | "$RCLONE" obscure -)" "$RCLONE" --config /dev/null "$@" 2> /dev/null ) || true; }
