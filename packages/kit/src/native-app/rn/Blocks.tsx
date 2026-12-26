@@ -121,9 +121,9 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
 /** Draws a list of view blocks with the app's own components. `go` opens a route, `run` sends a write. */
 /** `ask` reads a path of the app's API for a block that keeps itself new (the Live map). */
 export type AskPath = (path: string) => Promise<{ status: number; body: unknown }>;
-export function Blocks({ blocks, go, run, busy, custom, ask }: { blocks: Block[]; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks; ask?: AskPath }) {
+export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks }: { blocks: Block[]; /** every block of the page, when `blocks` is one part of it */ page?: Block[]; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks; ask?: AskPath }) {
   const { c } = useTheme();
-  const alone = onlyList(blocks);   // a page that is one empty list says so in the middle; one empty part of a page is a quiet line
+  const alone = onlyList(page);   // a page that is one empty list says so in the middle; one empty part of a page is a quiet line
   const draw = (b: Block, i: number): React.ReactNode => {
     switch (b.t) {
       case 'h1': case 'h2': case 'h3': {
