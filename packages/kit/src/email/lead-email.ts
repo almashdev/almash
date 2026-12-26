@@ -1,5 +1,7 @@
 // An email a person on the team writes to a lead (REQ-112, reference platform REQ-1280): in the brand's look, line breaks kept, signed with
 // the sender's first name. A transactional reply, so it has no unsubscribe link. SQL: sql/lead-email.sql.tmpl.
+import { CONTENT_END, CONTENT_START } from './combine.ts';
+
 export interface LeadEmailBrand {
   name: string; origin: string;
   /** header band colour and the text colour on it */
@@ -26,8 +28,8 @@ export function leadEmail(b: LeadEmailBrand, i: LeadEmailInput): { subject: stri
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:10px;overflow:hidden">
 <tr><td style="background:${accent};padding:18px 24px">${logo}</td></tr>
 <tr><td style="padding:24px;font:16px/1.55 Arial,sans-serif;color:#111827">
-<!--almash:content-->${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${lines(p)}</p>`).join('\n')}
-<p style="margin:20px 0 0">${sign.map(esc).join('<br>')}</p><!--/almash:content-->
+${CONTENT_START}${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${lines(p)}</p>`).join('\n')}
+<p style="margin:20px 0 0">${sign.map(esc).join('<br>')}</p>${CONTENT_END}
 </td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid #e5e7eb;font:13px/1.5 Arial,sans-serif;color:#6b7280"><a href="${esc(b.origin)}" style="color:#6b7280">${esc(site)}</a><br>${esc(b.footer)}</td></tr>
 </table></td></tr></table></body></html>`;
