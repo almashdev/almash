@@ -2,7 +2,8 @@ name: ses-env
 
 # REQ-093: puts the Amazon SES settings on the Almash server (/opt/almash/state/ses.env), from this repository's secrets
 # AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY (the IAM user almash-ses-smtp, account almash). Every business deploy copies the file
-# into its own env (infra/lib/deploy.sh step 2a2), so the keys live only in this repository. Run by hand after the secrets are set; nothing is printed.
+# into its own env (infra/lib/deploy.sh step 2a2), so the keys live only in this repository. SES_SNS_TOPIC_ARN (optional secret) is
+# the topic of the bounce and complaint reports. Run by hand after the secrets are set; nothing is printed.
 on:
   workflow_dispatch:
 
@@ -28,10 +29,11 @@ jobs:
           AWS_SES_SECRET_ACCESS_KEY: ${{ secrets.AWS_SES_SECRET_ACCESS_KEY }}
           AWS_SES_REGION: ${{ vars.AWS_SES_REGION || 'ca-central-1' }}
           AWS_SES_CONFIGURATION_SET: ${{ vars.AWS_SES_CONFIGURATION_SET || 'almash' }}
+          SES_SNS_TOPIC_ARN: ${{ secrets.SES_SNS_TOPIC_ARN }}
         run: |
           if [ -z "$AWS_SES_ACCESS_KEY_ID" ] || [ -z "$AWS_SES_SECRET_ACCESS_KEY" ]; then echo "::error::set the secrets AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY on this repository"; exit 1; fi
           install -m 600 /dev/null "$RUNNER_TEMP/key"; printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
-          { echo "AWS_SES_ACCESS_KEY_ID=$AWS_SES_ACCESS_KEY_ID"; echo "AWS_SES_SECRET_ACCESS_KEY=$AWS_SES_SECRET_ACCESS_KEY"; echo "AWS_SES_REGION=$AWS_SES_REGION"; echo "AWS_SES_CONFIGURATION_SET=$AWS_SES_CONFIGURATION_SET"; } |
+          { echo "AWS_SES_ACCESS_KEY_ID=$AWS_SES_ACCESS_KEY_ID"; echo "AWS_SES_SECRET_ACCESS_KEY=$AWS_SES_SECRET_ACCESS_KEY"; echo "AWS_SES_REGION=$AWS_SES_REGION"; echo "AWS_SES_CONFIGURATION_SET=$AWS_SES_CONFIGURATION_SET"; [ -z "$SES_SNS_TOPIC_ARN" ] || echo "SES_SNS_TOPIC_ARN=$SES_SNS_TOPIC_ARN"; } |
             ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o StrictHostKeyChecking=yes "deploy-infra@$DEPLOY_HOST" "ses-env"
           echo "ses.env written"
