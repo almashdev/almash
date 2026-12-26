@@ -1,0 +1,110 @@
+-- bank-receipts.sql.tmpl: what is recorded by itself, and everything that is not.
+select test.suite('kit bank receipts');
+create table app.fx_bank_item (item text primary key, number text, names text[], owed bigint, parts bigint[]);
+create table app.fx_bank_pay (id text primary key default gen_random_uuid()::text, item text, number text, names text[], amount bigint, paid_on date, bank_ref text, by_hand boolean default true);
+grant all on app.fx_bank_item, app.fx_bank_pay to kit_owner;
+create or replace function app._bank_owed() returns table (item text, number text, names text[], owed_cents bigint, parts bigint[], url text) language sql stable set search_path = app, pg_temp as $$ select item, number, names, owed, parts, '/x' from app.fx_bank_item where owed > 0 $$;
+create or replace function app._bank_paid(p_since date) returns table (item text, number text, names text[], amount_cents bigint, paid_on date, bank_ref text, payment_ref text) language sql stable set search_path = app, pg_temp as $$ select item, number, names, amount, paid_on, bank_ref, id from app.fx_bank_pay where by_hand and paid_on >= p_since $$;
+create or replace function app._bank_record(p_item text, p_amount_cents bigint, p_day date, p_bank_reference text, p_staff uuid) returns text language plpgsql set search_path = app, pg_temp as $$
+declare v text; begin
+  if p_item = 'broken' then raise exception 'This one is locked.' using errcode = 'P0001'; end if;
+  update app.fx_bank_item set owed = owed - p_amount_cents where item = p_item and owed >= p_amount_cents;
+  if not found then raise exception 'Not owed.' using errcode = 'P0001'; end if;
+  insert into app.fx_bank_pay (item, amount, paid_on, bank_ref, by_hand) values (p_item, p_amount_cents, p_day, p_bank_reference, false) returning id into v; return v;
+end $$;
+insert into app.staff (id, email, name, role, owner) values ('54000000-0000-4000-8000-000000000001', 'bank-owner@example.com', 'O', 'admin', true), ('54000000-0000-4000-8000-000000000002', 'bank-plain@example.com', 'P', 'nobody54', false);
+insert into app.fx_bank_item values ('a', 'KT-1001', array['Zoë O''Brien'], 50000, array[25000]), ('b', 'KT-1002', array['Sam Lee'], 7000, null), ('c', 'KT-1003', array['Sam Lee'], 7000, null), ('d', 'KT-1004', array['Ana Roy'], 9000, null), ('broken', 'KT-1005', array['Bo Kay'], 100, null), ('e', 'KT-1006', array['Eve Ng'], 3000, null);
+create function pg_temp.take(p_ref text, p_amount bigint, p_name text, p_memo text, p_bank text, p_more jsonb default '{}') returns text language sql as $$
+  select app.bank_receipt_take(jsonb_build_object('ref', p_ref, 'amount_cents', p_amount, 'sender_name', p_name, 'memo', p_memo, 'bank_reference', p_bank, 'sent_at', now(), 'verified', true, 'deposited', true) || p_more) $$;
+create function pg_temp.st(p_ref text) returns text language sql as $$ select status || coalesce(':' || item, '') from app.bank_receipt where ref = p_ref $$;
+create function pg_temp.why(p_ref text) returns text language sql as $$ select note from app.bank_receipt where ref = p_ref $$;
+
+select test.eq('switched off: nothing is recorded by itself', pg_temp.take('m-off', 25000, 'ZOE OBRIEN', 'KT 1001', 'BANKAA01'), 'new');
+select test.eq('and it says why', pg_temp.why('m-off'), 'Recording by itself is off.');
+select test.throws('only an owner switches it on', $$ select app.bank_receipt_switch(true, '54000000-0000-4000-8000-000000000002') $$, 'Only an owner%');
+select app.bank_receipt_switch(true, '54000000-0000-4000-8000-000000000001');
+select test.eq('switched on, what waits is recorded', (app.bank_receipt_tick() ->> 'recorded')::int, 1);
+select test.eq('a part of what is owed, by its number', (select owed from app.fx_bank_item where item = 'a'), 25000::bigint);
+select test.eq('the same email again', pg_temp.take('m-off', 25000, 'ZOE OBRIEN', 'KT 1001', 'BANKAA01'), 'repeat');
+select test.eq('another email about the same transfer', pg_temp.take('m-off2', 25000, 'ZOE OBRIEN', 'KT 1001', 'BANKAA01'), 'repeat');
+select test.eq('is not paid twice', (select owed from app.fx_bank_item where item = 'a'), 25000::bigint);
+
+select pg_temp.take('m-forged', 25000, 'Zoe OBrien', 'KT-1001', 'BANKAA02', '{"verified": false}');
+select test.eq('not proven: never', pg_temp.st('m-forged'), 'new');
+select pg_temp.take('m-undeposited', 25000, 'Zoe OBrien', 'KT-1001', 'BANKAA03', '{"deposited": false}');
+select test.eq('not deposited: never', pg_temp.st('m-undeposited'), 'new');
+select pg_temp.take('m-noref', 25000, 'Zoe OBrien', 'KT-1001', null);
+select test.eq('no bank reference: never', pg_temp.st('m-noref'), 'new');
+select pg_temp.take('m-over', 25001, 'Zoe OBrien', 'KT-1001', 'BANKAA04');
+select test.eq('more than is owed: a person', pg_temp.why('m-over'), 'It is more than what is owed.');
+select pg_temp.take('m-two', 100, 'Zoe OBrien', 'KT-1001 and KT-1002', 'BANKAA05');
+select test.eq('two numbers: a person', pg_temp.st('m-two'), 'new');
+select pg_temp.take('m-unknown', 9000, 'Ana Roy', 'KT-9999', 'BANKAA06');
+select test.eq('an unknown number never falls back to the name', pg_temp.st('m-unknown'), 'new');
+select pg_temp.take('m-otherno', 9000, 'Ana Roy', 'invoice 4411', 'BANKAA07');
+select test.eq('nor does a number of another kind', pg_temp.st('m-otherno'), 'new');
+select pg_temp.take('m-longer', 9000, 'Q Q', 'KT-10045', 'BANKAA08');
+select test.eq('KT-10045 is not KT-1004', pg_temp.st('m-longer'), 'new');
+select pg_temp.take('m-twin', 7000, 'Lee Sam', null, 'BANKAA09');
+select test.eq('two open amounts fit the name: a person', pg_temp.why('m-twin'), 'It fits more than one open amount.');
+select pg_temp.take('m-half', 8999, 'Ana Roy', 'rent', 'BANKAA10');
+select test.eq('a name with another amount: a person', pg_temp.st('m-half'), 'new');
+select pg_temp.take('m-first', 9000, 'Ana', null, 'BANKAA11');
+select test.eq('a first name alone: a person', pg_temp.st('m-first'), 'new');
+select test.eq('a full name and the exact amount', pg_temp.take('m-name', 9000, 'ROY, ANA', 'thank you', 'BANKAA12'), 'recorded');
+select test.eq('goes to that one', pg_temp.st('m-name'), 'recorded:d');
+select test.eq('a payment that cannot be recorded stays with a person', pg_temp.take('m-broken', 100, 'Bo Kay', 'KT-1005', 'BANKAA13'), 'new');
+select test.eq('with the reason', pg_temp.why('m-broken'), 'It could not be recorded: This one is locked.');
+
+-- recorded by hand before
+insert into app.fx_bank_pay (id, item, number, names, amount, paid_on, bank_ref) values ('hand1', 'z', 'KT-1050', array['Ida Fox'], 4000, (now() at time zone 'America/Toronto')::date, null), ('hand2', 'y', 'KT-1051', array['Ivo Fox'], 4100, (now() at time zone 'America/Toronto')::date, 'BANKAA15'),
+  ('hand3', 'e', 'KT-1006', array['Eve Ng'], 1500, (now() at time zone 'America/Toronto')::date, null);
+select pg_temp.take('m-hand1', 4000, 'Ida Fox', 'KT-1050', 'BANKAA14'), pg_temp.take('m-hand2', 4100, 'Someone Else', null, 'BANKAA15');
+select test.eq('recorded by hand already: tied, not recorded again', (select payment_ref || how from app.bank_receipt where ref = 'm-hand1'), 'hand1recorded before');
+select test.eq('by its bank reference too', (select payment_ref from app.bank_receipt where ref = 'm-hand2'), 'hand2');
+select test.eq('the same amount by hand and still owed: a person', pg_temp.take('m-hand3', 1500, 'Eve Ng', 'KT-1006', 'BANKAA16'), 'new');
+
+-- a forged email first, the real one after it
+select pg_temp.take('m-fake', 100, 'X Y', 'KT-1002', 'BANKAA20', '{"verified": false}');
+select test.eq('the real email replaces what a false one said', pg_temp.take('m-real', 7000, 'Sam Lee', 'KT-1002', 'BANKAA20'), 'recorded');
+select test.eq('with its own amount', (select owed from app.fx_bank_item where item = 'b'), 0::bigint);
+select pg_temp.take('m-sent', 7000, 'Sam Lee', 'KT-1003', 'BANKAA21', '{"deposited": false}');
+select test.eq('sent first, deposited after: recorded once', pg_temp.take('m-dep', 7000, 'Sam Lee', null, 'BANKAA21'), 'recorded');
+insert into app.fx_bank_item values ('f', 'KT-1007', array['Fay Orr'], 50000, array[25000]), ('g', 'KT-1008', array['Gus Orr'], 6000, null);
+select pg_temp.take('m-old', 6000, 'Gus Orr', 'KT-1008', 'BANKAA22', jsonb_build_object('sent_at', now() - interval '40 days'));
+select test.eq('an old email waits for a person', pg_temp.st('m-old'), 'new');
+insert into app.fx_bank_pay (id, item, number, names, amount, paid_on, bank_ref) values ('hand4', 'f', 'KT-1007', array['Fay Orr'], 25000, (now() at time zone 'America/Toronto')::date, 'EMT 123456'), ('hand5', 'h', 'KT-1060', array['Hal Orr'], 7100, (now() at time zone 'America/Toronto')::date - 1, null);
+select pg_temp.take('m-hand4', 25000, 'Fay Orr', 'KT-1007', 'BANKAA40'), pg_temp.take('m-hand5', 7100, 'Hal Orr', 'KT-1060', 'BANKAA41');
+select test.eq('recorded by hand with another reference: a person', pg_temp.why('m-hand4'), 'A person recorded the same amount by hand. It may be this payment.');
+select test.eq('the payment of the day before is not this one for certain', pg_temp.st('m-hand5'), 'new');
+select pg_temp.take('m-fake6', 6000, 'X Y', null, 'BANKAA42', '{"verified": false}');
+select app.bank_receipt_settle(jsonb_build_object('id', id, 'do', 'ignore', 'note', 'false'), '54000000-0000-4000-8000-000000000001') from app.bank_receipt where ref = 'm-fake6';
+select test.eq('a false email that was closed does not hide the real one', pg_temp.take('m-real6', 6000, 'Gus Orr', 'KT-1008', 'BANKAA42'), 'recorded');
+select pg_temp.take('m-amt1', 1, 'No One', null, 'BANKAA43'), pg_temp.take('m-amt2', 2, 'No One', null, 'BANKAA43');
+select test.eq('one reference with two amounts: both wait', pg_temp.st('m-amt1') || pg_temp.st('m-amt2'), 'newnew');
+
+-- to dos
+select test.eq('nobody is asked in the first ten minutes', (app.bank_receipt_tick() ->> 'asked')::int, 0);
+update app.bank_receipt set received_at = now() - interval '11 minutes' where status = 'new';
+select pg_temp.take('m-forged2', 1, 'A B', null, 'BANKAA30', '{"verified": false}');
+update app.bank_receipt set received_at = now() - interval '11 minutes' where ref = 'm-forged2';
+select app.bank_receipt_tick();
+select test.eq('emails that are not proven share one To do', (select count(*)::int from app.todo where source = 'bank_receipt:unproven' and done_at is null), 1);
+select test.eq('each proven one has its own', (select count(*)::int from app.todo where source like 'bank_receipt:%' and done_at is null), 1 + (select count(*)::int from app.bank_receipt where status = 'new' and verified));
+select test.eq('nobody is asked twice', (app.bank_receipt_tick() ->> 'asked')::int, 0);
+
+-- a person
+select test.throws('a role that records no payments', $$ select app.bank_receipt_settle(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'm-noref'), 'do', 'record', 'item', 'a'), '54000000-0000-4000-8000-000000000002') $$, 'You do not have access.');
+select test.throws('cannot read them either', $$ select app.bank_receipt_list('54000000-0000-4000-8000-000000000002') $$, 'You do not have access.');
+select test.throws('a person cannot record more than is owed', $$ select app.bank_receipt_settle(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'm-over'), 'do', 'record', 'item', 'a'), '54000000-0000-4000-8000-000000000001') $$, 'It is more than what is owed.%');
+select app.bank_receipt_settle(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'm-noref'), 'do', 'record', 'item', 'a'), '54000000-0000-4000-8000-000000000001');
+select test.eq('a person records it', pg_temp.st('m-noref'), 'recorded:a');
+select test.eq('its To do closes', (select count(*)::int from app.todo where source = 'bank_receipt:' || (select id from app.bank_receipt where ref = 'm-noref') and done_at is null), 0);
+select test.throws('once', $$ select app.bank_receipt_settle(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'm-noref'), 'do', 'ignore', 'note', 'again'), '54000000-0000-4000-8000-000000000001') $$, '%settled already.');
+select test.throws('closing one needs a reason', $$ select app.bank_receipt_settle(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'm-two'), 'do', 'ignore'), '54000000-0000-4000-8000-000000000001') $$, 'Write why%');
+select app.bank_receipt_settle(jsonb_build_object('id', id, 'do', 'ignore', 'note', 'not ours'), '54000000-0000-4000-8000-000000000001') from app.bank_receipt where status = 'new' and not verified;
+select test.eq('the shared To do closes with the last one', (select count(*)::int from app.todo where source = 'bank_receipt:unproven' and done_at is null), 0);
+select test.eq('the list shows what waits', jsonb_array_length(app.bank_receipt_list('54000000-0000-4000-8000-000000000001') -> 'waiting'), (select count(*)::int from app.bank_receipt where status = 'new'));
+select test.eq('every payment has one receipt at most', (select count(*)::int from (select 1 from app.bank_receipt where payment_ref is not null group by payment_ref having count(*) > 1) x), 0);
+select test.ok('browsers reach none of it', not (has_function_privilege('anon', 'app.bank_receipt_take(jsonb)', 'execute') or has_function_privilege('authenticated', 'app.bank_receipt_settle(jsonb,uuid)', 'execute') or has_table_privilege('authenticated', 'app.bank_receipt', 'select')));
+select test.ok('the server calls the doors', has_function_privilege('service_role', 'app.bank_receipt_take(jsonb)', 'execute') and has_function_privilege('service_role', 'app.bank_receipt_tick()', 'execute'));
