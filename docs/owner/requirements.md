@@ -1324,3 +1324,12 @@ How to use this file:
 - Proof: none yet
 - Test: packages/kit/src/native-app/hold-page.test.ts
 - Done when: every process of every role in every business is done start to finish by hand on the fixed version, the faults found are fixed and live, and the list says what could not be tested.
+
+### REQ-136 Renters and guests request on our own site; a business gets the lead, never the customer
+- Status: in progress
+- Asked: Dec 26 2026 (owner, about Ajar; Boook is the same)
+- Owner: "a jar.rent seems to be directing every single renter to those businesses' pages, which is the wrong workflow. Instead, customers should be looking at the item for rent and trying to rent it through our own website, just like Karma Cars does. So it should ask you about your details, the dates, and pretty much everything, that all the information that we would require on Karma Cars, except for, the items on there instead. So insurance is unnecessary, for example. And then that information should be sent to that business, that they have a lead, without giving them the customer's information. And obviously leads should be unfinished contacts as well, and people looking at that page for a while and stuff like that. Same rules as Karma Cars, really. We shouldn't be giving them the option to contact the business directly ever."
+- Rule: the request is made on our site with what that kind of rental needs; the business hears it has a lead without the customer's name, email or phone; unfinished requests and long looks count as leads; no page, app screen, email or search data gives a way to contact the business. Business names stay visible (coordinator's choice), as one setting that can be switched off.
+- Proof: none yet
+- Test: packages/kit/src/sql/tests/54_supplier_leads.sql
+- Done when: Ajar and Boook are live with it, site and app.
