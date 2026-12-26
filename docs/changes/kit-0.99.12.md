@@ -1,21 +1,13 @@
-# Kit 0.99.12: the whole box somebody types in stands above the keyboard (REQ-120)
+# Kit 0.99.12: a sent form is empty, a form keeps its words when the page changes, and long forms are short (REQ-135)
 
-**Fault.** On an iPhone Duo, folded and opened wide, a box of several lines low on a page stayed under the keyboard while somebody
-typed in it (AdRunners' "Anything we should know", seen in its Simulator pictures).
+Found by doing whole jobs by hand in the TokenRocket app. All in the app screens the kit draws (`native-app/ViewScreen`, `native-app/Blocks`).
 
-**Cause.** The likely one: `automaticallyAdjustKeyboardInsets` moves the page by the system's own measure, which does not look at the
-whole box.
+**A sent message stayed in its box.** The client wrote to the team, pressed Send message, read "Message sent", and the words still stood there with the button ready: one more press sent it twice. Now a form takes the page's own values once it was sent and the page was read again, so a message box is empty and a saved setting shows what was saved. Words typed after the press stay. A form that only answers (`reload: false`, an estimate) keeps what was typed, and so does a form that asks for something more after the first press.
 
-**Fix.** `native-app/bar-plugin` adds a small native part, `AlmashTyping`. Once the keyboard is up, and each time another field is
-touched, it looks where the field stands. If the keyboard covers any of it, the page goes on until the whole box is clear. A box
-taller than the room left shows its top, and the line being typed always stays in view. It works in every scroll view of the app, the
-brand's own too, and leaves the small floating keyboard of an iPad alone.
+**Words could be lost or land in another record.** Blocks were known by their place on the page. When a page was read again and one line had come or gone above a form, the form started empty, or its words stood in the form of the next record. A form now has its own key: its id, what it does and to which record.
 
-**A brand with the bar plugin:** takes this version in the app before its next iPhone build. Nothing else.
-**A brand without it** (AdRunners) keeps its own way.
+**Forty empty boxes.** A proposal form showed 8 lines and 6 milestones at once on a phone. A form may now say `repeat: [{ add: 'Add a line', open: 1, rows: [['line_name_0', 'line_amount_0'], ...] }]`: the used rows show and a button opens the next. Every field is still sent. Older app builds ignore it and show all rows.
 
-Also for every brand (found by Zillions, no kit change): a part that changes between no `flex` and `flex: 1` when the phone is unfolded
-keeps its old width on iOS, and the second column runs off the screen. Give both parts a width ('48.5%' or '100%') instead.
+**A brand:** Ajar and TokenRocket draw their app pages with these screens and get the first two by taking the tag. `repeat` is a choice of the brand's server (TokenRocket: the proposal and the weekly report).
 
-Checked: the plugin runs on the real RNSScreen.mm of react-native-screens 4.30.1, twice with the same result, and the new part passes the
-compiler's syntax check against stand-in headers. Not seen on a Simulator yet: the next run of each brand types in a long box on the Duo.
+No migration. Tests: `packages/kit/src/native-app/fields-saved.test.ts`, `block-keys.test.ts`, `form-rows.test.ts`.

@@ -2,6 +2,9 @@
 // own native components (rn/Blocks.tsx); there is no HTML and no WebView. This file is pure
 // TypeScript, shared by the server (brand view files) and the app (build once, from TokenRocket REQ-094).
 
+import type { Repeat } from './form-rows';
+export type { Repeat } from './form-rows';
+
 export type Tone = 'ok' | 'warn' | 'bad' | 'accent';
 /** An in-app route such as /staff/leads/<id>, or an https link that opens outside the app (mail, wallet explorer). */
 export type To = string;
@@ -28,7 +31,8 @@ type BlockShape =
   /** `fit: 'contain'` shows the whole picture (a screenshot), the default fills the frame. */
   | { t: 'image'; src: string; alt: string; ratio?: number; fit?: 'contain' }
   | { t: 'button'; label: string; to?: To; act?: Act; kind?: 'primary' | 'quiet' }
-  | { t: 'form'; id: string; fields: Field[]; submit: Act }
+  /** `repeat` folds fields that come in rows: only the used ones show, and a button opens the next. */
+  | { t: 'form'; id: string; fields: Field[]; submit: Act; repeat?: Repeat[] }
   /** `icon` is a short glyph or emoji, `number` a large step number or figure above the card's blocks. */
   | { t: 'card'; blocks: Block[]; to?: To; icon?: string; number?: string }
   | { t: 'chips'; items: { label: string; to: To; on?: boolean }[] }

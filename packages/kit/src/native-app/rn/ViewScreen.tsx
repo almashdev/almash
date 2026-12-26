@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Share, View, type FlatList } from 'react-native';
 import { PullActionsList } from './PullActions';
-import type { Act, ActResult, ViewDoc } from '../view';
+import type { Act, ActResult, Block, ViewDoc } from '../view';
 import { Blocks, confirmAct, type AskPath, type CustomBlocks, type Run } from './Blocks';
 import { Button, Field, Note, Sheet, Skeleton } from './ui';
 import { space, useTheme } from './theme';
@@ -18,6 +18,7 @@ import { BarTitle } from './bar-title';
 import { mapsLink } from '../directions';
 import { Done } from './Done';
 import { SavedLine, useSavedReload } from './saved-files';
+import { blockKeys } from '../block-keys';
 import { anchorIndex, localAnchor, splitHash } from '../anchors';
 
 /** A bar button's place: a call, the phone's share sheet, or a page as any link. */
@@ -77,6 +78,7 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
     if (r.ok) { setDoc(r.data); setSavedAt(r.savedAt ?? null); setErr(null); }
     else if (r.doc && typeof r.doc === 'object' && Array.isArray((r.doc as ViewDoc).blocks)) { setDoc(r.doc as ViewDoc); setSavedAt(null); setErr(null); } // the server's own error page (a 404)
     else { setSavedAt(null); setErr({ text: r.error, offline: r.code === 'offline' }); }
+    return r.ok;
   }, [p, extra, views]);
   useEffect(() => { setHere(p); Promise.resolve().then(load); }, [load, p]);
   useSavedReload(savedAt !== null || !!err?.offline, load);
@@ -97,8 +99,9 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
     if (!r.ok) { setMsg({ ok: false, text: r.error }); return { ok: false, message: r.error }; }
     if (side) { if (!side.ok) setMsg({ ok: false, text: side.message ?? 'That did not work. Try again.' }); return { ok: side.ok, message: side.message }; }
     if (r.data.message) setMsg({ ok: true, text: r.data.message });
-    if (r.data.to) go(r.data.to); else if (r.data.reload !== false) await load();
-    return { ok: true, message: r.data.message };
+    let read = false;
+    if (r.data.to) go(r.data.to); else if (r.data.reload !== false) read = await load();
+    return { ok: true, message: r.data.message, read };
   };
   const onAction = (id: string) => {
     const a = doc?.pull?.find((x) => x.id === id);
@@ -118,14 +121,15 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
       {err ? <><Note kind="bad">{err.text}</Note><Button title={err.offline ? 'Try again' : 'Reload'} onPress={load} /></> : <Skeleton lines={6} />}
     </View>
   );
+  const data: Block[] = [...(own ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks], keys = blockKeys(data);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Frame wide={doc.wide}>
       <PullActionsList
         listRef={list as never}
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
-        data={[...(own ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks]}
-        keyExtractor={(_, i) => String(i)}
+        data={data}
+        keyExtractor={(_, i) => keys[i] ?? String(i)}
         renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} ask={ask} /></Part></View>}
         actions={(doc.pull ?? []).map((a) => ({ id: a.id, label: a.label }))}
         onAction={onAction}
