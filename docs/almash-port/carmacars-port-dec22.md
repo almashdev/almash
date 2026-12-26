@@ -55,7 +55,7 @@ State on Dec 26, 02:00 UTC. LIVE means the site answers with that migration or l
 | Live map within seconds, website and app | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | open (117) | MERGED |
 | One bar at the top of the app | in the next app build (159) | in the next app build (152) | in the next app build (135) | open (162) | in the next app build | in the next app build (99) | open (117) | in the next app build (95) |
 | Up to 6 bug pictures in the background | LIVE (159) | LIVE (152) | LIVE (135) | LIVE (156) | MERGED | MERGED (99) | open (117) | MERGED (95) |
-| What the customer owes, a price that can change | open (157) | LIVE (152) | MERGED (133) | MERGED (161) | open (125) | not in this batch | MERGED (116) | N/A |
+| What the customer owes, a price that can change | open (157) | LIVE (152) | MERGED (133) | LIVE (161) | open (125) | not in this batch | MERGED (116) | N/A |
 
 Not seen: the signed-in live map and the sending of bug pictures on the live sites (threads cannot sign in), and the bar on a real phone. The iPhone build of BuyBack 99 waited for a Mac when it was merged.
 
