@@ -18,7 +18,7 @@ export const SYSTEM_BAR: boolean = !!screens;
 
 // Liquid Glass (iOS 26) lights the bar itself; before it a clear bar needs its material named
 const GLASS = parseInt(String(Platform.Version), 10) >= 26;
-const EDGES = { top: 'automatic', bottom: 'automatic', left: 'automatic', right: 'automatic' } as const;
+const EDGES = { top: 'hard', bottom: 'automatic', left: 'automatic', right: 'automatic' } as const;
 
 type Sf = { type: 'sfSymbol'; name: string };
 const sf = (i: BarItem): Sf | undefined => (i.sf ? { type: 'sfSymbol', name: i.sf } : undefined);
