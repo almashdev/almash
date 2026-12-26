@@ -6,6 +6,7 @@ Each module has a README listing what a business must wire up. SQL templates are
 
 Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, alerts.sql.tmpl, telephony.sql.tmpl, then what the business needs of payments.sql.tmpl (payments and Connect payouts) with payments-webhook-guards.sql.tmpl right after it, manual-payout.sql.tmpl and airwallex-payout.sql.tmpl (payouts by an Admin To do or, once an Admin approves, through Airwallex), booking.sql.tmpl (request, offer, booking) esign.sql.tmpl (signatures and documents) and learn.sql.tmpl (guides and the staff academy), then the business's own tables. A database made from the templates before kit 0.1.1 takes `upgrade-grants.sql.tmpl` as its next migration, and one made before 0.1.2 takes `upgrade-email-routing.sql.tmpl`. Develop with `npm run typecheck` and `npm test` (Node 22, no build step). `npm run test:sql` applies every template to an empty database and checks grants, `search_path`, foreign key indexes, the rate check, email routing, payments, payouts, bookings and signatures, then runs the driver and flow tests against it (`KIT_TEST_PGURL=postgres://postgres@127.0.0.1:5432/postgres`, a superuser on a server you run).
 
+0.104.1 (REQ-120): the app and the website look like one brand; a date opens a calendar and a web address in a note is a link (`links`): docs/changes/kit-0.104.1.md.
 0.104.0 (REQ-050): `sql/agents-always-answer.sql.tmpl` and `agents`: a person who wrote always gets an answer, a person's decision goes back through the agent, and no message gives money away or tells anybody to wait: docs/changes/kit-0.104.0.md.
 0.99.19 (REQ-135): investor updates: "Open" stays in one piece on a phone, and lines about owner steps or the build are left out: docs/changes/kit-0.99.19.md.
 0.99.18 (REQ-135): `chat`: a business with no phone line sets `emailOnly` on its BrandChat and on `ChatWidget`, and the chat asks for an email only: docs/changes/kit-0.99.18.md.
@@ -62,7 +63,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.73.3 (REQ-050): `sql/reply-watch.sql.tmpl`: a visitor who got an automatic answer and then asks for a person waits again, so the To do opens and a role agent gets the chat. How a brand takes it: docs/changes/kit-0.73.3.md.
 0.73.2 (REQ-113): `bug-report`: the three "How bad is it?" circles are level with their words: docs/changes/kit-0.73.2.md.
 0.73.1 (REQ-113): `learn`: a release note dated in its title ("December 25, 2026: ...") shows that date to investors: docs/changes/kit-0.73.1.md.
-0.104.1 (REQ-112): a text box no longer jumps for a moment when you leave it (`dictation/VoiceEnhancer`), so the next press lands: docs/changes/kit-0.104.1.md.
+0.104.2 (REQ-112): a text box no longer jumps for a moment when you leave it (`dictation/VoiceEnhancer`), so the next press lands: docs/changes/kit-0.104.2.md.
 
 0.103.0 (REQ-140): `supply/photo-cache`, another business's photo served from the site's own address: `photoCache({ dir, userAgent, resize })(url, width)` reads it once with the guarded reader, keeps it on disk under a size cap and answers null when there is no picture. Give it only addresses the database holds: docs/changes/kit-0.103.0.md.
 
