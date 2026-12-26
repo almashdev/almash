@@ -28,9 +28,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: packages/kit/package-lock.json }
       - name: Publish the kit tag when this version is new
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           version=$(node -p "require('./packages/kit/package.json').version")
           if git ls-remote --exit-code --tags origin "refs/tags/kit-v$version" >/dev/null; then
+            # two pull requests with the same version: the second one would never reach a brand, and nobody would know
+            built=$(gh api "repos/$GITHUB_REPOSITORY/commits/kit-v$version" --jq .commit.message | grep -oE '[0-9a-f]{40}' | head -1)
+            if [ "$built" != "$GITHUB_SHA" ] && ! git diff --quiet HEAD~1 HEAD -- packages/kit/package.json; then
+              echo "::error::kit-v$version was published from another change ($built). Raise the version in packages/kit/package.json, or this change reaches no brand."; exit 1
+            fi
             echo "kit-v$version is already published"; exit 0
           fi
           git config user.name "github-actions[bot]"
