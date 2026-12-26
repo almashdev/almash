@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
-import { Alert, Clipboard, Image, Linking, Switch, Text, View } from 'react-native';
+import { Alert, Clipboard, Image, Linking, Text, View } from 'react-native';
 import type { Act, Block, Field as F, Tone } from '../view';
-import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row, Sheet } from './ui';
+import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row, Sheet, Toggle } from './ui';
 import { radius, space, type, useTheme } from './theme';
 import { isPicked, sizeText } from '../files-logic';
 import { pickFile } from './files';
@@ -12,7 +12,7 @@ import { Done } from './Done';
 import { FormVoice } from './voice-slot';
 import { useSavedFields } from './useSavedFields';
 import { afterSent } from '../fields-saved';
-import { blockKeys } from '../block-keys';
+import { blockKeys, onlyList } from '../block-keys';
 import { foldRows } from '../form-rows';
 import { fit } from '../../select/match';
 
@@ -71,7 +71,9 @@ function LongSelect({ f, value, set }: { f: Extract<F, { kind: 'select' }>; valu
       </Sheet>
     </View>);
 }
-const tone = (t?: Tone): 'accent' | 'ok' | 'warn' | 'bad' => t ?? 'accent';
+const tone = (t?: Tone): 'plain' | Tone => t ?? 'plain';
+/** The colour of a row's last words: a badge says late or paid, any other word stays grey. */
+const rowTone = (t?: Tone) => (t && t !== 'accent' ? t : undefined);
 
 function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Run; busy: boolean }) {
   const saved: Record<string, unknown> = Object.fromEntries(b.fields.map((f) => [f.id, f.kind === 'switch' ? !!f.value : (f as { value?: string }).value ?? '']));
@@ -94,7 +96,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   };
   const one = (f: F) => {
     if (f.kind === 'file') return <FileField key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
-    if (f.kind === 'switch') return <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}><Text style={{ flex: 1, color: c.text, fontSize: type.body }}>{f.label}</Text><Switch style={{ alignSelf: 'center' }} value={!!v[f.id]} onValueChange={(x) => setV({ ...v, [f.id]: x })} accessibilityLabel={f.label} /></View>;
+    if (f.kind === 'switch') return <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}><Text style={{ flex: 1, color: c.text, fontSize: type.body }}>{f.label}</Text><Toggle value={!!v[f.id]} onChange={(x) => setV({ ...v, [f.id]: x })} label={f.label} /></View>;
     if (f.kind === 'select' && f.options.length > LONG_SELECT) return <LongSelect key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
     if (f.kind === 'select') return (
       <View key={f.id} style={{ gap: space.xs }}><Text style={{ color: c.text2, fontSize: type.small, fontWeight: '600' }}>{f.label}</Text>
@@ -121,6 +123,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
 export type AskPath = (path: string) => Promise<{ status: number; body: unknown }>;
 export function Blocks({ blocks, go, run, busy, custom, ask }: { blocks: Block[]; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks; ask?: AskPath }) {
   const { c } = useTheme();
+  const alone = onlyList(blocks);   // a page that is one empty list says so in the middle; one empty part of a page is a quiet line
   const draw = (b: Block, i: number): React.ReactNode => {
     switch (b.t) {
       case 'h1': case 'h2': case 'h3': {
@@ -131,11 +134,11 @@ export function Blocks({ blocks, go, run, busy, custom, ask }: { blocks: Block[]
       case 'quiet': return <P key={i} quiet>{b.text}</P>;
       case 'note': return <Note key={i} kind={b.tone === 'accent' ? 'ok' : b.tone}>{b.text}</Note>;
       case 'badges': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{b.items.map((x, j) => <Badge key={j} kind={tone(x.tone)}>{x.text}</Badge>)}</View>;
-      case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 1 }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 2, textAlign: 'right' }}>{v}</Text></View>)}</View>;
+      case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 1 }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 2, minWidth: 0, textAlign: 'right' }}>{v}</Text></View>)}</View>;
       case 'list': return (
         <View key={i}>{b.title ? <H2>{b.title}</H2> : null}
           {b.items.length ? b.items.map((x) => (
-            <Row key={x.id} title={x.title} detail={x.detail} trailing={x.badge ? x.badge.text : x.trailing} onPress={x.to ? () => go(x.to!) : undefined} />)) : <Empty title={b.empty ?? 'Nothing here yet'} />}
+            <Row key={x.id} title={x.title} detail={x.detail} trailing={x.badge ? x.badge.text : x.trailing} tone={rowTone(x.badge?.tone)} onPress={x.to ? () => go(x.to!) : undefined} />)) : alone ? <Empty title={b.empty ?? 'Nothing here yet'} /> : <P quiet>{b.empty ?? 'Nothing here yet'}</P>}
         </View>);
       case 'image': return b.fit === 'contain'
         ? <View key={i} style={{ aspectRatio: b.ratio ?? 4 / 3, backgroundColor: c.surface, borderRadius: radius.inner, overflow: 'hidden' }}><Image source={{ uri: b.src }} accessibilityLabel={b.alt} style={{ flex: 1 }} resizeMode="contain" /></View>

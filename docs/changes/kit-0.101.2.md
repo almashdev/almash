@@ -1,0 +1,13 @@
+# Kit 0.101.2: the app and the website look like one brand (REQ-120)
+
+Found by putting every TokenRocket Admin page beside the same screen in the app.
+
+- **Switches:** green when on, a white knob, on every phone. Android drew its own teal.
+- **Outlined buttons and choices not picked:** a brand can say their word colour with `look: { quiet: { color } }` in its theme. For a red brand red words read as a warning. Left out, nothing changes.
+- **Badges with no tone** are grey, like on the website. They were in the accent colour.
+- **Rows:** a badge with a tone colours the row's last words, so "late" is red.
+- **An empty part of a page** is a quiet line. Only a page that is one empty list says so in large words in the middle.
+- **Live map in the app:** each row says when the visit was. `live.words` carries the brand's words for a lead and an order.
+- **Named values:** a long value with no space (a contract address) wraps in the web preview too.
+
+**A brand:** take the tag in the app and the site. A red brand sets `look.quiet`. Where the site's Visitors page passes `words`, pass the same in the app's map block. No migration.
