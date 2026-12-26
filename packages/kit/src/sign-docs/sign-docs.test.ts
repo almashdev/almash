@@ -18,7 +18,7 @@ const one = [{ name: 'Sam Sample', email: 'sam@example.test' }], two = [...one, 
 describe('finding the places', () => {
   it('finds the form fields and the lines, names them and knows their kind', async () => {
     const got = findFields(await readPages(await open(await samplePdf())));
-    assert.deepEqual(got.map((f) => [f.page, f.kind, f.label]), [[1, 'text', 'business name'], [1, 'check', 'own vehicle'], [1, 'text', 'Email'], [1, 'text', 'Home address'], [1, 'signature', 'Signature'], [1, 'date', 'Date'], [2, 'initials', 'Initials']]);
+    assert.deepEqual(got.map((f) => [f.page, f.kind, f.label]), [[1, 'text', 'Business name'], [1, 'check', 'Own vehicle'], [1, 'text', 'Email'], [1, 'text', 'Home address'], [1, 'signature', 'Signature'], [1, 'date', 'Date'], [2, 'initials', 'Initials']]);
     assert.equal(new Set(got.map((f) => f.id)).size, 7);
     assert.deepEqual(readFields(got), got);
     const known = fillKnown(got, { email: 'sam@example.test', business: 'Sample Plumbing' });

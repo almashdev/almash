@@ -17,4 +17,12 @@ door call. `fixed` adds values the agent cannot change. `tag` on a read names th
 first. A message to a person has `body_key` and `target_key`. `prepares` marks a write that only asks a person to move money. `sample` is
 for the check.
 
+What the agents changed, with undo (REQ-112): apply `sql/agent-undo.sql.tmpl` after role-agents with `patch-fn.sql.tmpl` on top, then seed
+again. The page needs no change. A write that changes one record gets `undo` in agents.json: `{table, key, by, cols, label, path}` (`key`
+the field of the call, `by` the column it is found by, both `id` by default; `cols` every column the tool changes). A confirmed call keeps
+those columns before and after, and an Admin puts them back once. It is refused when the record changed since, when the business's rules
+set something else, and when it would write to anybody outside the staff. Messages, money and notes have no undo, and what a tool does to
+other records (a To do it closed) stays as it is. Hooks: `app._agent_outbound()` for a business with another outbox and
+`app._agent_undone(staff, table, id, text)` for a line on the record's own history.
+
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.

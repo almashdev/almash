@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.85.1",
+  "version": "0.89.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -976,6 +976,7 @@
     "almash-float-overlap": "./bin/float-overlap.mjs",
     "almash-component-rules": "./bin/component-rules.mjs",
     "almash-image-audit": "./bin/image-audit.mjs",
+    "almash-page-duplication": "./bin/page-duplication.mjs",
     "almash-native-style": "./bin/native-style-check.mjs",
     "almash-page-width": "./bin/page-width.mjs",
     "almash-portal-widgets-width": "./bin/portal-widgets-width.mjs",

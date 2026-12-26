@@ -1,9 +1,36 @@
-import { STATUS_WORDS, SOURCE_WORDS, agentState, type AgentOverview } from './model.ts';
+import { STATUS_WORDS, SOURCE_WORDS, agentState, changeLines, toolWords, type AgentChange, type AgentOverview } from './model.ts';
 
 // REQ-050: the Agents page, one for Admin and staff. Staff ask an agent and see their own requests; an Admin sees every agent, what
 // waits, what each run did, and switches agents on or off. A server component: `act` is the brand's server action, which passes
 // deskAction(fd) to app.agent_desk_do as the signed-in person and shows a refusal in `notice`. The brand gives its colours (--akag-*).
 const day = (at: string, tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
+
+const FIRST = 8;
+/** What each agent changed, and its undo, for an Admin. */
+function AgentChanges({ did, act, label, timeZone }: { did: AgentChange[]; act: (fd: FormData) => Promise<void>; label: (role: string) => string; timeZone: string }) {
+  const list = (part: AgentChange[]) => (
+    <ol className="akag-items">{/* order: newest first, the database's */}
+      {part.map((c) => {
+        const what = toolWords(c.tool);
+        return (
+          <li key={c.id} className="akag-card" data-testid="agent-change">
+            <p className="akag-small">{label(c.role)}, {day(c.at, timeZone)}, {c.number}</p>
+            <h3>{what}{c.label && <>: {c.path ? <a href={c.path}>{c.label}</a> : c.label}</>}</h3>
+            {changeLines(c, (iso) => day(iso, timeZone)).map((x) => <p key={x}>{x}</p>)}
+            {c.undone ? <p className="akag-small">Undone{c.undone.by ? ` by ${c.undone.by}` : ''}, {day(c.undone.at, timeZone)}</p>
+              : c.why ? <p className="akag-small">No undo: {c.why.charAt(0).toLowerCase() + c.why.slice(1)}.</p>
+              : <details><summary>Undo</summary>
+                  <form action={act}><input type="hidden" name="action" value="undo" /><input type="hidden" name="id" value={c.id} />
+                    <p>This puts back what it was before.</p><button type="submit" aria-label={`Undo ${what}${c.label ? `, ${c.label}` : ''}`}>Undo it</button></form></details>}
+          </li>);
+      })}
+    </ol>);
+  return <>
+    <h2>What the agents changed</h2>
+    {did.length === 0 ? <p className="akag-empty">No changes yet.</p> : list(did.slice(0, FIRST))}
+    {did.length > FIRST && <details><summary>Show {did.length - FIRST} older changes</summary>{list(did.slice(FIRST))}</details>}
+  </>;
+}
 
 export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { d: AgentOverview; act: (fd: FormData) => Promise<void>; notice?: { text: string; bad?: boolean } | null; timeZone?: string }) {
   const on = d.roles.filter((r) => r.enabled), label = (role: string) => d.roles.find((r) => r.role === role)?.label ?? role;
@@ -35,6 +62,7 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
             </>}
           </li>))}
       </ul>
+      {d.admin && d.did && <AgentChanges did={d.did} act={act} label={label} timeZone={timeZone} />}
       <h2>{d.admin ? 'What the agents did' : 'Your requests, and what your agent gave to a person'}</h2>
       {d.items.length === 0 ? <p className="akag-empty">Nothing yet.</p> : (
         <ol className="akag-items">
