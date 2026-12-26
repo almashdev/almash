@@ -8,6 +8,9 @@ import { pickFile } from './files';
 import { LiveMap } from './LiveMap';
 import { VisitorMap } from './VisitorMap';
 import { drawMarketing } from './Marketing';
+import { Done } from './Done';
+import { voice } from './voice-slot';
+import { joinSpoken } from '../../dictation/core';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -67,6 +70,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   const [v, setV] = useState<Record<string, unknown>>(() => Object.fromEntries(b.fields.map((f) => [f.id, f.kind === 'switch' ? !!f.value : (f as { value?: string }).value ?? ''])));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const { c } = useTheme();
+  const Fill = voice.parts?.Fill, fillable = b.fields.filter((f) => ['text', 'email', 'number', 'long', 'date', 'select'].includes(f.kind));
   const missing = b.fields.filter((f) => 'required' in f && f.required && !String(v[f.id] ?? '').trim()).map((f) => f.label);
   const send = async () => {
     const r = await run(b.submit, v);
@@ -88,10 +92,11 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   };
   return (
     <View style={{ gap: space.m }}>
+      {Fill && fillable.length >= 4 ? <Fill fields={fillable} onFill={(got) => setV((x) => ({ ...x, ...Object.fromEntries(got.map((f) => [f.id, fillable.find((y) => y.id === f.id)?.kind === 'long' ? joinSpoken(String(x[f.id] ?? ''), f.value) : f.value])) }))} /> : null}
       {b.fields.map(one)}
       {missing.length ? <Text style={{ color: c.text2, fontSize: type.small }}>Still needed: {missing.join(', ')}</Text> : null}
       <Button title={b.submit.label} onPress={send} busy={busy} disabled={missing.length > 0} />
-      {msg ? <Note kind={msg.ok ? 'ok' : 'bad'}>{msg.text}</Note> : null}
+      {msg ? msg.ok ? <Done key={msg.text} tap={false}>{msg.text}</Done> : <Note kind="bad">{msg.text}</Note> : null}
     </View>
   );
 }

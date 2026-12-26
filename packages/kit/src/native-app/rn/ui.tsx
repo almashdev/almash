@@ -8,6 +8,7 @@ import { ScrollOff, useBarScroll } from './bar-head';
 import { BarTitle } from './bar-title';
 import { PageScroll } from './system-bar';
 import { usePullHold } from './hold';
+import { voice } from './voice-slot';
 import { HIT, motion, radius, space, type, useTheme } from './theme';
 
 const ease = Easing.bezier(0.4, 0, 0.2, 1);
@@ -52,13 +53,16 @@ export function Button({ title, label, onPress, kind = 'primary', busy = false, 
   );
 }
 
-export function Field(p: TextInputProps & { label: string; error?: string }) {
+/** `speak={false}` leaves the Speak button off a long box (an app that started voice, Speak.tsx). */
+export function Field({ speak = true, ...p }: TextInputProps & { label: string; error?: string; speak?: boolean }) {
   const { c, look } = useTheme();
+  const Speak = speak && p.multiline && p.value !== undefined && p.onChangeText && p.editable !== false && !p.secureTextEntry ? voice.parts?.Speak : null;
   return (
     <View style={{ gap: space.xs }}>
       <Text style={[s.label, look.strong, { color: c.text2 }]}>{p.label}</Text>
       <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...p} style={[s.input, look.words, { borderRadius: look.inner, color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
       {p.error ? <Text accessibilityLiveRegion="polite" style={[look.words, { color: c.bad, fontSize: type.small }]}>{p.error}</Text> : null}
+      {Speak ? <Speak value={p.value!} onText={p.onChangeText!} max={p.maxLength} /> : null}
     </View>
   );
 }

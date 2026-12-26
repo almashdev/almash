@@ -21,3 +21,20 @@ Brand wiring: `import { ThemeProvider } from '@almash/kit/native-app/theme'`, `i
 - Tablets and folds (kit 0.29): `layout.ts` (width classes at the website's 768 and 1100, content max 720 and 960, columns, `hingeFrame`) and `rn/layout.tsx` (`useLayout`, `Frame`, `HingeProvider`). ViewScreen draws inside a `Frame`, so pages never stretch across an iPad and stay clear of a hinge. Brand apps: `supportsTablet: true`, all orientations on tablets, Android resizable, wrap the app root in `HingeProvider` if the brand has a hinge bridge (none is bundled), use `useLayout().columns` for grids, and make iPad screenshots.
 - iPhone Duo and pulls (REQ-120): a pull counts only for a touch that began with the list at its top and never while a `Sheet` is open (`usePullHold(true)` from `rn/hold.ts` does the same for a part that scrolls by itself). `Sheet` scrolls when it is taller than the window, clears the keyboard and the phone's edges, and is at most 640 wide. `PortalShell` puts its tabs at the left on a wide, low window.
 - Photos (REQ-112): `rn/uploads.ts` (`createAppUploads`, `appSender`) and `rn/UploadParts.tsx` (`MultiPhoto`, `UploadTray`): many photos from the library at once, sent while the person moves on, kept in the app's folder until they arrive. `uploads-logic.ts` is pure and tested. Wiring: src/uploads/README.md.
+
+## Pages with no signal, voice and the tick (REQ-112)
+
+```ts
+// session.ts: one line round the fetch the API client already uses
+const saved = startSaved({ base: API, version: APP_VERSION, keep: [/^\/v\/(trips|jobs)(\/|\?|$)/, /^\/me$/] }); // native-app/saved-files
+const client = createClient(API, BUILD, 'x-brand-build', getToken, saved.wrap(fetch));
+// every sign-out, and before another sign-in takes the place of this one
+await saved.forget(token);
+// index.ts
+startVoice({ base: API, name: 'Brand', getToken }); // native-app/Speak
+```
+
+- `keep` is the list of pages that may stay on the phone. Never on it: money, messages, ID photos, bank details, access codes, other people's details, a page opened by a link with a key in it. Values named like a code, a card, an account or an ID photo are emptied in every copy; `strip` adds names.
+- `ViewScreen` shows the line and reads again by itself. A hand-written screen gets `savedAt` on the answer: draw `<SavedLine at={savedAt} />` and call `useSavedReload(!!savedAt, load)`.
+- Voice needs `expo-audio` with its plugin (`microphonePermission`) and two routes on the site under the app's API: GET `/voice` answers `{ ok: true, data: { on } }`, POST `/voice` takes the clip (`handleVoiceUpload`) and answers `{ ok: true, data: { text } }`, with the app's sign-in and a daily limit (`VOICE_DAILY_CAP`). Each multiline `Field` and each view form with four or more fields then has it. `speak={false}` leaves it off one field.
+- `Done` replaces a green note after a job. A page gives directions with `directionsTo(place)`; the app opens Apple Maps on an iPhone.
