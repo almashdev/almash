@@ -73,6 +73,10 @@ export async function ownWork(sql) {
   console.log(JSON.stringify({ open_todos: todos.map((r) => `${r.business} ${/^[a-z0-9_:.-]{1,40}$/.test(r.kind) ? r.kind : 'other'} ${r.page}: ${r.n}, oldest ${r.oldest.toISOString()}`) }));
   const counts = await sql`select business, metric, value::int n from hub.count_now where metric in ('open_leads', 'open_orders', 'unanswered') order by 1, 2`;
   console.log(JSON.stringify({ counts: counts.map((r) => `${r.business} ${r.metric} ${r.n}`) }));
+  const waits = await sql`select business, kind, count(*)::int n, min(since) oldest, count(told_at)::int told from hub.waiting where closed_at is null group by 1, 2 order by 1, 2`;
+  console.log(JSON.stringify({ people_waiting: waits.map((r) => `${r.business} ${r.kind}: ${r.n}, ${r.told} told, oldest ${r.oldest.toISOString()}`) }));
+  const told = await sql`select template, status, count(*)::int n, max(sent_at) last, (array_agg(regexp_replace(error, '[^ ]*@[^ ]*', '[email]', 'g') order by created_at desc))[1] error from hub.email_outbox where template in ('waiting_new', 'waiting_day') and created_at > now() - interval '2 days' group by 1, 2`;
+  console.log(JSON.stringify({ waiting_emails: told }));
   const mail = await sql`select status, count(*)::int n from hub.email_outbox where created_at > now() - interval '7 days' or status = 'queued' group by status order by status`;
   console.log(JSON.stringify({ hub_emails_7_days: Object.fromEntries(mail.map((r) => [r.status, r.n])) }));
 }

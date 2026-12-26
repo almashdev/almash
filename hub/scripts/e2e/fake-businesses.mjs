@@ -31,6 +31,8 @@ function build(slug, kind, b) {
   const todos = Array.from({ length: 7 }, (_, i) => ({ id: `T${b}${i}`, kind: 'todo', title: ['Reply to a quote question', 'Check the proof before printing', 'Confirm the address for tomorrow', 'Call the supplier', 'Update the photo on the home page', 'Chase a missing form', 'Approve the week schedule'][i],
     detail: i % 2 ? 'The customer asked twice. Answer before the end of the day so the work can start on time.' : null, priority: ['high', 'normal', 'normal', 'low', 'low', 'normal', 'high'][i], due_at: i < 4 ? (i === 0 ? ago(300) : ahead(i * 300)) : null,
     role: [null, 'sales', 'service', null, 'admin', 'finance', 'admin'][i], assignee_staff_id: null, status: 'open', url: `/staff/todos/T${b}${i}`, opened_at: ago(60 + i * 900), closed_at: null }));
+  todos.push({ id: `T${b}chat`, kind: 'agent_handback', title: 'The Support agent left a chat for a person', detail: 'They ask whether two units are free from Friday to Sunday, and what the deposit is.', priority: 'high', due_at: null,
+    role: null, assignee_staff_id: null, status: 'open', url: `/staff/chat?c=${b}7`, opened_at: ago(12 + b * 40), closed_at: null });
   const alerts = [
     { id: `A${b}0`, severity: 'high', title: 'A card payment failed twice', detail: 'Order 1004: the bank said no. Ask for another card.', role: 'finance', url: '/staff/alerts', raised_at: ago(80), cleared_at: null },
     { id: `A${b}1`, severity: 'normal', title: 'The nightly backup ran late', detail: null, role: null, url: '/staff/alerts', raised_at: ago(400), cleared_at: null },
@@ -98,8 +100,9 @@ export async function startFakes({ keys, first = FIRST_PORT }) {
         case '/health': return ok({ ok: true, biz: slug, version: 'test-1', schema: '0042', db_schema: '0042', contract: 'v1', time: new Date().toISOString() });
         case '/meta': return ok(meta);
         case '/changes': return ok({ todos: lots(d.todos), alerts: d.alerts, activity: d.activity, approvals: d.approvals, counts: { open_leads: open, open_orders: 6 + b, unanswered: b % 3, open_todos: d.todos.length } }, new Date().toISOString());
-        case '/leads': return need() || list(lots(d.leads).filter((l) => !url.searchParams.get('status') || l.status === url.searchParams.get('status')));
-        case '/orders': return need() || list(lots(d.orders).filter((o) => !url.searchParams.get('customer_id') || o.customer_id === url.searchParams.get('customer_id')));
+        case '/todos': return list(lots(d.todos));
+        case '/leads': return list(lots(d.leads).filter((l) => !url.searchParams.get('status') || l.status === url.searchParams.get('status')));
+        case '/orders': return list(lots(d.orders).filter((o) => !url.searchParams.get('customer_id') || o.customer_id === url.searchParams.get('customer_id')));
         case '/money/days': { const f = url.searchParams.get('from'), t = url.searchParams.get('to'); return ok(d.days.filter((x) => x.day >= f && x.day <= t)); }
         case '/customers/changes': return ok(url.searchParams.get('cursor') ? [] : d.customers, 'end');
         case '/customers/lookup': { if (need()) return; const c = d.customers.find((x) => x.id === url.searchParams.get('id') || x.phone === url.searchParams.get('phone')); if (!c) return fail(404, 'not_found', 'No one here has that contact.');
