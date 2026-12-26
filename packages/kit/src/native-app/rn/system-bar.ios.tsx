@@ -7,6 +7,7 @@ import { Component, useCallback, useContext, useEffect, useMemo, useRef, useStat
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands, SearchBarProps } from 'react-native-screens';
+import { keepsPlace } from '../bar-map';
 import { BarTop, HeadCtx, useHead, type BarItem, type BarSearch } from './bar-head';
 import type { FrameProps, Laid } from './system-bar';
 import { useTheme } from './theme';
@@ -81,12 +82,12 @@ export function SystemFrame({ head: h, bar, title, tab, back, children }: FrameP
   const guess = useSafeAreaInsets().top + (tab ? 106 : 54);
   const [at, setAt] = useState({ width, h: guess });
   // the bar gets lower as the large title goes into it: the page's place is under the whole one
-  const under = useRef(h.under); under.current = h.under;
+  const keeps = useRef(false); keeps.current = keepsPlace({ under: h.under, tab, search: !!h.field });
   const onHeight = useCallback((e: { nativeEvent: { headerHeight: number } }) => {
     const n = e.nativeEvent.headerHeight;
     if (n <= 0) return;
     h.bar = n;
-    setAt((o) => (o.width === width && (o.h === n || (under.current && n < o.h)) ? o : { width, h: n }));
+    setAt((o) => (o.width === width && (o.h === n || (keeps.current && n < o.h)) ? o : { width, h: n }));
   }, [width, h]);
   // an app without the plugin: the system does not shrink its large title over a scrolled list, so the bar takes the small one itself
   const [small, setSmall] = useState(false);
