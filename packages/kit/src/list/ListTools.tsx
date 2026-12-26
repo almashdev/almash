@@ -44,6 +44,9 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
   const prefs = useContext(Prefs);
   const uid = useId();
   const [q, setQ] = useState('');
+  // words typed while the page was still loading (a slow phone) filter too
+  const typed = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (typed.current?.value) setQ(typed.current.value); }, []);
   const [here, setHere] = useState<ListSort | null>(null);
   const [open, setOpen] = useState(false);
   const kept = useSyncExternalStore(listen, () => readKept(id), () => '');
@@ -68,7 +71,7 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
       {tools && (
         <div className="lt__bar" role="search" aria-label="This list">
           {find && <label className="lt__find" htmlFor={`${uid}q`}><span className="lt__sr">Find in this list</span>
-            <input id={`${uid}q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this list" maxLength={60} autoComplete="off" data-testid="list-find" /></label>}
+            <input ref={typed} id={`${uid}q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this list" maxLength={60} autoComplete="off" data-testid="list-find" /></label>}
           {filters.map((f, at) => (
             <label key={f.name} className="lt__pick" data-on={picked[f.name] ? '' : undefined}><span className="lt__sr">{f.name}</span>
               <select value={picked[f.name] ?? ''} onChange={(e) => pick(f.name, e.target.value)} data-testid="list-filter">

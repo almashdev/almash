@@ -7,3 +7,5 @@ The cards and buttons of the live chat (kit 0.105.0) in the phone app: View open
 - An app keeps `ui` of each message it reads from `/api/chat` and passes the website's address for the pictures.
 
 Test: `src/chat/chat.test.ts`.
+
+Also fixed: words typed in "Find in this list" before a slow phone had loaded the page did nothing until the next letter. They filter now. Test: CleanGuys `tests/e2e/lists.spec.ts`, "words typed before the page is ready".
