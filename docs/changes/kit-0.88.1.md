@@ -1,4 +1,4 @@
-# Kit 0.87.2: call result in one tap, agent changes in the apps (REQ-112)
+# Kit 0.88.1: call result in one tap, agent changes in the apps (REQ-112)
 
 - `leads/call` (new): `<CallResult id act />`, five buttons beside the call button of a lead. Each one says what came of the call and
   when the next To do opens. `callTap(fd)` gives the fields of `app.lead_outcome`; `CALL_TAPS` is for an app.

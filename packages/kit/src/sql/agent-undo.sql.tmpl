@@ -3,12 +3,12 @@
 --   {"table": "app.lead", "key": "id", "by": "id", "cols": ["status", "lost_why"], "label": "name", "path": "/staff/leads/{id}"}
 --   key: the field of the call that names the record (id); by: the column it is found by (id); cols: what the tool changes, all of it;
 --   label and path: what the page calls the record, and its page. Without cols the change is listed, and has no undo.
---   sent: true for a tool that writes to a customer under a name that does not say so (book_checkin): the page says "Already sent".
+--   sent: true for a tool that writes to a customer under a name that does not say so (book_checkin): the page says "Already sent". It may stand alone.
 -- A confirmed call keeps those columns before and after. An undo sets them back in one step, once, by an Admin only. It is refused when
 -- the record changed since, when the business's own rules refuse the old values, and when it would write to anybody outside the staff.
 -- Messages and money are never undone: a message is out, and an amount is corrected on its record.
 alter table app.agent_tool add column undo jsonb;
-alter table app.agent_tool add constraint agent_tool_undo check (undo is null or (jsonb_typeof(undo) = 'object' and coalesce(undo ->> 'table', '') ~ '^[a-z_]+\.[a-z_0-9]+$' and call like '%\_do'
+alter table app.agent_tool add constraint agent_tool_undo check (undo is null or (jsonb_typeof(undo) = 'object' and (undo = '{"sent": true}' or coalesce(undo ->> 'table', '') ~ '^[a-z_]+\.[a-z_0-9]+$') and call like '%\_do'
   and (not undo ? 'cols' or (body_key is null and not prepares and jsonb_typeof(undo -> 'cols') = 'array'
     and (undo -> 'cols')::text !~* '(cents|amount|price|paid|total|deposit|refund|payout|balance|credit|fee|role|cost|salary|wage|owed|discount|charge|budget|(\m|_)rates?(\M|_)|note|body|message|password|token|secret|email|phone)'))
   and coalesce(undo ->> 'path', '/') ~ '^/([a-z0-9/?=_-]|\{id\})*$'));

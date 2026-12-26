@@ -8,6 +8,8 @@ import { pickFile } from './files';
 import { LiveMap } from './LiveMap';
 import { VisitorMap } from './VisitorMap';
 import { drawMarketing } from './Marketing';
+import { Done } from './Done';
+import { FormVoice } from './voice-slot';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -88,10 +90,11 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   };
   return (
     <View style={{ gap: space.m }}>
+      <FormVoice fields={b.fields} values={v} onFill={(got) => setV((x) => ({ ...x, ...got }))} />
       {b.fields.map(one)}
       {missing.length ? <Text style={{ color: c.text2, fontSize: type.small }}>Still needed: {missing.join(', ')}</Text> : null}
       <Button title={b.submit.label} onPress={send} busy={busy} disabled={missing.length > 0} />
-      {msg ? <Note kind={msg.ok ? 'ok' : 'bad'}>{msg.text}</Note> : null}
+      {msg ? msg.ok ? <Done key={msg.text} tap={false}>{msg.text}</Done> : <Note kind="bad">{msg.text}</Note> : null}
     </View>
   );
 }

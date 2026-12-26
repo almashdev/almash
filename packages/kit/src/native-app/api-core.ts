@@ -4,7 +4,8 @@
 export type ApiCode = 'auth' | 'not_found' | 'refused' | 'rate' | 'bad_request' | 'update_app' | 'offline';
 /** `doc` is an optional view document the server sends with an error (a 404 page): the screen draws it instead of the plain error. */
 export type ApiError = { ok: false; error: string; code: ApiCode; doc?: unknown };
-export type Answer<T> = { ok: true; data: T } | ApiError;
+/** `savedAt`: the site was not reached and this is the copy kept on the phone at that time (saved.ts). */
+export type Answer<T> = { ok: true; data: T; savedAt?: number } | ApiError;
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; json: () => Promise<unknown> }>;
 
 export function query(o: Record<string, string | number | boolean | null | undefined>): string {

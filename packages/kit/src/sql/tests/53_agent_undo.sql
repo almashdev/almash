@@ -19,7 +19,7 @@ create function pg_temp.seed(p_undo jsonb) returns void language sql as $$
   select app._agent_seed(jsonb_build_object('business', 'Kit', 'rules', 'Be kind.', 'roles', jsonb_build_array(jsonb_build_object('role', 'sales', 'label', 'Sales', 'brief', repeat('Answer the lead. ', 5), 'tools', jsonb_build_array(
     '{"tool": "lead", "call": "own_read", "name": "lead", "about": "One lead", "params": {"id": {}}, "required": ["id"], "tag": "lead"}'::jsonb,
     '{"tool": "lead_note", "call": "own_do", "name": "lead_note", "about": "A note on it", "params": {"id": {}, "note": {}}, "needs": ["lead"], "undo": {"table": "app.au_lead", "label": "name", "path": "/staff/leads/{id}"}}'::jsonb,
-    '{"tool": "lead_checkin", "call": "own_do", "name": "lead_note", "about": "Emails the page", "params": {"id": {}}, "needs": ["lead"], "undo": {"table": "app.au_lead", "label": "name", "sent": true}}'::jsonb,
+    '{"tool": "lead_checkin", "call": "own_do", "name": "lead_note", "about": "Emails the page", "params": {"id": {}}, "needs": ["lead"], "undo": {"sent": true}}'::jsonb,
     '{"tool": "lead_remind", "call": "own_do", "name": "lead_note", "about": "Emails a reminder", "params": {"id": {}}, "needs": ["lead"]}'::jsonb,
     '{"tool": "lead_status", "call": "own_do", "name": "lead_status", "about": "Its state", "params": {"id": {}, "status": {}}, "needs": ["lead"]}'::jsonb || jsonb_build_object('undo', p_undo)))))) $$;
 select test.throws('an undo never sets an amount', $$select pg_temp.seed('{"table": "app.au_lead", "cols": ["amount"]}')$$, 'agent_tool_undo');
