@@ -1,3 +1,4 @@
+import { createUnsent } from './app.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AGAIN, CALL_TAPS, callTap, cleanContact, contactFrom, formatPhone, gateTotals, gateWords, heldLine, LOST, nextLine, RESULTS, phoneOf, photoLocked, sourceWords } from './model.ts';
@@ -78,3 +79,17 @@ test('a call in one tap', () => {
   assert.equal(callTap(new Map([['id', id], ['tap', 'won']])), null);
   assert.equal(callTap(new Map([['id', 'x'], ['tap', 'reached']])), null);
 });
+
+test('a form in a phone app: only a complete contact is saved, in order, and never against the person\'s choice', async () => {
+  const kept: { mark: string | null } = { mark: null }, out: Array<Record<string, unknown>> = [];
+  let ok = true;
+  const u = createUnsent({ read: async () => kept.mark, keep: async (m) => { kept.mark = m; }, id: () => MARK_APP, allowed: () => ok,
+    post: async (b) => { await new Promise((r) => setTimeout(r, b.op === 'typed' ? 20 : 0)); out.push(b); } });
+  await u.sent('contact'); await u.typed('contact', '/contact', { name: 'Ana Test', email: 'ana@' });
+  assert.deepEqual([out.length, kept.mark], [0, null]);   // nothing complete: no mark, no call
+  void u.typed('contact', '/contact', { name: 'Ana Test', email: 'Ana@Example.com' }); await u.sent('contact');
+  assert.deepEqual(out, [{ mark: MARK_APP, op: 'typed', form: 'contact', about: '/contact', name: 'Ana Test', email: 'ana@example.com' }, { mark: MARK_APP, op: 'sent', form: 'contact' }]);
+  ok = false; await u.typed('contact', null, { email: 'ana@example.com' }); await u.forget();
+  assert.deepEqual(out.slice(2), [{ mark: MARK_APP, op: 'forget' }]);
+});
+const MARK_APP = '0f8fad5b-d9cb-469f-a165-70867728950e';

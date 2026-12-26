@@ -14,6 +14,6 @@ Wire it up:
 3. Public layout: `<LeadsSetup brand rules allowed />` from a client file, and `leads/leads.css` (set `--akpb-*`).
 4. Each form: `<CaptureForm form="contact" />` inside the `<form>`, and `captureSent('contact')` when it went through. A form without contact fields: `started`.
 5. A gallery: `const { show, locked, box } = usePhotoGate(photos.length)`; press or swipe calls `show(i, () => setAt(i))`; draw `{box}` once. A calendar: `const { ask, box } = usePhoneBox()` and `ask('dates', () => setAll(true))`.
-6. The phone app: `PhoneBox` from `native-app/PhoneBox`, `contactFrom` for its forms, and one act of its own API that calls `leadOp`.
+6. The phone app: `PhoneBox` from `native-app/PhoneBox`; for its forms one `createUnsent({ read, keep, id, post })` from `leads/app` and `useUnsentForm(unsent, form, about, values)` in each (`left` on blur, `sent` when it went through); and one act of its own API that calls `leadOp`.
 7. A line in the privacy policy, and the rates of the box and the source words (`sourceWords`, `heldLine`, `gateTotals`) on the staff leads page.
 8. The lead's page, beside the call button: `<CallResult id act />` from `leads/call`, only while the lead is open, with `leads/leads.css` (and `--akpb-*` on a dark page). The action passes `callTap(fd)` to `lead_outcome`. An app draws `CALL_TAPS`.
