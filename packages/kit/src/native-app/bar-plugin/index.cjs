@@ -62,12 +62,19 @@ function barFollows(source) {
   return source;
 }
 
+// The part that names the list (ScrollViewMarker) is only in an app built with this switch; without it a stand-in is built that cannot draw.
+const SWITCH = "ENV['RNS_GAMMA_ENABLED'] = '1'\n";
+const podSwitch = (podfile) => (podfile.includes(SWITCH) ? podfile : SWITCH + podfile);
+
 module.exports = function withBar(config) {
   const { withDangerousMod } = require('expo/config-plugins');
   return withDangerousMod(config, ['ios', (c) => {
     const file = path.join(path.dirname(require.resolve('react-native-screens/package.json', { paths: [c.modRequest.projectRoot] })), 'ios', 'RNSScreen.mm');
     fs.writeFileSync(file, barFollows(fs.readFileSync(file, 'utf8')));
+    const pods = path.join(c.modRequest.platformProjectRoot, 'Podfile');
+    fs.writeFileSync(pods, podSwitch(fs.readFileSync(pods, 'utf8')));
     return c;
   }]);
 };
 module.exports.barFollows = barFollows;
+module.exports.podSwitch = podSwitch;
