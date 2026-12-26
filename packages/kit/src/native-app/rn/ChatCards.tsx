@@ -55,15 +55,19 @@ export function ChatChoices({ choices, onSay, busy }: { choices: readonly string
 }
 
 type Scroller = { scrollTo: (to: { y: number; animated?: boolean }) => void; scrollToEnd: (o?: { animated?: boolean }) => void };
-/** Keeps the newest words in view: an answer with cards opens at its first line, once, so a tap on a card never moves the page. Each
- *  message is a direct child of the list with `onLayout={place(m.id)}`; the list has `onContentSizeChange={follow}`. */
-export function useChatScroll(list: RefObject<Scroller | null>, msgs: ReadonlyArray<{ id: number; ui?: ChatUi | null }>, animated: boolean) {
-  const at = useRef(new Map<number, number>()), shown = useRef<number | null>(null), newest = msgs.at(-1);
+/** Keeps the newest words in view: an answer with cards opens at its first line. It moves the page for something new only (a message,
+ *  the typing dots, the chat opened again: `also` says those), so a tap on an older card never does. Each message is a direct child of
+ *  the list with `onLayout={place(m.id)}`; the list has `onContentSizeChange={follow}`. */
+export function useChatScroll(list: RefObject<Scroller | null>, msgs: ReadonlyArray<{ id: number; ui?: ChatUi | null }>, also: string, animated: boolean) {
+  const at = useRef(new Map<number, number>()), newest = msgs.at(-1), now = `${newest?.id}:${also}`;
+  const seen = useRef({ now: '', since: 0, done: false });
+  if (seen.current.now !== now) seen.current = { now, since: Date.now(), done: false };
   const follow = () => {
-    if (!newest?.ui?.cards?.length) { list.current?.scrollToEnd({ animated }); return; }
+    // words settle in more than one step (a contact box, the buttons): followed for a second
+    if (!newest?.ui?.cards?.length) { if (Date.now() - seen.current.since < 1000) list.current?.scrollToEnd({ animated }); return; }
     const y = at.current.get(newest.id);
-    if (y === undefined || shown.current === newest.id) return;
-    shown.current = newest.id; list.current?.scrollTo({ y: Math.max(0, y - space.m), animated });
+    if (y === undefined || seen.current.done) return;
+    seen.current.done = true; list.current?.scrollTo({ y: Math.max(0, y - space.m), animated });
   };
   const place = (id: number) => (e: { nativeEvent: { layout: { y: number } } }) => { at.current.set(id, e.nativeEvent.layout.y); if (id === newest?.id && newest.ui?.cards?.length) follow(); };
   return { place, follow };
