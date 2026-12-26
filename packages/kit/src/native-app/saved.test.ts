@@ -181,7 +181,7 @@ test('a page with no copy is read again when the site answers', async () => {
 
 test('the line says when the page was loaded', () => {
   const now = Date.parse('2026-12-26T20:30:00Z');
-  assert.equal(savedLine(Date.parse('2026-12-26T20:10:00Z'), now, 'America/Toronto').replace(/\s/g, ' '), 'Weak or no signal. This page is from 3:10 PM.');
-  assert.equal(savedLine(Date.parse('2026-12-24T20:10:00Z'), now, 'America/Toronto').replace(/\s/g, ' '), 'Weak or no signal. This page is from Thursday, Dec 24, 3:10 PM.');
-  assert.equal(savedLine(Date.parse('2026-12-26T20:10:00Z'), now, 'America/Toronto', true).replace(/\s/g, ' '), 'Weak or no signal. You see what was loaded at 3:10 PM.');
+  assert.equal(savedLine(Date.parse('2026-12-26T20:10:00Z'), now, 'America/Toronto'), 'Weak or no signal. This page is from 3:10 p.m.');
+  assert.equal(savedLine(Date.parse('2026-12-24T20:10:00Z'), now, 'America/Toronto'), 'Weak or no signal. This page is from Thursday, Dec 24, 3:10 p.m.');
+  assert.equal(savedLine(Date.parse('2026-12-26T20:10:00Z'), now, 'America/Toronto', true), 'Weak or no signal. You see what was loaded at 3:10 p.m.');
 });
