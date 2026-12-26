@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { guardedFetch, type FetchOptions, type Page } from '@almash/kit/src/supply/guarded-fetch.ts';
-import { asksNoMail, mailboxes, pageText, robotsAllows, stripBlocks } from '@almash/kit/src/supply/site-read.ts';
+import { asksNoMail, atRoot, mailboxes, pageText, robotsAllows, stripBlocks } from '@almash/kit/src/supply/site-read.ts';
 import { checkPhotos, dataPhotos, forbidsPhotos, MAX_PHOTOS, noImages, photoKey, photosIn, sharedPhoto, showsThing, unique, type CheckOptions, type Photo } from '@almash/kit/src/supply/site-photo.ts';
 import { cleanName, isChrome, isThing, tagOf, unent } from './item-words.ts';
 
@@ -9,7 +9,7 @@ import { cleanName, isChrome, isThing, tagOf, unent } from './item-words.ts';
 // before every request, a redirect included; one request at a time with a pause; a page budget, a time limit and size limits.
 // The kit's guarded fetch refuses private addresses. A price is kept only when the page says it is for renting.
 /** Goes up when the reader learns more; Ajar's setting sourcing_reader is the same number, so every site is read once more. */
-export const ITEMS_READER = 5;
+export const ITEMS_READER = 6;
 export const ITEMS_AGENT = 'AjarListingsReader/1.0 (+https://ajar.rent/shops)';
 export interface Prices { day?: number; weekend?: number; week?: number; flat?: number }
 export interface SiteItem extends Prices { ref: string; title: string; tag: string; url: string; /** its photos on the shop's own website, and the page they stand on */ photos: string[]; photo_url: string | null }
@@ -268,7 +268,7 @@ export async function readStock(url: string, shop: { name: string; kinds: string
   };
   const links = (html: string, base: URL) => { for (const m of [...stripBlocks(html).matchAll(LINK)].slice(0, 1500)) add(attr(m[0], 'href'), base); };
   const take = (html: string, u: string, robots = '') => { if (found.length < 4000) found.push(...itemsOnPage(html, u).map((x) => (noImages(html, robots) ? { ...x, photos: [] } : x))); };
-  const box = mailboxes(home.hostname);
+  const box = mailboxes(home.hostname, atRoot(home));
   const contact = (html: string, t: string, u: string) => { box.page(html, t, u); const m = box.found(); out.email = m.email; out.emailUrl = m.url; out.emailSure = m.sure; if (asksNoMail(t)) out.noSolicit = true; };
   take(front.body, front.url, front.robots); links(front.body, home); contact(front.body, text, front.url);
 

@@ -60,9 +60,16 @@ async function registry() {
 /** Reads each business's own site, politely: robots.txt first, up to nine pages, one reader a site; then its photos, asked for as our page would (never of a business that said no to them). */
 async function sites() {
   const regions = await call(sql`select coalesce(array_agg(distinct region), '{}') as v from app.supply_business where source in ('overture', 'registry')`);
-  const until = Date.now() + MINUTES * 60_000, states = {}, why = {}, photosWhy = {}; let read = 0, emails = 0, prices = 0, proved = 0, facts = 0, withPhotos = 0, photos = 0;
+  const until = Date.now() + MINUTES * 60_000, states = {}, why = {}, photosWhy = {}; let read = 0, emails = 0, prices = 0, proved = 0, facts = 0, withPhotos = 0, photos = 0, reread = 0, sure = 0;
+  // after the sites that are due: those a better reader may now find the business's own address on, once for each reader. A refusal
+  // of a person's address, or of any other kind, stays as it is, and Quebec waits for an email in French.
+  const again = () => sql`select id, website, kinds[1] as kind, not photos_off as photos, app.supply_site_shared(id, website) as shared from app.supply_business b
+    where status = 'listed' and customer_id is null and website is not null and site_state = 'ok' and site_reader < ${READER} and region = any (${regions}) and region <> 'QC'
+      and app.supply_mail_block(b) in ('its website shows no address', 'the page may show the address of somebody else')
+    order by region <> 'ON', site_checked_at, id limit 240`;
   while (Date.now() < until) {
-    const due = await call(sql`select app.supply_sites_due(${regions}, 240) as v`);
+    let due = await call(sql`select app.supply_sites_due(${regions}, 240) as v`);
+    if (!due.length) { due = await again(); reread += due.length; }
     if (!due.length) break;
     const out = []; let next = 0;
     await Promise.all(Array.from({ length: READERS }, async () => {
@@ -70,14 +77,14 @@ async function sites() {
         const b = due[i];
         const f = await Promise.race([readSite(b.website, b.kind, { shared: b.shared === true, ...(b.photos === false ? {} : { site: 'https://boook.ca' }) }), new Promise((ok) => setTimeout(() => ok(null), 150_000))]).catch(() => null)
           ?? { state: 'down', email: null, emailUrl: null, emailSure: false, noSolicit: false, offers: [], price: null, confirms: false, facts: {}, photos: [], photosUrl: null, why: 'too_slow' };
-        states[f.state] = (states[f.state] ?? 0) + 1; read++; if (f.email) emails++; if (f.price) prices++; if (f.confirms) proved++; if (Object.keys(f.facts).length) facts++; if (f.why) why[f.why] = (why[f.why] ?? 0) + 1;
+        states[f.state] = (states[f.state] ?? 0) + 1; read++; if (f.email) emails++; if (f.emailSure) sure++; if (f.price) prices++; if (f.confirms) proved++; if (Object.keys(f.facts).length) facts++; if (f.why) why[f.why] = (why[f.why] ?? 0) + 1;
         if (f.photos.length) { withPhotos++; photos += f.photos.length; } if (f.photosWhy) photosWhy[f.photosWhy] = (photosWhy[f.photosWhy] ?? 0) + 1;
         out.push({ id: b.id, state: f.state, email: f.email, emailUrl: f.emailUrl, email_sure: f.emailSure, noSolicit: f.noSolicit, offers: f.offers, price: f.price, confirms: f.confirms, facts: f.facts, photos: f.photos, photos_url: f.photosUrl, reader: READER });
       }
     }));
     await sql`select app.supply_site_result(${sql.json(out)})`;
   }
-  return { sites_read: read, states, why, emails, prices, proved, facts, with_photos: withPhotos, photos, photos_why: photosWhy };
+  return { sites_read: read, reread, states, why, emails, emails_sure: sure, prices, proved, facts, with_photos: withPhotos, photos, photos_why: photosWhy };
 }
 async function run() {
   if (!(await call(sql`select app.setting_bool('supply_on') as v`))) return { off: true };
