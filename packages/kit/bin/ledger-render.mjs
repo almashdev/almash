@@ -3,7 +3,7 @@
 //   node node_modules/@almash/kit/bin/ledger-render.mjs core --tz America/Toronto --party-table app.account [--only functions] [--replace]
 // Templates: core, kit-payments, chart-ca. --only keeps the named sections (tables, functions, hooks, grants), comma
 // separated. --replace writes `create or replace function` so an installed ledger moves to this version in place.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,7 +35,7 @@ export function render(name, vars = {}, { only = null, replace = false } = {}) {
   return sql;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const [name, ...rest] = process.argv.slice(2);
   const vars = {}; const opt = {};
   for (let i = 0; i < rest.length; i++) {

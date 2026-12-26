@@ -9,8 +9,9 @@
 // with the same content. A branch that is behind main (main has newer migrations it has not merged) passes: only files
 // present on both sides are compared. Without the base ref (no network, a shallow clone) the history check is skipped
 // with a notice, never failed.
+// A migration that is not on the base ref yet also keeps its locks last (REQ-112, below).
 import { execFileSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Run from the repository root (npx almash-check-migrations). MIGRATIONS_DIR overrides the folder (default db/migrations).
@@ -34,12 +35,14 @@ try { git('rev-parse', '--verify', '--quiet', `${BASE}^{commit}`); base = BASE; 
   try { git('fetch', '--quiet', '--depth=1', 'origin', 'main'); git('rev-parse', '--verify', '--quiet', 'FETCH_HEAD^{commit}'); base = 'FETCH_HEAD'; } catch { base = null; }
 }
 let compared = 0;
+let fresh = [];
 if (base) {
   const blobs = (ref) => new Map(git('ls-tree', '-r', ref, '--', `${DIR}/`).split('\n').filter(Boolean).map((l) => {
     const [meta, path] = l.split('\t'); return [path, meta.split(' ')[2]];
   }));
   const before = blobs(base);
   const now = new Map(files.map((f) => [`${DIR}/${f}`, git('hash-object', `${DIR}/${f}`)]));
+  fresh = files.filter((f) => !before.has(`${DIR}/${f}`));
   for (const [path, blob] of before) {
     if (!now.has(path)) { problems.push(`${path}: on ${BASE} but removed or renamed here (an applied migration stays)`); continue; }
     compared++;
@@ -48,6 +51,50 @@ if (base) {
 } else {
   console.log(`notice: ${BASE} is not available here, so the history check was skipped`);
 }
+
+// A migration is one transaction: a table it alters stays locked until the file ends, and every page that reads it waits. What locks a
+// table that exists already comes last; slow work (an update, a delete, a copy of rows) goes before it, or in the next file when it
+// needs the change. A small table that is known to be quick: write "locks-ok: <reason>" in a comment of the file.
+const NAME = String.raw`(?:public\.|app\.)?"?(\w+)"?`;
+const LOCKS = new RegExp(String.raw`^(?:alter table (?:if exists )?(?:only )?|truncate (?:table )?|(?:drop trigger|(?:create|alter|drop) policy) (?:if exists )?(?:"[^"]+"|\w+) on )${NAME}`, 'i');
+const SLOW = /^(?:with\b[\s\S]*\b)?(?:update|delete from)\b|^insert into\b[\s\S]*\bfrom\b|^do\b[\s\S]*\b(?:update \w+(?: \w+)? set|delete from|insert into)\b/i;
+// one row, or a list written in the file itself: quick whatever it stands behind
+const QUICK = /^update (?:app\.)?schema_marker\b|^insert into\b(?![\s\S]*\b(?:from|join) (?!unnest\b|\(\s*values\b|jsonb?_)[\s\S])/i;
+/** The file's statements, without comments; a quoted or dollar-quoted text never splits one. */
+function statements(sql) {
+  const out = []; let cur = '';
+  for (const [t] of sql.matchAll(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|(\$\w*\$)[\s\S]*?\1|;|[^;'$/-]+|[\s\S]/g)) {
+    if (t === ';') { out.push(cur); cur = ''; } else if (!/^(--|\/\*)/.test(t)) cur += t;
+  }
+  return [...out, cur].map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean);
+}
+/** The first slow statement that runs while a table locked before it stays locked, or null. */
+function slowUnderLock(sql) {
+  const made = new Set(); let lock = null;
+  for (const st of statements(sql)) {
+    const c = new RegExp(`^create (?:unlogged )?table (?:if not exists )?${NAME}`, 'i').exec(st);
+    if (c) { made.add(c[1].toLowerCase()); continue; }
+    const l = LOCKS.exec(st);
+    if (l && !made.has(l[1].toLowerCase())) lock ??= l[1];
+    else if (lock && SLOW.test(st) && !QUICK.test(st)) return { table: lock, statement: st.slice(0, 70) };
+  }
+  return null;
+}
+for (const f of fresh) {
+  const sql = readFileSync(join(ROOT, DIR, f), 'utf8');
+  const bad = /^\s*--.*locks-ok: \S/m.test(sql) ? null : slowUnderLock(sql);
+  if (bad) problems.push(`${f}: locks ${bad.table} and then runs "${bad.statement}": pages that read ${bad.table} wait until the file ends. Put what locks a table last, or the slow part in the next file (or say why it is quick: -- locks-ok: <reason>)`);
+}
+// the check itself: the case that failed live, the right order, a table made in the file, and a lock word inside a function
+for (const [sql, want] of [
+  ["alter table settings add column a int; update vehicles set b = 1;", 'settings'],
+  ["update vehicles set b = 1; alter table settings add column a int; select set_config('x', 'y', true);", null],
+  ["create table t (a int); alter table t enable row level security; insert into t select 1 from vehicles;", null],
+  ["drop trigger x on emails; create function f() returns void language sql as $f$ update a set b = 1; $f$;", null],
+  ["alter table t add column a int; insert into app.door_area (a) select x from unnest(array['b']) x; update app.schema_marker set version = 2;", null],
+  ["alter table t add column a int; insert into u select a from t;", 't'],
+  ["drop trigger x on emails; -- why\nupdate emails set b = 'a;b';", 'emails'],
+]) if ((slowUnderLock(sql)?.table ?? null) !== want) problems.push(`check-migrations: the lock check read "${sql.slice(0, 50)}" wrong`);
 
 if (problems.length) {
   console.log(problems.join('\n'));

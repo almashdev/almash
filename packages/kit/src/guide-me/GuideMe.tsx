@@ -254,6 +254,8 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
   const nextOk = !!shown?.nextOk;
   const pos = shown && shown.card ? { ring: shown.ring, card: shown.card } : null;
   const href = step?.href && view ? step.href.replace('{base}', view.run.base) : null;
+  // on another page than the step's: one line that leads back, so the page under it can be read (REQ-112)
+  const away = !here && !!href;
   const guide = view?.flow.guide && guideHref[view.flow.guide.portal] ? `${guideHref[view.flow.guide.portal]}#${view.flow.guide.slug}` : null;
   return (<>
     <span className="gm-anchor">
@@ -278,13 +280,13 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
       {/* while the menu is open it is alone on the screen: the ring and the cards sit above the header the menu opens from */}
       {!menu && view && step && pos?.ring && <div className="gm-ring" aria-hidden="true" style={{ transform: `translate(${pos.ring.x}px, ${pos.ring.y}px)`, width: pos.ring.w, height: pos.ring.h }} data-guide-me-ui />}
       {view && step && pg && (
-        <div ref={card} key={stepKey} className={`gm-card gm-card--${pos?.card.side ?? 'float'}`} role="dialog" aria-modal="false" aria-labelledby="gm-text" data-guide-me-ui data-testid="guide-me-card"
+        <div ref={card} key={stepKey} className={`gm-card gm-card--${pos?.card.side ?? 'float'}${away ? ' gm-card--away' : ''}`} role="dialog" aria-modal="false" aria-labelledby="gm-text" data-guide-me-ui data-testid="guide-me-card"
           data-step={step.id} style={{ transform: pos ? `translate(${pos.card.x}px, ${pos.card.y}px)` : undefined, visibility: pos && !menu ? undefined : 'hidden' }}>
           {pos?.card.arrowX != null && <span className="gm-card__arrow" style={{ left: pos.card.arrowX }} aria-hidden="true" />}
           <p className="gm-card__top"><span className="gm-card__flow">{view.flow.title}</span><span className="gm-card__n" data-testid="guide-me-progress">Step {pg.at} of {pg.of}</span></p>
           <div className="gm-card__bar" aria-hidden="true"><span style={{ width: `${Math.round((pg.at / pg.of) * 100)}%` }} /></div>
           <p className="gm-card__text" id="gm-text" aria-live="polite" data-testid="guide-me-text">{step.text}</p>
-          {!here && href && <p className="gm-small"><a className="gm-a" href={href} onClick={(e) => { e.preventDefault(); router.push(href); }} data-testid="guide-me-go">Go to the page</a></p>}
+          {away && <p className="gm-small"><a className="gm-a" href={href!} onClick={(e) => { e.preventDefault(); router.push(href!); }} data-testid="guide-me-go">Continue: {view.flow.title}</a></p>}
           {nextOk && step.done && !step.read && <p className="gm-card__ok gm-small" role="status"><span aria-hidden="true">✓</span> Done</p>}
           <div className="gm-card__acts">
             <button type="button" className="gm-act" onClick={() => act('back')} disabled={view.run.index === 0} title={view.run.index === 0 ? 'This is the first step' : undefined} data-testid="guide-me-back">Back</button>

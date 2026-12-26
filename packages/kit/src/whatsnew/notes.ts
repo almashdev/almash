@@ -41,6 +41,14 @@ export function markSeen(releases: string[], one: (release: string) => unknown, 
   else for (const r of releases) save(() => one(r));
 }
 
+// pages where something is under way: an offer, a checkout, a signature, a payment, an ID check, a handover, a form to finish
+const BUSY = /(^|\/)(offer|checkout|book|sign|sign-now|pay|quote|verify|licen[cs]e|extend|handover|check-in|check-out|kiosk|onboarding|interview)(\/|$)|\/(offers|quotes|check-ins|agreements|handovers|interviews|meetings)\/[^/]+/;
+/** The pop-up does not open by itself here (REQ-112): it waits for the next page. `more`: the business's own page addresses ('/staff/jobs/' covers what is under it). */
+export function mustWait(path: string, more: readonly string[] = []): boolean {
+  const p = path.split(/[?#]/)[0]!;
+  return BUSY.test(p) || more.some((m) => p === m || p.startsWith(m.endsWith('/') ? m : `${m}/`));
+}
+
 export function prettyDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
