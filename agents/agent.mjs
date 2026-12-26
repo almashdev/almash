@@ -79,7 +79,7 @@ function spend() {
 export const dayStep = (st) => (st.credit - st.spent < KEEP ? null : st.paused || st.dayOver ? { waiting: true, max_priority: 2 } : st.dayNear ? { max_priority: 2 } : {});
 
 /** Lessons are not paid out of the part kept for people who wait. */
-const noStudy = (st) => st.paused || !dayStep(st);
+export const noStudy = (st) => Boolean(st.paused || st.dayOver || !dayStep(st));
 
 /** One agent call on the API key, counted in the month's ledger. A run may not spend more than the credit that is left. */
 async function claude({ role = '', ...opts }) {

@@ -5,7 +5,7 @@ import { lessonText, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem,
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dayCap, dayStep, onlyIn, parseAnswers, parseResult } from './agent.mjs';
+import { dayCap, dayStep, noStudy, onlyIn, parseAnswers, parseResult } from './agent.mjs';
 import { SafeLedger } from './spend.mjs';
 
 const TOOLS = [{ name: 'read_note', about: 'Read a note.', write: false, params: { number: { type: 'integer' } }, required: ['number'] }, { name: 'reply', about: 'Answer.', write: true, params: { body: { type: 'string' } }, required: ['body'] }];
@@ -139,6 +139,8 @@ test('what may be taken (REQ-143): who waits is served until the credit itself i
   assert.deepEqual(at({ dayNear: true }), { max_priority: 2 });
   assert.deepEqual(at({ dayNear: true, dayOver: true }), people);
   assert.deepEqual(at({ spent: 9.2, paused: true }), people);
+  const study = (o) => !noStudy({ credit: 10, spent: 1, ...o });
+  assert.deepEqual([study({}), study({ dayOver: true }), study({ paused: true }), study({ spent: 9.75 })], [true, false, false, false], 'lessons never use what is kept for people');
   assert.equal(at({ spent: 9.75, paused: true }), null, 'the $10 never moves: two runs of room stay unspent');
   const l = new SafeLedger(join(mkdtempSync(join(tmpdir(), 'spend-')), 'spend.json'), { creditUsd: 10, minRunUsd: 0.03 });
   l.add(9.5);
