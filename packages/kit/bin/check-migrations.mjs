@@ -9,6 +9,8 @@
 // with the same content. A branch that is behind main (main has newer migrations it has not merged) passes: only files
 // present on both sides are compared. Without the base ref (no network, a shallow clone) the history check is skipped
 // with a notice, never failed.
+// One repair is allowed: two branches merged one after the other left the same number twice on main. A deploy stops
+// there, or applies the first and skips the second, so the second moves, unchanged but for its number, to a number after everything on main.
 // A migration that is not on the base ref yet also keeps its locks last (REQ-112, below).
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -18,7 +20,12 @@ import { join } from 'node:path';
 const ROOT = process.cwd();
 const DIR = process.env.MIGRATIONS_DIR || 'db/migrations';
 const BASE = process.env.MIGRATIONS_BASE || 'origin/main';
-const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }).trim();
+
+const numberOf = (path) => Number(path.slice(path.lastIndexOf('/') + 1).slice(0, 4));
+/** The text without its own number in comment lines and in the marker, so a file that only got a new number compares as the same. */
+const unnumbered = (sql, n) => sql.replace(/^\s*--.*$/gm, (l) => l.replaceAll(String(n).padStart(4, '0'), '#'))
+  .replace(new RegExp(`(schema_marker set version = )0*${n}\\b`), '$1#');
 
 const problems = [];
 const files = readdirSync(join(ROOT, DIR)).filter((f) => f.endsWith('.sql')).sort();
@@ -43,7 +50,18 @@ if (base) {
   const before = blobs(base);
   const now = new Map(files.map((f) => [`${DIR}/${f}`, git('hash-object', `${DIR}/${f}`)]));
   fresh = files.filter((f) => !before.has(`${DIR}/${f}`));
+  const last = Math.max(0, ...[...before.keys()].map(numberOf).filter(Number.isInteger));
+  // first parent: when it reached main, not when it was written on its branch
+  const added = (path) => Number(git('log', '--first-parent', '-m', '--diff-filter=A', '--format=%ct', base, '--', path).split('\n').pop() || 0);
+  /** Main holds this number twice, this file came second, and the same text stands here under a number after everything on main. */
+  const moved = (path) => {
+    const twin = [...before.keys()].find((p) => p !== path && numberOf(p) === numberOf(path));
+    if (!twin || !now.has(twin) || added(twin) >= added(path)) return false;
+    const name = path.slice(path.lastIndexOf('/') + 5), to = fresh.find((f) => f.slice(4) === name && Number(f.slice(0, 4)) > last);
+    return !!to && unnumbered(git('show', `${base}:${path}`), numberOf(path)) === unnumbered(readFileSync(join(ROOT, DIR, to), 'utf8').trim(), Number(to.slice(0, 4)));
+  };
   for (const [path, blob] of before) {
+    if (!now.has(path) && moved(path)) { console.log(`notice: ${path} shared its number on ${BASE} and has a new one here`); continue; }
     if (!now.has(path)) { problems.push(`${path}: on ${BASE} but removed or renamed here (an applied migration stays)`); continue; }
     compared++;
     if (now.get(path) !== blob) problems.push(`${path}: changed since ${BASE}; write a new migration instead of editing an applied one`);
