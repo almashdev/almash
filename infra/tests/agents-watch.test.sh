@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 W=$(mktemp -d /tmp/almash-agents.XXXXXX); trap 'rm -rf "$W"' EXIT
 eval "$(sed -n '/^agents_expected()/p; /^agents_watch()/,/^}/p' "$ROOT/lib/ops.sh")"
+# shellcheck disable=SC2034 # read by the functions above
 A="$W" STATE="$W/state"; mkdir -p "$W/agents" "$STATE/agents"
 okay() { echo "ok $*"; }; fault() { echo "FAULT $*"; }
 is() { [ "$2" = "$3" ] || { echo "FAIL $1: got \"$2\", expected \"$3\""; exit 1; }; echo "ok $1"; }
