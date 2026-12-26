@@ -3,6 +3,9 @@
 export type WidthClass = 'compact' | 'medium' | 'expanded';
 export const MEDIUM_AT = 768;
 export const EXPANDED_AT = 1100;
+/** On a tablet or an open fold a tab's large title is the page's own, over its column: the system puts its title at the edge of the space
+ *  beside the side menu, away from the words under it. A phone, also on its side, has the system's. */
+export const pageTitle = (w: { width: number; height: number }): boolean => Math.min(w.width, w.height) >= 600;
 export const widthClass = (w: number): WidthClass => (w >= EXPANDED_AT ? 'expanded' : w >= MEDIUM_AT ? 'medium' : 'compact');
 /** The widest a screen's content grows, so a page never stretches across a tablet. A page that is mainly a grid of pictures (`wide`) may. */
 export const contentMax = (cls: WidthClass, wide = false): number | undefined => (cls === 'compact' ? undefined : wide ? 1400 : cls === 'medium' ? 720 : 960);

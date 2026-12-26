@@ -3,10 +3,11 @@
 // the system's own bar (system-bar.ios.tsx); on Android it is drawn here in the brand's colours.
 // It is off until the brand puts <BarProvider> round its app: without it every screen looks as it did.
 import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { layItems, planFor, type BarAt, type BarKey } from '../bar-map';
 import { lookOf } from '../bar-look';
+import { pageTitle } from '../layout';
 import { BarCtx, BIG_EDGE, HeadCtx, live, makeHead, useBarActs, useHead, type BarConfig, type BarItem, type Head } from './bar-head';
 import { SYSTEM_BAR, SystemFrame, type Laid } from './system-bar';
 import { hasIcons, isIcon, TabIcon } from './TabIcon';
@@ -54,9 +55,10 @@ function On({ config, at, title, extra, children }: { config: BarConfig; at: Bar
   const can = !tab && !!config.back && (config.canGoBack?.() ?? true);
   const back = useMemo<BarItem | null>(() => (tab ? null : can ? { label: 'Back', icon: 'back', sf: 'chevron.backward', onPress: () => now.current.config.back?.() } : homes ? { label: 'Home', icon: 'home', sf: 'house', onPress: () => now.current.config.home?.() } : null), [tab, can, homes]);
   const name1 = head.title ?? title;
+  const own = pageTitle(useWindowDimensions());   // the page says a tab's name too (bar-title.tsx)
   return (
     <HeadCtx.Provider value={head}>
-      {SYSTEM_BAR ? <SystemFrame head={head} bar={bar} title={name1} tab={tab} back={back}>{children}</SystemFrame>
+      {SYSTEM_BAR ? <SystemFrame head={head} bar={bar} title={name1} tab={tab && !own} back={back}>{children}</SystemFrame>
         : <Drawn head={head} bar={bar} title={name1} tab={tab} back={back}>{children}</Drawn>}
     </HeadCtx.Provider>
   );
