@@ -247,7 +247,7 @@ cmd_report() {
 
 # ---------------------------------------------------------------- health (spec 11; almash-health.timer, every 2 min)
 cmd_health() {
-  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct a
+  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct x a
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
   for a in "$@"; do case "$a" in --quiet) quiet=1 ;; --no-alert) noalert=1 ;; *) die "health: unknown $a" ;; esac; done
   fault() { faults+=("$1|$2"); echo "FAULT $2"; }

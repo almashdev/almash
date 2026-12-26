@@ -1,5 +1,5 @@
 // An email as it was received (raw MIME), read into its headers, words and small files (REQ-112, reference platform REQ-1354 and
-// REQ-0010). Strangers write these: every step is one pass over the text, so no message can hold the server up.
+// REQ-1380). Strangers write these: every step is one pass over the text, so no message can hold the server up.
 export interface Mail { headers: Record<string, string>; from: string; fromName: string; to: string; subject: string; messageId: string; date: Date | null; text: string; automated: boolean; /** Google checked the sender when it arrived (its own header stands first) */ proven: boolean }
 interface Part { type: string; head: Record<string, string>; body: string }
 export const MAX_MAIL = 3_000_000;
