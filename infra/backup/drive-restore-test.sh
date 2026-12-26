@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore test of the second backup copy (REQ-138), run by .github/workflows/restore-test.yml on a GitHub runner, weekly and by
+# Restore test of the second backup copy (REQ-001), run by .github/workflows/restore-test.yml on a GitHub runner, weekly and by
 # hand: the server fetches the newest dump of one database back from Google Drive (a different one each week, or $1), and it is
 # decrypted here with the age private key, which the server never has, restored into a throwaway Postgres, and every table's row
 # count and the migration number are compared with its manifest. The result goes back to the server, whose health report

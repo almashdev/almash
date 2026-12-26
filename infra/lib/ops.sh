@@ -280,7 +280,13 @@ cmd_health() {
   done
   # the minute tick: each deployed business with a TICK_SECRET ran its tick in the last 5 minutes
   for s in $(reg_slugs); do
-    [ "$s" != hub ] || continue   # the hub runs its own tick inside its process (hub/src/instrumentation.ts)
+    if [ "$s" = hub ]; then   # the hub runs its own tick inside its process (hub/src/instrumentation.ts) and records each step
+      [ -n "$(web_color hub)" ] || continue
+      age=$(PGCONNECT_TIMEOUT=10 pg_super "$(reg_get hub db)" -Atc "select coalesce((extract(epoch from now() - app.tick_last()) / 60)::int, 999)" 2>/dev/null || echo "")
+      if [ -z "$age" ]; then okay "tick hub (no record yet)"
+      elif [ "$age" -lt 10 ]; then okay "tick hub ${age}m"; else fault "tick-stale-hub" "the minute job of the hub last ran ${age} minutes ago"; fi
+      continue
+    fi
     [ -n "$(web_color "$s")" ] && [ -n "$(env_get "$(env_file "$s")" TICK_SECRET)" ] || continue
     f="$STATE/tick/$s.last"
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 60 )); else age=999; fi

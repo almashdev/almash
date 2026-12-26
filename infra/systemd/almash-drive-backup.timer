@@ -1,5 +1,5 @@
 [Unit]
-Description=Almash: nightly second copy of the backups on Google Drive (REQ-138) (timer; after the dumps and the files)
+Description=Almash: nightly second copy of the backups on Google Drive (REQ-001) (timer; after the dumps and the files)
 
 [Timer]
 OnCalendar=*-*-* 09:00:00 UTC

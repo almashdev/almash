@@ -217,27 +217,28 @@ cleanup_all() {
 
 # ---------------------------------------------------------------- job results and alerts
 # job_run <job> <slug> <ok|failed> <detail-json>: appends to log/jobs.jsonl (ids and counts only, no personal data)
-# and, when the hub's job endpoint is configured (env/ops.env HUB_URL and BIZ_TO_HUB_SECRET), sends a signed call
-# (spec 5.2, 7.1).
+# and sends the hub a signed call (spec 5.2, 7.1): the run on the job page, an alert when it failed.
 job_run() {
   local line
   line=$(jq -nc --arg job "$1" --arg biz "$2" --arg status "$3" --argjson detail "${4:-{\}}" --arg at "$(date -u +%FT%TZ)" \
-    '{job: $job, biz: $biz, status: $status, at: $at, detail: $detail}')
+    '{job: $job, biz: $biz, status: $status, at: $at, detail: $detail,
+      business: $biz, ok: ($status == "ok"), started_at: $at, finished_at: $at, note: ($detail | tostring | .[0:300])}')
   install -d -m 750 "$LOG_DIR"
   echo "$line" >> "$LOG_DIR/jobs.jsonl"
-  hub_call POST /internal/v1/job-runs "$line" > /dev/null 2>&1 || true
+  hub_call /internal/v1/job-runs "$line" > /dev/null 2>&1 || true
 }
-# hub_call <method> <path> <body>: signed request to the hub (spec 7.1), from the hub-web container's network
+# hub_call <path> <json body>: a signed POST to the hub (spec 7.1) with the key both sides already have (HUB_JOBS_SECRET in the
+# hub's settings, base64; key id hub-jobs), through Caddy's container: the hub's internal routes have no public address.
 hub_call() {
-  local ops url key secret ts body_sha sig rid
-  ops=$(env_file ops)
-  url=$(env_get "$ops" HUB_INTERNAL_URL); key=$(env_get "$ops" OPS_TO_HUB_KEY_ID); secret=$(env_get "$ops" OPS_TO_HUB_SECRET)
-  [ -n "$url" ] && [ -n "$secret" ] || return 1
+  local secret ts body_sha sig rid
+  secret=$(env_get "$(env_file hub)" HUB_JOBS_SECRET)
+  [ -n "$secret" ] || return 1
+  secret=$(printf '%s' "$secret" | base64 -d 2>/dev/null | od -An -v -tx1 | tr -d ' \n')
   ts=$(date +%s); rid=$(cat /proc/sys/kernel/random/uuid)
-  body_sha=$(printf '%s' "$3" | sha256sum | cut -d' ' -f1)
-  sig=$(printf '%s\n%s\n%s\n%s' "$ts" "$1" "$2" "$body_sha" | openssl dgst -sha256 -hmac "$secret" | awk '{print $NF}')
-  curl -sS -m 10 -X "$1" "$url$2" -H 'content-type: application/json' -H "x-almash-key: $key" \
-    -H "x-almash-timestamp: $ts" -H "x-almash-signature: v1=$sig" -H "x-almash-request-id: $rid" --data "$3"
+  body_sha=$(printf '%s' "$2" | sha256sum | cut -d' ' -f1)
+  sig=$(printf '%s\nPOST\n%s\n%s' "$ts" "$1" "$body_sha" | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$secret" | awk '{print $NF}')
+  docker exec caddy wget -q -T 10 -O - --post-data="$2" --header 'content-type: application/json' --header "x-almash-key: hub-jobs" \
+    --header "x-almash-timestamp: $ts" --header "x-almash-signature: v1=$sig" --header "x-almash-request-id: $rid" "http://hub-web:3000$1"
 }
 # alert <key> <fault|clear> <message>: once per fault, again when cleared, at most every 30 minutes (spec 11).
 # Goes to the hub's alert endpoint; ALERT_WEBHOOK_URL in env/ops.env is the fallback when the hub is down.
@@ -257,7 +258,7 @@ alert() {
   body=$(jq -nc --arg k "$key" --arg kind "$kind" --arg m "$msg" --arg host "$(hostname)" \
     '{key: $k, kind: $kind, message: $m, host: $host, severity: (if $kind == "fault" then "urgent" else "info" end)}')
   say "alert $kind: $msg"
-  hub_call POST /internal/v1/alerts "$body" > /dev/null 2>&1 && return 0
+  hub_call /internal/v1/alerts "$body" > /dev/null 2>&1 && return 0
   hook=$(env_get "$(env_file ops)" ALERT_WEBHOOK_URL)
   [ -n "$hook" ] && curl -sS -m 10 -X POST "$hook" -H 'content-type: application/json' --data "$body" > /dev/null 2>&1
   return 0

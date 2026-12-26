@@ -1606,17 +1606,5 @@
     "done_when": "on every live business, website and app, each dropdown can be searched by typing.",
     "proof": "none yet",
     "test": "GAP"
-  },
-  {
-    "id": "REQ-138",
-    "title": "A second, encrypted copy of every backup on the company's Google Drive",
-    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "in progress",
-    "asked": "Dec 26 2026 00:15 UTC (owner, for the reference platform; ported here under REQ-001)",
-    "owner_quote": "\"And yeah, put in the Google Drive, why not?\"",
-    "rule": "the backups of every business, the hub and almash.ca have a second copy away from the first store, on the company's own Google Drive. Everything is encrypted on the server before it leaves, no key is uploaded, the folder is never shared, free space is checked first, and what is fetched back must open and restore. It runs every night without a laptop. The only step of the owner is Google's Allow. Until then it is quiet and the first backup is unaffected.",
-    "done_when": "Google Drive is connected, a nightly copy was made without a laptop, and the workflow restore-test restored a database fetched back from Drive with equal table counts.",
-    "proof": "built, not live: infra/lib/drive.sh, infra/systemd/almash-drive-backup.timer, .github/workflows/backup-drive.yml, infra/backup/drive-restore-test.sh, docs/runbooks/second-backup-copy.md",
-    "test": "infra/tests/drive-backup.test.sh, infra/tests/smoke-pg.sh"
   }
 ]

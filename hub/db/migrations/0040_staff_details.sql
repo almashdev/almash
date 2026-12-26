@@ -1,4 +1,4 @@
--- 0040: staff are asked for the details we still miss (REQ-112; reference platform REQ-1383). A person fills in their
+-- 0040: staff are asked for the details we still miss (REQ-112; reference platform REQ-0013). A person fills in their
 -- mobile number, birthday, home address and where their pay goes on My settings. While something is missing they get one
 -- email with every missing item: every 3 days for the first four, then every 7, never in their first two days. It stops
 -- by itself when nothing is missing. Never asked: the owner, administrators, demo accounts, and anyone who cannot sign in.

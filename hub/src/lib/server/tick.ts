@@ -3,13 +3,14 @@ import { syncOnce, type PlanItem, type SyncDeps } from '../sync/worker.ts';
 import { callBusiness } from './bizclient.ts';
 import { rotateSigningKeys } from './keys.ts';
 import { env } from './env.ts';
-import { digests, sendCustomerMail, sendStaffAlerts } from './notify.ts';
+import { digests, sendCustomerMail, mailWatch, sendStaffAlerts } from './notify.ts';
 import { quoMinute } from './quo.ts';
 import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 import { runMissedCalls } from './missed-calls.ts';
 import { growthReads } from './growth-read.ts';
 import { pushTextStops } from './text-stops.ts';
 import { paymentPages } from './payment-pages.ts';
+import { runSteps, type Step } from '../tick-steps.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
@@ -62,31 +63,32 @@ async function syncTick(s: State) {
   try { await syncOnce(deps); } catch (e) { console.error('[hub] sync tick failed', (e as Error).message); } finally { s.syncing = false; }
 }
 
+// Each step runs by itself: one that fails or hangs never stops the ones after it, and its last good run is recorded (0044).
+const db = (name: string): Step => ({ name, run: () => call(name) });
+const STEPS: readonly Step[] = [
+  { name: 'customer_mail', run: () => sendCustomerMail() },   // first: a waiting sign-in code is held up by nothing below
+  { name: 'missed_calls', run: runMissedCalls },              // then a missed caller who needs somebody now
+  { name: 'text_stops', run: pushTextStops },
+  db('tick_clean'), db('voice_clean'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'),
+  db('reply_watch'), db('reply_late_watch'), db('growth_tick'),
+  { name: 'signing_keys', run: rotateSigningKeys },
+  { name: 'digests', run: digests },
+  { name: 'staff_alerts', run: () => sendStaffAlerts() },
+  { name: 'mail_watch', run: mailWatch },
+  { name: 'health', run: healthMinute },
+  { name: 'quo', run: quoMinute },
+  { name: 'payment_pages', run: paymentPages },
+  { name: 'growth_reads', run: growthReads }
+];
+
 async function minuteTick(s: State) {
   if (s.minute) return;
   s.minute = true;
-  // first and on its own: a waiting sign-in code is not held up by anything below
-  try { await sendCustomerMail(); } catch (e) { console.error('[hub] customer sign-in mail failed', (e as Error).message); }
-  // a missed caller who needs somebody now waits for nothing below either
-  try { await runMissedCalls(); } catch (e) { console.error('[hub] missed calls failed', (e as Error).message); }
-  try { await pushTextStops(); } catch (e) { console.error('[hub] the STOP list was not sent', (e as Error).message); }
   try {
-    await call('tick_clean');
-    await call('voice_clean');
-    await call('jobs_watch');
-    await call('onboarding_nudges');
-    await call('staff_details_ask');
-    await call('meeting_sweep');
-    await call('reply_watch');
-    await call('growth_tick');
-    await rotateSigningKeys();
-    await digests();
-    await sendStaffAlerts();
-  } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); }
-  try { await healthMinute(); } catch (e) { console.error('[hub] health check failed', (e as Error).message); }
-  try { await quoMinute(); } catch (e) { console.error('[hub] Quo minute failed', (e as Error).message); }
-  try { await paymentPages(); } catch (e) { console.error('[hub] reading the payment pages failed', (e as Error).message); }
-  try { await growthReads(); } catch (e) { console.error('[hub] reading the listings failed', (e as Error).message); } finally { s.minute = false; }
+    const ran = await runSteps(STEPS);
+    for (const r of ran) if (!r.ok) console.error(`[hub] minute job, ${r.name} failed:`, r.error);
+    await call('tick_ran', json(ran));
+  } catch (e) { console.error('[hub] the minute job was not recorded', (e as Error).message); } finally { s.minute = false; }
 }
 
 export function startTicks(): void {

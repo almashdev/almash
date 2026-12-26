@@ -1,7 +1,7 @@
 name: backup-drive
 run-name: backup-drive ${{ inputs.action }}
 
-# The second copy of the backups, on the company's Google Drive (REQ-138, docs/runbooks/second-backup-copy.md). By hand:
+# The second copy of the backups, on the company's Google Drive (REQ-001, docs/runbooks/second-backup-copy.md). By hand:
 #   connect   once: step "The code" shows a code, the owner types it on google.com/device and presses Allow; the first copy starts
 #   run       makes the copy now (it runs every night by itself, almash-drive-backup.timer) and waits for the result
 #   status    is it connected, how old is the newest copy

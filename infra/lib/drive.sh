@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# almash backup drive ... (REQ-138). Sourced by bin/almash. The second copy of the backups, on the company's own Google Drive:
+# almash backup drive ... (REQ-001). Sourced by bin/almash. The second copy of the backups, on the company's own Google Drive:
 # for the day the first store (the bucket of lib/backup.sh) cannot be reached. Ported from the reference platform's drive-backup.
 #
 # In the Drive folder "Almash backups", for every business, the hub and almash.ca:
