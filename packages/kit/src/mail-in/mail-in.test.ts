@@ -131,3 +131,13 @@ test('an email is answered unless no customer wrote it; only their new words go 
   assert.equal(r.file?.words, 'My card is [card number removed], ok?'); assert.equal(r.file?.why, null);
   assert.equal((await call('From: other@shop.example\r\nTo: desk@shop.example\r\nMessage-ID: <q@e>\r\n\r\nA copy')).file?.why, 'automatic');
 });
+
+test('a customer who writes about a code is answered without the code; a machine that sends one is not kept', async () => {
+  const send = (from: string, text: string) => call(`From: ${from}\r\nTo: desk@shop.example\r\nSubject: Hello\r\nMessage-ID: <q@e>\r\n\r\n${text}`);
+  for (const [text, kept] of [['Your door code is not working, we are outside', null], ['My confirmation code is KT-12345, can we change dates?', null], ['I never got the sign-in link', null],
+    ['Your code is 123456', 'Your code is [removed]'], ['Reset your password: https://x.example/r?t=1', 'Reset your password: [removed]']] as const) {
+    const f = (await send('zoe@example.com', text)).file; assert.equal(f?.words, kept ?? text); assert.equal(f?.why, null);
+  }
+  const m = (await send('no-reply@service.example', 'Your code is 123456')).file;
+  assert.equal(m?.words, null); assert.equal(m?.why, 'code'); assert.equal(m?.body, 'The words are not kept.');
+});

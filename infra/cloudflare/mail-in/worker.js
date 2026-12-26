@@ -23,13 +23,18 @@ export default {
   async email(message, env, ctx, wait = (s) => new Promise((r) => setTimeout(r, s * 1000))) {
     const raw = await rawOf(message);
     // a mailbox that refuses must not keep the site from answering
-    await message.forward(env.FORWARD_TO).catch((e) => console.log(`not forwarded: ${e instanceof Error ? e.name : 'error'}`));
+    const kept = await message.forward(env.FORWARD_TO).then(() => true, (e) => { console.log(`not forwarded: ${e instanceof Error ? e.name : 'error'}`); return false; });
     for (let i = 0; ; i++) {
       const time = String(Date.now());
       const status = await fetch(env.SITE_URL, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'message/rfc822', 'x-mail-time': time, 'x-mail-signature': await sign(env.MAIL_IN_SECRET, time, raw) }, body: raw })
         .then((r) => r.status, () => 0);
       if (status === 200) return;
-      if (i >= WAITS.length) { console.log(`the site did not take it: ${status}`); return; }
+      if (i >= WAITS.length) {
+        console.log(`the site did not take it: ${status}`);
+        // nobody has it: the sender must know
+        if (!kept) message.setReject('We could not take this email. Please send it again.');
+        return;
+      }
       await wait(WAITS[i]);
     }
   },

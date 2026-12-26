@@ -94,8 +94,10 @@ jobs:
               meta=$(mktemp)
               jq -nc --arg k "$key" --arg e "$DEST" --arg u "https://$d/api/webhooks/mail" '{main_module: "worker.js", compatibility_date: "2026-12-01", bindings: [
                 {type: "secret_text", name: "MAIL_IN_SECRET", text: $k}, {type: "secret_text", name: "FORWARD_TO", text: $e}, {type: "plain_text", name: "SITE_URL", text: $u}]}' > "$meta"
+              up=; for try in 1 2 3; do
               up=$(curl -sS -X PUT -H "Authorization: Bearer $tok" "$CF/accounts/$acct/workers/scripts/$script" -F "metadata=<$meta;type=application/json" \
-                -F "worker.js=@infra/cloudflare/mail-in/worker.js;filename=worker.js;type=application/javascript+module"); rm -f "$meta"
+                -F "worker.js=@infra/cloudflare/mail-in/worker.js;filename=worker.js;type=application/javascript+module" || true)
+              jq -e '.success' <<<"$up" >/dev/null 2>&1 && break; sleep $((try * 5)); done; rm -f "$meta"
               if ! jq -e '.success' <<<"$up" >/dev/null; then echo "::error::$d: the mail worker was not taken: $(jq -c '[.errors[]?.code]' <<<"$up")"; fail=1; continue; fi
               echo "$d: mail worker in place"
             fi

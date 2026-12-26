@@ -10,7 +10,8 @@ const LIST = /^(bulk|list|junk)$/i;
 const RECEIPT = /^\s*(your\s+)?([\w.&' -]{0,40}\s)?(receipt|invoice|order confirmation|payment confirmation|statement)\s+(from|for|#|no\.?\s|number\b|is (ready|available)\b)|^\s*(thank you for|thanks for) your (order|purchase|payment|subscription)\b|\byour (subscription|plan|trial) (renews|has renewed|will renew|ends|expires)\b/i;
 const PITCH = /\bpartnerships team\b|\baffiliate (program|programme|partner)|\b(guest post|sponsored post|backlinks?|link[- ]building|seo (services|audit|agency|packages?)|web ?(site )?(re)?design services|lead generation services)\b|\bbook a (quick |short |free )?demo\b|\b(rank|ranking) (higher|on the first page|#?1) (on|in|of) google\b|\b(first|1st|top) page of google\b|\bgrow your (business|instagram|traffic|sales)\b|\bemail list of\b|\bdonation (collection|request)\b/i;
 
-function fromMachine(m: Read): boolean {
+/** No person sends from here, or it says itself that no person did. */
+export function fromMachine(m: Read): boolean {
   const h = m.headers, auto = (h['auto-submitted'] ?? '').trim().toLowerCase();
   if (auto && auto !== 'no' || h['x-autoreply'] || h['x-autorespond'] || /^auto_reply$/i.test((h.precedence ?? '').trim())) return true;
   return /(^|[._+-])((no[-_.]?reply|do[-_.]?not[-_.]?reply)([._-][a-z0-9._-]*)?|mailer-daemon|postmaster|bounces?|notifications?|newsletter|auto-?mailer)(\+[^@\s]*)?@/i.test(m.from);
