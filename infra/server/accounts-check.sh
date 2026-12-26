@@ -13,13 +13,16 @@ registered() { # registered <domain>: yes, no or unknown, from the registry's pu
 }
 fail=0
 for d in $(grep -vE '^[[:space:]]*(#|$)' "$here/../businesses.conf" | grep -oE '[a-z0-9-]+\.(ca|ink|rent|cards)' | sort -u); do
-  zone=no; routing=no
+  zone=no; routing=no; workers=no
   if tok=$(cf_token_for "$d"); then
     z=$(curl -sS "$CF/zones?name=$d" -H "Authorization: Bearer $tok")
     zone=$(jq -r '.result[0].status // "no"' <<<"$z"); id=$(jq -r '.result[0].id // ""' <<<"$z")
     routing=$(curl -sS "$CF/zones/$id/email/routing" -H "Authorization: Bearer $tok" | jq -r 'if .success then (.result.enabled | tostring) else "key may not read it" end')
+    acct=$(jq -r '.result[0].account.id // ""' <<<"$z")
+    # the mail workers that hand customer emails to a site (REQ-142) need this right
+    workers=$(curl -sS "$CF/accounts/$acct/workers/scripts" -H "Authorization: Bearer $tok" | jq -r 'if .success then "yes" else "no" end')
   fi
-  echo "$d: registered $(registered "$d"); our Cloudflare zone $zone; name servers $(dns "$d" NS); mail goes to $(dns "$d" MX); mail routing on: $routing"
+  echo "$d: registered $(registered "$d"); our Cloudflare zone $zone; name servers $(dns "$d" NS); mail goes to $(dns "$d" MX); mail routing on: $routing; key may see workers: $workers"
 done
 n=0
 for t in "${CLOUDFLARE_API_TOKEN:-}" "${CLOUDFLARE_API_TOKEN_2:-}"; do
