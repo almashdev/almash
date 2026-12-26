@@ -21,6 +21,8 @@ begin
   return n;
 end $$;
 revoke all on function app.reply_todo_words() from public, anon, authenticated;
+-- a business that pins the list of functions the server may call leaves the next line out: app.reply_watch calls it as its owner
+grant execute on function app.reply_todo_words() to service_role;
 
 -- every minute with the watch: a new To do gets both, one that is open follows the person's newest message
 select pg_temp.patch_fn('app.reply_watch(timestamptz)'::regprocedure, $old$  return n;$old$, $new$  -- the words never stop the watch
