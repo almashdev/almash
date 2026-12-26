@@ -14,8 +14,7 @@ create function pg_temp.todo(p_id text, p_kind text, p_url text, p_title text, p
     'closed_at', case when p_status = 'closed' then '2027-03-02T13:00:00Z' end))), null) $$;
 create function pg_temp.list(p_who text) returns text language sql as $$ select coalesce(string_agg(x ->> 'kind' || coalesce(' ' || (x ->> 'who'), '') || ' ' || (x ->> 'title'), ' | ' order by x ->> 'kind', x ->> 'title'), '') from jsonb_array_elements(app.portal_waiting(test.id('staff:' || p_who))) x $$;
 create function pg_temp.mails(p_template text default 'waiting_new') returns bigint language sql as $$ select count(*) from hub.email_outbox where template = p_template and to_email = 'owner@example.test' $$;
--- the newest by its transaction: the place in the file (ctid) alone is not an order, a cleaned page is filled again from the front
-create function pg_temp.last() returns hub.email_outbox language sql as $$ select o from hub.email_outbox o where to_email = 'owner@example.test' order by age(xmin), ctid desc limit 1 $$;
+create function pg_temp.last() returns hub.email_outbox language sql as $$ select o from hub.email_outbox o where to_email = 'owner@example.test' and created_at <= now() order by created_at desc limit 1 $$;
 
 select test.eq('only open businesses are read', app.waiting_businesses(), '["waone","watwo"]'::jsonb);
 select app.waiting_save('waone', '{"rows":[{"id":"L1","name":"Avery Sample","source":"quote form","url":"/staff/leads/1","at":"2027-03-02T12:30:00Z"}]}', '{"rows":[{"id":"O1","kind":"booking","number":"B-7","name":"Blake Tester","url":"/staff/requests/7","at":"2027-03-02T12:40:00Z"}]}', '{"whole":true,"ids":{}}', pg_temp.t());

@@ -69,13 +69,13 @@ await one('staff_mail_30_days', () => sql`select template, status, count(*)::int
   where created_at > now() - interval '30 days' and to_address in (select email from app.staff) group by 1, 2 order by 3 desc limit 25`);
 await one('waiting_replies', () => sql`select channel, count(*)::int as n, min(received_at) as oldest from app.reply_event where replied_at is null group by 1`);
 // one waiting chat, step by step: who wrote when, how long, which subject words it has, and what the agent did. Never the words, a name or an address.
-await one('waiting_chat_steps', () => sql`select e.received_at, t.status, t.closed_at, t.booking_id is not null as about_a_stay, t.customer_id is not null as signed_in, nullif(t.email, '') is not null as left_email, t.email ~* '(example[.]test|@almash[.]ca|@boook[.]ca)$' as our_address,
+await one('waiting_chat_steps', () => sql`select e.received_at, e.replied_at, e.replied_by, t.status, t.closed_at, t.booking_id is not null as about_a_stay, t.customer_id is not null as signed_in, nullif(t.email, '') is not null as left_email, t.email ~* '(example[.]test|@almash[.]ca|@boook[.]ca)$' as our_address,
     '/' || split_part(coalesce(t.page, ''), '/', 2) as page, e.again_at, e.held_at,
     (select jsonb_agg(jsonb_build_object('by', m.author, 'agent', app.is_agent(m.staff_id), 'at', m.created_at, 'length', length(m.body), 'our_test', m.body ~* 'test by our (own )?team|our own team|this is a test',
        'about', (select jsonb_agg(w) from unnest(array['price|cost|how much', 'boat', 'jet', 'car|vehicle', 'chauffeur|driver', 'condo|house|place|stay', 'refund|cancel', 'person|human|agent', 'list my|host|owner', 'job|hiring']) w where m.author = 'guest' and m.body ~* w)) order by m.id) from app.chat_message m where m.thread_id = t.id) as messages,
     (select jsonb_agg(jsonb_build_object('status', i.status, 'role', i.role, 'attempts', i.attempts, 'created', i.created_at, 'finished', i.finished_at, 'calls',
        (select jsonb_agg(jsonb_build_object('tool', c.tool, 'state', c.state, 'at', c.at) order by c.id) from app.agent_call c where c.item_id = i.id)) order by i.created_at) from app.agent_item i where i.source_ref like 'chat:' || t.id || '%') as agent
-  from app.reply_event e join app.chat_thread t on t.id::text = e.ref where e.channel = 'chat' and e.replied_at is null order by e.received_at limit 5`);
+  from app.reply_event e join app.chat_thread t on t.id::text = e.ref where e.channel = 'chat' and (e.replied_at is null or exists (select from app.todo o where o.done_at is null and o.source like '%:chat:' || t.id || '%')) order by e.received_at limit 5`);
 await one('waiting_todos', () => sql`select split_part(coalesce(source, kind), ':', 1) || ':' || split_part(coalesce(source, ''), ':', 2) as kind, role, count(*)::int as n, min(created_at) as oldest from app.todo
   where done_at is null and (source ~ 'chat|reply|inbox|message' or kind ~ 'chat|reply|inbox|message') and source !~ '@' group by 1, 2 limit 20`);
 await one('waiting_leads', () => sql`select status, count(*)::int as n, min(created_at) as oldest from app.lead where status = 'new' group by 1`);
