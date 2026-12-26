@@ -1,6 +1,6 @@
 // What a screen's bar knows of the page under it: how far it is scrolled, its title, its search and its buttons. The page
 // tells it, the bar only draws it (bar.tsx). Without a <BarProvider> there is no head and every hook here does nothing.
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Animated } from 'react-native';
 import type { BarAt, BarKey, BarMap } from '../bar-map';
 import { SYSTEM_BAR } from './system-bar';
@@ -21,18 +21,30 @@ export const BarCtx = createContext<BarConfig | null>(null);
 export interface Head {
   y: Animated.Value; at: number; /** the large title has scrolled away */ past: boolean;
   /** a tab: the page starts with its large title */ tab: boolean; /** the page draws its title itself, so the bar's waits */ big: boolean; /** the name the page gives itself */ title: string | null; /** the screen's own name, until then */ label: string;
-  field: BarSearch | null; acts: Map<string, BarAct[]>; /** the page runs on under the system's bar */ under: boolean; /** how far down that bar reaches now */ bar: number;
+  field: BarSearch | null; /** a line of the brand's own stands between the bar and the page (useUnderBar) */ line: boolean; acts: Map<string, BarAct[]>; /** the page runs on under the system's bar */ under: boolean; /** how far down that bar reaches now */ bar: number;
   v: number; subs: Set<() => void>;
 }
 /** How far the large title moves before the small one stands in the bar. */
 export const BIG_EDGE = 34;
-export const makeHead = (tab: boolean, label: string): Head => ({ y: new Animated.Value(0), at: 0, past: false, tab, big: false, title: null, label, field: null, acts: new Map(), under: false, bar: 0, v: 0, subs: new Set() });
+export const makeHead = (tab: boolean, label: string): Head => ({ y: new Animated.Value(0), at: 0, past: false, tab, big: false, title: null, label, field: null, line: false, acts: new Map(), under: false, bar: 0, v: 0, subs: new Set() });
 /** The head of the screen this is in; null where the brand has no bar, or no frame round the screen. */
 export const HeadCtx = createContext<Head | null>(null);
 /** Inside a page's own list or scroll view, and in a sheet: a list there scrolls by itself, not for the bar. */
 export const ScrollOff = createContext(false);
 /** How far down the system's bar reaches over the page: a page under it starts there. 0 where the bar stands above the page. */
 export const BarTop = createContext(0);
+/** For a line of the brand's own above the page (no connection): how much of it the system's bar covers now, as a page's list runs on under that bar. `on`: the line shows. */
+export function useUnderBar(on: boolean): number {
+  const h = useContext(HeadCtx), top = useContext(BarTop);
+  useSyncExternalStore((f) => { h?.subs.add(f); return () => { h?.subs.delete(f); }; }, () => h?.v ?? 0, () => h?.v ?? 0);
+  useLayoutEffect(() => { if (!h || !on) return; h.line = true; return () => { h.line = false; }; }, [h, on]);
+  return on && h?.under ? top : 0;
+}
+/** For a page that scrolls in a view of the brand's own, not the kit's list: tells the bar how far it is. */
+export function useBarMoved(): ((y: number) => void) | undefined {
+  const h = useContext(HeadCtx);
+  return useMemo(() => (h ? (y: number) => scrollHead(h, y) : undefined), [h]);
+}
 
 const bump = (h: Head) => { h.v += 1; h.subs.forEach((f) => f()); };
 const isPast = (h: Head) => h.at > (h.big ? BIG_EDGE : 4);
@@ -91,12 +103,13 @@ export function useBarScroll(on = true): { head: Head | null; under: boolean; on
   useEffect(() => { if (!head || !under) return; setHead(head, { under: true }); return () => setHead(head, { under: false }); }, [head, under]);
   const onY = (raw: number) => {
     if (!head) return raw;
-    if (under) {
+    if (head.line) rest.current = null;   // the page starts under that line, clear of the bar: its top is 0
+    else if (under) {
       rest.current ??= -top;
       // at the bar's lower edge the page is at its top, also when the bar was higher a moment ago (its title went into it)
       if (raw < rest.current || (head.bar > 0 && raw <= 2 - head.bar)) rest.current = raw;
     }
-    const y = under ? raw - rest.current! : raw;
+    const y = raw - (rest.current ?? 0);
     scrollHead(head, y);
     return y;
   };
