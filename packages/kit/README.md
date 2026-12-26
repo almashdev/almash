@@ -9,6 +9,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.91.2 (REQ-112): `leads/call`: the result of a call in one tap; `agents` `changeRows`: what the agents changed, for an app: docs/changes/kit-0.91.2.md.
 0.91.1 (REQ-120): on an iPhone the keyboard no longer covers a field low on a page or in a list, and it leaves a page at its top where it stands: docs/changes/kit-0.91.1.md.
 0.91.0 (REQ-105): `sql/invite-who.sql.tmpl` `app.invite_turn`: two brands with overlapping lists never invite the same business within 30 days: docs/changes/kit-0.91.0.md.
+0.91.2 (REQ-112): the app asks before the first recording and says who turns it into words; spoken words never cut a long text: docs/changes/kit-0.91.2.md.
 0.88.1 (REQ-120): the widget's medium size drops the weekday before it cuts a name, and its refresh time is written like every other time: docs/changes/kit-0.88.1.md.
 0.88.0 (REQ-112): the phone app: pages opened before open with no signal (`native-app/saved-files`), voice in long forms (`native-app/Speak`, `dictation/spoken`), a tick when a job is done (`native-app/Done`) and directions in the phone's own maps: docs/changes/kit-0.88.0.md.
 0.87.1 (REQ-112): the app's bar in a brand's own letters and corners, clear of a side safe area, with Cart and Refresh; `useUnderBar` for a line of the brand's own above the page; a list keeps its own scroll view under an iPhone's bar: docs/changes/kit-0.87.1.md.

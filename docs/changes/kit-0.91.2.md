@@ -1,18 +1,6 @@
-# Kit 0.91.2: call result in one tap, agent changes in the apps (REQ-112)
+# Kit 0.91.2: the app asks before the first recording, and voice never cuts a long text (REQ-112)
 
-- `leads/call` (new): `<CallResult id act />`, five buttons beside the call button of a lead. Each one says what came of the call and
-  when the next To do opens. `callTap(fd)` gives the fields of `app.lead_outcome`; `CALL_TAPS` is for an app.
-- `leads/app` (new): `createUnsent` and `useUnsentForm`, a form left unfinished in a phone app. One copy for every app.
-- `agents`: `changeRows(overview)` gives what every agent changed in words, with `undo` true when an Admin can put it back. The page and
-  the apps use the same rows.
-- `sql/agent-undo.sql.tmpl`: a reminder, a question or a sent offer says "Already sent". During an undo the setting `app.agent_undo`
-  names the record, and `app._agent_undoing(table, id)` says so to a guard that lets a status go only forward. `"sent": true` in a tool's
-  `undo` says "Already sent" for a tool whose name does not.
-- Undo, after review: the To dos that the same call closed open again with it. A call that wrote to somebody outside the staff is marked
-  in `agent_call.sent` and has no undo.
-- `sql/leads.sql.tmpl`, after review: a row says if it `made` its lead. Only that browser changes, closes or deletes the lead: a stranger
-  who types the address of somebody else leaves a note and no more. When the person at a browser changes, the first row stays with its lead.
-  At most ten new rows a day from one address and 300 a day in all. `app.lead_erase(email, phone)` deletes what an erased person typed: the
-  brand's own erasure calls it. The limit on `lead-typed` is 30 an hour.
+- `native-app/Speak`: before the first recording on a phone the app says that the recording goes to an AI service that Cloudflare runs, that it is not kept, and asks (App Store rule 5.1.2(i)). Allow is kept on the phone. Not now records nothing and asks again the next time. Both "Speak instead of typing" and "Fill by voice" ask.
+- `joinSpoken` cut the whole box at 4,000 letters when the box had no limit of its own, so words spoken into a long lesson or a long email took the end of the text away. It now adds the words up to the limit of the box, and never takes away what is there. A full box stays as it is.
 
-Brands: nothing changes until they use these. A brand on the 0.87.0 template takes the text of this one.
+A brand does nothing but take the version, as long as its speech service is the kit's default (Cloudflare Workers AI).
