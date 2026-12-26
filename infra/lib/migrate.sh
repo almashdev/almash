@@ -219,7 +219,7 @@ DRIFT_EXCLUDE=(-N auth -N storage -N extensions -N realtime -N _realtime -N grap
 
 # cmd_db_drift <slug> <dir>: the live schema against a scratch database built from the applied migrations
 cmd_db_drift() {
-  local s="${1:-}" dir="${2:-}" db code w r vars=() num name sha f prev=0
+  local s="${1:-}" dir="${2:-}" db code w r vars=() num name sha f prev=0 SCRATCH_LIMIT=300
   reg_check "$s"; [ -n "$dir" ] || die "usage: almash db drift <slug> <dir>"
   db=$(reg_get "$s" db); code=$(reg_get "$s" code)
   mig_dirs "$dir"; mig_scan
@@ -252,7 +252,7 @@ SQL
     mig_prep_sql "$f" "$prev" | mask_run scratch_psql "$db" > /dev/null
     prev=$num
     { printf 'begin;\nset role %s_owner;\n' "$code"; cat "$f"; printf '\n;\ncommit;\n'; } | mask_run scratch_psql "$db" > /dev/null ||
-      die "drift: ${MIG_BASE[$num]} does not apply to an empty database"
+      die "drift: ${MIG_BASE[$num]} does not apply to an empty database, or took more than $SCRATCH_LIMIT seconds"
   done < <(mig_applied "$s")
   scratch_tool pg_dump --schema-only "${DRIFT_EXCLUDE[@]}" -d "$db" | drift_normalise > "$w/expected.sql"
   if diff -u "$w/expected.sql" "$w/live.sql" > "$w/diff"; then
