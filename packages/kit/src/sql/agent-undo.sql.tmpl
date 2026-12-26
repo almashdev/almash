@@ -1,4 +1,4 @@
--- What every agent changed, and undo (kit agents, REQ-112; from CarmaCars 7560). Apply after role-agents, with patch-fn.sql.tmpl on top.
+-- What every agent changed, and undo (kit agents, REQ-112; from the reference platform 7560). Apply after role-agents, with patch-fn.sql.tmpl on top.
 -- A tool that changes one record may carry `undo` in docs/agents/agents.json:
 --   {"table": "app.lead", "key": "id", "by": "id", "cols": ["status", "lost_why"], "label": "name", "path": "/staff/leads/{id}"}
 --   key: the field of the call that names the record (id); by: the column it is found by (id); cols: what the tool changes, all of it;
