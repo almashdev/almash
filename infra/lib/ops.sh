@@ -282,8 +282,12 @@ cmd_health() {
   for s in $(reg_slugs); do
     if [ "$s" = hub ]; then   # the hub runs its own tick inside its process (hub/src/instrumentation.ts) and records each step
       [ -n "$(web_color hub)" ] || continue
+      if ! x=$(PGCONNECT_TIMEOUT=10 pg_super "$(reg_get hub db)" -Atc "select to_regprocedure('app.tick_last()') is not null" 2>/dev/null); then
+        fault "tick-stale-hub" "the last run of the hub's minute job could not be read"; continue
+      fi
+      [ "$x" = t ] || { okay "tick hub (this version keeps no record)"; continue; }
       age=$(PGCONNECT_TIMEOUT=10 pg_super "$(reg_get hub db)" -Atc "select coalesce((extract(epoch from now() - app.tick_last()) / 60)::int, 999)" 2>/dev/null || echo "")
-      if [ -z "$age" ]; then okay "tick hub (no record yet)"
+      if [ -z "$age" ]; then fault "tick-stale-hub" "the last run of the hub's minute job could not be read"
       elif [ "$age" -lt 10 ]; then okay "tick hub ${age}m"; else fault "tick-stale-hub" "the minute job of the hub last ran ${age} minutes ago"; fi
       continue
     fi

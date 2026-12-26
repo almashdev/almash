@@ -253,12 +253,17 @@ alert() {
     echo "$now" > "$f"
   else
     [ -f "$f" ] || return 0
-    rm -f "$f"
   fi
   body=$(jq -nc --arg k "$key" --arg kind "$kind" --arg m "$msg" --arg host "$(hostname)" \
     '{key: $k, kind: $kind, message: $m, host: $host, severity: (if $kind == "fault" then "urgent" else "info" end)}')
   say "alert $kind: $msg"
-  hub_call /internal/v1/alerts "$body" > /dev/null 2>&1 && return 0
+  # these jobs report their own failure through job_run, which raises the hub's alert: one fault, one alert
+  case "$key" in backup-dump-* | backup-restore-test-* | backup-drive | backup-drive-restore-test | walg-base) [ "$kind" = fault ] || rm -f "$f"; return 0 ;; esac
+  # a clear the hub did not take is sent again on the next look, so an alert never stays open for a fault that is gone
+  if hub_call /internal/v1/alerts "$body" > /dev/null 2>&1 || [ -z "$(env_get "$(env_file hub)" HUB_JOBS_SECRET)" ]; then
+    [ "$kind" = fault ] || rm -f "$f"
+    [ -z "$(env_get "$(env_file hub)" HUB_JOBS_SECRET)" ] || return 0
+  fi
   hook=$(env_get "$(env_file ops)" ALERT_WEBHOOK_URL)
   [ -n "$hook" ] && curl -sS -m 10 -X POST "$hook" -H 'content-type: application/json' --data "$body" > /dev/null 2>&1
   return 0

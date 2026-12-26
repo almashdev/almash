@@ -116,7 +116,8 @@ end $$;
 
 -- ------------------------------------------------------------------------------------------------ 4. the newest holder of a number
 -- A number moves to another person. The hub kept the first customer it ever saw with it. held_at: the holder's newest booking or job
--- (last_order_at, optional in customers/changes) or the day the business first had them. A number its holder proved is taken over only by one who proved it too.
+-- (last_order_at, optional in customers/changes) or the moment a customer new to a connected business came in. A lead with no booking, and the first
+-- read of a newly connected business (old records), take no number over. A number its holder proved is taken over only by one who proved it too.
 alter table hub.person_key add column held_at timestamptz not null default now();
 update hub.person_key k set held_at = coalesce((select max(l.first_seen) from hub.person_link l where l.person_id = k.person_id), k.held_at) where k.kind = 'phone';
 create function app._phone_moves(p_phone text, p_business text, p_customer text, p_at timestamptz, p_verified boolean) returns boolean language plpgsql
@@ -143,7 +144,8 @@ end $$;
 select pg_temp.patch_fn('app._directory_apply(text,jsonb)'::regprocedure, $o$v_person uuid; v_match uuid; v_old uuid;$o$, $n$v_person uuid; v_match uuid; v_old uuid; v_at timestamptz;$n$);
 select pg_temp.patch_fn('app._directory_apply(text,jsonb)'::regprocedure, $o$  if v_person is null then
     if v_email$o$, $n$  v_at := case when r ->> 'last_order_at' ~ '^\d{4}-\d\d-\d\dT' then (r ->> 'last_order_at')::timestamptz
-               when v_person is null and r ->> 'updated_at' ~ '^\d{4}-\d\d-\d\d' then (r ->> 'updated_at')::timestamptz end;
+               when v_person is null and v_kind = 'customer' and exists (select 1 from hub.sync_state y where y.business = p_business and y.stream = 'customers' and y.last_ok_at < now() - interval '1 hour')
+                    and r ->> 'updated_at' ~ '^\d{4}-\d\d-\d\d' then (r ->> 'updated_at')::timestamptz end;
   if v_person is null then
     if v_email$n$);
 select pg_temp.patch_fn('app._directory_apply(text,jsonb)'::regprocedure, $o$      insert into hub.person_key values (v_person, 'phone', v_phone, v_pv);$o$,
@@ -151,27 +153,15 @@ select pg_temp.patch_fn('app._directory_apply(text,jsonb)'::regprocedure, $o$   
 select pg_temp.patch_fn('app._directory_apply(text,jsonb)'::regprocedure, $o$      update hub.person_key set verified = verified or v_pv where kind = 'phone' and value_norm = v_phone;$o$,
   $n$      update hub.person_key set verified = verified or v_pv, held_at = greatest(held_at, v_at) where kind = 'phone' and value_norm = v_phone;
     elsif app._phone_moves(v_phone, p_business, v_id, v_at, v_pv) then null;$n$);
--- the numbers that moved before today: the newest holder is one a business first had more than a day after the present one
-do $$
-declare x record;
-begin
-  for x in select k.value_norm, l.business, l.customer_id, l.first_seen from hub.person_link_suggestion s
-             join hub.person_link l on l.business = s.business and l.customer_id = s.customer_id
-             join hub.person_key k on k.person_id = s.person_id and k.kind = 'phone'
-            where s.reason = 'same phone number' and s.decided is null and l.first_seen > k.held_at + interval '1 day'
-              and (select count(*) from hub.person_key k2 where k2.person_id = s.person_id and k2.kind = 'phone') = 1
-            order by l.first_seen loop
-    perform app._phone_moves(x.value_norm, x.business, x.customer_id, x.first_seen, false);
-  end loop;
-end $$;
-
 -- ------------------------------------------------------------------------------------------------ 5. the server's jobs and alerts
--- A job of the whole server names no business (or one the hub does not know): it is kept without one, and a failure is the hub's alert.
+-- A job of the whole server names no business (or one the hub does not know): it is kept without one, and a failure is the hub's own alert.
 select pg_temp.patch_fn('app.job_run_record(text,text,timestamptz,timestamptz,boolean,text)'::regprocedure, $o$begin
   insert into hub.job_runs$o$, $n$begin
-  p_business := (select b.slug from hub.business b where b.slug = p_business);
-  if p_business is null and p_ok then perform app._hub_alert_clear('hub:job:' || p_job);
-  elsif p_business is null and p_ok is false then perform app._hub_alert('hub:job:' || p_job, 'urgent', 'Job failed: ' || p_job, coalesce(p_note, ''), '/businesses'); end if;
+  if not exists (select 1 from hub.business b where b.slug = p_business) then
+    if p_ok then perform app._hub_alert_clear('hub:server-job:' || p_job || ':' || coalesce(p_business, ''));
+    elsif p_ok is false then perform app._hub_alert('hub:server-job:' || p_job || ':' || coalesce(p_business, ''), 'urgent', 'Job failed: ' || p_job || coalesce(' (' || p_business || ')', ''), coalesce(p_note, ''), '/businesses'); end if;
+    p_business := null;
+  end if;
   insert into hub.job_runs$n$);
 create function app.server_alert(p_key text, p_fault boolean, p_message text) returns void language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin

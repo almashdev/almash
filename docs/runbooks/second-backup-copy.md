@@ -1,6 +1,6 @@
 # Runbook: the second backup copy, on Google Drive
 
-Every backup goes to one store, the bucket of `docs/server/RUNBOOK.md`. This is the second copy (REQ-001), on the company's own Google Drive, for the day the bucket cannot be reached. `infra/lib/drive.sh` makes it every night at 09:00 UTC (`almash-drive-backup.timer`), after the dumps and the files. No laptop is needed. Until Google is connected it says "not connected yet" and does nothing; the first backup never depends on it.
+Every backup goes to one store, the bucket of `docs/server/RUNBOOK.md`. This is the second copy (REQ-139), on the company's own Google Drive, for the day the bucket cannot be reached. `infra/lib/drive.sh` makes it every night at 09:00 UTC (`almash-drive-backup.timer`), after the dumps and the files. No laptop is needed. Until Google is connected it says "not connected yet" and does nothing; the first backup never depends on it.
 
 | In the Drive folder "Almash backups" | What | Kept |
 |---|---|---|

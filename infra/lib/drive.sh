@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# almash backup drive ... (REQ-001). Sourced by bin/almash. The second copy of the backups, on the company's own Google Drive:
+# almash backup drive ... (REQ-139). Sourced by bin/almash. The second copy of the backups, on the company's own Google Drive:
 # for the day the first store (the bucket of lib/backup.sh) cannot be reached. Ported from the reference platform's drive-backup.
 #
 # In the Drive folder "Almash backups", for every business, the hub and almash.ca:
@@ -128,7 +128,7 @@ drive_open() {
   RCLONE_CONFIG_GD_TOKEN=$(R="$(env_get "$DRIVE_ENV" DRIVE_REFRESH_TOKEN)" jq -nc '{access_token: "expired", token_type: "Bearer", refresh_token: env.R, expiry: "2020-01-01T00:00:00Z"}')
   RCLONE_CONFIG_GD_CLIENT_ID=$(env_get "$DRIVE_ENV" DRIVE_CLIENT_ID); RCLONE_CONFIG_GD_CLIENT_SECRET=$(env_get "$DRIVE_ENV" DRIVE_CLIENT_SECRET)
   export RCLONE_CONFIG_GD_TOKEN RCLONE_CONFIG_GD_CLIENT_ID RCLONE_CONFIG_GD_CLIENT_SECRET RCLONE_CONFIG_GD_TYPE=drive \
-    RCLONE_CONFIG_GD_SCOPE=drive.file RCLONE_CONFIG_GD_USE_TRASH=true RCLONE_CONFIG_DC_TYPE=crypt RCLONE_CONFIG_DC_REMOTE="gd:$DRIVE_FOLDER" \
+    RCLONE_CONFIG_GD_SCOPE=drive.file RCLONE_CONFIG_GD_USE_TRASH=false RCLONE_CONFIG_DC_TYPE=crypt RCLONE_CONFIG_DC_REMOTE="gd:$DRIVE_FOLDER" \
     RCLONE_CONFIG_DC_PASSWORD="$pass" RCLONE_CONFIG_DC_FILENAME_ENCRYPTION=standard RCLONE_CONFIG_DC_DIRECTORY_NAME_ENCRYPTION=true
   install -d -m 750 "$LOG_DIR"
 }
@@ -227,7 +227,12 @@ drive_files() {
   local s="$1" src="$A/data/storage/$1" f d cutoff
   # an empty folder is a fault on this server far more often than a site that removed every file
   if [ -z "$(find "$src" -type f -print -quit)" ]; then
-    [ -z "$(drc lsf -R --files-only "dc:files/$s/current" | head -n 1 || true)" ] || { DRIVE_ERR='The uploaded files are gone from the server; the copy on Google Drive was left alone'; return 1; }
+    local there
+    # a site that never sent a file has no folder there; any other failed look is a fault, never an empty copy
+    if ! there=$(drc lsf --dirs-only "dc:files/"); then drive_why 'The list of file copies on Google Drive could not be read'; return 1; fi
+    grep -qxF "$s/" <<<"$there" || return 0
+    there=$(drc lsf -R --files-only "dc:files/$s/current") || { drive_why 'The file copies on Google Drive could not be read'; return 1; }
+    [ -z "$there" ] || { DRIVE_ERR='The uploaded files are gone from the server; the copy on Google Drive was left alone'; return 1; }
     return 0
   fi
   drc sync "$src" "dc:files/$s/current" --backup-dir "dc:files/$s/old/$(date -u +%F)" --fast-list || { drive_why 'The uploaded files did not all reach Google Drive'; return 1; }
@@ -268,7 +273,7 @@ drive_copy() { # the whole run; DRIVE_PROBLEMS holds what went wrong
   fi
   quota=$(jq -r '.storageQuota.limit // empty' <<<"$about"); used=$(jq -r '.storageQuota.usage // 0' <<<"$about")
   [ -z "$quota" ] || free=$((quota > used ? quota - used : 0))   # an account without a limit names none
-  { drc mkdir dc:database && drc mkdir dc:config; } || { drive_why 'Google Drive did not answer'; DRIVE_PROBLEMS+=("$DRIVE_ERR"); return 0; }
+  { drc mkdir dc:database && drc mkdir dc:config && drc mkdir dc:files; } || { drive_why 'Google Drive did not answer'; DRIVE_PROBLEMS+=("$DRIVE_ERR"); return 0; }
   whole=$(drive_whole) || { drive_why 'The copies on Google Drive could not be listed'; DRIVE_PROBLEMS+=("$DRIVE_ERR"); return 0; }
 
   # what is new, and does it fit

@@ -82,6 +82,13 @@ select test.eq('it clears when nothing waits', pg_temp.open('hub:mail'), null);
 create function pg_temp.holder(p text) returns text language sql as $$ select p2.display_name from hub.person_key k join hub.person p2 on p2.id = k.person_id where k.kind = 'phone' and k.value_norm = p $$;
 select app.sync_customers('wca', jsonb_build_array(jsonb_build_object('id', 'h1', 'name', 'First Holder', 'phone', '+15550160010', 'updated_at', now() - interval '400 days')), 'c');
 select app.comms_record('+15550160000', jsonb_build_object('ext_id', 'WC-2', 'channel', 'text', 'direction', 'in', 'number', '+15550160010', 'body', 'Hello'));
+select app.sync_customers('wcb', jsonb_build_array(jsonb_build_object('id', 'h0', 'name', 'Old Record', 'phone', '+15550160010', 'updated_at', now() + interval '1 minute')), 'c');
+select test.eq('the first read of a new business takes no number over', pg_temp.holder('+15550160010'), 'First Holder');
+update hub.sync_state set last_ok_at = now() - interval '2 hours' where business = 'wcb' and stream = 'customers';
+select app.sync_customers('wcb', jsonb_build_array(jsonb_build_object('id', 'h4', 'kind', 'lead', 'name', 'A Lead', 'phone', '+15550160010', 'updated_at', now() + interval '1 minute')), 'c');
+select test.eq('nor does a lead', pg_temp.holder('+15550160010'), 'First Holder');
+update hub.sync_state set last_ok_at = now() - interval '2 hours' where business = 'wcb' and stream = 'customers';
+update hub.person_key set held_at = now() - interval '1 day' where value_norm = '+15550160010';
 select app.sync_customers('wcb', jsonb_build_array(jsonb_build_object('id', 'h2', 'name', 'New Holder', 'phone', '+15550160010', 'updated_at', now())), 'c');
 select test.eq('the newest customer with the number holds it', pg_temp.holder('+15550160010'), 'New Holder');
 select test.eq('the thread follows', (select p.display_name from hub.phone_thread t join hub.person p on p.id = t.person_id where t.e164 = '+15550160010'), 'New Holder');
@@ -91,6 +98,7 @@ select test.eq('an edited profile takes nothing back', pg_temp.holder('+15550160
 select app.sync_customers('wca', jsonb_build_array(jsonb_build_object('id', 'h1', 'name', 'First Holder', 'phone', '+15550160010', 'updated_at', now(), 'last_order_at', now() + interval '1 minute')), 'c');
 select test.eq('a newer booking does', pg_temp.holder('+15550160010'), 'First Holder');
 update hub.person_key set verified = true where value_norm = '+15550160010';
+update hub.sync_state set last_ok_at = now() - interval '2 hours' where business = 'wcb' and stream = 'customers';
 select app.sync_customers('wcb', jsonb_build_array(jsonb_build_object('id', 'h3', 'name', 'Typed It', 'phone', '+15550160010', 'updated_at', now() + interval '1 hour')), 'c');
 select test.eq('a proved number is not taken by somebody who only typed it', pg_temp.holder('+15550160010'), 'First Holder');
 
@@ -110,8 +118,10 @@ select app.job_run_record('backup-base', 'cluster', now(), now(), false, 'no spa
 select app.server_alert('disk', true, 'disk 91% used');
 select test.throws('an alert needs a usable name', $$select app.server_alert('../x', true, 'x')$$, 'usable name');
 reset role;
-select test.eq('a failed job of the whole server is the hub''s alert', pg_temp.open('hub:job:backup-base'), 'urgent: Job failed: backup-base');
+select test.eq('a failed job of the whole server is the hub''s alert', pg_temp.open('hub:server-job:backup-base:cluster'), 'urgent: Job failed: backup-base (cluster)');
+select app.job_run_record('backup-base', 'wca', now(), now(), true, null);
+select test.ok('the same job of a business does not close it', pg_temp.open('hub:server-job:backup-base:cluster') is not null);
 select test.eq('a server fault is the hub''s alert', pg_temp.open('hub:server:disk'), 'urgent: The server reports a fault: disk');
 select app.job_run_record('backup-base', 'cluster', now(), now(), true, null); select app.server_alert('disk', false, null);
-select test.eq('both clear', coalesce(pg_temp.open('hub:job:backup-base'), '') || coalesce(pg_temp.open('hub:server:disk'), ''), '');
+select test.eq('both clear', coalesce(pg_temp.open('hub:server-job:backup-base:cluster'), '') || coalesce(pg_temp.open('hub:server:disk'), ''), '');
 update hub.setting set value = '{"from": "08:00", "to": "22:00", "tz": "America/Toronto"}' where key = 'comms.notice_hours';

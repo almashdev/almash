@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The second backup copy on Google Drive (lib/drive.sh, REQ-001) with the real rclone and its encryption, folders in place of
+# The second backup copy on Google Drive (lib/drive.sh, REQ-139) with the real rclone and its encryption, folders in place of
 # the two stores (fakes/docker) and a pretend Google (fakes/curl). Needs rclone ($RCLONE), age, jq. The restore of what comes back
 # is in smoke-pg.sh.
 set -euo pipefail
