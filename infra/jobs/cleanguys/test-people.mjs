@@ -34,10 +34,11 @@ try {
       await q`insert into app.sub_document (fleet_id, kind, file_key, status, expires_on) select ${f.id}, k, 'sub-docs/test/none.pdf', 'approved', current_date + 400 from unnest(array['insurance', 'wsib']) k`;
       made[k] = f.id;
     }
-    const [quote] = await q`insert into public.cleanguys_quotes (customer_email, customer_name, number, status, total_cents, deposit_cents, signed_at, deposit_paid_at)
-      values (${client}, 'Test Client', 'Q-TEST-SIGNIN', 'accepted', 10000, 0, now(), now()) returning id`;
-    // A1: good to go. A2: nobody confirmed it. B1: the other crew's
-    for (const [n, crew, days, quoteId] of [['TEST-A1', made.a, 200, quote.id], ['TEST-A2', made.a, 201, null], ['TEST-B1', made.b, 202, null]])
+    const quote = async (number, sure) => (await q`insert into public.cleanguys_quotes (customer_email, customer_name, service_type, number, status, total_cents, deposit_cents, signed_at, deposit_paid_at)
+      values (${client}, 'Test Client', 'window_cleaning', ${number}, 'accepted', 10000, 2500, ${sure ? q`now()` : null}, ${sure ? q`now()` : null}) returning id`)[0].id;
+    const good = await quote('Q-TEST-1', true), open = await quote('Q-TEST-2', false);
+    // A1: good to go. A2: not signed, deposit not paid. B1: the other crew's
+    for (const [n, crew, days, quoteId] of [['TEST-A1', made.a, 200, good], ['TEST-A2', made.a, 201, open], ['TEST-B1', made.b, 202, null]])
       await q`insert into public.cleanguys_jobs (job_number, customer_id, customer_email, fleet_id, status, service_address, service_type, scheduled_date, scheduled_time_start, scheduled_time_end, quoted_amount_cad, fleet_payout_cad, quote_id)
         values (${n}, ${who.id}, ${client}, ${crew}, 'scheduled', ${q.json({ line1: '1 Test Lane', city: 'Oakville' })}, 'window_cleaning', (now() at time zone 'America/Toronto')::date + ${days}::int, '09:00', '11:00', 100, 70, ${quoteId})`;
     await q`insert into app.client_login (token_sha256, email, expires_at) values (${forClient}, ${client}, now() + interval '30 minutes')`;
