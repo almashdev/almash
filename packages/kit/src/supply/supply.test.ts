@@ -303,6 +303,25 @@ test('an address proves a claim only when no visitor can have written it', () =>
   assert.equal(sure(`<style>.comment{}</style><head><meta name="comments"></head><body>${link}</body>`), true, 'a style or a head says nothing');
   for (const unit of ['<footer>', '<address', '<a class="', 'mailto:', 'a@b.', '<a name="', '{"@type":', 'application/ld+json', '1 ']) { const t = Date.now(), h = unit.repeat(Math.ceil(1_000_000 / unit.length)); sure(h); assert.ok(Date.now() - t < 2500, `slow on ${unit}: ${Date.now() - t}`); }
 });
+test('the desk of the website\'s own domain is sure beside other addresses, only on a website of its own', () => {
+  const found = (whole: boolean, ...pages: string[]) => on('www.pine.example', whole, ...pages), on = (host: string, whole: boolean, ...pages: string[]) => { const m = mailboxes(host); pages.forEach((h, i) => m.page(h, pageText(h), `https://${host}/${i ? `p${i}` : whole ? '' : 'pine'}`)); return m.found(); };
+  const at = (e: string) => `<p>Email <a href="mailto:${e}">${e}</a></p>`, desk = at('info@pine.example');
+  assert.deepEqual(found(true, desk, at('chef@pine.example') + at('pine@gmail.com')), { email: 'info@pine.example', url: 'https://www.pine.example/', sure: true });
+  assert.equal(found(false, desk, at('chef@pine.example')).sure, false, 'a page inside a portal: the desk is the portal\'s');
+  assert.equal(on('mary.pine.example', true, desk, at('mary@gmail.com')).sure, false, 'a subdomain: the desk is the platform\'s');
+  assert.equal(found(true, at('pine@gmail.com'), at('oak@gmail.com')).sure, false, 'two addresses, none at its own domain');
+  assert.equal(found(true, at('bookkeeper@pine.example'), at('mary@pine.example')).sure, false, 'a person, not the desk');
+  assert.equal(found(true, `<h3>2 Comments</h3>${desk}`, at('pine@gmail.com')).sure, false, 'only where a visitor writes');
+});
+test('the contact page is found when the menu has the old form of its address, or no link we can read', async () => {
+  const site = async (front: string, contact = '/contact-us') => {
+    const web: Record<string, string> = { '/': front, [contact]: '<footer>info@pine.example</footer>' };
+    return readSite('https://www.pine.example/', 'stay', { pauseMs: 0, fetchPage: async (u) => { const x = new URL(u), body = x.origin === 'https://www.pine.example' ? web[x.pathname] : undefined; return { url: u, status: body === undefined ? 404 : 200, type: 'text/html', body: body ?? '' }; } });
+  };
+  assert.equal((await site('<a href="http://pine.example/contact-us">Contact</a>')).email, 'info@pine.example');
+  assert.equal((await site('<a href="https://other.example/contact-us">Contact</a>')).email, null, 'another website is not read');
+  assert.equal((await site('<p>A motel by the lake</p>', '/contact')).email, 'info@pine.example');
+});
 test('better rules read a map release once more', () => {
   const mark = readMark('2026-12-16.0');
   assert.notEqual(mark, '2026-12-16.0');
