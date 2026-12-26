@@ -1,0 +1,9 @@
+[Unit]
+Description=Almash: which businesses are on Ajar's list and on Boook's (REQ-105)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10min
+ExecStart=/opt/almash/bin/almash job ajar invites-compare /opt/almash/share/jobs/ajar

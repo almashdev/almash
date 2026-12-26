@@ -43,6 +43,7 @@ jobs:
           shellcheck -x "${files[@]}"
           bash tests/sourcing-refresh.test.sh
           bash tests/supply-refresh.test.sh
+          bash tests/invites-compare.test.sh
           bash tests/deploy-needs-check.test.sh
           bash tests/deploy-lock.test.sh
           c=$(docker create "$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' compose/edge/docker-compose.yml)")   # the server's own Caddy
