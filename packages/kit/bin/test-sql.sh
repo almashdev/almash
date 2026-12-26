@@ -36,7 +36,7 @@ for t in platform door signals alerts telephony gsc seo-earned payments payments
   sed -e 's/{{BUSINESS}}/kit/g' -e 's/{{NUMBER_PATTERN}}/KT[ -]?[0-9]+/g' -e 's/{{SCHEMA_VERSION}}/1/g' -e 's#{{TIMEZONE}}#America/Toronto#g' -e 's/{{USERS_TABLE}}/app.staff/g' -e 's/{{GSC_PAGES}}/app.gsc_page_totals/g' \
       -e 's/{{STAFF_TABLE}}/app.staff/g' -e 's/{{STAFF_ACTIVE}}/s.active/g' -e "s/{{STAFF_ADMIN}}/(s.owner or s.role = 'admin')/g" -e 's/{{LEAD_TABLE}}/app.lead/g' -e "s/{{LIVE_TOPIC}}/visitors/g" -e 's/{{TODO_PERSON}}/assignee/g' -e "s/{{CLAIM_BUSINESS}}/app.fx_shop/g" -e "s/{{LIVE_MAP_STAFF}}/s.role = 'sales'/g" -e 's/{{SITE_HOST_RE}}/kit\\.test/g' "$SQL/$t.sql.tmpl" \
     | { [ ! -f "$SQL/tests/fixtures/$t-brand.sql" ] || cat "$SQL/tests/fixtures/$t-brand.sql"; cat; } \
-    | case "$t" in crawl-watch|todo-rules|agents-always-answer|agent-undo|step-reminders) cat "$SQL/patch-fn.sql.tmpl" - ;; *) cat ;; esac \
+    | case "$t" in crawl-watch|todo-rules|agents-always-answer|agent-undo|step-reminders|supplier-leads) cat "$SQL/patch-fn.sql.tmpl" - ;; *) cat ;; esac \
     | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
 done
 
