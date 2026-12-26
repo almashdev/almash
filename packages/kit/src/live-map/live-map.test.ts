@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createVisitRoute, visitSeen } from './beacon.ts';
 import { filesAt } from './config.ts';
 import { geoFromHeaders } from './geo.ts';
-import { readLiveData, rowWords, type LiveData } from './model.ts';
+import { onMap, readLiveData, rowWords, type LiveData } from './model.ts';
 import { DARK } from './palette.ts';
 import { createLiveMapRoute, type Viewer } from './server.ts';
 import { mapStyle } from './style.ts';
@@ -88,4 +88,10 @@ test('a row says its kind once', () => {
   assert.deepEqual(row('lead', 'Contact form'), ['Lead', 'Contact form']);
   assert.deepEqual(row('visitor', null, '/'), ['Earlier visit', 'Home page']);
   assert.deepEqual(row('lead', null), ['Lead']);
+});
+test('the app says what a group of pins holds, and leaves out what has no place', () => {
+  const pin = (id: string, kind: string, lat: number | null) => ({ id, kind, lat, lng: lat === null ? null : -79 });
+  const d = readLiveData({ at: '2026-12-26T10:00:00Z', pins: [pin('1', 'order', 43), pin('2', 'order', 43), pin('3', 'lead', 43), pin('4', 'lead', null)] })!;
+  assert.equal(onMap(d.pins, { lead: 'Lead', order: 'Order' }), 'On the map: 1 lead, 2 orders');
+  assert.equal(onMap([], { lead: 'Lead', order: 'Order' }), null);
 });

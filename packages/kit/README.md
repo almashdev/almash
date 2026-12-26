@@ -15,6 +15,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.93.1 (REQ-112): `leads/call`: the result of a call in one tap; `agents` `changeRows`: what the agents changed, for an app: docs/changes/kit-0.93.1.md.
 0.93.0 (REQ-112): `sign-docs` with `sql/sign-docs.sql.tmpl` (after platform): staff upload any PDF, send it to one or more people, and everyone gets the signed PDF with its certificate: docs/changes/kit-0.93.0.md.
 0.91.1 (REQ-120): on an iPhone the keyboard no longer covers a field low on a page or in a list, and it leaves a page at its top where it stands: docs/changes/kit-0.91.1.md.
+0.99.7 (REQ-120): the app's Live map says what its pins are, and an account at zero shows $0.00 in the trial balance: docs/changes/kit-0.99.7.md.
 0.99.6 (REQ-135): `ui/button-motion.css` builds in a site on Tailwind 3 that imports it from its layout (Zillions): docs/changes/kit-0.99.6.md.
 0.99.5 (REQ-135): `ui/said`: a second save on the same page shows its result; on a touch screen the Chat button steps aside while a person types in a form of the page; `bug-report`: its tab on a phone stands outside a pop-up, not over its title: docs/changes/kit-0.99.5.md.
 0.99.4 (REQ-120): `native-app` on an iPad and an open fold: a tab's large title stands over the page's column, not against the side menu: docs/changes/kit-0.99.4.md.

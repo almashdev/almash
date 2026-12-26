@@ -270,3 +270,11 @@ export function spiderOffsets(n: number, r0 = 34): Array<[number, number]> {
   }
   return out;
 }
+
+/** What the map holds, in words: "On the map: 2 leads, 14 orders". A group of pins is a bare number, so the page says of what. */
+export function onMap(pins: LivePin[], words: { lead: string; order: string }): string | null {
+  const n = (k: PinKind) => pins.filter((p) => p.kind === k && p.lat !== null).length;
+  const parts = ([['visitor', 'visitor'], ['lead', words.lead], ['order', words.order]] as Array<[PinKind, string]>)
+    .flatMap(([k, w]) => (n(k) ? [`${n(k)} ${w.toLowerCase()}${n(k) === 1 ? '' : 's'}`] : []));
+  return parts.length ? `On the map: ${parts.join(', ')}` : null;
+}

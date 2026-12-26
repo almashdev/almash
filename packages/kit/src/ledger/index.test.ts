@@ -14,6 +14,10 @@ test('trial balance nets each account and totals both sides equally', () => {
   const [t] = ledgerTables({ view: 'tb', currency: 'CAD', rows: [{ code: '1000', name: 'Stripe balance', debit_cents: 15000, credit_cents: 5000 }, { code: '2000', name: 'Payable', debit_cents: 0, credit_cents: 10000 }] }, true);
   assert.deepEqual(t.rows, [['1000', 'Stripe balance', '100.00', ''], ['2000', 'Payable', '', '100.00'], ['', 'Total', '100.00', '100.00']]);
 });
+test('an account at zero shows a zero, never an empty row', () => {
+  const [t] = ledgerTables({ view: 'tb', rows: [{ code: '1010', name: 'Bank account', debit_cents: 500, credit_cents: 500 }] }, true);
+  assert.deepEqual(t.rows[0], ['1010', 'Bank account', '0.00', '']);
+});
 
 test('a business chooses its own words and money format', () => {
   const [t] = ledgerTables({ view: 'payouts', currency: 'cad', total_cents: 1234, rows: [{ name: 'Pat', email: 'pat@example.test', cents: 1234 }] }, false, { payee: 'Lister' });
