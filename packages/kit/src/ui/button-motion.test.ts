@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { magnet } from './button-motion-math.ts';
 
 test('magnet: centre is still, edges lean at most 3 and 2 px, a bad size is still', () => {
@@ -29,4 +29,10 @@ test('css: the switch is plain under reduced motion and uses tokens, not hex', (
   const motion = sw.slice(sw.indexOf('@media (prefers-reduced-motion: no-preference)'));
   assert.ok(!/transition/.test(sw.slice(0, sw.indexOf('@media (prefers-reduced-motion: no-preference)'))), 'transitions only inside full motion');
   for (const l of motion.split('\n').filter((x) => /^\s*html:/.test(x))) assert.match(l, /html:not\(\[data-motion="reduced"\]\)/);
+});
+
+// Tailwind 3 reads a bare @layer base, components or utilities as its own and refuses a file without its directives (REQ-135)
+test('css: no file of the kit uses a bare Tailwind layer', () => {
+  const src = new URL('../', import.meta.url);
+  for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.css'))) assert.doesNotMatch(readFileSync(new URL(f, src), 'utf8'), /@layer (base|components|utilities)\s*\{/, f);
 });
