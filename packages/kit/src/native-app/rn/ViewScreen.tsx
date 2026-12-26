@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Linking, Share, View, type FlatList } from 'react-native';
+import { Linking, Platform, Share, View, type FlatList } from 'react-native';
 import { PullActionsList } from './PullActions';
 import type { Act, ActResult, ViewDoc } from '../view';
 import { Blocks, confirmAct, type AskPath, type CustomBlocks, type Run } from './Blocks';
@@ -15,6 +15,9 @@ import { tabTitle } from '../bar-map';
 import { BarFrame, useBarActs, useBarSearch, useBarTitle } from './bar';
 import { HeadCtx } from './bar-head';
 import { BarTitle } from './bar-title';
+import { mapsLink } from '../directions';
+import { Done } from './Done';
+import { SavedLine, useSavedReload } from './saved-files';
 import { anchorIndex, localAnchor, splitHash } from '../anchors';
 
 /** A bar button's place: a call, the phone's share sheet, or a page as any link. */
@@ -48,6 +51,7 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
   const { c } = useTheme();
   const { path: p, query: q0 } = split(path);
   const [doc, setDoc] = useState<ViewDoc | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [err, setErr] = useState<{ text: string; offline: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [find, setFind] = useState(false);
@@ -64,17 +68,18 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
     if (i >= 0) list.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
   }, [doc, offset]);
   // a link to "#id" or "<this path>#id" scrolls here; anything else opens as before
-  const go = useCallback((to: string) => { const a = localAnchor(to, p); if (a) scrollTo(a); else goOut(to); }, [p, scrollTo, goOut]);
+  const go = useCallback((to: string) => { const a = localAnchor(to, p); const maps = mapsLink(to, Platform.OS); if (a) scrollTo(a); else if (maps) void Linking.openURL(maps).catch(() => undefined); else goOut(to); }, [p, scrollTo, goOut]);
   const want = splitHash(path).hash;
   const done = useRef('');
   useEffect(() => { if (doc && want && done.current !== `${p}#${want}`) { done.current = `${p}#${want}`; setTimeout(() => scrollTo(want), 150); } }, [doc, want, p, scrollTo]);
   const load = useCallback(async () => {
     const r = await views.get<ViewDoc>(`/v${p}${query({ ...Object.fromEntries(qs.current), ...extra })}`);
-    if (r.ok) { setDoc(r.data); setErr(null); }
-    else if (r.doc && typeof r.doc === 'object' && Array.isArray((r.doc as ViewDoc).blocks)) { setDoc(r.doc as ViewDoc); setErr(null); } // the server's own error page (a 404)
-    else setErr({ text: r.error, offline: r.code === 'offline' });
+    if (r.ok) { setDoc(r.data); setSavedAt(r.savedAt ?? null); setErr(null); }
+    else if (r.doc && typeof r.doc === 'object' && Array.isArray((r.doc as ViewDoc).blocks)) { setDoc(r.doc as ViewDoc); setSavedAt(null); setErr(null); } // the server's own error page (a 404)
+    else { setSavedAt(null); setErr({ text: r.error, offline: r.code === 'offline' }); }
   }, [p, extra, views]);
   useEffect(() => { setHere(p); Promise.resolve().then(load); }, [load, p]);
+  useSavedReload(savedAt !== null || !!err?.offline, load);
   useEffect(() => { if (!doc?.live) return; const t = setInterval(load, doc.live * 1000); return () => clearInterval(t); }, [doc?.live, load]);
 
   const ask = useCallback<AskPath>(async (at) => {
@@ -106,6 +111,7 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
   useBarSearch(doc?.search ? { placeholder: 'Search', value: typed.current, onChange: (v) => { typed.current = v; }, onSubmit: () => search(typed.current) } : null);
   useBarActs(!doc ? [] : doc.bar ? doc.bar.map((b) => ({ key: b.key, item: { label: b.label, badge: b.badge, danger: b.act?.kind === 'danger', onPress: () => { if (b.act) void run(b.act); else if (b.to) openFromBar(b.to, go); } } }))
     : (doc.pull ?? []).map((a) => ({ key: 'page', item: { label: a.label, onPress: () => onAction(a.id) } })));
+  const note = msg ? <View style={{ padding: space.l }}>{msg.ok ? <Done key={msg.text}>{msg.text}</Done> : <Note kind="bad">{msg.text}</Note>}</View> : null;
   if (!doc) return (
     <View style={{ flex: 1, backgroundColor: c.bg, padding: space.l, gap: space.m }}>
       {head ? <View style={{ margin: -space.l, marginBottom: 0 }}><BarTitle /></View> : null}
@@ -126,7 +132,7 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
         onRefresh={load}
         hasSearch={!!doc.search && !head}
         onSearch={() => setFind(true)}
-        header={err ? <View style={{ padding: space.l }}><Note kind="bad">{err.offline ? 'You are offline. Showing the last answer.' : err.text}</Note></View> : msg ? <View style={{ padding: space.l }}><Note kind={msg.ok ? 'ok' : 'bad'}>{msg.text}</Note></View> : null}
+        header={savedAt ? <View><SavedLine at={savedAt} />{note}</View> : err ? <View style={{ padding: space.l }}><Note kind="bad">{err.offline ? 'You are offline. Showing the last answer.' : err.text}</Note></View> : note}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ paddingBottom: space.xl }}
       />

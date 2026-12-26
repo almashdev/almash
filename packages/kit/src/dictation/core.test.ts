@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { audioKind, joinSpoken, maskNumbers, pickRecorderType } from './core.ts';
-import { handleVoiceUpload } from './transcribe.ts';
+import { appVoice, handleVoiceUpload } from './transcribe.ts';
 
 describe('dictation core', () => {
   it('joins spoken text with one space and caps it', () => {
@@ -40,5 +40,19 @@ describe('handleVoiceUpload', () => {
     const f = (async () => new Response(JSON.stringify({ result: { text: ' Pay 4242 4242 4242 4242 ' } }), { status: 200 })) as unknown as typeof fetch;
     const r = await handleVoiceUpload(clip(), { AI_API_KEY: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' }, f);
     assert.deepEqual(r, { status: 200, body: { ok: true, text: 'Pay [number removed]' } });
+  });
+});
+
+describe('appVoice', () => {
+  const env = { AI_API_KEY: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' }, url = 'https://brand.example.test/api/m/v1/voice';
+  const post = () => { const fd = new FormData(); fd.set('audio', new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2])], 'v.webm')); return new Request(url, { method: 'POST', body: fd }); };
+  const f = (async () => new Response(JSON.stringify({ result: { text: 'Two bags' } }))) as unknown as typeof fetch;
+  it('asks for a sign-in, says whether voice is on, keeps the daily limit and answers the words', async () => {
+    const yes = async () => true;
+    assert.equal((await appVoice(post(), { who: null, within: yes, env }, f)).status, 401);
+    assert.deepEqual((await appVoice(new Request(url), { who: 'a', within: yes, env })).body, { ok: true, data: { on: true } });
+    assert.deepEqual((await appVoice(new Request(url), { who: 'a', within: yes, env: {} })).body, { ok: true, data: { on: false } });
+    assert.equal((await appVoice(post(), { who: 'a', within: async () => false, env }, f)).status, 429);
+    assert.deepEqual(await appVoice(post(), { who: 'a', within: yes, env }, f), { status: 200, body: { ok: true, data: { text: 'Two bags' } } });
   });
 });
