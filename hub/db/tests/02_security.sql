@@ -13,7 +13,7 @@ select test.eq('the functions hub_app may execute, exactly',
     'demo_code_try,demo_second_factor,digest_approvals,digest_due,digest_queue,email_suppress,goal_save,growth_can,growth_operator_set,growth_post_save,growth_promo_save,growth_read_due,growth_read_store,growth_target_save,growth_tick,growth_view,guide_me_do,'
     'guide_me_report,guide_me_state,health_due,health_save,hire_add,hire_list,hire_make_staff,hire_move,hire_refer,hire_referral_accept,hire_referral_get,hire_role_options,hire_role_save,hire_role_status,hire_roles,job_run_record,jobs_watch,jwks,meet_event,'
     'meet_guest,meet_join,meet_live,meeting_cancel,meeting_deck_edit,meeting_save,meeting_state,meeting_sweep,membership_end,membership_grant,missed_call_done,missed_call_due,missed_call_set,missed_call_settings,my_session_end,my_sessions,notify_get,notify_set,onboarding_kind_set,'
-    'onboarding_links_save,onboarding_nudges,onboarding_roster,onboarding_state,outbox_due,outbox_purge,outbox_queue,outbox_result,people_search,person_calls,person_get,person_merge,person_unlink,phone_no_auto_set,portal_activity,'
+    'onboarding_links_save,onboarding_nudges,onboarding_roster,onboarding_state,outbox_due,outbox_purge,outbox_queue,outbox_result,payment_page_accept,payment_page_save,payment_pages_take,payment_pages_view,people_search,person_calls,person_get,person_merge,person_unlink,phone_no_auto_set,portal_activity,'
     'portal_alerts,portal_approvals,portal_audit,portal_audit_check,portal_badges,portal_businesses,portal_earnings,portal_goals,portal_me,portal_money,portal_reports,portal_roles,portal_search,portal_sessions,'
     'portal_staff,portal_team,portal_today,portal_todos,portal_unanswered,portal_whats_new,portal_work,push_device_drop,push_device_save,push_due,push_result,quo_state,quo_status,quo_webhook_save,rate_check,'
     'recovery_use,reply_channel_matrix,reply_watch,second_factor_reset,second_factor_since,service_key_add,service_key_for,service_key_lookup,session_get,session_revoke,setting_save,settings,setup_link_use,'
@@ -35,8 +35,8 @@ select test.eq('the internal helpers (_*) are not callable by the server',
 select test.eq('the tables without the audit trigger are exactly the listed logs and copies',
   (select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'hub' and c.relkind = 'r' and not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit_row')),
-  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_check,growth_log,growth_week,job_runs,meet_attendance,missed_call,money_day,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,text_stop_push,todo,voice_call,voice_presence');
-select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 37::bigint);
+  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_check,growth_log,growth_week,job_runs,meet_attendance,missed_call,money_day,payment_page,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,text_stop_push,todo,voice_call,voice_presence');
+select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 38::bigint);
 
 
 -- secrets never reach the log

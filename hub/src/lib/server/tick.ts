@@ -9,6 +9,7 @@ import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 import { runMissedCalls } from './missed-calls.ts';
 import { growthReads } from './growth-read.ts';
 import { pushTextStops } from './text-stops.ts';
+import { paymentPages } from './payment-pages.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
@@ -84,6 +85,7 @@ async function minuteTick(s: State) {
   } catch (e) { console.error('[hub] minute tick failed', (e as Error).message); }
   try { await healthMinute(); } catch (e) { console.error('[hub] health check failed', (e as Error).message); }
   try { await quoMinute(); } catch (e) { console.error('[hub] Quo minute failed', (e as Error).message); }
+  try { await paymentPages(); } catch (e) { console.error('[hub] reading the payment pages failed', (e as Error).message); }
   try { await growthReads(); } catch (e) { console.error('[hub] reading the listings failed', (e as Error).message); } finally { s.minute = false; }
 }
 
