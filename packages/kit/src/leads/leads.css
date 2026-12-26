@@ -23,3 +23,13 @@
 .akpb :focus-visible { outline: 3px solid var(--akpb-focus, #2563eb); outline-offset: 2px; }
 @media (max-width: 600px) { .akpb { margin: auto 0 0; width: 100%; border-radius: var(--akpb-radius, 18px) var(--akpb-radius, 18px) 0 0; } .akpb-in { padding-bottom: calc(20px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: no-preference) { .akpb[open] { animation: akpb-in .22s cubic-bezier(.2, .8, .2, 1); } @keyframes akpb-in { from { transform: translateY(24px); opacity: 0; } } }
+/* The result of a call in one tap (leads/call.tsx). */
+.akcr fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.akcr legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+.akcr-taps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 8px; }
+.akcr-taps button { display: grid; gap: 2px; min-height: 56px; padding: 8px 12px; text-align: left; font: inherit; color: var(--akpb-ink, #111); background: var(--akpb-surface, #fff); border: 1.5px solid var(--akpb-line, #767680); border-radius: var(--akpb-field, 12px); cursor: pointer; transition: background .15s; }
+.akcr-taps button:hover { background: var(--akpb-soft, #f1f1f3); }
+.akcr-taps button:focus-visible, .akcr input:focus-visible { outline: 3px solid var(--akpb-accent, #111); outline-offset: 2px; }
+.akcr-taps span { font-size: .8rem; }
+.akcr label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
+.akcr label input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px; font: inherit; font-size: 1rem; font-weight: 400; color: var(--akpb-ink, #111); background: var(--akpb-surface, #fff); border: 1px solid var(--akpb-line, #767680); border-radius: 8px; }

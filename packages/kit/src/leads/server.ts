@@ -31,7 +31,7 @@ export async function leadOp(d: LeadsDeps, b: Record<string, unknown>): Promise<
   const base = async () => ({ browser, visitor: await d.visitor(), account_id: await d.account() });
   if (b.op === 'typed') {
     const form = formName(b.form);
-    if (!form || !Object.hasOwn(d.forms, form) || !(await d.limit('lead-typed', 60, '1 hour'))) return no();
+    if (!form || !Object.hasOwn(d.forms, form) || !(await d.limit('lead-typed', 30, '1 hour'))) return no();
     await d.rpc('lead_typed', { ...(await base()), form, about: about(b.about) ?? about(b.page), finish: d.forms[form]!.finish, ...cleanContact(b) });
     return no();
   }

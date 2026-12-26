@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { agentRoute, MAX_ANSWER } from './route.ts';
-import { agentState, changeLines, deskAction, toolWords } from './model.ts';
+import { agentState, changeLines, changeRows, deskAction, toolWords } from './model.ts';
 
 const KEY = `agk_${'a'.repeat(64)}`;
 const post = (body: string, key: string | null = KEY) => new Request('https://x.test/api/agent', { method: 'POST', body, headers: key ? { authorization: `Bearer ${key}` } : {} });
@@ -49,6 +49,11 @@ test('a change in plain lines, and its undo', () => {
     ['Status: new to no answer', 'Lost why: empty to price', 'Done at: Dec 26 to empty', 'Owner: changed']);
   assert.deepEqual(changeLines({ before: null, after: null }, when), []);
   assert.equal(toolWords('lead_status'), 'Lead status');
+  const did = { id: '12', at: '2026-12-26T01:00:00Z', number: 'AG-1', role: 'sales', tool: 'lead_lost', label: 'Sam', path: '/staff/leads/1', before: { status: 'new' }, after: { status: 'lost' }, why: null, undone: null };
+  const rows = changeRows({ roles: [], did: [did, { ...did, why: 'Already sent' }, { ...did, undone: { at: did.at, by: null } }] });
+  assert.deepEqual(rows.map((r) => [r.undo, r.end?.split(',')[0]]), [[true, undefined], [false, 'No undo: already sent.'], [false, 'Undone']]);
+  assert.match(rows[0]!.meta, /^sales, Dec\.? 25/);
+  assert.deepEqual(changeRows({ roles: [] }), []);
   const f = new FormData(); f.set('action', 'undo'); f.set('id', '12');
   assert.deepEqual(deskAction(f), { action: 'undo', p: { id: '12' } });
 });
