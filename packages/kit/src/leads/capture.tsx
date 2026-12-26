@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { marked, mayCapture, post, setupLeads, type LeadsOptions } from './client.ts';
+import { known, marked, mayCapture, post, setupLeads, type LeadsOptions } from './client.ts';
 import { FIELDS, contactFrom, reachable, type ContactFields } from './model.ts';
 
 /** Once, in the public layout, before the pages: the brand's options for every form and box below it. */
@@ -10,7 +10,7 @@ const waiting = new Map<string, ReturnType<typeof setTimeout>>();
 // one call at a time, in order: a save on its way can never arrive after "sent"
 // (a browser with no mark typed nothing here, and gets none for "sent" or "forget")
 let line: Promise<unknown> = Promise.resolve();
-const queue = (body: Record<string, unknown>) => (line = line.then(() => (body.op === 'typed' || marked() ? post(body) : undefined)).catch(() => undefined));
+const queue = (body: Record<string, unknown>) => (line = line.then(() => (body.op === 'typed' || body.op === 'look' || marked() ? post(body) : undefined)).catch(() => undefined));
 
 // sent forms: what the page still says about them (a field that loses the focus as the form goes away) is not saved again
 const sent = new Set<string>();
@@ -51,4 +51,19 @@ export function CaptureForm({ form, about, fields = FIELDS, started = false }: {
     return () => { el.removeEventListener('input', again); el.removeEventListener('change', left); el.removeEventListener('focusout', left); document.removeEventListener('visibilitychange', gone); };
   }, [form, about, names, started]);
   return <span ref={at} hidden data-capture={form} />;
+}
+
+/** Drop it on the page of one item. After `seconds` of the page being on screen, a person we can already reach (signed in, or
+ *  who left a contact in this browser) becomes a lead (kit supplier-leads). Nobody else is counted. */
+export function LookWatch({ about, seconds = 90 }: { about: string; seconds?: number }) {
+  useEffect(() => {
+    let left = seconds * 1000, since = 0, timer: ReturnType<typeof setTimeout> | undefined, done = false;
+    const stop = () => { if (timer !== undefined) { clearTimeout(timer); timer = undefined; left -= Date.now() - since; } };
+    const look = async () => { done = true; if (mayCapture() && (marked() || (await known()))) void queue({ op: 'look', about }); };
+    const start = () => { if (!done && timer === undefined && document.visibilityState === 'visible') { since = Date.now(); timer = setTimeout(() => void look(), Math.max(0, left)); } };
+    const seen = () => (document.visibilityState === 'visible' ? start() : stop());
+    start(); document.addEventListener('visibilitychange', seen);
+    return () => { stop(); document.removeEventListener('visibilitychange', seen); };
+  }, [about, seconds]);
+  return null;
 }

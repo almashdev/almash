@@ -53,6 +53,9 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select case when current_setting('app.agent_waits_now', true) = 'on' then interval '-1 minute'
               else make_interval(mins => case when p_taken then taken_chat_wait_minutes else chat_wait_minutes end) end from app.agent_setting $$;
 
+-- the same for a business whose other lists of waits have a settle time of their own
+create function app._agent_settle(p_wait interval) returns interval
+language sql stable set search_path = pg_catalog, pg_temp as $$ select case when current_setting('app.agent_waits_now', true) = 'on' then interval '-1 minute' else p_wait end $$;
 -- does the person of this item still wait for an answer
 create function app._agent_waits_on(p_item app.agent_item) returns boolean
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
@@ -162,7 +165,8 @@ select pg_temp.patch_fn('app._agent_sweep(timestamp with time zone)'::regprocedu
 -- the To do of a conversation that got the fixed text closes when a person wrote, and paused work a person did is not given back
 select pg_temp.patch_fn('app._agent_handbacks_tick(timestamp with time zone)'::regprocedure, $o$and not exists (select 1 from app.agent_call c where c.item_id = i.id and c.state = 'done');$o$,
   $n$and not exists (select 1 from app.agent_call c where c.item_id = i.id and c.state = 'done')
-              or app._agent_person_wrote(v_key, i.finished_at);$n$);
+              or app._agent_person_wrote(v_key, coalesce((select max(x.finished_at) from app.agent_item x where x.role = v_role and x.source = 'inbox' and x.status in ('handed_back', 'failed')
+                   and split_part(x.source_ref, '@', 1) = split_part(i.source_ref, '@', 1)), i.finished_at));$n$);
 -- a new wait after a hand-back is a new message: it is answered at once
 select pg_temp.patch_fn('app._agent_sweep(timestamp with time zone)'::regprocedure, $o$(i.status in ('queued', 'running') or (i.status = 'handed_back' and i.finished_at > p_now - interval '12 hours')));$o$,
   $n$i.status in ('queued', 'running'));
@@ -335,7 +339,7 @@ do $$
 declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app'
-     and p.proname in ('_agent_waits_on', '_agent_wrote', '_agent_hold_text', '_agent_hold_call', '_agent_hold_mail', '_agent_hold', '_agent_finished', '_agent_handbacks_remind', '_agent_over', '_agent_person_wrote', '_agent_gives', '_agent_promise_error') loop
+     and p.proname in ('_agent_settle', '_agent_waits_on', '_agent_wrote', '_agent_hold_text', '_agent_hold_call', '_agent_hold_mail', '_agent_hold', '_agent_finished', '_agent_handbacks_remind', '_agent_over', '_agent_person_wrote', '_agent_gives', '_agent_promise_error') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

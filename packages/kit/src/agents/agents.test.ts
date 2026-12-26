@@ -36,8 +36,8 @@ test('a site that sends its own emails gets those of the fixed texts, after a st
   const POST = agentRoute(async (_k, op) => { steps.push(op); return op === 'held' ? { ok: true, mails: [mail, mail] } : { ok: op !== 'pause_hold' }; }, {}, async (m) => { sent.push(m); if (sent.length === 1) throw new Error('mail'); });
   const r = await POST(post('{"op":"finish"}'));
   assert.deepEqual([await r.json(), sent, steps], [{ ok: true }, [mail, mail], ['finish', 'held']]);
-  await POST(post('{"op":"next"}')); await POST(post('{"op":"pause_hold"}'));
-  assert.deepEqual(steps, ['finish', 'held', 'next', 'pause_hold']);
+  await POST(post('{"op":"alive"}')); await POST(post('{"op":"pause_hold"}'));
+  assert.deepEqual(steps, ['finish', 'held', 'alive', 'pause_hold']);
   assert.equal((await POST(post('{"op":"held"}'))).status, 400);
 });
 

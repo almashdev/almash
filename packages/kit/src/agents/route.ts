@@ -11,7 +11,7 @@ type Out = { ok: boolean; status?: number; result?: unknown; [k: string]: unknow
 
 /** The email behind a fixed text: the tool, its arguments and the database's answer, as for a call of that tool. */
 export interface HeldMail { tool: string; args: Record<string, unknown>; answer: Record<string, unknown> }
-const HOLDS = new Set(['sweep', 'finish', 'pause_hold']);
+const HOLDS = new Set(['sweep', 'next', 'finish', 'pause_hold']);
 
 /** `held` is for a site whose own code sends the email of a reply: it gets the emails of the fixed texts ("we have your message").
  * `op` runs `select app.agent_op(hash, op, args)` as the site's server role and returns its answer. */
