@@ -32,6 +32,13 @@ select test.eq('Sales find their own people only', pg_temp.d('sales', 'sign_peop
 select test.ok('Operations cannot pick a client', pg_temp.refused($q$ select pg_temp.up('ops', '{"signers":[{"name":"Cora Client","email":"cora@example.test","party_kind":"client","party_id":"00000000-0000-4000-8000-000000530011"}]}') $q$) like 'You cannot send a document to Cora Client%');
 select test.eq('the list finds a document by its signer', (select count(*) from jsonb_array_elements(pg_temp.d('admin', 'sign_docs', '{"q":"cora"}')) x where x ->> 'id' = pg_temp.v('client')), 1::bigint);
 
+-- the desk is the one of the upload, whoever saves it later; a colleague of the desk may keep somebody they could not have picked
+insert into sd values ('keep', pg_temp.up('ops'));
+select pg_temp.save('admin', pg_temp.v('keep'), '{"signers":[{"name":"Cora Client","email":"cora@example.test","party_kind":"client","party_id":"00000000-0000-4000-8000-000000530011"}]}');
+select test.eq('an Admin''s save leaves the document at its desk', (select desk from app.sign_doc where id = pg_temp.v('keep')::uuid), 'ops');
+select test.ok('and the desk can go on with the people on it', (pg_temp.save('ops', pg_temp.v('keep'), '{"signers":[{"name":"Cora Client","email":"cora@example.test","party_kind":"client","party_id":"00000000-0000-4000-8000-000000530011"}]}') ->> 'ok')::boolean);
+select test.ok('but not with somebody else', pg_temp.refused($q$ select pg_temp.save('sales', pg_temp.v('sales'), '{"signers":[{"name":"Sam Supplier","email":"sup@example.test","party_kind":"supplier","party_id":"00000000-0000-4000-8000-000000530012"}]}') $q$) like 'You cannot send a document to Sam Supplier%');
+
 -- ---------------------------------------------------------------- the draft
 select test.ok('a title with a web address is refused', pg_temp.refused($q$ select pg_temp.up('sales', '{"title":"Win at prize.example"}') $q$) like 'Write the title without%');
 select test.ok('a name with a link is refused', pg_temp.refused($q$ select pg_temp.up('sales', '{"signers":[{"name":"see www.x","email":"a@example.test"}]}') $q$) like 'Write the name without%');
@@ -89,15 +96,26 @@ select test.eq('the tick takes it once, with both signatures', (select jsonb_arr
 select app.sign_copy_failed(pg_temp.v('sales')::uuid, 'storage away');
 update app.sign_doc set copy_after = now() where id = pg_temp.v('sales')::uuid;
 select test.eq('a failed copy is tried again', app.sign_copies_take(5) #>> '{0,tries}', '2');
-create temp table filed as select app.sign_copy_filed(pg_temp.v('sales')::uuid, 'sign/signed/x.pdf', repeat('d', 64)) r;
-select test.eq('both signers and the sender hear of it', (select string_agg(m ->> 'to', ',') from filed, jsonb_array_elements(r -> 'mail') m), 'una@example.test,duo@example.test,sal-sd@example.test');
-select test.eq('once', app.sign_copy_filed(pg_temp.v('sales')::uuid, 'sign/signed/y.pdf', repeat('e', 64)), '{"mail": []}'::jsonb);
+select test.ok('the copy is filed once', app.sign_copy_filed(pg_temp.v('sales')::uuid, 'sign/signed/x.pdf', repeat('d', 64)) and not app.sign_copy_filed(pg_temp.v('sales')::uuid, 'sign/signed/y.pdf', repeat('e', 64)));
+create temp table filed as select app.sign_notices_take(20) r;
+select test.eq('both signers and the sender hear of it', (select string_agg(m ->> 'to', ',') from filed, jsonb_array_elements(r) m), 'una@example.test,duo@example.test,sal-sd@example.test');
+select test.eq('each is taken by one run', app.sign_notices_take(20), '[]'::jsonb);
+select app.sign_notices_sent(array(select (m ->> 'notice')::bigint from filed, jsonb_array_elements(r) m where m ->> 'to' <> 'duo@example.test'));
+update app.sign_doc_notice set try_at = now(), tries = 4 where sent_at is null;
+select test.eq('one that did not go out is tried again, alone', (select string_agg(m ->> 'to', ',') from jsonb_array_elements(app.sign_notices_take(20)) m), 'duo@example.test');
+select test.ok('and at the fifth try the desk is told to call', exists (select 1 from app.fx_sign_log where doc_id = pg_temp.v('sales')::uuid and what like 'todo sales: %an email to Duo Second does not go out%'));
 select test.eq('their link now opens the signed copy', app.sign_page_file(pg_temp.v('una')) ->> 'key', 'sign/signed/x.pdf');
 select test.ok('a signature cannot change', pg_temp.refused($q$ update app.sign_doc_signature set signed_at = now() - interval '9 days' $q$) like 'A signature cannot%' and pg_temp.refused($q$ delete from app.sign_doc_signature $q$) like 'A signature cannot%');
 select test.ok('nor a signer', pg_temp.refused($q$ update app.sign_doc_signer set signed_at = now() - interval '9 days' where signed_at is not null $q$) like 'A signature cannot%');
 select test.ok('nor the document, nor its filed copy', pg_temp.refused($q$ update app.sign_doc set status = 'withdrawn' where id = pg_temp.v('sales')::uuid $q$) like 'A signed document cannot%' and pg_temp.refused($q$ update app.sign_doc set copy_key = 'x' where id = pg_temp.v('sales')::uuid $q$) like 'A signed document cannot%'
   and pg_temp.refused($q$ delete from app.sign_doc where id = pg_temp.v('sales')::uuid $q$) like 'A signed document cannot%' and pg_temp.refused($q$ truncate app.sign_doc cascade $q$) like '%cannot be changed or deleted.');
-select test.eq('the chain of signatures holds', app.sign_docs_chain_check(), null::bigint);
+select test.eq('the chain of signatures holds', app.sign_docs_chain_watch(), null::bigint);
+alter table app.sign_doc_signer disable trigger sign_doc_signer_guard;
+update app.sign_doc_signer set answers = '{"a0": "99 Other St"}' where doc_id = pg_temp.v('sales')::uuid and place = 0;
+select test.ok('an answer changed behind its back is found', app.sign_docs_chain_watch() is not null);
+select test.ok('and an Admin hears of it', exists (select 1 from app.fx_sign_log where what like 'todo admin: %signature record does not match%'));
+update app.sign_doc_signer set answers = '{"a0": "12 King St"}' where doc_id = pg_temp.v('sales')::uuid and place = 0;
+alter table app.sign_doc_signer enable trigger sign_doc_signer_guard;
 
 -- ---------------------------------------------------------------- a new one for a longer period: the first stands
 insert into sd select 'copy', pg_temp.act('sales', pg_temp.v('sales'), 'copy') ->> 'id';
@@ -119,8 +137,9 @@ insert into sd select 'late_n', pg_temp.tok(pg_temp.act('admin', pg_temp.v('late
 select test.eq('a reminder gives a new link', app.sign_page(pg_temp.v('late_n')) ->> 'status', 'open');
 select test.eq('the ended one stays dead', app.sign_page(pg_temp.v('late_t')), null::jsonb);
 select pg_temp.sign(pg_temp.v('late_n'), 'Una First');
-create temp table wd as select pg_temp.act('admin', pg_temp.v('late'), 'withdraw', '{"note":"The price was wrong"}') r;
-select test.eq('withdrawn after one signature: that person is told why', (select (r #>> '{mail,0,code}') || ' ' || (r #>> '{mail,0,to}') || ' ' || (r #>> '{mail,0,vars,note}') from wd), 'document_withdrawn una@example.test The price was wrong');
+select pg_temp.act('admin', pg_temp.v('late'), 'withdraw', '{"note":"The price was wrong"}');
+create temp table wd as select app.sign_notices_take(20) r;
+select test.eq('withdrawn after one signature: that person is told why', (select string_agg((m ->> 'code') || ' ' || (m ->> 'to') || ' ' || (m #>> '{vars,note}'), ',') from wd, jsonb_array_elements(r) m), 'document_withdrawn una@example.test The price was wrong');
 select test.eq('its links show nothing', app.sign_page(pg_temp.v('late_n')), null::jsonb);
 select test.eq('the signature is kept', (select count(*) from app.sign_doc_signature where doc_id = pg_temp.v('late')::uuid), 1::bigint);
 insert into sd values ('wrong', pg_temp.ready('admin'));
@@ -134,13 +153,29 @@ select pg_temp.save('admin', pg_temp.v('client'), jsonb_build_object('fields', j
 insert into sd select 'cora', pg_temp.tok(pg_temp.send('admin', pg_temp.v('client')), 0);
 select app.sign_doc_party_gone('client', '00000000-0000-4000-8000-000000530011');
 select test.ok('what they had not signed is withdrawn and forgotten', app.sign_page(pg_temp.v('cora')) is null and not exists (select 1 from app.sign_doc_signer where email = 'cora@example.test'));
-select test.eq('its PDFs are due to go', jsonb_array_length(app.sign_files_due() #> '{0,keys}'), 2);
+select test.eq('its PDFs are due to go', (select jsonb_array_length(x -> 'keys') from jsonb_array_elements(app.sign_files_due()) x where x ->> 'id' = pg_temp.v('client')), 2);
 select app.sign_files_gone(array[pg_temp.v('client')::uuid]);
 select test.eq('and then have no address', pg_temp.d('admin', 'sign_doc_file', jsonb_build_object('id', pg_temp.v('client'))), null::jsonb);
+
+-- two documents over one upload: neither keeps the other's file
+insert into app.fx_signer (id, kind, name, email, desk) values ('00000000-0000-4000-8000-000000530013', 'client', 'Dee Gone', 'dee@example.test', 'sales');
+insert into sd values ('g1', pg_temp.ready('admin', '{"signers":[{"name":"Dee Gone","email":"dee@example.test","party_kind":"client","party_id":"00000000-0000-4000-8000-000000530013"}]}'));
+select pg_temp.send('admin', pg_temp.v('g1')); select pg_temp.act('admin', pg_temp.v('g1'), 'withdraw'); select pg_temp.act('admin', pg_temp.v('g1'), 'reopen'); select pg_temp.send('admin', pg_temp.v('g1'));
+insert into sd select 'g2', pg_temp.act('admin', pg_temp.v('g1'), 'copy') ->> 'id';
+-- and one that somebody else signed already
+insert into sd values ('g3', pg_temp.ready('admin', '{"signers":[{"name":"Una First","email":"una@example.test"},{"name":"Dee Gone","email":"dee@example.test","party_kind":"client","party_id":"00000000-0000-4000-8000-000000530013"}]}'));
+insert into sd select 'g3_t', pg_temp.tok(pg_temp.send('admin', pg_temp.v('g3')), 0);
+select pg_temp.sign(pg_temp.v('g3_t'), 'Una First');
+select app.sign_doc_party_gone('client', '00000000-0000-4000-8000-000000530013');
+select test.eq('the upload and both sent PDFs are due to go, also with a second document over the same upload', (select string_agg(jsonb_array_length(x -> 'keys')::text, ',' order by x ->> 'id' = pg_temp.v('g2')) from jsonb_array_elements(app.sign_files_due()) x where x ->> 'id' in (pg_temp.v('g1'), pg_temp.v('g2'))), '3,1');
+select test.eq('a document somebody signed is not withdrawn by itself', (select status from app.sign_doc where id = pg_temp.v('g3')::uuid), 'sent');
+select test.ok('the desk decides', exists (select 1 from app.fx_sign_log where doc_id = pg_temp.v('g3')::uuid and what like 'todo %deleted their account%'));
+select test.ok('their name and email are gone, and nobody can be reminded', not exists (select 1 from app.sign_doc_signer where email = 'dee@example.test') and pg_temp.refused($q$ select pg_temp.act('admin', pg_temp.v('g3'), 'remind') $q$) like 'They got an email%');
+select test.ok('a new one from it needs another person', pg_temp.refused($q$ select pg_temp.send('admin', pg_temp.act('admin', pg_temp.v('g3'), 'copy') ->> 'id') $q$) like 'Somebody on the list deleted%');
 
 -- ---------------------------------------------------------------- the roles
 set role service_role;
 select test.ok('the server reads, and writes only through the functions', pg_temp.refused('select 1 from app.sign_doc_signer') = 'it worked' and pg_temp.refused($q$ update app.sign_doc set title = 'Other' $q$) like 'permission denied%' and pg_temp.refused($q$ insert into app.sign_doc_mail default values $q$) like 'permission denied%');
 reset role;
-select test.eq('the public roles reach no table', (select count(*) from unnest(array['anon', 'authenticated']) r, unnest(array['app.sign_doc', 'app.sign_doc_signer', 'app.sign_doc_mail', 'app.sign_doc_signature']) t where has_table_privilege(r, t, 'select, insert, update, delete')), 0::bigint);
+select test.eq('the public roles reach no table', (select count(*) from unnest(array['anon', 'authenticated']) r, unnest(array['app.sign_doc', 'app.sign_doc_signer', 'app.sign_doc_mail', 'app.sign_doc_notice', 'app.sign_doc_signature']) t where has_table_privilege(r, t, 'select, insert, update, delete')), 0::bigint);
 select test.eq('and no function', (select count(*) from unnest(array['anon', 'authenticated']) r, pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname like 'sign\_%' and has_function_privilege(r, p.oid, 'execute')), 0::bigint);

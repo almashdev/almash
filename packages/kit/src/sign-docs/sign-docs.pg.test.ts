@@ -18,10 +18,10 @@ test('upload, send, two people sign, one copy is filed', { skip: !url && 'KIT_TE
   try {
     if (!(await sql.query<{ ok: boolean }>(`select to_regclass('app.sign_doc') is not null as ok`))[0]!.ok) { t.skip('the database has no kit templates'); return; }
     const db = createRepo(sql), store = new MemoryStore(), run = randomUUID().slice(0, 8), admin = randomUUID(), out: Array<SignMail & { url: string }> = [];
-    let away = false;
+    let away = false, down = false;
     const rpc = <T>(fn: string, args: Record<string, unknown>) => db.rpc<T>(fn, args);
     await sql.query(`insert into app.staff (id, email, name, role, owner) values ($1, $2, 'Doc Tester', 'admin', true)`, [admin, `doc-${run}@example.test`]);
-    const docs = createSignDocs<string>({ door: (staff, _kind, name, p) => rpc('sign_docs_door', { p_name: name, p, p_staff: staff, p_role: 'admin' }), rpc, store: () => store, mail: async (m) => { if (away && m.to.startsWith('pat')) return false; out.push(m); return true; },
+    const docs = createSignDocs<string>({ door: (staff, _kind, name, p) => rpc('sign_docs_door', { p_name: name, p, p_staff: staff, p_role: 'admin' }), rpc, store: () => store, mail: async (m) => { if (down || (away && m.to.startsWith('pat'))) return false; out.push(m); return true; },
       isRefusal: (e) => e instanceof DbError, origin: () => 'https://example.test', crossSite: (r) => r.headers.get('sec-fetch-site') === 'cross-site', clientIp: () => `203.0.113.${run}`, salt: 'test', timeZone: 'America/Toronto', base: '/staff/documents' });
     const said = async <T = Record<string, unknown>>(r: Response) => ({ status: r.status, ...((await r.json()) as T) }) as T & { status: number; ok?: boolean; message?: string };
     const post = (body: object, headers: Record<string, string> = {}) => new Request('https://example.test/api', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), get = (q = '') => new Request(`https://example.test/api${q}`);
@@ -66,7 +66,15 @@ test('upload, send, two people sign, one copy is filed', { skip: !url && 'KIT_TE
     const real = store.put.bind(store); store.put = async () => { throw new Error('away'); };
     assert.equal(await docs.copies(20), 0);
     store.put = real; await sql.query(`update app.sign_doc set copy_after = now() where id = $1`, [id]);
+    // the mail service is away at that moment: the emails are kept and go out later, once
+    const before = out.length; down = true;
     assert.equal(await docs.copies(20), 1);
+    assert.equal(out.length, before); down = false;
+    await docs.copies(20); assert.equal(out.length, before, 'not before their time');
+    await sql.query(`update app.sign_doc_notice set try_at = now() where doc_id = $1`, [id]);
+    await docs.copies(20); await docs.copies(20);
+    assert.equal(out.length, before + 3);
+    assert.equal(await docs.check(), 0);
     const done = await docs.staffDoc(get('?what=signed'), admin, id), body = Buffer.from(await done.arrayBuffer());
     assert.equal(done.status, 200); assert.ok(body.length > 2000); assert.match(done.headers.get('content-disposition')!, /DOC-\d+-signed\.pdf/);
     assert.deepEqual(out.slice(-3).map((m) => m.code), ['document_signed', 'document_signed', 'staff_document_signed']);

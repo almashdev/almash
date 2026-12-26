@@ -67,7 +67,7 @@ const signersIn = (v: unknown): Array<Record<string, string>> | null => (Array.i
 interface FileRef { key: string; sha256: string; name: string }
 interface Job {
   id: string; number: string; title: string; sent_key: string; sent_sha256: string; signed_at: string; fields: Field[];
-  signers: Array<{ place: number; name: string; email: string; opened_at: string | null; signed_at: string; method: string; signed_name: string; drawn_key: string | null; answers: Record<string, string>; consent_text: string; ip: string | null; user_agent: string | null; evidence_sha256: string }>;
+  signers: Array<{ place: number; name: string; email: string; opened_at: string | null; signed_at: string; method: string; signed_name: string; drawn_key: string | null; drawn_sha256: string | null; answers: Record<string, string>; consent_text: string; ip: string | null; user_agent: string | null; evidence_sha256: string }>;
 }
 
 export function createSignDocs<S>(c: SignDocsConfig<S>) {
@@ -77,17 +77,27 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
   const tidy = async (store: Store, key: string, e: unknown) => { if (key && refused(e)) await store.delete(key).catch(() => undefined); };
   const dayOf = (iso: string) => signDay(iso, c.timeZone);
 
-  /** Sends the emails; those to a signer that do not go out are taken back, so staff can send them again at once. */
-  async function send(list: SignMail[]): Promise<string[]> {
+  /** Hands the emails to the business's mailer; true for each one that is on its way. */
+  async function post(list: SignMail[]): Promise<boolean[]> {
     const own = await c.origin();
-    const sent = await Promise.all(list.map(async (m) => {
+    return Promise.all(list.map(async (m) => {
       const v: Record<string, string> = { ...m.vars, ...(m.vars.due_on ? { due_on: dayOf(m.vars.due_on) } : {}) };
       const path = v.path ?? (v.id ? `${c.base}/${v.id}` : '');
       return own ? c.mail({ ...m, vars: { ...v, url: `${own}${path}` }, url: `${own}${path}` }).catch(() => false) : false;
     }));
-    const lost = list.filter((_, i) => !sent[i]), back = lost.map((m) => m.signer).filter((s): s is string => !!s);
+  }
+  /** The emails with a link to sign: those that do not go out are taken back, so staff can send them again at once. */
+  async function send(list: SignMail[]): Promise<string[]> {
+    const sent = await post(list), lost = list.filter((_, i) => !sent[i]), back = lost.map((m) => m.signer).filter((s): s is string => !!s);
     if (back.length) await c.rpc('sign_doc_untold', { p_signers: back }).catch(() => undefined);
     return lost.map((m) => m.vars.name ?? m.to);
+  }
+  /** The emails that must arrive (a signed copy, a withdrawal): the database keeps each until it is on its way. */
+  async function tell(): Promise<void> {
+    const due = await c.rpc<Array<SignMail & { notice: number }>>('sign_notices_take', { p_limit: 20 });
+    if (!due.length) return;
+    const sent = await post(due), ids = due.filter((_, i) => sent[i]).map((m) => m.notice);
+    if (ids.length) await c.rpc('sign_notices_sent', { p_ids: ids });
   }
   /** One address may open 200 pages and files and send 30 answers an hour, whatever link it holds. */
   async function allowed(what: keyof typeof LIMIT, headers: Headers): Promise<boolean> {
@@ -157,6 +167,7 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
     if (!own && (b.what === 'link' || b.what === 'remind')) return no(409, 'The site has no address of its own yet, so a link would not work.');
     try {
       const r = await c.door<{ mail?: SignMail[]; path?: string; id?: string }>(staff, 'staff_do', 'sign_doc_act', { id, what: cleanText(b.what, 20), signer: cleanText(b.signer, 40), note: cleanText(b.note, 300) });
+      if (b.what === 'withdraw') await tell().catch(() => undefined);   // the tick tries again
       return { ok: true, ...(r.mail ? { lost: await send(r.mail) } : {}), ...(r.path ? { url: `${own}${r.path}` } : {}), ...(r.id ? { id: r.id } : {}) };
     } catch (e) { return said(e); }
   }
@@ -187,7 +198,7 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
       const now = new Date();
       await signedPages(sent.body, d.fields, [{ n: d.place, name: d.name, signedName, date: signDay(now.toISOString(), c.timeZone), drawn, answers }], { title: d.title, at: now });
       if (drawn) { key = storageKey('sign', 'png'); await store.put(key, drawn, 'image/png'); }
-      const r = await c.rpc<{ repeat?: boolean }>('sign_sign', { p_token: token, p: { method: b.method === 'drawn' ? 'drawn' : 'typed', signed_name: signedName, drawn_key: key || null, consent: b.consent === true, consent_text: CONSENT_TEXT, file_sha256: cleanText(b.file_sha256, 64), values: answers, ip: c.clientIp(headers), user_agent: headers.get('user-agent')?.slice(0, 300) ?? null } });
+      const r = await c.rpc<{ repeat?: boolean }>('sign_sign', { p_token: token, p: { method: b.method === 'drawn' ? 'drawn' : 'typed', signed_name: signedName, drawn_key: key || null, drawn_sha256: drawn && (await sha256Hex(drawn)), consent: b.consent === true, consent_text: CONSENT_TEXT, file_sha256: cleanText(b.file_sha256, 64), values: answers, ip: c.clientIp(headers), user_agent: headers.get('user-agent')?.slice(0, 300) ?? null } });
       if (r.repeat && key) await store.delete(key).catch(() => undefined);
       return { ok: true };
     } catch (e) { await tidy(store, key, e); return said(e); }
@@ -199,31 +210,29 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
     if (!sent || (await sha256Hex(sent.body)) !== j.sent_sha256) throw new Error('The stored PDF is not the one that was sent.');
     const signers = await Promise.all(j.signers.map(async (s): Promise<Signed> => {
       const drawn = s.drawn_key ? await store.get(s.drawn_key) : null;
-      if (s.drawn_key && !drawn) throw new Error('A drawn signature was not found.');
+      if (s.drawn_key && (!drawn || (await sha256Hex(drawn.body)) !== s.drawn_sha256)) throw new Error('The stored drawing is not the one that was signed with.');
       return { n: s.place, name: s.name, signedName: s.signed_name, date: dayOf(s.signed_at), drawn: drawn?.body, answers: s.answers };
     }));
     const at = new Date(j.signed_at);
     return appendCertificate(await signedPages(sent.body, j.fields, signers, { title: j.title, at }), { document: `${j.number}, ${j.title}`, contentSha256: j.sent_sha256, at,
       signers: j.signers.map((s) => ({ name: s.name, email: s.email, method: s.method, signedAt: utc(s.signed_at), ip: s.ip, userAgent: s.user_agent, consentText: s.consent_text, openedAt: s.opened_at ? utc(s.opened_at) : null, evidenceSha256: s.evidence_sha256 })) });
   }
-  /** Every minute: makes the signed copies that are due and tells everyone. The same signatures give the same bytes. */
+  /** Every minute: makes the signed copies that are due, and sends the emails that must arrive. The same signatures give the same bytes. */
   async function copies(limit = 3): Promise<number> {
     const store = await c.store();
     if (!store) return 0;
     let made = 0;
     for (const j of await c.rpc<Job[]>('sign_copies_take', { p_limit: limit })) {
-      let mail: SignMail[] = [];
       try {
         const pdf = await make(store, j), sha = await sha256Hex(pdf), key = `sign/signed/${j.id}/${sha.slice(0, 16)}.pdf`;
         await store.put(key, pdf, 'application/pdf');
-        mail = (await c.rpc<{ mail: SignMail[] }>('sign_copy_filed', { p_id: j.id, p_key: key, p_sha256: sha })).mail;
-        made++;
+        if (await c.rpc<boolean>('sign_copy_filed', { p_id: j.id, p_key: key, p_sha256: sha })) made++;
       } catch (e) {
         console.error(`sign-docs: the signed copy of ${j.number} was not made: ${(e as Error).name}`);
         await c.rpc('sign_copy_failed', { p_id: j.id, p_error: (e as Error).message.slice(0, 200) }).catch(() => undefined);
       }
-      await send(mail).catch(() => undefined);
     }
+    await tell();
     return made;
   }
   /** Every hour: the PDFs of a document nobody signed, when the account of its signer was deleted. */
@@ -236,10 +245,17 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
     return gone.length;
   }
 
+  /** Once a day: is every signature still what it was? If not, an Admin gets a To do. */
+  async function check(): Promise<number> {
+    const bad = await c.rpc<number | null>('sign_docs_chain_watch', {});
+    if (bad !== null) console.error(`sign-docs: signature ${bad} does not match its evidence`);
+    return bad === null ? 0 : 1;
+  }
+
   // ---------------------------------------------------------------- the routes
   const ENDED = no(401, 'Your session ended. Sign in again.'), FOREIGN = no(403, 'This form was sent from another website, so it was not accepted. Open the site and try again.'), UNREAD = no(400, 'That could not be read. Try again.');
   return {
-    page, copies, clearFiles,
+    page, copies, clearFiles, check,
     /** Remind, link, withdraw, reopen or copy, for a caller that is not a browser form (a business's phone app). */
     act,
     /** The signer's page: `limited` after too many tries from one address, null when the link opens nothing. */

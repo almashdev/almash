@@ -9,6 +9,7 @@
 --     cancels or closes another document: a new document for a longer or later period stands beside the earlier one, and what
 --     was signed for a period stays signed for it.
 --   * once one person has signed, the document can be withdrawn only with a written reason, and those who signed are told.
+--   * the emails about a signed copy or a withdrawal are written with the change itself and tried again until they are on their way.
 --   * only the SHA-256 of a link is kept. A wrong, ended or withdrawn link always gives the same answer: nothing.
 --
 -- Placeholder: {{TIMEZONE}}. The business writes BEFORE this file, over its own tables:
@@ -39,6 +40,7 @@ create table app.sign_doc (
   -- the PDF everybody reads and signs: the upload with our own values printed on it
   sent_key      text check (sent_key ~ '^sign/[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.pdf$'),
   sent_sha256   text check (sent_sha256 ~ '^[0-9a-f]{64}$'),
+  old_keys      text[] not null default '{}',   -- PDFs of earlier sendings, taken back before anybody signed
   after_note    text check (length(after_note) <= 200),
   from_id       uuid references app.sign_doc (id) on delete set null,   -- made from this earlier one
   sent_at       timestamptz,
@@ -96,6 +98,20 @@ create table app.sign_doc_mail (
 create index sign_doc_mail_staff on app.sign_doc_mail (staff_id, at);
 create index sign_doc_mail_doc on app.sign_doc_mail (doc_id);
 
+-- emails that must arrive (the signed copy, a withdrawal): written with the change itself, tried again until they are on their way
+create table app.sign_doc_notice (
+  id        bigint generated always as identity primary key,
+  doc_id    uuid not null references app.sign_doc (id) on delete cascade,
+  signer_id uuid references app.sign_doc_signer (id) on delete cascade,   -- null: the staff member who made the document
+  code      text not null check (code in ('document_signed', 'document_withdrawn', 'staff_document_signed')),
+  tries     integer not null default 0,
+  try_at    timestamptz not null default now(),
+  sent_at   timestamptz
+);
+create index sign_doc_notice_due on app.sign_doc_notice (try_at) where sent_at is null;
+create index sign_doc_notice_doc on app.sign_doc_notice (doc_id);
+create index sign_doc_notice_signer on app.sign_doc_notice (signer_id);
+
 -- the evidence: one row per signature, append only, each carrying the hash of the one before it
 create table app.sign_doc_signature (
   id              bigint generated always as identity primary key,
@@ -108,6 +124,7 @@ create table app.sign_doc_signature (
   method          text not null check (method in ('typed', 'drawn')),
   signed_name     text not null,
   drawn_key       text,
+  drawn_sha256    text check (drawn_sha256 ~ '^[0-9a-f]{64}$'),
   consent_text    text not null check (length(consent_text) >= 10),
   file_sha256     text not null check (file_sha256 ~ '^[0-9a-f]{64}$'),
   answers_sha256  text not null check (answers_sha256 ~ '^[0-9a-f]{64}$'),
@@ -115,23 +132,33 @@ create table app.sign_doc_signature (
   user_agent      text,
   previous_sha256 text,
   evidence_sha256 text not null check (evidence_sha256 ~ '^[0-9a-f]{64}$'),
-  check (method <> 'drawn' or drawn_key is not null)
+  check (method <> 'drawn' or (drawn_key is not null and drawn_sha256 is not null))
 );
 create index sign_doc_signature_doc on app.sign_doc_signature (doc_id);
 
 create function app.sign_sha(p text) returns text language sql immutable set search_path = '' as $$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $$;
 create function app.sign_evidence(s app.sign_doc_signature) returns text language sql immutable set search_path = app, pg_temp as $$
   select app.sign_sha(jsonb_build_array(coalesce(s.previous_sha256, ''), s.signer_id, s.doc_id, s.number, to_char(s.signed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), s.signer_name, s.signer_email, s.method, s.signed_name,
-    coalesce(s.drawn_key, ''), s.consent_text, s.file_sha256, s.answers_sha256, coalesce(s.ip, ''), coalesce(s.user_agent, ''))::text) $$;
--- the first signature that does not follow from the one before it (null: nothing was changed or taken out)
+    coalesce(s.drawn_key, ''), coalesce(s.drawn_sha256, ''), s.consent_text, s.file_sha256, s.answers_sha256, coalesce(s.ip, ''), coalesce(s.user_agent, ''))::text) $$;
+-- the first signature that does not follow from the one before it, or whose answers or document are not the ones that were signed
+-- (null: nothing was changed or taken out)
 create function app.sign_docs_chain_check() returns bigint language plpgsql stable security definer set search_path = app, pg_temp as $$
 declare s app.sign_doc_signature; v_prev text;
 begin
   for s in select * from app.sign_doc_signature order by id loop
-    if s.previous_sha256 is distinct from v_prev or s.evidence_sha256 <> app.sign_evidence(s) then return s.id; end if;
+    if s.previous_sha256 is distinct from v_prev or s.evidence_sha256 <> app.sign_evidence(s)
+      or not exists (select 1 from app.sign_doc_signer p join app.sign_doc d on d.id = p.doc_id where p.id = s.signer_id and d.id = s.doc_id and p.signed_at = s.signed_at and app.sign_sha(p.answers::text) = s.answers_sha256 and d.sent_sha256 = s.file_sha256) then return s.id; end if;
     v_prev := s.evidence_sha256;
   end loop;
   return null;
+end $$;
+
+/* once a day: a broken chain becomes an Admin's To do */
+create function app.sign_docs_chain_watch() returns bigint language plpgsql security definer set search_path = app, pg_temp as $$
+declare v bigint := app.sign_docs_chain_check(); s app.sign_doc_signature;
+begin
+  if v is not null then select * into s from app.sign_doc_signature where id = v; perform app.sign_doc_todo(s.doc_id, s.number || ': its signature record does not match any more. Compare it with a backup.', 'admin'); end if;
+  return v;
 end $$;
 
 -- ------------------------------------------------------------------ what never changes
@@ -185,7 +212,7 @@ create function app.sign_signer_json(s app.sign_doc_signer, d app.sign_doc) retu
   select jsonb_build_object('id', s.id, 'place', s.place, 'name', s.name, 'email', s.email, 'party_kind', s.party_kind, 'party_id', s.party_id, 'opened_at', s.opened_at, 'signed_at', s.signed_at, 'told_at', s.told_at, 'told_count', s.told_count,
     'link_until', s.link_until, 'ended', d.status = 'sent' and s.signed_at is null and s.link_until <= now(),
     -- one email a day at most, except for a link that ended or an email that did not go out
-    'can_remind', d.status = 'sent' and s.signed_at is null and (s.told_at is null or (s.told_at at time zone '{{TIMEZONE}}')::date < (now() at time zone '{{TIMEZONE}}')::date or s.link_until <= now()) and s.told_count < 10) $$;
+    'can_remind', d.status = 'sent' and s.signed_at is null and s.email <> 'deleted@example.invalid' and (s.told_at is null or (s.told_at at time zone '{{TIMEZONE}}')::date < (now() at time zone '{{TIMEZONE}}')::date or s.link_until <= now()) and s.told_count < 10) $$;
 create function app.sign_docs_list(p jsonb, p_role text) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
   select coalesce(jsonb_agg(x order by at desc), '[]') from (
     select d.created_at as at, jsonb_build_object('id', d.id, 'number', d.number, 'title', d.title, 'state', app.sign_doc_state(d), 'created_at', d.created_at, 'sent_at', d.sent_at, 'signed_at', d.signed_at, 'withdrawn_at', d.withdrawn_at, 'filed', d.filed_at is not null,
@@ -230,9 +257,10 @@ begin
   if v ~* '://|www\.|[<>{}@]|[[:alnum:]][.\u3002\uFF0E\uFF61\u2024][[:alpha:]]{2,}|[0-9]{1,3}(\.[0-9]{1,3}){3}' then raise exception 'Write the % without a link, a web address or brackets. Put a space after a dot.', p_what using errcode = 'P0001'; end if;
   return v;
 end $$;
-/* sets the signers of a draft; answers the desk the document belongs to: the one of its first signer on file, else p_desk */
+/* sets the signers of a draft; answers the desk a new document belongs to: the one of its first signer on file, else p_desk.
+   Somebody who is on the document already may stay, also when a colleague of the same desk could not have picked them. */
 create function app.sign_signers_set(p_doc uuid, p jsonb, p_role text, p_desk text) returns text language plpgsql security definer set search_path = app, pg_temp as $$
-declare j jsonb; n integer := 0; v_name text; v_email text; v_kind text; v_desk text; v_first text; v_party uuid;
+declare j jsonb; n integer := 0; v_name text; v_email text; v_kind text; v_desk text; v_first text; v_party uuid; v_had text[] := array(select s.party_kind || ':' || s.party_id from app.sign_doc_signer s where s.doc_id = p_doc and s.party_id is not null);
 begin
   if jsonb_typeof(p) is distinct from 'array' or jsonb_array_length(p) not between 1 and 10 then raise exception 'Name 1 to 10 people who sign.' using errcode = 'P0001'; end if;
   delete from app.sign_doc_signer where doc_id = p_doc;
@@ -243,6 +271,7 @@ begin
     if exists (select 1 from app.sign_doc_signer s where s.doc_id = p_doc and s.email = v_email and lower(s.name) = lower(v_name)) then raise exception '% is on the list twice.', v_name using errcode = 'P0001'; end if;
     if v_kind <> 'other' then
       select x.id, x.desk into v_party, v_desk from app.sign_people(p_role) x where x.kind = v_kind and x.id::text = j ->> 'party_id' limit 1;
+      if v_party is null and v_kind || ':' || (j ->> 'party_id') = any (v_had) then v_party := (j ->> 'party_id')::uuid; end if;
       if v_party is null then raise exception 'You cannot send a document to % from the list. Type their name and email instead.', v_name using errcode = 'P0001'; end if;
       v_first := coalesce(v_first, v_desk);
     end if;
@@ -282,16 +311,17 @@ begin
   return jsonb_build_object('ok', true, 'id', d.id);
 end $$;
 create function app.sign_doc_save(p jsonb, p_staff uuid, p_role text) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
-declare d app.sign_doc := app.sign_doc_get(p ->> 'id', p_role); v_title text; v_desk text := d.desk; v_fields jsonb := coalesce(p -> 'fields', d.fields);
+declare d app.sign_doc := app.sign_doc_get(p ->> 'id', p_role); v_title text; v_fields jsonb := coalesce(p -> 'fields', d.fields);
 begin
   if d.status <> 'draft' then raise exception 'This document is sent, so it cannot be changed. Withdraw it, or make a new one from it.' using errcode = 'P0001'; end if;
   if p ? 'title' then
     v_title := app.sign_plain(p ->> 'title', 'title');
     if length(v_title) not between 2 and 100 then raise exception 'Give the document a title of up to 100 letters.' using errcode = 'P0001'; end if;
   end if;
-  if p ? 'signers' then v_desk := app.sign_signers_set(d.id, p -> 'signers', p_role, d.desk); end if;
+  -- the desk stays the one of its upload, whoever works on it
+  if p ? 'signers' then perform app.sign_signers_set(d.id, p -> 'signers', p_role, d.desk); end if;
   perform app.sign_fields_check(v_fields, d.pages, (select count(*)::integer from app.sign_doc_signer where doc_id = d.id));
-  update app.sign_doc set title = coalesce(v_title, title), desk = v_desk, fields = v_fields, after_note = case when p ? 'after_note' then nullif(left(btrim(p ->> 'after_note'), 200), '') else after_note end, updated_at = clock_timestamp()
+  update app.sign_doc set title = coalesce(v_title, title), fields = v_fields, after_note = case when p ? 'after_note' then nullif(left(btrim(p ->> 'after_note'), 200), '') else after_note end, updated_at = clock_timestamp()
     where id = d.id returning * into d;
   return jsonb_build_object('ok', true, 'updated_at', d.updated_at);
 end $$;
@@ -335,6 +365,7 @@ begin
   if d.updated_at is distinct from (p ->> 'updated_at')::timestamptz then raise exception 'Someone changed this document just now. Look at it again, then send it.' using errcode = 'P0001'; end if;
   perform app.sign_fields_check(d.fields, d.pages, (select count(*)::integer from app.sign_doc_signer where doc_id = d.id));
   for s in select * from app.sign_doc_signer where doc_id = d.id order by place loop
+    if s.email = 'deleted@example.invalid' then raise exception 'Somebody on the list deleted their account. Name another person.' using errcode = 'P0001'; end if;
     if not exists (select 1 from jsonb_array_elements(d.fields) f where f ->> 'kind' = 'signature' and coalesce((f ->> 'n')::integer, 0) = s.place) then raise exception 'Add a place for the signature of %.', s.name using errcode = 'P0001'; end if;
   end loop;
   if exists (select 1 from jsonb_array_elements(d.fields) f where f ->> 'who' = 'us' and f ->> 'kind' = 'text' and btrim(coalesce(f ->> 'value', '')) = '') then raise exception 'Fill in the places that are ours, or give them to a signer.' using errcode = 'P0001'; end if;
@@ -346,7 +377,7 @@ end $$;
 /* what: remind (signer: one, or everyone who may be reminded), link (signer), withdraw (note), reopen, copy */
 create function app.sign_doc_act(p jsonb, p_staff uuid, p_role text) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare d app.sign_doc := app.sign_doc_get(p ->> 'id', p_role); n app.sign_doc; s app.sign_doc_signer; v_what text := p ->> 'what'; v_state text := app.sign_doc_state(d); v_to uuid[]; v_note text := nullif(left(btrim(coalesce(p ->> 'note', '')), 300), '');
-  v_mail jsonb := '[]'; v_any boolean := exists (select 1 from app.sign_doc_signature g where g.doc_id = d.id);
+  v_mail jsonb; v_any boolean := exists (select 1 from app.sign_doc_signature g where g.doc_id = d.id);
 begin
   if v_what = 'remind' then
     if d.status <> 'sent' then raise exception 'This document is not waiting for a signature.' using errcode = 'P0001'; end if;
@@ -366,17 +397,14 @@ begin
     if v_any and length(coalesce(v_note, '')) < 5 then raise exception 'Somebody has signed it already. Write why it is withdrawn: they are told.' using errcode = 'P0001'; end if;
     update app.sign_doc set status = 'withdrawn', withdrawn_at = now(), withdrawn_why = v_note, updated_at = clock_timestamp() where id = d.id;
     update app.sign_doc_signer set link_hashes = '{}' where doc_id = d.id;
-    for s in select * from app.sign_doc_signer where doc_id = d.id and signed_at is not null order by place loop
-      v_mail := v_mail || jsonb_build_array(jsonb_build_object('code', 'document_withdrawn', 'to', s.email, 'dedupe', 'document_withdrawn:' || s.id, 'vars', jsonb_build_object('name', s.name, 'number', d.number, 'title', d.title, 'note', v_note)));
-    end loop;
+    insert into app.sign_doc_notice (doc_id, signer_id, code) select d.id, x.id, 'document_withdrawn' from app.sign_doc_signer x where x.doc_id = d.id and x.signed_at is not null order by x.place;
     perform app.sign_doc_said(d.id, d.number, 'withdrawn', p_staff);
-    return jsonb_build_object('ok', true, 'mail', v_mail);
   elsif v_what = 'reopen' then
     if v_any then raise exception 'Somebody has signed it, so it cannot be changed. Make a new one from it.' using errcode = 'P0001'; end if;
     if v_state not in ('expired', 'withdrawn') then raise exception 'Withdraw it first, then change it.' using errcode = 'P0001'; end if;
     if d.files_gone_at is not null then raise exception 'Its PDF was deleted. Upload it again.' using errcode = 'P0001'; end if;
     update app.sign_doc_signer set link_hashes = '{}', link_until = null, told_at = null, told_count = 0, opened_at = null where doc_id = d.id;
-    update app.sign_doc set status = 'draft', sent_key = null, sent_sha256 = null, sent_at = null, withdrawn_at = null, withdrawn_why = null, updated_at = clock_timestamp() where id = d.id;
+    update app.sign_doc set status = 'draft', old_keys = old_keys || sent_key, sent_key = null, sent_sha256 = null, sent_at = null, withdrawn_at = null, withdrawn_why = null, updated_at = clock_timestamp() where id = d.id;
     perform app.sign_doc_said(d.id, d.number, 'open again to change', p_staff);
   elsif v_what = 'copy' then
     -- a new draft beside this one: for a longer or later period, or after a change. The earlier one keeps standing.
@@ -431,7 +459,7 @@ begin
   if s.signed_at is null and s.link_until <= now() then return null; end if;
   return jsonb_build_object('key', d.sent_key, 'sha256', d.sent_sha256, 'name', d.number);
 end $$;
-/* p: method, signed_name, drawn_key, consent, consent_text, file_sha256 (of the PDF they read), values, ip, user_agent */
+/* p: method, signed_name, drawn_key, drawn_sha256, consent, consent_text, file_sha256 (of the PDF they read), values, ip, user_agent */
 create function app.sign_sign(p_token text, p jsonb) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare s app.sign_doc_signer := app.sign_by_token(p_token); d app.sign_doc; g app.sign_doc_signature; f jsonb; v jsonb := '{}'; t text; c constant text := '[^[:alnum:]]+'; v_gone constant text := 'This link does not work any more. Ask us for a new one.'; v_all boolean;
 begin
@@ -443,7 +471,7 @@ begin
   if d.status <> 'sent' or s.link_until <= now() or not s.link_hashes @> array[app.sign_sha(p_token)] then raise exception '%', v_gone using errcode = 'P0001'; end if;
   if p ->> 'file_sha256' is distinct from d.sent_sha256 then raise exception 'This document has changed. Reload the page and read it again before you sign.' using errcode = 'P0001'; end if;
   if p -> 'consent' is distinct from 'true'::jsonb or length(coalesce(p ->> 'consent_text', '')) < 10 then raise exception 'Tick the box to agree to sign electronically.' using errcode = 'P0001'; end if;
-  if coalesce(p ->> 'method', '') not in ('typed', 'drawn') or (p ->> 'method' = 'drawn' and coalesce(p ->> 'drawn_key', '') !~ '^sign/[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.png$') then raise exception 'Type your name or draw your signature.' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'method', '') not in ('typed', 'drawn') or (p ->> 'method' = 'drawn' and coalesce(p ->> 'drawn_key', '') !~ '^sign/[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.png$') or (p ->> 'method' = 'drawn' and coalesce(p ->> 'drawn_sha256', '') !~ '^[0-9a-f]{64}$') then raise exception 'Type your name or draw your signature.' using errcode = 'P0001'; end if;
   t := regexp_replace(lower(coalesce(p ->> 'signed_name', '')), c, '', 'g');
   if t = '' or t is distinct from regexp_replace(lower(s.name), c, '', 'g') then raise exception 'Type your full name as it appears on the document: %.', s.name using errcode = 'P0001'; end if;
   for f in select value from jsonb_array_elements(d.fields) where value ->> 'who' = 'signer' and value ->> 'kind' in ('text', 'check') and coalesce((value ->> 'n')::integer, 0) = s.place loop
@@ -454,11 +482,11 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('app.sign_doc_signature', 0));
   -- the time is the database's own clock at the moment of signing
   g.signer_id := s.id; g.doc_id := d.id; g.number := d.number; g.signed_at := clock_timestamp(); g.signer_name := s.name; g.signer_email := s.email; g.method := p ->> 'method'; g.signed_name := btrim(left(p ->> 'signed_name', 120));
-  g.drawn_key := case when p ->> 'method' = 'drawn' then p ->> 'drawn_key' end; g.consent_text := left(p ->> 'consent_text', 500); g.file_sha256 := d.sent_sha256; g.answers_sha256 := app.sign_sha(v::text); g.ip := left(p ->> 'ip', 64); g.user_agent := left(p ->> 'user_agent', 300);
+  g.drawn_key := case when p ->> 'method' = 'drawn' then p ->> 'drawn_key' end; g.drawn_sha256 := case when p ->> 'method' = 'drawn' then p ->> 'drawn_sha256' end; g.consent_text := left(p ->> 'consent_text', 500); g.file_sha256 := d.sent_sha256; g.answers_sha256 := app.sign_sha(v::text); g.ip := left(p ->> 'ip', 64); g.user_agent := left(p ->> 'user_agent', 300);
   select evidence_sha256 into g.previous_sha256 from app.sign_doc_signature order by id desc limit 1;
   g.evidence_sha256 := app.sign_evidence(g);
-  insert into app.sign_doc_signature (signer_id, doc_id, number, signed_at, signer_name, signer_email, method, signed_name, drawn_key, consent_text, file_sha256, answers_sha256, ip, user_agent, previous_sha256, evidence_sha256)
-    values (g.signer_id, g.doc_id, g.number, g.signed_at, g.signer_name, g.signer_email, g.method, g.signed_name, g.drawn_key, g.consent_text, g.file_sha256, g.answers_sha256, g.ip, g.user_agent, g.previous_sha256, g.evidence_sha256);
+  insert into app.sign_doc_signature (signer_id, doc_id, number, signed_at, signer_name, signer_email, method, signed_name, drawn_key, drawn_sha256, consent_text, file_sha256, answers_sha256, ip, user_agent, previous_sha256, evidence_sha256)
+    values (g.signer_id, g.doc_id, g.number, g.signed_at, g.signer_name, g.signer_email, g.method, g.signed_name, g.drawn_key, g.drawn_sha256, g.consent_text, g.file_sha256, g.answers_sha256, g.ip, g.user_agent, g.previous_sha256, g.evidence_sha256);
   update app.sign_doc_signer set signed_at = g.signed_at, opened_at = coalesce(opened_at, g.signed_at), answers = v where id = s.id;
   v_all := not exists (select 1 from app.sign_doc_signer x where x.doc_id = d.id and x.signed_at is null);
   if v_all then
@@ -477,22 +505,44 @@ begin
   with due as (select id from app.sign_doc where status = 'signed' and filed_at is null and (copy_after is null or copy_after <= now()) order by signed_at limit greatest(1, least(p_limit, 20)) for update skip locked),
   t as (update app.sign_doc d set copy_after = now() + interval '5 minutes', copy_tries = d.copy_tries + 1 from due where d.id = due.id returning d.*)
   select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'number', t.number, 'title', t.title, 'sent_key', t.sent_key, 'sent_sha256', t.sent_sha256, 'signed_at', t.signed_at, 'fields', t.fields, 'tries', t.copy_tries,
-    'signers', (select jsonb_agg(jsonb_build_object('place', s.place, 'name', g.signer_name, 'email', g.signer_email, 'opened_at', s.opened_at, 'signed_at', g.signed_at, 'method', g.method, 'signed_name', g.signed_name, 'drawn_key', g.drawn_key, 'answers', s.answers,
+    'signers', (select jsonb_agg(jsonb_build_object('place', s.place, 'name', g.signer_name, 'email', g.signer_email, 'opened_at', s.opened_at, 'signed_at', g.signed_at, 'method', g.method, 'signed_name', g.signed_name, 'drawn_key', g.drawn_key, 'drawn_sha256', g.drawn_sha256, 'answers', s.answers,
       'consent_text', g.consent_text, 'ip', g.ip, 'user_agent', g.user_agent, 'evidence_sha256', g.evidence_sha256) order by s.place) from app.sign_doc_signer s join app.sign_doc_signature g on g.signer_id = s.id where s.doc_id = t.id))), '[]') into v from t;
   return v;
 end $$;
-/* once: the copy is filed, and everyone who signed and the staff member who sent it hear of it */
-create function app.sign_copy_filed(p_id uuid, p_key text, p_sha256 text) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
-declare d app.sign_doc; s app.sign_doc_signer; w app.staff; v jsonb := '[]';
+/* once: the copy is filed, and everyone who signed and the staff member who made it are to hear of it */
+create function app.sign_copy_filed(p_id uuid, p_key text, p_sha256 text) returns boolean language plpgsql security definer set search_path = app, pg_temp as $$
+declare d app.sign_doc;
 begin
   update app.sign_doc set copy_key = p_key, copy_sha256 = p_sha256, filed_at = now(), copy_error = null where id = p_id and status = 'signed' and filed_at is null returning * into d;
-  if d.id is null then return jsonb_build_object('mail', v); end if;
-  for s in select * from app.sign_doc_signer where doc_id = d.id order by place loop v := v || jsonb_build_array(app.sign_mail(s.id, 'document_signed') - 'signer'); end loop;
-  select * into w from app.staff where id = d.created_by and active;
-  if w.id is not null and w.email is not null then v := v || jsonb_build_array(jsonb_build_object('code', 'staff_document_signed', 'to', w.email, 'dedupe', 'staff_document_signed:' || d.id, 'vars', jsonb_build_object('name', w.name, 'number', d.number, 'title', d.title, 'id', d.id))); end if;
+  if d.id is null then return false; end if;
+  insert into app.sign_doc_notice (doc_id, signer_id, code) select d.id, s.id, 'document_signed' from app.sign_doc_signer s where s.doc_id = d.id order by s.place;
+  if d.created_by is not null then insert into app.sign_doc_notice (doc_id, code) values (d.id, 'staff_document_signed'); end if;
   perform app.sign_doc_said(d.id, d.number, 'signed copy ready', null);
-  return jsonb_build_object('mail', v);
+  return true;
 end $$;
+/* the emails that are due. Each is taken for a while and comes back until the server says it is on its way (sign_notices_sent);
+   the desk gets a To do at the fifth try, and after 10 it ends */
+create function app.sign_notices_take(p_limit integer default 20) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare n app.sign_doc_notice; d app.sign_doc; s app.sign_doc_signer; w app.staff; m jsonb; v jsonb := '[]';
+begin
+  for n in select * from app.sign_doc_notice where sent_at is null and try_at <= now() and tries < 10 order by try_at, id limit greatest(1, least(p_limit, 50)) for update skip locked loop
+    update app.sign_doc_notice set tries = tries + 1, try_at = now() + make_interval(mins => 5 * (tries + 1) * (tries + 1)) where id = n.id;
+    select * into d from app.sign_doc where id = n.doc_id;
+    if n.signer_id is null then
+      select * into w from app.staff where id = d.created_by and active;
+      -- they left since: nobody to tell
+      if coalesce(w.email, '') = '' then update app.sign_doc_notice set sent_at = now() where id = n.id; continue; end if;
+      m := jsonb_build_object('to', w.email, 'vars', jsonb_build_object('name', w.name, 'number', d.number, 'title', d.title, 'id', d.id));
+    else
+      select * into s from app.sign_doc_signer where id = n.signer_id;
+      m := case when n.code = 'document_signed' then app.sign_mail(s.id, n.code) - 'signer' else jsonb_build_object('to', s.email, 'vars', jsonb_build_object('name', s.name, 'number', d.number, 'title', d.title, 'note', d.withdrawn_why)) end;
+    end if;
+    if n.tries = 4 then perform app.sign_doc_todo(d.id, left(d.number || ': an email to ' || (m #>> '{vars,name}') || ' does not go out. Call them.', 240), d.desk); end if;
+    v := v || jsonb_build_array(m || jsonb_build_object('code', n.code, 'dedupe', n.code || ':' || n.id, 'notice', n.id));
+  end loop;
+  return v;
+end $$;
+create function app.sign_notices_sent(p_ids bigint[]) returns void language sql security definer set search_path = app, pg_temp as $$ update app.sign_doc_notice set sent_at = now() where id = any (p_ids) and sent_at is null $$;
 /* tried again after 1, 5, 15 and then every 60 minutes; the desk gets a To do at the fifth failure. The signatures are safe. */
 create function app.sign_copy_failed(p_id uuid, p_error text) returns void language plpgsql security definer set search_path = app, pg_temp as $$
 declare d app.sign_doc;
@@ -504,26 +554,35 @@ end $$;
 -- ------------------------------------------------------------------ people who were merged, or who deleted their account
 create function app.sign_doc_party_moved(p_kind text, p_from uuid, p_to uuid) returns void language sql security definer set search_path = app, pg_temp as $$
   update app.sign_doc_signer set party_id = p_to where party_kind = p_kind and party_id = p_from $$;
-/* what they have not signed is withdrawn and forgotten; what is signed stays, as the record of both sides */
+/* What they signed stays, as the record of both sides. Their name and email leave everything they had not signed. When nobody has
+   signed, that document is withdrawn; when somebody has, a person decides: the desk gets a To do, and a withdrawal then tells those
+   who signed why. */
 create function app.sign_doc_party_gone(p_kind text, p_id uuid) returns void language plpgsql security definer set search_path = app, pg_temp as $$
-declare d app.sign_doc;
+declare d app.sign_doc; v_any boolean;
 begin
-  for d in select x.* from app.sign_doc x where x.status <> 'signed' and exists (select 1 from app.sign_doc_signer s where s.doc_id = x.id and s.party_kind = p_kind and s.party_id = p_id) for update loop
+  for d in select x.* from app.sign_doc x where x.status <> 'signed' and exists (select 1 from app.sign_doc_signer s where s.doc_id = x.id and s.party_kind = p_kind and s.party_id = p_id and s.signed_at is null) for update loop
+    v_any := exists (select 1 from app.sign_doc_signature g where g.doc_id = d.id);
+    update app.sign_doc_signer set name = 'Deleted account ' || place, email = 'deleted@example.invalid', party_kind = 'other', party_id = null, link_hashes = '{}', link_until = least(link_until, now()) where doc_id = d.id and signed_at is null and party_kind = p_kind and party_id = p_id;
+    if v_any then
+      if d.status = 'sent' then perform app.sign_doc_todo(d.id, d.number || ': somebody who still had to sign deleted their account. Withdraw it, or make a new one from it.', d.desk); end if;
+      continue;
+    end if;
     if d.status <> 'withdrawn' then update app.sign_doc set status = 'withdrawn', withdrawn_at = now(), withdrawn_why = 'The account was deleted', updated_at = clock_timestamp() where id = d.id; end if;
     update app.sign_doc_signer set link_hashes = '{}' where doc_id = d.id;
-    update app.sign_doc_signer set name = 'Deleted account ' || place, email = 'deleted@example.invalid', party_kind = 'other', party_id = null where doc_id = d.id and signed_at is null and party_kind = p_kind and party_id = p_id;
-    if not exists (select 1 from app.sign_doc_signature g where g.doc_id = d.id) then update app.sign_doc set fields = '[]', after_note = null where id = d.id; end if;
+    update app.sign_doc set fields = '[]', after_note = null where id = d.id;
   end loop;
 end $$;
-/* PDFs of those documents, when nobody signed and no other document uses the file: the tick deletes them, then says so */
+/* PDFs of those documents, when nobody signed and no document that stays uses the file: the tick deletes them, then says so */
 create function app.sign_files_due() returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'keys', (select coalesce(jsonb_agg(k), '[]') from unnest(array[d.file_key, d.sent_key]) k where k is not null and not exists (select 1 from app.sign_doc o where o.id <> d.id and o.files_gone_at is null and k in (o.file_key, o.sent_key))))), '[]')
-  from (select * from app.sign_doc x where x.status = 'withdrawn' and x.files_gone_at is null and exists (select 1 from app.sign_doc_signer s where s.doc_id = x.id and s.email = 'deleted@example.invalid')
-    and not exists (select 1 from app.sign_doc_signature g where g.doc_id = x.id) order by x.updated_at limit 20) d $$;
+  with due as (select x.* from app.sign_doc x where x.status = 'withdrawn' and x.files_gone_at is null and exists (select 1 from app.sign_doc_signer s where s.doc_id = x.id and s.email = 'deleted@example.invalid')
+    and not exists (select 1 from app.sign_doc_signature g where g.doc_id = x.id))
+  select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'keys', (select coalesce(jsonb_agg(k), '[]') from unnest(array[d.file_key, d.sent_key] || d.old_keys) k where k is not null
+    and not exists (select 1 from app.sign_doc o where o.files_gone_at is null and k = any (array[o.file_key, o.sent_key] || o.old_keys) and o.id not in (select id from due))))), '[]')
+  from (select * from due order by updated_at limit 20) d $$;
 create function app.sign_files_gone(p_ids uuid[]) returns void language sql security definer set search_path = app, pg_temp as $$ update app.sign_doc set files_gone_at = now() where id = any (p_ids) and status = 'withdrawn' and files_gone_at is null $$;
 
 do $$ declare t text; f record; begin
-  foreach t in array array['sign_doc', 'sign_doc_signer', 'sign_doc_mail', 'sign_doc_signature'] loop
+  foreach t in array array['sign_doc', 'sign_doc_signer', 'sign_doc_mail', 'sign_doc_notice', 'sign_doc_signature'] loop
     execute format('alter table app.%I enable row level security', t);
     execute format('revoke all on app.%I from public, anon, authenticated, service_role', t);
     execute format('grant select on app.%I to service_role', t);
@@ -532,7 +591,7 @@ do $$ declare t text; f record; begin
   -- as everywhere in the kit: the server's role may read and call, writes go through the functions, and the public roles get
   -- nothing. A business whose server role has one door only takes the grants it does not use away again after this file.
   for f in select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as trig from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'app' and (p.proname like 'sign\_doc%' or p.proname = any (array['sign_sha', 'sign_evidence', 'sign_signer_json', 'sign_people', 'sign_people_find', 'sign_plain',
-      'sign_signers_set', 'sign_fields_check', 'sign_signer_link', 'sign_mail', 'sign_by_token', 'sign_page', 'sign_page_file', 'sign_sign', 'sign_copies_take', 'sign_copy_filed', 'sign_copy_failed', 'sign_files_due', 'sign_files_gone'])) loop
+      'sign_signers_set', 'sign_fields_check', 'sign_signer_link', 'sign_mail', 'sign_by_token', 'sign_page', 'sign_page_file', 'sign_sign', 'sign_copies_take', 'sign_copy_filed', 'sign_copy_failed', 'sign_notices_take', 'sign_notices_sent', 'sign_files_due', 'sign_files_gone'])) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not f.trig then execute format('grant execute on function %s to service_role', f.sig); end if;
   end loop;

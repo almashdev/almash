@@ -6,7 +6,7 @@ import { SIGN_MAIL_SAMPLE, SIGN_MAILS, signMailWords, type SignMailCode } from '
 import { fillKnown, findFields, notPrintable, onPage, problems, readFields, shareOut, signDay, stateLine, withoutSigner, type DocRow, type Field, type SignerRow } from './model.ts';
 import { readPages, type PdfDoc } from './pdf-view.ts';
 import { samplePdf } from './sample.ts';
-import { drawnSignature, openUpload, sentPdf, signedPages, smallEnough } from './stamp.ts';
+import { drawnSignature, openUpload, sentPdf, signedPages } from './stamp.ts';
 
 // Documents to sign: the places found in a PDF, who they belong to, what a saved place may hold, and the PDFs.
 const { getDocument } = (await import('pdfjs-dist/legacy/build/pdf.mjs' as string)) as { getDocument(o: object): { promise: Promise<PdfDoc> } };
@@ -102,10 +102,13 @@ describe('the PDFs', () => {
     await assert.rejects(openUpload(Buffer.from('%PDF-1.7 broken')), /could not be read|no pages/);
     assert.deepEqual(await openUpload(await samplePdf()), { pages: 2 });
     // a small file that unpacks to a very large one, and packing we cannot measure
-    const packed = (dict: string, body: Buffer) => Buffer.concat([Buffer.from(`%PDF-1.7\n1 0 obj\n<< /Type /ObjStm ${dict} >>\nstream\n`), body, Buffer.from('\nendstream\nendobj\n')]);
-    assert.equal(smallEnough(packed('/Filter /FlateDecode', deflateSync(Buffer.alloc(1000)))), true);
-    assert.equal(smallEnough(packed('/Filter /FlateDecode', deflateSync(Buffer.alloc(30 << 20)))), false);
-    assert.equal(smallEnough(packed('/Filter [/FlateDecode /FlateDecode]', deflateSync(Buffer.alloc(10)))), false);
+    const packed = (dict: string, body: Buffer) => Buffer.concat([Buffer.from(`%PDF-1.7\n1 0 obj\n<< /Type /ObjStm /N 0 /First 0 ${dict} >>\nstream\n`), body, Buffer.from('\nendstream\nendobj\n')]);
+    const big = deflateSync(Buffer.alloc(30 << 20));
+    await assert.rejects(openUpload(packed('/Filter /FlateDecode', deflateSync(Buffer.alloc(1000)))), /could not be read/);
+    await assert.rejects(openUpload(packed('/Filter /FlateDecode', big)), /packed in a way/);
+    await assert.rejects(openUpload(packed('/Filter /FlateDecode /Note (1 0 obj)', big)), /packed in a way/, 'a file cannot dress its stream up');
+    await assert.rejects(openUpload(packed(`/Filter /FlateDecode ${' '.repeat(9000)}`, big)), /packed in a way/);
+    await assert.rejects(openUpload(packed('/Filter [/FlateDecode /FlateDecode]', deflateSync(Buffer.alloc(10)))), /packed in a way/);
     await assert.rejects(openUpload(packed('/Filter /LZWDecode', Buffer.alloc(9))), /packed in a way/);
   });
   it('sends no link, file or action that was hidden in the upload', async () => {
@@ -140,4 +143,24 @@ it('a drawn signature: what a canvas makes, without anything else in the file', 
 it('every email has its words, and refuses to go out without a value', () => {
   for (const code of Object.keys(SIGN_MAILS) as SignMailCode[]) { const w = signMailWords(code, SIGN_MAIL_SAMPLE); assert.ok(w.subject.includes('DOC-1001') && w.paragraphs[0]!.startsWith('Hi Sam,')); assert.doesNotMatch(JSON.stringify(w), /[\u2013\u2014]/); }
   assert.throws(() => signMailWords('document_to_sign', { ...SIGN_MAIL_SAMPLE, url: '' }), /url is missing/);
+});
+
+it('the PDF that is sent: a filled-in form field is printed or refused, never dropped; nothing in it runs', async () => {
+  const { PDFDocument, PDFName, PDFHexString, PDFString, StandardFonts, decodePDFRawStream, PDFRawStream } = await import('pdf-lib');
+  const make = async (o: { bad?: boolean } = {}) => {
+    const doc = await PDFDocument.create(), pg = doc.addPage([400, 400]), form = doc.getForm(), helv = await doc.embedFont(StandardFonts.Helvetica);
+    // an empty signature field with no picture of its own comes first
+    const sig = doc.context.register(doc.context.obj({ FT: 'Sig', T: PDFString.of('empty_sig'), Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 20], P: pg.ref }));
+    form.acroForm.addField(sig); pg.node.addAnnot(sig);
+    const price = form.createTextField('price'); price.setText('PRICE500'); price.addToPage(pg, { x: 20, y: 200, width: 120, height: 20 }); price.updateAppearances(helv);
+    if (o.bad) { price.acroField.dict.set(PDFName.of('V'), PDFHexString.fromText('Łódź')); for (const w of price.acroField.getWidgets()) w.dict.delete(PDFName.of('AP')); }
+    doc.catalog.set(PDFName.of('Outlines'), doc.context.obj({ Type: 'Outlines', First: { Title: PDFString.of('x'), A: { S: 'JavaScript', JS: PDFString.of('app.alert(1)') } } }));
+    return doc.save({ updateFieldAppearances: false });
+  };
+  const out = await PDFDocument.load(await sentPdf(await make(), [], new Date(0)));
+  assert.equal(out.getForm().getFields().length, 0);
+  assert.equal(out.catalog.has(PDFName.of('Outlines')), false);
+  const drawn = out.context.enumerateIndirectObjects().flatMap(([, o]) => (o instanceof PDFRawStream && o.dict.lookup(PDFName.of('Subtype')) === PDFName.of('Form') ? [Buffer.from(decodePDFRawStream(o).decode()).toString('latin1')] : []));
+  assert.ok(drawn.some((d) => d.includes(Buffer.from('PRICE500').toString('hex').toUpperCase())), 'the price is on the page');
+  await assert.rejects(openUpload(await make({ bad: true })), /"price" is filled in, but it cannot be printed/);
 });

@@ -1,4 +1,5 @@
-import type { PDFFont, PDFPage } from 'pdf-lib';
+import type { PDFDocument, PDFField, PDFFont, PDFPage, PDFRawStream } from 'pdf-lib';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { constants, inflateSync } from 'node:zlib';
 import { initialsOf, signerOf, type Field } from './model.ts';
 
@@ -9,37 +10,52 @@ const lib = () => import('pdf-lib');
 const SAFE_NOTES = new Set(['/Text', '/FreeText', '/Line', '/Square', '/Circle', '/Polygon', '/PolyLine', '/Highlight', '/Underline', '/Squiggly', '/StrikeOut', '/Stamp', '/Caret', '/Ink']);
 export class PdfRefusal extends Error {}
 
-/** pdf-lib unpacks every object stream before anything can be counted, so a small file could fill the memory. Each is unpacked
- *  here first with a limit: 24 MB in one, 60 MB together. A stream packed in another way than Flate is refused. */
-export function smallEnough(bytes: Uint8Array): boolean {
-  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let total = 0;
-  for (let at = b.indexOf('stream'); at >= 0; at = b.indexOf('stream', at + 6)) {
-    if (b.toString('latin1', at - 3, at) === 'end') continue;
-    const from = Math.max(b.lastIndexOf('obj', at), at - 4000, 0), dict = b.toString('latin1', from, at).replace(/#([0-9a-f]{2})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
-    if (!/\/(ObjStm|XRef)\b/.test(dict)) continue;
-    const filter = /\/Filter\s*(\[[^\]]*\]|\/\w+)/.exec(dict)?.[1];
-    if (!filter) { if (/\/Filter/.test(dict)) return false; continue }
-    if (!/^\[?\s*\/FlateDecode\s*\]?$/.test(filter)) return false;
-    const start = at + 6 + (b[at + 6] === 13 ? (b[at + 7] === 10 ? 2 : 1) : b[at + 6] === 10 ? 1 : 0);
-    const end = b.indexOf('endstream', start);
-    try { total += inflateSync(b.subarray(start, end < 0 ? undefined : end), { maxOutputLength: 24 << 20, finishFlush: constants.Z_SYNC_FLUSH }).length } catch (e) {
-      if ((e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE') return false;   // a broken one is pdf-lib's to refuse
+/** pdf-lib unpacks every object stream while it reads a file, so a small file could fill the memory. Each stream is unpacked here
+ *  first with a limit, just before the reader takes it: 24 MB in one, 60 MB in a file, only the usual packing (Flate). The check
+ *  sits on pdf-lib's own two stream readers, so it sees exactly the stream they see; a file cannot dress it up as something else. */
+const reading = new AsyncLocalStorage<{ total: number; bad: boolean }>();
+let guarded = false;
+async function load(bytes: Uint8Array): Promise<PDFDocument> {
+  const L = await lib();
+  if (!guarded) {
+    guarded = true;
+    for (const P of [L.PDFObjectStreamParser, L.PDFXRefStreamParser] as Array<{ forStream: (s: PDFRawStream, wait?: () => boolean) => unknown }>) {
+      const open = P.forStream;
+      P.forStream = (s, wait) => {
+        const now = reading.getStore();
+        if (now) {
+          let f = s.dict.lookup(L.PDFName.of('Filter'));
+          if (f instanceof L.PDFArray && f.size() === 1) f = f.lookup(0);
+          try {
+            if (f && f !== L.PDFName.of('FlateDecode')) throw new Error('packing');
+            now.total += f ? inflateSync(s.contents, { maxOutputLength: 24 << 20, finishFlush: constants.Z_SYNC_FLUSH }).length : s.contents.length;
+            if (now.total > 60 << 20) throw new Error('size');
+          } catch { now.bad = true; throw new Error('This PDF is packed in a way that is not safe to open.'); }
+        }
+        return open(s, wait);
+      };
     }
-    if (total > 60 << 20) return false;
   }
-  return true;
+  const state = { total: 0, bad: false };
+  const said = () => new PdfRefusal('This PDF is packed in a way we cannot open safely. Print it to a new PDF and upload that one.');
+  try {
+    const doc = await reading.run(state, () => L.PDFDocument.load(bytes, { updateMetadata: false }));
+    if (state.bad) throw said();
+    return doc;
+  } catch (e) { throw state.bad ? said() : e; }
 }
 
-/** Opens an upload: locked, broken and empty files are refused in plain words. */
+/** Opens an upload: locked, broken and empty files are refused in plain words, and so is one that could not be sent later. */
 export async function openUpload(bytes: Uint8Array): Promise<{ pages: number }> {
-  const { PDFDocument } = await lib();
   let pages: number;
-  if (!smallEnough(bytes)) throw new PdfRefusal('This PDF is packed in a way we cannot open safely. Print it to a new PDF and upload that one.');
-  try { pages = (await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount() } catch (e) {
+  try { pages = (await load(bytes)).getPageCount() } catch (e) {
+    if (e instanceof PdfRefusal) throw e;
     throw new PdfRefusal(/encrypt/i.test((e as Error).message) ? 'This PDF is locked with a password. Save a copy without the password and upload that one.' : 'This PDF could not be read. Save it again as a PDF and try once more.');
   }
   if (!pages) throw new PdfRefusal('This PDF has no pages.');
+  try { await sentPdf(bytes, [], new Date(0)) } catch (e) {
+    throw e instanceof PdfRefusal ? e : new PdfRefusal('This PDF could not be prepared. Print it to a new PDF and upload that one.');
+  }
   return { pages }
 }
 
@@ -86,16 +102,23 @@ function tick(pg: PDFPage, f: Field, t: Tools) {
 /** The copy the signer reads: our values printed, the PDF's own form fields made part of the page, nothing in it that runs. */
 export async function sentPdf(upload: Uint8Array, fields: readonly Field[], at: Date): Promise<Uint8Array> {
   const L = await lib();
-  const doc = await L.PDFDocument.load(upload, { updateMetadata: false });
-  for (const k of ['OpenAction', 'AA', 'AF']) doc.catalog.delete(L.PDFName.of(k));
+  const doc = await load(upload);
+  for (const k of ['OpenAction', 'AA', 'AF', 'Outlines']) doc.catalog.delete(L.PDFName.of(k));
   const names = doc.catalog.lookup(L.PDFName.of('Names'));
   if (names instanceof L.PDFDict) for (const k of ['JavaScript', 'EmbeddedFiles']) names.delete(L.PDFName.of(k));
   if (doc.catalog.has(L.PDFName.of('AcroForm'))) {
-    const form = doc.getForm();
-    try { form.flatten() } catch {
-      // a field with no picture of its own cannot be made part of the page: it is taken off
-      for (const f of form.getFields()) try { form.removeField(f) } catch { /* it stays as it is */ }
+    const form = doc.getForm(), picture = form as unknown as { findWidgetAppearanceRef(f: PDFField, w: unknown): unknown };
+    const filled = (f: PDFField) => { const v = f.acroField.dict.lookup(L.PDFName.of('V')); return !!v && !['()', '<>', '/Off', '[ ]'].includes(String(v)); };
+    // field by field: one that cannot be made part of the page is taken off when it is empty. What somebody filled in is never
+    // dropped without a word: staff saw it in the upload, and the signer would not.
+    for (const f of form.getFields()) try {
+      if (f.needsAppearancesUpdate()) f.defaultUpdateAppearances(form.getDefaultFont());
+      for (const w of f.acroField.getWidgets()) picture.findWidgetAppearanceRef(f, w);
+    } catch {
+      if (filled(f)) throw new PdfRefusal(`The form field "${f.getName().slice(0, 60)}" is filled in, but it cannot be printed on the page. Print the PDF to a new PDF and upload that one.`);
+      try { form.removeField(f) } catch { form.acroForm.removeField(f.acroField) }
     }
+    form.flatten({ updateFieldAppearances: false });
   }
   const t: Tools = { font: await doc.embedFont(L.StandardFonts.Helvetica), degrees: L.degrees, ink: L.rgb(0.05, 0.05, 0.08) }
   const pages = doc.getPages();
@@ -123,7 +146,7 @@ export interface Signed { n: number; name: string; signedName: string; date: str
 /** The values and signatures of these signers on the copy they read. The places of anyone else stay as they are. */
 export async function signedPages(sent: Uint8Array, fields: readonly Field[], signers: readonly Signed[], o: { title: string; at: Date }): Promise<Uint8Array> {
   const L = await lib();
-  const doc = await L.PDFDocument.load(sent, { updateMetadata: false });
+  const doc = await load(sent);
   const t: Tools = { font: await doc.embedFont(L.StandardFonts.Helvetica), degrees: L.degrees, ink: L.rgb(0.05, 0.05, 0.08) }
   const script: Tools = { ...t, font: await doc.embedFont(L.StandardFonts.TimesRomanItalic), ink: L.rgb(0.05, 0.1, 0.4) }
   const pages = doc.getPages();
