@@ -8,7 +8,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.87.0 (REQ-112): `sql/agent-undo.sql.tmpl` and `agents`: what every agent changed, with undo for an Admin: docs/changes/kit-0.87.0.md.
 0.86.0 (REQ-112): pages people found in search stay in search (`sql/seo-earned.sql.tmpl`, `seo` `earnedPages`) and a check of how much text sibling pages share (`almash-page-duplication`): docs/changes/kit-0.86.0.md.
-0.87.0 (REQ-112): `list` with `sql/list-sorts.sql.tmpl`: find, filter and sort above every staff list, each person's sort remembered; `almash-density-rules` (calm work pages); locks last in a new migration; What's new waits while something is under way; a crash names the part that failed; `platform` `tick` spreads the jobs: docs/changes/kit-0.88.0.md.
+0.88.0 (REQ-112): `list` with `sql/list-sorts.sql.tmpl`: find, filter and sort above every staff list, each person's sort remembered; `almash-density-rules` (calm work pages); locks last in a new migration; What's new waits while something is under way; a crash names the part that failed; `platform` `tick` spreads the jobs: docs/changes/kit-0.88.0.md.
 0.85.1 (REQ-113): the app's Live map starts after its page has slid in, so the count and the list show at once: docs/changes/kit-0.85.1.md.
 0.84.0 (REQ-105): `sql/invite-who.sql.tmpl`: a first email to a business goes only to a shared mailbox at its own website: docs/changes/kit-0.84.0.md.
 0.82.0 (REQ-120): a store app is signed for real alerts (`native-app/glance-plugin`, `almash-check-ipa`), refused phone alerts are said (`push` `phoneAlertsRefused`), and an app reads once more while the site starts again (`native-app/api-core`): docs/changes/kit-0.82.0.md.
