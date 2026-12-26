@@ -16,6 +16,7 @@ test('the address passes the hash of the key, never the key, and only the listed
   assert.equal((await POST(post('{"op":"next"}', null))).status, 401);
   assert.equal((await POST(post('{"op":"next"}', 'agk_short'))).status, 401);
   assert.equal((await POST(post('{"op":"drop"}'))).status, 400);
+  assert.equal((await agentRoute(async () => ({ ok: true, held: 0 }))(post('{"op":"pause_hold"}'))).status, 200);
   assert.equal((await POST(post('null'))).status, 400);
   assert.equal((await POST(post('nope'))).status, 400);
   assert.equal((await POST(post('x'.repeat(100_001)))).status, 413);
@@ -35,6 +36,8 @@ test('the panel form and the state words', () => {
   assert.deepEqual(deskAction(fd({ action: 'switch', role: 'sales', on: 'true' })), { action: 'switch', p: { role: 'sales', on: true } });
   assert.deepEqual(deskAction(fd({ action: 'ask', role: 'sales', title: ' Call back ', detail: '' })), { action: 'ask', p: { role: 'sales', title: 'Call back', detail: '' } });
   assert.deepEqual(deskAction(fd({ action: 'retry', id: 'x', role: 'admin' })), { action: 'retry', p: { id: 'x' } });
+  assert.deepEqual(deskAction(fd({ action: 'answer', id: 'x', note: ' Yes, on Monday ' })), { action: 'answer', p: { id: 'x', note: 'Yes, on Monday' } });
+  assert.deepEqual(deskAction(fd({ action: 'person_only', id: 'x' })), { action: 'person_only', p: { id: 'x' } });
   assert.equal(deskAction(fd({ action: 'drop' })), null);
   const a = { sections: 4, passed: 4, trained: true };
   assert.equal(agentState({ enabled: true, has_key: true, academy: a }), 'On');

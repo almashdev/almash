@@ -68,6 +68,14 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
               <p><strong className={`akag-status akag-status--${i.status}`}>{STATUS_WORDS[i.status]}</strong>{i.outcome && <> {i.outcome}</>}</p>
               {i.calls && i.calls.length > 0 && <details><summary>{i.calls.length} {i.calls.length === 1 ? 'step' : 'steps'}</summary><ol className="akag-calls">{i.calls.map((c, n) => <li key={n}>{c.tool.replace(/_/g, ' ')}: {c.state}</li>)}</ol></details>}
               {(i.status === 'queued' || i.status === 'running') && <form action={act}><input type="hidden" name="action" value="cancel" /><input type="hidden" name="id" value={i.id} /><button type="submit" aria-label={`Cancel ${i.number}`}>Cancel</button></form>}
+              {d.answers && i.source === 'inbox' && (i.status === 'failed' || i.status === 'handed_back') && <details><summary>Decide, and let the agent answer</summary>
+                <form action={act}><input type="hidden" name="action" value="answer" /><input type="hidden" name="id" value={i.id} />
+                  <label>What you decided<textarea name="note" rows={3} required minLength={3} maxLength={1000} /></label>
+                  <p className="akag-small">The agent tells the customer in its own words. A refund, a credit or a lower price you write to them yourself.</p>
+                  <button type="submit" aria-label={`Answer ${i.number}`}>Send to the agent</button></form></details>}
+              {d.answers && i.source === 'inbox' && <form action={act}><input type="hidden" name="action" value={i.person_only ? 'agents_again' : 'person_only'} /><input type="hidden" name="id" value={i.id} />
+                {i.person_only && <p className="akag-small">Only a person writes to them.</p>}
+                <button type="submit" aria-label={`${i.person_only ? 'Let agents answer again' : 'Only a person writes to them'}, ${i.number}`}>{i.person_only ? 'Let agents answer again' : 'Only a person writes to them'}</button></form>}
               {d.admin && (i.status === 'failed' || i.status === 'handed_back') && <form action={act}><input type="hidden" name="action" value="retry" /><input type="hidden" name="id" value={i.id} /><button type="submit" aria-label={`Run again ${i.number}`}>Run again</button></form>}
             </li>))}
         </ol>)}

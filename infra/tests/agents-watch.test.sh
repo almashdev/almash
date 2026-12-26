@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Test of agents_expected and agents_watch (lib/ops.sh): the health check looks at the role agents only when they should run,
+# and a loop that stands still is a fault.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+W=$(mktemp -d /tmp/almash-agents.XXXXXX); trap 'rm -rf "$W"' EXIT
+eval "$(sed -n '/^agents_expected()/p; /^agents_watch()/,/^}/p' "$ROOT/lib/ops.sh")"
+A="$W" STATE="$W/state"; mkdir -p "$W/agents" "$STATE/agents"
+okay() { echo "ok $*"; }; fault() { echo "FAULT $*"; }
+is() { [ "$2" = "$3" ] || { echo "FAIL $1: got \"$2\", expected \"$3\""; exit 1; }; echo "ok $1"; }
+yes_no() { if agents_expected; then echo yes; else echo no; fi; }
+is 'no key yet: not expected' "$(yes_no)" no
+echo 'ALMASH_ANTHROPIC_KEY=' > "$W/agents/agents.env"; is 'an empty key: not expected' "$(yes_no)" no
+echo 'ALMASH_ANTHROPIC_KEY=test' > "$W/agents/agents.env"; is 'with a key: expected' "$(yes_no)" yes
+touch "$W/agents/busy"; is 'the academy runs in their place: not expected' "$(yes_no)" no
+touch -d '5 hours ago' "$W/agents/busy"; is 'an old mark says nothing' "$(yes_no)" yes
+touch "$W/agents/stopped"; is 'stopped by hand: not expected' "$(yes_no)" no
+is 'no heartbeat from an older runner: no fault' "$(agents_watch)" ''
+touch "$STATE/agents/alive"; is 'at work' "$(agents_watch)" 'ok agents at work 0m ago'
+touch -d '50 minutes ago' "$STATE/agents/alive"; is 'a loop that stands still' "$(agents_watch)" 'FAULT agents-stale the role agents last worked 50 minutes ago'

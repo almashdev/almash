@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 // The database checks everything (app.agent_op in sql/role-agents.sql.tmpl); this only carries the call. Only the SHA-256 of the
 // key goes to the database, and nothing here is logged.
 const H = { 'cache-control': 'no-store' };
-const OPS = new Set(['alive', 'academy', 'academy_submit', 'sweep', 'next', 'tools', 'call', 'finish', 'spend']);
+const OPS = new Set(['alive', 'academy', 'academy_submit', 'sweep', 'next', 'tools', 'call', 'finish', 'spend', 'pause_hold']);
 const MAX_IN = 100_000;
 /** A tool's answer is cut here: a long list costs the agent money and helps nobody. */
 export const MAX_ANSWER = 12_000;

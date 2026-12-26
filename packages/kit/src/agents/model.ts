@@ -4,6 +4,8 @@ export interface AgentRole {
   academy: { sections: number; passed: number; trained: boolean }; done_7d: number; handed_back_7d: number; failed_7d: number;
 }
 export interface AgentItem {
+  /** Only a person writes in this conversation (kit 0.100.0). */
+  person_only?: boolean;
   id: string; number: string; role: string; source: 'inbox' | 'todo' | 'routine' | 'staff'; title: string; status: 'queued' | 'running' | 'done' | 'handed_back' | 'failed' | 'cancelled';
   outcome: string | null; created_at: string; finished_at: string | null; asked_by: string | null; calls: Array<{ tool: string; state: 'read' | 'preview' | 'done' | 'refused' }> | null;
 }
@@ -13,7 +15,7 @@ export interface AgentChange {
   before: Record<string, unknown> | null; after: Record<string, unknown> | null; why: string | null; undone: { at: string; by: string | null } | null;
 }
 /** `did` is there once the brand has sql/agent-undo.sql.tmpl. */
-export interface AgentOverview { admin: boolean; roles: AgentRole[]; items: AgentItem[]; did?: AgentChange[] }
+export interface AgentOverview { admin: boolean; roles: AgentRole[]; items: AgentItem[]; did?: AgentChange[]; answers?: boolean }
 
 export const STATUS_WORDS: Record<AgentItem['status'], string> = { queued: 'Waiting', running: 'Working', done: 'Done', handed_back: 'Needs a person', failed: 'Failed', cancelled: 'Cancelled' };
 export const SOURCE_WORDS: Record<AgentItem['source'], string> = { inbox: 'Someone waited for an answer', todo: 'Open To do', routine: 'Daily check', staff: 'Asked by staff' };
@@ -58,13 +60,14 @@ export function changeRows(d: Pick<AgentOverview, 'did' | 'roles'>, timeZone = '
   }));
 }
 
-const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo']);
+const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo', 'answer', 'person_only', 'agents_again']);
 /** The panel's form as the arguments of app.agent_desk_do(staff, action, p). Null for anything the panel does not send. */
 export function deskAction(fd: FormData): { action: string; p: Record<string, unknown> } | null {
   const s = (k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
   const action = s('action', 20);
   if (!ACTIONS.has(action)) return null;
-  if (action === 'cancel' || action === 'retry' || action === 'undo') return { action, p: { id: s('id', 40) } };
+  if (['cancel', 'retry', 'undo', 'person_only', 'agents_again'].includes(action)) return { action, p: { id: s('id', 40) } };
+  if (action === 'answer') return { action, p: { id: s('id', 40), note: s('note', 1000) } };
   const role = s('role', 40);
   if (action === 'switch') return { action, p: { role, on: s('on', 5) === 'true' } };
   if (action === 'note') return { action, p: { role, note: s('note', 2000) } };

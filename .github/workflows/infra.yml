@@ -55,6 +55,7 @@ jobs:
           bash tests/public-logs.test.sh
           bash tests/health-waits.test.sh
           bash tests/site-agents.test.sh
+          bash tests/agents-watch.test.sh
           bash tests/files-kept.test.sh
           bash tests/files-backup.test.sh
           bash tests/live-check.test.sh
