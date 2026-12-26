@@ -128,6 +128,10 @@ await part('staff', async () => {
 await part('businesses', async () => {
   await go('/businesses'); const card = page.locator('section[aria-labelledby="b-ajar"]'); await press(card, 'Edit', { Name: 'Ajar Rentals' }); check('a business is renamed', (await until(async () => (await one(`select name as v from hub.business where slug = 'ajar'`)) === 'Ajar Rentals')));
   await press(card, 'Edit', { Name: 'Ajar' }); await press(card, 'New business key', {}); await page.locator('.h-kept').waitFor(); check('a new key is shown once', (await page.locator('.h-kept').innerText()).length > 20); await closeKept(); check('and gone after', (await page.locator('.h-kept').count()) === 0);
+  // the daily check of the pay pages (0045): a change is shown with its cause, and the owner accepts it
+  await sql(`update hub.payment_page set result = 'changed', causes = '{a script file changed without a release: /_next/static/chunks/a1.js}', found = '{"hosts":[]}', checked_at = now(), taken_at = now(), unread_since = null where business = 'ajar'`);
+  await go('/businesses'); check('a changed pay page names its cause', /Payment page\s*checked today at .*: a script file changed without a release/.test(await card.innerText())); await press(card, 'Accept the change on /pay', {});
+  check('and is accepted', (await until(async () => (await one(`select result as v from hub.payment_page where business = 'ajar'`)) === 'same')));
 });
 
 await part('cards', async () => {

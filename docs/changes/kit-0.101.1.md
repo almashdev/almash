@@ -1,4 +1,4 @@
-# Kit 0.99.20: small phones, found by looking at every TokenRocket page at 320 px (REQ-120)
+# Kit 0.101.1: small phones, found by looking at every TokenRocket page at 320 px (REQ-120)
 
 - **Academy setup, Progress:** the table was wider than a phone and its last heading was cut in half. On a phone each person is now a card with named lines.
 - **List tools:** under 360 px the filter and the sort stand on their own line, so "Coin: ..." and "Usual ..." can be read.

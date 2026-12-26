@@ -256,7 +256,7 @@ SQL
   done < <(mig_applied "$s")
   scratch_tool pg_dump --schema-only "${DRIFT_EXCLUDE[@]}" -d "$db" | drift_normalise > "$w/expected.sql"
   if diff -u "$w/expected.sql" "$w/live.sql" > "$w/diff"; then
-    say "drift: none ($s matches its migrations)"; scratch_stop; return 0
+    say "drift: none ($s matches its migrations)"; job_run drift "$s" ok '{}'; scratch_stop; return 0
   fi
   local objs
   objs=$(grep -E '^[-+](CREATE|ALTER|GRANT|REVOKE|COMMENT)' "$w/diff" | sed -E 's/^([-+])/\1 /' | cut -c1-160 | head -n 20)

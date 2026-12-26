@@ -20,8 +20,11 @@ type Typed = { name: string; value: string; on: boolean | null };
 const fields = (f: HTMLFormElement): Field[] => ([...f.elements] as Field[]).filter((e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !!e.name && !/^(hidden|password|file|submit|button|image|reset)$/.test(e.type));
 const ticks = (e: Field): e is HTMLInputElement => e.type === 'checkbox' || e.type === 'radio';
 const typed = (f: HTMLFormElement): Typed[] => fields(f).map((e) => ({ name: e.name, value: e.value, on: ticks(e) ? e.checked : null }));
-/** Two forms of a page are the same one when they stand in the same place and have the same fields. */
-const place = (f: HTMLFormElement) => `${[...document.forms].filter((x) => x.closest('main')).indexOf(f)} ${fields(f).map((e) => e.name).join()}`;
+/** The record a form is about, from its hidden values (id, order_id, itemId): in a list every row has the same form, and a row that came in
+ *  on top moves them all. Other hidden values (a one-time key, a way back) change with each load and say nothing about it. */
+export const about = (hidden: Array<{ name: string; value: string }>): string => hidden.filter((h) => /(^|[_-])id$|[a-z]Id$/.test(h.name) && !h.name.startsWith('$')).map((h) => `${h.name}=${h.value}`).join('&');
+/** Two forms of a page are the same one when they stand in the same place, have the same fields and are about the same record. */
+const place = (f: HTMLFormElement) => `${[...document.forms].filter((x) => x.closest('main')).indexOf(f)} ${fields(f).map((e) => e.name).join()} ${about([...f.querySelectorAll<HTMLInputElement>('input[type=hidden]')])}`;
 
 /** Puts back what was typed, as if it were typed again, so a form that keeps its values in React knows them too. */
 function putBack(f: HTMLFormElement, was: Typed[]): void {
