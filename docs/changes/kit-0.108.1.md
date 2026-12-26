@@ -1,4 +1,4 @@
-# Kit 0.107.2: a number that is twice on main can be repaired (REQ-136)
+# Kit 0.108.1: a number that is twice on main can be repaired (REQ-136)
 
 **Fault.** Two branches took the same migration number and merged one after the other. The server's migrate step then refuses the whole release (a script that goes by the marker alone skips the second file in silence), and the migration check fails on every branch: on the double number, and on the rename that would repair it.
 
