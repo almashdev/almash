@@ -142,6 +142,8 @@ local_pg() {
 # ---------------------------------------------------------------- scratch Postgres (restore tests, drift check)
 # scratch_start <name>: a throwaway server with no network, 1 GB, low priority. Sets SCRATCH_NAME.
 # scratch_psql <db> [args], scratch_tool <cmd> [args] (stdin passes through), scratch_stop.
+# SCRATCH_LIMIT: seconds one call may take (0: no limit). The drift check sets it: on Dec 26 a `docker exec` never came back,
+# and a deploy stood still for half an hour with its lock held.
 scratch_start() {
   SCRATCH_NAME="almash-scratch-$1"
   if [ "$PG_MODE" = local ]; then
@@ -178,7 +180,7 @@ scratch_psql() {
   if [ "$PG_MODE" = local ]; then
     psql -X -q -v ON_ERROR_STOP=1 -h "$SCRATCH_DIR" -p "$SCRATCH_PORT" -U "$PG_SUPERUSER" -d "$db" "$@"
   else
-    docker exec -i -e PGPASSWORD="$SCRATCH_PW" "$SCRATCH_NAME" nice -n 10 psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$PG_SUPERUSER" -d "$db" "$@"
+    timeout -k 10 "${SCRATCH_LIMIT:-0}" docker exec -i -e PGPASSWORD="$SCRATCH_PW" "$SCRATCH_NAME" nice -n 10 psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$PG_SUPERUSER" -d "$db" "$@"
   fi
 }
 scratch_tool() {
@@ -186,7 +188,7 @@ scratch_tool() {
   if [ "$PG_MODE" = local ]; then
     "$cmd" -h "$SCRATCH_DIR" -p "$SCRATCH_PORT" -U "$PG_SUPERUSER" "$@"
   else
-    docker exec -i -e PGPASSWORD="$SCRATCH_PW" "$SCRATCH_NAME" nice -n 10 "$cmd" -h 127.0.0.1 -U "$PG_SUPERUSER" "$@"
+    timeout -k 10 "${SCRATCH_LIMIT:-0}" docker exec -i -e PGPASSWORD="$SCRATCH_PW" "$SCRATCH_NAME" nice -n 10 "$cmd" -h 127.0.0.1 -U "$PG_SUPERUSER" "$@"
   fi
 }
 scratch_address() {

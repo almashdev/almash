@@ -8,6 +8,7 @@ import { quoMinute } from './quo.ts';
 import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 import { runMissedCalls } from './missed-calls.ts';
 import { growthReads } from './growth-read.ts';
+import { pushTextStops } from './text-stops.ts';
 
 // The hub's own timers, started once per Node process by src/instrumentation.ts (no pg_cron, no GitHub schedule: D9):
 //   every 30 seconds  the sync of every business (D6)
@@ -15,6 +16,7 @@ import { growthReads } from './growth-read.ts';
 //                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
 //                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
 //                     missed calls and voicemails that are due (0037),
+//                     the numbers on STOP to every business on the line (0042),
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
 //                     the health of each business (0035, every 5 minutes; every minute while one is down),
 //                     and growth (0030): once a day per business from 9:00 Toronto, its listings, promos and their To dos,
@@ -66,6 +68,7 @@ async function minuteTick(s: State) {
   try { await sendCustomerMail(); } catch (e) { console.error('[hub] customer sign-in mail failed', (e as Error).message); }
   // a missed caller who needs somebody now waits for nothing below either
   try { await runMissedCalls(); } catch (e) { console.error('[hub] missed calls failed', (e as Error).message); }
+  try { await pushTextStops(); } catch (e) { console.error('[hub] the STOP list was not sent', (e as Error).message); }
   try {
     await call('tick_clean');
     await call('voice_clean');

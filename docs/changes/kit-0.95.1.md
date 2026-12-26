@@ -1,4 +1,4 @@
-# Kit 0.93.3: pages with a list open again under the iPhone's bar (REQ-120)
+# Kit 0.95.1: pages with a list open again under the iPhone's bar (REQ-120)
 
 **Fault.** In a real iPhone build with the bar (`BarProvider`, kit 0.87.0 and later) every opened page with a `PullActionsList`, a kit
 `Screen` or a `ViewScreen` said "This page did not open". The web preview does not show it. Tabs without the bar were fine.
