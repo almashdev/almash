@@ -8,7 +8,7 @@ import { BASE, ROLES, chromium, inspect, signIn, watch } from './lib.mjs';
 
 const SHOTS = process.argv[2] ?? ''; const only = process.argv[3]?.split(',');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-export const PAGES = ['/today', '/inbox', '/inbox?tab=work', '/unanswered', '/search', '/search?q=quote', '/todos', '/todos?status=done', '/leads', '/leads?who=none', '/leads?who=cold', '/week', '/week?week=this', '/todos?assignee=me', '/search?q=1001', '/visitors', '/phone', '/phone?channel=call', '/orders', '/orders?group=active',
+export const PAGES = ['/today', '/inbox', '/inbox?tab=work', '/waiting', '/waiting?kind=lead', '/unanswered', '/search', '/search?q=quote', '/todos', '/todos?status=done', '/leads', '/leads?who=none', '/leads?who=cold', '/week', '/week?week=this', '/todos?assignee=me', '/search?q=1001', '/visitors', '/phone', '/phone?channel=call', '/orders', '/orders?group=active',
   '/money', '/money?range=week', '/money?range=month', '/money?business=zillions', '/people', '/people?q=avery', '/growth', '/growth?view=promos', '/growth?view=posts', '/growth?view=log', '/growth?view=people', '/reports', '/activity', '/whats-new',
   '/admin', '/admin/zillions', '/admin/zillions/staff_read/work_board', '/admin/zillions/admin_read/settings', '/hiring', '/agents', '/meeting', '/preferences', '/welcome', '/bug-reports', '/alerts', '/alerts?show=cleared',
   '/staff', '/businesses', '/cards', '/reply-channels', '/audit', '/no-access', ...(process.env.HUB_E2E_PAGES ?? '').split(',').filter(Boolean)];
