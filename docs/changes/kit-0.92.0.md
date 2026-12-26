@@ -1,34 +1,18 @@
-# kit 0.92.0: bank payments pair themselves, emails file themselves (REQ-112)
+# Kit 0.92.0: lists you can find things in, and calm work pages (REQ-112)
 
-Nothing changes for a brand that only takes the tag. To switch it on, in the brand:
+A business that only takes the new version changes nothing, except that What's new no longer opens by itself where something is under way, and the guide card folds to one line on another page.
 
-1. **One migration** from the templates, with the brand's own number as `{{NUMBER_PATTERN}}` (capitals, a regular expression, for
-   instance `AB[ -]?[0-9]+`) and `{{TIMEZONE}}`:
-   - `sql/bank-receipts.sql.tmpl` where e-Transfers are taken. Then write again `app._bank_owed`, `app._bank_paid`,
-     `app._bank_record`, `app._bank_todo` and `app._bank_todo_close` with the brand's tables. `_bank_record` locks the order, checks
-     again what is owed, stores the bank reference with the payment, and raises when it does not fit. It must call the same
-     function a person's payment goes through, so receipts, emails and statuses follow.
-   - `sql/inbound-mail.sql.tmpl`. Then write again `app._mail_people` and `app._mail_items`.
-2. **The door**: `app/api/inbound/mail/route.ts`, public, no session, `runtime = 'nodejs'`:
-   `export const POST = (req: Request) => takeMail(req, { secret: process.env.MAIL_IN_SECRET, ours: [...], payTo: [...], receipt, file });`
-   `ours` never holds the mailbox's own Google address when the mailbox serves several businesses.
-3. **Jobs**: `app.bank_receipt_tick()` every 5 minutes, `app.inbound_mail_clean()` once a day.
-4. **Screens**: `BankReceipts` for Finance and Admin, `MailList` for the desk, and the emails of an order (`app.inbound_mail_of`) on
-   its page. Check the role in the brand before `app.inbound_mail_*`: the kit checks only that the person is active staff.
-5. Tests: a proven, exact payment is recorded once; more than is owed, an unknown number and an email without Interac's signature
-   are not.
+- **`list`, `sql/list-sorts.sql.tmpl`.** Above every staff list of 8 rows or more: find in this list, a filter for each column like Status, Type or Source, and the sort, remembered per person on every device. Long lists open with 50 rows and Show more. A business wires its one Table.
+- **`almash-density-rules`.** Fails on a long line under a heading, a wall of text, a long empty text, more than 4 tiles in a row or more than 8 cards on one page.
+- **`almash-check-migrations`.** A new migration keeps its locks last: slow work after a lock on an existing table fails, unless the file says `-- locks-ok: <reason>`.
+- **`whatsnew`.** Waits on offer, checkout, signing, payment, ID, handover and onboarding pages. `waitOn` adds more.
+- **`client-error`.** `describeThrown` says what a thrown value that is no Error is; `withPart` adds the part of the site that failed. Both go into the message, so app.site_error keeps them.
+- **`platform`, `heal`.** `tick` and `tickWithHeal` take the business's slug as their last argument and spread the jobs of every N minutes over the minutes. A job with a set time keeps it.
 
-**Off until an owner switches it on.** Recording by itself starts off (`app.bank_receipt_setting`). Until then each e-Transfer is
-listed with the order it fits, and a person records it with one tap.
+## Steps for a business
 
-**What the owner does once** (never a thread): paste `assets/mail-in/mail-in.gs` in the mailbox that receives the emails, add the
-secret of each site, and run `setup`.
-
-## Every page in the sitemaps (REQ-134)
-
-- `@almash/kit/seo`: list a brand's pages as `PagePart`s, strongest first (a name, a count, and a function from a number to an
-  address). `indexResponse(origin, parts, n)` answers the n-th index (at most 50,000 files), `fileResponse(origin, parts, name)` one
-  file. Name every index in robots.txt (`indexTotal(parts)`).
-- Wrap both in `sitemapLane`: two files are made at once, the next asker gets 503 with Retry-After.
-- `npx almash-sitemap-check <address>` draws random pages from every kind of file. Each must answer 200, say index and name itself
-  as canonical.
+1. The next migration: `sql/list-sorts.sql.tmpl`, no placeholders. Add the two functions to the pinned list of `db/tests/02_security.sql` where there is one.
+2. The Table, the staff layout (`SortPrefs`), `app/api/list-sort/route.ts` and `@almash/kit/list/list.css`: src/list/README.md. The sort and the filters are read from the columns. Pages with their own search or pages of rows say `list={{ tools: false }}`.
+3. `almash-density-rules --update --init` once, then `almash-density-rules` in `npm run lint`. Shorten what it lists: the baseline only shrinks.
+4. `tick(JOBS, now, 0, '<slug>')`, or the same last argument of `tickWithHeal`.
+5. Where a browser error is sent: `describeThrown(e.reason)` for a rejected promise, and `withPart(message, stack, location.origin)` after `clientErrorKind`.

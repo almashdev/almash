@@ -13,8 +13,8 @@ export interface HealDb {
 
 /** The minute tick with self-healing: the due jobs, the jobs a fix asked to run again (once each), then the engine.
  *  A failing report or engine never stops the tick: its failure is returned as the `heal` result. */
-export async function tickWithHeal(jobs: readonly Job[], db: HealDb, now = new Date(), offsetMinutes = 0): Promise<TickResult[]> {
-  const out = await tick(jobs, now, offsetMinutes);
+export async function tickWithHeal(jobs: readonly Job[], db: HealDb, now = new Date(), offsetMinutes = 0, business?: string): Promise<TickResult[]> {
+  const out = await tick(jobs, now, offsetMinutes, business);
   const t0 = Date.now();
   try {
     const again = await db.report(out);
