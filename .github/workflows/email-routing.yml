@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       destination:
-        description: The one mailbox every desk forwards to. Empty - the verified one the account has (these logs are public)
+        description: The one mailbox every desk forwards to. Empty - the one they forward to today (these logs are public)
         type: string
         default: ''
       domains:
@@ -65,8 +65,10 @@ jobs:
             addrs=$(api "$CF/accounts/$acct/email/routing/addresses")
             DEST="$asked"
             if [ -z "$DEST" ]; then
-              DEST=$(jq -r '[.result[]? | select(.verified) | .email] | if length == 1 then .[0] else empty end' <<<"$addrs")
-              [ -n "$DEST" ] || { echo "::error::$d: the account does not have exactly one verified mailbox, name it"; fail=1; continue; }
+              # the mailbox the desks forward to today; once they all go through the worker, the account's one verified mailbox
+              DEST=$(api "$CF/zones/$zone/email/routing/rules" | jq -r '[.result[]?.actions[]? | select(.type == "forward") | .value[0]] | unique | if length == 1 then .[0] else empty end')
+              [ -n "$DEST" ] || DEST=$(jq -r '[.result[]? | select(.verified) | .email] | if length == 1 then .[0] else empty end' <<<"$addrs")
+              [ -n "$DEST" ] || { echo "::error::$d: no single mailbox found ($(jq '[.result[]? | select(.verified)] | length' <<<"$addrs") verified), name it"; fail=1; continue; }
               echo "::add-mask::$DEST"
             fi
             state=$(jq -r --arg e "$DEST" '[.result[]? | select(.email == $e)][0] | if . == null then "none" elif .verified then "verified" else "pending" end' <<<"$addrs")
