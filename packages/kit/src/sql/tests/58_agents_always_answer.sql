@@ -116,17 +116,17 @@ update app.agent_item set claimed_at = now() - interval '2 hours' where source_r
 select pg_temp.an('pause_hold', '{"why": "later."}');
 select test.eq('a run cut off before the pause goes to a person too', (select status from app.agent_item where source_ref = 'chat:k4@960'), 'handed_back');
 -- the limit of a conversation
-insert into app.agent_item (role, source, source_ref, kind, title, status, finished_at) select 'sales', 'inbox', 'chat:k7@' || g, 'chat', 'x', 'done', now() from generate_series(1001, 1008) g;
-insert into app.an_chat values ('k7', 1009); update app.agent_setting set swept_at = null; select app._agent_sweep(now());
-select test.eq('over the limit of a day a person takes it', (select status || ', ' || attempts from app.agent_item where source_ref = 'chat:k7@1009'), 'handed_back, 0');
-select test.eq('with a To do', pg_temp.todos('k7'), 1::bigint);
+insert into app.agent_item (role, source, source_ref, kind, title, status, finished_at) select 'sales', 'inbox', 'chat:k9@' || g, 'chat', 'x', 'done', now() from generate_series(1001, 1008) g;
+insert into app.an_chat values ('k9', 1009); update app.agent_setting set swept_at = null; select app._agent_sweep(now());
+select test.eq('over the limit of a day a person takes it', (select status || ', ' || attempts from app.agent_item where source_ref = 'chat:k9@1009'), 'handed_back, 0');
+select test.eq('with a To do', pg_temp.todos('k9'), 1::bigint);
 -- a person answered after the fixed text
-update app.agent_item set finished_at = now() - interval '1 hour' where source_ref = 'chat:k7@1009';
+update app.agent_item set finished_at = now() - interval '1 hour' where source_ref = 'chat:k9@1009';
 select app._agent_handbacks_tick(now());
-select test.eq('the fixed text alone does not close it', pg_temp.todos('k7'), 1::bigint);
-create or replace function app._agent_person_wrote(p_conv text, p_since timestamptz) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select p_conv = 'chat:k7' $$;
+select test.eq('the fixed text alone does not close it', pg_temp.todos('k9'), 1::bigint);
+create or replace function app._agent_person_wrote(p_conv text, p_since timestamptz) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select p_conv = 'chat:k9' $$;
 select app._agent_handbacks_tick(now());
-select test.eq('a person who wrote does', pg_temp.todos('k7'), 0::bigint);
+select test.eq('a person who wrote does', pg_temp.todos('k9'), 0::bigint);
 -- told again
 update app.todo set created_at = now() - interval '5 hours' where source = 'agent_handback:sales:chat:k5';
 create temp table an_noon as select ((now() at time zone 'America/Toronto')::date + time '12:00') at time zone 'America/Toronto' as at;

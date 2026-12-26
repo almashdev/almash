@@ -33,7 +33,7 @@ test('the feed never names a sister business, a vendor, a cost or build talk', (
   assert.equal(feed[1]!.title, 'The app');
   // the files of the builders stay with the builders, and a title that may not be shown is a plain number or "What changed"
   const own = investorFeed([
-    { id: 'r60-suppliers', title: 'Release 60: a price for each printer', date: '2026-12-26', summary: '', points: ['Several people sign one document.', 'Change record: docs/changes/0150_suppliers.md.'] },
+    { id: 'r60-suppliers', title: 'Release 60: a price for each printer', date: '2026-12-26', summary: '', points: ['Several people sign one document.', 'Change record: docs/changes/0150_suppliers.md.', 'Not in this release: store submission (OWNER_STEPS 15).', 'Public keys are read when the page loads, never baked into the build.'] },
     { id: '2026-12-25-fees', title: 'Prices by the week', date: '2026-12-25', summary: '', points: ['Pay in two parts.'] }
   ]);
   assert.deepEqual(own.map((f) => [f.title, f.points]), [['Release 60', ['Several people sign one document.']], ['What changed', ['Pay in two parts.']]]);

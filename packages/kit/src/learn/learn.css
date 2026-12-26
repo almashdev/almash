@@ -24,6 +24,7 @@
 .lr-row:is(article) { display: block; } /* an incident: its words, then its forms, one under the other */
 .lr-row > * { min-width: 0; }
 li.lr-row > :is(.lr-btn, form, .lr-badge) { flex: none; }
+li.lr-row > a:not(:first-child) { flex: none; white-space: nowrap; } /* a short link after the words never breaks in two */
 .lr-badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--border, #ccc); vertical-align: middle; }
 .lr-passed { border-color: var(--accent, #15803d); color: var(--accent, #15803d); }
 .lr-open { border-color: var(--text-2, #555); }
