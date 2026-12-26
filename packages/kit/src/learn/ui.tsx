@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 import { scenesText } from './store.ts';
 import { VisualView } from './visuals.tsx';
+import { dayWords } from '../native-app/month-days.ts';
 import { pct, type AcademyAdminData, type AcademyHome, type Deck, type DeckUpdate, type GuideRead, type Slide, type StudySection } from './types.ts';
 
 type Action = (f: FormData) => void | Promise<void>;
@@ -226,14 +227,14 @@ function SlideBody({ s, updates }: { s: Slide; updates: DeckUpdate[] }): ReactNo
     case 'points': return <ul className="lr-points">{s.points.map((p, i) => <li key={i}>{p}</li>)}</ul>;
     case 'text': return <p className="lr-lead">{s.body}</p>;
     case 'figures': return <dl className="lr-figs">{s.figures.map((f, i) => <div key={i}><dt>{f.label}</dt><dd>{f.value}</dd><dd className="lr-small lr-muted">Source: {f.source}</dd></div>)}</dl>;
-    case 'updates': return updates.length ? <ul className="lr-points">{updates.slice(0, s.count ?? 3).map((u) => <li key={u.id}><strong>{u.title}</strong>{u.date ? ` (${u.date})` : ''}: {u.summary}</li>)}</ul> : <p className="lr-muted">No release notes yet.</p>;
+    case 'updates': return updates.length ? <ul className="lr-points">{updates.slice(0, s.count ?? 3).map((u) => <li key={u.id}><strong>{u.title}</strong>{u.date ? ` (${dayWords(u.date)})` : ''}: {u.summary}</li>)}</ul> : <p className="lr-muted">No release notes yet.</p>;
   }
 }
 export function DeckView({ deck, updates }: { deck: Deck; updates: DeckUpdate[] }) {
   return (
     <div className="lr">
       <h1 className="lr-h1">{deck.title}</h1>
-      {deck.asOf ? <p className="lr-muted">As of {deck.asOf}</p> : null}
+      {deck.asOf ? <p className="lr-muted">As of {dayWords(deck.asOf)}</p> : null}
       <nav className="lr-tabs" aria-label="Slides">{deck.slides.map((s, i) => <a key={i} href={`#slide-${i + 1}`}>{i + 1}</a>)}<a href="#updates">Updates</a></nav>
       <div className="lr-deck">
         {deck.slides.map((s, i) => (
@@ -250,7 +251,7 @@ export function DeckView({ deck, updates }: { deck: Deck; updates: DeckUpdate[] 
         <p className="lr-muted lr-small">Written from the release notes in docs/releases, newest first.</p>
         {updates.length === 0 ? <p className="lr-muted">No release notes yet.</p> : updates.map((u) => (
           <article key={u.id} className="lr-update">
-            <h3 className="lr-h3">{u.title}{u.date ? <span className="lr-muted lr-small"> {u.date}</span> : null}</h3>
+            <h3 className="lr-h3">{u.title}{u.date ? <span className="lr-muted lr-small"> {dayWords(u.date)}</span> : null}</h3>
             {u.summary ? <p>{u.summary}</p> : null}
             {u.points.length ? <ul>{u.points.map((p, i) => <li key={i}>{p}</li>)}</ul> : null}
           </article>
