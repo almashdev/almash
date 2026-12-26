@@ -179,7 +179,7 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
   return (
     <VStack alignment="leading" spacing={4} modifiers={shell}>
       {/* no room for both: the chip keeps its words, the title gives way to the brand's icon */}
-      <HStack spacing={4}>{b?.chip && b.chip.text.length * 6 + b.title.length * 5.4 > 92 ? <Image systemName={mark} size={14} color={c.brand} /> : <Brand />}<Spacer minLength={0} /><Chip /></HStack>
+      <HStack spacing={4}>{b?.chip && b.chip.text.length * 6 + b.title.length * 5.4 > 90 ? <Image systemName={mark} size={14} color={c.brand} /> : <Brand />}<Spacer minLength={0} /><Chip /></HStack>
       <Spacer minLength={0} />
       <Lead size={40} />
       <Spacer minLength={0} />
