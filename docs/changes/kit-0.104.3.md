@@ -1,4 +1,4 @@
-# Kit 0.104.1: the app and the website look like one brand (REQ-120)
+# Kit 0.104.3: the app and the website look like one brand (REQ-120)
 
 Found by putting every TokenRocket Admin page beside the same screen in the app.
 
@@ -14,3 +14,6 @@ Found by putting every TokenRocket Admin page beside the same screen in the app.
 - **Named values:** a long value with no space (a contract address) wraps in the web preview too.
 
 **A brand:** take the tag in the app and the site. A red brand sets `look.quiet`. Where the site's Visitors page passes `words`, pass the same in the app's map block. No migration.
+
+- **Investor deck:** dates are written in words ("December 26, 2026").
+- **Release of the kit:** two changes merged with the same version published only the first, without a word (0.104.1). The release run fails now and says to raise the version.
