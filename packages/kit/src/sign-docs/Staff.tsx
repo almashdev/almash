@@ -71,7 +71,7 @@ function Signers({ value, words, onChange, onRemove }: { value: SignerIn[]; word
 export function SignDocUpload({ words }: { words: SignWords }) {
   const router = useRouter();
   const [who, setWho] = useState<SignerIn[]>([NOBODY]);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(''), own = useRef(false);   // own: they typed it, so another file does not change it
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false });
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -86,8 +86,8 @@ export function SignDocUpload({ words }: { words: SignWords }) {
   return (
     <form onSubmit={(e) => void send(e)} className="sd sd-stack" data-testid="doc-upload">
       <div className="sd-two">
-        <label className="sd-field">PDF, up to {MAX_MB} MB<input name="file" type="file" required accept=".pdf,application/pdf" onChange={(e) => { const n = e.target.files?.[0]?.name; if (n && !title) setTitle(n.replace(/\.pdf$/i, '').replace(/[._-]+/g, ' ').trim().slice(0, 100)); }} /></label>
-        <label className="sd-field">Title, as the signer sees it<input name="title" required minLength={2} maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+        <label className="sd-field">PDF, up to {MAX_MB} MB<input name="file" type="file" required accept=".pdf,application/pdf" onChange={(e) => { const n = e.target.files?.[0]?.name; if (n && !own.current) setTitle(n.replace(/\.pdf$/i, '').replace(/[._-]+/g, ' ').trim().slice(0, 100)); }} /></label>
+        <label className="sd-field">Title, as the signer sees it<input name="title" required minLength={2} maxLength={100} value={title} onChange={(e) => { own.current = !!e.target.value; setTitle(e.target.value); }} /></label>
       </div>
       <Signers value={who} onChange={setWho} words={words} />
       <button type="submit" disabled={state.busy} title={state.busy ? BUSY : undefined} className="sd-btn">{state.busy ? 'Uploading' : 'Upload and find the places'}</button>
