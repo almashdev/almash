@@ -9,6 +9,7 @@ import { LiveMap } from './LiveMap';
 import { VisitorMap } from './VisitorMap';
 import { drawMarketing } from './Marketing';
 import { Done } from './Done';
+import { DateField } from './DateField';
 import { FormVoice } from './voice-slot';
 import { useSavedFields } from './useSavedFields';
 import { afterSent } from '../fields-saved';
@@ -96,6 +97,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
   };
   const one = (f: F) => {
     if (f.kind === 'file') return <FileField key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
+    if (f.kind === 'date') return <DateField key={f.id} label={f.label} value={String(v[f.id] ?? '')} required={f.required} set={(x) => setV({ ...v, [f.id]: x })} />;
     if (f.kind === 'switch') return <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}><Text style={{ flex: 1, color: c.text, fontSize: type.body }}>{f.label}</Text><Toggle value={!!v[f.id]} onChange={(x) => setV({ ...v, [f.id]: x })} label={f.label} /></View>;
     if (f.kind === 'select' && f.options.length > LONG_SELECT) return <LongSelect key={f.id} f={f} value={v[f.id]} set={(x) => setV({ ...v, [f.id]: x })} />;
     if (f.kind === 'select') return (
@@ -104,7 +106,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
     const k = f.kind;
     return <Field key={f.id} label={f.label} value={String(v[f.id] ?? '')} onChangeText={(x) => setV({ ...v, [f.id]: x })} multiline={k === 'long'} numberOfLines={k === 'long' ? 4 : 1}
       keyboardType={k === 'email' ? 'email-address' : k === 'number' || k === 'code' ? 'number-pad' : 'default'} autoCapitalize={k === 'email' || k === 'password' || k === 'code' ? 'none' : 'sentences'} secureTextEntry={k === 'password'}
-      placeholder={k === 'date' ? 'YYYY-MM-DD' : 'hint' in f ? f.hint : undefined} />;
+      placeholder={'hint' in f ? f.hint : undefined} />;
   };
   return (
     <View style={{ gap: space.m }}>
