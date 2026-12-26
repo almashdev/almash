@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { askAbout, CARD, type ChatCard, type ChatUi } from './cards.ts';
+import { askAbout, CARD, tasteOf, type ChatCard, type ChatUi, type Tastes } from './cards.ts';
+import { useChatUi } from './useChatUi.ts';
 
 // Live chat, the visitor's side (from CarmaCars features/live/ChatWidget.tsx, brand-neutral): a button in the corner, a
 // panel with the conversation, "Talk to a person", and a way to leave a phone or email. POSTs to `endpoint` (the
@@ -34,10 +35,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [unread, setUnread] = useState(0);
-  const [hello, setHello] = useState<{ greeting: string; choices: string[] } | null>(null);   // an empty chat of a business that has choices
-  const [tastes, setTastes] = useState<{ liked: string[]; passed: string[] } | null>(null);   // null: this site keeps no likes
   const last = useRef(0);
-  const touched = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const openRef = useRef(open);
   useEffect(() => { openRef.current = open; if (open) setUnread(0); }, [open]);
@@ -69,7 +67,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
     const t = setInterval(tick, open ? 3000 : 15000);
     return () => { stop = true; clearInterval(t); };
   }, [token, open, post, merge]);
-  const hasCards = !!msgs.at(-1)?.ui?.cards?.length, anyCards = msgs.some((m) => m.ui?.cards?.length);
+  const hasCards = !!msgs.at(-1)?.ui?.cards?.length;
   // the newest words stay in view; an answer with cards opens at its first line, not at its last card
   useEffect(() => {
     const box = log.current, last = msgs.at(-1);
@@ -77,17 +75,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
     box?.scrollTo({ top: el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 12 : box.scrollHeight });
   }, [msgs.length, open]);
   useEffect(() => { if (typing && !hasCards) log.current?.scrollTo({ top: log.current.scrollHeight }); }, [typing, hasCards]);
-  useEffect(() => { if (open && !token && !hello) post({ action: 'hello', page: page ?? location.pathname }).then((p) => { if (p.ok && p.choices?.length) setHello({ greeting: p.greeting ?? '', choices: p.choices }); }).catch(() => undefined); }, [open, token, hello, post, page]);
-
-  // what this chat liked and turned down is read once; a tap is shown at once and then kept
-  useEffect(() => { if (token && anyCards) post({ action: 'taste', token }).then((p) => { if (p.ok && !touched.current) setTastes({ liked: p.liked ?? [], passed: p.passed ?? [] }); }).catch(() => undefined); }, [token, anyCards, post]);
-  const taste = async (id: string, liked: boolean | null) => {
-    const was = tastes?.liked.includes(id) ? true : tastes?.passed.includes(id) ? false : null;
-    const show = (v: boolean | null) => setTastes((t) => ({ liked: [...(t?.liked ?? []).filter((x) => x !== id), ...(v === true ? [id] : [])], passed: [...(t?.passed ?? []).filter((x) => x !== id), ...(v === false ? [id] : [])] }));
-    touched.current = true; setError(''); show(liked);
-    const p = await post({ action: 'taste', token, item: id, liked }).catch(() => null);
-    if (!p?.ok) { show(was); setError('That was not saved. Please try again.'); }
-  };
+  const { hello, tastes, taste, choices } = useChatUi({ post, token, msgs, status, open, page: () => page ?? location.pathname, onError: setError });
 
   const ensure = async (): Promise<string | null> => {
     if (token) return token;
@@ -117,8 +105,6 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
     if (p.ok) { setHasContact(true); setContact(''); } else setError(emailOnly ? 'That did not look like an email.' : 'That did not look like a phone number or an email.');
   };
 
-  // the choices of the newest message only: an older question is answered already
-  const newest = msgs.at(-1), choices = !newest ? (token ? [] : hello?.choices ?? []) : status === 'closed' || newest.sender === 'visitor' ? [] : newest.ui?.choices ?? [];
 
   return (
     <div className="akch" data-ak-float="br" data-ak-kind="chat" data-ak-slot="0" data-open={open ? 'true' : 'false'}>
@@ -164,7 +150,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
   );
 }
 
-function Cards({ cards, tastes, onTaste, onSay, busy }: { cards: ChatCard[]; tastes: { liked: string[]; passed: string[] } | null; onTaste: (id: string, liked: boolean | null) => Promise<void>; onSay: (words: string) => void; busy: boolean }) {
+function Cards({ cards, tastes, onTaste, onSay, busy }: { cards: ChatCard[]; tastes: Tastes | null; onTaste: (id: string, liked: boolean | null) => Promise<void>; onSay: (words: string) => void; busy: boolean }) {
   const [saving, setSaving] = useState<string[]>([]);
   // one save at a time for a card, and the keyboard stays on it when its buttons change
   const set = (e: React.MouseEvent, id: string, liked: boolean | null) => {
@@ -177,8 +163,8 @@ function Cards({ cards, tastes, onTaste, onSay, busy }: { cards: ChatCard[]; tas
   return (
     <ul className="akch-cards">
       {cards.map((c) => {
-        const liked = !!tastes?.liked.includes(c.id);
-        if (tastes?.passed.includes(c.id)) return <li key={c.id} className="akch-card akch-card--no"><span><b>{c.name}</b> {CARD.passed}</span><button type="button" className="akch-link" aria-label={`${CARD.undo}: ${c.name}`} onClick={(e) => set(e, c.id, null)}>{CARD.undo}</button></li>;
+        const kept = tasteOf(tastes, c.id), liked = kept === true;
+        if (kept === false) return <li key={c.id} className="akch-card akch-card--no"><span><b>{c.name}</b> {CARD.passed}</span><button type="button" className="akch-link" aria-label={`${CARD.undo}: ${c.name}`} onClick={(e) => set(e, c.id, null)}>{CARD.undo}</button></li>;
         return (
           <li key={c.id} className="akch-card">
             {c.photo && <img src={c.photo} alt="" width={84} height={84} loading="lazy" />}

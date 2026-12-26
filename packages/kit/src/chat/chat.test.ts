@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runAgent, type BrandChat, type ModelCall, type Step } from './agent.ts';
 import { nameIn } from './rules.ts';
-import { askAbout, browseWords, matching } from './cards.ts';
+import { askAbout, browseWords, choicesNow, matching, setTaste, tasteOf } from './cards.ts';
 import { amountsIn, checkReply, escalationFor, tidy } from './guardrails.ts';
 import { localModel } from './model.ts';
 import { handoffFor, replyReach, tasteLine } from './reply-path.ts';
@@ -228,4 +228,13 @@ test('what a visitor wants to look at', () => {
   assert.deepEqual(browseWords('Do you clean windows?'), ['clean', 'window']);
   for (const s of ['how long does window cleaning take', 'when do you open', 'can I cancel my booking', 'I want to cancel my cleaning', 'is window cleaning included', 'thank you', 'good morning', 'I want my money back', 'do you have a phone number', 'are you available this week', 'are you open today', 'what can I do', '']) assert.equal(browseWords(s), null, s);
   assert.deepEqual(matching(['Window Cleaning', 'Gutter Cleaning', 'Snow Removal'], ['gutter', 'cleaning'], (x) => x), ['Gutter Cleaning', 'Window Cleaning']);
+});
+test('cards and choices the visitor sees: one state for the website and the app', () => {
+  const a = setTaste(null, 'x', true), b = setTaste(a, 'x', false), c = setTaste(b, 'x', null);
+  assert.deepEqual([tasteOf(null, 'x'), tasteOf(a, 'x'), tasteOf(b, 'x'), tasteOf(c, 'x')], [null, true, false, null]);
+  assert.deepEqual(b, { liked: [], passed: ['x'] });
+  const ask = { sender: 'ai', ui: { choices: ['Home'] } };
+  assert.deepEqual(choicesNow([], 'ai', ['Hi']), ['Hi']); assert.deepEqual(choicesNow([], 'ai', null), []);
+  assert.deepEqual(choicesNow([ask], 'ai'), ['Home']); assert.deepEqual(choicesNow([ask], 'closed'), []);
+  assert.deepEqual(choicesNow([ask, { sender: 'visitor' }], 'ai'), []);   // answered already
 });
