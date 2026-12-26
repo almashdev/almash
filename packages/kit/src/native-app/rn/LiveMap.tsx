@@ -4,7 +4,7 @@ import type { Block } from '../view';
 import { pollDue } from '../../live/poll.ts';
 import { createLiveFeed, type AskLive, type LiveMapState } from '../../live-map/feed.ts';
 import { NOW_IDLE_MS, NOW_MS, REFRESH_MS, SOUTHERN_ONTARIO, STREETS, WORLD, ATTRIBUTION, filesAt, inBounds, overlaps, type Bounds } from '../../live-map/config.ts';
-import { kindWords, pageOf, placeOf, readLiveData, rowWords, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
+import { kindWords, onMap, pageOf, placeOf, readLiveData, rowWords, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
 import { DARK, LIGHT, pinColour, type Palette } from '../../live-map/palette.ts';
 import { NO_TILES, mapStyle, readStatus, type TilesReady } from '../../live-map/style.ts';
 import { Button, Card, H2, P, Row } from './ui';
@@ -140,6 +140,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
         <Button kind={world ? 'primary' : 'quiet'} title={outside ? `World, ${outside} more` : 'World'} onPress={() => frame(true)} />
       </View> : null}
       <Text accessibilityLiveRegion="polite" style={[look.strong, { color: c.text, fontSize: type.body }]}>{data.live_now} on the site now, {data.today} today{data.stale || failed ? ' (not the newest)' : ''}</Text>
+      {ml && onMap(pins, words) ? <P quiet>{onMap(pins, words)}</P> : null}
       {refused ? <P quiet>{refused}</P> : null}
       {one ? (
         <Card>

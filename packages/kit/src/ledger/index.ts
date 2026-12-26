@@ -23,8 +23,11 @@ export function ledgerTables(d: R, plain = false, words: Partial<LedgerWords> = 
   switch (d.view) {
     case 'tb': {
       const rows = list(d.rows);
-      return [tb('Trial balance', ['Account', 'Name', 'Debit', 'Credit'], [...rows.map((r) => [t(r.code), t(r.name), blank(n(r.debit_cents) - n(r.credit_cents) > 0 ? n(r.debit_cents) - n(r.credit_cents) : 0),
-        blank(n(r.credit_cents) - n(r.debit_cents) > 0 ? n(r.credit_cents) - n(r.debit_cents) : 0)]),
+      return [tb('Trial balance', ['Account', 'Name', 'Debit', 'Credit'], [...rows.map((r) => {
+        // an account at zero says so: a row without a figure reads as a fault
+        const b = n(r.debit_cents) - n(r.credit_cents);
+        return [t(r.code), t(r.name), b >= 0 ? $(b) : '', b < 0 ? $(-b) : ''];
+      }),
         ['', 'Total', $(rows.reduce((a, r) => a + Math.max(n(r.debit_cents) - n(r.credit_cents), 0), 0)), $(rows.reduce((a, r) => a + Math.max(n(r.credit_cents) - n(r.debit_cents), 0), 0))]])];
     }
     case 'pl': {
