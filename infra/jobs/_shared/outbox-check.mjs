@@ -23,6 +23,18 @@ try {
   await show('chats by status and last writer', ['app.chat_conversation', 'app.chat_message'], `
     select c.status, m.sender as last_writer, count(*)::int as n, min(m.at)::date as oldest, max(m.at)::date as newest
     from app.chat_conversation c join lateral (select sender, at from app.chat_message where conversation_id = c.id order by id desc limit 1) m on true group by 1, 2 order by 1, 2`);
+  // leads nobody answered: what each one is and why an agent skips it. No name, address, place or words
+  const why = `m.domain ~ 'example\\.(com|org|net)$|\\.(test|invalid)$|(^|\\.)(almash|cleanguys)\\.ca$' or concat_ws(' ', l.name, l.message) ~* '\\mtest'`;
+  await show('leads with no first answer', ['app.lead', 'app.agent_item'], `
+    select l.created_at::date as day, l.form, l.source = 'unfinished_form' as unfinished, l.service_slug as service, l.in_service_area as in_area, l.email is not null as email, l.phone is not null as phone, l.message is not null as message,
+      (${why}) as test, l.owner_id is not null as taken, l.last_contact_at is not null as contacted, l.duplicate_of is not null as repeat, l.merged_into is not null as merged,
+      (select count(*)::int from app.agent_item i where i.source_ref like '%' || l.id || '%') as agent_items, (select count(*)::int from app.todo d where d.lead_id = l.id and d.done_at is null) as open_todos,
+      (select string_agg(q.status, ',') from app.quote_request q where q.lead_id = l.id) as requests
+    from app.lead l cross join lateral (select split_part(lower(coalesce(l.email, '')), '@', 2) as domain) m where l.status = 'new' order by 1`);
+  await show('open chat To dos', ['app.todo', 'app.agent_item'], `
+    select d.created_at::date as day, d.kind, split_part(coalesce(d.source, '-'), ':', 1) as source, d.role, d.assignee is not null as given, count(*)::int as n
+    from app.todo d where d.done_at is null and (d.kind ~ 'chat|handback|reply' or d.url ~ '/chat' or d.title ~* 'chat') group by 1, 2, 3, 4, 5 order by 1`);
+  await show('To dos open by kind', ['app.todo'], `select kind, role, count(*)::int as n, min(created_at)::date as oldest from app.todo where done_at is null group by 1, 2 order by 3 desc`);
   // the shape of a message: its small plain words only. Names, quoted parts, addresses and anything with a digit read as _
   const shape = (m) => String(m).slice(0, 400).replace(/(["'`]).*?\1/g, '_').split(/\s+/).map((w) => (/^[a-z]{1,14}[.,:;]?$/.test(w) ? w : '_')).join(' ').replace(/_( _)+/g, '_').slice(0, 160);
   for (const t of ['app.site_error', 'app.client_error']) {

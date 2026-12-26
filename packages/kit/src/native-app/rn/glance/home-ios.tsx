@@ -99,8 +99,9 @@ export const HomeIos = (props: BoardProps, env: WidgetEnvironment<{ show?: strin
         {until ? <Text date={until} dateStyle="relative" modifiers={[font({ size: 13, weight: 'bold' }), foregroundStyle(c.text), lineLimit(1), minimumScaleFactor(0.7), monospacedDigit()]} /> : null}
       </VStack>);
   };
+  // a cut-out of a dark thing (a black hoodie) is lost on a dark card: it stands on a light plate there. A full photo covers it
   const Photo = ({ src, w, h, r }: { src: string; w: number; h: number; r: number }) => (
-    <Image uiImage={src} modifiers={[resizable(), widgetAccentedRenderingMode('desaturated'), aspectRatio({ contentMode: 'fill' }), frame({ width: w, height: h }), clipShape('roundedRectangle', r), accessibilityHidden(true)]} />);
+    <Image uiImage={src} modifiers={[resizable(), widgetAccentedRenderingMode('desaturated'), aspectRatio({ contentMode: 'fill' }), frame({ width: w, height: h }), ...(dark && !clear ? [background('#EDEDF0')] : []), clipShape('roundedRectangle', r), accessibilityHidden(true)]} />);
   const leadPic = b ? picOf(b.lead.pic) : undefined;
   // a day or a clock time goes under the title where the two would cut each other: always in the medium size (`narrow`), in the
   // large one with a long title. A count stays at the right

@@ -61,6 +61,12 @@ await one('week_site_errors', () => sql`select kind, '/' || split_part(path, '/'
 await one('week_mail_refused', () => sql`select status, ${CLEAN('last_error')} as error, count(*)::int as n, max(created_at) as last from app.notification_outbox where created_at > now() - interval '7 days' and last_error is not null group by 1, 2 order by n desc limit 20`);
 await one('waiting_chats', () => sql`select t.status, count(*)::int as n, min(t.last_at) as oldest from app.chat_thread t
   where (select m.author from app.chat_message m where m.thread_id = t.id order by m.id desc limit 1) = 'guest' group by 1`);
+await one('waiting_chats_kit', () => sql`select c.status, count(*)::int as n, min(c.created_at) as oldest from app.chat_conversation c
+  where c.status = 'waiting' or (c.status <> 'closed' and (select m.sender from app.chat_message m where m.conversation_id = c.id order by m.id desc limit 1) = 'visitor') group by 1`);
+// who is told about a customer: staff rows and the staff emails of 30 days. Counts and template names only.
+await one('staff_active', () => sql`select role, count(*)::int as n from app.staff where active group by 1 order by 1`);
+await one('staff_mail_30_days', () => sql`select template, status, count(*)::int as n, count(distinct lower(to_address))::int as people, max(created_at) as last from app.notification_outbox
+  where created_at > now() - interval '30 days' and to_address in (select email from app.staff) group by 1, 2 order by 3 desc limit 25`);
 await one('waiting_replies', () => sql`select channel, count(*)::int as n, min(received_at) as oldest from app.reply_event where replied_at is null group by 1`);
 await one('waiting_leads', () => sql`select status, count(*)::int as n, min(created_at) as oldest from app.lead where status = 'new' group by 1`);
 await one('now', () => sql`select now() as now`);
