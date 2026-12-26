@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { it } from 'node:test';
-import { about, keepsPlace, pageRefuses } from './keep-place.ts';
+import { SAID, about, keepsPlace, pageRefuses } from './keep-place.ts';
 
 it('a sent form keeps its place, unless the page has something to say or is another page (REQ-135)', () => {
   const sent = { path: '/staff/turnovers/1', y: 494, at: 1000 }, now = { path: sent.path, y: 129, at: 1070, news: false };
@@ -22,4 +23,9 @@ it('typed words go back only into the form of the same record, and a one-time va
   assert.equal(about(row('7', 'a')), about(row('7', 'b')));
   assert.notEqual(about(row('7', 'a')), about(row('8', 'a')));
   assert.equal(about([{ name: 'paid', value: '1' }, { name: 'itemId', value: '4' }]), 'itemId=4');
+});
+
+it('the count of a list is no answer: a new row does not send the page to its top', () => {
+  assert.match(SAID, /:not\(\.lt__n\)/);
+  assert.match(readFileSync(new URL('../list/ListTools.tsx', import.meta.url), 'utf8'), /className="lt__n" role="status"/);
 });

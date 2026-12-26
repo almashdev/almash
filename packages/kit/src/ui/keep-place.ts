@@ -39,7 +39,9 @@ function putBack(f: HTMLFormElement, was: Typed[]): void {
   });
 }
 
-const said = () => [...document.querySelectorAll<HTMLElement>('main [role=alert], main [role=status]')].filter((e) => e.innerText.trim() && e.getClientRects().length > 0 && getComputedStyle(e).position !== 'fixed');
+/** Words the page says about what was done. A list's own count ("12 in this list") changes with every row and is no answer. */
+export const SAID = 'main [role=alert], main [role=status]:not(.lt__n)';
+const said = () => [...document.querySelectorAll<HTMLElement>(SAID)].filter((e) => e.innerText.trim() && e.getClientRects().length > 0 && getComputedStyle(e).position !== 'fixed');
 
 /** Keeps the page where it is after a form was sent. A refusal or an answer written in the page itself is shown as before: the page goes to it.
  *  After a refusal the form also gets back what the person typed: kept in memory for ten seconds, never stored. */

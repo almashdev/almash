@@ -8,6 +8,8 @@ works through the business's own door, sees what that role sees, and has only th
 2. A migration: `sql/role-agents.sql.tmpl` filled; the hook `app._agent_work(role)` (what waits for a role now, a routine only when there is
    something to check); `app._agent_own` when the door has no fitting call; then the output of `bin/agents-sql.mjs`.
 3. `POST /api/agent`: `export const POST = agentRoute((hash, op, args) => ...)` calling `app.agent_op(hash, op, args)` as the server role.
+   When the site's own code sends the email of a reply (and not the database), pass the third argument `held(mail)`, which sends it the same way for a
+   fixed text, and replace the hook `app._agent_hold_mail(answer)` so that it says yes when the answer names an email.
 4. The Agents page for Admin and staff: `<AgentsPanel d act notice />` from `@almash/kit/agents/view` with `agents/agents.css`; `d` is
    `app.agent_overview(staff)`, `act` passes `deskAction(fd)` to `app.agent_desk_do(staff, action, p)`.
 5. `db/tests`: `\ir` `sql/checks/role-agents.sql` (every role has an agent, every tool works in its role), and `bin/agents-sql.mjs --check`.
@@ -25,5 +27,12 @@ set something else, and when it would write to anybody outside the staff. Messag
 other records (a To do it closed) stays as it is. Hooks: `app._agent_outbound()` for a business with another outbox and
 `app._agent_undone(staff, table, id, text)` for a line on the record's own history. A guard that lets a status go only forward asks
 `app._agent_undoing(table, id)`, so an undo passes it. `"sent": true` in `undo` says "Already sent" for a tool whose name does not.
+
+Always an answer (kit 0.104.0): apply `sql/agents-always-answer.sql.tmpl` after agent-undo and todo-rules, with `patch-fn.sql.tmpl` on top. A
+person who wrote is never left without a word: when an agent hands back, fails, says "done" without an answer, or is paused, code sends one
+fixed text and a person gets one To do, told again after 4 hours. On the Agents page a person writes what they decided and the agent tells
+the customer, or keeps the agents out ("Only a person writes to them"). No message gives money or time away in any words, says that nobody is
+here, or tells anybody to wait with paying, booking or signing. Hook: `app._agent_hold_call(item)` for a business whose message tool asks for
+more than its target and its body, and `app._agent_person_wrote(conv, since)`: a person answered, so the To do closes.
 
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.
