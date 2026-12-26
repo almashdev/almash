@@ -42,23 +42,27 @@ const said = () => [...document.querySelectorAll<HTMLElement>('main [role=alert]
  *  After a refusal the form also gets back what the person typed: kept in memory for ten seconds, never stored. */
 export function KeepPlace(): null {
   useEffect(() => {
-    let sent: Sent | null = null, before = '', watch = 0, back = 0;
+    let sent: Sent | null = null, before = '', watch = 0, back = 0, seen: MutationObserver | null = null;
+    const stop = () => { window.clearInterval(watch); seen?.disconnect(); seen = null; };
     const refusals = () => said().filter((e) => e.getAttribute('role') === 'alert').map((e) => e.innerText.trim()).join('\n');
     const restoreAfterRefusal = (f: HTMLFormElement) => {
       const key = place(f), was = typed(f), path = location.pathname, no = refusals(), until = Date.now() + 10_000;
-      window.clearInterval(watch);
+      stop();
       if (!f.closest('main') || !was.length) return;
-      watch = window.setInterval(() => {
-        if (Date.now() > until || location.pathname !== path) { window.clearInterval(watch); return; }
+      const look = () => {
+        if (Date.now() > until || location.pathname !== path) { stop(); return; }
         const now = refusals(), all = [...document.forms].filter((x) => x.closest('main')), bare = (x: HTMLFormElement) => place(x).replace(/^\S+ /, '');
         const twin = all.find((x) => place(x) === key) ?? all.find((x) => bare(x) === key.replace(/^\S+ /, ''));
         // a new refusal, or the same one again: said by the page's address, or still standing in this form itself
         if (!now || (now === no && !pageRefuses(location.search) && !said().some((e) => e.getAttribute('role') === 'alert' && twin?.contains(e)))) return;
         if (!twin || JSON.stringify(typed(twin)) === JSON.stringify(was)) return;   // nothing was lost (yet)
-        window.clearInterval(watch); putBack(twin, was);
+        stop(); putBack(twin, was);
         // the same words again and the address did not change, so nothing moved: take the person to them
         if (now === no) sent = null, said().find((e) => e.getAttribute('role') === 'alert')?.scrollIntoView({ block: 'center', behavior: 'instant' });
-      }, 80);
+      };
+      // in the same moment the refusal is drawn: even a tenth of a second later the person may have the field marked to type over it, and both would stand in it
+      seen = new MutationObserver(look); seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+      watch = window.setInterval(look, 80);   // the same refusal once more changes nothing to observe
     };
     const words = () => said().map((e) => e.innerText.trim()).join('\n');
     const onSubmit = (e: Event) => {
@@ -79,13 +83,13 @@ export function KeepPlace(): null {
     };
     // the person moves the page themselves; a tap on the next row does not count, so quick ticks keep their place too
     const own = (e: Event) => { if (!(e instanceof KeyboardEvent) || /^(Home|End|Page|Arrow)/.test(e.key)) sent = null; };
-    const typing = () => window.clearInterval(watch); // what they type, speak or let the browser fill in now is newer
+    const typing = stop; // what they type, speak or let the browser fill in now is newer
     document.addEventListener('submit', onSubmit);
     document.addEventListener('input', typing, true);
     window.addEventListener('scroll', onScroll, { passive: true });
     for (const t of ['wheel', 'touchmove', 'keydown'] as const) window.addEventListener(t, own, { passive: true, capture: true });
     return () => {
-      window.clearInterval(watch);
+      stop();
       document.removeEventListener('input', typing, true); document.removeEventListener('submit', onSubmit); window.removeEventListener('scroll', onScroll);
       for (const t of ['wheel', 'touchmove', 'keydown'] as const) window.removeEventListener(t, own, { capture: true });
     };
