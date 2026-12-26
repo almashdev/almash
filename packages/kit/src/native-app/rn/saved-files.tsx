@@ -4,6 +4,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { createSaved, savedLine, type Saved, type SavedDisk, type SavedOptions } from '../saved';
+import { useUnderBar } from './bar-head';
 import { space, type, useTheme } from './theme';
 
 const need = <T,>(f: () => T): T | null => { try { return f(); } catch { return null; } };
@@ -79,9 +80,10 @@ export function useSavedReload(on: boolean, load: () => unknown): void {
 export function SavedLine({ at }: { at?: number | null }) {
   const { c, look } = useTheme();
   const any = useSavedAt(), t = at === undefined ? any : at;
+  const under = useUnderBar(at === undefined && !!t);   // over the page, not in its list
   if (!t) return null;
   return (
-    <View testID="saved-line" accessibilityLiveRegion="polite" style={{ paddingHorizontal: space.l, paddingVertical: space.s, backgroundColor: c.surface }}>
+    <View testID="saved-line" accessibilityLiveRegion="polite" style={{ marginTop: under, paddingHorizontal: space.l, paddingVertical: space.s, backgroundColor: c.surface }}>
       <Text style={[look.words, { color: c.text, fontSize: type.small }]}>{savedLine(t, undefined, undefined, at === undefined)}</Text>
     </View>
   );

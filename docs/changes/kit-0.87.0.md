@@ -1,13 +1,15 @@
-# Kit 0.87.0: the phone app with no signal, by voice, and a tick when it is done (REQ-112)
+# Kit 0.87.0: what the agents changed, with undo (REQ-112)
 
-- **Opened before, opens again.** `native-app/saved-files` sits round the app's fetch. A page on the brand's list is kept on the phone for seven days, sealed (AES-256-GCM, the key in this phone's keychain), and shown when the site cannot be reached or takes over 6 seconds. A line says when it was loaded. The site is asked again every 20 seconds and the page renews itself. A refusal is never hidden behind a copy. A read that gets 502, 503 or 504 is asked once more first.
-- **One person's copies are only theirs.** They are found by a one-way hash of the sign-in, removed at sign-out, and an answer that arrives after it is not kept. A page that was refused or removed loses its copy. For a minute after a save, a slow signal waits for the new page. Codes, passwords, card, account and ID values are emptied in every copy.
-- **Voice in long forms.** `native-app/Speak`: "Speak instead of typing" under each long box and "Fill by voice" on a form with four or more fields. What was heard is shown first. `dictation/spoken` finds the fields in plain code. The clip is deleted. No button shows until the site says voice is on.
-- **A tick when a job is done.** `native-app/Done`, used by every view page and form.
-- **Directions.** One web link on the page (`native-app/directions`) opens Apple Maps on an iPhone and Google Maps on Android.
+From CarmaCars 7560. An Admin could see that an agent did something, not what a record said before, and had to put it back by hand.
 
-- **Photos, PDFs and recordings go up again.** Expo 58's fetch refuses React Native's way of naming a file in a form, so an app's direct uploads ended in "No connection". `startErrorReports` now makes such a part readable for every form in the app, the brand's own included (`native-app/rn/form-files`). The upload queue was not touched by this fault.
+- `sql/agent-undo.sql.tmpl` (new): a confirmed change by an agent keeps the record's columns before and after. The Agents page lists
+  the newest 60 changes with what changed, a link to the record and Undo. An undo works once, for an Admin only, and is refused when the
+  record changed since, when the business's rules set something else, when the old values no longer fit, or when it would write to a customer. A change with no undo says
+  why: already sent, a person decides it, a note stays.
+- `agents`: `AgentsPanel` shows the list when `agent_overview` gives it; `changeLines` and `toolWords` say a change in words, for an app.
+- `sql/checks/role-agents.sql`: every undo names a table, columns and a field that exist.
 
-An app that starts none of these looks as before, except for the tick and the directions. How a brand takes it: src/native-app/README.md, last section.
+Limits: what a tool did to other records (a To do it closed) stays as it is. Changes made before this version have no old values.
 
-Not proven on a real phone: the microphone and the sealed files. They are typed against the packages and tried with stand-ins in a browser at 375 px.
+Brands: a migration with the template (patch-fn on top), `undo` on the tools that change one record in docs/agents/agents.json, and the
+seed again. A brand that only takes the tag sees no difference.
