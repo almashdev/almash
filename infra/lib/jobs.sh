@@ -258,6 +258,9 @@ cmd_job() {
     boook:invites-check|boook:invites-hold|boook:invites-go)
       # REQ-119: the invitations to local businesses: counts, pause, or on again
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/invites.mjs ${name#invites-}" ;;
+    ajar:invites-check|ajar:invites-hold|ajar:invites-go|ajar:invites-test)
+      # REQ-105: the invitations to imported shops: counts, pause, on, or the exact email to our own inbox
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/invites/invites.mjs ${name#invites-} info@almash.ca" ;;
     zillions:ai-test)
       # one live call to the paid AI API with the server's ai.env (REQ-086); prints status, model, tokens and the first words
       [ -f "$STATE/ai.env" ] || die "no $STATE/ai.env (run the ai-env workflow)"
