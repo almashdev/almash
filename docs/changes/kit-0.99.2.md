@@ -10,7 +10,13 @@ in the page itself (`role="alert"` or `role="status"` in `main`, not a floating 
 
 **Fix.** `ui/button-motion.css` gives every field room above and below. A brand that imports the file does nothing.
 
+**Fault 3.** A refused form came back empty. An owner who put a highest price below the lowest lost the whole description of the place.
+
+**Fix.** The same `<KeepPlace />` puts back what was typed when the page answers with a refusal (`role="alert"` in `main`). It is kept in memory
+for ten seconds, never stored, and never for a password or a file.
+
 **What a brand does.** Boook, TokenRocket and almash.ca: put `<KeepPlace />` in the portal layout and in the layout of the customer pages. The
 others: nothing, unless an action redirects to its own page.
 
-Checked in Boook on a phone, on a local copy: 12 ticks with the page still, a refusal still shown at the top, the tick box 96 px below the top.
+Checked in Boook on a phone, on a local copy: 12 ticks with the page still, a refusal still shown at the top, the tick box 96 px below the top,
+and the owner's property form refused twice in a row with every field kept, then saved.

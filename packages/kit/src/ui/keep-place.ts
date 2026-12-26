@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 
 // REQ-135. A form whose action answers with a redirect to its own page throws the person to the top of it: the framework scrolls up after
-// every redirect. In a list (tick a line, answer a row) they lose their place at every press. Mount <KeepPlace /> once in a portal layout.
+// every redirect, and a refusal loses all they typed. In a list (tick a line, answer a row) they lose their place at every press. Mount <KeepPlace /> once in a portal layout.
 
 type Sent = { path: string; y: number; at: number };
 
@@ -11,17 +11,56 @@ export function keepsPlace(sent: Sent | null, now: { path: string; y: number; at
   return !!sent && now.path === sent.path && now.at - sent.at < 10_000 && now.y < sent.y && !now.news;
 }
 
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+type Typed = { name: string; value: string; on: boolean | null };
+/** What a person can type or tick. Never a password, a file or a hidden value. */
+const fields = (f: HTMLFormElement): Field[] => ([...f.elements] as Field[]).filter((e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !!e.name && !/^(hidden|password|file|submit|button|image|reset)$/.test(e.type));
+const ticks = (e: Field): e is HTMLInputElement => e.type === 'checkbox' || e.type === 'radio';
+const typed = (f: HTMLFormElement): Typed[] => fields(f).map((e) => ({ name: e.name, value: e.value, on: ticks(e) ? e.checked : null }));
+/** Two forms of a page are the same one when they stand in the same place and have the same fields. */
+const place = (f: HTMLFormElement) => `${[...document.forms].filter((x) => x.closest('main')).indexOf(f)} ${fields(f).map((e) => e.name).join()}`;
+
+/** Puts back what was typed, as if it were typed again, so a form that keeps its values in React knows them too. */
+function putBack(f: HTMLFormElement, was: Typed[]): void {
+  fields(f).forEach((e, i) => {
+    const w = was[i];
+    if (!w || w.name !== e.name) return;
+    if (ticks(e)) { if (w.on !== null && e.checked !== w.on) e.click(); return; }
+    if (e.value === w.value) return;
+    const proto = e instanceof HTMLTextAreaElement ? HTMLTextAreaElement : e instanceof HTMLSelectElement ? HTMLSelectElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(proto.prototype, 'value')?.set?.call(e, w.value);
+    e.dispatchEvent(new Event(e instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+  });
+}
+
 const said = () => [...document.querySelectorAll<HTMLElement>('main [role=alert], main [role=status]')].filter((e) => e.innerText.trim() && e.getClientRects().length > 0 && getComputedStyle(e).position !== 'fixed');
 
-/** Keeps the page where it is after a form was sent. A refusal or an answer written in the page itself is shown as before: the page goes to it. */
+/** Keeps the page where it is after a form was sent. A refusal or an answer written in the page itself is shown as before: the page goes to it.
+ *  After a refusal the form also gets back what the person typed: kept in memory for ten seconds, never stored. */
 export function KeepPlace(): null {
   useEffect(() => {
-    let sent: Sent | null = null, before = '';
+    let sent: Sent | null = null, before = '', watch = 0;
+    const refusals = () => said().filter((e) => e.getAttribute('role') === 'alert').map((e) => e.innerText.trim()).join('\n');
+    const restoreAfterRefusal = (f: HTMLFormElement) => {
+      const key = place(f), was = typed(f), path = location.pathname, no = refusals(), until = Date.now() + 10_000;
+      window.clearInterval(watch);
+      if (!f.closest('main') || !was.length) return;
+      watch = window.setInterval(() => {
+        if (Date.now() > until || location.pathname !== path) { window.clearInterval(watch); return; }
+        const now = refusals(), all = [...document.forms].filter((x) => x.closest('main')), bare = (x: HTMLFormElement) => place(x).replace(/^\S+ /, '');
+        if (!now || (now === no && !/[?&](error|problem)=/.test(location.search))) return;   // a new refusal, or the same one again
+        const back = all.find((x) => place(x) === key) ?? all.find((x) => bare(x) === key.replace(/^\S+ /, ''));
+        if (!back || JSON.stringify(typed(back)) === JSON.stringify(was)) return;   // nothing was lost (yet)
+        window.clearInterval(watch); putBack(back, was);
+      }, 80);
+    };
     const words = () => said().map((e) => e.innerText.trim()).join('\n');
     const onSubmit = (e: Event) => {
       const f = e.target;
       // a search form goes to a new list and starts at its top; an action form has the method post, or React's own javascript: address
-      if (!(f instanceof HTMLFormElement) || (f.method !== 'post' && !/^javascript:/i.test(f.getAttribute('action') ?? '')) || window.scrollY < 1) { sent = null; return; }
+      if (!(f instanceof HTMLFormElement) || (f.method !== 'post' && !/^javascript:/i.test(f.getAttribute('action') ?? ''))) { sent = null; return; }
+      restoreAfterRefusal(f);
+      if (window.scrollY < 1) { sent = null; return; }
       sent = { path: location.pathname, y: window.scrollY, at: Date.now() }; before = words();
     };
     // The jump and this answer to it fall in one frame, so nothing is seen to move.
@@ -33,11 +72,14 @@ export function KeepPlace(): null {
     };
     // the person moves the page themselves; a tap on the next row does not count, so quick ticks keep their place too
     const own = (e: Event) => { if (!(e instanceof KeyboardEvent) || /^(Home|End|Page|Arrow)/.test(e.key)) sent = null; };
+    const typing = (e: Event) => { if (e.isTrusted) window.clearInterval(watch); }; // what they type now is newer
     document.addEventListener('submit', onSubmit);
+    document.addEventListener('input', typing, true);
     window.addEventListener('scroll', onScroll, { passive: true });
     for (const t of ['wheel', 'touchmove', 'keydown'] as const) window.addEventListener(t, own, { passive: true, capture: true });
     return () => {
-      document.removeEventListener('submit', onSubmit); window.removeEventListener('scroll', onScroll);
+      window.clearInterval(watch);
+      document.removeEventListener('input', typing, true); document.removeEventListener('submit', onSubmit); window.removeEventListener('scroll', onScroll);
       for (const t of ['wheel', 'touchmove', 'keydown'] as const) window.removeEventListener(t, own, { capture: true });
     };
   }, []);
