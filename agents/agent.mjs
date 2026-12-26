@@ -26,6 +26,7 @@ const MODEL = process.env.ALMASH_AGENT_MODEL || DEFAULT_MODEL;
 const RUN_BUDGET = Number(process.env.ALMASH_RUN_BUDGET_USD ?? 0.15); // one run never spends more than this
 const MAX_TURNS = Number(process.env.ALMASH_MAX_TURNS ?? 20);
 const MIN_RUN = 0.03; // no run starts with less than this left: it would be cut off and fail
+const KEEP = 2 * RUN_BUDGET; // the last run may pass its own cap by a turn: with less than this left of the credit nothing starts
 const LEDGER = new SafeLedger(join(process.env.ALMASH_STATE_DIR || HERE, 'spend.json'), { creditUsd: Number(process.env.ALMASH_CREDIT_USD ?? 10), minRunUsd: MIN_RUN, pausePercent: Number(process.env.ALMASH_PAUSE_PERCENT ?? 90), resetDay: Number(process.env.ALMASH_CREDIT_RESET_DAY ?? 1) });
 const POLL_MS = Number(process.env.ALMASH_POLL_SECONDS ?? 60) * 1000;
 const RUN_LIMIT_MS = Number(process.env.ALMASH_RUN_MINUTES ?? 20) * 60_000;
@@ -75,7 +76,10 @@ function spend() {
 }
 /** What may be taken now (REQ-143: nobody who waits meets a silent agent). Anything; near the day's part who waits and what is urgent; with the
  *  day's part used or the month near its limit, only who waits, out of the part of the credit kept for them; null when the credit itself is used. */
-export const dayStep = (st) => (st.credit - st.spent < MIN_RUN ? null : st.paused || st.dayOver ? { waiting: true, max_priority: 2 } : st.dayNear ? { max_priority: 2 } : {});
+export const dayStep = (st) => (st.credit - st.spent < KEEP ? null : st.paused || st.dayOver ? { waiting: true, max_priority: 2 } : st.dayNear ? { max_priority: 2 } : {});
+
+/** Lessons are not paid out of the part kept for people who wait. */
+const noStudy = (st) => st.paused || !dayStep(st);
 
 /** One agent call on the API key, counted in the month's ledger. A run may not spend more than the credit that is left. */
 async function claude({ role = '', ...opts }) {
@@ -193,7 +197,7 @@ async function academy(role, k) {
       const dir = mkdtempSync(join(tmpdir(), `almash-academy-${role}-`));
       try {
         const text = `You are taking the ${brand?.name ?? s.business} academy quiz for the ${ROLES[role].title} role. Study the lessons, then answer every question from them. In every question one option is a joke: never choose it.\n\nSECTION: ${s.title}\n\n${lessons}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}`;
-        if (!dayStep(spend())) { log(role, 'academy: the budget of this month is used, the rest waits'); return false; }
+        if (noStudy(spend())) { log(role, 'academy: the budget of this month is used, the rest waits'); return false; }
         const run = await claude({ role, prompt: text, cwd: dir, timeoutMs: 10 * 60_000, maxTurns: 3 });
         if (run.code !== 0) { log(role, 'academy: the agent stopped:', String(run.err || run.out).slice(-300)); return false; }
         const answers = parseAnswers(run.out);
@@ -237,7 +241,7 @@ async function trainAll(roles, sites) {
     try {
       const v = await siteOp(a, 'alive');
       log(who, v.enabled ? 'switched on' : 'switched off', `; ${v.tools} tools; academy ${v.academy.passed} of ${v.academy.sections}`);
-      if (!v.academy.trained) await siteAcademy(a, { run: (o) => claude({ cwd: tmpdir(), ...o }), answersOf: parseAnswers, log, paused: () => !dayStep(spend()) });
+      if (!v.academy.trained) await siteAcademy(a, { run: (o) => claude({ cwd: tmpdir(), ...o }), answersOf: parseAnswers, log, paused: () => noStudy(spend()) });
     } catch (e) { log(who, 'academy error:', e.message); }
   }
 }
@@ -273,7 +277,10 @@ async function main() {
     for (const a of sites) {
       const step = dayStep(spend());
       if (!step) { await sitePause(a, { log, why: 'the budget of this month is used, they start again by themselves.' }); continue; }
-      try { const w = await siteWork(a, { run: claude, parse: parseResult, log, step }); busy = !['idle', 'untrained'].includes(w) || busy; }
+      try { const w = await siteWork(a, { run: claude, parse: parseResult, log, step });
+        // an agent that must study first, with no budget for lessons now: who waits is told, and a person gets it
+        if (w === 'untrained' && noStudy(spend())) await sitePause(a, { log, why: 'they study again when the new month starts.' });
+        busy = !['idle', 'untrained'].includes(w) || busy; }
       catch (e) { if (!/switched off/.test(e.message)) log(`${a.biz} ${a.role}`, 'error:', e.message); }
     }
     if (ONCE) return;

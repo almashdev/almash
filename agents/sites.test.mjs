@@ -139,11 +139,11 @@ test('what may be taken (REQ-143): who waits is served until the credit itself i
   assert.deepEqual(at({ dayNear: true }), { max_priority: 2 });
   assert.deepEqual(at({ dayNear: true, dayOver: true }), people);
   assert.deepEqual(at({ spent: 9.2, paused: true }), people);
-  assert.equal(at({ spent: 9.98, paused: true }), null, 'the $10 never moves');
+  assert.equal(at({ spent: 9.75, paused: true }), null, 'the $10 never moves: two runs of room stay unspent');
   const l = new SafeLedger(join(mkdtempSync(join(tmpdir(), 'spend-')), 'spend.json'), { creditUsd: 10, minRunUsd: 0.03 });
   l.add(9.5);
   assert.deepEqual(dayStep(l.status()), people, 'over the pause percent, people are still served');
-  l.add(0.48);
+  l.add(0.25);
   assert.equal(dayStep(l.status()), null);
 });
 

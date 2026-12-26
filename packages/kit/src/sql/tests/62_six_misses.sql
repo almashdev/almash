@@ -51,7 +51,13 @@ select test.eq('who writes right after our answer is queued again', pg_temp.swee
 -- "they only said thanks", then more
 update app.an_chat set said = said || 'What does a visit cost?'::text where id = 'w2';
 select test.eq('more words before it closed: back to the queue', pg_temp.op('finish', jsonb_build_object('id', id, 'result', 'done', 'summary', 'x', 'customer', 'no_answer_needed')) ->> 'status', 'queued') from it where n = 'w2';
-select pg_temp.do_(pg_temp.at('w2'), 'read', '{"id": "w2"}');
+select pg_temp.at('w2');
+select test.eq('closed again without looking: it is not opened for the same words', pg_temp.op('finish', jsonb_build_object('id', id, 'result', 'done', 'summary', 'x', 'customer', 'no_answer_needed')) ->> 'status', 'done') from it where n = 'w2';
+update app.an_chat set said = said || 'Are you there?'::text where id = 'w2';
+select pg_temp.sweep();
+select pg_temp.at('w2');
+select test.ok('what was read before counts no more', pg_temp.do_(id, 'chat_reply', '{"id": "w2", "text": "Yes, tell me your day."}') ->> 'message' like 'Check our records first%' or pg_temp.do_(id, 'chat_reply', '{"id": "w2", "text": "Yes, tell me your day."}') ->> 'message' like '%have not opened%') from it where n = 'w2';
+select pg_temp.do_(id, 'read', '{"id": "w2"}') from it where n = 'w2';
 select test.eq('nothing new: closed', pg_temp.op('finish', jsonb_build_object('id', id, 'result', 'done', 'summary', 'x', 'customer', 'no_answer_needed')) ->> 'status', 'done') from it where n = 'w2';
 select pg_temp.sweep();
 select test.eq('it stays closed', (select status from app.agent_item where id::text = (select id from it where n = 'w2')), 'done');
@@ -68,18 +74,24 @@ select test.eq('"a person will reply" leaves it with a person', pg_temp.op('fini
 select test.eq('with a To do that stays', (select count(*) from app.todo where source = 'agent_handback:sales:chat:p1' and done_at is null), 1::bigint);
 
 -- 3. the money of their own order
-insert into app.an_order values ('o1', 45000, 10000), ('o2', 30000, 30000);
+insert into app.an_order values ('o1', 45000, 10000), ('o2', 30000, 30000), ('o3', 45000, 0);
 insert into app.an_chat values ('m1', 400, '{What do I still owe?}'), ('m2', 500, '{Am I all paid up?}'), ('m3', 600, '{How much is it?}'); select pg_temp.sweep();
 create temp table mo as select n, pg_temp.at(n) as id from unnest(array['m1', 'm2', 'm3']) n;
 create function pg_temp.why(p_n text, p_text text) returns text language sql as $$ select app._agent_text_error(id::uuid, p_text) from mo where n = p_n $$;
 select pg_temp.do_(id, 'read', jsonb_build_object('id', n)), pg_temp.do_(id, 'facts'), pg_temp.do_(id, 'prices', '{"id": "a"}') from mo;
 select test.ok('no word about what is paid without their order: ' || x, pg_temp.why('m1', x) like 'Open their order%') from unnest(array['You have paid in full.', 'Nothing is left to pay.', 'We received your deposit.', 'You still owe the rest.', 'We have not received your payment yet.']) x;
-select test.ok('a rule of ours needs none: ' || x, pg_temp.why('m3', x) is null) from unnest(array['A visit costs $90.', 'The deposit is $200.', 'The balance is due when the job is done.', 'Once you have paid, we book the day.', 'The price is $400.']) x;
+select test.ok('a rule of ours needs none: ' || x, pg_temp.why('m3', x) is null) from unnest(array['A visit costs $90.', 'The deposit is $200.', 'The balance is due when the job is done.', 'Once you have paid, we book the day.', 'The balance is paid in cash.', 'It is all settled, see you Sunday.', 'The price is $400.']) x;
 select pg_temp.do_(id, 'order', jsonb_build_object('id', case n when 'm1' then 'o1' else 'o2' end)) from mo where n <> 'm3';
-select test.ok('refused, their order says otherwise: ' || x, pg_temp.why('m1', x) is not null) from unnest(array['Your total is $400.', 'Your deposit is $200.', 'Your booking is $90.', 'You are paid in full.', 'Nothing is left to pay.', 'You owe $450.50.']) x;
-select test.ok('fine: ' || x, pg_temp.why('m1', x) is null) from unnest(array['Your total is $450.', 'You paid $100 and $350 is left to pay.', 'You still owe $350.', 'We received your payment of $100.', 'A second visit costs $90.']) x;
+select test.ok('refused, their order says otherwise: ' || x, pg_temp.why('m1', x) is not null) from unnest(array['Your total is $400.', 'Your deposit is $200.', 'Your booking is $90.', 'The amount due is $90.', 'Total: $90.', 'Your total is approx. $90.', 'You are paid in full.', 'Nothing is left to pay.', 'You owe $450.50.']) x;
+select test.ok('fine: ' || x, pg_temp.why('m1', x) is null) from unnest(array['Your total is $450.', 'You paid $100 and $350 is left to pay.', 'You still owe $350.', 'Your order is not fully paid yet.', 'You have not paid in full.', 'The deposit is $200 for a new booking.', 'The price of a second visit is $90.', 'We received your payment of $100.', 'A second visit costs $90.']) x;
 select test.ok('a paid order owes nothing', pg_temp.why('m2', 'Your balance is still outstanding.') like 'Their record shows nothing left%');
 select test.ok('and says so', pg_temp.why('m2', 'Your order of $300 is fully paid.') is null);
+select pg_temp.do_(id, 'order', '{"id": "o3"}') from mo where n = 'm3';
+select test.ok('nothing came in yet: ' || x, (select app._agent_money_error(id::uuid, x) from mo where n = 'm3') like 'Their record shows no payment%') from unnest(array['We received your payment.', 'We got your deposit.', 'You have paid $300.']) x;
+select test.eq('a record with a total and what was paid owes the rest', app._agent_owes('{"total_cents": 30000, "paid_cents": 0}', 'owes'), array[300]::numeric[]);
+select test.eq('a plain "no" is not paid', app._agent_owes('{"paid": false}', 'paid'), array[0]::numeric[]);
+select test.ok('a price list is nobody''s order', app._agent_owes('{"price_cents": 9000, "total_cents": 9000}', 'owes') is null);
+select test.eq('messages by another name of the side', split_part(app._agent_theirs('{"messages": [{"sender_type": "guest", "author": "Ana", "body": "Hi"}, {"sender_type": "staff", "body": "Hello"}]}'), ':', 1), '1');
 select test.ok('the website''s AI never says it', app.site_words_error('Your deposit has been paid in full.') is not null and app.site_words_error('You pay a deposit when you book.') is null);
 
 -- 4. near the spend limit

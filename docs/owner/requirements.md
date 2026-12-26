@@ -1390,8 +1390,8 @@ How to use this file:
 
 ### REQ-143 Today's misses fixed for good, for every agent and every business
 - Status: in progress
-- Proof: building in the kit after 0.111.0
-- Test: GAP
+- Proof: packages/kit/src/sql/six-misses.sql.tmpl, packages/kit/src/sql/refund-once.sql.tmpl, packages/kit/src/comms/quo.ts, agents/agent.mjs, hub/db/migrations/0048_our_own_calls.sql
+- Test: packages/kit/src/sql/tests/62_six_misses.sql, packages/kit/src/comms/quo.test.ts, agents/sites.test.mjs, hub/db/tests/37_missed_calls.sql
 - Asked: Dec 26 2026 19:24 UTC (Toronto Dec 26 14:24)
 - Owner: "Make sure all of these misses and problems are being fixed permanently across all agents and across all businesses."
 - Rule: each of these is stopped by code with a test, never by a line in a brief. (1) Who writes again right after our answer is seen again. (2) An automatic text, or "a person will reply", is no answer: the work stays open until a person or a real answer comes. (3) An agent never says something about money that the confirmed order says otherwise. (4) Near the spend limit the agents keep answering people who wait; other work stops first. (5) A refund for the same order is asked once. (6) Our own outgoing call is never a missed call from the customer.
