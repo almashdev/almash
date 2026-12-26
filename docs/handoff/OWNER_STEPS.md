@@ -34,6 +34,8 @@ The one list of what only the owner can do (REQ-022). Written Dec 24 2026; the `
 | 16 | The old Vercel and Supabase accounts | Say yes to deleting the projects: Claude lists them first, you press Delete | No more emails and bills from them (REQ-019) |
 | 17 | Shopify admin | Revoke the old access token of the first Zillions shop | Closes the last open point of REQ-010 |
 | 18 | The workflow `backup-drive`, connect, then google.com/device | Type the code it shows, choose the company's Google account, Allow. Before it, once: the Google Cloud client and three secrets, steps 1 to 5 of `docs/runbooks/second-backup-copy.md` | The second copy of every backup (REQ-139) |
+| 19 | Your laptop, Terminal, then each repository on GitHub: Settings, Secrets and variables, Actions, New repository secret | Run `claude setup-token` and approve it in the browser. Add the token it shows as `CLAUDE_CODE_OAUTH_TOKEN` in all nine: almash, ajar, boook.ca, zillions, cleanguys, adrunners, tokenrocket.ca, buybackprogram.ca, piggybank. The reviews then use your Claude plan | The AI review of every pull request (REQ-079). Until then its check is green but it reads nothing: checked Dec 26, no repository has the token |
+| 20 | hub.almash.ca | Tell Claude "send the hub link", open the link within 24 hours, choose a password, scan the code with an authenticator app | Your sign-in to the hub, with everyone who waits in one list (REQ-141) |
 
 ## Decisions, with what is used until you answer
 
