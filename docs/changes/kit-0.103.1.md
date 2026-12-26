@@ -1,4 +1,4 @@
-# Kit 0.101.2: the app and the website look like one brand (REQ-120)
+# Kit 0.103.1: the app and the website look like one brand (REQ-120)
 
 Found by putting every TokenRocket Admin page beside the same screen in the app.
 
