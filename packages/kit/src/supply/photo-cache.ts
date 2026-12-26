@@ -18,6 +18,8 @@ export interface PhotoCache {
 export function photoCache(o: PhotoCache): (url: string, width: number) => Promise<Uint8Array | null> {
   const cap = o.maxTotalBytes ?? 400_000_000, running = new Map<string, Promise<Uint8Array | null>>(), failed = new Map<string, number>();
   let written = Infinity, busy = 0; const queue: Array<() => void> = [];
+  // a crawler or a few dead websites must not leave every other picture waiting: past this many, the answer is no picture
+  const full = () => queue.length >= 60;
   const slot = async () => { if (busy >= 4) await new Promise<void>((ok) => queue.push(ok)); else busy++; };
   const free = () => { const next = queue.shift(); if (next) next(); else busy--; };
 
@@ -31,7 +33,7 @@ export function photoCache(o: PhotoCache): (url: string, width: number) => Promi
     await slot();
     try {
       const max = o.maxSourceBytes ?? 12_000_000;
-      const page = await guardedBytes(url, { userAgent: o.userAgent, referer: o.referer, accept: 'image/*', timeoutMs: o.timeoutMs ?? 8000, maxBytes: max + 1, want: (t) => t.startsWith('image/'), allowPrivate: o.allowPrivate });
+      const page = await guardedBytes(url, { userAgent: o.userAgent, referer: o.referer, accept: 'image/*', timeoutMs: o.timeoutMs ?? 4000, maxBytes: max + 1, want: (t) => t.startsWith('image/'), allowPrivate: o.allowPrivate });
       if (page.status !== 200 || !page.body.length || page.body.length > max) return null;
       const small = await o.resize(page.body, width);
       if (!small) return null;
@@ -49,6 +51,7 @@ export function photoCache(o: PhotoCache): (url: string, width: number) => Promi
     if (kept) { const now = new Date(); void utimes(file, now, now).catch(() => {}); return kept; }
     if ((failed.get(name) ?? 0) > Date.now()) return null;
     let p = running.get(name);
+    if (!p && full()) return null;
     if (!p) {
       p = make(url, width, file).then((r) => { if (!r) { if (failed.size > 5000) failed.clear(); failed.set(name, Date.now() + 600_000); } return r; }).finally(() => running.delete(name));
       running.set(name, p);
