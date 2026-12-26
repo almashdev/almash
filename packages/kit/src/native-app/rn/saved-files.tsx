@@ -2,12 +2,13 @@
 // AES-256-GCM by the phone. The key is in the keychain of this phone only and readable only while it is unlocked.
 // expo-crypto, expo-file-system and expo-secure-store are optional peers: without them pages are kept until the app closes.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { createSaved, savedLine, type Saved, type SavedDisk, type SavedOptions } from '../saved';
 import { space, type, useTheme } from './theme';
 
 const need = <T,>(f: () => T): T | null => { try { return f(); } catch { return null; } };
 const kits = () => {
+  if (Platform.OS === 'web') return null;   // a brand's preview in a browser has no such files
   const crypto = need(() => require('expo-crypto') as typeof import('expo-crypto')), fs = need(() => require('expo-file-system') as typeof import('expo-file-system')), store = need(() => require('expo-secure-store') as typeof import('expo-secure-store'));
   return crypto?.AESEncryptionKey && fs?.File && store?.setItemAsync ? { crypto, fs, store } : null;
 };

@@ -940,6 +940,10 @@
       "types": "./src/native-app/rn/Speak.tsx",
       "default": "./dist/native-app/rn/Speak.js"
     },
+    "./native-app/voice-slot": {
+      "types": "./src/native-app/rn/voice-slot.tsx",
+      "default": "./dist/native-app/rn/voice-slot.js"
+    },
     "./native-app/Done": {
       "types": "./src/native-app/rn/Done.tsx",
       "default": "./dist/native-app/rn/Done.js"
