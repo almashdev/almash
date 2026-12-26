@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { guardedFetch, type FetchOptions, type Page } from '@almash/kit/src/supply/guarded-fetch.ts';
-import { asksNoMail, atRoot, mailboxes, pageText, robotsAllows, stripBlocks } from '@almash/kit/src/supply/site-read.ts';
+import { asksNoMail, mailboxes, pageText, robotsAllows, stripBlocks } from '@almash/kit/src/supply/site-read.ts';
 import { checkPhotos, dataPhotos, forbidsPhotos, MAX_PHOTOS, noImages, photoKey, photosIn, sharedPhoto, showsThing, unique, type CheckOptions, type Photo } from '@almash/kit/src/supply/site-photo.ts';
 import { cleanName, isChrome, isThing, tagOf, unent } from './item-words.ts';
 
@@ -268,7 +268,7 @@ export async function readStock(url: string, shop: { name: string; kinds: string
   };
   const links = (html: string, base: URL) => { for (const m of [...stripBlocks(html).matchAll(LINK)].slice(0, 1500)) add(attr(m[0], 'href'), base); };
   const take = (html: string, u: string, robots = '') => { if (found.length < 4000) found.push(...itemsOnPage(html, u).map((x) => (noImages(html, robots) ? { ...x, photos: [] } : x))); };
-  const box = mailboxes(home.hostname, atRoot(home));
+  const box = mailboxes(home.hostname);
   const contact = (html: string, t: string, u: string) => { box.page(html, t, u); const m = box.found(); out.email = m.email; out.emailUrl = m.url; out.emailSure = m.sure; if (asksNoMail(t)) out.noSolicit = true; };
   take(front.body, front.url, front.robots); links(front.body, home); contact(front.body, text, front.url);
 

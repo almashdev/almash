@@ -15,11 +15,11 @@ const sum = { sites: 0, items: 0, priced: 0, shops: 0, proven: 0, emails: 0, ema
 // a broken page must never end the run
 process.on('unhandledRejection', () => { sum.failed++; });
 // after the sites that are due: listed shops with no address of their own that is sure, which a better reader may now find, once for each reader
-const again = () => sql`select b.site_key as site, min(b.website) as website, min(b.name) as name, jsonb_agg(b.id order by b.listed desc, b.imported_at, b.id) as ids,
+const again = () => sql`select b.site_key as site, min(b.website) filter (where b.website ~* '^https?://') as website, min(b.name) as name, jsonb_agg(b.id order by b.listed desc, b.imported_at, b.id) as ids,
     coalesce((select jsonb_agg(distinct i.tag) from app.source_item i where i.business_id = any (array_agg(b.id)) and i.ref is null), '[]'::jsonb) as kinds, not exists (select 1 from app.source_business o where o.site_key = b.site_key and o.photos_off) as photos
   from app.source_business b join app.place pl on pl.id = b.place_id
-  where b.site_key is not null and b.website ~* '^https?://' and b.claimed_at is null and b.opted_out_at is null and b.site_state = 'ok' and pl.region <> 'QC' and (${region ?? null}::text is null or pl.region = any (string_to_array(${region ?? null}::text, ',')))
-  group by b.site_key having bool_or(b.listed) and not exists (select 1 from app.source_claim_mail m where m.business_id = any (array_agg(b.id)) and m.page_sure is not null) and bool_and(b.site_reader < ${ITEMS_READER}) order by bool_and(pl.region <> 'ON'), min(b.site_read_at), b.site_key limit 400`;
+  where b.site_key is not null and b.claimed_at is null and b.opted_out_at is null
+  group by b.site_key having min(b.website) filter (where b.website ~* '^https?://') is not null and bool_or(b.listed) and bool_or(b.site_state = 'ok') and bool_and(pl.region <> 'QC') and (${region ?? null}::text is null or bool_or(pl.region = any (string_to_array(${region ?? null}::text, ',')))) and not exists (select 1 from app.source_claim_mail m where m.business_id = any (array_agg(b.id)) and m.page_sure is not null) and bool_and(b.site_reader < ${ITEMS_READER}) order by bool_and(pl.region <> 'ON'), min(b.site_read_at), b.site_key limit 400`;
 let left = 0, said = Date.now();
 async function one(s) {
   let r; try { r = await readStock(s.website, { name: s.name, kinds: s.kinds }, { maxPages: pages, maxMs: Math.min(240_000, Math.max(20_000, until - Date.now())), ...(s.photos === false ? {} : { site: 'https://ajar.rent' }) }); } catch { r = { state: 'down', items: [], pages: 0 }; }

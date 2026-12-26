@@ -304,10 +304,11 @@ test('an address proves a claim only when no visitor can have written it', () =>
   for (const unit of ['<footer>', '<address', '<a class="', 'mailto:', 'a@b.', '<a name="', '{"@type":', 'application/ld+json', '1 ']) { const t = Date.now(), h = unit.repeat(Math.ceil(1_000_000 / unit.length)); sure(h); assert.ok(Date.now() - t < 2500, `slow on ${unit}: ${Date.now() - t}`); }
 });
 test('the desk of the website\'s own domain is sure beside other addresses, only on a website of its own', () => {
-  const found = (whole: boolean, ...pages: string[]) => { const m = mailboxes('www.pine.example', whole); pages.forEach((h, i) => m.page(h, pageText(h), `https://www.pine.example/p${i}`)); return m.found(); };
+  const found = (whole: boolean, ...pages: string[]) => on('www.pine.example', whole, ...pages), on = (host: string, whole: boolean, ...pages: string[]) => { const m = mailboxes(host); pages.forEach((h, i) => m.page(h, pageText(h), `https://${host}/${i ? `p${i}` : whole ? '' : 'pine'}`)); return m.found(); };
   const at = (e: string) => `<p>Email <a href="mailto:${e}">${e}</a></p>`, desk = at('info@pine.example');
-  assert.deepEqual(found(true, desk, at('chef@pine.example') + at('pine@gmail.com')), { email: 'info@pine.example', url: 'https://www.pine.example/p0', sure: true });
+  assert.deepEqual(found(true, desk, at('chef@pine.example') + at('pine@gmail.com')), { email: 'info@pine.example', url: 'https://www.pine.example/', sure: true });
   assert.equal(found(false, desk, at('chef@pine.example')).sure, false, 'a page inside a portal: the desk is the portal\'s');
+  assert.equal(on('mary.pine.example', true, desk, at('mary@gmail.com')).sure, false, 'a subdomain: the desk is the platform\'s');
   assert.equal(found(true, at('pine@gmail.com'), at('oak@gmail.com')).sure, false, 'two addresses, none at its own domain');
   assert.equal(found(true, at('bookkeeper@pine.example'), at('mary@pine.example')).sure, false, 'a person, not the desk');
   assert.equal(found(true, `<h3>2 Comments</h3>${desk}`, at('pine@gmail.com')).sure, false, 'only where a visitor writes');

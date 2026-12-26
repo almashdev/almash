@@ -149,13 +149,14 @@ function contactBlocks(live: string): string {
 // a mailbox for the desk of a business, as a whole word: info@ and bookings2@, never bookkeeper@ or officer@
 const DESK = /^(info|information|contact|contactus|hello|bonjour|reservations?|bookings?|reserve|stay|office|bureau|frontdesk|reception|inquir(?:y|ies)|enquir(?:y|ies)|accueil|rentals?|location)(?![a-z])/i;
 /** Reads the pages of one website, one by one, for the address it publishes. `sure`: it stands in the business's own data for machines, or
- * on a page where no visitor writes as a link or in the foot or an address block, and it is the only address on all of them. With `whole`
- * (the website is this one business's, from its front page on) other addresses may stand beside it when it is the desk of the website's
- * own domain (info@): nobody but the owner of the domain has that mailbox. */
-export function mailboxes(host: string, whole = false): { page: (html: string, text: string, url: string) => void; found: () => { email: string | null; url: string | null; sure: boolean } } {
-  const all = new Set<string>(), own = new Set<string>(); let email: string | null = null, at: string | null = null;
+ * on a page where no visitor writes as a link or in the foot or an address block, and it is the only address on all of them. When the first
+ * page is the front page of the website, other addresses may stand beside it if it is the desk (info@) of exactly this website's domain:
+ * nobody but the owner of the domain has that mailbox. On a page or a subdomain of somebody else's website it is theirs, so never sure. */
+export function mailboxes(host: string): { page: (html: string, text: string, url: string) => void; found: () => { email: string | null; url: string | null; sure: boolean } } {
+  const all = new Set<string>(), own = new Set<string>(); let email: string | null = null, at: string | null = null, whole: boolean | null = null;
   return {
     page: (html, text, url) => {
+      whole ??= atRoot(new URL(url));
       if (!email && (email = publishedEmail(html, text, host))) at = url.slice(0, 300);
       const live = stripBlocks(html), links = linked(unent(live)), data = declared(html);
       for (const e of [...links, ...addresses(text), ...data]) if (all.size < 50) all.add(e);
@@ -163,7 +164,7 @@ export function mailboxes(host: string, whole = false): { page: (html: string, t
       const here = [...links, ...addresses(contactBlocks(live))];
       if (here.some((e) => !own.has(e)) && !visitorsWrite(html, text, url)) for (const e of here) own.add(e);
     },
-    found: () => ({ email, url: at, sure: !!email && own.has(email) && (all.size === 1 || (whole && DESK.test(email) && siteOf(email.split('@')[1]!) === siteOf(host))) })
+    found: () => ({ email, url: at, sure: !!email && own.has(email) && (all.size === 1 || (whole === true && DESK.test(email) && email.split('@')[1] === plain(host))) })
   };
 }
 const NO_SOLICIT = /\bno (?:unsolicited|soliciting|solicitations?|solicitors?|spam|sales (?:calls|e-?mails?)|marketing (?:e-?mails?|calls)|commercial (?:e-?mails?|messages?|electronic))|\bunsolicited (?:commercial |marketing |electronic |bulk |sales )*(?:e-?mails?|messages?|offers?|communications?|solicitations?|inquiries)|\b(?:do not|don'?t|please refrain from|must not)\b.{0,50}\b(?:solicit\w*|marketing (?:e-?mails?|messages?)|commercial (?:electronic )?(?:e-?mails?|messages?)|promotional (?:e-?mails?|messages?))|(?:aucune?|pas de|sans) (?:sollicitations?|publicit[ée]s? non|courriels? (?:commercia\w+|publicitaires?|non sollicit\w+))|courriels? non sollicit/i;
@@ -235,7 +236,7 @@ export function whyDown(e: unknown): string {
 }
 
 /** Is this the front page of the website, not a page inside it? */
-export const atRoot = (u: URL): boolean => u.pathname.replace(/index\.\w{3,5}$/, '').length < 2;
+const atRoot = (u: URL): boolean => u.pathname.replace(/index\.\w{3,5}$/, '').length < 2;
 /** The part of a page before its body: it names the picture of that page. */
 const ownHead = (html: string): string => { const i = html.toLowerCase().indexOf('<body'); return i < 0 ? '' : html.slice(0, i); };
 /** Reads up to eight pages of the business's own site. `site` is our own address: with it, the photos are checked as our page would load them. `fetchPage` is injected so tests need no network. */
@@ -297,7 +298,7 @@ export async function readSite(url: string, kind: SupplyKind, o: { agent?: strin
   // email, its lowest price or the photos of its other places. Its front page says nothing about any one of them.
   if (o.shared && atRoot(home)) return { ...out, state: 'ok', pages: 1 };
   const all = pages.map((p) => p.text).join(' \n ');
-  if (!o.shared) { const m = mailboxes(home.hostname, atRoot(home)); for (const p of pages) m.page(p.html, p.text, p.url); const f = m.found(); out.email = f.email; out.emailUrl = f.url; out.emailSure = f.sure; }
+  if (!o.shared) { const m = mailboxes(home.hostname); for (const p of pages) m.page(p.html, p.text, p.url); const f = m.found(); out.email = f.email; out.emailUrl = f.url; out.emailSure = f.sure; }
   const told = pages.map((p) => structured(p.html, kind)), g = group(kind);
   if (!o.shared) for (const p of pages) { const f = lowestPrice(p.text, kind) ?? (g === 'stay' ? tablePrice(p.url, p.text) : g === 'boat' ? dayPrice(p.text) : null); if (f && (!out.price || (f.unit === out.price.unit && f.cents < out.price.cents))) out.price = { ...f, url: p.url.slice(0, 300) }; }
   if (!out.price) { const i = told.findIndex((t) => t.price !== null); if (i >= 0) out.price = { cents: told[i]!.price! * 100, unit: 'night', url: pages[i]!.url.slice(0, 300) }; }
