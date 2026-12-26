@@ -5,6 +5,7 @@
 // Same names as CarmaCars (REQ-836): AI_API_KEY, AI_API_BASE, CLOUDFLARE_ACCOUNT_ID, AI_TEXT_MODEL, AI_VISION_MODEL.
 // Every failure is an answer, never a throw. `fetch` is passed in so tests run against a stand-in.
 import { ollamaChat, type ChatOut, type OllamaChat } from '../chat/model.ts';
+import type { SiteAi } from '../chat/site-ai.ts';
 import { PRICE_DEFAULTS, pricePair, usdOf } from './spend.ts';
 
 type Fetch = typeof fetch;
@@ -103,3 +104,8 @@ export async function aiChat(env: Env, c: AiRequest, o: AiOpts = {}): Promise<Ch
 
 /** True when any model is set: brands that offer a model-written feature check this and otherwise skip the feature. */
 export const aiAvailable = (env: Env): boolean => !!apiConfFrom(env) || !!get(env, 'LLM_URL');
+
+/** The website's AI as the second step of every automatic answer (REQ-142; chat/site-ai.ts): this brand's model, its spend guard and its database's
+ *  money and promise check (`app.site_words_error`). Null when no model is set: the message moves on to the agents. */
+export const siteAiOf = (env: Env, refuse: SiteAi['refuse'], spend?: AiSpend): SiteAi | null => (aiAvailable(env)
+  ? { ask: (c, timeoutMs) => aiChat(env, c, { timeoutMs, purpose: 'site_chat', background: true, spend }), refuse } : null);
