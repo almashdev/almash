@@ -3,7 +3,7 @@
 // page scrolls (app plugin `native-app/bar-plugin`); the buttons are bar button items with SF Symbols, the rest is in the
 // system's "..." menu, search is the system's field, and the material and sizes are the system's.
 // An app without react-native-screens has the drawn bar (bar.tsx).
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SearchBarCommands, SearchBarProps } from 'react-native-screens';
@@ -51,11 +51,21 @@ function useField(f: BarSearch | null): SearchBarProps | null {
   }), [placeholder]);
 }
 
+/** react-native-screens leaves that part out of an app built without its switch (the app plugin sets it), and drawing it then fails.
+ *  A page must not fail with it: it is drawn once more without the part, and the rest of the app does not try it again. */
+let known = !!marker;
+class Told extends Component<{ children: ReactNode; plain: ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  componentDidUpdate() { if (this.state.bad) known = false; }   // the page itself is fine: the part was what failed
+  render() { return this.state.bad ? this.props.plain : this.props.children; }
+}
 /** The page's own scroll view: the bar is told which one it is, as it does not find it by itself under a tab, and a large title
  *  that does not know its list stays standing over it. */
 export function PageScroll({ children }: { children: ReactNode }): ReactNode {
   const head = useContext(HeadCtx), Marker = marker;
-  return head && Marker ? <Marker style={{ flex: 1 }} scrollEdgeEffects={EDGES}><>{children}</></Marker> : <>{children}</>;
+  const [tell] = useState(known);   // a page on screen keeps what it began with: another wrapper would start it again
+  return head && Marker && tell ? <Told plain={children}><Marker style={{ flex: 1 }} scrollEdgeEffects={EDGES}><>{children}</></Marker></Told> : <>{children}</>;
 }
 
 export function SystemFrame({ head: h, bar, title, tab, back, children }: FrameProps): ReactNode {
