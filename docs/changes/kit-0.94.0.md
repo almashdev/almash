@@ -9,6 +9,7 @@
   day per person, between 9:00 and 18:00. At the last one the business opens a To do, because then a person should call. In a database that
   has steps already nobody gets an old reminder: only the days still to come count. Run `step_sweep` first in the same tick.
 - `steps`: `why` on a stage and `nextCard(track)`: the one thing to do now, why, how long, what to bring, what comes after.
+- `steps/StepsCard` with `steps/steps.css`: that card for the supplier's first page, and the same track for staff with what is missing and what to say.
 - `sign-docs`: `openPdf` also takes a file the person just chose; an answer nobody reads no longer holds its connection.
 
 No change for a business that does not use these parts.

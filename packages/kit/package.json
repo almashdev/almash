@@ -611,6 +611,11 @@
       "types": "./src/steps/index.ts",
       "default": "./dist/steps/index.js"
     },
+    "./steps/StepsCard": {
+      "types": "./src/steps/StepsCard.tsx",
+      "default": "./dist/steps/StepsCard.js"
+    },
+    "./steps/steps.css": "./src/steps/steps.css",
     "./heal": {
       "types": "./src/heal/index.ts",
       "default": "./dist/heal/index.js"
