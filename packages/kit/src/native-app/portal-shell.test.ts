@@ -52,3 +52,9 @@ test('a page runs under the home bar and its last line scrolls clear of it', () 
   // pictures of a real iPhone showed pages cut in a hard line above the home bar (REQ-120)
   for (const f of ['ui', 'ViewScreen']) assert.match(readFileSync(new URL(`./rn/${f}.tsx`, import.meta.url), 'utf8'), /contentInsetAdjustmentBehavior="automatic"/, f);
 });
+
+test('the keyboard never covers the field somebody types in', () => {
+  const src = (f: string) => readFileSync(new URL(`./rn/${f}.tsx`, import.meta.url), 'utf8');
+  assert.equal(src('ui').match(/<ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets /g)?.length, 2, 'a page');
+  assert.match(src('PullActions'), /<FlatList<T> ref=\{listRef\} automaticallyAdjustKeyboardInsets \{\.\.\.list\}/, 'a list');
+});
