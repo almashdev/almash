@@ -18,7 +18,7 @@ const ALONE = new Set(('sign signed signing signin link magic code password rese
   + 'agreement document statement certificate terms contract investor investment identity id suspended access restore restored '
   + 'dispute safety incident recall legal late overdue collection digest summary daily weekly greeting marketing campaign invite site key hold risk merged removed').split(' '));
 // Money, claims and a cancellation stay on their own for the person they are about. Staff may read "a payment failed" in a joined email.
-const ALONE_CUSTOMER = new Set(('receipt payment paid pay payout refund refunded invoice deposit charge fee instalment claim damage licence bill credit etransfer balance gift cancelled').split(' '));
+const ALONE_CUSTOMER = new Set(('receipt payment paid pay payout refund refunded invoice deposit charge fee instalment claim damage licence bill credit etransfer balance gift cancelled crypto card fund vault subscription commission').split(' '));
 
 /** Whether an email of this kind always goes on its own. */
 export function standsAlone(code: string, category: MessageCategory | string): boolean {
@@ -76,15 +76,15 @@ export function combineEmails(parts: readonly RenderedPart[]): RenderedPart {
   return { subject, html, text };
 }
 
-export interface DueMail extends RenderedPart { to: string; category: string; attempts: number; replyTo?: string | null; unsubscribeUrl?: string | null; sendAfter?: number }
-/** The due emails of ONE sender, joined where they may be: `row` is what to send, `ids` the emails inside it. An email that failed
+export interface DueMail extends RenderedPart { to: string; category: string; attempts: number; replyTo?: string | null; /** the From line, when one list holds emails of several senders */ sender?: string; unsubscribeUrl?: string | null; sendAfter?: number }
+/** The due emails, joined where they may be: `row` is what to send, `ids` the emails inside it. An email that failed
  *  once goes alone the next time, so one bad email never holds back the others. */
 export function joinDue<T extends DueMail>(due: readonly T[], now = Date.now()): Array<{ row: T; of: T[] }> {
   const out: Array<{ row: T; of: T[] }> = [], open = new Map<string, T[]>();
   for (const r of due) {
     const may = r.html.includes(TOGETHER) && r.attempts === 0 && r.category !== 'marketing' && !r.unsubscribeUrl && !(r.sendAfter && r.sendAfter > now) && contentRange(r.html);
     if (!may) { out.push({ row: r, of: [r] }); continue; }
-    const key = [r.to.trim().toLowerCase(), r.category, r.replyTo ?? '', frameOf(r.html)].join('\n'), have = open.get(key);
+    const key = [r.to.trim().toLowerCase(), r.category, r.replyTo ?? '', r.sender ?? '', frameOf(r.html)].join('\n'), have = open.get(key);
     if (have && have.reduce((n, x) => n + x.html.length, r.html.length) <= TOGETHER_MAX_BYTES) { have.push(r); continue; }
     const of = [r];
     open.set(key, of); out.push({ row: r, of });

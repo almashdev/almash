@@ -15,7 +15,7 @@ const state = { now: Date.UTC(2026, 10, 12, 15, 0), suppressed: new Set<string>(
 
 test('what always goes alone: sign-in, money, papers, late, safety, summaries, marketing', () => {
   for (const c of ['account_sign_in_link', 'account_signin', 'password_reset', 'renter_payment_receipt', 'stay_agreement_signed', 'document_to_sign', 'renter_late_return_first', 'refund_issued', 'admin_digest',
-    'status_incident', 'staff_suspended', 'game_code', 'privacy_export', 'job_cancelled', 'balance_due', 'partner_channel_key']) assert.equal(standsAlone(c, 'transactional'), true, c);
+    'status_incident', 'staff_suspended', 'game_code', 'privacy_export', 'job_cancelled', 'balance_due', 'partner_channel_key', 'crypto_seen', 'card_declined']) assert.equal(standsAlone(c, 'transactional'), true, c);
   assert.equal(standsAlone('order_update', 'marketing'), true);
   for (const c of ['order_confirmed', 'request_received', 'chat_reply', 'assigned_job']) assert.equal(standsAlone(c, 'transactional'), false, c);
   // staff read money notices together, and never a sign-in or a paper
@@ -45,6 +45,7 @@ test('only the same person, sender look, kind and answer address are joined', ()
   assert.deepEqual(ids([mail('a'), mail('b', { to: ' PAT@example.test' }), mail('c', { to: 'sam@example.test' })]), ['a+b', 'c']);
   assert.deepEqual(ids([mail('a'), mail('b', { category: 'staff' })]), ['a', 'b']);
   assert.deepEqual(ids([mail('a'), mail('b', { replyTo: 'desk@example.test' })]), ['a', 'b']);
+  assert.deepEqual(joinDue([{ ...mail('a'), sender: 'One' }, { ...mail('b'), sender: 'Two' }]).length, 2);
   assert.deepEqual(ids([mail('a'), mail('b', { logo: '/store.png' })]), ['a', 'b']);
   assert.deepEqual(ids([mail('a'), mail('b', { code: 'account_sign_in_link' }), mail('c')]), ['a+c', 'b']);
   assert.deepEqual(ids([mail('a'), mail('b', { attempts: 1 }), mail('c', { unsubscribeUrl: 'https://example.test/u' })]), ['a', 'b', 'c']);
