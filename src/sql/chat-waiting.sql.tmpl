@@ -1,0 +1,55 @@
+-- A chat that waits for a person still answers what the site knows, and a bare "thanks" waits for nobody (kit chat, REQ-103;
+-- reference platform REQ-1145). Apply after chat.sql.tmpl, and after reply-watch.sql.tmpl when the business has it: a new
+-- business applies it right after them, a business that has them takes this as its next migration. No placeholders.
+--   1. app.chat_visitor_message also answers facts_only: the chat waits for a person and none wrote in the last 30 minutes.
+--      A chat a person took stays theirs alone.
+--   2. app.chat_ai_reply keeps a reply sent with facts_only in such a chat, marked meta.waiting. The chat keeps its status.
+--   3. app.message_is_closing: "ok", "thanks", "thank you so much". Such a message needs no reply; a question before it still does.
+--   4. The reply watch: a closing word opens nothing, and the automatic answer of a waiting chat closes nothing, so the person's
+--      To do stays.
+-- The words come from the brand's FAQ entries only (kit chat/agent.ts knownAnswer): no model, no tool, no price worked out.
+
+create or replace function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+declare d text := pg_get_functiondef(p_sig);
+begin
+  if position(p_old in d) = 0 then raise exception 'the text to change was not found in %: %', p_sig, left(p_old, 120); end if;
+  execute replace(d, p_old, p_new);
+end $$;
+
+create function app.message_is_closing(p_body text) returns boolean
+language sql immutable set search_path = pg_catalog as $$
+  select lower(regexp_replace(coalesce(p_body, ''), '[^[:alnum:]]+', ' ', 'g')) ~
+    '^ *((ok|okay|k|kk|alright|all right|great|perfect|cool|awesome|got it|sounds good|no problem|thanks|thank you|thank u|thx|ty|so much|a lot|very much|will do|bye|have a (good|great|nice) (day|night|one)) *)+$'
+$$;
+revoke all on function app.message_is_closing(text) from public, anon, authenticated;
+grant execute on function app.message_is_closing(text) to service_role;
+
+select pg_temp.patch_fn('app.chat_visitor_message(text, text)'::regprocedure,
+  $old$    'name', c.name, 'email', c.email,$old$,
+  $new$    'facts_only', c.status = 'waiting' and not exists (select 1 from app.chat_message m where m.conversation_id = c.id and m.sender = 'staff' and m.at > now() - interval '30 minutes'),
+    'name', c.name, 'email', c.email,$new$);
+
+select pg_temp.patch_fn('app.chat_ai_reply(text, jsonb)'::regprocedure,
+  $old$  if c.status <> 'ai' or$old$,
+  $new$  if (c.status <> 'ai' and not (c.status = 'waiting' and coalesce((p ->> 'facts_only')::boolean, false))) or$new$);
+select pg_temp.patch_fn('app.chat_ai_reply(text, jsonb)'::regprocedure,
+  $old$coalesce(p -> 'meta', '{}'::jsonb)) returning$old$,
+  $new$coalesce(p -> 'meta', '{}'::jsonb) || case when c.status = 'waiting' then '{"waiting": true}'::jsonb else '{}'::jsonb end) returning$new$);
+
+-- the newest message that asks something, after the last word of a person
+select pg_temp.patch_fn('app.chat_inbox(uuid, jsonb)'::regprocedure,
+  $old$c.last_visitor_at is not null and c.last_visitor_at >= coalesce((select max(m.at) from app.chat_message m where m.conversation_id = c.id and m.sender = 'staff'), '-infinity')$old$,
+  $new$c.last_visitor_at is not null and exists (select 1 from app.chat_message v where v.conversation_id = c.id and v.sender = 'visitor' and not app.message_is_closing(v.body)
+          and v.at >= coalesce((select max(m.at) from app.chat_message m where m.conversation_id = c.id and m.sender = 'staff'), '-infinity'))$new$);
+
+do $$ begin
+  if to_regprocedure('app.reply_watch_row()') is not null then
+    perform pg_temp.patch_fn('app.reply_watch_row()'::regprocedure,
+      $old$or coalesce((r -> 'meta' ->> 'handoff')::boolean, false) then$old$,
+      $new$or coalesce((r -> 'meta' ->> 'handoff')::boolean, false) or coalesce((r -> 'meta' ->> 'waiting')::boolean, false) then$new$);
+    perform pg_temp.patch_fn('app.reply_watch_row()'::regprocedure,
+      $old$  if v_who = any (string_to_array(tg_argv[3], ',')) then$old$,
+      $new$  if v_who = any (string_to_array(tg_argv[3], ',')) then
+    if app.message_is_closing(r ->> 'body') then return new; end if;$new$);
+  end if;
+end $$;
