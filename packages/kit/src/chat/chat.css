@@ -41,6 +41,22 @@
 .akch-thread{display:flex;flex-direction:column;border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);min-width:0}
 .akch-thread header{padding:.75rem 1rem;border-bottom:1px solid var(--line,#ddd)}
 .akch-thread h2{margin:0;font-size:1.1rem}
+/* items as cards, choices as buttons (cards.ts) */
+.akch-cards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.akch-card{border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);background:var(--surface,#fff);overflow:hidden;padding:0 .75rem .75rem}
+.akch-card img{float:left;width:84px;height:84px;object-fit:cover;margin:.6rem .75rem .5rem 0;border-radius:calc(var(--radius,.75rem)*.7);background:var(--soft,#f1f1f1)}
+.akch-card p{margin:.15rem 0 0;font-size:.9rem;color:var(--muted,#555);overflow-wrap:anywhere}
+.akch-card .akch-card__name{margin-top:.6rem;font-weight:700;font-size:1rem;color:var(--text,#111)}
+.akch-card .akch-card__price{color:var(--text,#111);font-weight:600}
+.akch-card__row{clear:both;display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
+.akch-card__row>*,.akch-choices button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.35rem .75rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);font:inherit;font-size:.95rem;text-decoration:none;cursor:pointer}
+.akch-card__row [aria-pressed=true]{border-color:var(--text,#111);box-shadow:inset 0 0 0 1px var(--text,#111);font-weight:700}
+.akch-card__row .akch-card__ask{background:var(--brand,#111);border-color:var(--brand,#111);color:var(--on-brand,#fff)}
+.akch-card--no{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.25rem .75rem;color:var(--muted,#555)}
+.akch-card--no .akch-link{min-height:44px;font:inherit;cursor:pointer}
+.akch-choices{display:flex;flex-wrap:wrap;gap:.5rem}
+.akch-choices button{flex:0 1 auto}
+.akch-panel a:focus-visible{outline:3px solid var(--focus,#2563eb);outline-offset:2px}
 @media (max-width:640px){.akch-inbox{grid-template-columns:minmax(0,1fr);min-height:0}.akch{right:.5rem;bottom:.5rem}}
 @media (prefers-reduced-motion:no-preference){.akch-panel{animation:akch-in .15s ease-out}@keyframes akch-in{from{opacity:0;transform:translateY(8px)}}}
 .akch-msg--sending{opacity:.6}

@@ -14,7 +14,9 @@ export function contactIn(text: string): { email?: string; phone?: string } {
   return { ...(e ? { email: e.toLowerCase() } : {}), ...(p ? { phone: p.replace(/[^\d+]/g, '') } : {}) };
 }
 const NAMEWORD = /^[A-Za-zÀ-ÿ'’-]{2,24}$/;
-const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today']);
+const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today',
+  // "I am interested in ...", "I'm looking for ..." say what is wanted, not who asks
+  'interested', 'looking', 'searching', 'trying', 'hoping', 'wondering', 'asking', 'calling', 'writing', 'planning', 'thinking', 'moving', 'going', 'having', 'getting', 'not', 'just', 'still', 'also', 'very', 'really', 'new', 'here', 'in', 'at', 'from', 'on', 'for', 'with', 'about', 'the', 'ready', 'happy', 'sorry', 'unable', 'available', 'located', 'based', 'free']);
 /** A full name: "my name is Maya Chen", "I'm Maya Chen", or a bare "Maya Chen" when the assistant just asked for the name. */
 export function nameIn(text: string, asked: boolean): string | undefined {
   const t = text.replace(EMAIL, ' ').replace(PHONE, ' ').replace(/\s+/g, ' ').trim();

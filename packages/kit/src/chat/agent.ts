@@ -4,6 +4,8 @@
 // repeat amounts those tools returned (guardrails.ts). Dependencies are passed in, so tests run it with a stub model.
 import { centsIn, checkReply, escalationFor, ESCALATION_HOLD, ESCALATION_WORDS, isOwnCase, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
 
+import { ALL_PASSED, cardsFor, isAskAbout, type ChatCard, type ChatUi } from './cards.ts';
+
 export interface Usage { inputTokens: number; outputTokens: number }
 export interface Step {
   action: 'reply' | 'tool' | 'start_request' | 'handoff';
@@ -34,6 +36,8 @@ export interface BrandChat {
   blocked?: RegExp;
   faqs?: Faq[];
   tools: Record<string, ChatTool>;
+  /** Items of this business that fit what the visitor asks for, read from the database; null when the message asks for none. Shown as cards. */
+  items?(ask: { text: string; page?: string | null; item?: string | null }): Promise<ItemAnswer | null>;
   lead(args: Record<string, string | number | undefined>): Promise<{ ok: boolean; missing?: string; reference?: string }>;
   /** Extra escalation patterns for this business (a repair, a delivery gone wrong). */
   escalate?: Array<[Escalation, RegExp]>;
@@ -44,11 +48,14 @@ export interface BrandChat {
   /** Said after a lead is stored. */
   leadThanks?(name: string | undefined, reference: string): string;
 }
-export interface AgentInput { history: Turn[]; text: string; page?: string | null; item?: string | null; name?: string | null; email?: string | null; phone?: string | null }
+/** `reply` names the items in words too: give a function to name only the ones still shown. `cents`: the amounts the words may state. `choices`: buttons that send their own words. */
+export interface ItemAnswer { reply: string | ((shown: ChatCard[]) => string); cards: ChatCard[]; choices?: string[]; cents?: number[] }
+export interface AgentInput { /** ids of cards the visitor liked and turned down */ liked?: string[]; passed?: string[];
+  history: Turn[]; text: string; page?: string | null; item?: string | null; name?: string | null; email?: string | null; phone?: string | null }
 export interface AgentResult {
   reply?: string; handoff?: { reason: string; escalation?: Escalation; hold?: string }; model?: string; ok: boolean; error?: string;
   usage: Usage;
-  meta: { tools: Array<{ name: string; args: Record<string, unknown>; ok: boolean }>; refused?: string[]; cents?: number[]; faq?: string };
+  meta: { tools: Array<{ name: string; args: Record<string, unknown>; ok: boolean }>; refused?: string[]; cents?: number[]; faq?: string; ui?: ChatUi };
 }
 
 export const STEP_SCHEMA = {
@@ -119,6 +126,16 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
   const why = escalationFor(input.text, b.escalate);
   if (why) { const hold = b.hold?.[why] ?? ESCALATION_HOLD[why]; return { ok: true, usage, handoff: { reason: ESCALATION_WORDS[why], escalation: why, ...(hold ? { hold } : {}) }, meta }; }
 
+  // a message with an email or a number in it answers our own question, and "I am interested in ..." is a wish for the team
+  if (b.items && !isAskAbout(input.text) && !/@|\d{3}[\s.)-]*\d{3}[\s.-]*\d{4}/.test(input.text)) {
+    const found = await b.items({ text: input.text, page: input.page, item: input.item }).catch(() => null);   // the list did not load: the other rules answer
+    if (found?.cards.length) {
+      const cards = cardsFor(found.cards, input.liked, input.passed), cents = found.cents ?? [];
+      const c = checkReply(!cards.length ? ALL_PASSED : typeof found.reply === 'function' ? found.reply(cards) : found.reply, replyContext(b, [cents.map((n) => ({ amount_cents: n }))], input.history));
+      const ui: ChatUi = { ...(cards.length ? { cards } : {}), ...(found.choices?.length ? { choices: found.choices.slice(0, 6).map((x) => x.slice(0, 60)) } : {}) };
+      if (c.ok) return { ok: true, usage, model: 'items', reply: withContactAsk(c.text, input), meta: { ...meta, ...(cents.length ? { cents } : {}), ...(ui.cards || ui.choices ? { ui } : {}) } };
+    }
+  }
   const faq = faqReply(b, input.text);
   if (faq) {
     const c = checkReply(faq.reply, replyContext(b, [], input.history));

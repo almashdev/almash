@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runAgent, type BrandChat, type ModelCall, type Step } from './agent.ts';
+import { nameIn } from './rules.ts';
+import { askAbout } from './cards.ts';
 import { amountsIn, checkReply, escalationFor, tidy } from './guardrails.ts';
 import { localModel } from './model.ts';
 import { handoffFor } from './reply-path.ts';
@@ -183,4 +185,20 @@ test('a chat that waits for a person still gets the known answer, and only that 
   assert.deepEqual(await say({ facts_only: false }, 'can I pay with debit?'), [], 'a person took it');
   assert.deepEqual(await say({ facts_only: true }, 'can I pay with debit?', {}), [], 'a brand without known stays as it was');
   assert.deepEqual(await say({ facts_only: true }, 'can I pay with debit?', { known: () => { throw new Error('x'); } }), []);
+});
+test('items come as cards: liked first, turned down left out, an unknown amount refused, a wish goes to the team', async () => {
+  const card = (id: string, name: string) => ({ id, name, href: `/i/${id}?k=1`, photo: `https://elsewhere.test/${id}.jpg` });
+  const b: BrandChat = { ...brand, items: async ({ text }) => (/drill|saw/.test(text) ? { reply: 'I found these, from $40.00 a day:', cents: [4000], cards: [card('a', 'Saw'), card('b', 'Drill')] } : /tent/.test(text) ? { reply: 'From $99.00.', cards: [card('t', 'Tent')] } : null) };
+  const stop = steps({ action: 'handoff' }), ask = (text: string, more = {}) => runAgent(b, stop, { history: [], text, ...more });
+  assert.deepEqual((await ask('a drill or a saw', { liked: ['b'] })).meta.ui, { cards: [{ id: 'b', name: 'Drill', href: '/i/b' }, { id: 'a', name: 'Saw', href: '/i/a' }] });
+  assert.deepEqual((await ask('a drill', { passed: ['b'] })).meta.ui?.cards?.map((c) => c.id), ['a']);
+  const none = await ask('a drill', { passed: ['a', 'b'] });
+  assert.match(none.reply!, /^You said no to everything/); assert.equal(none.meta.ui, undefined);
+  assert.ok((await ask('a tent')).handoff);
+  assert.ok((await ask(askAbout({ name: 'the drill' }))).handoff);
+  assert.equal((await ask('drill, sam@example.test')).meta.ui, undefined);
+});
+test('what somebody wants is never taken for their name', () => {
+  for (const s of ['I am interested in Party tent.', "I'm looking for a cleaner", 'i am not sure', 'I am from Whitby']) assert.equal(nameIn(s, false), undefined, s);
+  assert.equal(nameIn("I'm Maya Chen from Whitby", false), 'Maya Chen');
 });

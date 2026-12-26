@@ -9,7 +9,7 @@ type Row = { id: string; number: string; status: string; name: string | null; em
   assigned_to: string | null; last_body: string | null; unread: number; needs_reply: boolean };
 type Msg = { id: number; sender: string; body: string; staff: string | null; staff_only: boolean };
 type Thread = { id: string; number: string; status: string; name: string | null; email: string | null; phone: string | null; page: string | null; reason: string | null;
-  lead_ref: string | null; visitor_online: boolean; visitor_typing: boolean; messages: Msg[] };
+  lead_ref: string | null; /** the cards of the chat the visitor liked or turned down */ tastes?: Array<{ name: string; liked: boolean }>; visitor_online: boolean; visitor_typing: boolean; messages: Msg[] };
 
 const WORDS: Record<string, string> = { ai: 'Assistant', waiting: 'Waiting for a person', human: 'With a person', closed: 'Closed' };
 
@@ -83,6 +83,7 @@ export function ChatInbox({ endpoint = '/api/staff/chat' }: { endpoint?: string 
               <h2>{thread.name ?? thread.number} <span className="akch-st" data-status={thread.status}>{WORDS[thread.status]}</span></h2>
               <p>{[thread.email, thread.phone, thread.page].filter(Boolean).join(' · ') || 'No contact yet'}{thread.visitor_online ? ' · on the site now' : ''}</p>
               {thread.reason && <p className="akch-reason">Handed over: {thread.reason}</p>}
+              {[true, false].map((yes) => { const l = (thread.tastes ?? []).filter((t) => t.liked === yes); return l.length ? <p key={String(yes)}><strong>{yes ? 'Likes' : 'Not for them'}:</strong> {l.map((t) => t.name).join(', ')}</p> : null; })}
               <div className="akch-actions">
                 {thread.status !== 'human' && thread.status !== 'closed' && <button onClick={() => act('take')}>Take this chat</button>}
                 {thread.status === 'human' && <button onClick={() => act('release')}>Hand back</button>}

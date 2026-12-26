@@ -1,12 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { askAbout, CARD, type ChatCard, type ChatUi } from './cards.ts';
 
 // Live chat, the visitor's side (from CarmaCars features/live/ChatWidget.tsx, brand-neutral): a button in the corner, a
 // panel with the conversation, "Talk to a person", and a way to leave a phone or email. POSTs to `endpoint` (the
 // business route that calls visitorAction in ./server.ts); the conversation's secret lives in this browser only.
 // Import '@almash/kit/chat/chat.css' once. `brand` is the name in the header; `placeholder` is the input hint.
-type Msg = { id: number; sender: 'visitor' | 'ai' | 'staff' | 'system'; body: string; staff?: string | null };
-type Poll = { ok: boolean; error?: string; number?: string; status?: string; staff_typing?: boolean; has_contact?: boolean; agent?: string | null; token?: string; messages?: Msg[] };
+type Msg = { id: number; sender: 'visitor' | 'ai' | 'staff' | 'system'; body: string; staff?: string | null; ui?: ChatUi | null };
+type Poll = { ok: boolean; error?: string; number?: string; status?: string; staff_typing?: boolean; has_contact?: boolean; agent?: string | null; token?: string; choices?: string[]; tastes?: boolean; liked?: string[]; passed?: string[]; messages?: Msg[] };
 
 const vidKey = (k: string) => `${k}_vid`;
 const store = (k: string) => ({
@@ -33,6 +34,8 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [unread, setUnread] = useState(0);
+  const [starters, setStarters] = useState<string[]>([]);
+  const [tastes, setTastes] = useState<{ liked: string[]; passed: string[] } | null>(null);   // null: this site keeps no likes
   const last = useRef(0);
   const log = useRef<HTMLDivElement>(null);
   const openRef = useRef(open);
@@ -65,27 +68,40 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
     const t = setInterval(tick, open ? 3000 : 15000);
     return () => { stop = true; clearInterval(t); };
   }, [token, open, post, merge]);
-  useEffect(() => { log.current?.scrollTo({ top: log.current.scrollHeight }); }, [msgs.length, typing]);
+  // the newest words stay in view; an answer with cards opens at its first line, not at its last card
+  useEffect(() => {
+    const box = log.current, last = msgs.at(-1);
+    const el = last?.ui?.cards?.length ? box?.querySelector<HTMLElement>(`[data-msg="${last.id}"]`) : null;
+    box?.scrollTo({ top: el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 12 : box.scrollHeight });
+  }, [msgs.length, typing, open]);
+
+  // what this chat liked and turned down is read once; a tap is shown at once and then kept
+  useEffect(() => { if (token) post({ action: 'taste', token }).then((p) => { if (p.ok) setTastes({ liked: p.liked ?? [], passed: p.passed ?? [] }); }).catch(() => undefined); }, [token, post]);
+  const taste = async (id: string, liked: boolean | null) => {
+    const before = tastes;
+    setTastes((t) => ({ liked: [...(t?.liked ?? []).filter((x) => x !== id), ...(liked === true ? [id] : [])], passed: [...(t?.passed ?? []).filter((x) => x !== id), ...(liked === false ? [id] : [])] }));
+    const p = await post({ action: 'taste', token, item: id, liked }).catch(() => null);
+    if (!p?.ok) { setTastes(before); setError('That was not saved. Please try again.'); }
+  };
 
   const ensure = async (): Promise<string | null> => {
     if (token) return token;
     const p = await post({ action: 'open', vid: vid(storageKey), page: page ?? location.pathname, item, greet: true });
     if (!p.ok || !p.token) { setError('Chat is not available right now. Please try again in a moment.'); return null; }
-    store(storageKey).set(p.token); setToken(p.token); merge(p);
+    store(storageKey).set(p.token); setToken(p.token); setStarters(p.choices ?? []); merge(p);
     return p.token;
   };
 
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const t = text.trim();
+  const send = (e: React.FormEvent) => { e.preventDefault(); void say(text.trim(), true); };
+  const say = async (t: string, typed = false) => {
     if (!t || busy) return;
     setBusy(true); setError('');
     const tok = await ensure();
     if (!tok) { setBusy(false); return; }
     setMsgs((c) => [...c, { id: -Date.now(), sender: 'visitor', body: t }]);
-    setText('');
+    if (typed) setText('');
     try { merge(await post({ action: 'send', token: tok, text: t, after: last.current })); }
-    catch { setError('Your message did not send. Please try again.'); setText(t); }
+    catch { setError('Your message did not send. Please try again.'); if (typed) setText(t); }
     setBusy(false);
   };
   const person = async () => { const tok = await ensure(); if (tok) merge(await post({ action: 'person', token: tok, after: last.current })); };
@@ -96,6 +112,9 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
     if (p.ok) { setHasContact(true); setContact(''); } else setError(emailOnly ? 'That did not look like an email.' : 'That did not look like a phone number or an email.');
   };
 
+  // the choices of the newest message only: an older question is answered already
+  const newest = msgs.at(-1), choices = status === 'closed' || !newest || newest.sender === 'visitor' ? [] : newest.ui?.choices ?? (msgs.some((m) => m.sender === 'visitor') ? [] : starters);
+
   return (
     <div className="akch" data-ak-float="br" data-ak-kind="chat" data-ak-slot="0" data-open={open ? 'true' : 'false'}>
       {open && (
@@ -105,9 +124,11 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
             <button type="button" className="akch-x" aria-label="Close chat" onClick={() => setOpen(false)}>×</button>
           </header>
           <div className="akch-log" ref={log} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
-            {msgs.filter((m) => m.sender !== 'system').map((m) => (
-              <p key={m.id} className={`akch-msg akch-msg--${m.sender === 'visitor' ? 'me' : 'them'}`}>{m.body}</p>
-            ))}
+            {msgs.filter((m) => m.sender !== 'system').map((m) => [
+              <p key={m.id} data-msg={m.id} className={`akch-msg akch-msg--${m.sender === 'visitor' ? 'me' : 'them'}`}>{m.body}</p>,
+              m.ui?.cards?.length ? <Cards key={`c${m.id}`} cards={m.ui.cards} tastes={tastes} onTaste={taste} onSay={say} busy={busy} /> : null
+            ])}
+            {choices.length > 0 && <div className="akch-choices" role="group" aria-label="Choices">{choices.map((x) => <button key={x} type="button" disabled={busy} onClick={() => void say(x)}>{x}</button>)}</div>}
             {typing && <p className="akch-msg akch-msg--them akch-typing" aria-label="Typing">…</p>}
             {status === 'waiting' && <p className="akch-note">A team member will join soon.</p>}
             {status === 'closed' && <p className="akch-note">This chat is closed. Write a message to start again.</p>}
@@ -134,5 +155,31 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
         {open ? 'Close' : 'Chat'}{!open && unread > 0 && <span className="akch-badge">{unread}</span>}
       </button>
     </div>
+  );
+}
+
+function Cards({ cards, tastes, onTaste, onSay, busy }: { cards: ChatCard[]; tastes: { liked: string[]; passed: string[] } | null; onTaste: (id: string, liked: boolean | null) => void; onSay: (words: string) => void; busy: boolean }) {
+  return (
+    <ul className="akch-cards">
+      {cards.map((c) => {
+        const liked = !!tastes?.liked.includes(c.id);
+        if (tastes?.passed.includes(c.id)) return <li key={c.id} className="akch-card akch-card--no"><span><b>{c.name}</b> {CARD.passed}</span><button type="button" className="akch-link" aria-label={`${CARD.undo}: ${c.name}`} onClick={() => onTaste(c.id, null)}>{CARD.undo}</button></li>;
+        return (
+          <li key={c.id} className="akch-card">
+            {c.photo && <img src={c.photo} alt={c.name} width={84} height={84} loading="lazy" />}
+            <p className="akch-card__name">{c.name}</p>
+            {c.meta && <p>{c.meta}</p>}
+            {c.price && <p className="akch-card__price">{c.price}</p>}
+            {tastes && <div className="akch-card__row">
+              <button type="button" aria-pressed={liked} aria-label={`${liked ? CARD.liked : CARD.like}: ${c.name}`} onClick={() => onTaste(c.id, liked ? null : true)}>{liked ? CARD.liked : CARD.like}</button>
+              <button type="button" aria-label={`${CARD.pass}: ${c.name}`} onClick={() => onTaste(c.id, false)}>{CARD.pass}</button>
+            </div>}
+            <div className="akch-card__row">
+              {c.href && <a href={c.href} aria-label={`${CARD.view}: ${c.name}`}>{CARD.view}</a>}
+              <button type="button" className="akch-card__ask" aria-label={`${CARD.ask}: ${c.name}`} disabled={busy} onClick={() => onSay(askAbout(c))}>{CARD.ask}</button>
+            </div>
+          </li>);
+      })}
+    </ul>
   );
 }

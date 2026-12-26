@@ -8,16 +8,19 @@ import type { AgentResult, Turn } from './agent.ts';
 type J = Record<string, unknown>;
 export interface ChatDb {
   open(p: J): Promise<J>; poll(token: string, after: number): Promise<J>; typing(token: string): Promise<boolean>;
+  /** app.chat_taste_set (sql/chat-cards.sql.tmpl). Without it the cards show no like and no "Not for me". */ taste?(token: string, p: J): Promise<J>;
   visitorMessage(token: string, body: string): Promise<J>; aiReply(token: string, p: J): Promise<J>;
   handoff(token: string, reason: string, message?: string): Promise<J>; contact(token: string, p: J): Promise<J>; staffNote(token: string, note: string): Promise<J>;
 }
 export interface VisitorDeps {
   db: ChatDb;
   /** Runs the assistant for one message: facts, tools and model are the business's (BrandChat + localModel). */
-  answer(st: { history: Turn[]; page?: string | null; item?: string | null; name?: string | null; email?: string | null; phone?: string | null }, text: string): Promise<AgentResult>;
+  answer(st: { liked?: string[]; passed?: string[]; history: Turn[]; page?: string | null; item?: string | null; name?: string | null; email?: string | null; phone?: string | null }, text: string): Promise<AgentResult>;
   /** The brand's known answer (knownAnswer(brandChat, { history, text })), sent while the chat waits for a person, or null.
    *  Without it a waiting chat stays silent until a person replies. */
   known?(st: { history: Turn[] }, text: string): { topic: string; reply: string } | null | Promise<{ topic: string; reply: string } | null>;
+  /** Buttons under the greeting: a tap sends their words. */
+  choices?(page: string | null): string[];
   /** The business's greeting text for a page, or null. */
   greeting?(page: string | null): string | null;
 }
@@ -25,14 +28,15 @@ export interface VisitorDeps {
 export const WAITING_TAIL = 'A team member will still get back to you.';
 const TOKEN = /^[0-9a-f]{64}$/;
 
-/** One visitor request: action open | poll | typing | send | contact | person. Never throws: a failure is `{ok:false}`. */
+/** One visitor request: action open | poll | typing | taste | send | contact | person. Never throws: a failure is `{ok:false}`. */
 export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
   const action = String(body.action ?? '');
   const token = typeof body.token === 'string' && TOKEN.test(body.token) ? body.token : '';
   try {
-    if (action === 'open') return await d.db.open({ token, vid: body.vid, page: pageField(body.page, 2000) ?? null, item: body.item, name: body.name, email: body.email, phone: body.phone, greeting: body.greet ? d.greeting?.(String(body.page ?? '') || null) ?? undefined : undefined });
+    if (action === 'open') { const o = await d.db.open({ token, vid: body.vid, page: pageField(body.page, 2000) ?? null, item: body.item, name: body.name, email: body.email, phone: body.phone, greeting: body.greet ? d.greeting?.(String(body.page ?? '') || null) ?? undefined : undefined }); return { ...o, choices: d.choices?.(String(body.page ?? '') || null) ?? [], tastes: !!d.db.taste }; }
     if (!token) return { ok: false, error: 'not_found' };
     if (action === 'poll') return await d.db.poll(token, Number(body.after) || 0);
+    if (action === 'taste') return d.db.taste ? await d.db.taste(token, { item: typeof body.item === 'string' ? body.item.slice(0, 120) : null, liked: typeof body.liked === 'boolean' ? body.liked : null }) : { ok: false, error: 'action' };
     if (action === 'typing') return { ok: await d.db.typing(token) };
     if (action === 'contact') return await d.db.contact(token, { name: body.name, email: body.email, phone: body.phone });
     if (action === 'person') { await d.db.handoff(token, 'asked for a person'); return await d.db.poll(token, Number(body.after) || 0); }
@@ -48,7 +52,7 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
       }
       if (!st.ok || !st.ai) return st;
       let result: AgentResult;
-      try { result = await d.answer({ history: (st.history as Turn[]) ?? [], page: st.page as string | null, item: st.item as string | null, name: st.name as string | null, email: st.email as string | null, phone: st.phone as string | null }, text); }
+      try { result = await d.answer({ ...(st.tastes as { liked?: string[]; passed?: string[] } | undefined), history: (st.history as Turn[]) ?? [], page: st.page as string | null, item: st.item as string | null, name: st.name as string | null, email: st.email as string | null, phone: st.phone as string | null }, text); }
       catch (e) {
         const msg = (e instanceof Error ? e.message : String(e)).slice(0, 300);
         await d.db.aiReply(token, { body: null, ok: false, error: `error: ${msg}` });
