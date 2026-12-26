@@ -29,7 +29,13 @@ function makeRoom(el: HTMLTextAreaElement): () => void {
   el.style.paddingBottom = `${VOICE_ROOM}px`;
   const follow = () => { if (el.selectionEnd === el.value.length) el.scrollTop = el.scrollHeight; }; // the line being typed stays above the button
   el.addEventListener('input', follow); follow();
-  return () => { el.removeEventListener('input', follow); el.style.paddingBottom = paddingBottom; if (el.style.height === held) el.style.height = height; };
+  return () => {
+    el.removeEventListener('input', follow);
+    // both at once: with "reduce motion" every change takes a moment, and a box that is tall for that moment moves the page under a finger
+    const { transition } = el.style; el.style.transition = 'none';
+    el.style.paddingBottom = paddingBottom; if (el.style.height === held) el.style.height = height;
+    void el.offsetHeight; el.style.transition = transition;
+  };
 }
 
 export function VoiceEnhancer({ endpoint = '/api/voice/transcribe', buttonClass = 'akbr-btn' }: { endpoint?: string; buttonClass?: string }) {
