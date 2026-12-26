@@ -14,9 +14,11 @@ import { voice } from './voice-slot';
  *  address, `onOpen` opens an item's path in the app, `head` stands above the first message and scrolls with the talk. */
 export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnly = false }: { chat: VisitorChat; site: string; onOpen: (path: string) => void; head?: ReactNode; maxWidth?: number; emailOnly?: boolean }) {
   const { c, look, reduce } = useTheme();
-  const { bottom } = useSafeAreaInsets(); const { width } = useWindowDimensions();
+  const { bottom } = useSafeAreaInsets(); const { width, height } = useWindowDimensions();
   const box = useRef<ComponentRef<typeof View>>(null), list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [lift, setLift] = useState(0);   // how much of this view the keyboard covers; 0 where Android already made the window smaller
+  const [leaving, setLeaving] = useState(false);
+  const low = lift > 0 && height < 720 && !leaving;   // a folding phone on its side, a small phone: with the keyboard up the room goes to the talk
   const { place, follow } = useChatScroll(list, s.msgs, s.msgs.at(-1)?.ui?.cards?.length ? '' /* somebody reads the cards: nothing moves them */ : `${s.typing}:${lift > 0}`, !reduce);
   useEffect(() => {
     const to = (n: number) => { if (!reduce) LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity')); setLift(n); };
@@ -51,11 +53,11 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
       </ScrollView>
       <View style={{ borderTopWidth: 1, borderColor: c.line, backgroundColor: c.bg, paddingTop: space.m, paddingBottom: lift ? lift + space.m : Math.max(Platform.OS === 'ios' ? bottom : 0, space.m) }}>
         <View style={{ ...inner, gap: space.s }}>
-          {s.asks ? (
+          {s.asks && !low ? (
             <View style={{ gap: space.xs }}>
               <Text style={[look.words, { color: c.text2, fontSize: type.small }]}>{emailOnly ? W.contactEmail : W.contact}</Text>
               <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'center' }}>
-                <TextInput accessibilityLabel={emailOnly ? W.contactEmail : W.contact} value={s.contact} onChangeText={s.setContact} onSubmitEditing={s.leave} autoComplete="email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="done" style={[field, { flex: 1 }]} />
+                <TextInput accessibilityLabel={emailOnly ? W.contactEmail : W.contact} value={s.contact} onChangeText={s.setContact} onSubmitEditing={s.leave} onFocus={() => setLeaving(true)} onBlur={() => setLeaving(false)} autoComplete="email" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" returnKeyType="done" style={[field, { flex: 1 }]} />
                 <Button kind="quiet" title={W.save} onPress={s.leave} disabled={!s.contact.trim()} />
               </View>
             </View>
