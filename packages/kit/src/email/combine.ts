@@ -1,64 +1,93 @@
-// Several emails to the same person about the same thing, queued within a short window, go as one. Pure.
-// Each part is an email already rendered from its own template. Templates mark their content with the comments
-// <!--almash:content--> and <!--/almash:content--> (the hero band down to the last block before the help line); that
-// content becomes a section of the combined email with its own buttons. The header, the help line and the footer are
-// the first email's. The plain-text version marks the same area with a line of 40 "=" above and 40 "-" below.
+// Emails that would reach one person in the same minute go as one: one subject, one header, one footer, each email a section with
+// its own heading and buttons. Pure; `runOutbox` does the joining, so a brand only marks its templates:
+//   1. the layout puts CONTENT_START and CONTENT_END around the heading and body (inside one cell, or around whole table rows);
+//   2. after rendering, `markTogether(html, code, category)` says that this email may be joined. An email that is not marked goes
+//      alone, always: sign-in links and codes, receipts and money, papers to sign, safety, legal and late notices, summaries, marketing.
+import type { MessageCategory } from './ses.ts';
 
 export interface RenderedPart { subject: string; html: string; text: string }
 
 export const CONTENT_START = '<!--almash:content-->';
 export const CONTENT_END = '<!--/almash:content-->';
-const TEXT_RULE = '========================================';
-const TEXT_FOOT = '----------------------------------------';
+export const TOGETHER = '<!--almash:together-->';
+/** A mail app cuts a message near 100 KB; a longer list of emails starts another one. */
+export const TOGETHER_MAX_BYTES = 90_000;
 
-/** The content rows of a rendered email: [start, end) in its HTML, or null when the layout is not recognised. */
+// A code is read word by word ("renter_payment_receipt"): one of these words and the email goes alone.
+const ALONE = new Set(('sign signed signing signin link magic code password reset pin confirm verify security privacy deletion deleted deleting export '
+  + 'agreement document statement certificate terms contract investor investment identity id suspended access restore restored '
+  + 'dispute safety incident recall legal late overdue collection digest summary daily weekly greeting marketing campaign invite site').split(' '));
+// Money and claims stay on their own for the person they are about. Staff may read "a payment failed" in a joined email.
+const ALONE_CUSTOMER = new Set(('receipt payment paid pay payout refund refunded invoice deposit charge fee instalment claim damage licence bill credit etransfer').split(' '));
+
+/** Whether an email of this kind always goes on its own. */
+export function standsAlone(code: string, category: MessageCategory | string): boolean {
+  if (category === 'marketing') return true;
+  return code.toLowerCase().split(/[^a-z0-9]+/).some((w) => ALONE.has(w) || (category !== 'staff' && ALONE_CUSTOMER.has(w)));
+}
+
+/** Mark a rendered email that may be joined with another. `alone`: a brand's own codes that must not be. */
+export function markTogether(html: string, code: string, category: MessageCategory | string, alone: readonly string[] = []): string {
+  if (standsAlone(code, category) || alone.includes(code) || !contentRange(html)) return html;
+  return html.replace(/<\/body>/i, `${TOGETHER}</body>`);
+}
+
+/** The content of a rendered email: [start, end) in its HTML, or null when the layout is not marked. */
 export function contentRange(html: string): [number, number] | null {
-  const a = html.indexOf(CONTENT_START);
-  const b = html.indexOf(CONTENT_END);
-  if (a < 0 || b < 0 || b <= a) return null;
-  return [a, b + CONTENT_END.length];
+  const a = html.indexOf(CONTENT_START), b = html.indexOf(CONTENT_END);
+  return a < 0 || b < a ? null : [a, b + CONTENT_END.length];
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// a middle grey: it shows on a light email and on a dark one
+const RULE = '<div style="height:0;margin:28px 0 26px;border-top:1px solid #94A3B8;font-size:0;line-height:0">&nbsp;</div>';
+const TEXT_RULE = '-'.repeat(40);
 
-/** The row that opens each section after the first: a thin rule and the email's own subject. */
-function sectionRow(subject: string, n: number, of: number): string {
-  return `<tr><td class="px" style="padding:8px 40px 0 40px;"><div class="rule" style="border-top:1px solid #E4E4E4;padding-top:22px;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:16px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700;color:#6B6B6B;">${n} of ${of}</div><div style="font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:26px;font-weight:700;color:#111111;padding-top:4px;">${esc(subject)}</div></td></tr>\n<tr><td height="18" style="height:18px;font-size:0;line-height:0;">&nbsp;</td></tr>\n`;
+/** The tags above the content without their words: the same for two emails of one sender's look. */
+const frameOf = (html: string): string => {
+  const r = contentRange(html);
+  return r ? html.slice(html.search(/<body/i), r[0]).replace(/>[^<]*/g, '>') : '';
+};
+
+/** The first email's subject, and how many more are inside. */
+export const togetherSubject = (parts: readonly RenderedPart[]): string =>
+  parts.length === 1 ? parts[0]!.subject : `${parts[0]!.subject.trim().replace(/[.]$/, '')}, and ${parts.length - 1} more ${parts.length === 2 ? 'update' : 'updates'}`;
+
+/** One email from several, in the order given. Every part has its content marked. One part comes back as it is. */
+export function combineEmails(parts: readonly RenderedPart[]): RenderedPart {
+  const first = parts[0];
+  if (!first) throw new Error('nothing to combine');
+  if (parts.length === 1) return { subject: first.subject, html: first.html, text: first.text };
+  const areas = parts.map((p) => { const r = contentRange(p.html); if (!r) throw new Error('an email without content marks'); return p.html.slice(...r); });
+  const rows = areas[0]!.slice(CONTENT_START.length).trimStart().startsWith('<tr');
+  const rule = rows ? `<tr><td class="px" style="padding:0 36px">${RULE}</td></tr>` : RULE;
+  const subject = togetherSubject(parts), [from, to] = contentRange(first.html)!;
+  const list = esc(parts.map((p) => p.subject).join(' | '));
+  const html = (first.html.slice(0, from) + areas.join(rule) + first.html.slice(to))
+    .replace(/(<title>)[^<]*/, (_m, open: string) => open + esc(subject))
+    // the line the inbox shows after the subject names everything inside
+    .replace(/(<div style="display:none;[^"]*">)[^<]*/, (_m, open: string) => open + list);
+  // the plain version: the closing lines that all of them share stand once, at the end
+  const lines = parts.map((p) => p.text.trimEnd().split('\n'));
+  let same = 0;
+  while (lines.every((l) => l.length > same + 1 && l[l.length - 1 - same] === lines[0]![lines[0]!.length - 1 - same])) same++;
+  const foot = same ? lines[0]!.slice(-same).join('\n') : '';
+  const text = lines.map((l) => l.slice(0, l.length - same).join('\n').trim()).join(`\n\n${TEXT_RULE}\n\n`) + (foot.trim() ? `\n\n${foot.trim()}` : '') + '\n';
+  return { subject, html, text };
 }
 
-/** The body of a plain-text email between its header and its help line. */
-export function textContent(text: string): string {
-  const a = text.indexOf(TEXT_RULE);
-  const b = text.lastIndexOf(TEXT_FOOT);
-  const from = a >= 0 ? a + TEXT_RULE.length : 0;
-  return text.slice(from, b > from ? b : text.length).trim();
-}
-
-/** One email from several: the subject given, each part a section in order. One part comes back as it is. */
-export function combineEmails(subject: string, parts: RenderedPart[]): { subject: string; html: string; text: string } {
-  if (parts.length === 0) throw new Error('nothing to combine');
-  if (parts.length === 1) return { subject: parts[0]!.subject, html: parts[0]!.html, text: parts[0]!.text };
-  const first = parts[0]!;
-  const r0 = contentRange(first.html);
-  let html: string;
-  if (r0) {
-    const sections = parts.map((p, i) => {
-      const r = contentRange(p.html);
-      const body = r ? p.html.slice(r[0], r[1]) : `<tr><td class="px" style="padding:0 40px 20px 40px;">${esc(textContent(p.text)).replace(/\n/g, '<br>')}</td></tr>\n`;
-      // the first section keeps its hero band; each later one opens with its number and subject
-      return (i === 0 ? '' : sectionRow(p.subject, i + 1, parts.length)) + body;
-    });
-    html = first.html.slice(0, r0[0]) + sections.join('') + first.html.slice(r0[1]);
-  } else {
-    html = parts.map((p) => p.html).join('\n<hr>\n');
+export interface DueMail extends RenderedPart { to: string; category: string; attempts: number; replyTo?: string | null; unsubscribeUrl?: string | null; sendAfter?: number }
+/** The due emails of ONE sender, joined where they may be: `row` is what to send, `ids` the emails inside it. An email that failed
+ *  once goes alone the next time, so one bad email never holds back the others. */
+export function joinDue<T extends DueMail>(due: readonly T[], now = Date.now()): Array<{ row: T; of: T[] }> {
+  const out: Array<{ row: T; of: T[] }> = [], open = new Map<string, T[]>();
+  for (const r of due) {
+    const may = r.html.includes(TOGETHER) && r.attempts === 0 && r.category !== 'marketing' && !r.unsubscribeUrl && !(r.sendAfter && r.sendAfter > now) && contentRange(r.html);
+    if (!may) { out.push({ row: r, of: [r] }); continue; }
+    const key = [r.to.trim().toLowerCase(), r.category, r.replyTo ?? '', frameOf(r.html)].join('\n'), have = open.get(key);
+    if (have && have.reduce((n, x) => n + x.html.length, r.html.length) <= TOGETHER_MAX_BYTES) { have.push(r); continue; }
+    const of = [r];
+    open.set(key, of); out.push({ row: r, of });
   }
-  // the inbox preview line names what is inside
-  html = html.replace(/(<div style="display:none;[^"]*">)[^<]*/, (_m, open: string) => open + esc(subject));
-  const a = first.text.indexOf(TEXT_RULE);
-  const b = first.text.lastIndexOf(TEXT_FOOT);
-  const head = a >= 0 ? first.text.slice(0, a) : '';
-  const foot = b >= 0 ? first.text.slice(b) : '';
-  const text = head + TEXT_RULE + '\n\n' + subject + '\n\n' +
-    parts.map((p, i) => `${i + 1} of ${parts.length}: ${p.subject}\n\n${textContent(p.text)}`).join('\n\n' + TEXT_RULE + '\n\n') + '\n\n' + foot;
-  return { subject, html, text: text.replace(/\n{3,}/g, '\n\n') };
+  return out.map((g) => (g.of.length === 1 ? g : { of: g.of, row: { ...g.row, ...combineEmails(g.of) } }));
 }
