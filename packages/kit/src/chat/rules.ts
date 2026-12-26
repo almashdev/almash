@@ -34,7 +34,7 @@ const WANTS = /\b(quote|estimate|book|booking|sign me up|sign up|get started|app
 const YES = /^(yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|sounds good|that works|perfect)\b/i;
 // "Do I need to be home?" asks something, although it holds "I need": an answer comes before our own questions (site-ai.ts)
 const QUESTION = /\?|^(so |and |hi,? |hello,? |hey,? )?(do|does|did|can|could|is|are|will|would|should|what|how|which|when|where|who|why|if)\b/i;
-const ASKS_FOR_IT = /\b(can|could|may) (i|we|you) (please )?(get|have|book|request|order|send|give|call|email)\b|\b(i|we)('d| would)? (want|need|like) (a|an|to (get|book|order|request|have)|my|some)\b|\b(sign me up|get started|call me back|contact me|reach me|send me)\b/i;
+const ASKS_FOR_IT = /\b(can|could|may|will|would) (i|we|you|someone|somebody|anyone) (please )?(get|have|book|request|order|send|give|call|email|come|help|make|do|write|prepare|tell me (how much|the price))\b|\b(possible|able|like|want|need|how do i|can i) to (get|book|order|request|have|hire|reserve)\b|\b(i|we)('d| would)? (want|need|like) (a|an|to (get|book|order|request|have)|my|some)\b|\b(sign me up|get started|call me back|contact me|reach me|send me)\b/i;
 /** A question that the planner would take for a request, because of one of its words. */
 export function isLooseQuestion(input: AgentInput): boolean {
   const last = lastAi(input.history)?.body ?? '';

@@ -34,7 +34,7 @@ select pg_temp.step('form_reply', '{"id": "m1", "text": "Yes, we charge your car
 select test.eq('its answer goes out', pg_temp.step('form_reply', '{"id": "m1", "text": "Yes, we charge your card when the job is done."}', true) #>> '{result,ok}', 'true');
 select test.eq('and the item is done without an agent', pg_temp.op('finish', jsonb_build_object('id', id, 'result', 'done', 'summary', 'By the site.', 'customer', 'answered')) ->> 'status', 'done') from ao where n = 'a';
 -- the words of the website's AI in the chat
-select test.ok('refused: ' || x, app.site_words_error(x) is not null) from unnest(array['', 'We will refund you today.', 'The next two days are on us.', 'Please do not pay yet.', 'Nobody is here right now.', 'You get your money back.', 'You get half price.', 'We waive the fee.']) x;
+select test.ok('refused: ' || x, app.site_words_error(x) is not null) from unnest(array['', 'We will refund you today.', 'The next two days are on us.', 'Please do not pay yet.', 'Nobody is here right now.', 'You get your money back.', 'You get half price.', 'We waive the fee.', 'Write to info at example dot com.', 'See evil.xyz.', 'Call 555 010 0199.']) x;
 select test.ok('fine: ' || x, app.site_words_error(x) is null) from unnest(array['Yes, we bring our own ladders.', 'We work from 9 to 5, Monday to Friday.', 'The quote is free.', 'It costs $45.50 a night from May 5.', 'You pay 25% when you book.', 'A set is 120 dollars.']) x;
 select test.ok('only the site''s server asks', has_function_privilege('service_role', 'app.site_words_error(text)', 'execute') and not has_function_privilege('anon', 'app.site_words_error(text)', 'execute')
   and not has_function_privilege('anon', 'app._agent_site_call(app.agent_item)', 'execute'));

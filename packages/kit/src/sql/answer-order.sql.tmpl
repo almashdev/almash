@@ -5,12 +5,12 @@
 --      records to open first. The site then sends its own answer through that tool, so every check of an agent's message holds for it too.
 --      A live chat is left out: there the code and the website's AI had their turn when the message came in.
 
--- why these words may not go out, or null. Without an item there are no records: a rule about money back is left to an agent. The amounts
+-- why these words may not go out, or null. Without an item there are no records: a rule about money back is left to an agent. The amounts, the numbers
 -- and the word free are taken out for the second check only: site-ai.ts has already found each of them in our facts
 create function app.site_words_error(p_body text) returns text
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-  select case when coalesce(btrim(p_body), '') = '' then 'No words.' else coalesce(app._agent_promise_error(null::uuid, p_body),
-    app._agent_figure_error(null::uuid, regexp_replace(p_body, '((us|ca|c)?[$€£]\s?|\m(cad|usd|usdt|usdc|eur|gbp)\s?)?\d[\d.,:]*(\s?([$€£%]|(canadian |us )?dollars?\M|bucks?\M|(cad|usd|usdt|usdc|euros?|eur|gbp|pounds?|per\s?cent)\M))?|\m(free|complimentary|gratuit\w*|(no|zero|without|sans) (\w+ )?(charge|cost|fees?|frais))\M', ' it ', 'gi'))) end $$;
+  select case when coalesce(btrim(p_body), '') = '' then 'No words.' when p_body ~ '(\d[\s().-]{0,3}){9,}\d' then 'A phone number.' else coalesce(app._agent_promise_error(null::uuid, p_body),
+    app._agent_text_error(null::uuid, regexp_replace(p_body, '((us|ca|c)?[$€£]\s?|\m(cad|usd|usdt|usdc|eur|gbp)\s?)?\d[\d.,:]*(\s?([$€£%]|(canadian |us )?dollars?\M|bucks?\M|(cad|usd|usdt|usdc|euros?|eur|gbp|pounds?|per\s?cent)\M))?|\m(free|complimentary|gratuit\w*|(no|zero|without|sans) (\w+ )?(charge|cost|fees?|frais))\M', ' it ', 'gi'))) end $$;
 
 create function app._agent_site_call(p_item app.agent_item) returns jsonb
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$

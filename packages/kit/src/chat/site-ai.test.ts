@@ -43,7 +43,7 @@ test('a question with a word of a request is answered first; unsure, or a real r
   assert.match((await codeThenAi(b, ai({ sure: false }), turn(loose))).reply!, /still need your full name/);
   assert.match((await codeThenAi(b, null, turn(loose))).reply!, /still need your full name/);
   const a = ai(good);
-  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
+  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?', 'Could someone give me a quote?', 'Is it possible to book Monday?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
   assert.equal(a.seen.length, 0);
 });
 test('no AI, an unsure, slow, broken or refused AI: the chat moves on as before', async () => {
@@ -94,7 +94,7 @@ test('what the person wrote, read from an agent\'s record', () => {
   // newest first or oldest first, only what came after our last answer
   assert.equal(askedIn({ messages: [{ at: at(3), from: 'client', body: 'B' }, { at: at(2), from: 'client', body: 'A' }, { at: at(1), from: 'staff', body: 'ours' }] }), 'A\nB');
   assert.equal(askedIn({ message: 'old words', thread: [{ at: at(1), direction: 'in', body: 'Q' }, { at: at(2), direction: 'out', body: 'R' }] }), null);
-  assert.equal(askedIn({ messages: [{ at: at(1), from: 'the office', message: 'x' }, { at: at(2), from: 'the crew', message: 'y' }] }), 'y');
+  assert.equal(askedIn({ messages: [{ at: at(1), from: 'the office', message: 'x' }, { at: at(2), from: 'the crew', message: 'y' }] }), null);
   assert.equal(askedIn(null), null); assert.equal(askedIn({ status: 'new' }), null);
 });
 test('the chat keeps which step answered, and a waiting chat gets the AI answer too', async () => {
@@ -106,4 +106,21 @@ test('the chat keeps which step answered, and a waiting chat gets the AI answer 
   st = { ok: true, ai: false, facts_only: true, history: [] };
   await visitorAction(d, { action: 'send', token: 'a'.repeat(64), text: ask });
   assert.equal(replies[0]!.model, 'site-ai:stub'); assert.match(String(replies[1]!.body), /ladders\. A team member will still get back/);
+});
+
+test('review of Dec 26: a request, a long complaint and a note are not answered away', async () => {
+  const a = ai(good);
+  for (const t of ["I'd like to book a cleaning. Are you open Saturday?", 'Please cancel my visit. What are your hours?', 'My basement is flooding, do you work weekends?', `${'We were there. '.repeat(120)} I want a refund`]) assert.equal(await siteAnswer(b, a, { text: t }), null, t.slice(0, 40));
+  assert.equal(a.seen.length, 0);
+  const row = (who: string, body: string, at: string) => ({ at, who, body });
+  assert.equal(askedIn({ notes: [row('customer', 'Internal: their hours?', '2026-12-26T10:00:00Z')], message: 'Do you bring ladders?' }), 'Do you bring ladders?');
+  assert.equal(askedIn({ team: [row('Sam Lee', 'Internal: their hours?', '2026-12-26T10:00:00Z')], message: 'Do you bring ladders?' }), 'Do you bring ladders?');
+});
+test('the quotes prove the answer: free is about the same thing, a date and a thing only the visitor named are not in our facts', () => {
+  const facts = 'Free quotes for every job. We answer within 5 days. Our crews bring their own ladders to every job.';
+  assert.match(groundError(facts, 'Yes, every gutter cleaning job is free.', ['Free quotes for every job.'], 'Is gutter cleaning free')!, /free/);
+  assert.match(groundError(facts, 'Yes, your first cleaning is free.', ['Free quotes for every job.'], 'Is the first cleaning free')!, /free/);
+  assert.equal(groundError(facts, 'Yes, quotes are free.', ['Free quotes for every job.'], 'Are quotes free'), null);
+  assert.match(groundError(facts, 'We answer by May 5.', ['We answer within 5 days.'], 'When do you answer')!, /date/);
+  assert.match(groundError(facts, 'Yes, we clean asbestos roofs with ladders.', ['Our crews bring their own ladders to every job.'], 'Do you clean asbestos roofs with ladders?')!, /do not name/);
 });
