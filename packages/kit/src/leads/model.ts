@@ -56,6 +56,19 @@ export const HOWS = [['call', 'Call'], ['text', 'Text'], ['email', 'Email'], ['v
 export const RESULTS = [['reached', 'We talked'], ['no_answer', 'No answer'], ['left_message', 'Left a message'], ['later', 'Asked us to come back later'], ['won', 'Won'], ['lost', 'Lost']] as const;
 export const LOST = [['price', 'Too dear'], ['dates', 'Not free on their dates'], ['elsewhere', 'Went somewhere else'], ['no_need', 'No longer needs it'], ['no_reply', 'Never answered'], ['wrong_contact', 'Wrong number or address'], ['other', 'Something else']] as const;
 export const AGAIN = [['', 'No reminder'], ['60', 'In 1 hour'], ['240', 'In 4 hours'], ['1440', 'Tomorrow'], ['4320', 'In 3 days'], ['10080', 'In a week']] as const;
+/** A call in one tap: what came of it, and when the next To do opens. */
+export const CALL_TAPS = [
+  { key: 'reached', label: 'We talked', next: 'No reminder', result: 'reached', again: '', lost_why: '' },
+  { key: 'no_answer', label: 'No answer', next: 'Again in 4 hours', result: 'no_answer', again: '240', lost_why: '' },
+  { key: 'left_message', label: 'Left a message', next: 'Again tomorrow', result: 'left_message', again: '1440', lost_why: '' },
+  { key: 'later', label: 'Call back later', next: 'Again in 3 days', result: 'later', again: '4320', lost_why: '' },
+  { key: 'no_need', label: 'Not interested', next: 'Closes the lead', result: 'lost', again: '', lost_why: 'no_need' }
+] as const;
+/** The tap as app.lead_outcome takes it, or null when it is none of ours. */
+export function callTap(fd: { get(k: string): unknown }): Record<string, string> | null {
+  const t = CALL_TAPS.find((x) => x.key === fd.get('tap')), id = String(fd.get('id') ?? '');
+  return t && /^[0-9a-f-]{36}$/i.test(id) ? { id, how: 'call', result: t.result, again: t.again, lost_why: t.lost_why, note: String(fd.get('note') ?? '').trim().slice(0, 1500) } : null;
+}
 const word = (list: ReadonlyArray<readonly [string, string]>, k: string | null | undefined) => list.find(([x]) => x === k)?.[1] ?? '';
 export const lostWord = (k: string | null | undefined): string => word(LOST, k);
 /** Where a lead came from, in words. `forms` are the brand's own names of its forms. */

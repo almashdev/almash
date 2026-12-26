@@ -64,6 +64,26 @@
       "types": "./src/payments/index.ts",
       "default": "./dist/payments/index.js"
     },
+    "./payments/BankReceipts": {
+      "types": "./src/payments/BankReceipts.tsx",
+      "default": "./dist/payments/BankReceipts.js"
+    },
+    "./payments/etransfer-notice": {
+      "types": "./src/payments/etransfer-notice.ts",
+      "default": "./dist/payments/etransfer-notice.js"
+    },
+    "./payments/interac-dkim": {
+      "types": "./src/payments/interac-dkim.ts",
+      "default": "./dist/payments/interac-dkim.js"
+    },
+    "./mail-in": {
+      "types": "./src/mail-in/index.ts",
+      "default": "./dist/mail-in/index.js"
+    },
+    "./mail-in/MailList": {
+      "types": "./src/mail-in/MailList.tsx",
+      "default": "./dist/mail-in/MailList.js"
+    },
     "./payments/owed": {
       "types": "./src/payments/owed.ts",
       "default": "./dist/payments/owed.js"
@@ -93,6 +113,39 @@
       "types": "./src/esign/index.ts",
       "default": "./dist/esign/index.js"
     },
+    "./sign-docs": {
+      "types": "./src/sign-docs/index.ts",
+      "default": "./dist/sign-docs/index.js"
+    },
+    "./sign-docs/server": {
+      "types": "./src/sign-docs/server.ts",
+      "default": "./dist/sign-docs/server.js"
+    },
+    "./sign-docs/stamp": {
+      "types": "./src/sign-docs/stamp.ts",
+      "default": "./dist/sign-docs/stamp.js"
+    },
+    "./sign-docs/pdf-view": {
+      "types": "./src/sign-docs/pdf-view.ts",
+      "default": "./dist/sign-docs/pdf-view.js"
+    },
+    "./sign-docs/Staff": {
+      "types": "./src/sign-docs/Staff.tsx",
+      "default": "./dist/sign-docs/Staff.js"
+    },
+    "./sign-docs/SignForm": {
+      "types": "./src/sign-docs/SignForm.tsx",
+      "default": "./dist/sign-docs/SignForm.js"
+    },
+    "./sign-docs/SignDocsList": {
+      "types": "./src/sign-docs/SignDocsList.tsx",
+      "default": "./dist/sign-docs/SignDocsList.js"
+    },
+    "./sign-docs/sample": {
+      "types": "./src/sign-docs/sample.ts",
+      "default": "./dist/sign-docs/sample.js"
+    },
+    "./sign-docs/sign-docs.css": "./src/sign-docs/sign-docs.css",
     "./storage": {
       "types": "./src/storage/index.ts",
       "default": "./dist/storage/index.js"
@@ -244,6 +297,14 @@
     "./leads/capture": {
       "types": "./src/leads/capture.tsx",
       "default": "./dist/leads/capture.js"
+    },
+    "./leads/call": {
+      "types": "./src/leads/call.tsx",
+      "default": "./dist/leads/call.js"
+    },
+    "./leads/app": {
+      "types": "./src/leads/app.ts",
+      "default": "./dist/leads/app.js"
     },
     "./leads/gate": {
       "types": "./src/leads/gate.tsx",
@@ -971,6 +1032,7 @@
     }
   },
   "bin": {
+    "almash-vendor-pdfjs": "./bin/vendor-pdfjs.mjs",
     "almash-agents-sql": "bin/agents-sql.mjs",
     "almash-contract-test": "./bin/contract-test.mjs",
     "almash-check-migrations": "./bin/check-migrations.mjs",
@@ -979,6 +1041,7 @@
     "almash-check-text": "./bin/check-text.sh",
     "almash-check-checkin-wording": "./bin/check-checkin-wording.mjs",
     "almash-seo-audit": "./bin/seo-audit.mjs",
+    "almash-sitemap-check": "./bin/sitemap-check.mjs",
     "almash-seo-overflow": "./bin/seo-overflow.mjs",
     "almash-float-overlap": "./bin/float-overlap.mjs",
     "almash-component-rules": "./bin/component-rules.mjs",
@@ -1085,6 +1148,7 @@
   "devDependencies": {
     "@types/node": "^22",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "4.10.38",
     "postgres": "^3.4.9",
     "@types/react": "^19",
     "typescript": "^5",

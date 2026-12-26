@@ -1,17 +1,20 @@
--- What every agent changed, and undo (kit agents, REQ-112; from CarmaCars 7560). Apply after role-agents, with patch-fn.sql.tmpl on top.
+-- What every agent changed, and undo (kit agents, REQ-112; from the reference platform 7560). Apply after role-agents, with patch-fn.sql.tmpl on top.
 -- A tool that changes one record may carry `undo` in docs/agents/agents.json:
 --   {"table": "app.lead", "key": "id", "by": "id", "cols": ["status", "lost_why"], "label": "name", "path": "/staff/leads/{id}"}
 --   key: the field of the call that names the record (id); by: the column it is found by (id); cols: what the tool changes, all of it;
 --   label and path: what the page calls the record, and its page. Without cols the change is listed, and has no undo.
+--   sent: true for a tool that writes to a customer under a name that does not say so (book_checkin): the page says "Already sent". It may
+--   stand alone. A call that put a message to somebody outside the staff in the outbox is marked by itself: agent_call.sent.
+--   A To do that the call closed opens again with the undo, when it names the same record.
 -- A confirmed call keeps those columns before and after. An undo sets them back in one step, once, by an Admin only. It is refused when
 -- the record changed since, when the business's own rules refuse the old values, and when it would write to anybody outside the staff.
 -- Messages and money are never undone: a message is out, and an amount is corrected on its record.
 alter table app.agent_tool add column undo jsonb;
-alter table app.agent_tool add constraint agent_tool_undo check (undo is null or (jsonb_typeof(undo) = 'object' and coalesce(undo ->> 'table', '') ~ '^[a-z_]+\.[a-z_0-9]+$' and call like '%\_do'
+alter table app.agent_tool add constraint agent_tool_undo check (undo is null or (jsonb_typeof(undo) = 'object' and (undo = '{"sent": true}' or coalesce(undo ->> 'table', '') ~ '^[a-z_]+\.[a-z_0-9]+$') and call like '%\_do'
   and (not undo ? 'cols' or (body_key is null and not prepares and jsonb_typeof(undo -> 'cols') = 'array'
     and (undo -> 'cols')::text !~* '(cents|amount|price|paid|total|deposit|refund|payout|balance|credit|fee|role|cost|salary|wage|owed|discount|charge|budget|(\m|_)rates?(\M|_)|note|body|message|password|token|secret|email|phone)'))
   and coalesce(undo ->> 'path', '/') ~ '^/([a-z0-9/?=_-]|\{id\})*$'));
-alter table app.agent_call add column before jsonb, add column after jsonb;
+alter table app.agent_call add column before jsonb, add column after jsonb, add column sent boolean not null default false;
 create index agent_call_done on app.agent_call (id desc) where state = 'done';
 create table app.agent_undo (
   call_id   bigint primary key references app.agent_call (id) on delete cascade,
@@ -79,10 +82,10 @@ language plpgsql stable set search_path = pg_catalog, pg_temp as $$
 declare v_after jsonb;
 begin
   if t.tool is null then return 'Change it on the record'; end if;
-  if t.body_key is not null then return 'Already sent'; end if;
+  if t.body_key is not null or c.sent then return 'Already sent'; end if;
   if t.prepares then return 'A person decides it'; end if;
   if not coalesce(t.undo ? 'cols', false) then
-    return case when t.tool ~ '(^|_)note' then 'A note stays on the record' when t.tool ~ '(^|_)(add|make|draft|prepare|open|start|save)(_|$)' then 'It made something new: change it there' else 'Change it on the record' end;
+    return case when t.undo -> 'sent' = 'true' or t.tool ~ '(^|_)(send|sent|remind|nudge|ask|email|text|message)(_|$)' then 'Already sent' when t.tool ~ '(^|_)note' then 'A note stays on the record' when t.tool ~ '(^|_)(add|make|draft|prepare|open|start|save)(_|$)' then 'It made something new: change it there' else 'Change it on the record' end;
   end if;
   if c.before is null or c.after is null then return 'The old values were not kept'; end if;
   if p_row is null then return 'The record is gone'; end if;
@@ -95,9 +98,15 @@ exception when data_exception or integrity_constraint_violation then return 'The
 end $$;
 
 -- ------------------------------------------------------------------------------------------------ undo and the list
+-- For a guard that lets a status go only forward: is this very record being put back by an undo, in this transaction? The setting alone
+-- proves nothing, since any session can write one: the undo has its own row, which only the function below makes.
+create function app._agent_undoing(p_table text, p_id text) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select s.v[2] = p_table and s.v[3] = p_id and exists (select 1 from app.agent_undo u where u.call_id::text = s.v[1] and u.at = now())
+    from (select string_to_array(current_setting('app.agent_undo', true), '|') as v) s), false) $$;
 create function app._agent_undo(p_staff uuid, p_call text) returns jsonb
 language plpgsql set search_path = pg_catalog, pg_temp as $$
-declare c app.agent_call; t app.agent_tool; v_row jsonb; v_old jsonb; v_why text; v_out bigint; v_by text; v_said text; n integer;
+declare c app.agent_call; t app.agent_tool; v_row jsonb; v_old jsonb; v_why text; v_out bigint; v_by text; v_said text; v_id text; n integer;
 begin
   if not app.learn_is_admin(p_staff) then raise exception 'This is for administrators.' using errcode = '42501'; end if;
   if coalesce(p_call, '') !~ '^\d{1,18}$' then raise exception 'That change no longer exists.' using errcode = 'P0001'; end if;
@@ -113,6 +122,9 @@ begin
   v_old := app._agent_typed(t.undo, c.before, v_row);
   v_out := app._agent_outbound();
   v_by := coalesce(t.undo ->> 'by', 'id');
+  v_id := coalesce(v_row ->> 'id', v_row ->> v_by);   -- a record may have another key than id
+  -- a business whose steps only go forward lets this one record go back (its guard asks app._agent_undoing)
+  perform set_config('app.agent_undo', concat_ws('|', c.id, t.undo ->> 'table', v_id), true);
   begin
     execute format('update %1$s t set %2$s from (select (jsonb_populate_record(null::%1$s, $1)).*) r where t.%3$I = (jsonb_populate_record(null::%1$s, $2)).%3$I', to_regclass(t.undo ->> 'table'),
       (select string_agg(format('%I = r.%I', k, k), ', ') from jsonb_array_elements_text(t.undo -> 'cols') k), v_by) using v_row || v_old, v_row;
@@ -122,12 +134,18 @@ begin
   end;
   -- the business's rules may set less, or something else: then it is no undo
   if n <> 1 or app._agent_cols(t.undo, app._agent_record(t.undo, c.args)) is distinct from v_old then raise exception 'It cannot be put back as it was: change it on the record.' using errcode = 'P0001'; end if;
+  -- the To dos that the same call closed about this record are open again; one that is open already stays the only one
+  begin
+    update app.todo x set done_at = null where x.done_at = c.at and t.undo ->> 'table' <> 'app.todo' and to_jsonb(x)::text like '%' || v_id || '%';
+  exception when unique_violation then null;
+  end;
   set constraints all immediate;
+  perform set_config('app.agent_undo', '', true);
   select string_agg(format('%s: %s to %s', upper(left(k, 1)) || replace(substr(k, 2), '_', ' '), coalesce(nullif(c.after ->> k, ''), 'empty'), coalesce(nullif(c.before ->> k, ''), 'empty')), '; ' order by k) into v_said
     from jsonb_object_keys(v_old) k where c.after -> k is distinct from c.before -> k and k !~ '(_at|_by|_id)$';
-  perform app._agent_undone(p_staff, t.undo ->> 'table', v_row ->> 'id', left('Undid what the agent changed' || coalesce('. ' || v_said, '') || '.', 600));
+  perform app._agent_undone(p_staff, t.undo ->> 'table', v_id, left('Undid what the agent changed' || coalesce('. ' || v_said, '') || '.', 600));
   if app._agent_outbound() > v_out then raise exception 'Undoing this would write to a customer: change it on the record.' using errcode = 'P0001'; end if;
-  insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'agent_undo', coalesce(v_row ->> 'id', c.id::text), jsonb_build_object('call', c.id, 'tool', c.tool, 'table', t.undo ->> 'table', 'before', c.after, 'after', c.before));
+  insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'agent_undo', coalesce(v_id, c.id::text), jsonb_build_object('call', c.id, 'tool', c.tool, 'table', t.undo ->> 'table', 'before', c.after, 'after', c.before));
   return jsonb_build_object('ok', true);
 end $$;
 -- The changes the agents made, newest first: for an Admin.
@@ -142,14 +160,14 @@ language sql volatile set search_path = pg_catalog, pg_temp as $$
     from x left join app.agent_undo u on u.call_id = (x.c).id $$;
 
 -- ------------------------------------------------------------------------------------------------ in place: the call, the page and the seed
-select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, 'v_write boolean;', 'v_write boolean; v_before jsonb;');
+select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, 'v_write boolean;', 'v_write boolean; v_before jsonb; v_out bigint := 0;');
 select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, $o$perform set_config('app.agent_item', e.id::text, true);$o$,
   $n$perform set_config('app.agent_item', e.id::text, true);
-    if v_write and coalesce(p_confirm, false) then v_before := app._agent_keep(t.undo, a, true); end if;$n$);
+    if v_write and coalesce(p_confirm, false) then v_before := app._agent_keep(t.undo, a, true); v_out := app._agent_outbound(); end if;$n$);
 select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, $o$insert into app.agent_call (item_id, tool,$o$,
-  $n$insert into app.agent_call (before, after, item_id, tool,$n$);
+  $n$insert into app.agent_call (sent, before, after, item_id, tool,$n$);
 select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, $o$values (e.id, t.tool,$o$,
-  $n$values (case when v_state = 'done' then v_before end, case when v_state = 'done' then app._agent_keep(t.undo, a, false) end, e.id, t.tool,$n$);
+  $n$values (v_state = 'done' and app._agent_outbound() > v_out, case when v_state = 'done' then v_before end, case when v_state = 'done' then app._agent_keep(t.undo, a, false) end, e.id, t.tool,$n$);
 select pg_temp.patch_fn('app.agent_overview(uuid)'::regprocedure, $o$return jsonb_build_object('admin', v_admin,$o$,
   $n$return jsonb_build_object('admin', v_admin, 'did', case when v_admin then app._agent_did() else '[]'::jsonb end,$n$);
 select pg_temp.patch_fn('app.agent_desk_do(uuid,text,jsonb)'::regprocedure, $o$if p_action in ('ask', 'switch', 'note') then$o$,
@@ -160,7 +178,7 @@ select pg_temp.patch_fn('app._agent_seed(jsonb)'::regprocedure, $o$coalesce(t ->
 do $$
 declare f text;
 begin
-  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('_agent_outbound', '_agent_undone', '_agent_record', '_agent_cols', '_agent_keep', '_agent_typed', '_agent_undo_why', '_agent_undo', '_agent_did') loop
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('_agent_outbound', '_agent_undone', '_agent_record', '_agent_cols', '_agent_keep', '_agent_typed', '_agent_undo_why', '_agent_undoing', '_agent_undo', '_agent_did') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

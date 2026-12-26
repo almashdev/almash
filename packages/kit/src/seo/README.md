@@ -11,6 +11,8 @@ Search engine basics for every Almash site, including almash itself. Generalised
 | `jsonld.ts` | Builders for Organization, LocalBusiness, WebSite, Product, Service, FAQ, Breadcrumb, Article, Review/AggregateRating; `graph` joins them by `@id`; `jsonLdScript` is safe to put in a script tag |
 | `robots.ts` | `robotsTxt`: private trees closed, scraper bots shut out, search and AI crawlers named, sitemaps listed, a `closed` switch for staging |
 | `sitemap.ts` | `urlset`, `sitemapIndex`, `chunk` (50,000 URL cap), alternates, images, lastmod, noindex pages left out |
+| `page-files.ts` | Every page of a business as sitemap files worked out from their number (`PagePart`, `fileResponse`, `indexResponse`), and `sitemapLane`: at most two files are made at once. Check a site with `npx almash-sitemap-check <address>` (REQ-134) |
+| `place-titles.ts` | A title of its own for every page about a place (REQ-134): `onePerTown` (towns the place set lists twice), `placeNames` (names that tell places apart) and `placeTitle(cores, names, after)`: 20 to 60 characters |
 | `og.ts` | `ogSvg`, `ogUrl`, `ogHandler`: a route handler that draws the share image from a title |
 | `links.ts` | `relatedLinks`, `hubSpokeGaps`, `orphans`, `clickDepth`, `tooDeep`, `weakAnchor` |
 | `quality.ts`, `audit.ts` | The page and site checks CI runs (`auditPage`, `auditRobots`, `auditSitemap`, `auditHreflang`, `auditDuplicates`, `runAudit`) |
