@@ -23,4 +23,4 @@ Wire it up:
 For a site that lists other businesses' items and takes the requests itself. The business hears of requests, unsent forms and long looks, never of who: no name, email, phone or account id. `app.mask_contact` hides contact details in every text one side writes for the other.
 - Apply after `leads.sql.tmpl`; write `app.biz_about(path)` before it and teach `app.lead_open` the form `long_look`.
 - Call `app.biz_lead_add` (stage `request`) when a request is sent; show `app.biz_leads(business)` to the business; email from `app.biz_lead_due()` in a job (at most once a day each).
-- Pages: `<LookWatch about={path} />` (leads/capture). App: `unsent.look(path, signedIn)` after the same time on the screen.
+- Pages: `<LookWatch about={path} />` (leads/capture). App: `unsent.look(path, signedIn)` after the same time on the screen. A page named by a record id (`/ask/<uuid>`) is matched by `publicPage` in the route deps, or the id is masked.

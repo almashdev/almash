@@ -1,4 +1,4 @@
-# Kit 0.104.4: "a person will reply" is no end of an agent's work (REQ-050)
+# Kit 0.106.1: "a person will reply" is no end of an agent's work (REQ-050)
 
 **Fault.** An agent could tell a customer that a person will reply or check something, and then call its work done. No To do opened, so nobody was told and the customer waited.
 
