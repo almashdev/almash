@@ -72,7 +72,7 @@ jobs:
           CADDY="$RUNNER_TEMP/caddy" bash infra/tests/auth-routes.sh
       - name: Workflows (actionlint, with shellcheck on every run block)
         run: |
-          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7 "$RUNNER_TEMP" > /dev/null
+          bash <(curl -fsSL --retry 6 --retry-all-errors https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7 "$RUNNER_TEMP" > /dev/null
           "$RUNNER_TEMP/actionlint" -color -ignore 'shellcheck reported issue in this script: SC[0-9]+:info:'
       - name: Database smoke test (roles, pg_hba, migrations, drift, isolation, backups)
         run: sudo PG_BIN=/usr/lib/postgresql/16/bin RCLONE="$RUNNER_TEMP/rclone" bash infra/tests/smoke-pg.sh
