@@ -61,8 +61,13 @@ export async function ownWork(sql) {
   console.log(JSON.stringify({ minute_job: steps.map((s) => `${s.name}: ran ${s.ago}s ago, ${s.fails ? `${s.fails} failures in a row, last good ${s.worked ? `${s.ok_ago}s ago` : 'never'}` : 'good'}`) }));
   const pages = await sql`select business, path, result, causes, checked_at from hub.payment_page order by business, path`;
   console.log(JSON.stringify({ payment_pages: pages.map((r) => `${r.business} ${r.path}: ${r.result ?? 'not read yet'}${r.causes.length ? ` (${r.causes.length} causes)` : ''} ${r.checked_at?.toISOString?.() ?? ''}`.trim()) }));
-  const own = await sql`select regexp_replace(ext_id, '[0-9a-f-]{16,}|[0-9]{5,}', '#', 'g') id, severity, raised_at from hub.alert where ext_id like 'hub:%' and cleared_at is null order by raised_at desc limit 30`;
-  console.log(JSON.stringify({ open_alerts: own.map((r) => `${r.id} ${r.severity} since ${r.raised_at.toISOString()}`) }));
+  const own = await sql`select regexp_replace(ext_id, '[0-9a-f-]{16,}|[0-9]{5,}', '#', 'g') id, business, severity, raised_at from hub.alert where ext_id like 'hub:%' and cleared_at is null order by raised_at desc limit 30`;
+  console.log(JSON.stringify({ open_alerts: own.map((r) => `${r.business} ${r.id} ${r.severity} since ${r.raised_at.toISOString()}`) }));
+  const jobs = await sql`select job, coalesce(business, 'server') business, max(finished_at) filter (where ok) good, count(*) filter (where not ok and finished_at > now() - interval '3 days')::int bad from hub.job_runs group by 1, 2 order by 1, 2`;
+  console.log(JSON.stringify({ server_jobs: jobs.map((r) => `${r.job} ${r.business}: last good ${r.good?.toISOString?.() ?? 'never'}${r.bad ? `, ${r.bad} failed in 3 days` : ''}`) }));
+  const [people] = await sql`select count(*) filter (where status = 'active')::int active, count(*) filter (where status = 'active' and totp_confirmed_at is not null)::int two_step from hub.staff`;
+  const digest = await sql`select key, coalesce((value ->> 'on')::boolean, false) as is_on from hub.setting where key like 'digest.%' order by key`;
+  console.log(JSON.stringify({ staff: people, digests_on: digest.filter((r) => r.is_on).map((r) => r.key) }));
   const mail = await sql`select status, count(*)::int n from hub.email_outbox where created_at > now() - interval '7 days' or status = 'queued' group by status order by status`;
   console.log(JSON.stringify({ hub_emails_7_days: Object.fromEntries(mail.map((r) => [r.status, r.n])) }));
 }

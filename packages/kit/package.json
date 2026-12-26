@@ -931,6 +931,14 @@
       "types": "./src/native-app/rn/layout.tsx",
       "default": "./dist/native-app/rn/layout.js"
     },
+    "./links": {
+      "types": "./src/links/Linked.tsx",
+      "default": "./dist/links/Linked.js"
+    },
+    "./links/parts": {
+      "types": "./src/links/parts.ts",
+      "default": "./dist/links/parts.js"
+    },
     "./reply-watch": {
       "types": "./src/reply-watch/index.ts",
       "default": "./dist/reply-watch/index.js"

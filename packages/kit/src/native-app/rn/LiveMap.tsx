@@ -4,7 +4,7 @@ import type { Block } from '../view';
 import { pollDue } from '../../live/poll.ts';
 import { createLiveFeed, type AskLive, type LiveMapState } from '../../live-map/feed.ts';
 import { NOW_IDLE_MS, NOW_MS, REFRESH_MS, SOUTHERN_ONTARIO, STREETS, WORLD, ATTRIBUTION, filesAt, inBounds, overlaps, type Bounds } from '../../live-map/config.ts';
-import { kindWords, onMap, pageOf, placeOf, readLiveData, rowWords, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
+import { ago, kindWords, onMap, pageOf, placeOf, readLiveData, rowWords, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
 import { DARK, LIGHT, pinColour, type Palette } from '../../live-map/palette.ts';
 import { NO_TILES, mapStyle, readStatus, type TilesReady } from '../../live-map/style.ts';
 import { Button, Card, H2, P, Row } from './ui';
@@ -151,7 +151,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
           <Button kind="quiet" title="Close" onPress={() => setSel(null)} />
         </Card>
       ) : null}
-      {live.map((p) => <Row key={p.id} title={placeOf(p)} detail={rowWords(p, words).join(', ')} trailing={p.live ? spent(p.seconds) ?? 'now' : undefined} onPress={() => show(p)} />)}
+      {live.map((p) => <Row key={p.id} title={placeOf(p)} detail={rowWords(p, words).join(', ')} trailing={p.live ? spent(p.seconds) ?? 'now' : p.at ? ago(p.at, Date.parse(data.at)) : undefined} tone={p.live ? 'ok' : undefined} onPress={() => show(p)} />)}
       {!pins.length ? <P quiet>No one is on the site right now.</P> : null}
     </View>
   );
