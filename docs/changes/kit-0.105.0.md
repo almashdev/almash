@@ -1,4 +1,4 @@
-# Kit 0.102.0: items as cards in the live chat (REQ-136)
+# Kit 0.105.0: items as cards in the live chat (REQ-136)
 
 The assistant answers "what do you have?" with cards the visitor can use, not only words. Each card has a picture, the price, "View", "Ask about this", "I like it" and "Not for me". What was turned down stays out of the next answers, what was liked comes first, and staff see both above the thread. Buttons under the greeting start the chat with a tap.
 

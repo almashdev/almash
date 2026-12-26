@@ -139,7 +139,8 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
       while (cards.length > 1 && new TextEncoder().encode(JSON.stringify(cards)).length > 6000) cards.pop();   // a message keeps 8 KB of extras
       const c = checkReply(!cards.length && found.cards.some((x) => passed.includes(x.id)) ? ALL_PASSED : typeof found.reply === 'function' ? found.reply(cards) : found.reply, replyContext(b, [cents.map((n) => ({ amount_cents: n }))], input.history));
       const ui: ChatUi = { ...(cards.length ? { cards } : {}), ...(found.choices?.length ? { choices: found.choices.slice(0, 6).map((x) => x.slice(0, 60)) } : {}) };
-      if (c.ok) return { ok: true, usage, model: 'items', reply: withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, ...(cents.length ? { cents } : {}), ...(ui.cards || ui.choices ? { ui } : {}) } };
+      // short above cards: the window is small and has its own box for a phone number or an email
+      if (c.ok) return { ok: true, usage, model: 'items', reply: ui.cards ? c.text : withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, ...(cents.length ? { cents } : {}), ...(ui.cards || ui.choices ? { ui } : {}) } };
     }
   }
   const faq = tapped ? null : faqReply(b, input.text);

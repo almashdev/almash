@@ -61,6 +61,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.73.3 (REQ-050): `sql/reply-watch.sql.tmpl`: a visitor who got an automatic answer and then asks for a person waits again, so the To do opens and a role agent gets the chat. How a brand takes it: docs/changes/kit-0.73.3.md.
 0.73.2 (REQ-113): `bug-report`: the three "How bad is it?" circles are level with their words: docs/changes/kit-0.73.2.md.
 0.73.1 (REQ-113): `learn`: a release note dated in its title ("December 25, 2026: ...") shows that date to investors: docs/changes/kit-0.73.1.md.
+0.103.0 (REQ-140): `supply/photo-cache`, another business's photo served from the site's own address: `photoCache({ dir, userAgent, resize })(url, width)` reads it once with the guarded reader, keeps it on disk under a size cap and answers null when there is no picture. Give it only addresses the database holds: docs/changes/kit-0.103.0.md.
+
 0.73.0 (REQ-103, REQ-112): `claim` with `sql/claim.sql.tmpl`, the module that the 0.72.0 notes named but the tag did not hold, stricter website reading in `supply`, and a chat alert opens its own chat (`chat/link`): docs/changes/kit-0.73.0.md.
 0.72.3 (REQ-113): `learn`: guide steps carry one number, whole words in guide tables, quiz choices level with their answers: docs/changes/kit-0.72.3.md.
 0.72.2 (REQ-113): `investor`: What's new has its bullets on sites with a CSS reset, and Sign out sits beside the name on a phone: docs/changes/kit-0.72.2.md.
