@@ -63,6 +63,9 @@ jobs:
             zone=$(jq -r '.result[0].id' <<<"$z"); acct=$(jq -r '.result[0].account.id' <<<"$z")
             # the destination address (once per account; Cloudflare mails it a verification link)
             addrs=$(api "$CF/accounts/$acct/email/routing/addresses")
+            # what this key may do in this account: a word per right, or Cloudflare's own refusal
+            can() { local r; r=$(api "$1"); if jq -e '.success' <<<"$r" >/dev/null 2>&1; then echo yes; else jq -r '[.errors[]? | "\(.code // "-") \(.message // "-")"] | join(", ")' <<<"$r" 2>/dev/null || echo "no JSON"; fi; }
+            echo "$d: key can read mailboxes: $(can "$CF/accounts/$acct/email/routing/addresses"); rules: $(can "$CF/zones/$zone/email/routing/rules"); workers: $(can "$CF/accounts/$acct/workers/scripts")"
             DEST="$asked"
             if [ -z "$DEST" ]; then
               # the mailbox the desks forward to today; once they all go through the worker, the account's one verified mailbox
@@ -106,7 +109,7 @@ jobs:
               up=$(curl -sS -X PUT -H "Authorization: Bearer $tok" "$CF/accounts/$acct/workers/scripts/$script" -F "metadata=<$meta;type=application/json" \
                 -F "worker.js=@infra/cloudflare/mail-in/worker.js;filename=worker.js;type=application/javascript+module" || true)
               jq -e '.success' <<<"$up" >/dev/null 2>&1 && break; sleep $((try * 5)); done; rm -f "$meta"
-              if ! jq -e '.success' <<<"$up" >/dev/null; then echo "::error::$d: the mail worker was not taken: $(jq -c '[.errors[]?.code]' <<<"$up")"; fail=1; continue; fi
+              if ! jq -e '.success' <<<"$up" >/dev/null; then echo "::error::$d: the mail worker was not taken: $(jq -c '[.errors[]? | [.code, .message]]' <<<"$up" 2>/dev/null || head -c 120 <<<"$up")"; fail=1; continue; fi
               echo "$d: mail worker in place"
             fi
             for k in $desks; do
@@ -116,7 +119,7 @@ jobs:
                 body=$(jq -nc --arg a "$addr" --arg s "$script" '{name: ("desk " + $a), enabled: true, matchers: [{type: "literal", field: "to", value: $a}], actions: [{type: "worker", value: [$s]}]}')
                 id=$(jq -r --arg a "$addr" '[.result[]? | select(.matchers[]?.value == $a)][0] | .id // .tag // empty' <<<"$rules")
                 if [ -n "$id" ]; then r=$(api -X PUT "$CF/zones/$zone/email/routing/rules/$id" --data "$body"); else r=$(api -X POST "$CF/zones/$zone/email/routing/rules" --data "$body"); fi
-                if jq -e '.success' <<<"$r" >/dev/null; then echo "$addr: answered by the site"; else echo "::error::$addr: rule not changed: $(jq -c '[.errors[]?.code]' <<<"$r")"; fail=1; fi
+                if jq -e '.success' <<<"$r" >/dev/null; then echo "$addr: answered by the site"; else echo "::error::$addr: rule not changed: $(jq -c '[.errors[]? | [.code, .message]]' <<<"$r")"; fail=1; fi
                 continue
               fi
               if jq -e --arg a "$addr" '[.result[]? | select(.matchers[]?.value == $a)] | length > 0' <<<"$rules" >/dev/null; then echo "$addr: already there"; continue; fi
