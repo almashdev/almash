@@ -51,8 +51,9 @@ export function KeepPlace(): null {
       watch = window.setInterval(() => {
         if (Date.now() > until || location.pathname !== path) { window.clearInterval(watch); return; }
         const now = refusals(), all = [...document.forms].filter((x) => x.closest('main')), bare = (x: HTMLFormElement) => place(x).replace(/^\S+ /, '');
-        if (!now || (now === no && !pageRefuses(location.search))) return;   // a new refusal, or the same one again
         const twin = all.find((x) => place(x) === key) ?? all.find((x) => bare(x) === key.replace(/^\S+ /, ''));
+        // a new refusal, or the same one again: said by the page's address, or still standing in this form itself
+        if (!now || (now === no && !pageRefuses(location.search) && !said().some((e) => e.getAttribute('role') === 'alert' && twin?.contains(e)))) return;
         if (!twin || JSON.stringify(typed(twin)) === JSON.stringify(was)) return;   // nothing was lost (yet)
         window.clearInterval(watch); putBack(twin, was);
         // the same words again and the address did not change, so nothing moved: take the person to them
@@ -78,7 +79,7 @@ export function KeepPlace(): null {
     };
     // the person moves the page themselves; a tap on the next row does not count, so quick ticks keep their place too
     const own = (e: Event) => { if (!(e instanceof KeyboardEvent) || /^(Home|End|Page|Arrow)/.test(e.key)) sent = null; };
-    const typing = (e: Event) => { if (e.isTrusted) window.clearInterval(watch); }; // what they type now is newer
+    const typing = () => window.clearInterval(watch); // what they type, speak or let the browser fill in now is newer
     document.addEventListener('submit', onSubmit);
     document.addEventListener('input', typing, true);
     window.addEventListener('scroll', onScroll, { passive: true });
