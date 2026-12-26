@@ -1,4 +1,4 @@
-# Kit 0.88.4: lists you can find things in, and calm work pages (REQ-112)
+# Kit 0.92.0: lists you can find things in, and calm work pages (REQ-112)
 
 A business that only takes the new version changes nothing, except that What's new no longer opens by itself where something is under way, and the guide card folds to one line on another page.
 
