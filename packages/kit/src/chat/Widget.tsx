@@ -1,15 +1,13 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { askAbout, CARD, tasteOf, type ChatCard, type ChatUi, type Tastes } from './cards.ts';
-import { useChatUi } from './useChatUi.ts';
+import { useEffect, useRef, useState } from 'react';
+import { askAbout, CARD, tasteOf, type ChatCard, type Tastes } from './cards.ts';
+import { useVisitorChat } from './useVisitorChat.ts';
+import { CHAT_WORDS as W, chatTitle, shownMessages, type Poll } from './visitor-state.ts';
 
 // Live chat, the visitor's side (from CarmaCars features/live/ChatWidget.tsx, brand-neutral): a button in the corner, a
 // panel with the conversation, "Talk to a person", and a way to leave a phone or email. POSTs to `endpoint` (the
 // business route that calls visitorAction in ./server.ts); the conversation's secret lives in this browser only.
 // Import '@almash/kit/chat/chat.css' once. `brand` is the name in the header; `placeholder` is the input hint.
-type Msg = { id: number; sender: 'visitor' | 'ai' | 'staff' | 'system'; body: string; staff?: string | null; ui?: ChatUi | null };
-type Poll = { ok: boolean; error?: string; number?: string; status?: string; staff_typing?: boolean; has_contact?: boolean; agent?: string | null; token?: string; choices?: string[]; greeting?: string | null; liked?: string[]; passed?: string[]; messages?: Msg[] };
-
 const vidKey = (k: string) => `${k}_vid`;
 const store = (k: string) => ({
   get: () => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -24,49 +22,10 @@ const vid = (k: string) => {
 export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_chat', page, item, placeholder = 'Write a message', emailOnly = false }: {
   brand: string; endpoint?: string; storageKey?: string; page?: string; item?: string; placeholder?: string; /** no phone line: only an email is asked for and taken */ emailOnly?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [status, setStatus] = useState('ai');
-  const [agent, setAgent] = useState<string | null>(null);
-  const [typing, setTyping] = useState(false);
-  const [hasContact, setHasContact] = useState(false);
-  const [text, setText] = useState('');
-  const [contact, setContact] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [unread, setUnread] = useState(0);
-  const last = useRef(0);
   const log = useRef<HTMLDivElement>(null);
-  const openRef = useRef(open);
-  useEffect(() => { openRef.current = open; if (open) setUnread(0); }, [open]);
-
-  const post = useCallback(async (body: Record<string, unknown>): Promise<Poll> => {
-    const r = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
-    return (await r.json()) as Poll;
-  }, [endpoint]);
-
-  const merge = useCallback((p: Poll) => {
-    if (!p.ok) { if (p.error === 'not_found') { store(storageKey).set(null); setToken(null); setMsgs([]); last.current = 0; } return; }
-    if (p.status) setStatus(p.status);
-    setAgent(p.agent ?? null); setTyping(Boolean(p.staff_typing)); if (p.has_contact !== undefined) setHasContact(p.has_contact);
-    const fresh = (p.messages ?? []).filter((m) => m.id > last.current);
-    if (!fresh.length) return;
-    last.current = Math.max(...fresh.map((m) => m.id));
-    setMsgs((cur) => [...cur.filter((m) => m.id > 0), ...fresh]);
-    if (!openRef.current) setUnread((n) => n + fresh.filter((m) => m.sender !== 'visitor').length);
-  }, [storageKey]);
-
-  // resume a conversation kept in this browser
-  useEffect(() => { const t = store(storageKey).get(); if (t && /^[0-9a-f]{64}$/.test(t)) setToken(t); }, [storageKey]);
-  // read new messages every few seconds while a conversation exists
-  useEffect(() => {
-    if (!token) return;
-    let stop = false;
-    const tick = async () => { try { const p = await post({ action: 'poll', token, after: last.current }); if (!stop) merge(p); } catch { /* try again next time */ } };
-    void tick();
-    const t = setInterval(tick, open ? 3000 : 15000);
-    return () => { stop = true; clearInterval(t); };
-  }, [token, open, post, merge]);
+  const { token, msgs, status, agent, typing, unread, text, contact, setContact, busy, error, hello, tastes, taste, choices, asks, type, send, say, person, leave } = useVisitorChat({
+    post: async (body) => (await (await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })).json()) as Poll,
+    keep: store(storageKey), vid: () => vid(storageKey), page: () => page ?? location.pathname, item, open, emailOnly });
   const hasCards = !!msgs.at(-1)?.ui?.cards?.length;
   // the newest words stay in view; an answer with cards opens at its first line, not at its last card
   useEffect(() => {
@@ -75,69 +34,39 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
     box?.scrollTo({ top: el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 12 : box.scrollHeight });
   }, [msgs.length, open]);
   useEffect(() => { if (typing && !hasCards) log.current?.scrollTo({ top: log.current.scrollHeight }); }, [typing, hasCards]);
-  const { hello, tastes, taste, choices } = useChatUi({ post, token, msgs, status, open, page: () => page ?? location.pathname, onError: setError });
-
-  const ensure = async (): Promise<string | null> => {
-    if (token) return token;
-    const p = await post({ action: 'open', vid: vid(storageKey), page: page ?? location.pathname, item, greet: true });
-    if (!p.ok || !p.token) { setError('Chat is not available right now. Please try again in a moment.'); return null; }
-    store(storageKey).set(p.token); setToken(p.token); merge(p);
-    return p.token;
-  };
-
-  const send = (e: React.FormEvent) => { e.preventDefault(); void say(text.trim(), true); };
-  const say = async (t: string, typed = false) => {
-    if (!t || busy) return;
-    setBusy(true); setError('');
-    const tok = await ensure();
-    if (!tok) { setBusy(false); return; }
-    setMsgs((c) => [...c, { id: -Date.now(), sender: 'visitor', body: t }]);
-    if (typed) setText('');
-    try { merge(await post({ action: 'send', token: tok, text: t, after: last.current })); }
-    catch { setError('Your message did not send. Please try again.'); if (typed) setText(t); }
-    setBusy(false);
-  };
-  const person = async () => { const tok = await ensure(); if (tok) merge(await post({ action: 'person', token: tok, after: last.current })); };
-  const leave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const v = contact.trim(); if (!v || !token) return;
-    const p = await post(emailOnly || v.includes('@') ? { action: 'contact', token, email: v } : { action: 'contact', token, phone: v });
-    if (p.ok) { setHasContact(true); setContact(''); } else setError(emailOnly ? 'That did not look like an email.' : 'That did not look like a phone number or an email.');
-  };
-
 
   return (
     <div className="akch" data-ak-float="br" data-ak-kind="chat" data-ak-slot="0" data-open={open ? 'true' : 'false'}>
       {open && (
         <section className="akch-panel" role="dialog" aria-label={`Chat with ${brand}`}>
           <header className="akch-head">
-            <strong>{agent ? `${agent} from ${brand}` : brand}</strong>
+            <strong>{chatTitle(brand, agent)}</strong>
             <button type="button" className="akch-x" aria-label="Close chat" onClick={() => setOpen(false)}>×</button>
           </header>
           <div className="akch-log" ref={log} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
             {!msgs.length && !token && hello?.greeting && <p className="akch-msg akch-msg--them">{hello.greeting}</p>}
-            {msgs.filter((m) => m.sender !== 'system').map((m) => [
+            {shownMessages(msgs).map((m) => [
               <p key={m.id} data-msg={m.id} className={`akch-msg akch-msg--${m.sender === 'visitor' ? 'me' : 'them'}`}>{m.body}</p>,
               m.ui?.cards?.length ? <Cards key={`c${m.id}`} cards={m.ui.cards} tastes={tastes} onTaste={taste} onSay={say} busy={busy} /> : null
             ])}
             {choices.length > 0 && <div className="akch-choices" role="group" aria-label="Choices">{choices.map((x) => <button key={x} type="button" disabled={busy} onClick={() => void say(x)}>{x}</button>)}</div>}
             {typing && <p className="akch-msg akch-msg--them akch-typing" aria-label="Typing">…</p>}
-            {status === 'waiting' && <p className="akch-note">A team member will join soon.</p>}
-            {status === 'closed' && <p className="akch-note">This chat is closed. Write a message to start again.</p>}
+            {status === 'waiting' && <p className="akch-note">{W.waiting}</p>}
+            {status === 'closed' && <p className="akch-note">{W.closed}</p>}
           </div>
-          {!hasContact && token && msgs.length > 1 && (
-            <form className="akch-contact" onSubmit={leave}>
-              <label htmlFor="akch-contact">{emailOnly ? 'Your email, in case we get cut off' : 'Phone or email, in case we get cut off'}</label>
+          {asks && (
+            <form className="akch-contact" onSubmit={(e) => { e.preventDefault(); void leave(); }}>
+              <label htmlFor="akch-contact">{emailOnly ? W.contactEmail : W.contact}</label>
               <div><input id="akch-contact" value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" /><button type="submit">Save</button></div>
             </form>
           )}
           {error && <p className="akch-error" role="alert">{error}</p>}
-          <form className="akch-form" onSubmit={send}>
-            <textarea value={text} rows={2} maxLength={2000} placeholder={placeholder} aria-label="Your message"
-              onChange={(e) => { setText(e.target.value); if (token) void post({ action: 'typing', token }).catch(() => undefined); }}
+          <form className="akch-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+            <textarea value={text} rows={2} maxLength={2000} placeholder={placeholder} aria-label={W.yours}
+              onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
             <div className="akch-actions">
-              {status === 'ai' && <button type="button" className="akch-link" onClick={person}>Talk to a person</button>}
+              {status === 'ai' && <button type="button" className="akch-link" onClick={() => void person()}>{W.person}</button>}
               <button type="submit" disabled={busy || !text.trim()}>Send</button>
             </div>
           </form>

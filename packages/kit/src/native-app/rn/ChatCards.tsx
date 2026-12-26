@@ -2,7 +2,7 @@ import { useRef, useState, type RefObject } from 'react';
 import { Image, Text, View } from 'react-native';
 import { askAbout, CARD, tasteOf, type ChatCard, type ChatUi, type Tastes } from '../../chat/cards';
 import { Pressy } from './ui';
-import { HIT, radius, space, type, useTheme } from './theme';
+import { HIT, space, type, useTheme } from './theme';
 
 /** Items as cards under an answer of the live chat, as on the website (chat/Widget.tsx): View, Ask about this, I like it, Not for me.
  *  `site` is the website's address, for pictures and for items on it; `onOpen` opens an item's path in the app. No tastes: this
@@ -22,18 +22,18 @@ export function ChatCards({ cards, tastes, onTaste, onSay, onOpen, site, busy }:
         const kept = tasteOf(tastes, x.id);
         if (kept === false) return (
           <View key={x.id} style={[box, { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: 0 }]}>
-            <Text style={{ flex: 1, color: c.text2, fontSize: type.small }}>{`${x.name} ${CARD.passed}`}</Text>
-            <Pressy label={`${CARD.undo}: ${x.name}`} onPress={() => set(x.id, null)}><Text style={{ color: c.ink, fontSize: type.small, fontWeight: '600' }}>{CARD.undo}</Text></Pressy>
+            <Text style={[look.words, { flex: 1, color: c.text2, fontSize: type.small }]}>{`${x.name} ${CARD.passed}`}</Text>
+            <Pressy label={`${CARD.undo}: ${x.name}`} onPress={() => set(x.id, null)}><Text style={[look.strong, { color: c.ink, fontSize: type.small }]}>{CARD.undo}</Text></Pressy>
           </View>);
         return (
           <View key={x.id} style={[box, { gap: space.s }]}>
             <View style={{ flexDirection: 'row', gap: space.m }}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[look.strong, { color: c.text, fontSize: type.body }]}>{x.name}</Text>
-                {x.meta ? <Text style={{ color: c.text2, fontSize: type.small }}>{x.meta}</Text> : null}
-                {x.price ? <Text style={{ color: c.text, fontSize: type.small, fontWeight: '600' }}>{x.price}</Text> : null}
+                {x.meta ? <Text style={[look.words, { color: c.text2, fontSize: type.small }]}>{x.meta}</Text> : null}
+                {x.price ? <Text style={[look.strong, { color: c.text, fontSize: type.small }]}>{x.price}</Text> : null}
               </View>
-              {x.photo ? <Image source={{ uri: new URL(x.photo, site).toString() }} accessible={false} style={{ width: 84, height: 84, borderRadius: radius.inner, backgroundColor: c.surface }} resizeMode="cover" /> : null}
+              {x.photo ? <Image source={{ uri: new URL(x.photo, site).toString() }} accessible={false} style={{ width: 84, height: 84, borderRadius: look.inner, backgroundColor: c.surface }} resizeMode="cover" /> : null}
             </View>
             {tastes ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
               <ChatChip title={kept ? CARD.liked : CARD.like} label={`${kept ? CARD.liked : CARD.like}: ${x.name}`} on={kept === true} onPress={() => set(x.id, kept ? null : true)} />
@@ -74,11 +74,11 @@ export function useChatScroll(list: RefObject<Scroller | null>, msgs: ReadonlyAr
 }
 
 function ChatChip({ title, label, on, disabled, role, onPress }: { title: string; label?: string; on?: boolean; disabled?: boolean; role?: 'link'; onPress: () => void | Promise<void> }) {
-  const { c } = useTheme();
+  const { c, look } = useTheme();
   return (
     <Pressy onPress={onPress} disabled={disabled} label={label ?? title} selected={on} role={role}>
       <View style={{ minHeight: HIT - 8, justifyContent: 'center', paddingHorizontal: space.m, paddingVertical: space.xs, borderRadius: HIT / 2, borderWidth: 1, borderColor: on ? c.ink : c.line, backgroundColor: on ? c.ink : c.card, opacity: disabled ? 0.5 : 1 }}>
-        <Text style={{ color: on ? c.onInk : c.ink, fontSize: type.small, fontWeight: '600' }}>{title}</Text>
+        <Text style={[look.strong, { color: on ? c.onInk : c.ink, fontSize: type.small }]}>{title}</Text>
       </View>
     </Pressy>
   );
