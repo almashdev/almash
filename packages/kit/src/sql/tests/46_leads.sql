@@ -2,13 +2,13 @@
 select test.suite('kit leads');
 create function app.dash_wins(p_from timestamptz) returns table (at timestamptz, lead_id text, email text, phone text, booked boolean, revenue_cents bigint, discount_cents bigint) language sql stable as $$ select null::timestamptz, null::text, null::text, null::text, false, 0::bigint, 0::bigint where false $$;
 insert into app.staff (id, email, name, role) values ('00000000-0000-4000-8000-000000460001', 'lsam@example.test', 'Lsam', 'sales'), ('00000000-0000-4000-8000-000000460002', 'lkim@example.test', 'Lkim', 'sales') on conflict do nothing;
-create function pg_temp.typed(p_browser integer, p_more jsonb) returns boolean language sql as $$ select (app.lead_typed(jsonb_build_object('browser', '00000000-0000-4000-8000-00000046' || lpad(p_browser::text, 4, '0'), 'form', 'request', 'visitor', 'v46') || p_more) ->> 'ok')::boolean $$;
+create function pg_temp.typed(p_browser integer, p_more jsonb) returns boolean language sql as $$ select (app.lead_typed(jsonb_build_object('browser', '00000000-0000-4000-8000-00000046' || lpad(p_browser::text, 4, '0'), 'form', 'request', 'visitor', 'v46-' || p_browser) || p_more) ->> 'ok')::boolean $$;
 create function pg_temp.refused(p_sql text) returns text language plpgsql as $$ begin execute p_sql; return 'it worked'; exception when others then return sqlerrm; end $$;
 update app.lead set owner_id = '00000000-0000-4000-8000-000000460002' where owner_id is null; -- leads of the suites before: not free here
 
 select test.eq('no way to reach them: nothing is kept', pg_temp.typed(9, '{"name": "Nobody"}'), false);
 select pg_temp.typed(1, '{"email": "typo@example.test"}'); select pg_temp.typed(1, '{"email": "ann46@example.test", "name": "Ann", "about": "/item/a"}');
-select test.eq('one row for the form and the browser, corrected', (select string_agg(email || name, ',') from app.lead_capture where visitor = 'v46'), 'ann46@example.testAnn');
+select test.eq('one row for the form and the browser, corrected', (select string_agg(email || name, ',') from app.lead_capture where visitor = 'v46-1'), 'ann46@example.testAnn');
 select app.lead_follow();
 select test.eq('still typing: no lead yet', (select count(*) from app.lead where email = 'ann46@example.test'), 0::bigint);
 create temp table l46 as select app.lead_follow(now() + interval '11 minutes') as r;
@@ -54,11 +54,11 @@ select test.eq('they booked: won, and the To do is closed', (select status from 
 -- two people at one browser, a lead that is over, forgetting, the hourly limit, quiet people in front
 select pg_temp.typed(10, '{"email": "alice46@example.test", "name": "Alice", "phone": "+15550104610"}'); select app.lead_follow(now() + interval '11 minutes');
 select pg_temp.typed(10, '{"email": "bob46@example.test"}');
-select test.eq('another email is another person: nothing of the first one stays', (select concat_ws('|', name, email, phone, lead_id) from app.lead_capture where browser = '00000000-0000-4000-8000-000000460010'), 'bob46@example.test');
+select test.eq('another email is another person: a row of its own, with nothing of the first one', (select concat_ws('|', name, email, phone, lead_id) from app.lead_capture where browser = '00000000-0000-4000-8000-000000460010' and sent_at is null), 'bob46@example.test');
 select test.eq('and the first lead is untouched', (select concat_ws('|', name, email, phone) from app.lead where email = 'alice46@example.test'), 'Alice|alice46@example.test|+15550104610');
 select app.lead_follow(now() + interval '11 minutes');
 update app.lead set status = 'spam' where email = 'bob46@example.test'; select pg_temp.typed(10, '{"email": "bob46@example.test", "name": "Bob"}');
-select test.eq('a lead that is over is not used again', (select concat_ws('|', name, email, lead_id) from app.lead_capture where browser = '00000000-0000-4000-8000-000000460010'), 'Bob|bob46@example.test');
+select test.eq('a lead that is over is not used again', (select concat_ws('|', name, email, lead_id) from app.lead_capture where browser = '00000000-0000-4000-8000-000000460010' and sent_at is null), 'Bob|bob46@example.test');
 select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460010"}');
 select test.eq('the visitor chose the least: what was typed is gone', (select count(*) from app.lead_capture where browser = '00000000-0000-4000-8000-000000460010'), 0::bigint);
 insert into app.lead_capture (browser, form, email, typed_at) select gen_random_uuid(), 'request', 'quiet46n' || n || '@example.test', now() - interval '20 minutes' from generate_series(1, 60) n;
@@ -85,7 +85,7 @@ select test.eq('a save that comes after the form was sent is no second lead', (s
 select pg_temp.typed(24, '{"email": "amy46@example.test", "phone": "+15550104624", "name": "Amy"}'); select app.lead_follow(now() + interval '11 minutes');
 select pg_temp.typed(25, '{"phone": "+15550104624", "name": "Bob"}'); select app.lead_follow(now() + interval '11 minutes'); select pg_temp.typed(25, '{"email": "bob46@example.test", "phone": "+15550104624", "name": "Bob"}');
 select test.eq('another device with the same number never overwrites the person', (select name || email from app.lead where phone = '+15550104624'), 'Amyamy46@example.test');
-select test.eq('what it typed is a note', (select count(*) from app.kit_lead_said where lead_id = pg_temp.lead46('+15550104624') and text like 'From another device: Bob, bob46@example.test%'), 1::bigint);
+select test.eq('what it typed is a note', (select count(*) from app.kit_lead_said where lead_id = pg_temp.lead46('+15550104624') and text like 'Typed in a form since, and not checked: Bob, bob46@example.test%'), 1::bigint);
 select pg_temp.typed(26, '{"email": "least46@example.test"}'); select app.lead_follow(now() + interval '11 minutes'); select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460026"}');
 select test.eq('chose the least after it became a lead: the lead is gone too', (select count(*) from app.lead where email = 'least46@example.test'), 0::bigint);
 select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460025"}');
@@ -93,6 +93,19 @@ select test.eq('but never the lead of another device', (select count(*) from app
 update app.lead set owner_id = '00000000-0000-4000-8000-000000460002' where owner_id is null and phone is distinct from '+15550104624';
 select app.lead_take('00000000-0000-4000-8000-000000460001', '{}'); select app.lead_follow(now() + interval '16 minutes');
 select test.eq('a claim that ends asks the team at once', (select count(*) from app.todo where source = 'lead:' || pg_temp.lead46('+15550104624') and done_at is null), 1::bigint);
+-- the faults a review found (0.88.1): a stranger who types somebody's address reaches nothing of theirs
+select pg_temp.typed(30, '{"email": "own46@example.test", "name": "Own"}'); select app.lead_follow(now() + interval '11 minutes'); select pg_temp.typed(30, '{"email": "own46@example.test", "name": "Owen", "phone": "+15550104630"}');
+select test.eq('the browser that made the lead adds to it', (select name || phone from app.lead where email = 'own46@example.test'), 'Owen+15550104630');
+insert into app.lead (email, name, source, status) values ('real46@example.test', 'Real', 'website', 'new'); update app.lead set created_at = now() - interval '2 days', source = 'unfinished_form' where email = 'real46@example.test';
+select pg_temp.typed(31, '{"email": "real46@example.test", "name": "Fake"}'); select app.lead_follow(now() + interval '11 minutes');
+select test.eq('its row only joined the lead', (select (lead_id = pg_temp.lead46('real46@example.test')) || '|' || made from app.lead_capture where browser = '00000000-0000-4000-8000-000000460031'), 'true|false');
+select pg_temp.typed(31, '{"email": "real46@example.test", "name": "Fake", "phone": "+15550104631"}'); select app.lead_form_done('{"browser": "00000000-0000-4000-8000-000000460031", "form": "request"}');
+select pg_temp.typed(31, '{"email": "real46@example.test"}'); select app.lead_follow(now() + interval '11 minutes'); select app.lead_forget('{"browser": "00000000-0000-4000-8000-000000460031"}');
+select test.eq('and never changes, closes or deletes it', (select name || coalesce(phone, '') || status from app.lead where email = 'real46@example.test'), 'Realnew');
+select pg_temp.typed(32, jsonb_build_object('email', 'flood46n' || n || '@example.test', 'form', 'f' || n)) from generate_series(1, 12) n;
+select test.eq('ten new rows a day from one address', (select count(*) from app.lead_capture where visitor = 'v46-32'), 10::bigint);
+select app.lead_follow(now() + interval '11 minutes'); select app.lead_erase('FLOOD46n1@example.test', ''); select app.lead_erase(null, '(555) 010-4630');
+select test.eq('an erased person is gone, by address or by number, and nobody else', (select count(*) from app.lead where email in ('flood46n1@example.test', 'own46@example.test')) + (select count(*) from app.lead_capture where email in ('flood46n1@example.test', 'own46@example.test')) || '|' || (select count(*) from app.lead where email like 'flood46n%'), '0|9');
 update app.kit_lead_opt set value = 0 where key = 'capture_on';
 select test.eq('switched off: nothing is kept', pg_temp.typed(8, '{"email": "off46@example.test"}'), false);
 drop function app.dash_wins(timestamptz);

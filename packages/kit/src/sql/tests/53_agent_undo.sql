@@ -9,6 +9,8 @@ begin
   case p_name
     when 'lead' then return (select to_jsonb(l) from app.au_lead l where l.id = (p ->> 'id')::uuid);
     when 'lead_status' then update app.au_lead set status = p ->> 'status', lost_at = case when p ->> 'status' = 'lost' then now() end where id = (p ->> 'id')::uuid; return '{"ok": true}';
+    when 'lead_close' then update app.au_lead set status = 'lost' where id = (p ->> 'id')::uuid; update app.todo set done_at = now() where source = 'au:' || (p ->> 'id') and done_at is null;
+      if p ? 'tell' then insert into app.notification_outbox (to_address, subject, html, body_text, category) values ('x@example.test', 's', 'h', 'b', 'transactional'); end if; return '{"ok": true}';
     when 'lead_note' then return '{"ok": true}';
     else raise exception 'That action is not available.' using errcode = '42883';
   end case;
@@ -20,6 +22,7 @@ create function pg_temp.seed(p_undo jsonb) returns void language sql as $$
     '{"tool": "lead", "call": "own_read", "name": "lead", "about": "One lead", "params": {"id": {}}, "required": ["id"], "tag": "lead"}'::jsonb,
     '{"tool": "lead_note", "call": "own_do", "name": "lead_note", "about": "A note on it", "params": {"id": {}, "note": {}}, "needs": ["lead"], "undo": {"table": "app.au_lead", "label": "name", "path": "/staff/leads/{id}"}}'::jsonb,
     '{"tool": "lead_checkin", "call": "own_do", "name": "lead_note", "about": "Emails the page", "params": {"id": {}}, "needs": ["lead"], "undo": {"sent": true}}'::jsonb,
+    '{"tool": "lead_close", "call": "own_do", "name": "lead_close", "about": "Closes it, with its To do", "params": {"id": {}, "tell": {}}, "needs": ["lead"], "undo": {"table": "app.au_lead", "label": "name", "cols": ["status"]}}'::jsonb,
     '{"tool": "lead_remind", "call": "own_do", "name": "lead_note", "about": "Emails a reminder", "params": {"id": {}}, "needs": ["lead"]}'::jsonb,
     '{"tool": "lead_status", "call": "own_do", "name": "lead_status", "about": "Its state", "params": {"id": {}, "status": {}}, "needs": ["lead"]}'::jsonb || jsonb_build_object('undo', p_undo)))))) $$;
 select test.throws('an undo never sets an amount', $$select pg_temp.seed('{"table": "app.au_lead", "cols": ["amount"]}')$$, 'agent_tool_undo');
@@ -78,6 +81,16 @@ select pg_temp.tool('lead_remind', pg_temp.lead(2), false), pg_temp.tool('lead_r
 select test.eq('a reminder that went out says so', (select pg_temp.did(max(id)::text) ->> 'why' from app.agent_call where state = 'done'), 'Already sent');
 select pg_temp.tool('lead_checkin', pg_temp.lead(2), false), pg_temp.tool('lead_checkin', pg_temp.lead(2));
 select test.eq('and so does a tool whose name does not', (select pg_temp.did(max(id)::text) ->> 'why' from app.agent_call where state = 'done'), 'Already sent');
+-- the To do that the same call closed opens again with the undo, and a call that wrote to the person has none
+insert into app.todo (title, source) values ('Answer lead 5', 'au:00000000-0000-4000-8000-000000000005'), ('Answer lead 6', 'au:00000000-0000-4000-8000-000000000006');
+update app.au_lead set status = 'new' where name in ('Lead 5', 'Lead 6');
+select pg_temp.tool('lead', pg_temp.lead(5), false), pg_temp.tool('lead_close', pg_temp.lead(5), false), pg_temp.tool('lead_close', pg_temp.lead(5));
+select test.eq('its To do is closed', (select count(*) from app.todo where source like 'au:%5' and done_at is null), 0::bigint);
+select pg_temp.undo((select max(id)::text from app.agent_call where state = 'done'));
+select test.eq('and open again after the undo', (select count(*) from app.todo where source like 'au:%5' and done_at is null), 1::bigint);
+select pg_temp.tool('lead', pg_temp.lead(6), false), pg_temp.tool('lead_close', pg_temp.lead(6) || '{"tell": "yes"}', false), pg_temp.tool('lead_close', pg_temp.lead(6) || '{"tell": "yes"}');
+select test.eq('it wrote to the person: already sent', (select pg_temp.did(max(id)::text) ->> 'why' from app.agent_call where state = 'done'), 'Already sent');
+delete from app.todo where source like 'au:%';
 update c set id = pg_temp.lose(3);
 delete from app.au_lead where name = 'Lead 3';
 select test.throws('not when the record is gone', format('select pg_temp.undo(%L)', (select id from c)), 'record is gone');
