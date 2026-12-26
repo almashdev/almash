@@ -5,7 +5,7 @@
 /** The names the kit knows (a symbol and a word come with them: bar-look.ts). A brand may use names of its own. */
 export type BarKey =
   /** the brand's own line: shown only where the brand gives a `phone` */ 'call' | /** the person this page is about, over the same line */ 'callthem' | 'message'
-  | /** the page's own main button */ 'primary' | /** the page's other buttons, always in the menu */ 'page' | 'create' | 'search' | 'filter' | 'alerts' | 'account' | 'share' | 'help'
+  | /** the page's own main button */ 'primary' | /** the page's other buttons, always in the menu */ 'page' | 'create' | 'search' | 'filter' | 'alerts' | 'account' | 'share' | 'cart' | 'help'
   | /** the switch between a person's portals */ 'portals' | (string & {});
 /** The two buttons that need a phone line. */
 export const LINE_KEYS: readonly BarKey[] = ['call', 'callthem'];
