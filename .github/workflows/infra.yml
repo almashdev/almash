@@ -57,6 +57,10 @@ jobs:
           bash tests/site-agents.test.sh
           bash tests/files-kept.test.sh
           bash tests/files-backup.test.sh
+          c=$(docker create "$(sed -n 's/^RCLONE_IMAGE=.*:-\(.*\)}"$/\1/p' lib/backup.sh)")   # the server's own rclone
+          docker cp -q "$c:/usr/local/bin/rclone" "$RUNNER_TEMP/rclone" && docker rm "$c" > /dev/null
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q age > /dev/null
+          RCLONE="$RUNNER_TEMP/rclone" bash tests/drive-backup.test.sh
           bash tests/live-check.test.sh
           node --test 'hosts/*.test.mjs' '../agents/*.test.mjs'
       - name: White label end to end (the real Caddyfile and Caddy, almash-hosts, two made-up businesses)
@@ -71,7 +75,7 @@ jobs:
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7 "$RUNNER_TEMP" > /dev/null
           "$RUNNER_TEMP/actionlint" -color -ignore 'shellcheck reported issue in this script: SC[0-9]+:info:'
       - name: Database smoke test (roles, pg_hba, migrations, drift, isolation, backups)
-        run: sudo PG_BIN=/usr/lib/postgresql/16/bin bash infra/tests/smoke-pg.sh
+        run: sudo PG_BIN=/usr/lib/postgresql/16/bin RCLONE="$RUNNER_TEMP/rclone" bash infra/tests/smoke-pg.sh
       - name: bootstrap.sh twice on this throwaway VM (the second run changes nothing)
         run: |
           key=$(ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/k" && cat "$RUNNER_TEMP/k.pub")

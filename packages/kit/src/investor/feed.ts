@@ -12,6 +12,7 @@ export const FEED_DENY: readonly RegExp[] = [
   /\b(Stripe|Helcim|Amazon|SES|Resend|Cloudflare|OVH|Quo|Supabase|Postgres|GitHub|Vercel|Expo|Capacitor|Firebase|Twilio|OpenAI|Anthropic|Claude|Fable)\b/,
   /\b(CI|e2e|schema|migration|migrations|deploy|deployed|lint|typecheck|build machine|security audit|hotfix)\b/i,
   /\bchange records?\b|\bdocs\/|\.md\b/i,
+  /\b(not in this release|owner steps?|public keys?|into the build)\b/i, /\b[A-Z]+_[A-Z]+\b/,
   /`/
 ];
 

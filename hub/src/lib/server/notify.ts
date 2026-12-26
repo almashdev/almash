@@ -40,6 +40,8 @@ export async function sendOutbox(env: (k: string) => string | undefined = (k) =>
   return sent;
 }
 
+/** Mail that waited too long expires, and one alert names why mail is not going out (0044). */
+export const mailWatch = (): Promise<number> => call<number>('mail_watch', mailReady());
 /** Whether the hub can send mail at all. */
 export const mailReady = (): boolean => sesConfig((k) => process.env[k]) !== null;
 /** Sends customer sign-in codes (0033): the one just asked for (`id`, right after the answer went out), or every one still
