@@ -1,0 +1,32 @@
+-- Guided steps without a phone call (kit steps; reference platform REQ-1374): on top of steps.sql.tmpl, also in a database that
+-- has had it for a while. A stage says why it matters, and a stage that waits on the owner or supplier is reminded after a few
+-- days. A person gets a To do only when the last reminder did not help.
+--   app.step_def.why                   why this stage matters, in the owner's words; step_track gives it with the stage
+--   app.step_reminders(flow, days)     the reminders to send now, each once: {"flow","subject","owner_id","name","stage","action","why","n","last"}
+--                                      last: this was the last one, so the business opens its To do with it
+-- Between 9 am and 6 pm, one reminder a day per owner (a nudge by staff counts), never for a subject that left the pipeline. After
+-- a pause of the site one reminder goes out, not all it missed. Placeholder: {{TIMEZONE}}. Needs pg_temp.patch_fn (patch-fn.sql.tmpl).
+alter table app.step_def add column why text check (char_length(why) <= 300);
+alter table app.step_pipeline add column reminders int not null default 0, add column reminded_since timestamptz, add column last_reminder_at timestamptz;   -- the count holds for the wait that began at reminded_since
+select pg_temp.patch_fn('app.step_track(text, uuid)'::regprocedure, $o$'bring', d.bring,$o$, $n$'why', d.why, 'bring', d.bring,$n$);
+
+create function app.step_reminders(p_flow text, p_days int[] default '{2,5,10}', p_now timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare p app.step_pipeline; d app.step_def; n int; v_out jsonb := '[]'; v_seen uuid[] := '{}';
+begin
+  if extract(hour from p_now at time zone '{{TIMEZONE}}') not between 9 and 17 then return v_out; end if;
+  for p in select x.* from app.step_pipeline x join app.step_flow f on f.flow = x.flow and f.enabled
+            where x.flow = p_flow and x.actor = 'owner' and x.stage is not null and x.owner_id is not null and x.subject_id in (select s from app.step_subjects(p_flow) s) order by x.since for update of x loop
+    n := (select count(*) from unnest(p_days) u where p.since <= p_now - make_interval(days => u));
+    continue when n <= case when p.reminded_since = p.since then p.reminders else 0 end or p.owner_id = any (v_seen)
+      or exists (select 1 from app.step_pipeline o where o.owner_id = p.owner_id and greatest(o.last_nudge_at, o.last_reminder_at) > p_now - interval '20 hours');
+    select * into d from app.step_def where flow = p_flow and code = p.stage;
+    update app.step_pipeline set reminders = n, reminded_since = since, last_reminder_at = p_now, updated_at = now() where flow = p_flow and subject_id = p.subject_id;
+    v_seen := v_seen || p.owner_id;
+    v_out := v_out || jsonb_build_object('flow', p_flow, 'subject', p.subject_id, 'owner_id', p.owner_id, 'name', app.step_facts(p_flow, p.subject_id) ->> 'name', 'stage', p.stage,
+      'action', d.owner_action, 'why', d.why, 'n', n, 'last', n >= cardinality(p_days));
+  end loop;
+  return v_out;
+end $$;
+revoke all on function app.step_reminders(text, int[], timestamptz) from public, anon, authenticated;
+grant execute on function app.step_reminders(text, int[], timestamptz) to service_role;

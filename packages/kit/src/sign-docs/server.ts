@@ -40,7 +40,7 @@ const answer = (r: Answer) => (r.ok ? json(r) : json({ ok: false, message: r.mes
 const utc = (iso: string) => `${new Date(iso).toISOString().replace('T', ' ').slice(0, 19)} UTC`;
 
 /** The body, never more than `max` bytes of it in memory, whatever its header says. */
-async function bodyOf(req: Request, max: number): Promise<Uint8Array | null> {
+export async function bodyOf(req: Request, max: number): Promise<Uint8Array | null> {
   if (Number(req.headers.get('content-length') ?? '0') > max || !req.body) return null;
   const parts: Uint8Array[] = []; let size = 0;
   const reader = req.body.getReader();
@@ -55,7 +55,7 @@ async function bodyOf(req: Request, max: number): Promise<Uint8Array | null> {
   for (const p of parts) { all.set(p, at); at += p.length; }
   return all;
 }
-async function jsonOf(req: Request, max: number): Promise<Record<string, unknown> | null> {
+export async function jsonOf(req: Request, max: number): Promise<Record<string, unknown> | null> {
   try {
     const b = await bodyOf(req, max), v: unknown = b && JSON.parse(new TextDecoder().decode(b));
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;

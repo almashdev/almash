@@ -4,7 +4,7 @@ export type Actor = 'owner' | 'sales' | 'ops' | 'admin';
 export type StageState = 'done' | 'current' | 'todo' | 'not_needed';
 export type Viewer = 'owner' | 'staff';
 export interface Stage {
-  code: string; label: string; state: StageState; actor: Actor; owner_action: string; staff_action: string; bring: string | null; where: string | null; expected: string;
+  code: string; label: string; state: StageState; actor: Actor; owner_action: string; staff_action: string; why?: string | null; bring: string | null; where: string | null; expected: string;
   call_script: string; items: Array<{ label: string; done: boolean }>; href: string | null; blockers: string[]; override: { status: 'done' | 'not_needed'; note: string; at: string } | null;
 }
 export interface Track { flow: string; title: string; subject_id: string; name: string; owner_id: string; owner_name: string; stages: Stage[]; stage: string | null; actor: Actor | null;
@@ -36,3 +36,12 @@ export function fillScript(script: string, v: Record<string, string>): string {
 
 /** "3 of 6 steps done" */
 export const progressWords = (t: Pick<Track, 'done' | 'total'>) => `${t.done} of ${t.total} step${t.total === 1 ? '' : 's'} done`;
+
+/** The one thing to do now, for the owner's or supplier's first page: what, why, how long, what to bring and what comes after. */
+export interface NextCard { yours: boolean; title: string; why: string | null; time: string; bring: string | null; left: string[]; after: string | null; href: string | null }
+export function nextCard(t: Track): NextCard | null {
+  const i = t.stages.findIndex((s) => s.state === 'current'), s = t.stages[i];
+  if (!s) return null;
+  return { yours: s.actor === 'owner', title: s.owner_action, why: s.why ?? null, time: s.expected, bring: s.actor === 'owner' ? s.bring : null, left: s.actor === 'owner' ? s.blockers : [],
+    after: t.stages.slice(i + 1).find((x) => x.state === 'todo')?.label ?? null, href: s.actor === 'owner' ? s.href : null };
+}
