@@ -62,8 +62,12 @@ export function browseWords(text: string): string[] | null {
   if (BROWSE.test(t)) return words.length || SHOW_ALL.test(t) ? words : null;
   return words.length && all.length <= 4 && !/\?$/.test(t) ? words : null;
 }
-/** The rows of a short list (services, areas) that share a word with the question, the most shared first; `of` gives a row's own words. */
+/** The rows of a short list (services, areas) that share a word with the question, the most shared first; `of` gives a row's own words.
+ *  None when the best row knows less than half of a longer question ("do you take down wasp nests before you wash the siding?"): cards
+ *  would not answer it, so the site's AI or an agent does. */
 export function matching<T>(rows: readonly T[], words: readonly string[], of: (row: T) => string): T[] {
   const scored = rows.map((row) => { const own = new Set((of(row).toLowerCase().match(/[\p{L}\d]+/gu) ?? []).map(single)); return { row, n: words.filter((w) => own.has(w)).length }; });
+  const best = Math.max(0, ...scored.map((s) => s.n));
+  if (words.length > 3 && best * 2 < words.length) return [];
   return scored.filter((s) => s.n > 0).sort((a, b) => b.n - a.n).map((s) => s.row);
 }

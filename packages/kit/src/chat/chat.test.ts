@@ -240,6 +240,9 @@ test('what a visitor wants to look at', () => {
   assert.deepEqual(browseWords('Do you clean windows?'), ['clean', 'window']);
   for (const s of ['how long does window cleaning take', 'when do you open', 'can I cancel my booking', 'I want to cancel my cleaning', 'is window cleaning included', 'thank you', 'good morning', 'I want my money back', 'do you have a phone number', 'are you available this week', 'are you open today', 'what can I do', '']) assert.equal(browseWords(s), null, s);
   assert.deepEqual(matching(['Window Cleaning', 'Gutter Cleaning', 'Snow Removal'], ['gutter', 'cleaning'], (x) => x), ['Gutter Cleaning', 'Window Cleaning']);
+  // a card is no answer to a question it hardly touches (live try of Dec 26)
+  assert.deepEqual(matching(['Pressure washing siding'], browseWords('do you take down wasp nests before you wash the siding?')!, (x) => x), []);
+  assert.deepEqual(matching(['Pressure washing siding'], browseWords('do you wash siding in Oakville?')!, (x) => x), ['Pressure washing siding']);
 });
 test('cards and choices the visitor sees: one state for the website and the app', () => {
   const a = setTaste(null, 'x', true), b = setTaste(a, 'x', false), c = setTaste(b, 'x', null);
