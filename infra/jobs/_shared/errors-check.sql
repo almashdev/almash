@@ -14,9 +14,14 @@ select source, pg_temp.words(title) as title, state, status, sum(seen_count) as 
 \echo == bug reports
 select status, severity, count(*), to_char(max(created_at), 'Mon DD') as newest, string_agg(distinct pg_temp.place(page_path), ' ') as pages from app.bug_report group by 1, 2 order by 1, 2;
 \echo == jobs: last good run, last failed run, fails in a row, words
+select to_regclass('app.job_run') is not null as has_job_run \gset
+\if :has_job_run
 select name, to_char(last_ok_at, 'Mon DD HH24:MI') as ok, to_char(last_fail_at, 'Mon DD HH24:MI') as failed, fails, pg_temp.words(last_error) as words from app.job_run order by last_fail_at desc nulls last, name;
+\else
+select job, ok, to_char(at, 'Mon DD HH24:MI') as last_run, fails_24h, pg_temp.words(error) as words from app.heal_tick_run order by ok, fails_24h desc, job;
+\endif
 \echo == mail of 7 days by state
-select status, category, count(*), min(created_at)::date as oldest, pg_temp.words(max(last_error)) as words from app.notification_outbox where created_at > now() - interval '7 days' or status not in ('sent', 'skipped') group by 1, 2 order by 1, 2;
+select status, category, to_jsonb(o) ->> 'code' as code, count(*), min(created_at)::date as oldest, pg_temp.words(max(last_error)) as words from app.notification_outbox o where created_at > now() - interval '7 days' or status not in ('sent', 'skipped') group by 1, 2, 3 order by 1, 4 desc;
 \echo == customers who wrote last in a chat and got no answer
 select c.status, count(*), to_char(min(c.last_visitor_at), 'Mon DD HH24:MI') as oldest from app.chat_conversation c
   where (select m.sender from app.chat_message m where m.conversation_id = c.id and m.sender <> 'system' order by m.id desc limit 1) = 'visitor' group by 1;
