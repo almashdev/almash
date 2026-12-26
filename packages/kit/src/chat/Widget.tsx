@@ -19,8 +19,8 @@ const vid = (k: string) => {
   return v;
 };
 
-export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_chat', page, item, placeholder = 'Write a message' }: {
-  brand: string; endpoint?: string; storageKey?: string; page?: string; item?: string; placeholder?: string }) {
+export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_chat', page, item, placeholder = 'Write a message', emailOnly = false }: {
+  brand: string; endpoint?: string; storageKey?: string; page?: string; item?: string; placeholder?: string; /** no phone line: only an email is asked for and taken */ emailOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -92,8 +92,8 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
   const leave = async (e: React.FormEvent) => {
     e.preventDefault();
     const v = contact.trim(); if (!v || !token) return;
-    const p = await post(v.includes('@') ? { action: 'contact', token, email: v } : { action: 'contact', token, phone: v });
-    if (p.ok) { setHasContact(true); setContact(''); } else setError('That did not look like a phone number or an email.');
+    const p = await post(emailOnly || v.includes('@') ? { action: 'contact', token, email: v } : { action: 'contact', token, phone: v });
+    if (p.ok) { setHasContact(true); setContact(''); } else setError(emailOnly ? 'That did not look like an email.' : 'That did not look like a phone number or an email.');
   };
 
   return (
@@ -114,7 +114,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
           </div>
           {!hasContact && token && msgs.length > 1 && (
             <form className="akch-contact" onSubmit={leave}>
-              <label htmlFor="akch-contact">Phone or email, in case we get cut off</label>
+              <label htmlFor="akch-contact">{emailOnly ? 'Your email, in case we get cut off' : 'Phone or email, in case we get cut off'}</label>
               <div><input id="akch-contact" value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" /><button type="submit">Save</button></div>
             </form>
           )}
