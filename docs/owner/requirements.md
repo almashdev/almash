@@ -1302,6 +1302,6 @@ How to use this file:
 - Asked: Dec 26 2026 00:26 UTC (owner)
 - Owner: "No, I think it's a good idea for everything that you're building, not just videos and images and stuff."
 - Rule: every build is checked against the request or real examples, tried as a user would, given one fresh review, and fixed before it is called done.
-- Proof: Dec 26 2026 00:30 UTC: recorded; the thread for the X post tips is writing the rule into the repos.
+- Proof: Dec 26 2026 00:30 UTC: in CLAUDE.md on main of all nine Almash repos (almash 492, cleanguys 134, ajar 158, boook.ca 150, piggybank 94, buybackprogram.ca 98, adrunners 124, tokenrocket.ca 115, zillions 160). Open: the CarmaCars repo.
 - Test: none, documentation only
-- Done when: the rule is written in the instructions of every build repo.
+- Done when: the rule is written in the instructions of every build repo, CarmaCars included.
