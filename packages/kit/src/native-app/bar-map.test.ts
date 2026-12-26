@@ -42,9 +42,9 @@ test('a tab says its name once', () => {
 
 test('the iPhone plugin changes the library once, and stops the build when the library is another one', () => {
   const { barFollows } = createRequire(import.meta.url)('./bar-plugin/index.cjs') as { barFollows(s: string): string };
-  const once = barFollows('#import "RNSScreen.h"\n@implementation RNSScreenView {\na\n- (void)updateContentScrollViewEdgeEffectsIfExists\n{\nb');
-  assert.match(once, /registerDescendantScrollView[\s\S]+updateContentScrollViewEdgeEffectsIfExists\n\{\nb$/);
-  assert.match(once, /^#import "RNSScreen\.h"\n#import <objc\/runtime\.h>\n@interface AlmashListTop[\s\S]+@end\n\n@implementation RNSScreenView \{\na/, 'a keyboard leaves a page at its top where it stands');
+  const once = barFollows('#import "RNSScreen.h"\n@implementation RNSScreenView {\na\n- (void)updateContentScrollViewEdgeEffectsIfExists\n{\nb\n- (void)viewDidLayoutSubviews\n{\n  [super viewDidLayoutSubviews];\nc');
+  assert.match(once, /registerDescendantScrollView[\s\S]+updateContentScrollViewEdgeEffectsIfExists\n\{\nb\n[\s\S]+\[super viewDidLayoutSubviews\];\n  AlmashTitleEdge\(self\.navigationController\);\nc$/);
+  assert.match(once, /^#import "RNSScreen\.h"\n#import <objc\/runtime\.h>\nstatic UILabel \*AlmashBigTitle[\s\S]+@interface AlmashListTop[\s\S]+@end\n\n@implementation RNSScreenView \{\na/, 'a keyboard leaves a page at its top where it stands');
   assert.equal(barFollows(once), once);
   assert.throws(() => barFollows('another library'), /RNSScreen\.mm changed/);
 });
