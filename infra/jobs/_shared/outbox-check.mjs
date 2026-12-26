@@ -31,6 +31,13 @@ try {
       (select count(*)::int from app.agent_item i where i.source_ref like '%' || l.id || '%') as agent_items, (select count(*)::int from app.todo d where d.lead_id = l.id and d.done_at is null) as open_todos,
       (select string_agg(q.status, ',') from app.quote_request q where q.lead_id = l.id) as requests
     from app.lead l cross join lateral (select split_part(lower(coalesce(l.email, '')), '@', 2) as domain) m where l.status = 'new' order by 1`);
+  // was a message rightly closed as an advertisement? Signs only, never its words
+  await show('messages marked as spam or waiting, their signs', ['app.lead'], `
+    select l.created_at::date as day, l.status, l.duplicate_of is not null as repeat, l.message ~* 'https?://|www[.]' as link,
+      l.message ~* '\\m(seo|rank(ing|ings)?|google|backlinks?|traffic|marketing|web ?(site )?(design|redesign|development)|advertis|leads|outsourc|funding|loan|crypto|guest post)' as advert_words,
+      l.message ~* '\\m(clean|window|gutter|pressure|wash|snow|lawn|junk|quote|estimate|my (house|home|place|driveway))' as service_words,
+      coalesce(right(regexp_replace(l.phone, '[^0-9]', '', 'g'), 10) ~ '^(416|647|437|905|289|365|742|519|226|548|705|249|613|343|753|807)', false) as ontario_phone, round(length(l.message), -2) as about_letters
+    from app.lead l where l.message is not null and l.status in ('spam', 'new') and l.created_at > now() - interval '60 days' order by 1 limit 30`);
   await show('open chat To dos', ['app.todo', 'app.agent_item'], `
     select d.created_at::date as day, d.kind, split_part(coalesce(d.source, '-'), ':', 1) as source, d.role, d.assignee is not null as given, count(*)::int as n
     from app.todo d where d.done_at is null and (d.kind ~ 'chat|handback|reply' or d.url ~ '/chat' or d.title ~* 'chat') group by 1, 2, 3, 4, 5 order by 1`);
