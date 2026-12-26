@@ -30,6 +30,8 @@ const routes: Record<string, Route> = {
     const db = await call<number>('db_schema');
     return { data: healthPayload({ slug: 'almash', version: env.version(), schema: SCHEMA_MARKER, dbSchema: String(db).padStart(4, '0') }) };
   } },
+  // who is on the site now (0038), for the hub's Visitors page and its milestone counter
+  'GET /live-map': { actor: true, roles: ['admin'], handle: async () => ({ data: await call('live_map_data') }) },
   'GET /meta': { handle: async () => ({ data: await call('internal_meta') }) },
   'GET /changes': { async handle(ctx) {
     const since = ctx.cursor && !Number.isNaN(Date.parse(ctx.cursor)) ? ctx.cursor : null;

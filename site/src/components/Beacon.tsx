@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { visitPage } from '@kit/live-map/visits.ts';
 
 // The first-party beacon: one small POST per page view to /api/t. No cookies, no third-party script. The ids are random
 // and live in this browser's storage; the server stores a salted hash of the address, never the address.
@@ -11,6 +12,7 @@ export function Beacon() {
   const path = usePathname();
   useEffect(() => {
     if (navigator.webdriver || navigator.doNotTrack === '1') return;
+    visitPage();   // and a sign of life while the page stays open, for "on the site now"
     const q = new URLSearchParams(location.search);
     const utm: Record<string, string> = {};
     for (const k of ['source', 'medium', 'campaign']) { const v = q.get(`utm_${k}`); if (v) utm[k] = v; }
