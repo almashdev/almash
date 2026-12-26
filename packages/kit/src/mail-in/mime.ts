@@ -85,6 +85,11 @@ export function oneAddress(value: string): string {
   return a.length <= 254 && /^[^@\s<>,;"()]+@[^@\s<>,;"()]+$/.test(a) ? a : '';
 }
 
+// Only a result of its own counts, never one written inside a sender's address.
+const checked = (v: string) => { const r = v.replace(/"[^"]*"|\([^()]*\)/g, '').split(';').map((x) => x.trim().toLowerCase()); return r[0] === 'mx.google.com' && r.filter((x) => x.startsWith('dmarc=')).map((x) => x.split(/\s/)[0]).join() === 'dmarc=pass'; };
+/** Text the database can store: no half of a pair and no control characters. */
+export const storable = (s: string, max: number): string => s.slice(0, max).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
+
 /** The email, or null when it is too large, or names no sender or no message id. */
 export function readMail(raw: string): Mail | null {
   if (!raw || raw.length > MAX_MAIL) return null;
@@ -95,10 +100,10 @@ export function readMail(raw: string): Mail | null {
   const html = words.filter((p) => p.type === 'text/html').map((p) => htmlToText(textOf(p))).join('\n').trim();
   const from = oneAddress(headers.from ?? ''), messageId = (headers['message-id'] ?? '').replace(/[<>\s]/g, '').slice(0, 300), d = headers.date ? new Date(headers.date) : null;
   if (!from || !messageId) return null;
-  return { headers, from, fromName: decodeWords((headers.from ?? '').replace(/<[^>]*>\s*$/, '').replace(/"/g, '')).trim().slice(0, 120), to: oneAddress(headers.to ?? ''),
+  return { headers, from, fromName: decodeWords((headers.from ?? '').slice(0, 2000).replace(/<[^>]*>\s*$/, '').replace(/"/g, '')).trim().slice(0, 120), to: oneAddress(headers.to ?? ''),
     subject: decodeWords(headers.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 500), messageId, date: d && !Number.isNaN(d.getTime()) ? d : null,
     text: html.length > plain.length * 1.2 ? html : plain || html, // a plain part is often only a short version
-    proven: /^mx\.google\.com;/i.test(headers['authentication-results'] ?? '') && /\bdmarc=pass\b/i.test(headers['authentication-results'] ?? ''),
+    proven: checked((headers['authentication-results'] ?? '').slice(0, 5000)),
     // a machine wrote it: nobody waits for an answer (RFC 3834)
     automated: /^auto-/i.test(headers['auto-submitted'] ?? '') || /^(bulk|junk|list)$/i.test(headers.precedence ?? '') || 'list-unsubscribe' in headers || /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?|notify)\b/i.test(from) };
 }

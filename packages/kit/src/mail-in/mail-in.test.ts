@@ -53,12 +53,14 @@ test('the address is what is inside the brackets, and only one', () => {
 test('a hostile email takes no time', () => {
   const t = Date.now(), head = 'From: a@b.co\nMessage-ID: <x>\n';
   for (const bad of ['<!--'.repeat(400_000), '<script'.repeat(300_000), '&#1'.repeat(500_000), '<'.repeat(1_500_000)]) htmlToText(bad);
-  for (const bad of [`${head}Subject: ${'=?a?q?'.repeat(100_000)}\n\nx`, `${head}Content-Type: multipart/mixed; boundary=a\n\n${'--a\n'.repeat(300_000)}`, `${head}\n${'\n'.repeat(1_500_000)}`, `${head}To: ${'a'.repeat(900_000)}\n\n$${'1,'.repeat(500_000)}`]) readMail(bad);
-  redact('1 '.repeat(500_000)); redact('sin '.repeat(300_000));
+  for (const bad of [`${head}Subject: ${'=?a?q?'.repeat(100_000)}\n\nx`, `${head}Content-Type: multipart/mixed; boundary=a\n\n${'--a\n'.repeat(300_000)}`, `${head}\n${'\n'.repeat(1_500_000)}`, `From: a@b.co${' '.repeat(2000)}${'<'.repeat(1_000_000)}\nMessage-ID: <x>\n\nx`, `Authentication-Results: ${'('.repeat(500_000)}\n${head}\nx`, `${head}To: ${'a'.repeat(900_000)}\n\n$${'1,'.repeat(500_000)}`]) readMail(bad);
+  redact('1 '.repeat(500_000)); redact('sin '.repeat(300_000)); redact('4'.repeat(1_000_000));
   assert.ok(Date.now() - t < 4000, `${Date.now() - t} ms`);
 });
 test('numbers and codes that must not be kept are not', () => {
   assert.equal(redact('card 4111 1111 1111 1111, order 1234567890123'), 'card [card number removed], order 1234567890123');
+  assert.equal(redact('4111 1111 1111 1111 12/26, 4111-1111-1111-1111 123'), '[card number removed] 12/26, [card number removed] 123');
+  assert.equal(isSecret('Hello', 'Your code is 123456'), true);
   assert.equal(redact('My SIN is 123 456 789'), 'My SIN [removed]');
   assert.equal(redact('password: hunter22 ok'), 'password: [removed] ok');
   assert.equal(isSecret('Your verification code', '123456'), true);
@@ -86,6 +88,19 @@ test('a payment notice is proven and handed on; another email is filed', async (
   assert.equal((await call(signed({ body: BODY.replace('KT-1001', 'KT-1001 of $900.00') }))).receipt?.verified, false);
   const b = await call('From: Zoe <zoe@example.com>\r\nTo: Desk <desk@shop.example>\r\nSubject: KT-1001\r\nMessage-ID: <q@e>\r\n\r\nHello');
   assert.equal(b.file?.from, 'zoe@example.com'); assert.equal(b.file?.body, 'Hello'); assert.equal(b.file?.proven, false);
+});
+test('an email of Interac that is not read as a payment waits for a person, and a customer who writes about one is filed', async () => {
+  const a = await call(signed({ body: 'Votre virement est arriv\u00e9.\r\n' }));
+  assert.equal(a.receipt, undefined); assert.equal(a.file?.automated, false);
+  const b = await call('From: zoe@example.com\r\nTo: desk@shop.example\r\nSubject: Hi\r\nMessage-ID: <q@e>\r\n\r\nI just sent you an Interac e-transfer of $250 for KT-1001, can you confirm?');
+  assert.equal(b.receipt, undefined); assert.match(String(b.file?.body), /can you confirm/);
+});
+test('only Google\'s own check proves a sender, and the text can always be stored', async () => {
+  const mail = (auth: string, body = 'x') => `Authentication-Results: ${auth}\r\nFrom: zoe@example.com\r\nTo: desk@shop.example\r\nMessage-ID: <q@e>\r\n\r\n${body}`;
+  assert.equal(readMail(mail('mx.google.com; spf=pass; dmarc=pass (p=NONE) header.from=example.com'))?.proven, true);
+  for (const bad of ['mx.google.com; spf=pass smtp.mailfrom=dmarc=pass@evil.example; dmarc=fail', 'mx.google.com; spf=pass smtp.mailfrom="; dmarc=pass"@evil.example', 'mx.google.com; dmarc=pass; dmarc=fail', 'evil.example; dmarc=pass']) assert.equal(readMail(mail(bad))?.proven, false, bad);
+  const r = await call(mail('x', `${'a'.repeat(19_999)}\ud83d\ude00 \u0000`));
+  assert.equal(String(r.file?.body), 'a'.repeat(19_999));
 });
 test('an email to another business of the same mailbox is left alone', async () => {
   const r = await call('From: zoe@example.com\r\nTo: desk@other.example\r\nMessage-ID: <q@e>\r\n\r\nHello');

@@ -50,7 +50,7 @@ language sql stable set search_path = app, pg_temp as $$ select null::text, null
 create function app._bank_paid(p_since date) returns table (item text, number text, names text[], amount_cents bigint, paid_on date, bank_ref text, payment_ref text)
 language sql stable set search_path = app, pg_temp as $$ select null::text, null::text, null::text[], null::bigint, null::date, null::text, null::text where false $$;
 -- Record it the way a person would and answer the payment's own id. It locks the item, checks again what is owed, and raises when
--- it does not fit. p_staff is null when it is recorded by itself.
+-- it does not fit. The payment keeps the bank reference, and _bank_paid gives it back. p_staff is null when it is recorded by itself.
 create function app._bank_record(p_item text, p_amount_cents bigint, p_day date, p_bank_reference text, p_staff uuid) returns text
 language plpgsql set search_path = app, pg_temp as $$ begin raise exception 'This business does not record bank payments here yet.' using errcode = 'P0001'; end $$;
 create function app._bank_todo(p_ref text, p_title text, p_detail text) returns void
@@ -70,6 +70,17 @@ create function app._bank_name(p_name text) returns text
 language sql immutable set search_path = pg_catalog, pg_temp as $$
   select case when count(*) >= 2 then string_agg(w, ' ' order by w) end
     from regexp_split_to_table(regexp_replace(translate(lower(coalesce(p_name, '')), 'àâäáãéèêëíîïóôöõúùûüçñ''.', 'aaaaaeeeeiiioooouuuucn'), '[^a-z]+', ' ', 'g'), ' ') w where w <> '' $$;
+
+-- payments a person recorded by hand that may be this one: the same amount for the same number or person, not tied to an email
+create function app._bank_hand(r app.bank_receipt) returns table (item text, number text, bank_ref text, paid_on date, payment_ref text)
+language sql stable set search_path = app, pg_temp as $$
+  select p.item, p.number, p.bank_ref, p.paid_on, p.payment_ref from app._bank_paid((r.sent_at at time zone '{{TIMEZONE}}')::date - 3) p
+   where p.amount_cents = r.amount_cents and p.paid_on <= (r.sent_at at time zone '{{TIMEZONE}}')::date + 14
+     and upper(regexp_replace(coalesce(p.bank_ref, ''), '[^A-Za-z0-9]', '', 'g')) is distinct from r.bank_reference
+     and not exists (select 1 from app.bank_receipt b where b.payment_ref = p.payment_ref)
+     and (regexp_replace(upper(p.number), '[^A-Z0-9]', '', 'g') = any (app._mail_numbers(r.memo)) or exists (select 1 from unnest(p.names) n where app._bank_name(n) = app._bank_name(r.sender_name))) $$;
+create function app._bank_by_hand(r app.bank_receipt) returns int
+language sql stable set search_path = app, pg_temp as $$ select count(*)::int from app._bank_hand(r) $$;
 
 -- What fits this receipt: {do: record | already | ask, item, number, url, payment_ref, why}. Changes nothing.
 create function app._bank_judge(r app.bank_receipt) returns jsonb
@@ -95,16 +106,14 @@ begin
        and exists (select 1 from unnest(x.names) n where app._bank_name(n) = v_name) limit 1;
   end if;
   if o.item is not null and o.n = 1 then v_fit := jsonb_build_object('item', o.item, 'number', o.number, 'url', o.url); end if;
-  -- recorded by hand without the bank reference: the same amount for the same number or person, from the day before to two weeks later
-  select count(*) into v_n from app._bank_paid(v_day - 1) p where p.amount_cents = r.amount_cents and p.paid_on <= v_day + 14 and nullif(p.bank_ref, '') is null
-     and not exists (select 1 from app.bank_receipt b where b.payment_ref = p.payment_ref)
-     and case when cardinality(v_nums) = 1 then regexp_replace(upper(p.number), '[^A-Z0-9]', '', 'g') = v_nums[1] else v_name is not null and exists (select 1 from unnest(p.names) n where app._bank_name(n) = v_name) end;
+  -- Recorded by hand, not tied to an email yet. It is this payment for certain only when it has no reference of its own, was
+  -- recorded on the day it arrived or later, and nothing else is owed there. Every other likeness is a question for a person.
+  v_n := app._bank_by_hand(r);
   if v_n = 1 and o.item is null then
-    select p.* into v from app._bank_paid(v_day - 1) p where p.amount_cents = r.amount_cents and p.paid_on <= v_day + 14 and nullif(p.bank_ref, '') is null
-       and not exists (select 1 from app.bank_receipt b where b.payment_ref = p.payment_ref)
-       and case when cardinality(v_nums) = 1 then regexp_replace(upper(p.number), '[^A-Z0-9]', '', 'g') = v_nums[1] else exists (select 1 from unnest(p.names) n where app._bank_name(n) = v_name) end;
-    return jsonb_build_object('do', 'already', 'item', v.item, 'number', v.number, 'payment_ref', v.payment_ref);
-  elsif v_n > 0 then
+    select p.* into v from app._bank_hand(r) p where nullif(btrim(p.bank_ref), '') is null and p.paid_on >= v_day;
+    if v.payment_ref is not null then return jsonb_build_object('do', 'already', 'item', v.item, 'number', v.number, 'payment_ref', v.payment_ref); end if;
+  end if;
+  if v_n > 0 then
     return jsonb_build_object('do', 'ask', 'why', 'A person recorded the same amount by hand. It may be this payment.') || coalesce(v_fit, '{}');
   end if;
   if o.item is null then
@@ -146,6 +155,8 @@ begin
     begin
       v_pay := app._bank_record(j ->> 'item', r.amount_cents, (r.sent_at at time zone '{{TIMEZONE}}')::date, r.bank_reference, null);
       if v_pay is null then raise exception 'The payment was not recorded.' using errcode = 'P0001'; end if;
+      -- a person may have recorded it between the look and the lock on the order
+      if app._bank_by_hand(r) > 0 then raise exception 'A person recorded the same amount just now.' using errcode = 'P0001'; end if;
       update app.bank_receipt set status = 'recorded', item = j ->> 'item', payment_ref = v_pay, how = 'by itself', note = null, settled_at = now() where id = r.id;
     exception when others then
       update app.bank_receipt set note = left('It could not be recorded: ' || sqlerrm, 500) where id = r.id;
@@ -166,26 +177,30 @@ create function app.bank_receipt_take(p jsonb) returns text
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare r app.bank_receipt; v app.bank_receipt; v_sent timestamptz := least(coalesce((p ->> 'sent_at')::timestamptz, now()), now());
 begin
-  if v_sent < now() - interval '30 days' then return 'old'; end if;
   v.ref := left(p ->> 'ref', 300); v.amount_cents := (p ->> 'amount_cents')::bigint; v.sender_name := nullif(left(btrim(p ->> 'sender_name'), 120), ''); v.memo := nullif(left(btrim(p ->> 'memo'), 400), '');
   v.bank_reference := nullif(left(regexp_replace(upper(coalesce(p ->> 'bank_reference', '')), '[^A-Z0-9]', '', 'g'), 40), ''); v.verified := coalesce((p ->> 'verified')::boolean, false); v.deposited := coalesce((p ->> 'deposited')::boolean, false);
   if length(v.bank_reference) < 6 then v.bank_reference := null; end if;
+  v.sender_check := left(p ->> 'sender_check', 200);
+  -- never by itself: a person looks at the date first
+  if v_sent < now() - interval '30 days' then v.verified := false; v.sender_check := 'The email is more than 30 days old.'; end if;
   perform pg_advisory_xact_lock(hashtext('app.bank_receipt'));
   select * into r from app.bank_receipt where ref = v.ref;
   if r.id is not null then return 'repeat'; end if;
   -- Interac writes twice about one transfer (sent, then deposited). Only a proven email changes a receipt we have.
   select * into r from app.bank_receipt where bank_reference = v.bank_reference for update;
   if r.id is not null then
-    if r.status <> 'new' or not v.verified then return 'repeat'; end if;
+    -- closed by a person as not real: the real one opens it again
+    if not v.verified or r.status = 'recorded' or (r.status = 'ignored' and r.verified) then return 'repeat'; end if;
     if not r.verified then
-      update app.bank_receipt set ref = v.ref, amount_cents = v.amount_cents, sender_name = v.sender_name, memo = v.memo, sent_at = v_sent, verified = true, sender_check = left(p ->> 'sender_check', 200), deposited = v.deposited where id = r.id;
+      update app.bank_receipt set status = 'new', how = null, note = null, settled_by = null, settled_at = null, asked_at = null, received_at = now(), ref = v.ref, amount_cents = v.amount_cents, sender_name = v.sender_name, memo = v.memo, sent_at = v_sent, verified = true, sender_check = v.sender_check, deposited = v.deposited where id = r.id;
     elsif r.amount_cents = v.amount_cents then
       update app.bank_receipt set deposited = r.deposited or v.deposited, memo = coalesce(r.memo, v.memo), sender_name = coalesce(r.sender_name, v.sender_name) where id = r.id;
-    else return 'repeat';
+    else -- the same reference with another amount: kept without it, for a person
+      insert into app.bank_receipt (ref, amount_cents, sender_name, memo, sent_at, verified, sender_check, deposited) values (v.ref, v.amount_cents, v.sender_name, v.memo, v_sent, true, 'Its bank reference is on another receipt.', v.deposited) returning * into r;
     end if;
   else
     insert into app.bank_receipt (ref, amount_cents, sender_name, memo, bank_reference, sent_at, verified, sender_check, deposited)
-    values (v.ref, v.amount_cents, v.sender_name, v.memo, v.bank_reference, v_sent, v.verified, left(p ->> 'sender_check', 200), v.deposited) returning * into r;
+    values (v.ref, v.amount_cents, v.sender_name, v.memo, v.bank_reference, v_sent, v.verified, v.sender_check, v.deposited) returning * into r;
   end if;
   return app._bank_pair(r.id);
 end $$;
@@ -196,7 +211,7 @@ create function app.bank_receipt_tick() returns jsonb
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare r app.bank_receipt; j jsonb; v_done int := 0; v_asked int := 0; v_new int;
 begin
-  for r in select * from app.bank_receipt where status = 'new' order by verified desc, received_at limit 200 loop
+  for r in select * from app.bank_receipt where status = 'new' order by asked_at is null desc, verified desc, received_at limit 200 loop
     if app._bank_pair(r.id) = 'recorded' then v_done := v_done + 1; continue; end if;
     if r.asked_at is not null or r.received_at > now() - interval '10 minutes' then continue; end if;
     select * into r from app.bank_receipt where id = r.id;

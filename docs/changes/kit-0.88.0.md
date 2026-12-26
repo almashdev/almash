@@ -11,6 +11,7 @@ Nothing changes for a brand that only takes the tag. To switch it on, in the bra
    - `sql/inbound-mail.sql.tmpl`. Then write again `app._mail_people` and `app._mail_items`.
 2. **The door**: `app/api/inbound/mail/route.ts`, public, no session, `runtime = 'nodejs'`:
    `export const POST = (req: Request) => takeMail(req, { secret: process.env.MAIL_IN_SECRET, ours: [...], payTo: [...], receipt, file });`
+   `ours` never holds the mailbox's own Google address when the mailbox serves several businesses.
 3. **Jobs**: `app.bank_receipt_tick()` every 5 minutes, `app.inbound_mail_clean()` once a day.
 4. **Screens**: `BankReceipts` for Finance and Admin, `MailList` for the desk, and the emails of an order (`app.inbound_mail_of`) on
    its page. Check the role in the brand before `app.inbound_mail_*`: the kit checks only that the person is active staff.

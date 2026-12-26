@@ -70,7 +70,18 @@ select test.eq('the real email replaces what a false one said', pg_temp.take('m-
 select test.eq('with its own amount', (select owed from app.fx_bank_item where item = 'b'), 0::bigint);
 select pg_temp.take('m-sent', 7000, 'Sam Lee', 'KT-1003', 'BANKAA21', '{"deposited": false}');
 select test.eq('sent first, deposited after: recorded once', pg_temp.take('m-dep', 7000, 'Sam Lee', null, 'BANKAA21'), 'recorded');
-select test.eq('an old email is left alone', pg_temp.take('m-old', 100, 'Sam Lee', null, 'BANKAA22', jsonb_build_object('sent_at', now() - interval '40 days')), 'old');
+insert into app.fx_bank_item values ('f', 'KT-1007', array['Fay Orr'], 50000, array[25000]), ('g', 'KT-1008', array['Gus Orr'], 6000, null);
+select pg_temp.take('m-old', 6000, 'Gus Orr', 'KT-1008', 'BANKAA22', jsonb_build_object('sent_at', now() - interval '40 days'));
+select test.eq('an old email waits for a person', pg_temp.st('m-old'), 'new');
+insert into app.fx_bank_pay (id, item, number, names, amount, paid_on, bank_ref) values ('hand4', 'f', 'KT-1007', array['Fay Orr'], 25000, (now() at time zone 'America/Toronto')::date, 'EMT 123456'), ('hand5', 'h', 'KT-1060', array['Hal Orr'], 7100, (now() at time zone 'America/Toronto')::date - 1, null);
+select pg_temp.take('m-hand4', 25000, 'Fay Orr', 'KT-1007', 'BANKAA40'), pg_temp.take('m-hand5', 7100, 'Hal Orr', 'KT-1060', 'BANKAA41');
+select test.eq('recorded by hand with another reference: a person', pg_temp.why('m-hand4'), 'A person recorded the same amount by hand. It may be this payment.');
+select test.eq('the payment of the day before is not this one for certain', pg_temp.st('m-hand5'), 'new');
+select pg_temp.take('m-fake6', 6000, 'X Y', null, 'BANKAA42', '{"verified": false}');
+select app.bank_receipt_settle(jsonb_build_object('id', id, 'do', 'ignore', 'note', 'false'), '54000000-0000-4000-8000-000000000001') from app.bank_receipt where ref = 'm-fake6';
+select test.eq('a false email that was closed does not hide the real one', pg_temp.take('m-real6', 6000, 'Gus Orr', 'KT-1008', 'BANKAA42'), 'recorded');
+select pg_temp.take('m-amt1', 1, 'No One', null, 'BANKAA43'), pg_temp.take('m-amt2', 2, 'No One', null, 'BANKAA43');
+select test.eq('one reference with two amounts: both wait', pg_temp.st('m-amt1') || pg_temp.st('m-amt2'), 'newnew');
 
 -- to dos
 select test.eq('nobody is asked in the first ten minutes', (app.bank_receipt_tick() ->> 'asked')::int, 0);

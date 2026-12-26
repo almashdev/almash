@@ -8,7 +8,7 @@ import { oneAddress } from '../mail-in/mime.ts';
 export interface Signed { ok: boolean; why: string }
 export type TxtLookup = (name: string) => Promise<string[][]>;
 export interface SignedOptions { /** the exact addresses of this business that receive e-Transfers */ to: readonly string[]; txt: TxtLookup; now?: number }
-const DOMAINS = ['payments.interac.ca', 'interac.ca'];
+export const INTERAC = ['payments.interac.ca', 'interac.ca'];
 const MUST_SIGN = ['from', 'to', 'subject'];
 
 interface Header { name: string; raw: string }
@@ -78,11 +78,11 @@ export async function interacSigned(raw: string, o: SignedOptions): Promise<Sign
   const { headers, body } = split(raw);
   for (const n of MUST_SIGN) if (headers.filter((h) => h.name === n).length !== 1) return { ok: false, why: `not exactly one ${n} header` };
   const of = (n: string) => addressOf(headers.find((h) => h.name === n)!.raw);
-  if (!DOMAINS.includes(of('from').split('@')[1] ?? '')) return { ok: false, why: 'not from an Interac address' };
+  if (!INTERAC.includes(of('from').split('@')[1] ?? '')) return { ok: false, why: 'not from an Interac address' };
   if (!o.to.some((a) => a.toLowerCase() === of('to'))) return { ok: false, why: 'not sent to the address customers pay to' };
   const domain = (h: Header) => (tagsOf(h.raw.slice(h.raw.indexOf(':') + 1).replace(/\r\n/g, '')).d ?? '').toLowerCase();
   let last: Signed = { ok: false, why: 'no Interac signature' };
-  for (const s of headers.filter((h) => h.name === 'dkim-signature' && DOMAINS.includes(domain(h))).slice(0, 5)) {
+  for (const s of headers.filter((h) => h.name === 'dkim-signature' && INTERAC.includes(domain(h))).slice(0, 5)) {
     last = await checkOne(s, headers, body, o.txt, o.now ?? Date.now());
     if (last.ok) return last;
   }
