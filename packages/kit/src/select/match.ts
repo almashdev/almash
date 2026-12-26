@@ -23,6 +23,9 @@ export function match(all: Choice[], typed: string): Choice[] {
   return scored.sort((a, b) => a.n - b.n || a.c.at - b.c.at).map((x) => x.c);
 }
 
+/** The same search over any rows, for a list an app draws itself: `say` gives the words of a row. */
+export const fit = <T>(rows: readonly T[], typed: string, say: (row: T) => string): T[] => match(rows.map((r, at) => ({ at, label: say(r), group: '', off: false })), typed).map((c) => rows[c.at]!);
+
 /** The next choice that can be picked, from `from`, `by` steps away (1, -1, 10...). -1 when there is none. */
 export function step(list: Choice[], from: number, by: number): number {
   const on = list.map((c, i) => (c.off ? -1 : i)).filter((i) => i >= 0);

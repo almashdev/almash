@@ -20,7 +20,7 @@ box until a letter is typed. The panel takes the colours of the field it opens f
 browser's own carries `data-plain`, with the reason beside it.
 
 **App.** A form list from the site with more than five choices opens a sheet with a search box (`Blocks.tsx`). A brand's own app picker:
-show the search from six choices on and filter with `match` from `@almash/kit/select/match`, so the app finds what the website finds.
+show the search from six choices on and filter with `fit(rows, typed, (row) => words)` from `@almash/kit/select/match`, so the app finds what the website finds.
 
 **Also.** `KeepPlace` gives typed words back only to the form about the same record: it compares hidden `id` values too. Before, a row that
 came in on top of a list within ten seconds of a refusal could receive the words of another record.

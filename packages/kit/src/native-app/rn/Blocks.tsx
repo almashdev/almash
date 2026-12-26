@@ -14,7 +14,7 @@ import { useSavedFields } from './useSavedFields';
 import { afterSent } from '../fields-saved';
 import { blockKeys } from '../block-keys';
 import { foldRows } from '../form-rows';
-import { match } from '../../select/match';
+import { fit } from '../../select/match';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -60,7 +60,7 @@ function LongSelect({ f, value, set }: { f: Extract<F, { kind: 'select' }>; valu
   const { c } = useTheme();
   const [open, setOpen] = useState(false), [find, setFind] = useState('');
   const chosen = f.options.find((o) => o.value === value), close = () => { setOpen(false); setFind(''); };
-  const shown = match(f.options.map((o, at) => ({ at, label: o.label, group: '', off: false })), find).map((x) => f.options[x.at]!);
+  const shown = fit(f.options, find, (o) => o.label);
   return (
     <View style={{ gap: space.xs }}><Text style={{ color: c.text2, fontSize: type.small, fontWeight: '600' }}>{f.label}</Text>
       <Button kind="quiet" title={chosen?.label ?? 'Choose'} onPress={() => setOpen(true)} />

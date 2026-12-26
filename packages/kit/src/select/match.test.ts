@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { match, plain, stand, step, type Choice } from './match.ts';
+import { fit, match, plain, stand, step, type Choice } from './match.ts';
 
 const list = (...l: string[]): Choice[] => l.map((label, at) => ({ at, label, group: '', off: false }));
 const names = (c: Choice[]) => c.map((x) => x.label);
@@ -37,4 +37,7 @@ test('the panel stays on the screen and opens upward near the bottom', () => {
   assert.deepEqual(stand({ top: 100, bottom: 140, left: 20, width: 300 }, view, { h: 360 }), { left: 20, width: 300, maxHeight: 360, top: 144, bottom: null });
   const low = stand({ top: 700, bottom: 740, left: 900, width: 90 }, view, { h: 360 });
   assert.equal(low.top, null); assert.equal(low.bottom, 104); assert.equal(low.left + low.width, 992);
+});
+test('rows of an app are searched by the same rules', () => {
+  assert.deepEqual(fit([['QC', 'Québec'], ['ON', 'Ontario']] as const, 'quebec', ([, l]) => l), [['QC', 'Québec']]);
 });
