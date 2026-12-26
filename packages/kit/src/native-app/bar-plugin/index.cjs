@@ -24,11 +24,42 @@ const TO = `- (void)registerDescendantScrollView:(UIScrollView *)scrollView from
 
 ${FROM}`;
 
+// React Native takes 0 for a list's top. Under the system's bar the top is above 0 by the bar's height, so any keyboard, and the one
+// an iPhone Duo speaks of as it is opened, moved a page at its top up under its bar and hid the first line.
+const TOP_FROM = '@implementation RNSScreenView {\n';
+const TOP_TO = `@interface AlmashListTop : NSObject
+@end
+
+@implementation AlmashListTop
++ (void)load
+{
+  Method m = class_getInstanceMethod([RCTScrollViewComponentView class], @selector(scrollTo:y:animated:));
+  if (m == nil) return;
+  void (*was)(id, SEL, double, double, BOOL) = (void (*)(id, SEL, double, double, BOOL))method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^(RCTScrollViewComponentView *me, double x, double y, BOOL animated) {
+    UIScrollView *v = me.scrollView;
+    CGFloat bar = v.adjustedContentInset.top;
+    if (y < 0 && bar > 0 && v.contentInset.top <= 0 && v.contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentAutomatic) {
+      [me scrollToOffset:CGPointMake(x, fmax(y, -bar)) animated:animated];
+    } else {
+      was(me, @selector(scrollTo:y:animated:), x, y, animated);
+    }
+  }));
+}
+@end
+
+${TOP_FROM}`;
+const HEAD_FROM = '#import "RNSScreen.h"\n';
+const HEAD_TO = `${HEAD_FROM}#import <objc/runtime.h>\n`;
+
 /** The changed file, or the same one when it has the change already. Stops the build when the library is no longer the one this was written for. */
 function barFollows(source) {
-  if (source.includes(TO)) return source;
-  if (source.split(FROM).length !== 2) throw new Error("react-native-screens' RNSScreen.mm changed: update the kit's native-app/bar-plugin, or leave the plugin out");
-  return source.replace(FROM, () => TO);
+  for (const [from, to] of [[HEAD_FROM, HEAD_TO], [TOP_FROM, TOP_TO], [FROM, TO]]) {
+    if (source.includes(to)) continue;
+    if (source.split(from).length !== 2) throw new Error("react-native-screens' RNSScreen.mm changed: update the kit's native-app/bar-plugin, or leave the plugin out");
+    source = source.replace(from, () => to);
+  }
+  return source;
 }
 
 module.exports = function withBar(config) {

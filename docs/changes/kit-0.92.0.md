@@ -23,3 +23,12 @@ listed with the order it fits, and a person records it with one tap.
 
 **What the owner does once** (never a thread): paste `assets/mail-in/mail-in.gs` in the mailbox that receives the emails, add the
 secret of each site, and run `setup`.
+
+## Every page in the sitemaps (REQ-134)
+
+- `@almash/kit/seo`: list a brand's pages as `PagePart`s, strongest first (a name, a count, and a function from a number to an
+  address). `indexResponse(origin, parts, n)` answers the n-th index (at most 50,000 files), `fileResponse(origin, parts, name)` one
+  file. Name every index in robots.txt (`indexTotal(parts)`).
+- Wrap both in `sitemapLane`: two files are made at once, the next asker gets 503 with Retry-After.
+- `npx almash-sitemap-check <address>` draws random pages from every kind of file. Each must answer 200, say index and name itself
+  as canonical.

@@ -986,6 +986,7 @@
     "almash-check-text": "./bin/check-text.sh",
     "almash-check-checkin-wording": "./bin/check-checkin-wording.mjs",
     "almash-seo-audit": "./bin/seo-audit.mjs",
+    "almash-sitemap-check": "./bin/sitemap-check.mjs",
     "almash-seo-overflow": "./bin/seo-overflow.mjs",
     "almash-float-overlap": "./bin/float-overlap.mjs",
     "almash-component-rules": "./bin/component-rules.mjs",

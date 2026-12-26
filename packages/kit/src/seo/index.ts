@@ -22,3 +22,4 @@ export * from './indexnow.ts';
 export * from './image-audit.ts';
 export * from './earned.ts';
 export * from './shared-text.ts';
+export * from './page-files.ts';
