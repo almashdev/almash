@@ -1330,7 +1330,7 @@ How to use this file:
 - Asked: Dec 26 2026 11:48 UTC (owner)
 - Owner: "all the relevant edits that have been done to today. Make sure that none of the threads are dormant and none of the work has just been paused and left aside. And also make sure that any of the relevant changes have been done to all of the other businesses." And at 11:49: "any of the work that we did to Karma Cars that resulted in edits that were effective, don't just do the edits, do the work that you did that helped you find those edits as well."
 - Rule: each business and the hub repeats the investigations that found faults, then fixes what it finds, and keeps one list with: checked, found, fixed, live.
-- Proof: Dec 26 2026 17:24 UTC: Zillions phone app chat with cards live on the server side (PR 186, kit 0.109.0); a real iPhone build not seen yet. Earlier: Dec 26 2026 13:52 UTC: PiggyBank changes and investigations merged (PR 109, 0120, 0122), not live (no server); app pages on iPhone, iPad and Duo still to be looked at.
+- Proof: Dec 26 2026 20:07 UTC: PiggyBank PR 116 (0128, 0129) on main, not live; list in almash-port/dec26/list-piggybank.md; iPhone, iPad and Duo films still open. Earlier: Dec 26 2026 17:24 UTC: Zillions phone app chat with cards live on the server side (PR 186, kit 0.109.0); a real iPhone build not seen yet. Earlier: Dec 26 2026 13:52 UTC: PiggyBank changes and investigations merged (PR 109, 0120, 0122), not live (no server); app pages on iPhone, iPad and Duo still to be looked at.
 - Test: zillions tests/unit/mobile-contract.test.ts and the live chat case in tests/e2e/public.spec.ts
 - Done when: a list-<business>.md in the project folder almash-port/dec26 exists for all eight businesses and the hub, and every fault on it is live, or merged where the site is not open yet, or has a written reason.
 
@@ -1375,8 +1375,8 @@ How to use this file:
 - Asked: Dec 26 2026 17:06 UTC (owner)
 - Owner: "There was no way for me to know that there was somebody waiting for anything on book. I don't know where any of the leads or anything goes for book and ajar and all Almash builds."
 - Rule: the hub shows every waiting person of every open brand in one place, and each new one emails the owner.
-- Proof: being built in almash PR 590 (hub migration 0047), not live.
-- Test: GAP until that pull request lands (hub/db/tests/44_people_waiting.sql)
+- Proof: Dec 26 2026 17:50 UTC: live: hub 0047, the hub page /waiting, hub/src/lib/server/waiting.ts, docs/changes/hub-0047.md (release run 51984672863). 15 people waiting were told in one email that Amazon SES accepted at 17:50:37 UTC; arrival in the inbox not confirmed. Open: a waiting chat does not always say what was asked. Earlier: being built in almash PR 590 (hub migration 0047), not live.
+- Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts
 - Done when: every new lead, request, live chat and unanswered message of every open brand is in one hub list within two minutes, with the brand, what they want, how long they have waited and a button to answer, and each new one emails him without a hub sign-in.
 
 ### REQ-142 Every automatic answer goes code, then the website's AI, then the agents, then a person
