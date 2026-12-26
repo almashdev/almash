@@ -245,6 +245,14 @@
       "types": "./src/leads/capture.tsx",
       "default": "./dist/leads/capture.js"
     },
+    "./leads/call": {
+      "types": "./src/leads/call.tsx",
+      "default": "./dist/leads/call.js"
+    },
+    "./leads/app": {
+      "types": "./src/leads/app.ts",
+      "default": "./dist/leads/app.js"
+    },
     "./leads/gate": {
       "types": "./src/leads/gate.tsx",
       "default": "./dist/leads/gate.js"
