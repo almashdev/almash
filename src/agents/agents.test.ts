@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { agentRoute, MAX_ANSWER } from './route.ts';
+import { agentState, changeLines, changeRows, deskAction, toolWords } from './model.ts';
+
+const KEY = `agk_${'a'.repeat(64)}`;
+const post = (body: string, key: string | null = KEY) => new Request('https://x.test/api/agent', { method: 'POST', body, headers: key ? { authorization: `Bearer ${key}` } : {} });
+
+test('the address passes the hash of the key, never the key, and only the listed steps', async () => {
+  const seen: unknown[] = [];
+  const POST = agentRoute(async (...a) => { seen.push(a); return { ok: true, item: null }; }, { 'x-schema': '1' });
+  const r = await POST(post('{"op":"next","args":{"max_priority":3}}'));
+  assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.equal(r.headers.get('x-schema'), '1');
+  assert.deepEqual(seen, [[createHash('sha256').update(KEY).digest('hex'), 'next', { max_priority: 3 }]]);
+  assert.equal((await POST(post('{"op":"next"}', null))).status, 401);
+  assert.equal((await POST(post('{"op":"next"}', 'agk_short'))).status, 401);
+  assert.equal((await POST(post('{"op":"drop"}'))).status, 400);
+  assert.equal((await agentRoute(async () => ({ ok: true, held: 0 }))(post('{"op":"pause_hold"}'))).status, 200);
+  assert.equal((await POST(post('null'))).status, 400);
+  assert.equal((await POST(post('nope'))).status, 400);
+  assert.equal((await POST(post('x'.repeat(100_001)))).status, 413);
+  assert.equal(seen.length, 1);
+});
+
+test('the database refusal keeps its status, a broken site says 503, a long answer is cut', async () => {
+  const run = async (f: () => Promise<unknown>) => { const r = await agentRoute(f)(post('{"op":"call"}')); return [r.status, await r.json()] as const; };
+  assert.deepEqual(await run(async () => ({ ok: false, status: 403, error: 'off' })), [403, { ok: false, error: 'off' }]);
+  assert.equal((await run(async () => { throw new Error('secret detail'); }))[0], 503);
+  const [, cut] = await run(async () => ({ ok: true, result: ['y'.repeat(50_000)] }));
+  assert.equal(cut.result.length, MAX_ANSWER); assert.match(cut.cut, /Ask for less/);
+});
+
+test('a site that sends its own emails gets those of the fixed texts, after a step that can write one', async () => {
+  const mail = { tool: 'chat_reply', args: { id: 'c1', text: 'We have it' }, answer: { email: 'a@example.test' } }, sent: unknown[] = [], steps: string[] = [];
+  const POST = agentRoute(async (_k, op) => { steps.push(op); return op === 'held' ? { ok: true, mails: [mail, mail] } : { ok: op !== 'pause_hold' }; }, {}, async (m) => { sent.push(m); if (sent.length === 1) throw new Error('mail'); });
+  const r = await POST(post('{"op":"finish"}'));
+  assert.deepEqual([await r.json(), sent, steps], [{ ok: true }, [mail, mail], ['finish', 'held']]);
+  await POST(post('{"op":"alive"}')); await POST(post('{"op":"pause_hold"}'));
+  assert.deepEqual(steps, ['finish', 'held', 'alive', 'pause_hold']);
+  assert.equal((await POST(post('{"op":"held"}'))).status, 400);
+});
+
+test('the panel form and the state words', () => {
+  const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+  assert.deepEqual(deskAction(fd({ action: 'switch', role: 'sales', on: 'true' })), { action: 'switch', p: { role: 'sales', on: true } });
+  assert.deepEqual(deskAction(fd({ action: 'ask', role: 'sales', title: ' Call back ', detail: '' })), { action: 'ask', p: { role: 'sales', title: 'Call back', detail: '' } });
+  assert.deepEqual(deskAction(fd({ action: 'retry', id: 'x', role: 'admin' })), { action: 'retry', p: { id: 'x' } });
+  assert.deepEqual(deskAction(fd({ action: 'answer', id: 'x', note: ' Yes, on Monday ' })), { action: 'answer', p: { id: 'x', note: 'Yes, on Monday' } });
+  assert.deepEqual(deskAction(fd({ action: 'person_only', id: 'x' })), { action: 'person_only', p: { id: 'x' } });
+  assert.equal(deskAction(fd({ action: 'drop' })), null);
+  const a = { sections: 4, passed: 4, trained: true };
+  assert.equal(agentState({ enabled: true, has_key: true, academy: a }), 'On');
+  assert.match(agentState({ enabled: false, has_key: false, academy: a }), /key/);
+  assert.match(agentState({ enabled: false, has_key: true, academy: { ...a, passed: 1, trained: false } }), /1 of 4/);
+  assert.match(agentState({ enabled: true, has_key: true, academy: { ...a, trained: false } }), /^Paused/);
+});
+
+test('a change in plain lines, and its undo', () => {
+  const when = () => 'Dec 26';
+  assert.deepEqual(changeLines({ before: { status: 'new', lost_why: null, done_at: '2026-12-26T01:00:00+00:00', owner_id: null, same: 1 }, after: { status: 'no_answer', lost_why: 'price', done_at: null, owner_id: '00000000-0000-4000-8000-000000000009', same: 1 } }, when),
+    ['Status: new to no answer', 'Lost why: empty to price', 'Done at: Dec 26 to empty', 'Owner: changed']);
+  assert.deepEqual(changeLines({ before: null, after: null }, when), []);
+  assert.equal(toolWords('lead_status'), 'Lead status');
+  const did = { id: '12', at: '2026-12-26T01:00:00Z', number: 'AG-1', role: 'sales', tool: 'lead_lost', label: 'Sam', path: '/staff/leads/1', before: { status: 'new' }, after: { status: 'lost' }, why: null, undone: null };
+  const rows = changeRows({ roles: [], did: [did, { ...did, why: 'Already sent' }, { ...did, undone: { at: did.at, by: null } }] });
+  assert.deepEqual(rows.map((r) => [r.undo, r.end?.split(',')[0]]), [[true, undefined], [false, 'No undo: already sent.'], [false, 'Undone']]);
+  assert.match(rows[0]!.meta, /^sales, Dec\.? 25/);
+  assert.deepEqual(changeRows({ roles: [] }), []);
+  const f = new FormData(); f.set('action', 'undo'); f.set('id', '12');
+  assert.deepEqual(deskAction(f), { action: 'undo', p: { id: '12' } });
+});
