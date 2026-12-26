@@ -1,13 +1,20 @@
-# Kit 0.86.0: the phone app with no signal, by voice, and a tick when it is done (REQ-112)
+# Kit 0.86.0: pages people found stay in search, and a check of shared text (REQ-112)
 
-- **Opened before, opens again.** `native-app/saved-files` sits round the app's fetch. A page on the brand's list is kept on the phone for seven days, sealed (AES-256-GCM, the key in this phone's keychain), and shown when the site cannot be reached or takes over 6 seconds. A line says when it was loaded. The site is asked again every 20 seconds and the page renews itself. A refusal is never hidden behind a copy. A read that gets 502, 503 or 504 is asked once more first.
-- **One person's copies are only theirs.** They are found by a one-way hash of the sign-in, removed at sign-out, and an answer that arrives after it is not kept. A page that was refused or removed loses its copy. For a minute after a save, a slow signal waits for the new page. Codes, passwords, card, account and ID values are emptied in every copy.
-- **Voice in long forms.** `native-app/Speak`: "Speak instead of typing" under each long box and "Fill by voice" on a form with four or more fields. What was heard is shown first. `dictation/spoken` finds the fields in plain code. The clip is deleted. No button shows until the site says voice is on.
-- **A tick when a job is done.** `native-app/Done`, used by every view page and form.
-- **Directions.** One web link on the page (`native-app/directions`) opens Apple Maps on an iPhone and Google Maps on Android.
+- **Pages people found stay.** A brand keeps weak pages out of search with a gate. When a page that search already shows people falls under
+  that gate, it disappears and its place is lost. `sql/seo-earned.sql.tmpl` remembers, for good, every page with a click, or with 5
+  showings at average place 20 or better. A trigger on the Search Console table fills it, so the daily job needs no change.
+  `earnedPages` in `@almash/kit/seo` gives the page and the sitemap that list from memory (10 minutes); when the database does not answer
+  the last good list stays.
+- **Shared text.** `almash-page-duplication <site>` opens pages of each kind with the page beside them and says how many of their
+  three-word phrases both have. `--max=70` makes it a check, `--pairs=/a,/b` compares two pages.
 
-- **Photos, PDFs and recordings go up again.** Expo 58's fetch refuses React Native's way of naming a file in a form, so an app's direct uploads ended in "No connection". `startErrorReports` now makes such a part readable for every form in the app, the brand's own included (`native-app/rn/form-files`). The upload queue was not touched by this fault.
+## Steps for a brand
 
-An app that starts none of these looks as before, except for the tick and the directions. How a brand takes it: src/native-app/README.md, last section.
+1. Take the tag in the site and in the app.
+2. Next migration: `sql/seo-earned.sql.tmpl`, `{{GSC_PAGES}}` replaced with the brand's table (`app.gsc_page_totals`).
+3. One module of its own: `earnedPages({ load: () => <call app.seo_earned_paths()> })`.
+4. Where a page decides index or noindex: a page the gate would hide stays open when `await earned.has(path)`. Never for a page that is
+   gone, private, moved, or a filter address. The sitemap adds the earned paths that still are such pages.
+5. Run `almash-page-duplication` and `almash-image-audit` on the site and fix what they say.
 
-Not proven on a real phone: the microphone and the sealed files. They are typed against the packages and tried with stand-ins in a browser at 375 px.
+The list stays empty until the brand's Search Console is connected.
