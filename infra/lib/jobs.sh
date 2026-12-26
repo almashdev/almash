@@ -85,7 +85,7 @@ cmd_job() {
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | mail-in-key | mail-in-test | ses-test | ai-test | invites-* | link-key) ;;
+    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | mail-in-key | mail-in-test | tests-close | ses-test | ai-test | invites-* | link-key) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -128,6 +128,9 @@ cmd_job() {
     *:errors-check)
       # read only and fit for a public log: errors, waiting customers and quiet jobs of 7 days (values and names are taken out)
       pg_super "$(reg_get "$s" db)" < "$dir/errors-check.sql" ;;
+    *:tests-close)
+      # closes our own team's test chats, test leads and their To dos, nothing else; counts only
+      pg_super "$(reg_get "$s" db)" < "$dir/tests-close.sql" ;;
     *:test-pay-check)
       # read only, counts only: rows made by the test card, and how mail left the site
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-pay-check.mjs" ;;
