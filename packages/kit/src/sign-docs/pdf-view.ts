@@ -8,11 +8,22 @@ export interface PdfDoc { numPages: number; getPage(n: number): Promise<PdfPage>
 interface PdfJs { GlobalWorkerOptions: { workerSrc: string }; getDocument(o: { data: Uint8Array; isEvalSupported: boolean }): { promise: Promise<PdfDoc> } }
 export const VENDOR = '/vendor/pdfjs/';
 let lib: Promise<PdfJs> | null = null;
+/** By a script tag and not by import(): the build of the kit and the bundler of a site both rewrite an import() of an address
+ *  they do not know, and the page then finds no module. pdf.js puts itself on `pdfjsLib`. */
+function load(at: string): Promise<PdfJs> {
+  return new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.type = 'module'; s.src = `${at}pdf.min.mjs`;
+    s.onload = () => { const m = (globalThis as { pdfjsLib?: PdfJs }).pdfjsLib; if (!m) return no(new Error('pdf.js did not start')); m.GlobalWorkerOptions.workerSrc = `${at}pdf.worker.min.mjs`; ok(m) };
+    s.onerror = () => { s.remove(); no(new Error('pdf.js did not load')) };
+    document.head.append(s);
+  });
+}
 export async function openPdf(url: string, at = VENDOR): Promise<PdfDoc> {
   const r = await fetch(url, { cache: 'no-store' });
   if (!r.ok) throw new Error('The PDF could not be opened. Reload the page.');
   const data = new Uint8Array(await r.arrayBuffer());
-  lib ??= (import(/* webpackIgnore: true */ /* turbopackIgnore: true */ `${at}pdf.min.mjs`) as Promise<PdfJs>).then((m) => { m.GlobalWorkerOptions.workerSrc = `${at}pdf.worker.min.mjs`; return m }).catch((e) => { lib = null; throw e });
+  lib ??= load(at).catch((e) => { lib = null; throw e });
   return (await lib).getDocument({ data, isEvalSupported: false }).promise;
 }
 /** Height over width of each page as it is seen. */

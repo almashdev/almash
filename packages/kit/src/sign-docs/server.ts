@@ -240,6 +240,8 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
   const ENDED = no(401, 'Your session ended. Sign in again.'), FOREIGN = no(403, 'This form was sent from another website, so it was not accepted. Open the site and try again.'), UNREAD = no(400, 'That could not be read. Try again.');
   return {
     page, copies, clearFiles,
+    /** Remind, link, withdraw, reopen or copy, for a caller that is not a browser form (a business's phone app). */
+    act,
     /** The signer's page: `limited` after too many tries from one address, null when the link opens nothing. */
     async open(token: string, headers: Headers): Promise<SignPage | 'limited' | null> { return (await allowed('view', headers)) ? page(token) : 'limited'; },
     /** GET and POST /api/staff/sign-doc: the search of the signer (?q=) and the upload. */

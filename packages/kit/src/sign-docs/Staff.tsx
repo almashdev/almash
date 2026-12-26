@@ -127,7 +127,9 @@ function Editor({ doc, words, onSent }: { doc: DocView; words: SignWords; onSent
     return r.ok;
   })), [api]);
   const [edits, setEdits] = useState(0);
-  useEffect(() => { if (!edits) return; const t = setTimeout(() => void flush(), 700); return () => clearTimeout(t); }, [edits, flush]);
+  // not while it is being sent: a save in between would make a newer version than the one that is sent, and the send is refused
+  const sending = useRef(false);
+  useEffect(() => { if (!edits) return; const t = setTimeout(() => { if (!sending.current) void flush(); }, 700); return () => clearTimeout(t); }, [edits, flush]);
   const change = useCallback((next: (f: Field[]) => Field[]) => { setFields(next); setEdits((n) => n + 1); }, []);
   const set = (fid: string, p: Partial<Field>) => change((all) => all.map((f) => (f.id === fid ? onPage({ ...f, ...p }) : f)));
   const edit = (p: Partial<typeof details>) => { setDetails((d) => ({ ...d, ...p })); setEdits((n) => n + 1); };
@@ -159,10 +161,11 @@ function Editor({ doc, words, onSent }: { doc: DocView; words: SignWords; onSent
   }
   const remove = (fid: string) => { change((all) => all.filter((f) => f.id !== fid)); setPicked(null); };
   async function sendIt() {
-    setSend({ busy: true });
-    if (!(await flush())) return setSend({ busy: false, error: 'It did not save, so it was not sent. Fix the message below first.' });
+    setSend({ busy: true }); sending.current = true;
+    const stop = (error: string) => { sending.current = false; setSend({ busy: false, error }); setEdits((n) => n + 1); };
+    if (!(await flush())) return stop('It did not save, so it was not sent. Fix the message below first.');
     const r = await post<{ lost: string[] }>(api, { what: 'send', updated_at: version.current });
-    if (!r.ok) return setSend({ busy: false, error: r.message });
+    if (!r.ok) return stop(r.message);
     onSent(r.lost);
     router.refresh();
   }
@@ -311,7 +314,7 @@ function Status({ doc: d, words, lost, setLost }: { doc: DocView; words: SignWor
         {d.after_note && <p className="sd-note">Once signed: {d.after_note}</p>}
         {!d.files_gone && <p><a href={api}>Download the PDF as sent</a></p>}
       </div></section>
-      <div className="sd-main">{d.files_gone ? <p className="sd-card sd-note">The PDF was deleted with the account of the person who had to sign.</p> : <PdfPages url={api} vendor={words.vendor} over={(n) => (waits ? d.fields : []).filter((f) => f.page === n && f.who === 'signer' && !d.signers[signerOf(f)]?.signed_at).map((f) => (
+      <div className="sd-main">{d.files_gone ? <p className="sd-card sd-note">The PDF was deleted with the account of the person who had to sign.</p> : <PdfPages key={d.filed ? 'signed' : 'sent'} url={d.filed ? `${api}?what=signed` : api} vendor={words.vendor} over={(n) => (waits ? d.fields : []).filter((f) => f.page === n && f.who === 'signer' && !d.signers[signerOf(f)]?.signed_at).map((f) => (
         <span key={f.id} title={`${f.label ?? KIND_WORD[f.kind]}${many ? `, ${d.signers[signerOf(f)]?.name ?? ''}` : ''}`} className="sd-place" data-n={many ? signerOf(f) % 5 : undefined} style={boxAt(f)} />))} />}</div>
     </div>
   );

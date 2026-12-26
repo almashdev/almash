@@ -174,6 +174,8 @@ function findBlanks(p: PageText, page: number): Field[] {
   });
   return out;
 }
+/** The name of a form field starts with a capital, as a person would write it. */
+const big = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const wordsOf = (name: string) => name.replace(/.*\./, '').replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s*\d+$/, '').replace(/^(text|field|check ?box|undefined|untitled)$/i, '').trim().slice(0, 80);
 
 /** Every place to fill in: the form fields of the PDF first, then the blanks in its text that no form field covers. A field
@@ -182,7 +184,7 @@ export function findFields(pages: readonly PageText[]): Field[] {
   const all = pages.flatMap((p, i) => {
     const widgets = p.widgets ?? [];
     const own = widgets.filter((w) => !w.filled && (w.type !== 'Btn' || w.checkBox)).map((w): Field => {
-      const label = wordsOf(w.name);
+      const label = big(wordsOf(w.name));
       return { id: '', kind: w.type === 'Sig' ? 'signature' : w.checkBox ? 'check' : kindOf(label), who: 'signer', page: i + 1, ...onPage({ x: w.x, y: w.y, w: w.w, h: w.h }), ...(label ? { label } : {}) };
     });
     const over = (f: Field) => widgets.some((w) => f.x < w.x + w.w && w.x < f.x + f.w && f.y < w.y + w.h && w.y < f.y + f.h);
