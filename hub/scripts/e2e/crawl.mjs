@@ -1,5 +1,6 @@
 // Opens every hub page as every role at 375 and 1440 px (REQ-116). Start rig.mjs first.
 //   node --experimental-strip-types scripts/e2e/crawl.mjs [folder for the pictures] [role,role]
+// HUB_E2E_WIDTHS=320,430,767 opens them at other widths.
 // Fails (exit 1) on: a server error, a console error, sideways scroll, clipped text, a small tap target on a phone, a serious axe
 // issue, a dead link inside the hub, or a page a role may not open that opens.
 import { mkdirSync } from 'node:fs';
@@ -15,7 +16,7 @@ const OWNER_ONLY = ['/staff', '/businesses', '/cards', '/reply-channels', '/audi
 const browser = await chromium.launch(); let problems = 0, opened = 0;
 const say = (who, w, path, what) => { problems++; console.log(`${who} ${w} ${path}: ${what}`); };
 
-for (const who of ROLES.filter((r) => !only || only.includes(r))) for (const w of [1440, 375]) {
+for (const who of ROLES.filter((r) => !only || only.includes(r))) for (const w of (process.env.HUB_E2E_WIDTHS ?? '1440,375').split(',').map(Number)) {
   const { ctx, page } = await signIn(browser, who, w); const eyes = watch(page); const links = new Set();
   const threads = await page.goto('/phone').then(() => page.locator('table a').first().getAttribute('href', { timeout: 1500 })).catch(() => null);
   const person = await page.goto('/people?q=avery').then(() => page.locator('.h-list a').first().getAttribute('href', { timeout: 1500 })).catch(() => null);
