@@ -50,7 +50,74 @@ const TOP_TO = `@interface AlmashListTop : NSObject
 
 ${TOP_FROM}`;
 const HEAD_FROM = '#import "RNSScreen.h"\n';
-const HEAD_TO = `${HEAD_FROM}#import <objc/runtime.h>\n`;
+// iOS brings only the words somebody types above the keyboard, and not always those: on an iPhone Duo a box of several lines stayed under
+// it. Once the keyboard is up, the page goes on until the whole box stands clear, or as much of it as fits, with the words typed.
+const HEAD_TO = `${HEAD_FROM}#import <objc/runtime.h>
+@interface AlmashTyping : NSObject
+@end
+
+@implementation AlmashTyping
+static __weak UIView *almashField;
+static CGRect almashKeys;
+
++ (void)load
+{
+  NSNotificationCenter *on = NSNotificationCenter.defaultCenter;
+  [on addObserver:self selector:@selector(began:) name:UITextFieldTextDidBeginEditingNotification object:nil];
+  [on addObserver:self selector:@selector(began:) name:UITextViewTextDidBeginEditingNotification object:nil];
+  [on addObserver:self selector:@selector(keysUp:) name:UIKeyboardDidShowNotification object:nil];
+  [on addObserver:self selector:@selector(keysGone:) name:UIKeyboardWillHideNotification object:nil];
+}
++ (void)began:(NSNotification *)n
+{
+  almashField = [n.object isKindOfClass:UIView.class] ? n.object : nil;
+  [self soon];
+}
++ (void)keysUp:(NSNotification *)n
+{
+  almashKeys = [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+  [self soon];
+}
++ (void)keysGone:(NSNotification *)n
+{
+  almashKeys = CGRectZero;
+}
+// after the system's own move of the page
++ (void)soon
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(lift) object:nil];
+  [self performSelector:@selector(lift) withObject:nil afterDelay:0.35];
+}
++ (void)lift
+{
+  UIView *field = almashField;
+  UIWindow *window = field.window;
+  if (window == nil || !field.isFirstResponder || CGRectIsEmpty(almashKeys)) return;
+  CGRect keys = [window convertRect:almashKeys fromCoordinateSpace:window.screen.coordinateSpace];
+  if (keys.size.width < window.bounds.size.width / 2) return; // an iPad's small keyboard floats over the page: the person moves it
+  UIScrollView *page = nil;
+  for (UIView *v = field.superview; v != nil && page == nil; v = v.superview) {
+    if (![v isKindOfClass:UIScrollView.class]) continue;
+    UIScrollView *s = (UIScrollView *)v;
+    if (s.contentSize.height + s.adjustedContentInset.top + s.adjustedContentInset.bottom > s.bounds.size.height + 1) page = s;
+  }
+  if (page == nil || page.isTracking || page.isDecelerating) return;
+  CGRect box = [field convertRect:field.bounds toView:nil];
+  CGFloat top = CGRectGetMinY([page convertRect:page.bounds toView:nil]) + page.adjustedContentInset.top;
+  CGFloat edge = CGRectGetMinY(keys) - 12;
+  CGFloat by = fmin(CGRectGetMaxY(box) - edge, CGRectGetMinY(box) - top - 36); // 36: its label stays in view
+  if ([field conformsToProtocol:@protocol(UITextInput)]) {
+    id<UITextInput> words = (id<UITextInput>)field;
+    UITextPosition *at = words.selectedTextRange.end;
+    CGRect caret = at == nil ? CGRectNull : [field convertRect:[words caretRectForPosition:at] toView:nil];
+    if (!CGRectIsNull(caret) && !CGRectIsInfinite(caret)) by = fmax(by, fmin(CGRectGetMaxY(caret), CGRectGetMaxY(box)) - edge);
+  }
+  CGFloat low = page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.size.height;
+  CGFloat y = fmin(page.contentOffset.y + by, low);
+  if (y > page.contentOffset.y + 1) [page setContentOffset:CGPointMake(page.contentOffset.x, y) animated:YES];
+}
+@end
+`;
 
 /** The changed file, or the same one when it has the change already. Stops the build when the library is no longer the one this was written for. */
 function barFollows(source) {
