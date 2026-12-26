@@ -1,0 +1,20 @@
+-- Who an alert is about, as marks (kit alerts, REQ-112; reference platform REQ-1247): alerts that share a mark are about one person, so a
+-- visit, a chat, a form and a booking of one person become one card (groupPerson). A mark is a hash of the browser id, the email or the
+-- phone, never the value itself, and the page drops the marks before anything leaves the server.
+-- Apply after signals.sql.tmpl. Placeholder: {{LEAD_TABLE}} (a lead table with email and visitor).
+-- The brand writes app.alert_about(p_url text) returns table (visitor text, email text, phone text) BEFORE this file: the person behind the
+-- record an alert's address opens (a lead, a chat, a booking, /staff/visitors?v=<visitor>), and adds
+--   'who', app.alert_who(url)
+-- to each row its alerts read returns.
+create index if not exists lead_visitor on {{LEAD_TABLE}} (visitor);
+create function app.alert_who(p_url text) returns text[]
+language sql stable security definer set search_path = app, pg_temp as $$
+  select array_agg(distinct md5(m.k || m.v)) from app.alert_about(p_url) a
+  cross join lateral (values
+    -- a browser two people gave their address in (a shared computer) joins nobody
+    ('v:', case when (select count(distinct lower(l.email)) from {{LEAD_TABLE}} l where l.visitor = a.visitor) < 2 then nullif(a.visitor, '') end),
+    ('e:', nullif(lower(btrim(a.email)), '')),
+    ('p:', case when length(regexp_replace(a.phone, '\D', '', 'g')) >= 10 then right(regexp_replace(a.phone, '\D', '', 'g'), 10) end)) m (k, v)
+  where m.v is not null $$;
+revoke all on function app.alert_who(text), app.alert_about(text) from public, anon, authenticated;
+grant execute on function app.alert_who(text), app.alert_about(text) to service_role;
