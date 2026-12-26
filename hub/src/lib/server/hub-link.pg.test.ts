@@ -27,6 +27,8 @@ test('hub-link: a connected business is let in, and a second run changes nothing
       create function app._audit_write(text, text, text, text, jsonb) returns void language sql as 'select';
       create table hub.sync_state (business text, stream text, last_ok_at timestamptz, fail_count int, last_error text);
       create table hub.text_stop_push (business text, sent_at timestamptz, error text);
+      create table hub.business_script (business text, scripts jsonb);
+      create table hub.audit_log (id int, at timestamptz default now(), action text, target_kind text, business text, detail jsonb);
       ${cut(base, 'create table hub.business', '\n);')} ${cut(base, 'create table hub.service_key', '\n);')} ${cut(jobs, 'create function app.service_key_add', 'end $$;')}`);
     const key = randomBytes(32);
     const plan = [{ slug: 'ajar', name: 'Ajar', domain: 'example.test', live: true, in: '', out: '' }];
@@ -46,11 +48,18 @@ test('hub-link: a connected business is let in, and a second run changes nothing
     const again = [{ ...plan[0]!, in: lines[0]![2], out: id }];
     // REQ-132: the check says when a business took the STOP list, or the kind of failure, and never a number
     await sql`insert into hub.text_stop_push values ('ajar', null, 'not_found: +15550100 is not here')`;
+    // REQ-135: it says how many call scripts there are and when a save left fewer, and never their words
+    await sql`insert into hub.business_script values ('ajar', '{"situations": [{"title": "Kept"}], "faq": []}')`;
+    await sql`insert into hub.audit_log values (1, '2026-12-01T10:00:00Z', 'row_update', 'business_script', 'ajar', '{"before": {"scripts": {"situations": [], "faq": [{"q": "Secret words"}]}}, "after": {"scripts": {"situations": [{"title": "Kept"}], "faq": []}}}'),
+      (2, now(), 'row_update', 'business_script', 'ajar', '{"before": {"scripts": {"situations": [], "faq": []}}, "after": {"scripts": {"situations": [{"title": "Kept"}], "faq": []}}}')`;
     const said: string[] = [], log = console.log;
     console.log = (l: string) => { said.push(l); };
     try { await run(sql, again, 'check', key); } finally { console.log = log; }
     assert.equal(JSON.parse(said[0]!).stop_list, 'refused, last taken never: not_found');
     assert.ok(!said.join().includes('5550100'));
+    assert.equal(JSON.parse(said[0]!).call_scripts, '1 situations, 0 questions');
+    assert.deepEqual(JSON.parse(said[0]!).scripts_lost, ['2026-12-01T10:00:00.000Z: situations 0 to 1, questions 1 to 0']);
+    assert.ok(!/Kept|Secret words/.test(said.join()));
     assert.deepEqual(await run(sql, again, 'link', key), []);
     assert.equal((await sql`select 1 from hub.service_key`).length, 2);
   } finally {
