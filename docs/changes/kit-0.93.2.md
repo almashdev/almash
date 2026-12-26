@@ -30,5 +30,8 @@ secret of each site, and run `setup`.
   address). `indexResponse(origin, parts, n)` answers the n-th index (at most 50,000 files), `fileResponse(origin, parts, name)` one
   file. Name every index in robots.txt (`indexTotal(parts)`).
 - Wrap both in `sitemapLane`: two files are made at once, the next asker gets 503 with Retry-After.
+- Titles: `onePerTown(rows)` first (a town listed twice is one page, the other address moves), then `placeNames(places)` and
+  `placeTitle(cores, names, after)`: 20 to 60 characters, and no two places share one. Give it the page's words said shorter and
+  shorter, each with every choice of the page in it.
 - `npx almash-sitemap-check <address>` draws random pages from every kind of file. Each must answer 200, say index and name itself
   as canonical.
