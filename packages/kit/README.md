@@ -15,6 +15,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.93.1 (REQ-112): `leads/call`: the result of a call in one tap; `agents` `changeRows`: what the agents changed, for an app: docs/changes/kit-0.93.1.md.
 0.93.0 (REQ-112): `sign-docs` with `sql/sign-docs.sql.tmpl` (after platform): staff upload any PDF, send it to one or more people, and everyone gets the signed PDF with its certificate: docs/changes/kit-0.93.0.md.
 0.91.1 (REQ-120): on an iPhone the keyboard no longer covers a field low on a page or in a list, and it leaves a page at its top where it stands: docs/changes/kit-0.91.1.md.
+0.99.5 (REQ-135): `ui/said`: a second save on the same page shows its result; on a touch screen the Chat button steps aside while a person types in a form of the page: docs/changes/kit-0.99.5.md.
 0.99.4 (REQ-120): `native-app` on an iPad and an open fold: a tab's large title stands over the page's column, not against the side menu: docs/changes/kit-0.99.4.md.
 0.99.3 (REQ-135): `ui/keep-place`: after a form was sent the page stays where the person is, and a refused form keeps what was typed; tick boxes and choices are easy to hit with a thumb; a forgotten field stops below a fixed bar: docs/changes/kit-0.99.3.md.
 0.99.2 (REQ-120): `native-app` on an iPhone: no empty strip between the bar and a page opened with no signal, and that line writes 3:10 p.m.: docs/changes/kit-0.99.2.md.

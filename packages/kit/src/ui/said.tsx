@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { fitsPill } from './fits-pill.ts';
 import { showPill } from './pill.ts';
 
@@ -18,7 +18,7 @@ export function Said({ text, at, className }: { text?: string | null; at?: unkno
 
 /** Shows once per arrival, then takes its parameters out of the address so a reload or a live refresh stays quiet. */
 export function SaidOnce({ text, params, className }: { text: string; params: string[]; className?: string }) {
-  const sp = useSearchParams(), path = usePathname(), q = sp.toString(), names = params.join(',');
+  const router = useRouter(), sp = useSearchParams(), path = usePathname(), q = sp.toString(), names = params.join(',');
   useEffect(() => {
     if (!fitsPill(text)) return;
     const next = new URLSearchParams(q);
@@ -29,6 +29,8 @@ export function SaidOnce({ text, params, className }: { text: string; params: st
     // null, not the current state: Next reads the new address only from a state that is not its own, and would otherwise
     // keep ?ok=1, so the next save to the same address would say nothing.
     window.history.replaceState(null, '', `${path}${next.size ? `?${next}` : ''}${window.location.hash}`);
-  }, [text, q, path, names]);
+    // a second save to the same address can arrive with the page as it was after the first: read it again
+    router.refresh();
+  }, [text, q, path, names, router]);
   return fitsPill(text) ? null : <p role="status" className={className}>{text}</p>;
 }
