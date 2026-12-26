@@ -19,4 +19,5 @@ test('only a page that is one list says "nothing here" in the middle', () => {
   assert.equal(onlyList([{ t: 'h2', text: 'Plan' }, list, { t: 'h2', text: 'Deck' }, list]), false);
   assert.equal(onlyList([list, { t: 'form', id: 'f', fields: [], submit: { act: 'a', label: 'Add' } }]), false);
   assert.equal(onlyList([{ t: 'card', blocks: [list] }]), false);
+  assert.equal(onlyList([{ t: 'h2', text: 'Your rewards' }, list]), false);
 });

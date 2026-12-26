@@ -2,7 +2,7 @@
 
 Found by putting every TokenRocket Admin page beside the same screen in the app.
 
-- **Switches:** green when on, a white knob, on every phone. Android drew its own teal.
+- **Switches:** green when on, a white knob, on every phone (`Toggle` from `native-app/ui`, also for a screen the brand draws itself). Android drew its own teal.
 - **Outlined buttons and choices not picked:** a brand can say their word colour with `look: { quiet: { color } }` in its theme. For a red brand red words read as a warning. Left out, nothing changes.
 - **Badges with no tone** are grey, like on the website. They were in the accent colour.
 - **Rows:** a badge with a tone colours the row's last words, so "late" is red.

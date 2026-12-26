@@ -94,9 +94,9 @@ export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind
 }
 
 /** An on and off switch in the brand's colours: green when on, the same on every phone. */
-export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ value, onChange, label, disabled }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   const { c } = useTheme();
-  return <Switch style={{ alignSelf: 'center' }} value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.ok, false: c.line }} thumbColor="#FFFFFF" ios_backgroundColor={c.line} />;
+  return <Switch style={{ alignSelf: 'center' }} value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} trackColor={{ true: c.ok, false: c.line }} thumbColor="#FFFFFF" ios_backgroundColor={c.line} />;
 }
 
 /** A row in a list: title, optional detail and trailing text; the whole row is one tap target. */
