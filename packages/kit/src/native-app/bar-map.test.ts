@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
@@ -53,4 +54,8 @@ test('the iPhone plugin has the part that names the list built into the app, onc
   const once = podSwitch("require 'x'\n");
   assert.equal(once, "ENV['RNS_GAMMA_ENABLED'] = '1'\nrequire 'x'\n");
   assert.equal(podSwitch(once), once);
+});
+
+test("a list under the iPhone's bar keeps the space between its rows, which lie one view deeper there", () => {
+  assert.match(readFileSync(new URL('./rn/bar-title.tsx', import.meta.url), 'utf8'), /flatten\(q\.contentContainerStyle\)[\s\S]+?style=\{\{ gap, rowGap, transform/);
 });
