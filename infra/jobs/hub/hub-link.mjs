@@ -53,7 +53,10 @@ export async function link(sql, plan, mode, encKey, give = () => undefined) {
     if (fewer.length) report.scripts_lost = fewer.map((r) => `${r.at.toISOString()}: situations ${r.s0} to ${r.s1}, questions ${r.f0} to ${r.f1}`);
     console.log(JSON.stringify(report));
   }
-  // REQ-001: the hub's own work. Names of steps, pages and alerts, counts and times: never a person.
+}
+
+/** REQ-001: the hub's own work. Names of steps, pages and alerts, counts and times: never a person. */
+export async function ownWork(sql) {
   const steps = await sql`select name, fails, (extract(epoch from now() - last_run_at))::int ago, last_ok_at is not null as worked, (extract(epoch from now() - last_ok_at))::int ok_ago from hub.tick_step order by name`;
   console.log(JSON.stringify({ minute_job: steps.map((s) => `${s.name}: ran ${s.ago}s ago, ${s.fails ? `${s.fails} failures in a row, last good ${s.worked ? `${s.ok_ago}s ago` : 'never'}` : 'good'}`) }));
   const pages = await sql`select business, path, result, causes, checked_at from hub.payment_page order by business, path`;
@@ -78,5 +81,6 @@ if (process.argv[1]?.endsWith('hub-link.mjs')) {
   const sql = (await import('postgres')).default(process.env.DATABASE_URL, { max: 1 });
   try {
     await link(sql, JSON.parse(readFileSync(planFile, 'utf8')), mode, encKey, (l) => appendFileSync(answer, `${l}\n`, { mode: 0o600 }));
+    if (mode === 'check') await ownWork(sql);
   } finally { await sql.end(); }
 }
