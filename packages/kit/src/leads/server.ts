@@ -19,10 +19,13 @@ export interface LeadsDeps {
   /** a new lead came in: tell the team */
   onLead?: (id: string, form: string) => Promise<void>;
   allowHeadless?: boolean;
+  /** this site's public pages of one item whose path holds a record id, such as /^\/ask\/[0-9a-f-]{36}$/: kept as they are.
+   *  Every other path has ids and keys masked before it is stored (REQ-112). Never match a page that a link opens without sign-in. */
+  publicPage?: RegExp;
 }
 export type LeadOp = { status: number; body: Record<string, unknown> };
 const no = (status = 204): LeadOp => ({ status, body: {} });
-const about = (v: unknown): string | null => { const p = typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? pageField(v, 200) : null; return p ?? null; };
+const about = (v: unknown, keep?: RegExp): string | null => { if (typeof v === 'string' && v.length <= 200 && keep?.test(v)) return v; const p = typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? pageField(v, 200) : null; return p ?? null; };
 
 /** One write, from the website's route or from the phone app's own API. */
 export async function leadOp(d: LeadsDeps, b: Record<string, unknown>): Promise<LeadOp> {
@@ -32,7 +35,7 @@ export async function leadOp(d: LeadsDeps, b: Record<string, unknown>): Promise<
   if (b.op === 'typed') {
     const form = formName(b.form);
     if (!form || !Object.hasOwn(d.forms, form) || !(await d.limit('lead-typed', 30, '1 hour'))) return no();
-    await d.rpc('lead_typed', { ...(await base()), form, about: about(b.about) ?? about(b.page), finish: d.forms[form]!.finish, ...cleanContact(b) });
+    await d.rpc('lead_typed', { ...(await base()), form, about: about(b.about, d.publicPage) ?? about(b.page, d.publicPage), finish: d.forms[form]!.finish, ...cleanContact(b) });
     return no();
   }
   if (b.op === 'sent') {
@@ -46,7 +49,7 @@ export async function leadOp(d: LeadsDeps, b: Record<string, unknown>): Promise<
   }
   if (b.op === 'look') {
     // somebody stayed on one item (kit supplier-leads): a lead only when the database already knows how to reach them
-    const page = about(b.about) ?? about(b.page);
+    const page = about(b.about, d.publicPage) ?? about(b.page, d.publicPage);
     if (!page || !(await d.limit('lead-look', 30, '1 hour'))) return no();
     const r = await d.rpc<{ ok: boolean; id?: string; new?: boolean }>('lead_look', { ...(await base()), about: page });
     if (r?.new && r.id) await d.onLead?.(r.id, 'long_look');
@@ -62,7 +65,7 @@ export async function leadOp(d: LeadsDeps, b: Record<string, unknown>): Promise<
   const phone = phoneOf(b.phone);
   if (!phone) return { status: 400, body: { ok: false, message: 'Enter your number with the area code.' } };
   if (!(await d.limit('lead-phone', 10, '1 hour'))) return { status: 429, body: { ok: false, message: 'That is a lot of tries. Wait a while, or skip it.' } };
-  const r = await d.rpc<{ id: string | null; new: boolean }>('lead_phone', { ...(await base()), kind, phone, offers: b.offers === true, about: about(b.about) ?? about(b.page) });
+  const r = await d.rpc<{ id: string | null; new: boolean }>('lead_phone', { ...(await base()), kind, phone, offers: b.offers === true, about: about(b.about, d.publicPage) ?? about(b.page, d.publicPage) });
   if (r?.new && r.id) await d.onLead?.(r.id, kind === 'dates' ? 'dates_box' : 'photo_box');
   return { status: 200, body: { ok: true } };
 }
