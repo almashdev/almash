@@ -1,11 +1,11 @@
 // REQ-112 (CarmaCars REQ-1190, REQ-745): pure helpers for speaking into a long text box. No DOM, so they are tested.
 
-/** Adds spoken text to what is typed: one space between, nothing doubled, capped at the field's length. */
-export function joinSpoken(typed: string, spoken: string, max = 4000): string {
+/** Adds spoken text to what is typed: one space between, nothing doubled, capped at the field's length. What is typed is never cut. */
+export function joinSpoken(typed: string, spoken: string, max = Infinity): string {
   const s = spoken.replace(/\s+/g, ' ').trim();
   if (!s) return typed;
   const base = typed.replace(/\s+$/, '');
-  return (base ? `${base} ${s}` : s).slice(0, max);
+  return base.length >= max ? typed : (base ? `${base} ${s}` : s).slice(0, max);
 }
 
 /** The first recording type this browser can make (Chrome and Firefox: WebM or Ogg; Safari: MP4), or '' to let it choose. */
