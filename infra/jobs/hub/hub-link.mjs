@@ -39,6 +39,11 @@ export async function link(sql, plan, mode, encKey, give = () => undefined) {
     }
     const streams = await sql`select stream, last_ok_at, fail_count, last_error from hub.sync_state where business = ${b.slug} order by stream`;
     report.reads = Object.fromEntries(streams.map((s) => [s.stream, s.fail_count ? `failing (${s.fail_count}), last ok ${s.last_ok_at?.toISOString?.() ?? 'never'}: ${reason(s.last_error)}` : `ok ${s.last_ok_at?.toISOString?.() ?? s.last_ok_at}`]));
+    // REQ-132: has it taken the list of numbers on STOP? Its holiday greetings wait for that list. When, and why not: never a number.
+    if ((await sql`select to_regclass('hub.text_stop_push') is not null as there`)[0].there) {
+      const [p] = await sql`select sent_at, error from hub.text_stop_push where business = ${b.slug}`;
+      report.stop_list = !p ? 'not sent' : p.error ? `refused, last taken ${p.sent_at?.toISOString?.() ?? 'never'}: ${reason(p.error)}` : `taken ${p.sent_at?.toISOString?.() ?? 'never'}`;
+    }
     console.log(JSON.stringify(report));
   }
 }
