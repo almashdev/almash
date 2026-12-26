@@ -62,3 +62,15 @@ export async function handleVoiceUpload(form: FormData | null, env: Env, f: Fetc
   const t = await transcribeAudio(env, audio, seconds, f);
   return t.ok ? { status: 200, body: { ok: true, text: t.text } } : { status: 503, body: { ok: false, message: t.message } };
 }
+
+export type AppVoiceReply = { status: number; body: { ok: true; data: { on: boolean } | { text: string } } | { ok: false; error: string; code: 'auth' | 'rate' | 'bad_request' | 'refused' } };
+/** The phone app's /voice (native-app/rn/Speak.tsx). GET says whether voice is on, POST turns a clip into words. The brand finds
+ *  the person from the app's own sign-in (`who`, null when signed out) and counts the clips of a day (`within`). */
+export async function appVoice(req: Request, o: { who: string | null; within: (who: string) => Promise<boolean>; env: Env }, f: Fetch = fetch): Promise<AppVoiceReply> {
+  if (!o.who) return { status: 401, body: { ok: false, code: 'auth', error: 'Sign in again to continue.' } };
+  if (req.method === 'GET') return { status: 200, body: { ok: true, data: { on: apiConfFrom(o.env) !== null } } };
+  if (Number(req.headers.get('content-length') ?? '0') > MAX_VOICE_BYTES + 10_000) return { status: 413, body: { ok: false, code: 'bad_request', error: 'The recording must be under 10 MB.' } };
+  if (!(await o.within(o.who))) return { status: 429, body: { ok: false, code: 'rate', error: "You have used today's voice limit. Type it, or try again tomorrow." } };
+  const r = await handleVoiceUpload(await req.formData().catch(() => null), o.env, f);
+  return r.body.ok ? { status: 200, body: { ok: true, data: { text: r.body.text ?? '' } } } : { status: r.status, body: { ok: false, code: r.status === 503 ? 'refused' : 'bad_request', error: r.body.message ?? 'The words could not be made. Type it instead.' } };
+}

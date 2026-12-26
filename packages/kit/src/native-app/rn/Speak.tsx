@@ -10,6 +10,8 @@ import { space, type, useTheme } from './theme';
 import { Button, Card, Note } from './ui';
 import { voice } from './voice-slot';
 
+export { FormVoice } from './voice-slot';
+
 const audio = (() => { try { return require('expo-audio') as typeof import('expo-audio'); } catch { return null; } })();
 export type VoiceConfig = {
   /** The API base, for example https://brand.example/api/m/v1. */
