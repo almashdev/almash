@@ -11,6 +11,9 @@ export function keepsPlace(sent: Sent | null, now: { path: string; y: number; at
   return !!sent && now.path === sent.path && now.at - sent.at < 10_000 && now.y < sent.y && !now.news;
 }
 
+/** Is the whole page the answer to a refused form? Then the same words again are a new refusal, not one of another form that still stands. */
+export const pageRefuses = (search: string): boolean => /[?&](error|problem)=|[?&]ok=(0|false|no)(&|$)/.test(search);
+
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type Typed = { name: string; value: string; on: boolean | null };
 /** What a person can type or tick. Never a password, a file or a hidden value. */
@@ -48,10 +51,12 @@ export function KeepPlace(): null {
       watch = window.setInterval(() => {
         if (Date.now() > until || location.pathname !== path) { window.clearInterval(watch); return; }
         const now = refusals(), all = [...document.forms].filter((x) => x.closest('main')), bare = (x: HTMLFormElement) => place(x).replace(/^\S+ /, '');
-        if (!now || (now === no && !/[?&](error|problem)=/.test(location.search))) return;   // a new refusal, or the same one again
+        if (!now || (now === no && !pageRefuses(location.search))) return;   // a new refusal, or the same one again
         const twin = all.find((x) => place(x) === key) ?? all.find((x) => bare(x) === key.replace(/^\S+ /, ''));
         if (!twin || JSON.stringify(typed(twin)) === JSON.stringify(was)) return;   // nothing was lost (yet)
         window.clearInterval(watch); putBack(twin, was);
+        // the same words again and the address did not change, so nothing moved: take the person to them
+        if (now === no) sent = null, said().find((e) => e.getAttribute('role') === 'alert')?.scrollIntoView({ block: 'center', behavior: 'instant' });
       }, 80);
     };
     const words = () => said().map((e) => e.innerText.trim()).join('\n');
