@@ -1,12 +1,12 @@
 'use client';
-import { createContext, Fragment, useContext, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { cloneElement, createContext, Fragment, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { LIST_SORT_LABEL, pickItems, type ListData, type ListItem, type ListSort, type SavedSorts } from './model.ts';
 
 // Find, filter and sort above a staff list. <ListTools> holds the choice and draws the bar, <ListRows/> stands where the rows go
 // (inside the business's own <tbody> or <ul>). The sort is kept per person on the server (SortPrefs in the staff layout), the
 // filters on this device. What was typed is kept nowhere and nothing goes into the address: it can be a customer's name.
 const FOLD = 50;
-const Rows = createContext<ListItem[] | null>(null);
+const Rows = createContext<{ rows: ListItem[]; away: ListItem[] } | null>(null);
 const Prefs = createContext<{ saved: SavedSorts; keep: (list: string, sort: ListSort) => void } | null>(null);
 
 /** Around the staff pages: `saved` is savedSorts(app.list_sorts(<person>)), read by the layout. */
@@ -53,11 +53,16 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
   const found = useMemo(() => (tools ? pickItems(data, q, picked, sort) : items), [data, tools, items, q, picked, sort]);
   const narrowed = tools && (q.trim() !== '' || Object.keys(picked).length > 0);
   const rows = tools && !open && found.length > FOLD + 10 ? found.slice(0, FOLD) : found;
+  // a row with a form in it is only hidden, so what was typed there is still in it when the row comes back
+  const shown = useMemo(() => { const on = new Set(rows); return { rows, away: items.filter((i) => i.stay && !on.has(i)) }; }, [rows, items]);
+  // Show more goes away when it is pressed: the keyboard goes on at the first row it brought
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) box.current?.querySelectorAll<HTMLElement>('tbody > tr, ul > li, ol > li')[FOLD]?.querySelector<HTMLElement>('a[href], button, summary, input, select')?.focus(); }, [open]);
   const clear = () => { setQ(''); keep(id, {}); };
   const pick = (name: string, v: string) => { const next = { ...picked }; if (v) next[name] = v; else delete next[name]; keep(id, next); };
   const count = (at: number, v: string) => items.reduce((n, i) => n + (i.f[at] === v ? 1 : 0), 0);
   return (
-    <div className="lt" data-list={id}>
+    <div className="lt" data-list={id} ref={box}>
       {tools && (
         <div className="lt__bar" role="search" aria-label="This list">
           {find && <label className="lt__find" htmlFor={`${uid}q`}><span className="lt__sr">Find in this list</span>
@@ -79,7 +84,7 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
             {narrowed && <button type="button" className="lt__link" onClick={clear} data-testid="list-clear">Show all</button>}
           </p>
         </div>)}
-      <Rows.Provider value={rows}>{children}</Rows.Provider>
+      <Rows.Provider value={shown}>{children}</Rows.Provider>
       {rows.length < found.length && <p className="lt__more"><button type="button" className="lt__link" onClick={() => setOpen(true)} data-testid="list-more">Show {found.length - rows.length} more</button></p>}
     </div>
   );
@@ -87,5 +92,8 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
 
 /** The rows, where the business's table or list has them. */
 export function ListRows() {
-  return <>{useContext(Rows)?.map((i) => <Fragment key={i.k}>{i.node}</Fragment>)}</>;
+  const r = useContext(Rows);
+  if (!r) return null;
+  return <>{[...r.rows.map((i) => <Fragment key={i.k}>{i.node}</Fragment>),
+    ...r.away.map((i) => (isValidElement(i.node) ? <Fragment key={i.k}>{cloneElement(i.node as ReactElement<{ hidden?: boolean }>, { hidden: true })}</Fragment> : null))]}</>;
 }

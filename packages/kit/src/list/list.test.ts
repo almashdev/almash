@@ -43,6 +43,9 @@ test('times are read as the sites write them; a list that is newest first says s
   assert.deepEqual([mixed.def, mixed.sorts], ['usual', ['usual', 'newest', 'oldest', 'az']]);
   assert.deepEqual(pickItems(mixed, '', {}, 'newest').map((i) => i.n), ['n2', 'n3', 'n0', 'n1']);
   assert.deepEqual(pickItems(mixed, '', {}, 'oldest').map((i) => i.n), ['n0', 'n3', 'n2', 'n1']);
+  const old = new Date(Date.now() + 5 * 86_400_000), md = `${old.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' })} ${old.getUTCDate()}`;
+  const one = (head: string) => listData([h('tr', { key: 1 }, h('td', null, 'a'), h('td', null, md)), h('tr', { key: 2 }, h('td', null, 'b'), h('td', null, 'Jan 1, 2020'))], ['Name', head]).items[0]!.d!;
+  assert.ok(one('Joined') < Date.now(), 'nobody joined next week');
   assert.deepEqual(dated([9, 2], 'Due').sorts, ['usual', 'az'], 'a due date is not when a row began');
 });
 
@@ -52,9 +55,11 @@ test('no tools on a short list, on rows somebody fills in, or where the page say
   assert.equal(listData(field(h('input', { type: 'checkbox', name: 'pick' })), HEAD).tools, false);
   assert.equal(listData(field(h('form', null, h('input', { name: 'why' }))), HEAD).tools, true, 'a form of its own row is sent by itself');
   assert.equal(listData(rows, HEAD, { tools: false }).tools, false);
-  const d = listData(h(Fragment, null, rows, h('tr', { key: 'all' }, h('td', { colSpan: 3 }, 'Total 36'))), HEAD);
+  assert.equal(listData([...rows, row('Total', '', 9)], HEAD).tools, false, 'a report keeps its sum at the foot');
+  assert.deepEqual(listData(names.map((n, i) => h('tr', { key: n }, h('td', null, `Nov ${20 - i}, 2026`), h('td', null, n))), ['When', 'Who']).sorts, ['newest', 'oldest'], 'no A to Z of dates');
+  const d = listData(h(Fragment, null, rows, h('tr', { key: 'all' }, h('td', { colSpan: 3 }, 'All 36'))), HEAD);
   assert.deepEqual([d.items.length, d.filters, d.sorts], [10, [], ['usual']]);
-  assert.equal(pickItems(d, 'total', {}, 'usual').length, 1);
+  assert.equal(pickItems(d, 'all 36', {}, 'usual').length, 1);
 });
 
 test('the bar and the rows are drawn on the server in the saved order; a long list folds', async (t) => {
@@ -64,6 +69,9 @@ test('the bar and the rows are drawn on the server in the saved order; a long li
   const page = (r: ReactNode, saved = {}) => renderToStaticMarkup(h(L.SortPrefs, { saved, children: h(L.ListTools, { data: listData(r, HEAD, { order: 'newest', id: 'orders' }), children: h('table', null, h('tbody', null, h(L.ListRows))) }) }));
   assert.match(page(many), /N0<.*N49<(?!.*N50<).*Show 50 more/s);
   assert.match(page(many), /The first 100 are loaded/);
+  const Do = (_: { label: string; children?: ReactNode }) => null, typed = many.map((r, i) => (i < 98 ? r : h('tr', { key: `d${i}` }, h('td', null, `D${i}`), h('td'), h('td', null, i === 98 ? h(Do, { label: 'Hold' }) : h(Do, { label: 'Hold', children: h('input', { name: 'why' }) })))));
+  assert.match(page(typed), /<tr hidden=""><td>D99/, 'a row somebody may have typed in is hidden, not taken away');
+  assert.doesNotMatch(page(typed), /D98/);
   assert.match(page(rows, { orders: 'oldest' }), /Ivy.*Ada/s);
   assert.doesNotMatch(page(rows.slice(0, 3)), /list-find/);
 });

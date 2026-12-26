@@ -21,3 +21,5 @@ export function Table({ head, children, list }: { head: string[]; children: Reac
 - A page with two tables under the same headings gives each its own `id`.
 
 The sort is remembered per person: apply `sql/list-sorts.sql.tmpl`, put `<SortPrefs saved={savedSorts(await rpc('list_sorts', { p_person: me.id }))}>` in the staff layout, and `POST = listSortRoute({ who, save })` in `app/api/list-sort/route.ts`. The filters stay on the device; typed words are kept nowhere. Styles: `@almash/kit/list/list.css`.
+
+A table whose first cell says Total keeps its rows as they are: it is a report. A row with a form or a field in it is hidden, not taken away, when a filter leaves it out, so nothing typed is lost.

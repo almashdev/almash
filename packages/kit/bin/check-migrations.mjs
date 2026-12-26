@@ -58,6 +58,8 @@ if (base) {
 const NAME = String.raw`(?:public\.|app\.)?"?(\w+)"?`;
 const LOCKS = new RegExp(String.raw`^(?:alter table (?:if exists )?(?:only )?|truncate (?:table )?|(?:drop trigger|(?:create|alter|drop) policy) (?:if exists )?(?:"[^"]+"|\w+) on )${NAME}`, 'i');
 const SLOW = /^(?:with\b[\s\S]*\b)?(?:update|delete from)\b|^insert into\b[\s\S]*\bfrom\b|^do\b[\s\S]*\b(?:update \w+(?: \w+)? set|delete from|insert into)\b/i;
+// one row, or a list written in the file itself: quick whatever it stands behind
+const QUICK = /^update (?:app\.)?schema_marker\b|^insert into\b(?![\s\S]*\b(?:from|join) (?!unnest\b|\(\s*values\b|jsonb?_)[\s\S])/i;
 /** The file's statements, without comments; a quoted or dollar-quoted text never splits one. */
 function statements(sql) {
   const out = []; let cur = '';
@@ -74,7 +76,7 @@ function slowUnderLock(sql) {
     if (c) { made.add(c[1].toLowerCase()); continue; }
     const l = LOCKS.exec(st);
     if (l && !made.has(l[1].toLowerCase())) lock ??= l[1];
-    else if (lock && SLOW.test(st)) return { table: lock, statement: st.slice(0, 70) };
+    else if (lock && SLOW.test(st) && !QUICK.test(st)) return { table: lock, statement: st.slice(0, 70) };
   }
   return null;
 }
@@ -89,6 +91,8 @@ for (const [sql, want] of [
   ["update vehicles set b = 1; alter table settings add column a int; select set_config('x', 'y', true);", null],
   ["create table t (a int); alter table t enable row level security; insert into t select 1 from vehicles;", null],
   ["drop trigger x on emails; create function f() returns void language sql as $f$ update a set b = 1; $f$;", null],
+  ["alter table t add column a int; insert into app.door_area (a) select x from unnest(array['b']) x; update app.schema_marker set version = 2;", null],
+  ["alter table t add column a int; insert into u select a from t;", 't'],
   ["drop trigger x on emails; -- why\nupdate emails set b = 'a;b';", 'emails'],
 ]) if ((slowUnderLock(sql)?.table ?? null) !== want) problems.push(`check-migrations: the lock check read "${sql.slice(0, 50)}" wrong`);
 

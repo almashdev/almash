@@ -18,3 +18,5 @@
   .lt__pick { flex: 1 1 calc(50% - .25rem); }
   .lt__n { flex-basis: 100%; }
 }
+/* a row that is out of sight, also where the business draws its rows as blocks */
+.lt [hidden] { display: none !important; }

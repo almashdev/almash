@@ -10,7 +10,8 @@ export const LIST_SORT_LABEL: Record<ListSort, string> = { newest: SORT_LABEL.ne
 export const LIST_ID = /^[a-z0-9-]{2,60}$/;
 
 /** One row: the row itself, what can be found in it (lower case), its name, its time, and its value for each filter. */
-export interface ListItem { k: string; node: ReactNode; t: string; n: string; d: number | null; f: string[] }
+export interface ListItem { k: string; node: ReactNode; t: string; n: string; d: number | null; f: string[];
+  /** something in the row may hold typed words: out of sight it stays on the page */ stay?: true }
 export interface ListFilter { name: string; options: string[] }
 export interface ListData {
   id: string; items: ListItem[]; filters: ListFilter[]; sorts: ListSort[]; def: ListSort;
@@ -50,8 +51,8 @@ const M_FIRST = new RegExp(String.raw`^(?:\w{3}, )?${MONTH} (\d{1,2})(?:, (\d{4}
 const D_FIRST = new RegExp(String.raw`^(\d{1,2}) ${MONTH}(?: (\d{4}))?${CLOCK}$`, 'i');
 
 /** A date as the Almash sites write it ("Nov 8, 3:05 p.m.", "Nov 8, 2026", "8 Nov, 15:05 UTC", "2026-11-08", "08/11/2026") as a number to
- *  sort by, or null. A date without a year is the last one that is not more than two weeks ahead. */
-export function timeIn(text: string, now = Date.now()): number | null {
+ *  sort by, or null. A date without a year is the last one that is not more than `ahead` days from now. */
+export function timeIn(text: string, now = Date.now(), ahead = 14): number | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text), num = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
   if (iso) return Date.UTC(+iso[1]!, +iso[2]! - 1, +iso[3]!);
   if (num) return Date.UTC(+num[3]!, +num[2]! - 1, +num[1]!);
@@ -62,13 +63,13 @@ export function timeIn(text: string, now = Date.now()): number | null {
   const at = (y: number) => Date.UTC(y, MONTHS.indexOf(mon.slice(0, 3).toLowerCase()), +day!, hour, +(min ?? 0));
   if (year) return at(+year);
   const y = new Date(now).getUTCFullYear();
-  return [y + 1, y, y - 1].map(at).find((t) => t <= now + 14 * 86_400_000) ?? at(y);
+  return [y + 1, y, y - 1].map(at).find((t) => t <= now + ahead * 86_400_000) ?? at(y);
 }
 
 const WORD_PROPS = ['children', 'word', 'label', 'text', 'title', 'value', 'status', 'state'] as const;
 // of a record handed to a part (<Contact p={person} />), only what such a part shows
 const RECORD_KEYS = ['name', 'full_name', 'email', 'phone', 'title', 'label', 'number'] as const;
-const CAPS = [100, 150, 200, 250, 300, 400, 500, 1000];
+const CAPS = [20, 30, 40, 50, 60, 100, 150, 200, 250, 300, 400, 500, 1000];
 
 /** The words of a drawn part. A part of the business's own is read by its words (children, label, value, status). */
 export function wordsIn(node: ReactNode, say?: ListOptions['say']): string {
@@ -108,6 +109,19 @@ function hasField(node: ReactNode): boolean {
   return hasField(p.children as ReactNode);
 }
 
+/** A part of the row that may hold what somebody typed or opened: a form, a field, a fold, or a part of the business's own without words. */
+function holds(node: ReactNode): boolean {
+  if (Array.isArray(node)) return node.some(holds);
+  if (!isValidElement(node)) return false;
+  const p = node.props as Record<string, unknown>;
+  if (typeof node.type === 'string' ? ['form', 'details', 'select', 'textarea'].includes(node.type) || (node.type === 'input' && p.type !== 'hidden') : node.type !== Fragment && wordsIn(node) === '') return true;
+  return holds(p.children as ReactNode);
+}
+// a row that adds up the others: such a table is a report, and its rows keep their places
+const SUM_ROW = /^(sub)?totals?\b|^(net|(opening|closing) balance)$/i;
+// these headings can also say when something is planned
+const PLANNED = /^(when|date|day|time)$/i;
+
 const flat = (rows: ReactNode): ReactNode[] => Children.toArray(rows).flatMap((r) =>
   isValidElement(r) && r.type === Fragment ? flat((r as ReactElement<{ children?: ReactNode }>).props.children) : [r]);
 const cellsOf = (row: ReactNode): ReactNode[] => (isValidElement(row) ? Children.toArray((row as ReactElement<{ children?: ReactNode }>).props.children) : []);
@@ -132,23 +146,27 @@ export function listData(rows: ReactNode, heads: readonly string[], o: ListOptio
     if (!TIME_HEADS.test(h.trim())) return false;
     const said = cells.filter((x) => x[c]); return said.length > all.length / 2 && said.filter((x) => timeIn(x[c]!) !== null).length >= said.length * 0.8;
   }) : -1;
+  const falls = (t: number[]) => new Set(t).size > 1 && t.every((x, i) => i === 0 || x <= t[i - 1]!);
+  const read = (ahead: number) => cells.map((c) => (at < 0 ? null : timeIn(c[at]!, undefined, ahead)));
+  let when = read(1);
+  if (at >= 0 && PLANNED.test(heads[at]!.trim()) && !falls(when.filter((t) => t !== null))) when = read(14);
   const items = all.map((node, i): ListItem => ({
     k: isValidElement(node) && node.key !== null ? String(node.key) : String(i), node,
     t: (columns ? cells[i]!.join(' ') : wordsIn(node, o.say)).toLowerCase().slice(0, 400),
     n: columns ? cells[i]![0]!.toLowerCase().slice(0, 80) : '',
-    d: at < 0 ? null : timeIn(cells[i]![at]!),
-    f: filters.map((x) => big(cells[i]![x.at]!))
+    d: when[i]!,
+    f: filters.map((x) => big(cells[i]![x.at]!)),
+    ...(isValidElement(node) && typeof node.type === 'string' && holds((node as ReactElement<{ children?: ReactNode }>).props.children) ? { stay: true as const } : {})
   }));
   // the page reads newest first: it says so, or the times in its rows only go down
   const times = items.flatMap((i) => (i.d === null ? [] : [i.d]));
-  const falling = new Set(times).size > 1 && times.every((t, i) => i === 0 || t <= times[i - 1]!);
-  const def: ListSort = o.order ?? (falling ? 'newest' : 'usual');
+  const def: ListSort = o.order ?? (falls(times) ? 'newest' : 'usual');
   const sorts: ListSort[] = def === 'newest' ? ['newest', 'oldest'] : new Set(times).size > 1 ? ['usual', 'newest', 'oldest'] : ['usual'];
-  if (columns && new Set(items.map((i) => i.n)).size > 1) sorts.push('az');
+  if (columns && at !== 0 && new Set(items.map((i) => i.n)).size > 1) sorts.push('az');
   const id = slug(o.id ?? (heads.join('-') || 'list')).slice(0, 60).replace(/-+$/, '');
   return {
     id: LIST_ID.test(id) ? id : 'list', items, filters: filters.map(({ name, options }) => ({ name, options })), sorts, def, find: o.find !== false,
-    tools: o.tools !== false && all.length >= (o.min ?? 8) && !all.some(hasField),
+    tools: o.tools !== false && all.length >= (o.min ?? 8) && !all.some(hasField) && !cells.some((c) => SUM_ROW.test(c[0] ?? '')),
     cap: o.cap ? (all.length >= o.cap ? o.cap : null) : CAPS.includes(all.length) ? all.length : null
   };
 }
@@ -162,7 +180,6 @@ export function pickItems(d: Pick<ListData, 'items' | 'filters' | 'def'>, q: str
   if (d.def === 'newest' && sort === 'oldest') return out.reverse();
   if (sort !== 'az') return out.map((x, i) => [x, i] as const).sort(([a, i], [b, j]) => (a.d === null || b.d === null ? Number(a.d === null) - Number(b.d === null) : sort === 'oldest' ? a.d - b.d : b.d - a.d) || i - j).map(([x]) => x);
   return out.map((x, i) => [x, i] as const).sort(([a, i], [b, j]) => (a.n === '' || b.n === '' ? Number(a.n === '') - Number(b.n === '') : a.n.localeCompare(b.n, 'en', { numeric: true, sensitivity: 'base' })) || i - j).map(([x]) => x);
-  return out;
 }
 
 export type SavedSorts = Record<string, ListSort>;

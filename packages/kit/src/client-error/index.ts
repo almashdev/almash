@@ -67,7 +67,7 @@ export function withPart(message: string, stack: string | null | undefined, orig
     const at = m?.[1]?.startsWith(`${origin}/`) ? m[1].slice(origin.length) : m?.[1]?.startsWith('/_next/') ? m[1] : null;
     if (at) return `${message.slice(0, 480 - Math.min(at.length, 180))} at ${at.replace(/\?[^:]*/, '').slice(-180)}`;
   }
-  return message;
+  return message.slice(0, 500);
 }
 
 /** Browser translation replaces React's text nodes with its own; React then removes or inserts beside a node that moved and
