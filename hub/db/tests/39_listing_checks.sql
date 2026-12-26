@@ -43,17 +43,24 @@ select test.eq('then a person is asked to look', pg_temp.todo('look'), 'open');
 select pg_temp.live('Yelp for Business', 'https://b.example.test/us');
 select test.eq('recorded, it closes', pg_temp.todo('look'), 'done');
 
+select test.eq('a second look at the same page is not a new link', (select string_agg(outcome, ',' order by id) from hub.growth_log where target_id = pg_temp.tgt('Yelp for Business')), 'live,seen');
+select pg_temp.read('Yelp for Business', 'no_link', '20 days');
+select test.eq('a link the server never saw is not called lost', pg_temp.seen('Yelp for Business') ->> 'check', 'unreadable');
+
 -- ready posts
 create function pg_temp.post(p_who text, p jsonb) returns void language sql as $$ select app.growth_post_save(test.id('staff:' || p_who), '{"business":"lclive","code":"a-post","name":"How to choose"}'::jsonb || p) $$;
 select test.throws('a colleague without the job cannot record a post', $$select pg_temp.post('lc_none', '{"url":"https://p.example.test/1"}')$$, 'Only that business');
 select test.throws('published needs its page', $$select pg_temp.post('lc_admin', '{}')$$, 'published post');
 select pg_temp.post('lc_admin', '{"skip":true}');
 select pg_temp.post('lc_admin', '{"undo":true}');
-select pg_temp.post('lc_admin', '{"url":"https://www.p.example.test/1"}');
+select pg_temp.post('lc_admin', '{"url":"https://www.p.example.test/1","links":true}');
 select test.throws('and only once', $$select pg_temp.post('lc_admin', '{"url":"https://p.example.test/2"}')$$, 'published already');
 select test.ok('a published post is read every week like any link', pg_temp.due('0') like '%Post: How to choose%');
 select test.eq('the view shows it with its page', app.growth_view(test.id('staff:lc_admin')) -> 'posts' -> 0 ->> 'url', 'https://www.p.example.test/1');
 select test.eq('the month: made, lost, live now, sites that link to us', (select concat_ws(',', m ->> 'made', m ->> 'live', m ->> 'sites') from jsonb_array_elements(app.growth_view(test.id('staff:lc_admin')) -> 'months') m where (m ->> 'month')::date = date_trunc('month', app._today())::date), '3,3,1');
+select app.growth_post_save(test.id('staff:lc_admin'), '{"business":"lclive","code":"b-post","name":"An answer","url":"https://q.example.test/1"}');
+select pg_temp.read('Post: How to choose', 'gone', '0');
+select test.eq('an answer without a link, and a page that is gone, are no site that links to us', (select concat_ws(',', m ->> 'lost', m ->> 'live', m ->> 'sites') from jsonb_array_elements(app.growth_view(test.id('staff:lc_admin')) -> 'months') m where (m ->> 'month')::date = date_trunc('month', app._today())::date), '1,3,0');
 set role hub_app;
 select test.throws('the server reads no table', 'select * from hub.growth_check', 'permission denied');
 reset role;

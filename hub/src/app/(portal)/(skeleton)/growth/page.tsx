@@ -9,7 +9,7 @@ import { isoDay } from '../../../../../../packages/kit/src/time/clock.ts';
 export const metadata = { title: 'Growth' };
 type Person = { id: string; name: string };
 type Biz = { slug: string; name: string; public_url: string; live: boolean; is_admin: boolean; operators: Person[]; team: Person[] | null };
-type Target = { id: string; business: string; business_name: string; name: string; kind: 'profile' | 'directory' | 'backlink'; url: string | null; steps: string; needs_owner: boolean; status: 'todo' | 'live' | 'declined'; live_url: string | null; seen_on: string | null; monthly: boolean; check: 'same' | 'gone' | 'no_link' | 'unreadable' | null };
+type Target = { id: string; business: string; business_name: string; name: string; kind: 'profile' | 'directory' | 'backlink' | 'post'; url: string | null; steps: string; needs_owner: boolean; status: 'todo' | 'live' | 'declined'; live_url: string | null; seen_on: string | null; monthly: boolean; check: 'same' | 'gone' | 'no_link' | 'unreadable' | null };
 type PostState = { business: string; code: string; status: 'posted' | 'skipped'; url: string | null };
 type Month = { business: string; business_name: string; month: string; made: number; lost: number; live: number | null; sites: number | null };
 type Post = GrowthPost & { business_name: string; public_url: string; open: boolean; state?: PostState };
@@ -18,7 +18,7 @@ type Promo = { id: string; business: string; business_name: string; is_admin: bo
 type Week = { business: string; business_name: string; week_of: string; open: number; owner: number; live: number; links: Array<{ name: string; url: string }> };
 type View = { is_owner: boolean; businesses: Biz[]; targets: Target[]; promos: Promo[]; no_date: string[]; weeks: Week[]; posts: PostState[]; months: Month[] };
 
-const KIND = { profile: 'Profile', directory: 'Directory', backlink: 'Link to ask for' };
+const KIND = { profile: 'Profile', directory: 'Directory', backlink: 'Link to ask for', post: 'Our post' };
 const PROMO: Record<Promo['status'], [string, string]> = { open: ['open', 'To plan'], proposed: ['warn', 'Waiting for an admin'], planned: ['info', 'Planned'], live: ['live', 'On now'], ended: ['done', 'Ended'], skipped: ['declined', 'Skipped'], missed: ['declined', 'Not run'] };
 const day = (d: string) => new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
 const out = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
@@ -86,7 +86,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     <>
       <PageHead title="Growth" purpose="Listings, links and promos for each business.">
         {view === 'sites' && <Act key={`site-${sp.business ?? ''}`} action="growth.target" label="Add a site" variant="primary" fields={[business, { name: 'name', label: 'Site or business', required: true },
-          { name: 'kind', label: 'Kind', type: 'select', required: true, value: 'backlink', options: Object.entries(KIND) as Array<[string, string]> },
+          { name: 'kind', label: 'Kind', type: 'select', required: true, value: 'backlink', options: Object.entries(KIND).filter(([k]) => k !== 'post') as Array<[string, string]> },
           { name: 'url', label: 'Where to do it', hint: 'Starts with https://' }, { name: 'steps', label: 'Steps', type: 'textarea', required: true }, { name: 'needs_owner', label: 'Needs the owner\'s own sign-in', type: 'bool' }]} done="Added." />}
         {view === 'promos' && <Act key={`promo-${sp.business ?? ''}`} action="growth.promo" label="Add a promo" variant="primary" fields={[business, { name: 'name', label: 'Sale or event', required: true }, { name: 'on_date', label: 'Day', type: 'date', required: true }]} done="Added." />}
       </PageHead>

@@ -10,15 +10,27 @@ test('a page is gone, has our link, lost it, or cannot be read', () => {
   assert.equal(read('', 'backlink', 404), 'gone');
   assert.equal(read('', 'directory', 410), 'gone');
   assert.equal(read(words, 'backlink', 403), 'unreadable');
-  assert.equal(read(`${words}<a rel="x" href="https://shop.example.test/x">us</a>`), 'same');
-  assert.equal(read(`${words} see shop.example.test`), 'no_link');
-  assert.equal(read(`${words}<a href="https://myshop.example.test/">other</a>`), 'no_link');
-  assert.equal(read(`${words}<a href="https://shop.example.test.evil.test/">other</a>`), 'no_link');
+  assert.equal(read(`<p>${words}</p><a rel="x" href="https://shop.example.test/x">us</a>`), 'same');
+  assert.equal(read(`<p>${words}</p> see shop.example.test`), 'no_link');
+  assert.equal(read(`<p>${words}</p><a href="https://myshop.example.test/">other</a>`), 'no_link');
+  assert.equal(read(`<p>${words}</p><a href="https://shop.example.test.evil.test/">other</a>`), 'no_link');
   assert.equal(read(`<div id="root"></div><script>${words}</script>`), 'unreadable');
 });
 
+test('an answer we published has no link: its page only has to stand', () => {
+  assert.equal(read(`<main>${words}</main>`, 'post'), 'same');
+  assert.equal(read('<div id="root"></div>', 'post'), 'unreadable');
+  assert.equal(read('', 'post', 404), 'gone');
+});
+
+test('a hostile page takes no time', () => {
+  const at = Date.now();
+  for (const h of ['<'.repeat(3e6), '<script'.repeat(4e5), 'href='.repeat(6e5), 'shop.'.repeat(6e5)]) read(h);
+  assert.ok(Date.now() - at < 3000);
+});
+
 test('a listing without our site on it is for a person to look at, never called lost', () => {
-  assert.equal(read(`${words} shop.example.test`, 'directory'), 'same');
+  assert.equal(read(`<p>${words}</p> shop.example.test`, 'directory'), 'same');
   assert.equal(read(words, 'profile'), 'unreadable');
 });
 

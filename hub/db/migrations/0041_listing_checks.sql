@@ -39,9 +39,12 @@ create index on hub.growth_post (target_id);
 create index on hub.growth_post (staff_id);
 insert into app.audit_exempt values ('growth_check', 'the server''s weekly reads');
 
--- a page the server found gone, or without our link, is counted in the month's report
+-- 'lost': a page the server found gone or without our link, counted in the month's report. 'seen': a person looked and it still stands
 alter table hub.growth_log drop constraint growth_log_outcome_check;
-alter table hub.growth_log add constraint growth_log_outcome_check check (outcome in ('live','not_live','needs_owner','declined','lost'));
+alter table hub.growth_log add constraint growth_log_outcome_check check (outcome in ('live','not_live','needs_owner','declined','lost','seen'));
+-- a published answer with no link in it: its page only has to stand
+alter table hub.growth_target drop constraint growth_target_kind_check;
+alter table hub.growth_target add constraint growth_target_kind_check check (kind in ('profile','directory','backlink','post'));
 
 -- the last time somebody or the server saw our site on the page
 create function app._growth_seen(t hub.growth_target) returns timestamptz language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
@@ -60,11 +63,14 @@ $$;
 
 -- p_url: the page that was read. When a person recorded another page meanwhile, the answer is not about it and is dropped.
 create function app.growth_read_store(p_target uuid, p_url text, p_result text, p_now timestamptz default now()) returns void language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare t hub.growth_target; v_was timestamptz; v_bad boolean := p_result in ('gone','no_link');
+declare t hub.growth_target; v_was timestamptz; v_bad boolean;
 begin
   select * into t from hub.growth_target where id = p_target and status = 'live' and live_url = p_url for update;
   if t.id is null then return; end if;
   select bad_since into v_was from hub.growth_check where target_id = t.id;
+  -- a link is lost only on a page where the server saw it before; else the page may draw it with a script
+  if p_result = 'no_link' and not exists (select 1 from hub.growth_check where target_id = t.id and same_at is not null) then p_result := 'unreadable'; end if;
+  v_bad := p_result in ('gone','no_link');
   -- a page that refuses this one read says nothing about a page found gone before
   if p_result = 'unreadable' and v_was is not null then update hub.growth_check set read_at = p_now where target_id = t.id; return; end if;
   insert into hub.growth_check as c (target_id, result, read_at, same_at, bad_since)
@@ -74,13 +80,13 @@ begin
   if v_bad and v_was is null then
     insert into hub.growth_log (target_id, business, week_of, at, outcome, url) values (t.id, t.business, app._week_of(p_now), p_now, 'lost', t.live_url);
   end if;
-  if v_bad <> (v_was is not null) then perform app._growth_todos(t.business, (p_now at time zone 'America/Toronto')::date); end if;
+  perform app._growth_todos(t.business, (p_now at time zone 'America/Toronto')::date);
 end $$;
 
 -- the two To dos
 select pg_temp.patch_fn('app._growth_todos(text,date,boolean)'::regprocedure, $o$v_want text[] := '{}';$o$, $n$v_want text[] := '{}'; v_bad timestamptz;$n$);
 select pg_temp.patch_fn('app._growth_todos(text,date,boolean)'::regprocedure, $o$    -- one planning To do for the promos of the next 28 days
-$o$, $n$    -- pages the server found gone or without our link (0041): asks again when another one is found after a person closed it
+$o$, $n$    -- pages the server found gone or without our link (0041): asks again on Monday, or when another one is found
     select count(*), string_agg(t.name || case c.result when 'gone' then ' (page gone)' else ' (link lost)' end, ', ' order by t.name), max(c.bad_since) into n, v_names, v_bad
       from hub.growth_target t join hub.growth_check c on c.target_id = t.id where t.business = p_business and t.status = 'live' and c.bad_since is not null;
     if n > 0 then
@@ -89,8 +95,8 @@ $o$, $n$    -- pages the server found gone or without our link (0041): asks agai
       values (p_business, 'hub:growth:lost', 'growth', format('Listings or links that are gone: %s', n), left('Put it back, or record the new page. ' || v_names, 500),
               2, v_role, v_op, 'open', '/growth?business=' || p_business, now())
       on conflict (business, ext_id) do update set title = excluded.title, detail = excluded.detail, role = excluded.role, assignee = excluded.assignee, synced_at = now(),
-         status = case when t.status = 'done' and v_bad > t.closed_at then 'open' else t.status end, closed_at = case when t.status = 'done' and v_bad > t.closed_at then null else t.closed_at end,
-         opened_at = case when t.status = 'done' and v_bad > t.closed_at then now() else t.opened_at end;
+         status = case when t.status = 'done' and (p_monday or v_bad > t.closed_at) then 'open' else t.status end, closed_at = case when t.status = 'done' and (p_monday or v_bad > t.closed_at) then null else t.closed_at end,
+         opened_at = case when t.status = 'done' and (p_monday or v_bad > t.closed_at) then now() else t.opened_at end;
     end if;
     -- pages nobody has seen for two weeks: the site refuses a server, so a person looks
     select count(*), string_agg(t.name, ', ' order by t.name) into n, v_names from hub.growth_target t left join hub.growth_check c on c.target_id = t.id
@@ -110,8 +116,10 @@ $n$);
 -- a person's record starts the page afresh: the server reads the page they gave within minutes
 select pg_temp.patch_fn('app.growth_target_save(uuid,jsonb)'::regprocedure, $o$    insert into hub.growth_log (target_id$o$, $n$    delete from hub.growth_check where target_id = t.id;
     insert into hub.growth_log (target_id$n$);
+-- the same page recorded again is a look, not a new link
+select pg_temp.patch_fn('app.growth_target_save(uuid,jsonb)'::regprocedure, $o$app._week_of(now()), v_outcome,$o$, $n$app._week_of(now()), case when v_outcome = 'live' and t.status = 'live' and t.live_url = v_url then 'seen' else v_outcome end,$n$);
 
--- a ready post was published ({business, code, name, url}), is not for us ({..., skip: true}), or goes back on the list ({..., undo: true})
+-- a ready post was published ({business, code, name, url, links: its words link to us}), is not for us ({..., skip: true}), or goes back on the list ({..., undo: true})
 create function app.growth_post_save(p_staff uuid, p jsonb) returns void language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare v_biz text := p ->> 'business'; v_code text := p ->> 'code'; v_url text := btrim(p ->> 'url'); v_id uuid; v_old hub.growth_post;
 begin
@@ -128,7 +136,7 @@ begin
     if v_url is null or v_url !~ '^https://[^[:space:]]+$' then raise exception 'Give the address of the published post (https://...).' using errcode = '22023'; end if;
     if v_old.status = 'posted' then raise exception 'That post is published already. Change its page under Listings and links.' using errcode = '22023'; end if;
     insert into hub.growth_target as t (business, name, kind, steps, status, live_url, live_at, updated_by)
-    values (v_biz, left('Post: ' || btrim(p ->> 'name'), 120), 'backlink', 'A ready post we published. If the page is gone, publish it again and record the new page.', 'live', v_url, now(), p_staff)
+    values (v_biz, left('Post: ' || btrim(p ->> 'name'), 120), case when (p ->> 'links')::boolean then 'backlink' else 'post' end, 'A ready post we published. If the page is gone, publish it again and record the new page.', 'live', v_url, now(), p_staff)
     on conflict (business, name) do update set status = 'live', live_url = excluded.live_url, live_at = now(), updated_by = p_staff, updated_at = now() returning id into v_id;
     delete from hub.growth_check where target_id = v_id;
     insert into hub.growth_log (target_id, business, week_of, outcome, url, staff_id) values (v_id, v_biz, app._week_of(now()), 'live', v_url, p_staff);
@@ -145,8 +153,8 @@ select pg_temp.patch_fn('app.growth_view(uuid)'::regprocedure, $o$'slug', m.slug
 select pg_temp.patch_fn('app.growth_view(uuid)'::regprocedure, $o$    'no_date', $o$, $n$    'posts', coalesce((select jsonb_agg(jsonb_build_object('business', p.business, 'code', p.code, 'status', p.status, 'url', t.live_url)) from hub.growth_post p join mine m on m.slug = p.business
       left join hub.growth_target t on t.id = p.target_id), '[]'),
     'months', coalesce((select jsonb_agg(jsonb_build_object('business', x.business, 'business_name', m.name, 'month', x.month, 'made', x.made, 'lost', x.lost,
-        'live', case when x.month = date_trunc('month', app._today())::date then (select count(*) from hub.growth_target t where t.business = x.business and t.status = 'live' and not t.monthly) end,
-        'sites', case when x.month = date_trunc('month', app._today())::date then (select count(distinct lower(regexp_replace(t.live_url, '^https://(www\.)?([^/:?#]+).*$', '\2'))) from hub.growth_target t where t.business = x.business and t.status = 'live' and t.kind = 'backlink' and not t.monthly) end)
+        'live', case when x.month = date_trunc('month', app._today())::date then (select count(*) from hub.growth_target t where t.business = x.business and t.status = 'live' and not t.monthly and not exists (select 1 from hub.growth_check c where c.target_id = t.id and c.bad_since is not null)) end,
+        'sites', case when x.month = date_trunc('month', app._today())::date then (select count(distinct lower(regexp_replace(t.live_url, '^https://(www\.)?([^/:?#]+).*$', '\2'))) from hub.growth_target t where t.business = x.business and t.status = 'live' and t.kind = 'backlink' and not t.monthly and not exists (select 1 from hub.growth_check c where c.target_id = t.id and c.bad_since is not null)) end)
         order by x.month desc, m.sort, m.slug)
       from (select g.business, g.month, count(distinct l.target_id) filter (where l.outcome = 'live' and not t.monthly) as made, count(distinct l.target_id) filter (where l.outcome = 'lost') as lost
               from (select mm.slug as business, (date_trunc('month', app._today()) - make_interval(months => i))::date as month from mine mm cross join generate_series(0, 5) i) g

@@ -481,7 +481,7 @@ const H: Record<string, Handler> = {
     const p = z.object({ business: slug, code: z.string().max(60), url: z.string().trim().max(500).regex(/^https:\/\/\S+$/, 'Start with https://').optional(), skip: z.literal(true).optional(), undo: z.literal(true).optional() }).parse(raw);
     const post = GROWTH_POSTS.find((x) => x.business === p.business && x.code === p.code);
     if (!post) return { ok: false, message: 'That post is not on the list any more. Reload the page.' };
-    await call('growth_post_save', s.staff_id, json({ ...p, name: `${post.question} (${post.kind})` }));
+    await call('growth_post_save', s.staff_id, json({ ...p, name: `${post.question} (${post.kind})`, links: post.body.includes('{site}') }));
     return ok();
   },
   'growth.operator': async (s, raw) => {
