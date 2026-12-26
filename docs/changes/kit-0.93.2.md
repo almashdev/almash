@@ -1,4 +1,4 @@
-# kit 0.92.2: bank payments pair themselves, emails file themselves (REQ-112)
+# kit 0.93.2: bank payments pair themselves, emails file themselves (REQ-112)
 
 Nothing changes for a brand that only takes the tag. To switch it on, in the brand:
 

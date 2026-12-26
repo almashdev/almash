@@ -9,4 +9,4 @@ new email to the site of the business it was sent to, signed with that business'
 - Every other email goes to `app.inbound_mail_take` (sql/inbound-mail.sql.tmpl), without card and insurance numbers and codes.
 - Screens: `payments/BankReceipts`, `mail-in/MailList`.
 
-How a brand adds it: docs/changes/kit-0.92.2.md in the almash repository.
+How a brand adds it: docs/changes/kit-0.93.2.md in the almash repository.
