@@ -1315,3 +1315,12 @@ How to use this file:
 - Proof: none yet
 - Test: GAP
 - Done when: on each live business, random addresses drawn from every kind of sitemap file answer 200, say index and name themselves as canonical, and no page is held back for being thin, empty or coming soon.
+
+### REQ-135 Every process on every site and app done by hand, start to finish, and made easy
+- Status: in progress
+- Asked: Dec 26 2026 05:55 UTC (owner)
+- Owner: "I need you to simulate every single button press that's ever possible across any of the views and whatever across the website and app for every single one of the builds to make sure that none of the processes are weird or broken or whatever. And also like make sure that you're simulating all the scrolls and like signing, like literally every single part of every single build, and then fixing all of the bugs that you come across, making everything smoother. And if you come across any stupid processes, make those smoother and easier as well."
+- Rule: whole processes, not single buttons: a finger that scrolls the long pages, signs with several strokes, types with the keyboard open, uploads, and goes back halfway, for every role, on test copies with made-up people. Every step that repeats, confuses or is not needed is shortened. One list holds what was done, what broke, what is fixed and what could not be tested. The CarmaCars half has its own number there.
+- Proof: none yet
+- Test: packages/kit/src/native-app/hold-page.test.ts
+- Done when: every process of every role in every business is done start to finish by hand on the fixed version, the faults found are fixed and live, and the list says what could not be tested.
