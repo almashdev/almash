@@ -51,17 +51,13 @@ export function placeNames(places: readonly WorldPlace[]): Map<string, string[]>
 
 const fits = (t: string): boolean => t.length >= 20 && t.length <= 60;
 const cut = (t: string): string => (t.length <= 60 ? t : t.slice(0, 60).replace(/[\s,:-]+\S*$/, ''));
-/** A title of 20 to 60 characters. `cores`: what the page is about, said shorter and shorter; every one says all its choices.
+/** A title of 20 to 60 characters, a few longer (a place name is never cut: it tells two places apart). `cores`: what the page is about, said shorter and shorter; every one says all its choices.
  *  `names`: the names of the place from `placeNames`, or null for a page with no place. `after` fills a title that is too short. */
 export function placeTitle(cores: readonly string[], names: readonly string[] | null, after: string): string {
   const last = cores[cores.length - 1]!;
   if (!names) return cores.find(fits) ?? cut(cores[0]!.length < 20 ? `${cores[0]!}${after}` : last);
   for (const c of cores) for (const n of names) if (fits(`${c} in ${n}`)) return `${c} in ${n}`;
-  let name = names[names.length - 1]!;
-  if (`${last} in ${name}`.length < 20) return cut(`${last} in ${name}${after}`);
-  // the last way: the first words of the name ("Niagara" of Niagara-on-the-Lake)
-  const long = () => `${last} in ${name}`.length > 60;
-  for (const part of [/^(Municipality|District|Township|City|Province|State) of (the )?/, /[/(].*/, / near .*/]) if (long()) name = name.replace(part, '').trim();
-  while (long() && /[ -]/.test(name)) name = name.replace(/[ -][^ -]*$/, '').replace(/([ -](on|the|of|and|in|sur|de|du|la|le|des))+$/i, '').replace(/,$/, '');
-  return cut(`${last} in ${name}`);
+  // none fits: the shortest words with the whole name. A search engine cuts what it does not show; two places with one title are worse
+  const whole = `${last} in ${names.reduce((a, b) => (b.length < a.length ? b : a))}`;
+  return whole.length < 20 ? cut(`${whole}${after}`) : whole;
 }

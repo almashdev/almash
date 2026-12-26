@@ -8,6 +8,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.98.2 (REQ-120): lists under the iPhone's bar keep the space between their cards: docs/changes/kit-0.98.2.md.
 
+0.98.1 (REQ-134): a page title never cuts the name of a place: docs/changes/kit-0.98.1.md.
 0.98.0 (REQ-112): `supplier-quotes` with `sql/supplier-quotes.sql.tmpl`: supplier prices side by side; `sql/step-reminders.sql.tmpl` and `nextCard` in `steps`: docs/changes/kit-0.98.0.md.
 0.95.1 (REQ-120): pages with a list open again under the iPhone's bar: docs/changes/kit-0.95.1.md.
 0.93.2 (REQ-112): bank payments pair themselves and emails file themselves: `mail-in` (the door, the reader, `MailList`), `payments` `interac-dkim`, `etransfer-notice`, `BankReceipts`, `sql/bank-receipts.sql.tmpl`, `sql/inbound-mail.sql.tmpl` and the mailbox script `assets/mail-in/mail-in.gs`: docs/changes/kit-0.93.2.md. Every page as sitemap files worked out from their number: `seo` `PagePart`, `fileResponse`, `indexResponse`, `sitemapLane`, and `almash-sitemap-check` (REQ-134).

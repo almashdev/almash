@@ -19,11 +19,11 @@ test('no two places share a name, and a plain name stands only where one place h
   assert.equal(twice, 0);
   assert.deepEqual(names.get('canada'), ['Canada']);
 });
-test('a title is 20 to 60 characters and different for every place', () => {
+test('a title has 20 characters or more, nearly always at most 60, and is different for every place', () => {
   for (const cores of [['Phones'], ['Sell My iPhone 13'], ['Sell My Samsung Galaxy S25 Ultra 256GB Like New', 'Sell Galaxy S25 Ultra 256GB', 'Galaxy S25 Ultra 256GB']]) {
-    const seen = new Set<string>(); let same = 0;
-    for (const p of places) { const t = placeTitle(cores, names.get(p.slug)!, ': Prices and How It Works'); assert.ok(t.length >= 20 && t.length <= 60, `${t.length} ${t}`); if (seen.has(t)) same++; seen.add(t); }
-    assert.ok(same <= places.length / 1000, `${cores[0]}: ${same} the same`);
+    const seen = new Set<string>(); let same = 0, over = 0;
+    for (const p of places) { const t = placeTitle(cores, names.get(p.slug)!, ': Prices and How It Works'); assert.ok(t.length >= 20 && t.length <= 130, `${t.length} ${t}`); if (t.length > 60) over++; if (seen.has(t)) same++; seen.add(t); }
+    assert.equal(same, 0, cores[0]); assert.ok(over <= places.length / 20, `${cores[0]}: ${over} of ${places.length} over 60`);
   }
 });
 test('a page with no place', () => {
