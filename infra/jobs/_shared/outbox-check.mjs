@@ -23,10 +23,15 @@ try {
   await show('chats by status and last writer', ['app.chat_conversation', 'app.chat_message'], `
     select c.status, m.sender as last_writer, count(*)::int as n, min(m.at)::date as oldest, max(m.at)::date as newest
     from app.chat_conversation c join lateral (select sender, at from app.chat_message where conversation_id = c.id order by id desc limit 1) m on true group by 1, 2 order by 1, 2`);
+  // the shape of a message: its small plain words only. Names, quoted parts, addresses and anything with a digit read as _
+  const shape = (m) => String(m).slice(0, 400).replace(/(["'`]).*?\1/g, '_').split(/\s+/).map((w) => (/^[a-z]{1,14}[.,:;]?$/.test(w) ? w : '_')).join(' ').replace(/_( _)+/g, '_').slice(0, 160);
   for (const t of ['app.site_error', 'app.client_error']) {
     await show(`${t}, last 7 days`, [t], `
       select split_part(split_part(coalesce(path, '-'), '?', 1), '/', 2) as part, count(*)::int as n, max(at)::date as newest,
         count(distinct md5(coalesce(message, '')))::int as different from ${t} where at > now() - interval '7 days' group by 1 order by 2 desc limit 20`);
+    if (await has(t)) for (const r of await sql.unsafe(`select split_part(split_part(coalesce(path, '-'), '?', 1), '/', 2) as part, message, count(*)::int as n, min(at) as first, max(at) as last from ${t} where at > now() - interval '7 days' group by 1, 2 order by 3 desc limit 12`)) {
+      console.log(' ', r.part, r.n, r.first.toISOString().slice(0, 16), r.last.toISOString().slice(0, 16), shape(r.message));
+    }
   }
 } catch (e) { console.log('ERROR', String(e.message).slice(0, 200)); }
 await sql.end();
