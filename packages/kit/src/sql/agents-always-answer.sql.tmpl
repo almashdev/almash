@@ -35,6 +35,18 @@ alter table app.agent_handback_told enable row level security;
 revoke all on app.agent_handback_told from public, anon, authenticated, service_role;
 grant select on app.agent_handback_told to service_role;
 
+-- the email behind a fixed text, on a site whose own code sends the emails. The route takes it (op 'held') and it is gone.
+create table app.agent_hold_mail (
+  id bigint generated always as identity primary key,
+  tool text not null check (length(tool) <= 60),
+  args jsonb not null,
+  answer jsonb not null,
+  at timestamptz not null default now()
+);
+alter table app.agent_hold_mail enable row level security;
+revoke all on app.agent_hold_mail from public, anon, authenticated, service_role;
+grant select on app.agent_hold_mail to service_role;
+
 -- the settle time of a live chat is over: asked with this on, app._agent_work also lists who wrote a moment ago
 create or replace function app._agent_chat_wait(p_taken boolean) returns interval
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
@@ -70,6 +82,9 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select t.tool, jsonb_build_object(t.target_key, split_part(split_part(p_item.source_ref, '@', 1), ':', 2), t.body_key, app._agent_hold_text())
     from app.agent_tool t where t.role = p_item.role and t.body_key is not null and t.needs[1] = split_part(p_item.source_ref, ':', 1) and t.required <@ array[t.target_key, t.body_key]
    order by t.tool limit 1 $$;
+-- Does the answer of that call name an email that the site's own code sends? A business whose database sends it says no.
+create function app._agent_hold_mail(p_answer jsonb) returns boolean
+language sql immutable set search_path = pg_catalog, pg_temp as $$ select false $$;
 create function app._agent_hold(p_item app.agent_item) returns boolean
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare h record; t app.agent_tool; r app.agent_role; a jsonb; v jsonb; v_conv text := split_part(p_item.source_ref, '@', 1); v_err text;
@@ -91,6 +106,7 @@ begin
   end;
   insert into app.agent_call (item_id, tool, args, hash, target, state, answer)
   values (p_item.id, 'holding', a, md5('holding' || a::text), app._agent_norm(a ->> t.target_key), case when v_err is null then 'done' else 'refused' end, left(coalesce(v_err, app._agent_clean(v)::text), 12000));
+  if v_err is null and app._agent_hold_mail(v) then insert into app.agent_hold_mail (tool, args, answer) values (h.tool, a, v); end if;
   return v_err is null;
 end $$;
 
@@ -122,6 +138,11 @@ select pg_temp.patch_fn('app.agent_op(text,text,jsonb)'::regprocedure, $o$  if p
       perform app._agent_finished(e, null); v_n := v_n + 1;
     end loop;
     return jsonb_build_object('ok', true, 'held', v_n);
+  end if;
+  if p_op = 'held' then
+    with gone as (delete from app.agent_hold_mail where at > '-infinity' returning *)
+    select jsonb_build_object('ok', true, 'mails', coalesce(jsonb_agg(jsonb_build_object('tool', g.tool, 'args', g.args, 'answer', g.answer) order by g.id), '[]')) into v from gone g where g.at > now() - interval '1 day';
+    return v;
   end if;
   if p_op = 'next' then$n$);
 -- a wait over a limit goes to a person at once, with no run
@@ -314,7 +335,7 @@ do $$
 declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app'
-     and p.proname in ('_agent_waits_on', '_agent_wrote', '_agent_hold_text', '_agent_hold_call', '_agent_hold', '_agent_finished', '_agent_handbacks_remind', '_agent_over', '_agent_person_wrote', '_agent_gives', '_agent_promise_error') loop
+     and p.proname in ('_agent_waits_on', '_agent_wrote', '_agent_hold_text', '_agent_hold_call', '_agent_hold_mail', '_agent_hold', '_agent_finished', '_agent_handbacks_remind', '_agent_over', '_agent_person_wrote', '_agent_gives', '_agent_promise_error') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

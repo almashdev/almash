@@ -76,6 +76,15 @@ insert into app.agent_item (role, source, source_ref, title, status, finished_at
 select app._agent_handbacks_tick(now() + interval '2 minutes');
 select test.eq('they go back to the agents after it', (select count(*) from app.agent_item where status = 'queued' and source_ref ~ ':k[678]@'), 3::bigint);
 select test.eq('done with only the fixed text sent is not done', pg_temp.fin(pg_temp.at('k7'), 'done'), 'handed_back');
+-- a site whose own code sends the email behind a reply gets it, once
+select test.eq('no email waits where the database sends it', pg_temp.an('held') -> 'mails', '[]'::jsonb);
+create or replace function app._agent_hold_mail(p_answer jsonb) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$ select p_answer is not null $$;
+insert into app.an_chat values ('k10', 1000); update app.agent_setting set swept_at = null; select pg_temp.an('sweep');
+select pg_temp.fin(pg_temp.at('k10'), 'hand_back');
+create temp table an_mail as select pg_temp.an('held') -> 'mails' as m;
+select test.eq('the email of the fixed text goes to the site', (select m #>> '{0,tool}' || ' ' || (m #>> '{0,args,id}') || ' ' || jsonb_array_length(m) || ' ' || (m #>> '{0,args,text}' = app._agent_hold_text()) from an_mail), 'chat_reply k10 1 true');
+select test.eq('and only once', pg_temp.an('held') -> 'mails', '[]'::jsonb);
+create or replace function app._agent_hold_mail(p_answer jsonb) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$ select false $$;
 -- three stops
 update app.agent_item set status = 'running', attempts = 3, claimed_at = now() - interval '1 hour' where source_ref like 'chat:k8@%';
 update app.an_chat set waits_from = 801 where id = 'k8'; delete from app.agent_call where tool = 'holding' and target = 'k8';

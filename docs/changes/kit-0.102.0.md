@@ -15,7 +15,7 @@
 
 - A limit of the day, or a run cut off by the budget, gives the conversation to a person at once.
 
-**Placeholders:** `{{STAFF_TABLE}}`, `{{STAFF_ACTIVE}}`, `{{STAFF_ADMIN}}`, `{{TODO_PERSON}}`, `{{TIMEZONE}}`. **Hook:** `app._agent_hold_call(item)` for a message tool that asks for more than its target and its body. `app._agent_person_wrote(conv, since)`: whether a person of the team wrote there; without it a person closes the To do of a conversation that got the fixed text.
+**Placeholders:** `{{STAFF_TABLE}}`, `{{STAFF_ACTIVE}}`, `{{STAFF_ADMIN}}`, `{{TODO_PERSON}}`, `{{TIMEZONE}}`. **Hook:** `app._agent_hold_call(item)` for a message tool that asks for more than its target and its body. `app._agent_person_wrote(conv, since)`: whether a person of the team wrote there; without it a person closes the To do of a conversation that got the fixed text. `app._agent_hold_mail(answer)`: a site whose own code sends the email of a reply says yes when the answer names one, and passes `held` to `agentRoute`: it sends the email of the fixed text too.
 
 **Runner (`agents/`).** Says whether the customer got an answer, hands waiting conversations over while the agents are paused, and writes a heartbeat that the server health check reads. The limit of the month is as before. It works with a site that has not taken the migration yet.
 
