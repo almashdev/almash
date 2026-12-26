@@ -1,0 +1,42 @@
+-- Native form attestation storage (kit attest, from Boook REQ-094 migration 0076). Two tables behind the server role:
+--   app.attest_key   an attested iPhone key: id, public key (PEM), counter (a replayed assertion is refused)
+--   app.attest_seen  challenge ids already used (a challenge works once); rows older than an hour go on the way
+-- Functions (service role only; pgKeyStore in @almash/kit/attest/pg calls them): attest_key_get(text), attest_key_put(jsonb),
+-- attest_key_bump(jsonb) (false when the counter did not rise), attest_seen(text) (true the first time).
+-- Setting `app_attest` ("on", "off" or "auto") belongs to the business's settings table; read it with attestRequired.
+create table app.attest_key (
+  key_id       text primary key,
+  public_key   text not null,
+  counter      bigint not null default 0 check (counter >= 0),
+  created_at   timestamptz not null default now(),
+  last_used_at timestamptz
+);
+create table app.attest_seen (
+  id         text primary key,
+  expires_at timestamptz not null
+);
+create index attest_seen_expires on app.attest_seen (expires_at);
+alter table app.attest_key enable row level security;
+alter table app.attest_seen enable row level security;
+revoke all on app.attest_key, app.attest_seen from public, anon, authenticated, service_role;
+
+create function app.attest_key_get(p_key_id text) returns jsonb language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select jsonb_build_object('public_key', public_key, 'counter', counter) from app.attest_key where key_id = p_key_id
+$$;
+create function app.attest_key_put(p jsonb) returns void language sql security definer set search_path = pg_catalog, pg_temp as $$
+  insert into app.attest_key (key_id, public_key) values (p ->> 'key_id', p ->> 'public_key') on conflict (key_id) do nothing
+$$;
+create function app.attest_key_bump(p jsonb) returns boolean language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  update app.attest_key set counter = (p ->> 'counter')::bigint, last_used_at = now()
+   where key_id = p ->> 'key_id' and counter < (p ->> 'counter')::bigint;
+  return found;
+end $$;
+create function app.attest_seen(p_id text) returns boolean language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  delete from app.attest_seen where expires_at < now();
+  insert into app.attest_seen (id, expires_at) values (p_id, now() + interval '1 hour') on conflict do nothing;
+  return found;
+end $$;
+revoke all on function app.attest_key_get(text), app.attest_key_put(jsonb), app.attest_key_bump(jsonb), app.attest_seen(text) from public, anon, authenticated;
+grant execute on function app.attest_key_get(text), app.attest_key_put(jsonb), app.attest_key_bump(jsonb), app.attest_seen(text) to service_role;
