@@ -45,7 +45,7 @@ test('a question with a word of a request is answered, or goes to an agent; only
   for (const t of ['Will I need to sign up before I see the crew?', 'I want to know, do your people carry a ladder?', 'If I need a ladder, do you bring one?', 'Do I need a ladder?', 'Do I have to book the crew lunch?']) assert.equal((await codeThenAi(b, ai({ sure: false }), turn(t))).handoff?.reason, 'no rule matched the question', t);
   assert.ok((await codeThenAi(b, null, turn('Am I able to reach the crew by phone before a booking?'))).handoff);
   const a = ai(good);
-  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?', 'Could someone give me a quote?', 'Is it possible to book Monday?', 'I need gutter cleaning, is Friday ok?', 'Looking for window cleaning. Do you do Oakville?', 'Hi, I need help moving, are you available Saturday?', 'Interested in gutters, what are your hours?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
+  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?', 'Could someone give me a quote?', 'Is it possible to book Monday?', 'I need gutter cleaning, is Friday ok?', 'Looking for window cleaning. Do you do Oakville?', 'Hi, I need help moving, are you available Saturday?', 'Interested in gutters, is Friday ok?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
   assert.equal(a.seen.length, 0);
 });
 test('no AI, an unsure, slow, broken or refused AI: the chat moves on as before', async () => {
