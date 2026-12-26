@@ -197,8 +197,17 @@ test('items come as cards: liked first, turned down left out, an unknown amount 
   assert.ok((await ask('a tent')).handoff);
   assert.ok((await ask(askAbout({ name: 'the drill' }))).handoff);
   assert.equal((await ask('drill, sam@example.test')).meta.ui, undefined);
+  assert.equal((await ask('where is my order of a drill')).meta.ui, undefined);
+  // a card named like a complaint is still an item; the same words about something this chat was not shown are not
+  const shown = [{ sender: 'ai' as const, body: 'x', meta: { ui: { cards: [{ id: 'n', name: 'Tennis court net' }] } } }];
+  assert.equal((await runAgent(b, stop, { history: shown, text: 'I am interested in Tennis court net.' })).handoff?.escalation, undefined);
+  assert.equal((await ask('I am interested in Tennis court net.')).handoff?.escalation, 'legal');
+  // a question with choices only, and an email only business
+  const c = await runAgent({ ...brand, emailOnly: true, items: async () => ({ reply: 'Which kind?', cards: [], choices: ['Home', 'Work'] }) }, stop, { history: [], text: 'cleaning' });
+  assert.deepEqual(c.meta.ui, { choices: ['Home', 'Work'] }); assert.doesNotMatch(c.reply!, /phone/);
 });
 test('what somebody wants is never taken for their name', () => {
   for (const s of ['I am interested in Party tent.', "I'm looking for a cleaner", 'i am not sure', 'I am from Whitby']) assert.equal(nameIn(s, false), undefined, s);
+  for (const [s, asked] of [['Happy Singh', true], ['David On', true], ['my name is Jane Free', false]] as const) assert.equal(nameIn(s, asked), s.replace('my name is ', ''));
   assert.equal(nameIn("I'm Maya Chen from Whitby", false), 'Maya Chen');
 });

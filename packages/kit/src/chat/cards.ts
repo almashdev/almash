@@ -15,6 +15,9 @@ export const MAX_CARDS = 4;
 /** What "Ask about this" says for the visitor. The planner reads it as a wish and asks for a name and a way to answer. */
 export const askAbout = (c: Pick<ChatCard, 'name'>): string => `I am interested in ${c.name}.`;
 export const isAskAbout = (text: string): boolean => /^I am interested in .+\.$/.test(text.trim());
+/** The visitor tapped "Ask about this" on a card of this chat: a name like "Tennis court net" is an item, not a complaint. */
+export const asksShown = (text: string, history: ReadonlyArray<{ meta?: unknown }>): boolean =>
+  isAskAbout(text) && history.some((t) => ((t.meta as { ui?: ChatUi } | null | undefined)?.ui?.cards ?? []).some((c) => askAbout(c) === text.trim()));
 
 const path = (v: string | undefined, max: number): string | undefined => (v && v.length <= max && /^\/(?!\/)[^\s"'<>\\]*$/.test(v) ? v : undefined);
 /** The cards worth showing: none the visitor turned down, the liked ones first, at most four, only addresses of this site. */

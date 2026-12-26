@@ -28,12 +28,14 @@ export interface VisitorDeps {
 export const WAITING_TAIL = 'A team member will still get back to you.';
 const TOKEN = /^[0-9a-f]{64}$/;
 
-/** One visitor request: action open | poll | typing | taste | send | contact | person. Never throws: a failure is `{ok:false}`. */
+/** One visitor request: action open | hello | poll | typing | taste | send | contact | person. Never throws: a failure is `{ok:false}`. */
 export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
   const action = String(body.action ?? '');
   const token = typeof body.token === 'string' && TOKEN.test(body.token) ? body.token : '';
   try {
-    if (action === 'open') { const o = await d.db.open({ token, vid: body.vid, page: pageField(body.page, 2000) ?? null, item: body.item, name: body.name, email: body.email, phone: body.phone, greeting: body.greet ? d.greeting?.(String(body.page ?? '') || null) ?? undefined : undefined }); return { ...o, choices: d.choices?.(String(body.page ?? '') || null) ?? [], tastes: !!d.db.taste }; }
+    // what an empty chat shows when it opens: read only, nothing is stored
+    if (action === 'hello') { const choices = d.choices?.(String(body.page ?? '') || null) ?? []; return { ok: true, choices, greeting: choices.length ? d.greeting?.(String(body.page ?? '') || null) ?? null : null }; }
+    if (action === 'open') { return await d.db.open({ token, vid: body.vid, page: pageField(body.page, 2000) ?? null, item: body.item, name: body.name, email: body.email, phone: body.phone, greeting: body.greet ? d.greeting?.(String(body.page ?? '') || null) ?? undefined : undefined }); }
     if (!token) return { ok: false, error: 'not_found' };
     if (action === 'poll') return await d.db.poll(token, Number(body.after) || 0);
     if (action === 'taste') return d.db.taste ? await d.db.taste(token, { item: typeof body.item === 'string' ? body.item.slice(0, 120) : null, liked: typeof body.liked === 'boolean' ? body.liked : null }) : { ok: false, error: 'action' };

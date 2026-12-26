@@ -14,17 +14,18 @@ export function contactIn(text: string): { email?: string; phone?: string } {
   return { ...(e ? { email: e.toLowerCase() } : {}), ...(p ? { phone: p.replace(/[^\d+]/g, '') } : {}) };
 }
 const NAMEWORD = /^[A-Za-zÀ-ÿ'’-]{2,24}$/;
-const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today',
-  // "I am interested in ...", "I'm looking for ..." say what is wanted, not who asks
-  'interested', 'looking', 'searching', 'trying', 'hoping', 'wondering', 'asking', 'calling', 'writing', 'planning', 'thinking', 'moving', 'going', 'having', 'getting', 'not', 'just', 'still', 'also', 'very', 'really', 'new', 'here', 'in', 'at', 'from', 'on', 'for', 'with', 'about', 'the', 'ready', 'happy', 'sorry', 'unable', 'available', 'located', 'based', 'free']);
+const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today']);
+// "I am interested in ...", "I'm looking for ..." say what is wanted, not who asks: only for the first word after "I am"
+const NOT_AFTER_IAM = new Set(['interested', 'looking', 'searching', 'trying', 'hoping', 'wondering', 'asking', 'calling', 'writing', 'planning', 'thinking', 'moving', 'going', 'having', 'getting', 'not', 'just', 'still', 'also', 'very', 'really', 'new', 'here', 'in', 'at', 'from', 'on', 'for', 'with', 'about', 'the', 'ready', 'happy', 'sorry', 'unable', 'available', 'located', 'based', 'free']);
 /** A full name: "my name is Maya Chen", "I'm Maya Chen", or a bare "Maya Chen" when the assistant just asked for the name. */
 export function nameIn(text: string, asked: boolean): string | undefined {
   const t = text.replace(EMAIL, ' ').replace(PHONE, ' ').replace(/\s+/g, ' ').trim();
   const m = t.match(/\b(?:my name is|name is|name's|i am|i'm|im|this is)\s+([A-Za-zÀ-ÿ'’-]+(?:\s+[A-Za-zÀ-ÿ'’-]+){0,2})/i)
     ?? t.match(/\bname\s*[:\-]\s*([A-Za-zÀ-ÿ'’-]+(?:\s+[A-Za-zÀ-ÿ'’-]+){0,2})/i);
+  if (m && /^(i am|i'm|im)\b/i.test(m[0]) && NOT_AFTER_IAM.has(m[1]!.split(' ')[0]!.toLowerCase())) return undefined;
   const cand = m ? m[1]! : asked ? t.replace(/[,.;]+$/g, '') : '';
   const cut: string[] = [];
-  for (const w of cand.split(' ').filter(Boolean).filter((x) => !/^(and|my|email|phone|number|is)$/i.test(x))) { if (!NAMEWORD.test(w) || NOT_NAME.has(w.toLowerCase())) break; cut.push(w); }
+  for (const w of cand.split(' ').filter(Boolean).filter((x) => !/^(and|my|email|phone|number|is)$/i.test(x))) { if (!NAMEWORD.test(w) || NOT_NAME.has(w.toLowerCase()) || (m && cut.length && /^(in|at|from|on|for|with|about|the)$/.test(w))) break; cut.push(w); }
   if (!cut.length || cut.length > 3 || (!m && cut.length < 2)) return undefined;
   return cut.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
 }

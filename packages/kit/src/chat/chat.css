@@ -50,7 +50,7 @@
 .akch-card .akch-card__price{color:var(--text,#111);font-weight:600}
 .akch-card__row{clear:both;display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
 .akch-card__row>*,.akch-choices button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.35rem .75rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);font:inherit;font-size:.95rem;text-decoration:none;cursor:pointer}
-.akch-card__row [aria-pressed=true]{border-color:var(--text,#111);box-shadow:inset 0 0 0 1px var(--text,#111);font-weight:700}
+.akch-card__row [data-on=true]{border-color:var(--text,#111);box-shadow:inset 0 0 0 1px var(--text,#111);font-weight:700}
 .akch-card__row .akch-card__ask{background:var(--brand,#111);border-color:var(--brand,#111);color:var(--on-brand,#fff)}
 .akch-card--no{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.25rem .75rem;color:var(--muted,#555)}
 .akch-card--no .akch-link{min-height:44px;font:inherit;cursor:pointer}
