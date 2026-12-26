@@ -41,7 +41,7 @@ function Open({ label, quiet, children, testId }: { label: ReactNode; quiet?: bo
 // ---------------------------------------------------------------- what we want
 /** What we want prices for: new, or changed. `start` opens it filled in, for an order or a job. */
 export function QuoteItemForm({ words, item, start, done }: { words: QuoteWords; item?: QuoteItem; start?: QuoteStart; done?: () => void }) {
-  const { busy, error, save } = useSave(words, done), [work, setWork] = useState(item?.work ?? words.buys === 'work'), [rev] = useState(item?.rev);
+  const { busy, error, save } = useSave(words, done), [work, setWork] = useState(item?.work ?? start?.work ?? words.buys === 'work'), [rev] = useState(item?.rev);
   const send = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget), t = (k: string) => String(f.get(k) ?? '');

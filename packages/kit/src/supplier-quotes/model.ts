@@ -12,7 +12,7 @@ export interface QuoteBoard { items: QuoteItem[]; suppliers: QuoteSupplier[] }
 /** The business's words. api: the route of createSupplierQuotes. kinds: its kinds of supplier. buys: what it asks prices for. */
 export interface QuoteWords { api: string; kinds: Array<[string, string]>; buys: 'products' | 'work' | 'both'; currencies?: string[] }
 /** What a page may open the form with: an item for an order or a job. */
-export interface QuoteStart { title: string; about_kind?: string; about_ref?: string; quantity?: number | null; spec?: string }
+export interface QuoteStart { title: string; about_kind?: string; about_ref?: string; quantity?: number | null; spec?: string; work?: boolean }
 
 /** The currency is never filled in for the person: "$" can be Canadian or US. */
 export const CURRENCIES = ['CAD', 'USD', 'CNY', 'EUR', 'GBP', 'HKD'];
