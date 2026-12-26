@@ -15,6 +15,10 @@ in the page itself (`role="alert"` or `role="status"` in `main`, not a floating 
 **Fix.** The same `<KeepPlace />` puts back what was typed when the page answers with a refusal (`role="alert"` in `main`). It is kept in memory
 for ten seconds, never stored, and never for a password or a file.
 
+**Fault 4.** On a phone a choice was a 13 px dot in a 24 px row: two choices under each other were hard to hit.
+
+**Fix.** `ui/button-motion.css`: on a touch screen the box is 20 px and its row 44 px. A brand's own size still wins.
+
 **What a brand does.** Boook, TokenRocket and almash.ca: put `<KeepPlace />` in the portal layout and in the layout of the customer pages. The
 others: nothing, unless an action redirects to its own page.
 
