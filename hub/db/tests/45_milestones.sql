@@ -25,3 +25,26 @@ select test.eq('old visitor numbers count for nothing', app.milestone_tick(pg_te
 select app.milestone_save('msone', 6, 5, pg_temp.t('1 day'));
 select test.eq('a new day tells again, and yesterday''s requests are gone', app.milestone_tick(pg_temp.t('1 day')), 4);
 select app.milestone_save('msone', 0, 0, pg_temp.t('1 day'));
+-- the same milestones by text (0050): to the owner's mobile, once, inside the text hours, only when there is a number and a line
+delete from hub.milestone_hit where true;
+delete from hub.setting where key = 'milestones.text_to';
+insert into hub.comms_line (id, e164, label) values ('ms-line', '+14165550100', 'Shared line') on conflict do nothing;
+update hub.staff set phone_e164 = null where is_owner;
+select app.milestone_save('msone', 6, 5, pg_temp.t('2 days'));
+select test.eq('two days on, milestones again', app.milestone_tick(pg_temp.t('2 days')), 4);
+select test.ok('no number: no text', app.milestone_text(pg_temp.t('2 days')) is null);
+insert into hub.setting (key, value) values ('milestones.text_to', '"+14165550199"');
+select test.ok('at night: no text', app.milestone_text(pg_temp.t('2 days 13 hours')) is null);
+create temp table ms_text as select app.milestone_text(pg_temp.t('2 days 1 minute')) as t;
+select test.eq('to that number', (select t ->> 'to' from ms_text), '+14165550199');
+select test.ok('every milestone in one text, all businesses first', (select t ->> 'body' like 'Milestone. All businesses: 5 visitors at once; All businesses: 5 requests in a day; %: 5 visitors at once; %' from ms_text));
+select test.ok('once', app.milestone_text(pg_temp.t('2 days 2 minutes')) is null);
+delete from hub.setting where key = 'milestones.text_to';
+select test.mk_staff('msowner', true);
+update hub.staff set phone_e164 = '+14165550188' where is_owner;
+update hub.milestone_hit set texted_at = null where true;
+select test.eq('else to the owner''s saved mobile', app.milestone_text(pg_temp.t('2 days 3 minutes')) ->> 'to', '+14165550188');
+-- reached in the evening, texted when the hours open the next morning
+delete from hub.milestone_hit where true;
+insert into hub.milestone_hit values ('all', 'live', (pg_temp.t('3 days 13 hours') at time zone 'America/Toronto')::date, 25, pg_temp.t('3 days 13 hours'));
+select test.ok('the evening one goes at nine', app.milestone_text(pg_temp.t('3 days 23 hours')) ->> 'body' like '%25 visitors at once.');

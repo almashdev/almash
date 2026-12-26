@@ -77,6 +77,10 @@ export async function ownWork(sql) {
   console.log(JSON.stringify({ people_waiting: waits.map((r) => `${r.business} ${r.kind}: ${r.n}, ${r.told} told, oldest ${r.oldest.toISOString()}`) }));
   const told = await sql`select template, status, count(*)::int n, max(sent_at) last, (array_agg(regexp_replace(error, '[^ ]*@[^ ]*', '[email]', 'g') order by created_at desc))[1] error from hub.email_outbox where template in ('waiting_new', 'waiting_day') and created_at > now() - interval '2 days' group by 1, 2`;
   console.log(JSON.stringify({ waiting_emails: told }));
+  // REQ-144: was each source's number read lately, and can a text reach the owner: yes or no and ages, never a count or a number
+  const read = await sql`select source, (extract(epoch from now() - live_at))::int live_ago, requests_day = (now() at time zone 'America/Toronto')::date as requests_today from hub.milestone_count order by source`;
+  const [phone] = await sql`select coalesce((select nullif(btrim(value #>> '{}'), '') from hub.setting where key = 'milestones.text_to'), (select phone_e164 from hub.staff where is_owner and status = 'active')) ~ '^[+][1-9][0-9]{6,14}$' as on_file, (select count(*)::int from hub.comms_line) as lines`;
+  console.log(JSON.stringify({ milestones: read.map((r) => `${r.source}: visitors ${r.live_ago === null ? 'never read' : `read ${r.live_ago}s ago`}, requests ${r.requests_today ? 'read today' : 'not read today'}`), text_number_on_file: phone.on_file === true, shared_line: phone.lines > 0 }));
   const mail = await sql`select status, count(*)::int n from hub.email_outbox where created_at > now() - interval '7 days' or status = 'queued' group by status order by status`;
   console.log(JSON.stringify({ hub_emails_7_days: Object.fromEntries(mail.map((r) => [r.status, r.n])) }));
 }

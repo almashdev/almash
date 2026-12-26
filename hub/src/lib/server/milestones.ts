@@ -6,7 +6,7 @@ import { callBusiness, type BizResult } from './bizclient.ts';
 import { env } from './env.ts';
 import { signer } from './keys.ts';
 
-// The two numbers of every business for the milestone emails (0049, REQ-144): people on the site now and requests made today
+// The two numbers of every business for the milestone emails and texts (0049, 0050, REQ-144): people on the site now and requests made today
 // (Toronto). A request is an order of the business's own list; a checkout nobody paid is not one. A number that could not be
 // read stays as it was (app.milestone_save), so a business that does not answer never adds or removes anything.
 export interface Counts { live: number | null; requests: number | null }
@@ -73,4 +73,9 @@ export async function readMilestones(): Promise<void> {
     [...brands.map((b): [string, () => Promise<Counts>] => [b, () => brandCounts(b)]), ['carmacars', carmacarsCounts]],
     (source, c) => call('milestone_save', source, c.live, c.requests, at));
   await call('milestone_tick');
+  // the same milestones as one text to the owner's phone (0050); a text that fails is not sent again, the email has it
+  const text = await call<{ from: string; to: string; body: string } | null>('milestone_text');
+  if (!text) return;
+  const { quoSendText } = await import('./quo-send.ts');   // loaded here: it is server-only, and the unit tests import this file
+  if (!(await quoSendText(text.from, text.to, text.body)).ok) console.error('[hub] milestone text not sent');
 }

@@ -1401,8 +1401,8 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 26 2026 19:33 UTC (owner)
 - Owner: "there should be like a notification anytime there's a milestone for a number of visitors live or a number of requests in a day across all businesses and across each business."
-- Rule: milestones are 5, 10, 25, 50, 100, 250, 500, 1000 and up (CarmaCars starts at 10), each told once a day. Each Almash business and the all-business total (CarmaCars included) by email from the hub; CarmaCars' own by its Admin alert (CarmaCars REQ-1464). PiggyBank is kept apart from the hub and is not counted yet.
+- Rule: milestones are 5, 10, 25, 50, 100, 250, 500, 1000 and up (CarmaCars starts at 10), each told once a day. Each Almash business and the all-business total (CarmaCars included) by email from the hub, and by a text to the owner's phone inside the text hours (a notification must reach the phone; Dec 26 20:28 UTC); CarmaCars' own by its Admin alert (CarmaCars REQ-1467). PiggyBank is kept apart from the hub and is not counted yet.
 - Proof: none yet (hub migration 0049, CarmaCars migration 7860)
 - Test: hub/db/tests/45_milestones.sql, hub/src/lib/server/milestones.test.ts
-- Done when: live, and a real milestone email arrived at info@almash.ca.
+- Done when: live, and a real milestone email arrived at info@almash.ca and a text on the owner's phone.
 

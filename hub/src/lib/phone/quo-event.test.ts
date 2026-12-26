@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseQuo, signQuo, signQuoLegacy, verifyQuo } from '../../../../packages/kit/src/comms/quo.ts';
 import { SAMPLES, OUR, THEM } from '../../../../packages/kit/src/comms/quo-samples.ts';
-import { lineFor, permanentDbError, recordPayload } from './quo-event.ts';
+import { isMilestoneText, lineFor, permanentDbError, recordPayload } from './quo-event.ts';
 
 // The hub's webhook (0018): a delivery is checked on the raw body first (fail closed), then read into one comms_record.
 const SECRET = 'whsec_' + Buffer.from('hub test signing secret, 32 bytes').toString('base64');
@@ -55,4 +55,11 @@ test('the line: the number the delivery names when it is ours, else the first li
 
 test('bad data from Quo is acknowledged (no retries); anything else is retried', () => {
   assert.deepEqual(['22007', '22P02', '23514', '23505', '40001', undefined].map(permanentDbError), [true, true, true, false, false, false]);
+});
+
+test('the hub\'s own milestone text is known, a customer\'s words are not', () => {
+  const t = (direction: string, body: string) => isMilestoneText({ channel: 'text', direction, body });
+  assert.equal(t('out', 'Milestone. All businesses: 25 visitors at once; Boook: 5 requests in a day.'), true);
+  assert.equal(t('in', 'Milestone. All businesses: 25 visitors at once.'), false);
+  assert.equal(t('out', 'Milestone birthday coming up, see you then'), false);
 });
