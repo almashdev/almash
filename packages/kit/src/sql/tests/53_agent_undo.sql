@@ -19,6 +19,8 @@ create function pg_temp.seed(p_undo jsonb) returns void language sql as $$
   select app._agent_seed(jsonb_build_object('business', 'Kit', 'rules', 'Be kind.', 'roles', jsonb_build_array(jsonb_build_object('role', 'sales', 'label', 'Sales', 'brief', repeat('Answer the lead. ', 5), 'tools', jsonb_build_array(
     '{"tool": "lead", "call": "own_read", "name": "lead", "about": "One lead", "params": {"id": {}}, "required": ["id"], "tag": "lead"}'::jsonb,
     '{"tool": "lead_note", "call": "own_do", "name": "lead_note", "about": "A note on it", "params": {"id": {}, "note": {}}, "needs": ["lead"], "undo": {"table": "app.au_lead", "label": "name", "path": "/staff/leads/{id}"}}'::jsonb,
+    '{"tool": "lead_checkin", "call": "own_do", "name": "lead_note", "about": "Emails the page", "params": {"id": {}}, "needs": ["lead"], "undo": {"table": "app.au_lead", "label": "name", "sent": true}}'::jsonb,
+    '{"tool": "lead_remind", "call": "own_do", "name": "lead_note", "about": "Emails a reminder", "params": {"id": {}}, "needs": ["lead"]}'::jsonb,
     '{"tool": "lead_status", "call": "own_do", "name": "lead_status", "about": "Its state", "params": {"id": {}, "status": {}}, "needs": ["lead"]}'::jsonb || jsonb_build_object('undo', p_undo)))))) $$;
 select test.throws('an undo never sets an amount', $$select pg_temp.seed('{"table": "app.au_lead", "cols": ["amount"]}')$$, 'agent_tool_undo');
 select test.throws('nor a note', $$select pg_temp.seed('{"table": "app.au_lead", "cols": ["notes"]}')$$, 'agent_tool_undo');
@@ -51,12 +53,31 @@ select test.eq('with a line on the record', (select said from app.au_lead where 
 select test.eq('and in the audit log', (select count(*) from app.audit_log where action = 'agent_undo'), 1::bigint);
 select test.eq('the list says who undid it', (select pg_temp.did(id) #>> '{undone,by}' is not null from c), true);
 select test.throws('once', format('select pg_temp.undo(%L)', (select id from c)), 'already undone');
+-- a business whose status goes only forward: its guard lets this one record back, and nothing else
+create function app.au_forward() returns trigger language plpgsql as $$ begin
+  if old.status = 'lost' and new.status = 'new' and not app._agent_undoing('app.au_lead', new.id::text) then raise exception 'It goes only forward.'; end if; return new; end $$;
+create trigger au_forward before update on app.au_lead for each row execute function app.au_forward();
+update c set id = pg_temp.lose(6);
+select test.throws('a guard still refuses a person', $$update app.au_lead set status = 'new' where name = 'Lead 6'$$, 'only forward');
+begin;
+select set_config('app.agent_undo', (select id from c) || '|app.au_lead|00000000-0000-4000-8000-000000000006', true);
+select test.throws('and a session that only writes the setting', $$update app.au_lead set status = 'new' where name = 'Lead 6'$$, 'only forward');
+commit;
+begin;
+select test.eq('an undo passes it', (select pg_temp.undo(id) ->> 'ok' from c), 'true');
+select test.eq('and the way is closed again in the same transaction', current_setting('app.agent_undo', true), '');
+commit;
+drop trigger au_forward on app.au_lead; drop function app.au_forward();
 update c set id = pg_temp.lose(2);
 update app.au_lead set status = 'contacted' where name = 'Lead 2';
 select test.throws('not when it was changed since', format('select pg_temp.undo(%L)', (select id from c)), 'changed again since');
 select test.eq('and the refusal leaves it open to undo later', (select count(*) from app.agent_undo where call_id = (select id::bigint from c)), 0::bigint);
 select pg_temp.tool('lead_note', pg_temp.lead(2) || '{"note": "x"}', false), pg_temp.tool('lead_note', pg_temp.lead(2) || '{"note": "x"}');
 select test.eq('a note is listed with its record and stays', (select pg_temp.did(max(id)::text) ->> 'label' || ':' || (pg_temp.did(max(id)::text) ->> 'why') from app.agent_call where state = 'done'), 'Lead 2:A note stays on the record');
+select pg_temp.tool('lead_remind', pg_temp.lead(2), false), pg_temp.tool('lead_remind', pg_temp.lead(2));
+select test.eq('a reminder that went out says so', (select pg_temp.did(max(id)::text) ->> 'why' from app.agent_call where state = 'done'), 'Already sent');
+select pg_temp.tool('lead_checkin', pg_temp.lead(2), false), pg_temp.tool('lead_checkin', pg_temp.lead(2));
+select test.eq('and so does a tool whose name does not', (select pg_temp.did(max(id)::text) ->> 'why' from app.agent_call where state = 'done'), 'Already sent');
 update c set id = pg_temp.lose(3);
 delete from app.au_lead where name = 'Lead 3';
 select test.throws('not when the record is gone', format('select pg_temp.undo(%L)', (select id from c)), 'record is gone');

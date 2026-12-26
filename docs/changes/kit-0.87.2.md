@@ -5,6 +5,7 @@
 - `agents`: `changeRows(overview)` gives what every agent changed in words, with `undo` true when an Admin can put it back. The page and
   the apps use the same rows.
 - `sql/agent-undo.sql.tmpl`: a reminder, a question or a sent offer says "Already sent". During an undo the setting `app.agent_undo`
-  is on, so a business whose steps only go forward can let this one go back.
+  names the record, and `app._agent_undoing(table, id)` says so to a guard that lets a status go only forward. `"sent": true` in a tool's
+  `undo` says "Already sent" for a tool whose name does not.
 
 Brands: nothing changes until they use these. A brand on the 0.87.0 template takes the text of this one.

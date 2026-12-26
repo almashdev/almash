@@ -3,6 +3,7 @@
 --   {"table": "app.lead", "key": "id", "by": "id", "cols": ["status", "lost_why"], "label": "name", "path": "/staff/leads/{id}"}
 --   key: the field of the call that names the record (id); by: the column it is found by (id); cols: what the tool changes, all of it;
 --   label and path: what the page calls the record, and its page. Without cols the change is listed, and has no undo.
+--   sent: true for a tool that writes to a customer under a name that does not say so (book_checkin): the page says "Already sent".
 -- A confirmed call keeps those columns before and after. An undo sets them back in one step, once, by an Admin only. It is refused when
 -- the record changed since, when the business's own rules refuse the old values, and when it would write to anybody outside the staff.
 -- Messages and money are never undone: a message is out, and an amount is corrected on its record.
@@ -82,7 +83,7 @@ begin
   if t.body_key is not null then return 'Already sent'; end if;
   if t.prepares then return 'A person decides it'; end if;
   if not coalesce(t.undo ? 'cols', false) then
-    return case when t.tool ~ '(^|_)(send|sent|remind|nudge|ask|email|text|message)(_|$)' then 'Already sent' when t.tool ~ '(^|_)note' then 'A note stays on the record' when t.tool ~ '(^|_)(add|make|draft|prepare|open|start|save)(_|$)' then 'It made something new: change it there' else 'Change it on the record' end;
+    return case when t.undo -> 'sent' = 'true' or t.tool ~ '(^|_)(send|sent|remind|nudge|ask|email|text|message)(_|$)' then 'Already sent' when t.tool ~ '(^|_)note' then 'A note stays on the record' when t.tool ~ '(^|_)(add|make|draft|prepare|open|start|save)(_|$)' then 'It made something new: change it there' else 'Change it on the record' end;
   end if;
   if c.before is null or c.after is null then return 'The old values were not kept'; end if;
   if p_row is null then return 'The record is gone'; end if;
@@ -95,6 +96,12 @@ exception when data_exception or integrity_constraint_violation then return 'The
 end $$;
 
 -- ------------------------------------------------------------------------------------------------ undo and the list
+-- For a guard that lets a status go only forward: is this very record being put back by an undo, in this transaction? The setting alone
+-- proves nothing, since any session can write one: the undo has its own row, which only the function below makes.
+create function app._agent_undoing(p_table text, p_id text) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select s.v[2] = p_table and s.v[3] = p_id and exists (select 1 from app.agent_undo u where u.call_id::text = s.v[1] and u.at = now())
+    from (select string_to_array(current_setting('app.agent_undo', true), '|') as v) s), false) $$;
 create function app._agent_undo(p_staff uuid, p_call text) returns jsonb
 language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare c app.agent_call; t app.agent_tool; v_row jsonb; v_old jsonb; v_why text; v_out bigint; v_by text; v_said text; n integer;
@@ -113,8 +120,8 @@ begin
   v_old := app._agent_typed(t.undo, c.before, v_row);
   v_out := app._agent_outbound();
   v_by := coalesce(t.undo ->> 'by', 'id');
-  -- a business whose steps only go forward lets this one go back (its own guard reads the setting)
-  perform set_config('app.agent_undo', c.id::text, true);
+  -- a business whose steps only go forward lets this one record go back (its guard asks app._agent_undoing)
+  perform set_config('app.agent_undo', concat_ws('|', c.id, t.undo ->> 'table', v_row ->> 'id'), true);
   begin
     execute format('update %1$s t set %2$s from (select (jsonb_populate_record(null::%1$s, $1)).*) r where t.%3$I = (jsonb_populate_record(null::%1$s, $2)).%3$I', to_regclass(t.undo ->> 'table'),
       (select string_agg(format('%I = r.%I', k, k), ', ') from jsonb_array_elements_text(t.undo -> 'cols') k), v_by) using v_row || v_old, v_row;
@@ -122,10 +129,10 @@ begin
   exception when unique_violation then raise exception 'The same one is already open again.' using errcode = 'P0001';
     when integrity_constraint_violation then n := 0;
   end;
-  perform set_config('app.agent_undo', '', true);
   -- the business's rules may set less, or something else: then it is no undo
   if n <> 1 or app._agent_cols(t.undo, app._agent_record(t.undo, c.args)) is distinct from v_old then raise exception 'It cannot be put back as it was: change it on the record.' using errcode = 'P0001'; end if;
   set constraints all immediate;
+  perform set_config('app.agent_undo', '', true);
   select string_agg(format('%s: %s to %s', upper(left(k, 1)) || replace(substr(k, 2), '_', ' '), coalesce(nullif(c.after ->> k, ''), 'empty'), coalesce(nullif(c.before ->> k, ''), 'empty')), '; ' order by k) into v_said
     from jsonb_object_keys(v_old) k where c.after -> k is distinct from c.before -> k and k !~ '(_at|_by|_id)$';
   perform app._agent_undone(p_staff, t.undo ->> 'table', v_row ->> 'id', left('Undid what the agent changed' || coalesce('. ' || v_said, '') || '.', 600));
@@ -163,7 +170,7 @@ select pg_temp.patch_fn('app._agent_seed(jsonb)'::regprocedure, $o$coalesce(t ->
 do $$
 declare f text;
 begin
-  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('_agent_outbound', '_agent_undone', '_agent_record', '_agent_cols', '_agent_keep', '_agent_typed', '_agent_undo_why', '_agent_undo', '_agent_did') loop
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('_agent_outbound', '_agent_undone', '_agent_record', '_agent_cols', '_agent_keep', '_agent_typed', '_agent_undo_why', '_agent_undoing', '_agent_undo', '_agent_did') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

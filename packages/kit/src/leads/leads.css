@@ -32,4 +32,4 @@
 .akcr-taps button:focus-visible, .akcr input:focus-visible { outline: 3px solid var(--akpb-accent, #111); outline-offset: 2px; }
 .akcr-taps span { font-size: .8rem; }
 .akcr label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
-.akcr label input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px; font: inherit; font-size: 1rem; font-weight: 400; color: inherit; background: var(--akpb-surface, #fff); border: 1px solid var(--akpb-line, #767680); border-radius: 8px; }
+.akcr label input { width: 100%; min-height: 44px; box-sizing: border-box; padding: 0 12px; font: inherit; font-size: 1rem; font-weight: 400; color: var(--akpb-ink, #111); background: var(--akpb-surface, #fff); border: 1px solid var(--akpb-line, #767680); border-radius: 8px; }
