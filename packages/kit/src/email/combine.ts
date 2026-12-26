@@ -7,9 +7,9 @@ import type { MessageCategory } from './ses.ts';
 
 export interface RenderedPart { subject: string; html: string; text: string }
 
-export const CONTENT_START = '<!--almash:content-->';
-export const CONTENT_END = '<!--/almash:content-->';
-export const TOGETHER = '<!--almash:together-->';
+export const CONTENT_START = '<!--mail:content-->';
+export const CONTENT_END = '<!--/mail:content-->';
+export const TOGETHER = '<!--mail:together-->';
 /** A mail app cuts a message near 100 KB; a longer list of emails starts another one. */
 export const TOGETHER_MAX_BYTES = 90_000;
 
