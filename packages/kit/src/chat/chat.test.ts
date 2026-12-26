@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runAgent, type BrandChat, type ModelCall, type Step } from './agent.ts';
+import { nameIn } from './rules.ts';
+import { askAbout, browseWords, matching } from './cards.ts';
 import { amountsIn, checkReply, escalationFor, tidy } from './guardrails.ts';
 import { localModel } from './model.ts';
-import { handoffFor } from './reply-path.ts';
+import { handoffFor, replyReach, tasteLine } from './reply-path.ts';
 
 const brand: BrandChat = {
   brand: 'ExampleCo', about: 'the ExampleCo assistant on example.test, a cleaning company.',
@@ -152,6 +154,13 @@ test('the page a chat was opened on is kept without a private key', async () => 
   assert.equal(page, '/pay/private');
 });
 
+test('the reply box says where an answer goes, and when nobody reads it', () => {
+  const at = { visitor_online: false, email: 'ana@example.test' };
+  assert.deepEqual([replyReach({ ...at, visitor_online: true }).ok, replyReach(at).ok, replyReach({ ...at, email_stopped: true }).ok, replyReach({ visitor_online: false }).ok], [true, true, false, false]);
+  assert.match(replyReach({ visitor_online: false, phone: '+1 555 0100' }).text, /Call or text/);
+  assert.equal(tasteLine([{ name: 'Tent', liked: false }, { name: 'Drill', liked: true }]), 'Likes: Drill. Not for them: Tent.');
+});
+
 test('a staff reply is emailed only when the visitor has left and gave an email; a failed email never fails the reply (REQ-035)', async () => {
   const sent: ChatReplyAway[] = [];
   let state: Record<string, unknown> = {};
@@ -163,7 +172,10 @@ test('a staff reply is emailed only when the visitor has left and gave an email;
   state = { email: 'ana@example.test', name: 'Ana', visitor_online: false }; await reply();
   assert.equal(sent.length, 1);
   assert.deepEqual([sent[0]!.chat, sent[0]!.email, sent[0]!.name, sent[0]!.body], ['c1', 'ana@example.test', 'Ana', 'Yes, Saturday works.']);
-  assert.match(sent[0]!.once, /^chat_reply:c1:\d+$/);
+  assert.match(sent[0]!.once, /^chat_reply:c1:\d+:\w+$/);
+  await staffAction(db, 'u', { action: 'reply', id: 'c1', body: 'And bring a truck.' });
+  assert.notEqual(sent[1]!.once, sent[0]!.once, 'a second answer is emailed too');
+  sent.pop();
   assert.equal((await reply({ ...db, away: async () => { throw new Error('down'); } })).ok, true);
   await staffAction(db, 'u', { action: 'note', id: 'c1', body: 'x' });
   assert.equal(sent.length, 1);
@@ -183,4 +195,37 @@ test('a chat that waits for a person still gets the known answer, and only that 
   assert.deepEqual(await say({ facts_only: false }, 'can I pay with debit?'), [], 'a person took it');
   assert.deepEqual(await say({ facts_only: true }, 'can I pay with debit?', {}), [], 'a brand without known stays as it was');
   assert.deepEqual(await say({ facts_only: true }, 'can I pay with debit?', { known: () => { throw new Error('x'); } }), []);
+});
+test('items come as cards: liked first, turned down left out, an unknown amount refused, a wish goes to the team', async () => {
+  const card = (id: string, name: string) => ({ id, name, href: `/i/${id}?k=1`, photo: `https://elsewhere.test/${id}.jpg` });
+  const b: BrandChat = { ...brand, items: async ({ text }) => (/drill|saw/.test(text) ? { reply: 'I found these, from $40.00 a day:', cents: [4000], cards: [card('a', 'Saw'), card('b', 'Drill')] } : /tent/.test(text) ? { reply: 'From $99.00.', cards: [card('t', 'Tent')] } : null) };
+  const stop = steps({ action: 'handoff' }), ask = (text: string, more = {}) => runAgent(b, stop, { history: [], text, ...more });
+  assert.deepEqual((await ask('a drill or a saw', { liked: ['b'] })).meta.ui, { cards: [{ id: 'b', name: 'Drill', href: '/i/b' }, { id: 'a', name: 'Saw', href: '/i/a' }] });
+  assert.deepEqual((await ask('a drill', { passed: ['b'] })).meta.ui?.cards?.map((c) => c.id), ['a']);
+  const none = await ask('a drill', { passed: ['a', 'b'] });
+  assert.match(none.reply!, /^You said no to everything/); assert.equal(none.meta.ui, undefined);
+  assert.ok((await ask('a tent')).handoff);
+  assert.ok((await ask(askAbout({ name: 'the drill' }))).handoff);
+  assert.equal((await ask('drill, sam@example.test')).meta.ui, undefined);
+  assert.equal((await ask('where is my order of a drill')).meta.ui, undefined);
+  // a card named like a complaint is still an item; the same words about something this chat was not shown are not
+  const shown = [{ sender: 'ai' as const, body: 'x', meta: { ui: { cards: [{ id: 'n', name: 'Tennis court net' }] } } }];
+  assert.equal((await runAgent(b, stop, { history: shown, text: 'I am interested in Tennis court net.' })).handoff?.escalation, undefined);
+  assert.equal((await ask('I am interested in Tennis court net.')).handoff?.escalation, 'legal');
+  // a question with choices only, and an email only business
+  const c = await runAgent({ ...brand, emailOnly: true, items: async () => ({ reply: 'Which kind?', cards: [], choices: ['Home', 'Work'] }) }, stop, { history: [], text: 'cleaning' });
+  assert.deepEqual(c.meta.ui, { choices: ['Home', 'Work'] }); assert.doesNotMatch(c.reply!, /phone/);
+});
+test('what somebody wants is never taken for their name', () => {
+  for (const s of ['I am interested in Party tent.', "I'm looking for a cleaner", 'i am not sure', 'I am from Whitby']) assert.equal(nameIn(s, false), undefined, s);
+  for (const [s, asked] of [['Happy Singh', true], ['David On', true], ['my name is Jane Free', false]] as const) assert.equal(nameIn(s, asked), s.replace('my name is ', ''));
+  assert.equal(nameIn("I'm Maya Chen from Whitby", false), 'Maya Chen');
+});
+test('what a visitor wants to look at', () => {
+  assert.deepEqual(browseWords('What do you have?'), []);
+  assert.deepEqual(browseWords('do you have any party tents in Markham'), ['party', 'tent', 'markham']);
+  assert.deepEqual(browseWords('party tent'), ['party', 'tent']);
+  assert.deepEqual(browseWords('Do you clean windows?'), ['clean', 'window']);
+  for (const s of ['how long does window cleaning take', 'when do you open', 'can I cancel my booking', 'I want to cancel my cleaning', 'is window cleaning included', 'thank you', 'good morning', 'I want my money back', 'do you have a phone number', 'are you available this week', 'are you open today', 'what can I do', '']) assert.equal(browseWords(s), null, s);
+  assert.deepEqual(matching(['Window Cleaning', 'Gutter Cleaning', 'Snow Removal'], ['gutter', 'cleaning'], (x) => x), ['Gutter Cleaning', 'Window Cleaning']);
 });
