@@ -379,6 +379,10 @@ create function app.sign_doc_act(p jsonb, p_staff uuid, p_role text) returns jso
 declare d app.sign_doc := app.sign_doc_get(p ->> 'id', p_role); n app.sign_doc; s app.sign_doc_signer; v_what text := p ->> 'what'; v_state text := app.sign_doc_state(d); v_to uuid[]; v_note text := nullif(left(btrim(coalesce(p ->> 'note', '')), 300), '');
   v_mail jsonb; v_any boolean := exists (select 1 from app.sign_doc_signature g where g.doc_id = d.id);
 begin
+  -- its PDFs are on their way out (sign_files_due), so nothing new is made from it
+  if v_what in ('reopen', 'copy') and d.status = 'withdrawn' and not v_any and exists (select 1 from app.sign_doc_signer x where x.doc_id = d.id and x.email = 'deleted@example.invalid') then
+    raise exception 'The person deleted their account, so this document is closed. Upload it again for somebody else.' using errcode = 'P0001';
+  end if;
   if v_what = 'remind' then
     if d.status <> 'sent' then raise exception 'This document is not waiting for a signature.' using errcode = 'P0001'; end if;
     select array_agg(x.id order by x.place) into v_to from app.sign_doc_signer x where x.doc_id = d.id and (app.sign_signer_json(x, d) ->> 'can_remind')::boolean and (nullif(p ->> 'signer', '') is null or x.id::text = p ->> 'signer');
@@ -404,7 +408,7 @@ begin
     if v_state not in ('expired', 'withdrawn') then raise exception 'Withdraw it first, then change it.' using errcode = 'P0001'; end if;
     if d.files_gone_at is not null then raise exception 'Its PDF was deleted. Upload it again.' using errcode = 'P0001'; end if;
     update app.sign_doc_signer set link_hashes = '{}', link_until = null, told_at = null, told_count = 0, opened_at = null where doc_id = d.id;
-    update app.sign_doc set status = 'draft', old_keys = old_keys || sent_key, sent_key = null, sent_sha256 = null, sent_at = null, withdrawn_at = null, withdrawn_why = null, updated_at = clock_timestamp() where id = d.id;
+    update app.sign_doc set status = 'draft', old_keys = array_remove(old_keys || sent_key, null), sent_key = null, sent_sha256 = null, sent_at = null, withdrawn_at = null, withdrawn_why = null, updated_at = clock_timestamp() where id = d.id;
     perform app.sign_doc_said(d.id, d.number, 'open again to change', p_staff);
   elsif v_what = 'copy' then
     -- a new draft beside this one: for a longer or later period, or after a change. The earlier one keeps standing.
@@ -521,7 +525,7 @@ begin
   return true;
 end $$;
 /* the emails that are due. Each is taken for a while and comes back until the server says it is on its way (sign_notices_sent);
-   the desk gets a To do at the fifth try, and after 10 it ends */
+   the desk gets a To do when five tries failed, and after 10 it ends */
 create function app.sign_notices_take(p_limit integer default 20) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
 declare n app.sign_doc_notice; d app.sign_doc; s app.sign_doc_signer; w app.staff; m jsonb; v jsonb := '[]';
 begin
@@ -537,7 +541,7 @@ begin
       select * into s from app.sign_doc_signer where id = n.signer_id;
       m := case when n.code = 'document_signed' then app.sign_mail(s.id, n.code) - 'signer' else jsonb_build_object('to', s.email, 'vars', jsonb_build_object('name', s.name, 'number', d.number, 'title', d.title, 'note', d.withdrawn_why)) end;
     end if;
-    if n.tries = 4 then perform app.sign_doc_todo(d.id, left(d.number || ': an email to ' || (m #>> '{vars,name}') || ' does not go out. Call them.', 240), d.desk); end if;
+    if n.tries = 5 then perform app.sign_doc_todo(d.id, left(d.number || ': an email to ' || (m #>> '{vars,name}') || ' does not go out. Call them.', 240), d.desk); end if;
     v := v || jsonb_build_array(m || jsonb_build_object('code', n.code, 'dedupe', n.code || ':' || n.id, 'notice', n.id));
   end loop;
   return v;

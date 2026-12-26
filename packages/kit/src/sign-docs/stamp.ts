@@ -1,4 +1,4 @@
-import type { PDFDocument, PDFField, PDFFont, PDFPage, PDFRawStream } from 'pdf-lib';
+import type { PDFDict, PDFDocument, PDFFont, PDFName, PDFObject, PDFPage, PDFRawStream } from 'pdf-lib';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { constants, inflateSync } from 'node:zlib';
 import { initialsOf, signerOf, type Field } from './model.ts';
@@ -26,11 +26,14 @@ async function load(bytes: Uint8Array): Promise<PDFDocument> {
         if (now) {
           let f = s.dict.lookup(L.PDFName.of('Filter'));
           if (f instanceof L.PDFArray && f.size() === 1) f = f.lookup(0);
-          try {
-            if (f && f !== L.PDFName.of('FlateDecode')) throw new Error('packing');
-            now.total += f ? inflateSync(s.contents, { maxOutputLength: 24 << 20, finishFlush: constants.Z_SYNC_FLUSH }).length : s.contents.length;
-            if (now.total > 60 << 20) throw new Error('size');
-          } catch { now.bad = true; throw new Error('This PDF is packed in a way that is not safe to open.'); }
+          const plain = !f || f === L.PDFName.of('FlateDecode');
+          let size = s.contents.length;
+          if (f && plain) try { size = inflateSync(s.contents, { maxOutputLength: 24 << 20, finishFlush: constants.Z_SYNC_FLUSH }).length } catch (e) {
+            // a damaged one is the reader's to judge, and counts as a full one
+            size = (e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE' ? Infinity : 24 << 20;
+          }
+          now.total += size;
+          if (!plain || now.total > 60 << 20) { now.bad = true; throw new Error('This PDF is packed in a way that is not safe to open.'); }
         }
         return open(s, wait);
       };
@@ -99,6 +102,63 @@ function tick(pg: PDFPage, f: Field, t: Tools) {
   for (const [a, z] of [[s.at(l, b), s.at(l + d, b + d)], [s.at(l, b + d), s.at(l + d, b)]] as const) pg.drawLine({ start: a, end: z, thickness: Math.max(1, d / 9), color: t.ink });
 }
 
+/** Makes the PDF's own form fields part of the page, as a reader shows them. Empty ones without a picture go. What somebody filled in
+ *  is printed or the PDF is refused: staff saw it in the upload, and the signer would not. (pdf-lib's own flatten stops at the first
+ *  field without a picture, draws ticks from the value only, and does not turn or scale a picture.) */
+function formOnPage(L: Awaited<ReturnType<typeof lib>>, doc: PDFDocument) {
+  const N = (s: string) => L.PDFName.of(s), form = doc.getForm(), stale = form.acroForm.dict.lookup(N('NeedAppearances')) === L.PDFBool.True;
+  const on = new Map<unknown, PDFPage>();
+  for (const pg of doc.getPages()) { const a = pg.node.lookup(N('Annots')); if (a instanceof L.PDFArray) for (let i = 0; i < a.size(); i++) on.set(a.lookup(i), pg); }
+  const nums = (a: unknown): number[] | null => (a instanceof L.PDFArray ? a.asArray().map((x) => { const n = doc.context.lookup(x); return n instanceof L.PDFNumber ? n.asNumber() : NaN; }) : null);
+  for (const f of form.getFields()) {
+    const seen = f.acroField.getWidgets().filter((w) => {
+      const r = nums(w.dict.lookup(N('Rect'))), flags = w.dict.lookup(N('F')), hidden = flags instanceof L.PDFNumber && !!(flags.asNumber() & (2 | 32));
+      return on.has(w.dict) && !hidden && r?.length === 4 && r.every(Number.isFinite) && Math.abs(r[2]! - r[0]!) > 0.5 && Math.abs(r[3]! - r[1]!) > 0.5;
+    });
+    if (!seen.length) continue;
+    // a value may stand on the parent of a field
+    let v: unknown; f.acroField.ascend((node) => { v ??= node.dict.lookup(N('V')); });
+    const filled = !!v && !['()', '<>', '/Off', '[ ]'].includes(String(v));
+    const cannot = () => new PdfRefusal(`The form field "${f.getName().slice(0, 60)}" is filled in, but it cannot be printed on the page. Print the PDF to a new PDF and upload that one.`);
+    const tickable = f instanceof L.PDFCheckBox || f instanceof L.PDFRadioGroup, words = f instanceof L.PDFTextField || f instanceof L.PDFDropdown || f instanceof L.PDFOptionList;
+    if (words && (stale || (filled && seen.some((w) => !w.dict.lookup(N('AP')))))) try {
+      if (filled) f.acroField.dict.set(N('V'), v as PDFObject);
+      f.defaultUpdateAppearances(form.getDefaultFont());
+    } catch { if (filled) throw cannot(); continue }
+    const pictures = seen.map((w) => { const ap = w.dict.lookup(N('AP')); return ap instanceof L.PDFDict ? { w, normal: ap.lookup(N('N')), ref: ap.get(N('N')) } : { w, normal: undefined, ref: undefined }; });
+    const draw = (w: (typeof seen)[number], ref: unknown) => {
+      const x = ref instanceof L.PDFRef ? doc.context.lookup(ref) : null;
+      if (!(x instanceof L.PDFStream) || !(ref instanceof L.PDFRef)) return false;
+      // the picture's box, turned by its own matrix, fills the place of the field
+      const r = nums(w.dict.lookup(N('Rect')))!, box = nums(x.dict.lookup(N('BBox'))) ?? [0, 0, r[2]! - r[0]!, r[3]! - r[1]!], m = nums(x.dict.lookup(N('Matrix'))) ?? [1, 0, 0, 1, 0, 0];
+      const xs = [0, 2].flatMap((i) => [1, 3].map((j) => m[0]! * box[i]! + m[2]! * box[j]! + m[4]!)), ys = [0, 2].flatMap((i) => [1, 3].map((j) => m[1]! * box[i]! + m[3]! * box[j]! + m[5]!));
+      const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+      if (!(bw > 0 && bh > 0)) return false;
+      const sx = Math.abs(r[2]! - r[0]!) / bw, sy = Math.abs(r[3]! - r[1]!) / bh, pg = on.get(w.dict)!;
+      x.dict.set(N('Type'), N('XObject')); x.dict.set(N('Subtype'), N('Form'));
+      pg.pushOperators(L.pushGraphicsState(), L.concatTransformationMatrix(sx, 0, 0, sy, Math.min(r[0]!, r[2]!) - x0 * sx, Math.min(r[1]!, r[3]!) - y0 * sy), L.drawObject(pg.node.newXObject('Field', ref)), L.popGraphicsState());
+      return true;
+    };
+    if (tickable) {
+      let any = false;
+      // the look of a box says which picture shows; without one the value does, on the box that has a picture of that name
+      for (const { w, normal } of pictures) {
+        const named = normal instanceof L.PDFDict ? normal : null, look = w.dict.lookup(N('AS')) ?? (v instanceof L.PDFName && named?.has(v) ? v : N('Off'));
+        const did = draw(w, look instanceof L.PDFName ? named?.get(look) : undefined);
+        if (look === N('Off')) continue;
+        if (!did) throw cannot();
+        any = true;
+      }
+      // the value says ticked and no box shows it: tick the box that has a picture of that name, or say no
+      if (filled && !any) {
+        const w = pictures.find(({ normal }) => normal instanceof L.PDFDict && v instanceof L.PDFName && normal.has(v));
+        if (!w || !draw(w.w, (w.normal as PDFDict).get(v as PDFName))) throw cannot();
+      }
+    } else if (!pictures.map(({ w, ref }) => draw(w, ref)).every(Boolean) && filled) throw cannot();
+  }
+  doc.catalog.delete(N('AcroForm'));   // the fields themselves go with the notes that are not kept, below
+}
+
 /** The copy the signer reads: our values printed, the PDF's own form fields made part of the page, nothing in it that runs. */
 export async function sentPdf(upload: Uint8Array, fields: readonly Field[], at: Date): Promise<Uint8Array> {
   const L = await lib();
@@ -106,20 +166,7 @@ export async function sentPdf(upload: Uint8Array, fields: readonly Field[], at: 
   for (const k of ['OpenAction', 'AA', 'AF', 'Outlines']) doc.catalog.delete(L.PDFName.of(k));
   const names = doc.catalog.lookup(L.PDFName.of('Names'));
   if (names instanceof L.PDFDict) for (const k of ['JavaScript', 'EmbeddedFiles']) names.delete(L.PDFName.of(k));
-  if (doc.catalog.has(L.PDFName.of('AcroForm'))) {
-    const form = doc.getForm(), picture = form as unknown as { findWidgetAppearanceRef(f: PDFField, w: unknown): unknown };
-    const filled = (f: PDFField) => { const v = f.acroField.dict.lookup(L.PDFName.of('V')); return !!v && !['()', '<>', '/Off', '[ ]'].includes(String(v)); };
-    // field by field: one that cannot be made part of the page is taken off when it is empty. What somebody filled in is never
-    // dropped without a word: staff saw it in the upload, and the signer would not.
-    for (const f of form.getFields()) try {
-      if (f.needsAppearancesUpdate()) f.defaultUpdateAppearances(form.getDefaultFont());
-      for (const w of f.acroField.getWidgets()) picture.findWidgetAppearanceRef(f, w);
-    } catch {
-      if (filled(f)) throw new PdfRefusal(`The form field "${f.getName().slice(0, 60)}" is filled in, but it cannot be printed on the page. Print the PDF to a new PDF and upload that one.`);
-      try { form.removeField(f) } catch { form.acroForm.removeField(f.acroField) }
-    }
-    form.flatten({ updateFieldAppearances: false });
-  }
+  if (doc.catalog.has(L.PDFName.of('AcroForm'))) formOnPage(L, doc);
   const t: Tools = { font: await doc.embedFont(L.StandardFonts.Helvetica), degrees: L.degrees, ink: L.rgb(0.05, 0.05, 0.08) }
   const pages = doc.getPages();
   for (const pg of pages) {

@@ -146,21 +146,46 @@ it('every email has its words, and refuses to go out without a value', () => {
 });
 
 it('the PDF that is sent: a filled-in form field is printed or refused, never dropped; nothing in it runs', async () => {
-  const { PDFDocument, PDFName, PDFHexString, PDFString, StandardFonts, decodePDFRawStream, PDFRawStream } = await import('pdf-lib');
-  const make = async (o: { bad?: boolean } = {}) => {
-    const doc = await PDFDocument.create(), pg = doc.addPage([400, 400]), form = doc.getForm(), helv = await doc.embedFont(StandardFonts.Helvetica);
-    // an empty signature field with no picture of its own comes first
+  const { PDFBool, PDFHexString, PDFString, StandardFonts, decodePDFRawStream, PDFRawStream } = await import('pdf-lib');
+  type Form = ReturnType<PDFDocument['getForm']>;
+  const N = (s: string) => PDFName.of(s);
+  const make = async (fill: (form: Form, pg: ReturnType<PDFDocument['addPage']>, doc: PDFDocument) => void) => {
+    const doc = await PDFDocument.create(), pg = doc.addPage([400, 400]), form = doc.getForm();
+    await doc.embedFont(StandardFonts.Helvetica);
+    // an empty signature field with no picture of its own comes first, and one field that is on no page
     const sig = doc.context.register(doc.context.obj({ FT: 'Sig', T: PDFString.of('empty_sig'), Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 20], P: pg.ref }));
     form.acroForm.addField(sig); pg.node.addAnnot(sig);
-    const price = form.createTextField('price'); price.setText('PRICE500'); price.addToPage(pg, { x: 20, y: 200, width: 120, height: 20 }); price.updateAppearances(helv);
-    if (o.bad) { price.acroField.dict.set(PDFName.of('V'), PDFHexString.fromText('Łódź')); for (const w of price.acroField.getWidgets()) w.dict.delete(PDFName.of('AP')); }
-    doc.catalog.set(PDFName.of('Outlines'), doc.context.obj({ Type: 'Outlines', First: { Title: PDFString.of('x'), A: { S: 'JavaScript', JS: PDFString.of('app.alert(1)') } } }));
+    form.acroForm.addField(doc.context.register(doc.context.obj({ FT: 'Tx', T: PDFString.of('lost'), Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 20] })));
+    fill(form, pg, doc);
+    doc.catalog.set(N('Outlines'), doc.context.obj({ Type: 'Outlines', First: { Title: PDFString.of('x'), A: { S: 'JavaScript', JS: PDFString.of('app.alert(1)') } } }));
     return doc.save({ updateFieldAppearances: false });
   };
-  const out = await PDFDocument.load(await sentPdf(await make(), [], new Date(0)));
-  assert.equal(out.getForm().getFields().length, 0);
-  assert.equal(out.catalog.has(PDFName.of('Outlines')), false);
-  const drawn = out.context.enumerateIndirectObjects().flatMap(([, o]) => (o instanceof PDFRawStream && o.dict.lookup(PDFName.of('Subtype')) === PDFName.of('Form') ? [Buffer.from(decodePDFRawStream(o).decode()).toString('latin1')] : []));
-  assert.ok(drawn.some((d) => d.includes(Buffer.from('PRICE500').toString('hex').toUpperCase())), 'the price is on the page');
-  await assert.rejects(openUpload(await make({ bad: true })), /"price" is filled in, but it cannot be printed/);
+  const price = (form: Form, pg: ReturnType<PDFDocument['addPage']>, text = 'PRICE500') => { const f = form.createTextField('group.price'); f.setText(text); f.addToPage(pg, { x: 20, y: 200, width: 120, height: 20 }); return f; };
+  /** the pictures drawn on the page, unpacked */
+  const drawn = async (pdf: Uint8Array) => {
+    await openUpload(pdf);
+    const out = await PDFDocument.load(await sentPdf(pdf, [], new Date(0)));
+    assert.equal(out.catalog.has(N('AcroForm')) || out.catalog.has(N('Outlines')), false);
+    const x = out.getPage(0).node.Resources()?.lookup(N('XObject')), all: string[] = [];
+    if (x instanceof PDFDict) for (const k of x.keys()) { const s = x.lookup(k); if (s instanceof PDFRawStream) all.push(Buffer.from(decodePDFRawStream(s).decode()).toString('latin1')); }
+    return all;
+  };
+  const says = (all: string[], text: string) => all.some((d) => d.includes(Buffer.from(text).toString('hex').toUpperCase()));
+  assert.ok(says(await drawn(await make((form, pg) => { price(form, pg).updateAppearances(form.getDefaultFont()); })), 'PRICE500'), 'the price is on the page');
+  assert.ok(says(await drawn(await make((form, pg) => { price(form, pg, '').updateAppearances(form.getDefaultFont()); form.acroForm.dict.set(N('NeedAppearances'), PDFBool.True); form.getTextField('group.price').acroField.dict.set(N('V'), PDFString.of('PRICE500')); })), 'PRICE500'), 'an old blank picture is drawn again');
+  assert.ok(says(await drawn(await make((form, pg) => {
+    const f = price(form, pg), parent = f.acroField.getParent()!; f.acroField.dict.delete(N('V')); parent.dict.set(N('V'), PDFString.of('PRICE500'));
+    for (const w of f.acroField.getWidgets()) w.dict.delete(N('AP'));
+  })), 'PRICE500'), 'a value on the parent field');
+  const box = (as: string | null, v: string | null) => make((form, pg) => { const b = form.createCheckBox('agree'); b.addToPage(pg, { x: 20, y: 100, width: 20, height: 20 }); b.check(); for (const w of b.acroField.getWidgets()) { if (as) w.dict.set(N('AS'), N(as)); else w.dict.delete(N('AS')); } if (v) b.acroField.dict.set(N('V'), N(v)); else b.acroField.dict.delete(N('V')); });
+  const [ticked, off] = [(await drawn(await box('Yes', 'Yes'))).join(), (await drawn(await box('Off', null))).join()];
+  assert.notEqual(ticked, off);
+  assert.equal((await drawn(await box('Yes', null))).join(), ticked, 'ticked by its look only');
+  assert.equal((await drawn(await box(null, 'Yes'))).join(), ticked, 'ticked by its value only');
+  assert.ok((await drawn(await box('Off', 'Yes'))).join().includes(ticked), 'the value says ticked');
+  await drawn(await make((form, pg) => { const g = form.createRadioGroup('how'); for (const [i, o] of ['cash', 'card'].entries()) g.addOptionToPage(o, pg, { x: 20 + i * 40, y: 60, width: 20, height: 20 }); g.select('card'); const w = g.acroField.getWidgets()[0]!, n = (w.dict.lookup(N('AP')) as PDFDict).lookup(N('N')) as PDFDict; w.dict.delete(N('AS')); n.delete(N('Off')); }));
+  // a signature by a program that shows nothing on the page
+  await drawn(await make((form, pg, doc) => { const s = doc.context.register(doc.context.obj({ FT: 'Sig', T: PDFString.of('Signature1'), V: { Type: 'Sig' }, Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 0, 0], P: pg.ref })); form.acroForm.addField(s); pg.node.addAnnot(s); }));
+  const bad = await make((form, pg) => { const f = price(form, pg); f.acroField.dict.set(N('V'), PDFHexString.fromText('\u0141\u00f3d\u017a')); for (const w of f.acroField.getWidgets()) w.dict.delete(N('AP')); });
+  await assert.rejects(openUpload(bad), /"group.price" is filled in, but it cannot be printed/);
 });
