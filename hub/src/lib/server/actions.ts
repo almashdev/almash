@@ -1,3 +1,4 @@
+import { GROWTH_POSTS } from '@/content/growth-posts';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -474,6 +475,14 @@ const H: Record<string, Handler> = {
       z.object({ id: uuid, do: z.enum(['approve', 'start', 'skip', 'reopen']) }),
       z.object({ business: slug, name: z.string().trim().min(2).max(80), on_date: day })]).parse(raw);
     return ok(await call('growth_promo_save', s.staff_id, json(p)));
+  },
+  // 0041: a ready post was published, skipped or put back; the words are ours, so the name comes from the code
+  'growth.post': async (s, raw) => {
+    const p = z.object({ business: slug, code: z.string().max(60), url: z.string().trim().max(500).regex(/^https:\/\/\S+$/, 'Start with https://').optional(), skip: z.literal(true).optional(), undo: z.literal(true).optional() }).parse(raw);
+    const post = GROWTH_POSTS.find((x) => x.business === p.business && x.code === p.code);
+    if (!post) return { ok: false, message: 'That post is not on the list any more. Reload the page.' };
+    await call('growth_post_save', s.staff_id, json({ ...p, name: `${post.question} (${post.kind})`, links: post.body.includes('{site}') }));
+    return ok();
   },
   'growth.operator': async (s, raw) => {
     const p = z.object({ business: slug, staff: uuid, on: z.boolean() }).parse(raw);

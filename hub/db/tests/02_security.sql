@@ -10,7 +10,7 @@ select test.eq('the functions hub_app may execute, exactly',
     'card_save,careers_apply,careers_feed,comms_assign,comms_brand,comms_contact_done,comms_contact_name,comms_contacts_due,comms_contacts_found,comms_contacts_run,comms_counts,comms_history,comms_inbox,comms_line_businesses,'
     'comms_line_save,comms_lines,comms_match_save,comms_note_add,comms_note_tag,comms_record,comms_reply_request,comms_ringing,comms_scripts,comms_text_done,comms_text_request,comms_thread,customer_authorize,'
     'customer_brand,customer_close,customer_code_request,customer_code_state,customer_code_use,customer_exchange,customer_home,customer_mail_take,customer_session_get,customer_signout,customer_switch,db_schema,'
-    'demo_code_try,demo_second_factor,digest_approvals,digest_due,digest_queue,email_suppress,goal_save,growth_can,growth_operator_set,growth_promo_save,growth_target_save,growth_tick,growth_view,guide_me_do,'
+    'demo_code_try,demo_second_factor,digest_approvals,digest_due,digest_queue,email_suppress,goal_save,growth_can,growth_operator_set,growth_post_save,growth_promo_save,growth_read_due,growth_read_store,growth_target_save,growth_tick,growth_view,guide_me_do,'
     'guide_me_report,guide_me_state,health_due,health_save,hire_add,hire_list,hire_make_staff,hire_move,hire_refer,hire_referral_accept,hire_referral_get,hire_role_options,hire_role_save,hire_role_status,hire_roles,job_run_record,jobs_watch,jwks,meet_event,'
     'meet_guest,meet_join,meet_live,meeting_cancel,meeting_deck_edit,meeting_save,meeting_state,meeting_sweep,membership_end,membership_grant,missed_call_done,missed_call_due,missed_call_set,missed_call_settings,my_session_end,my_sessions,notify_get,notify_set,onboarding_kind_set,'
     'onboarding_links_save,onboarding_nudges,onboarding_roster,onboarding_state,outbox_due,outbox_purge,outbox_queue,outbox_result,people_search,person_calls,person_get,person_merge,person_unlink,phone_no_auto_set,portal_activity,'
@@ -35,8 +35,8 @@ select test.eq('the internal helpers (_*) are not callable by the server',
 select test.eq('the tables without the audit trigger are exactly the listed logs and copies',
   (select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'hub' and c.relkind = 'r' and not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit_row')),
-  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_log,growth_week,job_runs,meet_attendance,missed_call,money_day,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,todo,voice_call,voice_presence');
-select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 35::bigint);
+  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,email_outbox,growth_check,growth_log,growth_week,job_runs,meet_attendance,missed_call,money_day,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,todo,voice_call,voice_presence');
+select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 36::bigint);
 
 
 -- secrets never reach the log

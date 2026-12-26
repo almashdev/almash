@@ -1,7 +1,7 @@
 // Pull-down actions on a list (spec: pull-down-actions). One shared component; each list passes its actions.
 // Short pull with a search field: search shows. Past the first threshold: refresh. Pull further and hold: the tray opens
 // and the action under the thumb runs on release. Only for a touch that began with the list at its top, never while a sheet is open.
-import { useCallback, useContext, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useContext, useRef, useState, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Animated, FlatList, PanResponder, Text, View, type FlatListProps, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { defaultPull, onRelease, pullPhase, resist, trayIndex, type PullAction, type PullPhase } from '../pull-actions';
@@ -71,7 +71,8 @@ export function PullActionsList<T>({ actions = [], onAction, onRefresh, hasSearc
     })
   ).current;
 
-  const glide = useCallback((q: ScrollViewProps) => <GlideScroll {...q} shift={y} />, [y]);
+  const draw = list.renderScrollComponent as ((p: ScrollViewProps) => ReactElement) | undefined;
+  const glide = useCallback((q: ScrollViewProps) => <GlideScroll {...q} shift={y} draw={draw} />, [y, draw]);
   const L = list.ListHeaderComponent, Own = typeof L === 'function' ? <L /> : L ?? null;
   return (
     <View ref={box as never} style={{ flex: 1 }} onLayout={(e: LayoutChangeEvent) => { width.current = e.nativeEvent.layout.width; box.current?.measureInWindow((x) => { left.current = x || 0; }); }} {...pan.panHandlers}>
