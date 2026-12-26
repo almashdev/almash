@@ -39,7 +39,8 @@ const parse = (s: string): Record<string, string> => {
 };
 
 export function ListTools({ data, children }: { data: ListData; children: ReactNode }) {
-  const { id, items, filters, sorts, def, tools, cap } = data;
+  const { id, items, filters, sorts, def, find, cap } = data;
+  const tools = data.tools && (find || filters.length > 0 || sorts.length > 1);
   const prefs = useContext(Prefs);
   const uid = useId();
   const [q, setQ] = useState('');
@@ -59,8 +60,8 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
     <div className="lt" data-list={id}>
       {tools && (
         <div className="lt__bar" role="search" aria-label="This list">
-          <label className="lt__find" htmlFor={`${uid}q`}><span className="lt__sr">Find in this list</span>
-            <input id={`${uid}q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this list" maxLength={60} autoComplete="off" data-testid="list-find" /></label>
+          {find && <label className="lt__find" htmlFor={`${uid}q`}><span className="lt__sr">Find in this list</span>
+            <input id={`${uid}q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this list" maxLength={60} autoComplete="off" data-testid="list-find" /></label>}
           {filters.map((f, at) => (
             <label key={f.name} className="lt__pick" data-on={picked[f.name] ? '' : undefined}><span className="lt__sr">{f.name}</span>
               <select value={picked[f.name] ?? ''} onChange={(e) => pick(f.name, e.target.value)} data-testid="list-filter">

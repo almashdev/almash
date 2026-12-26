@@ -6,7 +6,7 @@
 .lt__pick { flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .lt__bar :is(input, select) { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 .75rem; border: 1px solid var(--lt-line, rgba(127, 127, 127, .55)); border-radius: var(--lt-round, 8px);
   background-color: var(--lt-bg, transparent); color: inherit; font: inherit; font-size: 1rem; text-overflow: ellipsis; }
-.lt__bar select { cursor: pointer; }
+.lt__bar select { padding-inline-end: 2.25rem; cursor: pointer; }
 .lt__pick[data-on] select { border-color: currentColor; font-weight: 600; }
 .lt__bar :is(input, select):focus-visible, .lt__link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .lt__n { flex: 1 0 auto; max-width: 100%; margin: 0; font-size: .875rem; font-variant-numeric: tabular-nums; }

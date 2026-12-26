@@ -16,6 +16,8 @@ export interface ListData {
   id: string; items: ListItem[]; filters: ListFilter[]; sorts: ListSort[]; def: ListSort;
   /** the tools show: enough rows, and none that somebody fills in */
   tools: boolean;
+  /** false: the page has a search of its own, over every row there is */
+  find: boolean;
   /** the page's read stopped here: older rows may exist */
   cap: number | null;
 }
@@ -32,13 +34,15 @@ export interface ListOptions {
   cap?: number;
   /** false: no tools (the page has its own, or the rows are part of a form) */
   tools?: boolean;
+  /** false: no box to type in, because the page has a search of its own */
+  find?: boolean;
   /** the fewest rows that get tools */
   min?: number;
 }
 
-const FILTER_HEADS = /^(status|state|stage|type|kind|role|source|channel|method|area|city|place|business|service|category|plan|priority|network|chain|coin|currency|team|department|assigned|assigned to|who has it|payment|for|by|owner|shown|result|how bad|partner|slot|change)$/i;
+const FILTER_HEADS = /^(status|state|stage|type|kind|role|source|channel|method|area|city|place|business|service|category|plan|priority|network|chain|coin|currency|team|department|assigned|assigned to|who has it|payment|for|by|owner|shown|result|how bad|partner|slot|change|lister|who)$/i;
 // a column that says when the row began or was last touched; never one that says when something is due
-const TIME_HEADS = /^(when|date|day|time|created|added|asked|sent|received|started|opened|joined|since|published|updated|reported|requested|applied|paid|paid on|paid out|last (seen|run|sign-in|active|change))$/i;
+const TIME_HEADS = /^(when|date|day|time|created|added|asked|sent|received|started|opened|joined|since|published|updated|reported|requested|applied|paid|paid on|paid out|came in|issued|latest|imported|signed|waiting since|decided|last (seen|run|sign-in|active|change))$/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const CLOCK = String.raw`(?:,? (\d{1,2}):(\d{2}) ?(a\.?m\.?|p\.?m\.?|UTC)?)?`;
 const MONTH = String.raw`(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?`;
@@ -143,7 +147,7 @@ export function listData(rows: ReactNode, heads: readonly string[], o: ListOptio
   if (columns && new Set(items.map((i) => i.n)).size > 1) sorts.push('az');
   const id = slug(o.id ?? (heads.join('-') || 'list')).slice(0, 60).replace(/-+$/, '');
   return {
-    id: LIST_ID.test(id) ? id : 'list', items, filters: filters.map(({ name, options }) => ({ name, options })), sorts, def,
+    id: LIST_ID.test(id) ? id : 'list', items, filters: filters.map(({ name, options }) => ({ name, options })), sorts, def, find: o.find !== false,
     tools: o.tools !== false && all.length >= (o.min ?? 8) && !all.some(hasField),
     cap: o.cap ? (all.length >= o.cap ? o.cap : null) : CAPS.includes(all.length) ? all.length : null
   };
