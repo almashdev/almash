@@ -35,7 +35,7 @@ select pg_temp.take('m-undeposited', 25000, 'Zoe OBrien', 'KT-1001', 'BANKAA03',
 select test.eq('not deposited: never', pg_temp.st('m-undeposited'), 'new');
 select pg_temp.take('m-noref', 25000, 'Zoe OBrien', 'KT-1001', null);
 select test.eq('no bank reference: never', pg_temp.st('m-noref'), 'new');
-select pg_temp.take('m-over', 25001, 'Zoe OBrien', 'KT-1001', 'BANKAA04');
+select pg_temp.take('m-over', 25101, 'Zoe OBrien', 'KT-1001', 'BANKAA04');
 select test.eq('more than is owed: a person', pg_temp.why('m-over'), 'It is more than what is owed.');
 select pg_temp.take('m-two', 100, 'Zoe OBrien', 'KT-1001 and KT-1002', 'BANKAA05');
 select test.eq('two numbers: a person', pg_temp.st('m-two'), 'new');
@@ -85,7 +85,7 @@ select test.eq('one reference with two amounts: both wait', pg_temp.st('m-amt1')
 
 -- to dos
 select test.eq('nobody is asked in the first ten minutes', (app.bank_receipt_tick() ->> 'asked')::int, 0);
-update app.bank_receipt set received_at = now() - interval '11 minutes' where status = 'new';
+update app.bank_receipt set received_at = now() - interval '21 minutes' where status = 'new'; -- the site's AI had its turn
 select pg_temp.take('m-forged2', 1, 'A B', null, 'BANKAA30', '{"verified": false}');
 update app.bank_receipt set received_at = now() - interval '11 minutes' where ref = 'm-forged2';
 select app.bank_receipt_tick();
@@ -108,3 +108,59 @@ select test.eq('the list shows what waits', jsonb_array_length(app.bank_receipt_
 select test.eq('every payment has one receipt at most', (select count(*)::int from (select 1 from app.bank_receipt where payment_ref is not null group by payment_ref having count(*) > 1) x), 0);
 select test.ok('browsers reach none of it', not (has_function_privilege('anon', 'app.bank_receipt_take(jsonb)', 'execute') or has_function_privilege('authenticated', 'app.bank_receipt_settle(jsonb,uuid)', 'execute') or has_table_privilege('authenticated', 'app.bank_receipt', 'select')));
 select test.ok('the server calls the doors', has_function_privilege('service_role', 'app.bank_receipt_take(jsonb)', 'execute') and has_function_privilege('service_role', 'app.bank_receipt_tick()', 'execute'));
+
+-- up to $1 over, words, the site's AI (REQ-136, reference platform REQ-1468)
+truncate app.bank_receipt; delete from app.fx_bank_item; delete from app.fx_bank_pay; delete from app.todo where source like 'bank_receipt:%';
+create table app.fx_bank_words (item text, at timestamptz, mine boolean, body text);
+grant all on app.fx_bank_words to kit_owner;
+create or replace function app._bank_words(p_item text, p_from timestamptz, p_to timestamptz) returns table (at timestamptz, mine boolean, body text) language sql stable set search_path = app, pg_temp as $$ select w.at, w.mine, w.body from app.fx_bank_words w where w.item = p_item and w.at between p_from and p_to $$;
+insert into app.fx_bank_item values ('n1', 'KT-2001', array['Mia Stone'], 24960, null), ('n2', 'KT-2002', array['Leo Park'], 24999, null), ('n3', 'KT-2003', array['Leo Park'], 25000, null), ('n4', 'KT-2004', array['Ava Reed'], 30000, null), ('n5', 'KT-2005', array['Max Hill'], 40000, null), ('n6', 'KT-2006', array['Ida Moss'], 51000, null), ('n7', 'KT-2007', array['Ida Vale'], 62000, null);
+create function pg_temp.pick(p_ref text, p_item text) returns text language sql as $$ select app._bank_pick(id, p_item, 'their message says they sent it') from app.bank_receipt where ref = p_ref $$;
+
+select test.eq('40 cents over, with the full name', pg_temp.take('n-near', 25000, 'Mia Stone', null, 'NEARAA01'), 'recorded');
+select test.eq('only what is owed is recorded', (select amount from app.fx_bank_pay where item = 'n1'), 24960::bigint);
+select test.eq('and the rest is kept beside it', (select extra_cents from app.bank_receipt where ref = 'n-near'), 40::bigint);
+select pg_temp.take('n-exact', 25000, 'Leo Park', null, 'NEARAA02');
+select test.eq('an exact amount wins over a near one', pg_temp.st('n-exact'), 'recorded:n3');
+select pg_temp.take('n-dollar', 30101, 'Ava Reed', null, 'NEARAA03');
+select test.eq('more than $1 over is never recorded', pg_temp.st('n-dollar'), 'new');
+select test.throws('not by the AI either', $$ select pg_temp.pick('n-dollar', 'n4') $$, 'It is more than what is owed.');
+insert into app.fx_bank_pay (id, item, number, names, amount, paid_on, bank_ref) values ('typed1', 'n5', 'KT-2005', array['Max Hill'], 39000, (now() at time zone 'America/Toronto')::date - 1, null);
+select pg_temp.take('n-typed', 40000, 'Max Hill', 'KT-2005', 'NEARAA04');
+select test.ok('a payment of that customer typed by hand around that day stops it', pg_temp.why('n-typed') like '$390.00 on KT-2005 was written down by hand%');
+select test.throws('for the AI too', $$ select pg_temp.pick('n-typed', 'n5') $$, '$390.00 on KT-2005 was written down by hand%');
+select pg_temp.take('n-wrong', 30000, 'Ava Reed', 'KT-2006', 'NEARAA05');
+select test.eq('the number of one order and the name of another it fits', pg_temp.why('n-wrong'), 'The sender is the customer of KT-2004, which this amount fits too.');
+
+select pg_temp.take('n-first', 51000, 'Ida Bank', null, 'NEARAA06');
+select test.throws('a shared first name and the amount are not enough', $$ select pg_temp.pick('n-first', 'n6') $$, 'A shared name is not enough%');
+insert into app.fx_bank_words values ('n6', now() - interval '1 hour', true, 'Please send $510 by e-Transfer');
+select test.throws('our own words are no proof', $$ select pg_temp.pick('n-first', 'n6') $$, 'A shared name is not enough%');
+insert into app.fx_bank_words values ('n6', now() - interval '1 hour', false, 'I sent 5100 steps');
+select test.eq('another number is not the amount', (select quoted from app.bank_receipt r, app._bank_candidates(r) k where r.ref = 'n-first' and k.item = 'n6'), false);
+update app.bank_receipt set received_at = now() - interval '5 minutes' where ref = 'n-first';
+insert into app.fx_bank_words values ('n6', now() - interval '30 minutes', false, 'Just sent the 510. from my mom''s account');
+select test.eq('minute 5: the AI is asked, with the orders it may choose from', (select x -> 'orders' -> 0 ->> 'order' from jsonb_array_elements(app.bank_receipt_ai_due()) x), 'KT-2006');
+select test.eq('and no To do yet', (select count(*)::int from app.todo where source like 'bank_receipt:%'), 0);
+select test.ok('the AI names it, the checks pass', app.bank_receipt_ai_said(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'n-first'), 'order', 'KT-2006', 'why', 'They wrote that they sent 510')));
+select test.eq('recorded once', (select status || ' ' || how from app.bank_receipt where ref = 'n-first') || (select count(*) from app.fx_bank_pay where item = 'n6'), 'recorded by the site''s AI1');
+select test.ok('it is not asked twice', not app.bank_receipt_ai_said(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'n-first'), 'order', 'KT-2006', 'why', 'They wrote that they sent 510')));
+
+select pg_temp.take('n-guess', 62000, 'Business Inc', null, 'NEARAA07');
+update app.bank_receipt set received_at = now() - interval '5 minutes' where ref = 'n-guess';
+select test.ok('the amount alone: refused', not app.bank_receipt_ai_said(jsonb_build_object('id', (select id from app.bank_receipt where ref = 'n-guess'), 'order', 'KT-2007', 'why', 'The amount is the same')));
+update app.bank_receipt set received_at = now() - interval '12 minutes' where ref = 'n-guess';
+select app.bank_receipt_tick();
+select test.ok('then a person, with what was found', (select title from app.todo where source = 'bank_receipt:' || (select id from app.bank_receipt where ref = 'n-guess')) like '%KT-2007 looked right to the site''s AI, and was not recorded: One sign alone%');
+select test.eq('an unproven one is never shown to the AI', (select count(*)::int from (select pg_temp.take('n-fake', 62000, 'Ida Vale', 'KT-2007', 'NEARAA08', '{"verified": false}')) x, jsonb_array_elements(app.bank_receipt_ai_due()) y where y ->> 'code' like '%proven%'), 0);
+select test.throws('nor recorded by it', $$ select pg_temp.pick('n-fake', 'n7') $$, 'It is not proven that this email is from Interac.');
+
+insert into app.fx_bank_item values ('n8', 'KT-2008', array['Mia Stone'], 9900, null), ('n9', 'KT-2009', array['Zed Quill'], 9900, null);
+insert into app.bank_receipt (ref, amount_cents, sender_name, sent_at, verified, deposited, status, item, payment_ref, how, payer_of, settled_at) values ('n-old', 500, 'Stone Trading Ltd', now() - interval '60 days', true, true, 'recorded', 'x', 'old1', 'by a person', app._bank_name('Mia Stone'), now());
+select pg_temp.take('n-payer', 9900, 'Stone Trading Ltd', null, 'NEARAA09');
+select test.eq('who paid for one customer before is known, for the exact amount', pg_temp.st('n-payer'), 'recorded:n8');
+insert into app.fx_bank_item values ('n10', 'KT-2010', array['Mia Stone'], 8800, null);
+insert into app.bank_receipt (ref, amount_cents, sender_name, sent_at, verified, deposited, status, item, payment_ref, how, payer_of, settled_at) values ('n-old2', 500, 'Stone Trading Ltd', now() - interval '50 days', true, true, 'recorded', 'x', 'old2', 'by a person', app._bank_name('Zed Quill'), now());
+select pg_temp.take('n-payer2', 8800, 'Stone Trading Ltd', null, 'NEARAA10');
+select test.eq('who paid for two customers is not', pg_temp.st('n-payer2'), 'new');
+drop table app.fx_bank_words cascade;

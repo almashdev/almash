@@ -5,7 +5,7 @@ export interface BankReceiptData {
   by_itself: boolean; owner: boolean;
   waiting: { id: string; amount_cents: number; sender: string | null; memo: string | null; bank_reference: string | null; at: string; verified: boolean; deposited: boolean; why: string | null; item: string | null; number: string | null; url: string | null }[];
   open: { item: string; number: string; name: string | null; owed_cents: number }[];
-  settled: { id: string; amount_cents: number; sender: string | null; item: string | null; status: string; how: string | null; note: string | null; at: string }[];
+  settled: { id: string; amount_cents: number; sender: string | null; item: string | null; status: string; how: string | null; note: string | null; extra_cents: number; at: string }[];
 }
 type Act = (form: FormData) => void | Promise<void>;
 export interface BankReceiptsLook { box?: string; bar?: string; list?: string; row?: string; title?: string; note?: string; warn?: string; form?: string; field?: string; main?: string; plain?: string }
@@ -15,7 +15,7 @@ export function BankReceipts({ data, money, time, settle, setSwitch, look = {} }
   return (
     <section className={look.box} data-testid="bank-receipts">
       <div className={look.bar}>
-        <p>{data.by_itself ? 'Proven e-Transfers are recorded by themselves.' : 'Every e-Transfer waits for a person.'}</p>
+        <p>{data.by_itself ? 'Proven e-Transfers are recorded by themselves. You get a To do only when the site and its AI cannot place one.' : 'Every e-Transfer waits for a person.'}</p>
         {data.owner ? <form action={setSwitch}><input type="hidden" name="on" value={data.by_itself ? '' : 'on'} /><button type="submit" className={look.plain}>{data.by_itself ? 'Stop recording by itself' : 'Record proven ones by itself'}</button></form> : null}
       </div>
       {data.waiting.length ? <ul className={look.list}>{data.waiting.map((r) => (
@@ -38,7 +38,7 @@ export function BankReceipts({ data, money, time, settle, setSwitch, look = {} }
           </details>
         </li>))}</ul> : <p className={look.note}>No e-Transfer waits.</p>}
       {data.settled.length ? <details><summary>Settled ({data.settled.length})</summary><ul className={look.list}>{data.settled.map((r) => (
-        <li key={r.id} className={look.row}><p>{money(r.amount_cents)}{r.sender ? ` from ${r.sender}` : ''}: {r.status === 'recorded' ? `recorded, ${r.how}` : 'closed'}</p><p className={look.note}>{[time(r.at), r.note].filter(Boolean).join(' \u00b7 ')}</p></li>))}</ul></details> : null}
+        <li key={r.id} className={look.row}><p>{money(r.amount_cents)}{r.sender ? ` from ${r.sender}` : ''}: {r.status === 'recorded' ? `recorded, ${r.how}` : 'closed'}</p><p className={look.note}>{[time(r.at), r.extra_cents ? `${money(r.extra_cents)} more than was owed` : '', r.note].filter(Boolean).join(' \u00b7 ')}</p></li>))}</ul></details> : null}
     </section>
   );
 }
