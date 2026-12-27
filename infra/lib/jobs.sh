@@ -106,6 +106,9 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    *:greeting-check)
+      # REQ-132: opens the next holiday's greeting and takes it back; prints yes or no
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node greeting-check.mjs" ;;
     *:storage-check)
       # writes, reads and removes one test file through the site's own storage, from inside its web container; prints yes or no
       # and what the server role may do in the storage's own tables, the usual reason for a no
