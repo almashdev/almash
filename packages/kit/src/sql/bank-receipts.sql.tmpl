@@ -87,20 +87,19 @@ language sql immutable set search_path = pg_catalog, pg_temp as $$
 create function app._bank_hand(r app.bank_receipt) returns table (item text, number text, bank_ref text, paid_on date, payment_ref text)
 language sql stable set search_path = app, pg_temp as $$
   select p.item, p.number, p.bank_ref, p.paid_on, p.payment_ref from app._bank_paid((r.sent_at at time zone '{{TIMEZONE}}')::date - 3) p
-   where p.amount_cents = r.amount_cents and p.paid_on <= (r.sent_at at time zone '{{TIMEZONE}}')::date + 14
+   where p.amount_cents = r.amount_cents
      and upper(regexp_replace(coalesce(p.bank_ref, ''), '[^A-Za-z0-9]', '', 'g')) is distinct from r.bank_reference
      and not exists (select 1 from app.bank_receipt b where b.payment_ref = p.payment_ref)
      and (regexp_replace(upper(p.number), '[^A-Z0-9]', '', 'g') = any (app._mail_numbers(r.memo)) or exists (select 1 from unnest(p.names) n where app._bank_name(n) = app._bank_name(r.sender_name))) $$;
 create function app._bank_by_hand(r app.bank_receipt) returns int
 language sql stable set search_path = app, pg_temp as $$ select count(*)::int from app._bank_hand(r) $$;
 
--- Written down by hand around that day for this customer, with no bank email of its own: it may be this money with another amount, day or
+-- Written down by hand around that day or later for this customer, with no bank email of its own: it may be this money with another amount, day or
 -- order. Then nothing is recorded without a person. Null when there is none.
 create function app._bank_typed(r app.bank_receipt, p_number text, p_names text[]) returns text
 language sql stable set search_path = app, pg_temp as $$
-  select '$' || to_char(p.amount_cents / 100.0, 'FM999999990.00') || ' on ' || p.number from app._bank_paid((r.sent_at at time zone '{{TIMEZONE}}')::date - 5) p
-   where p.paid_on <= (r.sent_at at time zone '{{TIMEZONE}}')::date + 3
-     and (p.number = p_number or exists (select 1 from unnest(p.names) a join unnest(p_names) b on app._bank_name(a) = app._bank_name(b)))
+  select '$' || to_char(p.amount_cents / 100.0, 'FM999999990.00') || coalesce(' on ' || p.number, '') from app._bank_paid((r.sent_at at time zone '{{TIMEZONE}}')::date - 5) p
+   where (p.number = p_number or exists (select 1 from unnest(p.names) a join unnest(p_names) b on app._bank_name(a) = app._bank_name(b)))
      and not exists (select 1 from app.bank_receipt x where x.payment_ref = p.payment_ref or x.bank_reference = nullif(upper(regexp_replace(coalesce(p.bank_ref, ''), '[^A-Za-z0-9]', '', 'g')), ''))
    order by abs(p.amount_cents - r.amount_cents) limit 1 $$;
 -- one of these customers, when the sender's earlier e-Transfers were for that one customer and nobody else
@@ -111,21 +110,22 @@ language sql stable set search_path = app, pg_temp as $$
      and app._bank_name(r.sender_name) is not null and lower(x.sender_name) = lower(r.sender_name) $$;
 
 -- Every open amount this receipt may be for, with the signs that tie it. over: what was sent above what is owed (0: exact, or a part).
--- quoted, said and timing come from the customer's OWN words (quoted: names the amount within three days; said: within a day).
+-- quoted, said and timing come from the customer's OWN words (quoted: names the amount as money within three days; said: within a day;
+-- timing: they wrote at all around then, which proves nothing and is only shown).
 create function app._bank_candidates(r app.bank_receipt) returns table (item text, number text, url text, names text[], owed_cents bigint, by_number boolean, name_full boolean, name_part boolean, quoted boolean, said boolean, timing boolean, fits boolean, over bigint, signs int, why text)
 language sql stable set search_path = app, pg_temp as $$
   with o as (
-    select x.*, regexp_replace(upper(x.number), '[^A-Z0-9]', '', 'g') = any (app._mail_numbers(r.memo)) as num, exists (select 1 from unnest(x.names) n where app._bank_name(n) = app._bank_name(r.sender_name)) or r.amount_cents = x.owed_cents and app._bank_payer(r, x.names) as nf,
-      exists (select 1 from unnest(x.names) n, regexp_split_to_table(regexp_replace(lower(n), '[^a-z]+', ' ', 'g'), ' ') w where length(w) >= 3 and w = any (regexp_split_to_array(regexp_replace(lower(coalesce(r.sender_name, '')), '[^a-z]+', ' ', 'g'), ' '))) as np,
+    select x.*, coalesce(regexp_replace(upper(x.number), '[^A-Z0-9]', '', 'g') = any (app._mail_numbers(r.memo)), false) as num, exists (select 1 from unnest(x.names) n where app._bank_name(n) = app._bank_name(r.sender_name)) or r.amount_cents = x.owed_cents and app._bank_payer(r, x.names) as nf,
+      exists (select 1 from unnest(x.names) n, regexp_split_to_table(regexp_replace(lower(n), '[^a-z]+', ' ', 'g'), ' ') w where length(w) >= 3 and w not in ('inc', 'ltd', 'corp', 'limited', 'company', 'group', 'services', 'the', 'and') and w = any (regexp_split_to_array(regexp_replace(lower(coalesce(r.sender_name, '')), '[^a-z]+', ' ', 'g'), ' '))) as np,
       r.amount_cents = x.owed_cents or coalesce(r.amount_cents = any (x.parts) and r.amount_cents <= x.owed_cents, false) as ex
       from app._bank_owed() x where x.owed_cents > 0),
   k as (
     select o.*, (r.amount_cents - o.owed_cents) as ov, w.quoted as q, w.said as sd, w.timing as t from o
       cross join lateral (select coalesce(bool_or(hit), false) as quoted, coalesce(bool_or(hit and z.at between r.sent_at - interval '24 hours' and r.sent_at + interval '2 hours'), false) as said, coalesce(bool_or(z.at between r.sent_at - interval '24 hours' and r.sent_at + interval '2 hours'), false) as timing
-        from (select a.at, a.body ~ ('(^|[^0-9.,])' || regexp_replace((r.amount_cents / 100)::text, '(\d)(\d{3})$', '\1,?\2') || case when r.amount_cents % 100 = 0 then '(\.00)?' else '\.' || lpad((r.amount_cents % 100)::text, 2, '0') end || '($|[^0-9.,]|[.,]($|[^0-9]))') as hit
+        from (select a.at, a.body ~* replace('(\$ ?AMT|(sent|send|sending|pay|paid|payment|transfer|transferred|transfered) [^0-9.]{0,30}AMT|(^|[^0-9.,])AMT ?(\$|dollars|bucks|cad))($|[^0-9.,]|[.,]($|[^0-9]))', 'AMT', regexp_replace((r.amount_cents / 100)::text, '(\d)(\d{3})$', '\1,?\2') || case when r.amount_cents % 100 = 0 then '(\.00)?' else '\.' || lpad((r.amount_cents % 100)::text, 2, '0') end) as hit
                 from app._bank_words(o.item, r.sent_at - interval '72 hours', r.sent_at + interval '2 hours') a where not a.mine) z) w
      where o.num or o.nf or o.np or o.ex or w.quoted)
-  select k.item, k.number, k.url, k.names, k.owed_cents, k.num, k.nf, k.np, k.q, k.sd, k.t, k.ex or k.ov between 1 and 100, greatest(k.ov, 0), k.np::int + (k.q or k.t)::int + k.ex::int,
+  select k.item, k.number, k.url, k.names, k.owed_cents, k.num, k.nf, k.np, k.q, k.sd, k.t, k.ex or k.ov between 1 and 100, greatest(k.ov, 0), k.np::int + k.q::int + k.ex::int,
     concat_ws(', ', case when k.num then 'its number is in the message' end, case when k.nf then 'the sender is known as this customer' when k.np then 'the sender shares a name with this customer' end,
       case when k.ex then 'the amount is what is owed' when k.ov between 1 and 100 then 'the amount is $' || to_char(k.ov / 100.0, 'FM0.00') || ' over what is owed' when k.ov > 0 then 'the amount is more than is owed' else 'the amount is less than is owed' end,
       case when k.q then 'the customer wrote this amount to us' when k.t then 'the customer wrote to us around that time' end) from k $$;
@@ -133,7 +133,7 @@ language sql stable set search_path = app, pg_temp as $$
 -- the sender is somebody else we know: the customer of another open amount that this fits
 create function app._bank_someone_else(r app.bank_receipt, p_item text, p_names text[]) returns text
 language sql stable set search_path = app, pg_temp as $$
-  select k.number from app._bank_candidates(r) k where k.item <> p_item and k.name_full and k.fits and not coalesce(k.names && p_names, false) order by k.over limit 1 $$;
+  select coalesce(k.number, 'another order') from app._bank_candidates(r) k where k.item <> p_item and k.name_full and k.fits and not coalesce(k.names && p_names, false) order by k.over limit 1 $$;
 
 -- What fits this receipt: {do: record | already | ask, item, number, url, payment_ref, why}. Changes nothing.
 create function app._bank_judge(r app.bank_receipt) returns jsonb
@@ -187,11 +187,15 @@ begin
   return v_fit || jsonb_build_object('do', 'record');
 end $$;
 
--- One proof is missing: null when nothing is missing.
+-- What stops it from being recorded without a person: null when nothing does. Once a person was asked, or five days after it was sent, only
+-- a person records it: by then they may have written it down elsewhere, and a new order may fit old money.
 create function app._bank_missing(r app.bank_receipt) returns text
 language sql stable set search_path = app, pg_temp as $$
-  select case when not r.verified then 'It is not proven that this email is from Interac.' when not r.deposited then 'The e-Transfer still has to be accepted.'
-    when r.bank_reference is null then 'The email has no bank reference.' when not (select by_itself from app.bank_receipt_setting) then 'Recording by itself is off.' end $$;
+  select case when not r.verified then case when r.sender_check like 'The email is more than%' then r.sender_check else 'It is not proven that this email is from Interac.' end
+    when not r.deposited then 'The e-Transfer still has to be accepted.'
+    when r.bank_reference is null then case when r.sender_check like 'Its bank reference%' then r.sender_check || ' Look there first.' else 'The email has no bank reference.' end
+    when not (select by_itself from app.bank_receipt_setting) then 'Recording by itself is off.'
+    when r.asked_at is not null or r.sent_at < now() - interval '5 days' then 'A person decides this one.' end $$;
 
 create function app._bank_unproven_close() returns void
 language plpgsql set search_path = app, pg_temp as $$
@@ -236,7 +240,7 @@ begin
     end;
     insert into app.audit_log (actor, action, subject, detail) values ('system', 'bank_receipt.by_itself', r.id::text, jsonb_build_object('item', j ->> 'item', 'payment', v_pay, 'amount_cents', r.amount_cents));
   else
-    update app.bank_receipt set note = coalesce(j ->> 'why', app._bank_missing(r)) where id = r.id;
+    update app.bank_receipt set note = concat_ws(' ', j ->> 'why', app._bank_missing(r)) where id = r.id;
     return 'new';
   end if;
   perform app._bank_todo_close(r.id::text);
@@ -265,10 +269,9 @@ begin
   if v is not null then raise exception '% was written down by hand around that day, with no bank email of its own.', v using errcode = 'P0001'; end if;
   if k.over > 100 then raise exception 'It is more than what is owed.' using errcode = 'P0001'; end if;
   if not (k.by_number or k.name_full) then
-    if k.signs < 2 then raise exception 'One sign alone is not enough (%).', k.why using errcode = 'P0001'; end if;
     if k.over > 0 or not k.fits then raise exception 'Without the name or the number the amount must be exact.' using errcode = 'P0001'; end if;
-    if not (k.quoted or k.timing) then raise exception 'A shared name is not enough: the customer wrote nothing that goes with this amount.' using errcode = 'P0001'; end if;
-    select x.number into v from app._bank_candidates(r) x where x.item <> k.item and x.fits and x.over = 0 and not k.said limit 1;
+    if not (k.name_part and k.quoted) then raise exception 'It needs a shared name and the customer''s own words about this amount (found: %).', k.why using errcode = 'P0001'; end if;
+    select coalesce(x.number, 'Another order') into v from app._bank_candidates(r) x where x.item <> k.item and x.fits and x.over = 0 and not k.said limit 1;
     if v is not null then raise exception '% fits as well.', v using errcode = 'P0001'; end if;
   elsif not k.fits and not k.by_number and not k.said then raise exception 'It is not the amount owed, and the customer did not write that they send this much.' using errcode = 'P0001';
   end if;
@@ -276,7 +279,7 @@ begin
     v := app._bank_someone_else(r, k.item, k.names);
     if v is not null then raise exception 'The sender is the customer of %.', v using errcode = 'P0001'; end if;
   end if;
-  select x.number into v from app._bank_candidates(r) x where x.item <> k.item and x.over <= 100 and (x.by_number, x.name_full, x.signs) >= (k.by_number, k.name_full, k.signs) limit 1;
+  select coalesce(x.number, 'Another order') into v from app._bank_candidates(r) x where x.item <> k.item and x.over <= 100 and (x.by_number, x.name_full, x.signs) >= (k.by_number, k.name_full, k.signs) limit 1;
   if v is not null then raise exception '% fits as well.', v using errcode = 'P0001'; end if;
   v_pay := app._bank_write(r, k.item, 'by the site''s AI', v_why || ' (' || k.why || ')', null);
   if app._bank_by_hand(r) > 0 then raise exception 'A person recorded the same amount just now.' using errcode = 'P0001'; end if;
@@ -333,11 +336,12 @@ begin
   select * into r from app.bank_receipt where bank_reference = v.bank_reference for update;
   if r.id is not null then
     -- closed by a person as not real: the real one opens it again
-    if not v.verified or r.status = 'recorded' or (r.status = 'ignored' and r.verified) then return 'repeat'; end if;
+    if not v.verified or r.status = 'recorded' or (r.status = 'ignored' and r.verified and (r.deposited or not v.deposited)) then return 'repeat'; end if;
     if not r.verified then
       update app.bank_receipt set status = 'new', how = null, note = null, settled_by = null, settled_at = null, asked_at = null, received_at = now(), ref = v.ref, amount_cents = v.amount_cents, sender_name = v.sender_name, memo = v.memo, sent_at = v_sent, verified = true, sender_check = v.sender_check, deposited = v.deposited where id = r.id;
     elsif r.amount_cents = v.amount_cents then
-      update app.bank_receipt set deposited = r.deposited or v.deposited, memo = coalesce(r.memo, v.memo), sender_name = coalesce(r.sender_name, v.sender_name) where id = r.id;
+      -- accepted now: looked at again from the start
+      update app.bank_receipt set status = 'new', how = null, settled_by = null, settled_at = null, asked_at = case when v.deposited and not r.deposited then null else asked_at end, received_at = case when v.deposited and not r.deposited then now() else received_at end, deposited = r.deposited or v.deposited, memo = coalesce(r.memo, v.memo), sender_name = coalesce(r.sender_name, v.sender_name) where id = r.id;
     else -- the same reference with another amount: kept without it, for a person
       insert into app.bank_receipt (ref, amount_cents, sender_name, memo, sent_at, verified, sender_check, deposited) values (v.ref, v.amount_cents, v.sender_name, v.memo, v_sent, true, 'Its bank reference is on another receipt.', v.deposited) returning * into r;
     end if;
@@ -356,7 +360,8 @@ declare r app.bank_receipt; j jsonb; v_done int := 0; v_asked int := 0; v_new in
 begin
   for r in select * from app.bank_receipt where status = 'new' order by asked_at is null desc, verified desc, received_at limit 200 loop
     if app._bank_pair(r.id) = 'recorded' then v_done := v_done + 1; continue; end if;
-    if r.asked_at is not null or r.received_at > now() - interval '10 minutes' then continue; end if;
+    -- asked again once a day: a To do that somebody closed without settling it comes back (app._bank_todo does nothing while one is open)
+    if r.asked_at > now() - interval '1 day' or r.received_at > now() - interval '10 minutes' then continue; end if;
     select * into r from app.bank_receipt where id = r.id;
     -- the site's AI looks first, when there is an order to choose from
     if r.ai_at is null and app._bank_missing(r) is null and r.received_at > now() - interval '20 minutes' and exists (select 1 from app._bank_candidates(r) k where k.over <= 100) then continue; end if;
@@ -419,7 +424,7 @@ begin
   if not app._bank_may(p_staff) then raise exception 'You do not have access.' using errcode = '42501'; end if;
   return jsonb_build_object('by_itself', (select by_itself from app.bank_receipt_setting), 'owner', (select owner from app.staff where id = p_staff),
     'waiting', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'amount_cents', r.amount_cents, 'sender', r.sender_name, 'memo', r.memo, 'bank_reference', r.bank_reference, 'at', r.sent_at,
-        'verified', r.verified, 'deposited', r.deposited, 'why', concat_ws(' ', coalesce(j ->> 'why', r.note, app._bank_missing(r)), r.ai_said), 'item', j ->> 'item', 'number', j ->> 'number', 'url', j ->> 'url') order by r.verified desc, r.received_at desc), '[]')
+        'verified', r.verified, 'deposited', r.deposited, 'why', coalesce(nullif(concat_ws(' ', j ->> 'why', app._bank_missing(r), r.ai_said), ''), r.note), 'item', j ->> 'item', 'number', j ->> 'number', 'url', j ->> 'url') order by r.verified desc, r.received_at desc), '[]')
       from (select * from app.bank_receipt where status = 'new' order by verified desc, received_at desc limit 100) r cross join lateral app._bank_judge(r::app.bank_receipt) j),
     'open', (select coalesce(jsonb_agg(jsonb_build_object('item', x.item, 'number', x.number, 'name', x.names[1], 'owed_cents', x.owed_cents) order by x.number), '[]') from (select * from app._bank_owed() limit 500) x),
     'settled', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'amount_cents', r.amount_cents, 'sender', r.sender_name, 'item', r.item, 'status', r.status, 'how', r.how, 'note', r.note, 'extra_cents', r.extra_cents, 'at', r.settled_at) order by r.settled_at desc), '[]')
