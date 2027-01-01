@@ -12,6 +12,6 @@ test('simulate', async ({ browser, baseURL }) => {
   };
   await everyone({
     visitor: { within: '^(?!/(account|staff|admin|investor|fleet|subcontractor)(/|$)).', pages: 160 }, client: { start: '/account', within: '^/account(/|$)', signIn: (p: Page) => signInClient(p, client) }, crew: { start: '/fleet', within: '^/fleet(/|$)', signIn: (p: Page) => signInClient(p, crew) }, subcontractor: { start: '/subcontractor', within: '^/subcontractor(/|$)', signIn: sub },
-    ...Object.fromEntries((['admin', 'sales', 'dispatch', 'finance'] as const).map((r) => [r, { start: '/staff', within: STAFF, signIn: (p: Page) => signInAs(p, r) }])), investor: { start: '/investor', within: '^/investor(/|$)', signIn: investor(sql) }
+    ...Object.fromEntries((['admin', 'sales', 'dispatch', 'finance'] as const).map((r) => [r, { start: '/staff', within: STAFF, signIn: async (p: Page) => { await signInAs(p, r); await p.removeLocatorHandler(p.getByTestId('whats-new')); } }])), investor: { start: '/investor', within: '^/investor(/|$)', signIn: investor(sql) }
   }, { browser, site: baseURL!, name: 'cleanguys', simulate });
 });
