@@ -1408,6 +1408,15 @@ How to use this file:
 - Test: hub/db/tests/45_milestones.sql, hub/src/lib/server/milestones.test.ts
 - Done when: live, and a real milestone email arrived at info@almash.ca and a text on the owner's phone.
 
+### REQ-145 Every Almash agent runs, and stays running
+- Status: in progress
+- Asked: Dec 31 2026 17:10 UTC (Toronto 12:10 pm) and 17:47 UTC (12:47 pm)
+- Owner: "And also, all of the Almash agents need to be running as well." and "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
+- Rule: replaces the choice of Dec 14 to keep the Almash agents off. Every agent of every open business is switched on, trained and able to take work. The limit for all agents together stays $200 a month: CarmaCars $6 a day, every Almash agent together $10 a month. Each business has its own part of a day (agents/agent.mjs, dayShares); with it used, other work stops and a person who waits is still answered, until the month's credit is used. An agent that took no work for an hour raises an alert that names its business, and so do two failed runs in a row. A new business is counted and watched from its first key. What a person of the team wrote stands: an agent never overrules it. A person judges what can hurt somebody.
+- Proof: Jan 1 2027 07:08 UTC, read on the server: 20 of 20 agents of the four open businesses and 3 of 3 of the hub are on and trained. agents/agent.mjs (dayShares, shareStep, mark), infra/lib/ops.sh (agents_watch_each), agents/briefs/site.md.
+- Test: agents/sites.test.mjs, infra/tests/agents-watch.test.sh
+- Done when: the per-business limit and alert are live on the server; each business whose domain opens later has its agents on the same day; the CarmaCars rules of Dec 31 (learn from what staff wrote, follow up every lead and visit) are carried over with their tests.
+
 ### REQ-149 Every site is used like a person would, every night: each page opened, scrolled and every control pressed
 - Status: in progress
 - Proof: simulate/ (one tool for every build), .github/workflows/simulate.yml
