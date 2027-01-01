@@ -15,7 +15,7 @@ test('simulate', async ({ browser, baseURL }) => {
   const shop = sql(`select to_address from app.notification_outbox where to_address like '%@example.test' and html like '%/shop%' order by created_at desc limit 1`);
   await everyone({
     visitor: { within: '^(?!/(account|staff|admin|investor|shop)(/|$)).', pages: 160 },
-    customer: { start: '/account', within: '^/(account|order|review|sign)(/|$)', signIn: linkIn(buyer, '/account') }, shop: { start: '/shop', within: '^/shop(/|$)', signIn: linkIn(shop, '/shop') },
+    customer: { start: '/account/orders', within: '^/(account|order|review|sign)(/|$)', signIn: linkIn(buyer, '/account/orders') }, shop: { start: '/shop', within: '^/shop(/|$)', signIn: linkIn(shop, '/shop') },
     ...Object.fromEntries(ROLES.map((r) => [r, { start: '/staff', within: STAFF, signIn: (p: Page) => signInAs(p, r) }])), investor: { start: '/investor', within: '^/investor(/|$)', signIn: investor(sql) }
   }, { browser, site: baseURL!, name: 'zillions', simulate });
 });

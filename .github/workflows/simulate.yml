@@ -11,7 +11,7 @@ on:
     branches: ['claude/**']
     paths: ['simulate/**', '.github/workflows/simulate.yml']
 permissions: { contents: read, issues: write }
-concurrency: { group: 'simulate-${{ github.ref }}', cancel-in-progress: false }
+concurrency: { group: 'simulate-${{ github.ref }}', cancel-in-progress: ${{ github.event_name == 'push' }} }
 
 jobs:
   plan:
@@ -32,8 +32,8 @@ jobs:
     needs: plan
     if: needs.plan.outputs.jobs != '[]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 170
-    strategy: { fail-fast: false, max-parallel: 8, matrix: { include: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
+    timeout-minutes: 330
+    strategy: { fail-fast: false, max-parallel: 12, matrix: { include: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
     name: ${{ matrix.build }} ${{ matrix.part }}
     services:
       pg:

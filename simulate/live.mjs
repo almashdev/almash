@@ -1,0 +1,8 @@
+// A look at a live site: opens a few pages of every page type of its sitemap, scrolls them on a phone and a computer, and
+// presses nothing. Every request that could write (anything but GET) is stopped.
+//   node live.mjs <name> https://site [pages of each type, 3]
+import { execSync } from 'node:child_process'; import { mkdirSync, writeFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import { simulate, sitemap } from './tool.mjs';
+const from = createRequire(import.meta.url); const { chromium } = from(from.resolve('playwright', { paths: [process.env.SIM_MODULES ?? process.cwd(), process.cwd(), execSync('npm root -g').toString().trim()] }));
+const [, , name, site, each = '3'] = process.argv; const out = process.env.SIM_OUT ?? 'sim-out'; mkdirSync(out, { recursive: true }); const map = await sitemap(site, { each: Number(each) }); const some = Object.values(map.types).flatMap((t) => t.some); const listed = Object.values(map.types).reduce((n, t) => n + t.n, 0);
+console.log(`${name}: ${Object.keys(map.types).length} page types, ${listed} addresses in the ${map.files} of ${map.filesInAll} sitemap files read, ${some.length} looked at`); writeFileSync(`${out}/${name}-sitemap.json`, JSON.stringify(map, null, 1));
+const proxy = process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}; const browser = await chromium.launch(proxy); await simulate({ browser, site, name: `${name}-live`, live: true, start: '/', also: some, pages: some.length + 30, perKind: Number(each), perFamily: Number(each), within: '^(?!/(account|staff|admin|investor|owner)(/|$)).', out }); await browser.close(); process.exit(0);
