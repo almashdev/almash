@@ -1,11 +1,5 @@
-# kit 0.117.0: book or buy by kind (REQ-148)
+# Kit 0.117.0: answer pages, and IndexNow with no setting to forget (REQ-151, REQ-152)
 
-The customer picks a kind ("T-shirt", "Window cleaning", "1 bedroom") and we pick the exact one. New: `by-category` (`KindTiles`,
-`by-category.css`, `kindBlock` for the app) and `sql/by-category.sql.tmpl`.
-
-- The brand answers `app.kinds()` once; the site, the app and staff read the same list.
-- The price of the kind shows before anybody commits. Without a price it says that we confirm it first.
-- A kind with nothing to sell says so and cannot be pressed. `app.kind_watch()` opens one To do for it and closes it when there is something again.
-
-A brand adds: `app.kinds()`, the template after it, `app.kind_watch()` in its minute job (every 30 minutes), the tiles on its home or
-list page, and where it has `app.todo_rule`, a rule for `kind_empty`. Steps: src/by-category/README.md.
+- New `@almash/kit/answers` and `@almash/kit/answers/view`: one page for each question buyers ask, with its checks, its structured data, and its lines for the sitemap and llms.txt. How to wire it: `packages/kit/src/answers/README.md`.
+- `indexNowKey(origin, set?)`: the site's own public key from its address. Cause: Ajar and Boook read the key from a server setting that was never set, and CleanGuys had neither the key nor its file, so none of the three ever told Bing about a page, and nothing said so.
+- A brand's steps: raise the kit, add its answers, use `indexNowKey` in the minute job and in the key file. No migration.
