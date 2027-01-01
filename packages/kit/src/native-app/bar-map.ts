@@ -22,6 +22,9 @@ export type BarAt = { tab: string } | { path: string };
 
 /** How many buttons stand in sight at the right, beside the menu. */
 export const IN_SIGHT = { tab: 3, page: 2 } as const;
+/** Large words on a phone: a tab keeps one button in sight, so that its name stands whole beside it ("Overview", not "Over..."). The others go into the menu. */
+export const planAt = (plan: BarPlan, tab: boolean, w: { width: number; fontScale: number }): BarPlan =>
+  (tab && w.width < 480 && w.fontScale >= 1.3 ? { ...plan, room: Math.min(plan.room ?? IN_SIGHT.tab, 1) } : plan);
 const PLAIN: BarPlan = { lead: ['portals'], main: ['primary', 'callthem', 'call', 'alerts', 'account'], more: ['page', 'message', 'share', 'help'] };
 
 /** How well a pattern names a path: -1 not at all; a written part counts more than an open one, and that more than a rest. */
