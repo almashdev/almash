@@ -51,6 +51,13 @@ export function sqlBodies(files) {
       } else if (patch) {
         const key = `${patch.toLowerCase()}/${patchArgs ? argCount(patchArgs.slice(1, -1)) : 0}`;
         patched = last.has(key) ? key : [...last.keys()].find((k) => k.startsWith(`${patch.toLowerCase()}/`)) ?? null;
+        // the old and new text in plain quotes ('' inside stands for one): without this a code that a patch raises looked never sent
+        const plain = /^\s*(?:::\s*\w+)?\s*((?:,\s*'(?:[^']|'')*'\s*)+)/.exec(text.slice(m.index + m[0].length));
+        if (plain) {
+          const words = [...plain[1].matchAll(/'((?:[^']|'')*)'(?!')/g)].map((w) => w[1].replace(/''/g, "'")).join('\n');
+          if (patched) last.set(patched, `${last.get(patched)}\n${words}`); else loose.push(words);
+          head.lastIndex = m.index + m[0].length + plain[0].length;
+        }
       } else { // a dollar quoted text: of a do block, or the old and new text of a patch
         const q = doTag ?? tag;
         const start = m.index + m[0].length;
