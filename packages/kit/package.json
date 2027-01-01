@@ -494,6 +494,10 @@
       "types": "./src/upsell/Nudge.tsx",
       "default": "./dist/upsell/Nudge.js"
     },
+    "./forms/amounts": {
+      "types": "./src/forms/amounts.ts",
+      "default": "./dist/forms/amounts.js"
+    },
     "./forms/keep": {
       "types": "./src/forms/keep.tsx",
       "default": "./dist/forms/keep.js"
