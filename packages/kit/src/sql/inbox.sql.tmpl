@@ -36,7 +36,7 @@ grant select on app.inbox_wait to service_role;
 
 -- answers: the email of ours this one answers. automated: a machine sent it (an out of office answer). words: what they wrote now, without the quoted rest
 alter table app.inbound_mail add column if not exists lead_id uuid references {{LEAD_TABLE}} (id) on delete cascade, add column if not exists why text check (length(why) <= 40),
-  add column answers uuid, add column automated boolean not null default false, add column words text check (length(words) <= 20000),
+  add column answers uuid, add column automated boolean not null default false, add column if not exists words text check (length(words) <= 20000),
   add column conv text generated always as (case when proven then 'mail:' else 'mailx:' end || md5(from_address)) stored;
 create index if not exists inbound_mail_lead on app.inbound_mail (lead_id);
 create index inbound_mail_conv on app.inbound_mail (conv, received_at desc);

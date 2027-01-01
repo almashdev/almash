@@ -22,10 +22,14 @@ Until then a failed job left the list after two hours, before it ever ran again.
 
    Where the tables are in schema `pb` and the signals function is `app._heal_signals`: write `app._heal_signals(timestamptz)` in the first patch, and `pb.heal_tick_run` in the second patch and in the last line. The old texts are the same.
 
-2. The tick sends the plan first:
+2. The tick gives `tickWithHeal` the full list of jobs as its last argument, and sends the plan first:
 
    ```ts
-   report: (r, plan) => rpc<string[]>('heal_tick_report', { p: [{ plan }, ...r.map((x) => ({ name: x.name, ok: x.ok, error: x.error }))] }),
+   await tickWithHeal(jobs, { report, heal }, now, offset, '<slug>', JOBS);
+   // report:
+   (r, plan) => rpc<string[]>('heal_tick_report', { p: [{ plan }, ...r.map((x) => ({ name: x.name, ok: x.ok, error: x.error }))] })
    ```
+
+   Always `JOBS`, the whole list, also where the tick route can run only one job (`?job=`): `jobs` is then that one job, and as a plan it would forget the failures of all the others. Without the last argument no plan is sent and nothing is forgotten.
 
    A business with its own tick code puts `{ plan: JOBS.map((j) => j.name) }` in front of its rows in the same way. Without this step a job that failed and was then taken out stays on the list.

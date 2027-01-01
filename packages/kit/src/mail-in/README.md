@@ -26,7 +26,7 @@ A business adds it:
    <MailAside rows={rows} time={when} customer={passOn} older={rows.length === 50 ? `?view=aside&before=${encodeURIComponent(rows[49].at)}` : undefined} look={...} />
    ```
 
-   `passOn(id)` is a server action: it calls `inbound_mail_customer` and answers `{ ok: true, url: '/staff/leads/<lead>' }`, or `{ ok: false, message }` with the refusal. `look.main` is the business's own button class.
+   `passOn(id)` is a server action: `const lead = await passMailOn((p) => act('inbound_mail_customer', p), id)` from `@almash/kit/mail-in`, never the database function alone (an email from before this migration has its quoted rest cut there). It answers `{ ok: true, url: '/staff/leads/<lead>' }`, or `{ ok: false, message }` with the refusal. `look.main` is the business's own button class.
 3. The app: `asideRows(rows)` from `@almash/kit/mail-in` gives the same list as plain values, with the words of the button or none.
 4. An `_mail_lead` that files junk words as spam does so here too: give it a way around for an email a person passed on.
 
