@@ -40,8 +40,8 @@ const ONCE = process.argv.includes('--once');
 const ACADEMY = process.argv.includes('--academy');
 /** The server's health check reads this file (infra/lib/ops.sh): old means the loop stands still. */
 const beat = () => { try { writeFileSync(join(STATE, 'alive'), new Date().toISOString()); } catch (e) { log('no heartbeat:', e.message); } };
-/** REQ-145: one file for each agent, written when it could ask for work (reached, switched on, trained). The health check names the business whose
- *  file is old. _model holds how many runs in a row failed: a refused key or an empty account stops every agent while the loop goes on. */
+/** REQ-145: one file for each agent, written while it can take work (reached, switched on, trained). The health check names the business whose file
+ *  is old. _model holds how many runs in a row got no answer: a refused key or an empty account stops every agent while the loop goes on. */
 const mark = (who, text = new Date().toISOString(), onlyNew = false) => {
   const f = join(STATE, 'seen', who);
   try { mkdirSync(join(STATE, 'seen'), { recursive: true }); if (!onlyNew || !existsSync(f)) writeFileSync(f, text); } catch (e) { log('no mark:', e.message); }
@@ -107,7 +107,7 @@ async function claude({ role = '', ...opts }) {
   LEDGER.hold(budgetUsd, role); // a stop in the middle of the run counts all of it
   const r = await ask({ apiKey: API_KEY, model: MODEL, budgetUsd, maxTurns: MAX_TURNS, timeoutMs: RUN_LIMIT_MS, ...opts });
   LEDGER.settle(r.cost, new Date(), role);
-  failedRuns = r.code === 0 ? 0 : failedRuns + 1;
+  failedRuns = r.code === 0 || /^error_max_/.test(r.err) ? 0 : failedRuns + 1; // at its own limit the model did answer
   mark('_model', String(failedRuns));
   if (r.usage) log(role, `run cost $${r.cost.toFixed(4)}, ${r.usage.turns} turns, ${r.usage.input} tokens in, ${r.usage.output} out`);
   return r;
@@ -191,7 +191,6 @@ async function work(role, share) {
     return false;
   }
   const n = await hub(role, 'next', step.waiting ? { waiting: true } : {});
-  if (!/training/.test(n.why ?? '')) mark(`hub-${role}`);
   if (!n.item) return false;
   log(role, 'takes', n.item.number); // the number only: these logs are public
   const dir = mkdtempSync(join(tmpdir(), `almash-${role}-`));
@@ -267,6 +266,12 @@ async function trainAll(roles, sites) {
   }
 }
 
+/** Every five minutes, beside the work, so a long round or a used credit is not taken for an agent that stopped (the loop has its own heartbeat). */
+async function presence(roles, sites) {
+  for (const r of roles) { try { const { enabled, ready: p } = await hub(r, 'alive'); if (enabled && !p.missing.length && p.passed >= p.required) mark(`hub-${r}`); } catch { /* its file grows old */ } }
+  for (const a of sites) { try { const v = await siteOp(a, 'alive'); if (v.enabled && v.academy.trained) mark(`${a.biz}-${a.role}`); } catch { /* its file grows old */ } }
+}
+
 /** Once a minute each business queues what waits for its agents. One agent of the business that is switched on asks for it. */
 async function sweepSites(sites) {
   const done = new Set();
@@ -288,7 +293,12 @@ async function main() {
   { const st = spend(); log(`model ${MODEL}; ${roles.length} hub agents, ${sites.length} site agents; used this month $${st.spent.toFixed(2)} of $${st.credit}, pause at $${st.limit.toFixed(2)}; today $${st.today.toFixed(2)} of $${st.dailyCap.toFixed(2)}`); }
   const shares = dayShares(LEDGER.creditUsd, [...new Set(sites.map((a) => a.biz))]);
   log('a day for each:', Object.entries(shares).map(([b, x]) => `${b} $${x.toFixed(3)}`).join(', '));
-  for (const who of [...roles.map((r) => `hub-${r}`), ...sites.map((a) => `${a.biz}-${a.role}`)]) mark(who, undefined, true); // from here on its silence counts
+  if (!ACADEMY && !ONCE) {
+    for (const who of [...roles.map((r) => `hub-${r}`), ...sites.map((a) => `${a.biz}-${a.role}`)]) mark(who, undefined, true); // from here on its silence counts
+    mark('_model', '0');
+    void presence(roles, sites);
+    setInterval(() => void presence(roles, sites), 5 * 60_000).unref();
+  }
   await trainAll(roles, sites);
   if (ACADEMY) return;
   let trained = Date.now(), swept = 0, busy = false;
@@ -302,7 +312,6 @@ async function main() {
       const step = shareStep(spend(), a.biz, shares[a.biz]);
       if (!step) { await sitePause(a, { log, why: 'the budget of this month is used, they start again by themselves.' }); continue; }
       try { const w = await siteWork(a, { run: claude, parse: parseResult, log, step });
-        if (w !== 'untrained') mark(`${a.biz}-${a.role}`);
         // an agent that must study first, with no budget for lessons now: who waits is told, and a person gets it
         if (w === 'untrained' && noStudy(spend())) await sitePause(a, { log, why: 'they study again when the new month starts.' });
         busy = !['idle', 'untrained'].includes(w) || busy; }
