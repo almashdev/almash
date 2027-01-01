@@ -4,7 +4,7 @@ import XCTest
 //   shot NAME                    a picture, and what the page says beside it (.txt)
 //   wait SECONDS
 //   see WORDS                    waits until the page says these words (a part of them is enough)
-//   tap LABEL, press LABEL       a button that stands still, a button further down the page
+//   tap LABEL, press LABEL       a button, a row, a tab or a switch that stands still, or one further down the page
 //   type FIELD WORDS NAME        words in a field: a picture with the keyboard up and one with the words; the keyboard must not cover it
 //   enter                        the return key
 //   stroke NAME X Y X2 Y2        a line in the signature box, in parts of the box; the page must stand still
@@ -30,10 +30,17 @@ import XCTest
     return max(app.frame.width * 0.03, (page?.minX ?? 0) + 8)
   }
 
+  /// Whatever a person presses: a row that opens a page is a link to the phone, a chip or a tab another kind, a switch its own.
+  private lazy var pressed: XCUIElementQuery = {
+    let kinds: [XCUIElement.ElementType] = [.button, .link, .switch, .toggle, .tab, .radioButton, .checkBox, .menuItem, .other]
+    return app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", kinds.map { NSNumber(value: $0.rawValue) }))
+  }()
   private func button(_ label: String) -> XCUIElement {
     for _ in 0..<30 {
       for how in ["label == %@", "label BEGINSWITH %@"] {
-        let all = app.buttons.matching(NSPredicate(format: how, label)); if let e = all.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? (all.count > 0 ? all.firstMatch : nil) { return e }
+        for kind in [app.buttons, pressed] {
+          let all = kind.matching(NSPredicate(format: how, label)); if let e = all.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? (all.count > 0 ? all.firstMatch : nil) { return e }
+        }
       }
       wait(1)
     }
