@@ -2,7 +2,7 @@
 // A finger on a brand's app on the Simulator (REQ-120, REQ-135; first built for CleanGuys): it taps, types with the keyboard up, sends a photo,
 // draws a signature and takes pictures, also on an OPENED iPhone Duo, where Maestro can neither touch nor see. Needs xcodegen on the Mac.
 //   node node_modules/@almash/kit/bin/sim-hand.mjs --id <Simulator> --bundle <bundle id> --out <folder> [--opened] '[["type","Your message","Hello","chat"],["tap","Send"],["shot","sent"]]'
-// The app must already be open on the right page. Every step: bin/sim-hand/Hand.swift. It is built once a Mac, and fails with the reason of the step that failed.
+// The app must already be open on the right page. Every step: assets/sim-hand/Hand.swift. It is built once a Mac, and fails with the reason of the step that failed.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +19,7 @@ const check = (r, what) => {
   if (r.status !== 0) { console.log(`::error::${what}`); process.exit(1); }
 };
 if (!existsSync(ready)) {
-  cpSync(join(import.meta.dirname, 'sim-hand'), at, { recursive: true }); execFileSync('xcodegen', ['-q'], { cwd: at });
+  cpSync(join(import.meta.dirname, '../assets/sim-hand'), at, { recursive: true }); execFileSync('xcodegen', ['-q'], { cwd: at });
   // a Mac's own keyboard hides the phone's, and the first keyboard of a new phone shows a lesson over the keys
   spawnSync('defaults', ['write', 'com.apple.iphonesimulator', 'ConnectHardwareKeyboard', '-bool', 'false']);
   spawnSync('xcrun', ['simctl', 'spawn', id, 'defaults', 'write', 'com.apple.keyboard.preferences', 'DidShowContinuousPathIntroduction', '-bool', 'true']);
