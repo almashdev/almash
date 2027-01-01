@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { typingFor } from './typing.ts';
@@ -8,4 +9,9 @@ test('a field that asks for one known thing gets its keyboard, every other field
   for (const l of ['Email', 'Email *', 'Email address', 'Their email address', 'Your work email', 'Second contact email', 'e-Transfer email', 'Your email, for the receipt', 'Email (their link goes here)', 'Tell me when these dates open: your email']) assert.equal(of(l), 'email', l);
   assert.equal(of('Your full name'), 'name'); assert.equal(of('Postal code'), 'postal-code');
   for (const l of ['Name', "Seller's full name", 'Name, company or email', 'Sale code, name, email, phone, tracking, IMEI, model', 'Search by name, email or phone', 'An email address, or your Telegram', 'Phone key', 'Phone model', 'My iPhone', 'Email domain', 'Neighbourhood or postal area', 'Cost ($, optional)', '']) assert.equal(of(l), undefined, l);
+});
+
+test('a number field of a server page has a point on an iPhone: 12.50 can be typed', () => {
+  const form = readFileSync(new URL('./rn/Blocks.tsx', import.meta.url), 'utf8');
+  assert.match(form, /k === 'number' \? \{ keyboardType: 'decimal-pad'/);
 });
