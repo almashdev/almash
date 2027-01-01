@@ -92,7 +92,9 @@ import XCTest
     var was = -1; for _ in 0..<15 { wait(2); let n = all.count; if n > 0 && n == was { break }; was = n }
     shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
     let h = app.frame.height; let it = (0..<min(all.count, 30)).map { all.element(boundBy: $0) }.first { $0.exists && $0.frame.minY > h * 0.2 && $0.frame.maxY < h * 0.9 } ?? all.firstMatch, one = it.frame
-    it.tap(); wait(2); shot("\(name)-chosen") // the photo itself, not its place on the screen: on an opened Duo that place is another one
+    // newer pickers name a layer of the photo, and Apple's tool calls that "not hittable" with nothing over it: then its middle is touched
+    if it.isHittable { it.tap() } else { it.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    wait(2); shot("\(name)-chosen") // the photo itself, not its place on the screen: on an opened Duo that place is another one
     let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('"))
     _ = add.firstMatch.waitForExistence(timeout: 5)
     if let b = add.allElementsBoundByIndex.last(where: { $0.isEnabled && $0.isHittable }) { b.tap() } else if all.firstMatch.exists {
