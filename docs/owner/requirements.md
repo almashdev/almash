@@ -1442,16 +1442,16 @@ How to use this file:
 - Asked: Dec 31 2026 12:25 Toronto (owner)
 - Owner: "The SEO, AEO, and GEO, and whatever else has not been properly set up for all of the Almash builds. It's only been properly set up for Karma Cars, which is an issue, because I want them all to get traffic. [...] I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds, and do the same work that you've done on the Karma Cars to the rest when it comes to how we show up on ChatGPT and other search engines and other AIs, to even the testing that you do with all the clicks and buttons and scrolls. Please do that ASAP." At 12:47: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
 - Rule: each open business (CleanGuys, Ajar, Boook, Zillions, almash.ca) opens for every search and AI crawler, has its sitemaps accepted in Google Search Console and Bing, tells Bing of new and changed pages by itself (IndexNow, with a key no server setting can leave out), states its facts as structured data, llms.txt and llms-full.txt, and has its business listings. A business with no open address keeps the same list for its first day. Ajar keeps its place rule: outside Canada only states and provinces. Accounts, domains and payments are the owner's: each is prepared to the last click. The click and scroll tests are REQ-149.
-- Proof: Jan 1 2027, docs/seo/found-online.md: all five open sites answer 200 to eleven search and AI crawlers, 98 sitemap pages read with no fault. Open: IndexNow had no key on Ajar, Boook and CleanGuys; Search Console and Bing wait for the owner's sign-in.
+- Proof: Jan 1 2027, docs/seo/found-online.md: all five open sites answer 200 to eleven search and AI crawlers, 98 sitemap pages read with no fault. Later that day: the key comes from the address (packages/kit/src/seo/indexnow.ts) and Bing took every waiting page of all four businesses (server job outbox-check: CleanGuys 27, Ajar 31, Boook 15, Zillions 17, none waiting). Open: Search Console and Bing Webmaster wait for the owner's sign-in.
 - Test: packages/kit/bin/sitemap-check.mjs, packages/kit/src/seo/seo.test.ts
 - Done when: for each open business the sitemaps show as accepted in Search Console and Bing, IndexNow has answered 200 or 202, and the table in docs/seo/found-online.md shows before and after.
 
 ### REQ-152 Each business answers the questions buyers really ask, in one shared page type
-- Status: in progress
+- Status: done
 - Asked: Dec 31 2026 12:25 Toronto (owner), the same message as REQ-151
 - Owner: "how we show up on ChatGPT and other search engines and other AIs"
 - Rule: a fixed set of ten buyer questions per business (docs/seo/found-online.md) has its own page each under /answers: the question as the heading, the true answer in the first sentences, then the facts, the steps and the links to act. Only facts the site already states; a fact we do not have is left out, a service we do not have is not named. The page type, its checks and its structured data are in the kit (packages/kit/src/answers); each business brings its words.
-- Proof: none yet
+- Proof: Jan 1 2027, read live: ten pages each on cleanguys.ca, zillions.ink, boook.ca and ajar.rent answer 200, a wrong address 404, all are in the sitemap and llms.txt. Ajar hung for 15 minutes after the release because each page asked slow questions for each visitor: repaired, with the test src/lib/held-read.test.ts in ajar.
 - Test: packages/kit/src/answers/answers.test.ts
 - Done when: the ten pages are live on CleanGuys, Ajar, Boook and Zillions, in the sitemap, in llms.txt and linked from the FAQ page.
 
@@ -1460,7 +1460,7 @@ How to use this file:
 - Asked: Dec 31 2026 12:25 and 12:47 Toronto (owner), the same messages as REQ-151
 - Owner: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
 - Rule: every week the hub reads each open business as a crawler does (home page, robots.txt, llms.txt, sitemap, a sample of pages and their structured data), and the same ten questions per business are asked to ChatGPT, Gemini and Claude. Both are kept per week on the hub's Growth page. A fault, fewer pages offered, or fewer questions that name us than the time before opens a To do and sends one email. A question check that is late opens a To do too, so it cannot stop unseen.
-- Proof: none yet
+- Proof: Jan 1 2027: hub 0051 is live (run 53121919570) and has read all five open sites. It caught a real fault the same day: Ajar back on its older version without the Bing key opened the To do "Ajar: search engines meet a fault" at 11:07 UTC. Open: the second week of AI answers (first round Monday Jan 4).
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
 

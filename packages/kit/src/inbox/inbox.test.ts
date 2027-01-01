@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answerSubject, inboxInAddress, waitFor, wayFirst, type InboxLine } from './model.ts';
+import { answerSubject, inboxInAddress, newestShown, waitFor, wayFirst, wayNow, type InboxLine } from './model.ts';
 import { inboxAction, type InboxDeps } from './server.ts';
 import type { StaffDb } from '../chat/server.ts';
 
@@ -13,6 +13,19 @@ test('the answer goes the way their newest message came', () => {
   assert.equal(wayFirst({ ways, lines: [line({ channel: 'form' })] })?.channel, 'email');
   assert.equal(wayFirst({ ways, lines: [line({ channel: 'text' })] })?.channel, 'chat'); // no text line here: the first way there is
   assert.equal(wayFirst({ ways: [], lines: [line({})] }), null);
+});
+test('the address is the one that was there when they started to write, and it goes to the server to be checked', async () => {
+  const meanwhile = [{ channel: 'email' as const, id: 'inbox:mail:y', to: 'other@example.test' }];
+  assert.equal(wayNow(meanwhile, 'email', ways[1]!)?.to, 'zoe@example.test');
+  assert.equal(wayNow(meanwhile, 'email', null)?.to, 'other@example.test');
+  const { d, got } = deps();
+  await inboxAction(d, { action: 'email', id: 'inbox:mail:x', to: 'zoe@example.test', subject: 'Re', body: 'Yes.' });
+  assert.equal(got[0]![1].to, 'zoe@example.test');
+});
+test('no answer needed is about the newest message on the screen', async () => {
+  const { d, got } = deps(), at = newestShown([line({}), line({ at: '2026-03-02T15:00:00.123456Z' })]);
+  await inboxAction(d, { action: 'do', do: 'done', c: 'chat:1', at });
+  assert.equal(got[0]![1].at, '2026-03-02T15:00:00.123456Z');
 });
 test('the subject is theirs with one Re, or what the business starts with', () => {
   assert.equal(answerSubject([line({ channel: 'email', subject: 'RE: Fwd: re: The date' }), line({})]), 'Re: The date');

@@ -44,6 +44,11 @@ export function wayFirst(t: Pick<InboxThread, 'ways' | 'lines'>): InboxWay | nul
   }
   return t.ways[0] ?? null;
 }
+/** The way the answer goes: what was there when they started to write (`held`), so a message that comes in meanwhile never changes the address
+ *  under it. With nothing written, the way they picked, or the first. */
+export const wayNow = (ways: readonly InboxWay[], by: Channel | undefined, held: InboxWay | null): InboxWay | undefined => held ?? ways.find((w) => w.channel === by) ?? ways[0];
+/** The newest message on the screen: "No answer needed" is about that one and the ones before it, never about one nobody saw. */
+export const newestShown = (lines: readonly InboxLine[]): string | undefined => lines[lines.length - 1]?.at;
 /** The subject of an answer: theirs with one "Re:", or the words the business starts with. */
 export function answerSubject(lines: readonly InboxLine[], start = ''): string {
   for (let i = lines.length - 1; i >= 0; i--) {

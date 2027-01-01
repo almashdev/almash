@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from '../ui/Link.tsx';
-import { CHANNEL_WORD, INBOX_EMPTY, INBOX_TABS, answerSubject, at, inboxInAddress, goesOut, waitFor, wayFirst, type InboxLine, type InboxList, type InboxTab, type InboxThread } from './model.ts';
+import { CHANNEL_WORD, INBOX_EMPTY, INBOX_TABS, answerSubject, at, inboxInAddress, goesOut, newestShown, waitFor, wayFirst, wayNow, type InboxLine, type InboxList, type InboxTab, type InboxThread, type InboxWay } from './model.ts';
 
 // One inbox for staff (REQ-150): who waits first, then the newest. A tap opens the conversation with every message of that person, and the
 // answer goes out the way it came in. `endpoint` is the business route that calls inboxAction (./server.ts). Styles: @almash/kit/inbox/inbox.css.
@@ -88,7 +88,7 @@ export function Inbox({ endpoint = '/api/staff/inbox', subject = '', every = 10_
               {(thread.card?.records ?? []).map((r) => (r.url ? <Link key={r.label} className="aki-rec" href={r.url}>{r.label}{r.status ? `, ${r.status}` : ''}</Link> : <span key={r.label} className="aki-rec">{r.label}</span>))}
               {(thread.ways.length > 0 || thread.can_link) && <div className="aki-row">
                 {!thread.mine ? <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'take', c: thread.c })}>{thread.with ? `Take from ${thread.with}` : 'Take it'}</button> : <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'release', c: thread.c })}>Give back</button>}
-                {thread.waits && <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'done', c: thread.c })}>No answer needed</button>}
+                {thread.waits && <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'done', c: thread.c, at: newestShown(thread.lines) })}>No answer needed</button>}
               </div>}
             </header>
             {thread.can_link && <Belongs key={thread.c} t={thread} endpoint={endpoint} act={act} />}
@@ -141,7 +141,8 @@ export function Lines({ lines, more }: { lines: readonly InboxLine[]; more: bool
 
 function Answer({ t, subject: start, act, id }: { t: InboxThread; subject: string; act: (p: Record<string, unknown>) => Promise<boolean>; id: string }) {
   const [by, setBy] = useState(() => wayFirst(t)?.channel), [text, setText] = useState(''), [subject, setSubject] = useState<string | null>(null), [busy, setBusy] = useState(false), [missing, setMissing] = useState('');
-  const way = t.ways.find((w) => w.channel === by) ?? t.ways[0]!, title = subject ?? answerSubject(t.lines, start);
+  const [held, setHeld] = useState<InboxWay | null>(null);
+  const way = wayNow(t.ways, by, held)!, title = subject ?? answerSubject(t.lines, start);
   const send = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -149,16 +150,17 @@ function Answer({ t, subject: start, act, id }: { t: InboxThread; subject: strin
     setMissing(need ? `Write ${need} first.` : '');
     if (need) return;
     setBusy(true);
-    const ok = await act(way.channel === 'email' ? { action: 'email', id: way.id, subject: title, body: text } : { action: 'do', do: 'reply', c: t.c, channel: way.channel, id: way.id, body: text });
+    const ok = await act(way.channel === 'email' ? { action: 'email', id: way.id, to: way.to, subject: title, body: text } : { action: 'do', do: 'reply', c: t.c, channel: way.channel, id: way.id, body: text });
     setBusy(false);
+    setHeld(null); // refused because their address changed: it shows the new one now
     if (ok) { setText(''); setSubject(null); } // refused: what was typed stays
   };
   return (
     <form className="aki-answer" onSubmit={send} noValidate>
-      {t.ways.length > 1 && <div className="aki-tabs" role="group" aria-label="Answer by">{t.ways.map((w) => <button key={w.channel} type="button" aria-pressed={w === way} onClick={() => setBy(w.channel)}>{CHANNEL_WORD[w.channel]}</button>)}</div>}
+      {t.ways.length > 1 && <div className="aki-tabs" role="group" aria-label="Answer by">{t.ways.map((w) => <button key={w.channel} type="button" aria-pressed={w.channel === way.channel} onClick={() => { setBy(w.channel); setHeld(text ? w : null); }}>{CHANNEL_WORD[w.channel]}</button>)}</div>}
       {way.channel === 'email' && <><label htmlFor={`${id}s`}>Subject</label><input id={`${id}s`} className="aki-field" value={title} maxLength={200} onChange={(e) => setSubject(e.target.value)} /></>}
       <label htmlFor={`${id}b`}>{way.channel === 'chat' ? 'Answer in the chat' : `${CHANNEL_WORD[way.channel]} to ${way.to ?? 'them'}`}</label>
-      <textarea id={`${id}b`} className="aki-field" rows={3} value={text} maxLength={way.channel === 'email' ? 20000 : 2000} onChange={(e) => setText(e.target.value)} />
+      <textarea id={`${id}b`} className="aki-field" rows={3} value={text} maxLength={way.channel === 'email' ? 20000 : 2000} onChange={(e) => { const v = e.target.value; setText(v); setHeld((h) => (v ? h ?? way : null)); }} />
       <div className="aki-row"><button type="submit" className="aki-b aki-b--on" disabled={busy}>{busy ? 'Sending' : 'Send'}</button>{missing && <p role="alert" className="aki-bad">{missing}</p>}</div>
     </form>
   );

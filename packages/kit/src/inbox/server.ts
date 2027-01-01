@@ -22,11 +22,11 @@ export async function inboxAction(d: InboxDeps, body: J): Promise<J> {
   try {
     if (action === 'read') return { ok: true, data: await d.read(pick(body, ['what', 'tab', 'q', 'from', 'c', 'person', 'only', 'before'])) };
     if (action === 'email') {
-      const r = await sendLeadEmail({ brand: d.email.brand, from: d.email.from, send: d.email.send, refusal: d.refusal, id: String(body.id ?? '').slice(0, 80), subject: String(body.subject ?? ''), body: String(body.body ?? '') });
+      const r = await sendLeadEmail({ brand: d.email.brand, from: d.email.from, send: d.email.send, refusal: d.refusal, id: String(body.id ?? '').slice(0, 80), to: String(body.to ?? '').slice(0, 300), subject: String(body.subject ?? ''), body: String(body.body ?? '') });
       return r.ok ? { ok: true } : { ok: false, error: r.message };
     }
     if (action === 'do') {
-      const p = pick(body, ['do', 'c', 'conv', 'to', 'channel', 'id', 'body']);
+      const p = pick(body, ['do', 'c', 'conv', 'to', 'at', 'channel', 'id', 'body']);
       if (p.do === 'reply' && p.channel === 'chat' && d.chat) {
         let refused: unknown = null;
         const r = await staffAction({ ...d.chat, act: async () => { try { return (await d.act(p)) as J; } catch (e) { refused = e; return { ok: false }; } } }, d.by, { action: 'reply', id: p.id, body: p.body });

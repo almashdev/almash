@@ -90,6 +90,12 @@ test('a payment notice is proven and handed on; another email is filed', async (
   const b = await call('From: Zoe <zoe@example.com>\r\nTo: Desk <desk@shop.example>\r\nSubject: KT-1001\r\nMessage-ID: <q@e>\r\n\r\nHello');
   assert.equal(b.file?.from, 'zoe@example.com'); assert.equal(b.file?.body, 'Hello'); assert.equal(b.file?.proven, false);
 });
+test('an out of office answer is a machine, also without the usual header', async () => {
+  const from = (h: string, subject = 'Re: Your order') => `From: zoe@example.com\r\nTo: desk@shop.example\r\nSubject: ${subject}\r\nMessage-ID: <v@e>\r\n${h}\r\nI am away until Monday.`;
+  assert.equal((await call(from('X-Autoreply: yes\r\n'))).file?.automated, true);
+  assert.equal((await call(from('', 'Automatic reply: Your order'))).file?.automated, true);
+  assert.equal((await call(from('', 'The office door'))).file?.automated, false);
+});
 test('an email of Interac that is not read as a payment waits for a person, and a customer who writes about one is filed', async () => {
   const a = await call(signed({ body: 'Votre virement est arriv\u00e9.\r\n' }));
   assert.equal(a.receipt, undefined); assert.equal(a.file?.automated, false);

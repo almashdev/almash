@@ -8,7 +8,7 @@
 
 A brand's steps:
 
-1. Next migration: `patch-fn`, `inbound-mail` when it has none, the two `_mail_` hooks, `inbox` (`{{LEAD_TABLE}}`, `{{STAFF_TABLE}}`, `{{INBOX_URL}}`), then its own hooks. It needs `chat`, `reply-watch` and the lead emails before it.
-2. In the same migration: two door lines (`inbox_read`, `inbox_do`), the menu number, `inbox_moved` at the start of a merge and `inbox_forget` in the deletion of a customer. Revoke the helpers from `service_role` where its tests pin that.
+1. Next migration: `patch-fn`, `inbound-mail` when it has none, the two `_mail_` hooks, `inbox` (`{{LEAD_TABLE}}`, `{{STAFF_TABLE}}`, `{{INBOX_URL}}`), then its own hooks, and last `select app.inbox_start();`: conversations older than 7 days do not wait on the first day. It needs `chat`, `reply-watch` and the lead emails before it.
+2. In the same migration: two door lines (`inbox_read`, `inbox_do`), the menu number (only where the menu asks for it, not in the glance), `inbox_moved` at the start of a merge and `inbox_forget` in the deletion of a customer, with the ids of their leads, before the leads go. Revoke the helpers from `service_role` where its tests pin that.
 3. A page with `<Inbox />`, a route with `inboxAction`, `<History />` and the email box on the customer's page, a menu line, guides.
 4. Emails that arrive: a route with `takeMail` that stores through `app.inbox_mail_in`, its secret, and the mail worker pointed at it. Run `app.inbound_mail_clean()` each night.

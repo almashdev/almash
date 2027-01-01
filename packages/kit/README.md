@@ -8,6 +8,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.121.0 (REQ-150): `inbox` with `sql/inbox.sql.tmpl`: one inbox for staff over the chats, emails, texts and forms a business already keeps, and one history for each customer: docs/changes/kit-0.121.0.md.
 
+0.120.5 (REQ-149, REQ-150): the check for emails that nothing sends also reads a patch written in plain quotes: docs/changes/kit-0.120.5.md.
 0.120.2 (REQ-112): letters stay where they are typed on an iPhone: the app plugin turns off the grey word guess React Native takes for typed text: docs/changes/kit-0.120.2.md.
 
 0.119.0 (REQ-150): `almash-check-notification-registry` also fails on an email that has a template but that nothing sends (`bin/emails-raised.mjs`): every code of the catalogue must be raised by a database function in its last definition (with the patches made to it) or by a server file. Listing it in a table or comparing with it does not count. An email sent from elsewhere goes in `docs/notifications/not-raised.json` as `{ "code": "the reason" }`. No migration. Of the eight businesses only CleanGuys has such emails (4), fixed in the same change that takes this version.

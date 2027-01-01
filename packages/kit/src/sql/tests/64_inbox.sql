@@ -110,9 +110,70 @@ select test.ok('browsers reach none of it', not (has_function_privilege('anon', 
 update app.agent_role set staff_id = pg_temp.st(4) where role = (select min(role) from app.agent_role);
 select test.eq('an agent keeps to its own tools', pg_temp.say(format('select app.inbox_read(%L, %L)', pg_temp.st(4), '{}')) || pg_temp.send(4, 'inbox:p2'), 'The inbox is for people.The inbox is for people.');
 update app.agent_role set staff_id = null where staff_id = pg_temp.st(4);
+-- ---- what a reviewer found. Each part has its own people: r<n>@example.test
+create or replace function app._inbox_people() returns table (person text, email text, phone text) language sql stable set search_path = app, pg_temp as $$ values ('p1', 'one@example.com', null), ('p2', 'two@example.com', null), ('p3', 'twin@example.com', null), ('p4', 'twin@example.com', null), ('p2', null, '+1 555 010 0177') $$;
+create function pg_temp.ways(n int, p_c text) returns text language sql as $$ select (w ->> 'id') || ' ' || (w ->> 'to') from jsonb_array_elements(app.inbox_read(pg_temp.st(n), jsonb_build_object('what', 'thread', 'c', p_c)) -> 'ways') w where w ->> 'channel' = 'email' $$;
+create function pg_temp.sent(p_lead text, p_id text) returns void language sql as $$ update app.notification_outbox set message_id = p_id where id = (select outbox_id from app.lead_email_sent where lead_id = p_lead order by id desc limit 1) $$;
+create function pg_temp.waits(p_c text) returns text language sql as $$ select app.inbox_read(pg_temp.st(1), jsonb_build_object('what', 'thread', 'c', p_c)) ->> 'waits' $$;
+insert into app.lead (id, name, email, phone, message, source, owner_id, status, created_at) values
+  ('64000000-0000-4000-8000-0000000000b1', 'Rae One', 'r1@example.test', '5550100177', 'Rae first', 'inbox test', pg_temp.st(2), 'new', now() - interval '3 hours'), ('64000000-0000-4000-8000-0000000000b2', 'Rae Two', 'r1@example.test', null, 'Rae second', 'inbox test', pg_temp.st(4), 'new', now() - interval '2 hours'),
+  ('64000000-0000-4000-8000-0000000000b3', 'Old Lead', 'r3@example.test', null, 'Rae old', 'inbox test', null, 'new', now() - interval '20 days');
+select test.eq('a number somebody typed is only suggested', pg_temp.list(1, 'all', 'rae first'), 'Rae One|waits|Customer Two');
+-- 1: the address of who wrote last, not of what we did last
+select pg_temp.mail('<r1a>', 'r1b@example.test', jsonb_build_object('words', 'From my other address', 'received_at', now() - interval '5 minutes'));
+select app.inbox_do(pg_temp.st(1), jsonb_build_object('do', 'link', 'c', pg_temp.conv('r1b@example.test'), 'to', 'lead:64000000-0000-4000-8000-0000000000b1'));
+select test.eq('the answer goes where the newest email came from', pg_temp.ways(1, pg_temp.conv('r1b@example.test')), 'inbox:' || pg_temp.conv('r1b@example.test') || ' r1b@example.test');
+insert into app.chat_conversation (id, name, email, status, lead_ref, last_visitor_at) values ('64000000-0000-4000-8000-0000000000c2', 'Rae Chat', 'r1c@example.test', 'human', '64000000-0000-4000-8000-0000000000b1', now());
+insert into app.chat_message (conversation_id, sender, body, at) values ('64000000-0000-4000-8000-0000000000c2', 'visitor', 'Chat words', now() - interval '1 hour'), ('64000000-0000-4000-8000-0000000000c2', 'staff', 'We are on it', now() - interval '1 minute');
+select test.eq('also after our own words in the chat', pg_temp.ways(1, pg_temp.conv('r1b@example.test')), 'inbox:' || pg_temp.conv('r1b@example.test') || ' r1b@example.test');
+select test.eq('another address than the person saw is refused', pg_temp.say(format('select app.lead_email_send(%L, %L)', pg_temp.st(1), jsonb_build_object('id', 'inbox:' || pg_temp.conv('r1b@example.test'), 'to', 'r1@example.test', 'subject', 'Re', 'body', 'Hello there', 'html', 'x', 'text', 'x'))), 'The address of this conversation changed. Look at it, then send again.');
+select test.eq('and nothing went out', (select count(*) from app.notification_outbox where to_address = 'r1b@example.test'), 0);
+-- 5: two leads of one address, two sellers
+select pg_temp.send(2, '64000000-0000-4000-8000-0000000000b1', 'Sam writes.') as sam_says, pg_temp.sent('64000000-0000-4000-8000-0000000000b1', '0100018f-rae1-000000');
+select pg_temp.send(4, '64000000-0000-4000-8000-0000000000b2', 'Tom writes.'), pg_temp.sent('64000000-0000-4000-8000-0000000000b2', '0100018f-rae2-000000');
+select pg_temp.mail('<r5a>', 'r1@example.test', '{"in_reply_to": "<0100018f-rae1-000000@x.example.net>", "words": "To Sam only"}');
+select pg_temp.mail('<r5b>', 'r1@example.test', '{"in_reply_to": "<0100018f-rae2-000000@x.example.net>", "words": "To Tom only"}');
+select test.eq('each seller sees the answers to their own lead', concat_ws('/', pg_temp.list(2, 'all', 'to sam only'), pg_temp.list(2, 'all', 'to tom only'), pg_temp.list(4, 'all', 'to sam only'), pg_temp.list(4, 'all', 'to tom only')), 'Writer|waits|Customer Two///Writer|waits');
+-- 4: the To do is for a whole role
+update app.reply_event set received_at = now() - interval '2 hours' where channel = 'email' and ref = 'lead:64000000-0000-4000-8000-0000000000b1' and replied_at is null;
+select app.reply_watch();
+select test.eq('the To do of a lead keeps the words to itself', (select detail || ' ' || url from app.todo where source = 'reply_unanswered:email:lead:64000000-0000-4000-8000-0000000000b1' and done_at is null), 'About a lead. Open it to read it. /staff/inbox?c=lead:64000000-0000-4000-8000-0000000000b1');
+-- 7: the number in the menu is the number of the list, for each role
+select test.eq('the menu counts what the list counts', (select string_agg(app.inbox_waiting(pg_temp.st(n))::text, ' ' order by n) from generate_series(1, 4) n), (select string_agg(app.inbox_read(pg_temp.st(n), '{}') #>> '{counts,waiting}', ' ' order by n) from generate_series(1, 4) n));
+select test.ok('and somebody waits, not the same number for each', (select count(distinct app.inbox_waiting(pg_temp.st(n))) from generate_series(1, 4) n) > 1);
+-- 14: a message that came in unseen still waits
+select app.inbox_do(pg_temp.st(4), jsonb_build_object('do', 'done', 'c', 'lead:64000000-0000-4000-8000-0000000000b2', 'at', now() - interval '1 minute'));
+select test.eq('done is about what was on the screen', pg_temp.waits('lead:64000000-0000-4000-8000-0000000000b2') || (select replied_at is null from app.reply_event where ref = 'lead:64000000-0000-4000-8000-0000000000b2'), 'truetrue');
+select app.inbox_do(pg_temp.st(4), jsonb_build_object('do', 'done', 'c', 'lead:64000000-0000-4000-8000-0000000000b2', 'at', now()));
+select test.eq('with the newest on the screen it is done, and the menu knows at once', pg_temp.waits('lead:64000000-0000-4000-8000-0000000000b2') || (select count(*) from app.inbox_wait where key = 'lead:64000000-0000-4000-8000-0000000000b2'), 'false0');
+-- 6: the first day
+select test.eq('an old lead that is still new waits before the first day', pg_temp.waits('lead:64000000-0000-4000-8000-0000000000b3'), 'true');
+select app.inbox_start();
+select test.eq('and no longer after it, a new one still does', pg_temp.waits('lead:64000000-0000-4000-8000-0000000000b3') || pg_temp.waits('lead:64000000-0000-4000-8000-0000000000b1'), 'falsetrue');
+select pg_temp.mail('<r6>', 'r3@example.test', '{"words": "Still there?"}');
+select app.inbox_do(pg_temp.st(1), jsonb_build_object('do', 'link', 'c', pg_temp.conv('r3@example.test'), 'to', 'lead:64000000-0000-4000-8000-0000000000b3'));
+select test.eq('a new message of the same person waits', pg_temp.waits('lead:64000000-0000-4000-8000-0000000000b3'), 'true');
+-- 8: the customer, with a number of theirs in the subject
+insert into app.inbound_mail (message_id, from_address, to_address, body, received_at, proven, known, status, person, item, how) values ('<r8>', 'two@example.com', 'desk@example.com', 'About my number', now(), true, true, 'filed', 'p2', 'i2', 'number');
+select test.eq('proven, and filed by its number: it is the customer', (select key from app._inbox_all() where conv = pg_temp.conv('two@example.com', 'mail') limit 1), 'p2');
+-- 10: an out of office answer
+select pg_temp.mail('<r10>', 'twin@example.com', '{"proven": true, "automated": true, "words": "I am away until Monday."}');
+update app.inbound_mail set status = 'filed', person = 'p3', how = 'address' where message_id = '<r10>';
+select test.eq('an out of office answer of a customer waits for nobody', (select count(*) from app._inbox_all() where conv = pg_temp.conv('twin@example.com', 'mail') and in_at is not null), 0);
+-- 11: the nightly clean
+update app.inbound_mail set received_at = now() - interval '200 days', status = 'waiting' where message_id in ('<r1a>', '<r5a>', '<i4>');
+select app.inbound_mail_clean();
+select test.eq('what staff linked and what answers us is kept, the rest goes', (select string_agg(message_id, ' ' order by message_id) from app.inbound_mail where message_id in ('<r1a>', '<r5a>', '<i4>')), '<r1a> <r5a>');
+-- 13: a merge leaves what was linked to a lead with the lead
+select app.inbox_do(pg_temp.st(1), '{"do": "link", "c": "lead:64000000-0000-4000-8000-0000000000b1", "to": "p2"}');
 select app.inbox_moved('p2', 'p1');
+select test.eq('what staff linked to a lead stays with the lead, and hidden with it', (select link_to from app.inbox_state where conv = pg_temp.conv('r1b@example.test')) || (select min(lead) from app._inbox_all() where conv = pg_temp.conv('r1b@example.test')), 'lead:64000000-0000-4000-8000-0000000000b164000000-0000-4000-8000-0000000000b1');
+-- 12: forgotten with the other address staff linked, and the emails to their leads from before this
+insert into app.lead_email_sent (lead_id, staff_id, subject, body_hash) values ('64000000-0000-4000-8000-0000000000b1', pg_temp.st(2), 'Before this', 'x');
 select test.ok('two customers became one: one thread', not exists (select 1 from app._inbox_all() where key = 'p2') and (select count(*) from app.lead_email_sent where lead_id = 'inbox:p1') = 1);
 select app.inbox_forget('One@example.com', 'p1');
 select test.eq('forgotten: no email to or from them is left', (select count(*) from app.inbound_mail where from_address = 'one@example.com') + (select count(*) from app.lead_email_sent s join app.notification_outbox o on o.id = s.outbox_id where o.to_address = 'one@example.com') + (select count(*) from app._inbox_all() where key = 'p1'), 0::bigint);
+select test.eq('nor from the other address they wrote from, nor to their leads', (select count(*) from app.inbound_mail where from_address in ('r1b@example.test')) + (select count(*) from app.lead_email_sent where lead_id = '64000000-0000-4000-8000-0000000000b1') + (select count(*) from app.inbound_mail where message_id = '<r5a>'), 0::bigint);
+select test.ok('the emails of somebody else stay', exists (select 1 from app.inbound_mail where message_id = '<r5b>'));
 delete from app.lead where source = 'inbox test';
 update app.reply_channel set enabled = false where channel = 'email';

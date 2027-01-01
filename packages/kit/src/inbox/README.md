@@ -4,7 +4,7 @@ One row for each person, who waits on top, every message of that person in one c
 
 | Part | What |
 | --- | --- |
-| `sql/inbox.sql.tmpl` | `app.inbox_read`, `app.inbox_do`, `app.inbox_waiting` (menu number), `app.inbox_mail_in` (an email arrived), `app.inbox_moved` (two customers became one), `app.inbox_forget` (a customer asked to be deleted) |
+| `sql/inbox.sql.tmpl` | `app.inbox_read`, `app.inbox_do`, `app.inbox_waiting` (menu number), `app.inbox_start` (once, at the install), `app.inbox_mail_in` (an email arrived), `app.inbox_moved` (two customers became one), `app.inbox_forget(address, person, leads)` (a customer asked to be deleted) |
 | `inbox/Inbox` | the page: list and conversation. `subject` is the subject of a first email |
 | `inbox/History` | the history for the customer's page. `person` is the key of a customer, `titles` the words for email codes |
 | `inbox/server` | `inboxAction(deps, body)` for the one route behind both, `/api/staff/inbox` |
@@ -16,9 +16,13 @@ A conversation is `chat:<id>`, `lead:<id>`, `text:<id>`, `mail:<hash>` (the send
 
 ## Rules
 
-- A typed address never links by itself. It is suggested, and a person presses Yes, link. Linking sends nothing, is in the audit log and can be undone.
+- A typed address or number never links by itself. It is suggested, and a person presses Yes, link. Linking sends nothing, is in the audit log and can be undone.
 - An email is proven by SPF or DKIM, or by an answer from that address to an email we sent there.
-- An answer to an email we sent goes to the conversation that email was in, by `In-Reply-To`.
+- An answer, from the address we wrote to, is in the conversation that email was in, by `In-Reply-To`: two leads of one address with two sellers stay apart. An answer from another address is only suggested.
+- An email goes to the address of their newest email. The screen keeps that address from the first letter typed and sends it along; the database refuses when it is another by then.
+- "No answer needed" counts up to the newest message on the screen. An out of office answer waits for nobody.
+- The To do of an email about a lead holds no words of it: a whole role reads To dos.
+- The menu number comes from the small table `app.inbox_wait`, made again each minute by `reply-watch` and after each answer. No page builds the inbox for a number.
 - What a role reads and writes is decided in the database by two hooks. Role agents are refused.
 - A waiting email opens the To do of `reply-watch`. Nothing old opens one on the first run.
 
@@ -28,7 +32,7 @@ Write these again after the template (`create or replace`). Each has an empty de
 
 | Hook | Gives |
 | --- | --- |
-| `_inbox_own()` | conversations the kit does not know: forms, texts, calls |
+| `_inbox_own()` | conversations the kit does not know: forms, texts, calls. `person` only when it is certain: staff or the signed-in customer set the number or made the request, or the form itself made the customer. `out_at` counts an answer from the moment it is queued |
 | `_inbox_own_lines(convs)` | their messages |
 | `_inbox_joined()` | pairs that are one by nature, such as a chat and the lead made in it |
 | `_inbox_card(person)` | name, email, phone, page and last records of a customer |
