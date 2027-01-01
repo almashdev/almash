@@ -45,7 +45,9 @@ export function isLooseQuestion(input: AgentInput): boolean {
   return WANTS.test(input.text) && QUESTION.test(input.text.trim()) && !ASKS_FOR_IT.test(input.text) && !wishBeside(input.text) && !/\b(full name|your name|email|phone number|best phone)\b/i.test(last) && !contactIn(input.text).email && !contactIn(input.text).phone;
 }
 
-const THANKS = /^(thanks|thank you|thx|ty|great thanks|ok thanks|cool thanks|bye|goodbye|that'?s all|no thanks|all good)\b/i;
+/** Our last line really asked for a detail. A line that only holds the word ("We email you a proof") is no question. */
+const asksFor = (body: string) => body.split(/(?<=[.?!])\s/).some((x) => /\b(full name|your name|email|phone number|best phone)\b/i.test(x) && /\?$|\b(need|leave|share|send me|give me|tell me|type|add)\b/i.test(x));
+const THANKS = /^((ok|okay|great|cool|perfect|no|alright),? )?(thanks|thank you|thx|ty|bye|goodbye|that'?s all|that is all|all good)\b/i;
 const GREET = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|salam|assalam\S*|as-?salam\S*)\b[\s!.,?]*$/i;
 
 const lastAi = (history: Turn[]) => [...history].reverse().find((t) => t.sender === 'ai' && !(t.meta as { greeting?: boolean } | undefined)?.greeting);
@@ -75,7 +77,7 @@ export function planStep(input: AgentInput, emailOnly = false): Step {
   const text = input.text.trim();
   const slots = slotsOf(input);
   const lastBody = lastAi(input.history)?.body ?? '';
-  const asked = /\b(full name|your name|email|phone number|best phone)\b/i.test(lastBody);
+  const asked = asksFor(lastBody);
   const offered = /\b(start a request|send a request|have our team)\b/i.test(lastBody);
   const wants = WANTS.test(text) || (offered && YES.test(text));
   if (wants || asked || (offered && (slots.email || slots.phone))) {
