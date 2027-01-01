@@ -1,3 +1,4 @@
 {
- "/owner/agreements/* | broken picture | *": "the sample agreement carries a made-up signature picture"
+ "/owner/agreements/* | broken picture | *": "the sample agreement carries a made-up signature picture",
+ "/find/* | broken picture | *": "the test copy's photo store holds the addresses of pictures, not the pictures"
 }

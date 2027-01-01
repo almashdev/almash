@@ -417,11 +417,12 @@ function WatchLive({ a, session, who, onClose }: { a: Api; session: string; who:
 function SettingsTab({ a }: { a: Api }) {
   const { d, err } = useRead<Settings>(a, 'lens_settings', {});
   const [form, setForm] = useState<Settings | null>(null);
+  const busy = useRef(false); // a second press while it saves does nothing
   const [note, setNote] = useState('');
   const f = form ?? d;
   if (err) return <Err m={err} />;
   if (!f) return <Wait />;
-  const save = () => { setNote(''); a.act('lens_settings_set', { ...f }).then(() => setNote('Saved.')).catch((e: unknown) => setNote(errText(e))); };
+  const save = () => { if (busy.current) return; busy.current = true; setNote(''); a.act('lens_settings_set', { ...f }).then(() => setNote('Saved.')).catch((e: unknown) => setNote(errText(e))).finally(() => { busy.current = false; }); };
   return (
     <form className="lens-card lens-form" onSubmit={(e) => { e.preventDefault(); save(); }} data-testid="lens-settings">
       <label className="lens-check"><input type="checkbox" checked={f.enabled} onChange={(e) => setForm({ ...f, enabled: e.target.checked })} /> Lens on (only visitors who accept analytics, public pages only)</label>
