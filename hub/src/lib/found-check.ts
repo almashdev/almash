@@ -2,7 +2,7 @@
 // reader (server/found-read.ts) fetches, this file judges. Each fault is a sentence an owner understands.
 export interface Got { url: string; status: number; body: string; robots?: string }
 /** The assistants and search engines that must get the page, by the name they send. */
-export const CRAWLERS = ['Googlebot', 'bingbot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Applebot'] as const;
+export const CRAWLERS = ['Googlebot', 'bingbot', 'BraveSearchBot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Applebot'] as const;
 
 const ok = (g: Got | null): g is Got => !!g && g.status >= 200 && g.status < 300;
 const said = (g: Got | null) => (g ? `answers ${g.status}` : 'does not answer');
