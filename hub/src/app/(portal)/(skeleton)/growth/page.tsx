@@ -114,7 +114,6 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
         {v.businesses.filter((b) => FOUND_QUESTIONS[b.slug] && (!sp.business || b.slug === sp.business)).map((b) => (
           <Card key={b.slug} title={`The ten questions for ${b.name}`}>
             <p className="small muted">Ask each one in ChatGPT, Gemini and Claude once a week, in these words, then record which ones named {b.name}.</p>
-            <ol>{FOUND_QUESTIONS[b.slug]!.map((q) => <li key={q}>{q}</li>)}</ol>
             <CopyText text={`Answer each question on its own in one or two sentences, with web search, and name the companies you would call or use.\n${FOUND_QUESTIONS[b.slug]!.map((q, i) => `${i + 1}. ${q}`).join('\n')}`} />
           </Card>))}</>}
       {view === 'log' && <Table cols={months} rows={mine(v.months)} rowKey={(m) => `${m.business}-${m.month}`} caption="Links by month" empty="No link yet." testId="growth-months" sort={false} />}
