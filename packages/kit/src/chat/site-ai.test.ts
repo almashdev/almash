@@ -192,4 +192,8 @@ test('the open question: the visitor reads the answer, then that the rest comes;
   const history: Turn[] = [{ sender: 'visitor', body: 'I need gutter cleaning, is Friday ok?' }, { sender: 'ai', body: 'Happy to pass this to our team. I still need your full name and your email or phone number.' }, { sender: 'ai', body: REST, meta: { handoff: true } }, { sender: 'visitor', body: 'Sam Lee, sam@example.test' }];
   await visitorAction({ db: db({ ai: false, facts_only: true, history }), answer: (st, text) => codeThenAi(shop, null, { ...st, text }) }, { action: 'send', token, text: 'Sam Lee, sam@example.test' });
   assert.deepEqual(calls[0], ['contact', { email: 'sam@example.test', name: 'Sam Lee' }]); assert.match(String(calls[1]![1]), /reference R-1/); assert.equal(calls.length, 2);
+  // with a question beside the name the request still starts once, and we say so; "Any update" starts nothing
+  const say = async (text: string, st: J = {}) => { calls.length = 0; await visitorAction({ db: db({ ai: false, facts_only: true, history, ...st }), answer: (s, t) => codeThenAi(shop, mixed(/proof/, fits), { ...s, text: t }) }, { action: 'send', token, text }); return calls.filter((c) => c[0] === 'say').map((c) => String(c[1])); };
+  assert.match((await say('My name is Sam Lee, sam@example.test. Do you send a proof?'))[0]!, /proof is sent[^]*reference R-1/);
+  for (const t of ['Any update', 'Still there', 'Not yet']) assert.deepEqual(await say(t, { email: 'sam@example.test' }), [], t);
 });

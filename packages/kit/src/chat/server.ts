@@ -54,9 +54,10 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
         // the chat waits, and what we asked before (a name, an email) may still come: it is kept, and the request starts like in any chat
         const history = ((st.history as Turn[]) ?? []).filter((t) => !(t.meta as { handoff?: boolean } | undefined)?.handoff), asked = asksFor(lastAi(history)?.body ?? '');
         const c = contactIn(text), fresh = { ...(c.email && !st.email ? { email: c.email } : {}), ...(c.phone && !st.phone ? { phone: c.phone } : {}) };
-        if (isContact(fresh)) await d.db.contact(token, { ...fresh, name: st.name ? undefined : nameIn(text.replace(/[,;]/g, ' '), asked) }).catch(() => undefined);
-        const r = asked && (isContact(c) || nameIn(text, true)) ? await d.answer({ history, page: st.page as string | null, item: st.item as string | null, name: st.name as string | null, email: st.email as string | null, phone: st.phone as string | null }, text).catch(() => null) : null;
-        if (r?.reply && r.model === 'rules') {
+        if (isContact(fresh)) await d.db.contact(token, { ...fresh, name: st.name ? undefined : nameIn(text, asked) }).catch(() => undefined);
+        // only a contact or a plain name answers our question: "Any update" is neither
+        const r = asked && (isContact(c) || nameIn(text, false) || /^\p{Lu}\S+( \p{Lu}\S+){1,2}$/u.test(text) && nameIn(text, true)) ? await d.answer({ history, page: st.page as string | null, item: st.item as string | null, name: st.name as string | null, email: st.email as string | null, phone: st.phone as string | null }, text).catch(() => null) : null;
+        if (r?.reply && (r.model === 'rules' || r.meta.tools.some((t) => t.name === 'start_request'))) {
           await d.db.aiReply(token, { body: r.reply, meta: r.meta, model: r.model, ok: true, facts_only: true });
           return await d.db.poll(token, Number(body.after) || 0);
         }

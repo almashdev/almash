@@ -8,27 +8,34 @@ import { runAgent } from './agent.ts';
 
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/;
-const OTHER_NUMBER = /\b(order|invoice|booking|reference|ref|tracking|serial|imei|account|card)( ?(number|no|#|id|code)\b)?[\s.:#]*(is )?\+?\(?\d{3}/i;
+const OTHER_NUMBER = /\b(order|invoice|booking|reference|ref|tracking|serial|imei|account|card)( ?(number|no|#|id|code)\b)?[\s.:#]*(is )?\+?\(?\d{3}[\d\s().-]*/gi;
 export function contactIn(text: string): { email?: string; phone?: string } {
   const e = text.match(EMAIL)?.[0];
   // the number of an order or a device is no phone number
-  const p = OTHER_NUMBER.test(text) ? undefined : text.replace(EMAIL, ' ').match(PHONE)?.[0];
+  const p = text.replace(EMAIL, ' ').replace(OTHER_NUMBER, ' ').match(PHONE)?.[0];
   return { ...(e ? { email: e.toLowerCase() } : {}), ...(p ? { phone: p.replace(/[^\d+]/g, '') } : {}) };
 }
 const NAMEWORD = /^[A-Za-zÀ-ÿ'’-]{2,24}$/;
-const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today', 'call', 'text', 'reach', 'use', 'here', 'its', 'me', 'it', 'you', 'send', 'the', 'that', 'this', 'mail', 'write', 'contact', 'my']);
+const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today', 'call', 'text', 'reach', 'use', 'here', 'its', 'me', 'it', 'you', 'send', 'the', 'that', 'this', 'mail', 'write', 'contact', 'my', 'any', 'still', 'not', 'yet', 'best', 'way', 'booking', 'order', 'account', 'manager', 'for', 'to', 'in', 'at', 'on', 'of', 'a', 'an', 'is', 'are', 'there', 'what', 'when', 'how', 'who', 'why', 'update', 'news', 'nothing', 'never', 'later', 'good', 'great', 'sounds', 'very', 'see', 'got', 'waiting', 'nobody', 'anyone', 'someone', 'office', 'home', 'work', 'quote', 'request']);
 // "I am interested in ...", "I'm looking for ..." say what is wanted, not who asks: only for the first word after "I am"
 const NOT_AFTER_IAM = new Set(['interested', 'looking', 'searching', 'trying', 'hoping', 'wondering', 'asking', 'calling', 'writing', 'planning', 'thinking', 'moving', 'going', 'having', 'getting', 'not', 'just', 'still', 'also', 'very', 'really', 'new', 'here', 'in', 'at', 'from', 'on', 'for', 'with', 'about', 'the', 'ready', 'happy', 'sorry', 'unable', 'available', 'located', 'based', 'free']);
+/** Words that are no name; a capital makes a surname of some (David On). */
+const noName = (w: string, i: number) => NOT_NAME.has(w.toLowerCase()) && !(i > 0 && /^(On|An|To|In|See|Good|Best|Way|Home|Work)$/.test(w));
 /** A full name: "my name is Maya Chen", "I'm Maya Chen", or a bare "Maya Chen" when the assistant just asked for the name. */
 export function nameIn(text: string, asked: boolean): string | undefined {
-  const t = text.replace(EMAIL, ' ').replace(PHONE, ' ').replace(/\s+/g, ' ').trim();
+  const t = text.replace(EMAIL, ' , ').replace(PHONE, ' , ').replace(/\s+/g, ' ').trim();
   const m = t.match(/\b(?:my name is|name is|name's|i am|i'm|im|this is)\s+([A-Za-zÀ-ÿ'’-]+(?:\s+[A-Za-zÀ-ÿ'’-]+){0,2})/i)
     ?? t.match(/\bname\s*[:\-]\s*([A-Za-zÀ-ÿ'’-]+(?:\s+[A-Za-zÀ-ÿ'’-]+){0,2})/i);
   if (m && /^(i am|i'm|im)\b/i.test(m[0]) && NOT_AFTER_IAM.has(m[1]!.split(' ')[0]!.toLowerCase())) return undefined;
-  const cand = m ? m[1]! : asked ? t.replace(/[,.;]+$/g, '') : '';
+  // a bare name is a whole part of the answer: "Maya Chen, maya@example.test", never the first words of a sentence
+  if (!m) {
+    const bare = asked ? t.split(/[,.;:!?\n]+/).map((x) => x.split(' ').filter((w) => w && !/^(and|my|email|phone|number|is|thanks|please)$/i.test(w))).find((ws) => ws.length > 1 && ws.length < 4 && ws.every((w, i) => NAMEWORD.test(w) && !noName(w, i))) : undefined;
+    return bare?.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
+  }
+  const cand = m[1]!;
   const cut: string[] = [];
-  for (const w of cand.split(' ').filter(Boolean).filter((x) => !/^(and|my|email|phone|number|is)$/i.test(x))) { if (!NAMEWORD.test(w) || NOT_NAME.has(w.toLowerCase()) || (m && cut.length && /^(in|at|from|on|for|with|about|the)$/.test(w))) break; cut.push(w); }
-  if (!cut.length || cut.length > 3 || (!m && cut.length < 2)) return undefined;
+  for (const w of cand.split(' ').filter(Boolean).filter((x) => !/^(and|my|email|phone|number|is)$/i.test(x))) { if (!NAMEWORD.test(w) || noName(w, cut.length) || (cut.length && /^(in|at|from|on|for|with|about|the)$/.test(w))) break; cut.push(w); }
+  if (!cut.length || cut.length > 3) return undefined;
   return cut.map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
 }
 

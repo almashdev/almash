@@ -9,8 +9,8 @@ const ENDS = /(?<=[.!?])(?<!\b(?:e\.g|i\.e|ft|vs|approx|st|mr|mrs|ms|dr)\.)\s+|\
 /** A tag at the end of a sentence asks nothing. */
 const TAG = /^\W*(ok|okay|right|yes|no|yeah|really|sure|hello|hi|hey|correct|thanks|please)\W*$/i;
 const tight = (t: string) => t.replace(/[^\S\n]+/g, ' ');
-/** The longest message a visitor can send. */
-const LONGEST = 2000;
+/** The longest message a visitor can send, and the longest answer a chat of our sites stores with room for a line under it. */
+const LONGEST = 2000, ANSWER = 1800;
 
 /** The questions of a message, each in the visitor's own words. A sentence that only tells something is none of them. */
 export function questionsIn(text: string): string[] {
@@ -38,6 +38,6 @@ export async function answerEach(text: string, one: (question: string, whole: st
     return { reply, open: !reply ? [text] : q && beside && !(await one(q, text)) ? [q] : [] };
   }
   const said: string[] = [], open: string[] = [];
-  for (const q of asked) { const a = await one(q, text); if (a) said.push(a); else open.push(q); }
+  for (const q of asked) { const a = await one(q, text); if (a && [...said, a].join('\n\n').length <= ANSWER) said.push(a); else open.push(q); }
   return { reply: said.length ? [...new Set(said)].join('\n\n') : null, open };
 }
