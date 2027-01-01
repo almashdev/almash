@@ -1,0 +1,34 @@
+-- Every automatic answer goes code, then the website's AI, then the agents, then a person (kit 0.111.0, REQ-142). Apply after
+-- agents-always-answer, with pg_temp.patch_fn (patch-fn.sql.tmpl) in front.
+--   1. app.site_words_error(body): the money and promise check of the agents, for the words of the website's AI in the live chat.
+--   2. The step site_call {id}: before an agent starts, the site asks how this item is answered: the message tool, its arguments and the
+--      records to open first. The site then sends its own answer through that tool, so every check of an agent's message holds for it too.
+--      A live chat is left out: there the code and the website's AI had their turn when the message came in.
+
+-- why these words may not go out, or null. Without an item there are no records: a rule about money back is left to an agent. The amounts, the numbers
+-- and the word free are taken out for the second check only: site-ai.ts has already found each of them in our facts
+create function app.site_words_error(p_body text) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select case when coalesce(btrim(p_body), '') = '' then 'No words.' when p_body ~ '(\d[\s().-]{0,3}){9,}\d' then 'A phone number.' else coalesce(app._agent_promise_error(null::uuid, p_body),
+    app._agent_text_error(null::uuid, regexp_replace(p_body, '((us|ca|c)?[$€£]\s?|\m(cad|usd|usdt|usdc|eur|gbp)\s?)?\d[\d.,:]*(\s?([$€£%]|(canadian |us )?dollars?\M|bucks?\M|(cad|usd|usdt|usdc|euros?|eur|gbp|pounds?|per\s?cent)\M))?|\m(free|complimentary|gratuit\w*|(no|zero|without|sans) (\w+ )?(charge|cost|fees?|frais))\M', ' it ', 'gi'))) end $$;
+
+create function app._agent_site_call(p_item app.agent_item) returns jsonb
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select jsonb_build_object('tool', t.tool, 'body_key', t.body_key, 'kind', p_item.kind, 'args', h.args,
+    'reads', (select jsonb_agg(jsonb_build_object('tool', x.tool, 'args', case when cardinality(x.required) = 1 then jsonb_build_object(x.required[1], h.args -> t.target_key) else '{}'::jsonb end) order by n.i)
+                from unnest(t.needs) with ordinality n(tag, i)
+                cross join lateral (select r.tool, r.required from app.agent_tool r where r.role = p_item.role and r.tag = n.tag and r.call like '%\_read' and cardinality(r.required) <= 1
+                                     order by cardinality(r.required) desc, r.tool limit 1) x))
+    from app._agent_hold_call(p_item) h join app.agent_tool t on t.role = p_item.role and t.tool = h.tool
+   where p_item.source = 'inbox' and p_item.source_ref not like 'chat:%' and p_item.source_ref not like '%@decided-%'
+     and (select count(*) from unnest(t.needs) n(tag) where exists (select 1 from app.agent_tool r where r.role = p_item.role and r.tag = n.tag and r.call like '%\_read' and cardinality(r.required) <= 1)) = cardinality(t.needs)
+     and not exists (select 1 from app.agent_person_only x where x.conv = split_part(p_item.source_ref, '@', 1)) $$;
+
+select pg_temp.patch_fn('app.agent_op(text,text,jsonb)'::regprocedure, $o$  if p_op not in ('call', 'finish') then$o$, $n$  if p_op = 'site_call' then
+    select * into e from app.agent_item where id::text = lower(coalesce(a ->> 'id', '')) and role = r.role and status = 'running';
+    return jsonb_build_object('ok', true, 'call', case when e.id is null or r.preview_only then null else app._agent_site_call(e) end);
+  end if;
+  if p_op not in ('call', 'finish') then$n$);
+
+revoke all on function app.site_words_error(text), app._agent_site_call(app.agent_item) from public, anon, authenticated;
+grant execute on function app.site_words_error(text), app._agent_site_call(app.agent_item) to service_role;

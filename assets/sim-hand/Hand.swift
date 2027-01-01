@@ -1,0 +1,116 @@
+import XCTest
+
+// A finger on the app that the caller has already opened on the right page (REQ-120, REQ-135; sim-hand.mjs starts it). STEPS is a JSON list of steps, each a list of words:
+//   shot NAME                    a picture, and what the page says beside it (.txt)
+//   wait SECONDS
+//   see WORDS                    waits until the page says these words (a part of them is enough)
+//   tap LABEL, press LABEL       a button that stands still, a button further down the page
+//   type FIELD WORDS NAME        words in a field: a picture with the keyboard up and one with the words; the keyboard must not cover it
+//   enter                        the return key
+//   stroke NAME X Y X2 Y2        a line in the signature box, in parts of the box; the page must stand still
+//   photo NAME                   the first photo in the phone's own picker
+@MainActor final class Hand: XCTestCase {
+  private let env = ProcessInfo.processInfo.environment
+  private lazy var app = XCUIApplication(bundleIdentifier: env["BUNDLE"] ?? "")
+
+  override func setUp() { continueAfterFailure = false; app.activate() }
+  private func wait(_ s: Double) { Thread.sleep(forTimeInterval: s) }
+  private func shot(_ name: String) {
+    let file = "\(env["OUT"] ?? "/tmp")/\(name)"
+    // an iPhone Duo has two screens, and the closed one is black: open, the large one is the right one
+    let screen = env["OPENED"] == nil ? XCUIScreen.main : XCUIScreen.screens.max { $0.screenshot().image.size.width < $1.screenshot().image.size.width } ?? XCUIScreen.main
+    try? screen.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: file + ".png"))
+    try? app.debugDescription.write(toFile: file + ".txt", atomically: true, encoding: .utf8)
+  }
+  private func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+
+  /// The very side of the page that scrolls: on an open Duo it starts beside the edge of the screen, and a finger left of it moves nothing.
+  private var side: CGFloat {
+    let page = app.scrollViews.allElementsBoundByIndex.map(\.frame).max { $0.width * $0.height < $1.width * $1.height }
+    return max(app.frame.width * 0.03, (page?.minX ?? 0) + 8)
+  }
+
+  private func button(_ label: String) -> XCUIElement {
+    for _ in 0..<30 {
+      for how in ["label == %@", "label BEGINSWITH %@"] {
+        let all = app.buttons.matching(NSPredicate(format: how, label)); if let e = all.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? (all.count > 0 ? all.firstMatch : nil) { return e }
+      }
+      wait(1)
+    }
+    shot("missing"); XCTFail("\"\(label)\" is not on the page"); return app.buttons.firstMatch
+  }
+  /// an empty long box is named by its label and its hint together
+  private func field(_ label: String) -> XCUIElement {
+    let e = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (elementType == %d OR elementType == %d)", label, XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch
+    // a long page draws its lower part only when a finger comes near it
+    if !e.waitForExistence(timeout: 10) {
+      let h = app.frame.height, x = side
+      for _ in 0..<60 where !e.exists { at(x, h * 0.7).press(forDuration: 0.05, thenDragTo: at(x, h * 0.35)); wait(0.5) }
+    }
+    if !e.exists { shot("missing"); XCTFail("the field \"\(label)\" is not on the page") }
+    return e
+  }
+  /// Down the page until a finger can reach it. The finger stays at the very side: in the middle it could draw in the signature box.
+  private func reach(_ e: XCUIElement) {
+    let h = app.frame.height, x = side
+    for _ in 0..<60 where !(e.isHittable && e.frame.midY < h * 0.85) {
+      let was = e.frame.minY, up = e.frame.midY > h * 0.5
+      at(x, h * (up ? 0.7 : 0.35)).press(forDuration: 0.05, thenDragTo: at(x, h * (up ? 0.35 : 0.7))); wait(0.8)
+      if abs(e.frame.minY - was) < 1 { break }
+    }
+  }
+  private func write(_ label: String, _ words: String, _ name: String) {
+    let box = field(label); reach(box); box.tap(); wait(2)
+    let keys = app.keyboards.firstMatch; let up = keys.waitForExistence(timeout: 10); shot("\(name)-keyboard")
+    XCTAssertTrue(up, "\(name): no keyboard came up")
+    for letter in words { app.typeText(String(letter)) }; wait(1.5); shot("\(name)-typed")
+    let now = field(label), said = now.value as? String ?? ""
+    print("SEEN \(name): field \(now.frame), keyboard \(keys.frame), words \(said)")
+    XCTAssertTrue(said.contains(words), "\(name): the words are not in the field")
+    XCTAssertLessThanOrEqual(now.frame.maxY, keys.frame.minY + 1, "\(name): the keyboard covers the field")
+  }
+  private func stroke(_ name: String, _ p: [CGFloat]) {
+    let under = button("Clear the signature"); reach(under); let f = under.frame, h: CGFloat = 160, y = f.minY - 8 - h // the box stands over its button
+    at(f.minX + f.width * p[0], y + h * p[1]).press(forDuration: 0.05, thenDragTo: at(f.minX + f.width * p[2], y + h * p[3])); wait(1.5); shot(name)
+    XCTAssertTrue(under.exists, "\(name): the page went away under the stroke")
+    XCTAssertEqual(under.frame.minY, f.minY, accuracy: 3, "\(name): the page moved under the stroke")
+  }
+  private func photo(_ name: String) {
+    // the phone's own picker is another program: its photos show as images named by their date ("Photo, March 30, 2018"). The app behind it
+    // can have pictures of its own called "Photo 1": those are not it
+    let all = app.images.matching(NSPredicate(format: "label BEGINSWITH[c] 'Photo, ' OR label BEGINSWITH[c] 'Screenshot, ' OR identifier CONTAINS 'PXGGridLayout'"))
+    let there = all.firstMatch.waitForExistence(timeout: 60)
+    // the photos come one after the other: wait until their number stands still, or one is asked for that is already drawn anew
+    var was = -1; for _ in 0..<15 { wait(2); let n = all.count; if n > 0 && n == was { break }; was = n }
+    shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
+    let h = app.frame.height; let one = (0..<min(all.count, 30)).compactMap { i -> CGRect? in let e = all.element(boundBy: i); return e.exists ? e.frame : nil }.first { $0.minY > h * 0.2 && $0.maxY < h * 0.9 } ?? all.firstMatch.frame
+    at(one.midX, one.midY).tap(); wait(2); shot("\(name)-chosen")
+    let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('"))
+    _ = add.firstMatch.waitForExistence(timeout: 5)
+    if let b = add.allElementsBoundByIndex.last(where: { $0.isEnabled && $0.isHittable }) { b.tap() } else if all.firstMatch.exists {
+      // the picker's button can be a tick with no word: the last button above the photos
+      app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled && $0.frame.maxY < one.minY }.max { $0.frame.maxX < $1.frame.maxX }?.tap()
+    }
+    wait(2.5); shot("\(name)-sending")
+  }
+
+  func testSteps() throws {
+    let steps = try XCTUnwrap(JSONSerialization.jsonObject(with: Data((env["STEPS"] ?? "[]").utf8)) as? [[String]])
+    for s in steps {
+      switch s[0] {
+      case "shot": shot(s[1])
+      case "wait": wait(Double(s[1]) ?? 1)
+      case "see":
+        let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s[1])).firstMatch
+        if !e.waitForExistence(timeout: 60) { shot("missing"); XCTFail("the page does not say \"\(s[1])\"") }
+      case "tap": button(s[1]).tap(); wait(1.5)
+      case "press": let b = button(s[1]); reach(b); b.tap(); wait(1.5)
+      case "type": write(s[1], s[2], s[3])
+      case "enter": app.typeText("\n"); wait(1.5)
+      case "stroke": stroke(s[1], s[2...].map { CGFloat(Double($0) ?? 0) })
+      case "photo": photo(s[1])
+      default: XCTFail("no such step: \(s[0])")
+      }
+    }
+  }
+}
