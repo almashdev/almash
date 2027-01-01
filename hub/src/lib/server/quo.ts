@@ -103,7 +103,7 @@ const contactsDb: SyncDb = {
 
 let lastConnect = 0, lastCheck = 0;
 /** The minute tick's Quo work: the webhook registration once a key is set (and again if its key is lost) (retried every 10 minutes until it works),
- *  then a look every 30 minutes that it is still on (0054),
+ *  then a look every 30 minutes that it is still on (0055),
  *  then every caller saved as a Quo contact. A failure is recorded and never stops the tick. */
 export async function quoMinute(): Promise<void> {
   if (quoFake() || !quoOptions()) return;

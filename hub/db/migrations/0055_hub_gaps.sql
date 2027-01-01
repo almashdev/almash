@@ -1,4 +1,4 @@
--- 0054 (REQ-150): five gaps of the hub against the reference platform. docs/changes/hub-0054.md. Tests: hub/db/tests/47_hub_gaps.sql.
+-- 0055 (REQ-150): five gaps of the hub against the reference platform. docs/changes/hub-0055.md. Tests: hub/db/tests/47_hub_gaps.sql.
 --  1. The owner corrects a staff member's phone number; three texts in a row that did not arrive there make one alert.
 --  2. A text the phone company could not deliver raises one alert that opens the thread, never one per text.
 --  3. A call to one person: the portal, then the phone on their account (press 1), each call logged, one alert when nothing rang.
@@ -165,7 +165,7 @@ begin
     end if;
     select * into c from hub.person_call where call_sid = v_sid;
   end if;
-  return v_set || jsonb_build_object('ok', true, 'staff_id', s.id, 'outcome', c.outcome, 'accepted', c.accepted_at is not null, 'phone', app._ring_phone(s.id, v_from),
+  return v_set || jsonb_build_object('ok', true, 'staff_id', s.id, 'outcome', c.outcome, 'accepted', c.accepted_at is not null, 'phone', case when c.outcome = 'ringing' then app._ring_phone(s.id, v_from) end,
     'who', coalesce((select d.display_name from hub.person_key k join hub.person d on d.id = k.person_id where k.kind = 'phone' and k.value_norm = v_from limit 1), v_from, 'A caller'));
 end $$;
 -- A call whose end was never reported is missed, not ringing for ever.
@@ -247,13 +247,21 @@ select pg_temp.patch_fn('app.meet_guest(text)'::regprocedure, $o$where token_has
   $n$where token_hash = encode(digest(p_token, 'sha256'), 'hex') or more_hashes @> array[encode(digest(p_token, 'sha256'), 'hex')];$n$);
 select pg_temp.patch_fn('app._interview_invites()'::regprocedure, $o$set token_hash = excluded.token_hash, starts_at$o$, $n$set token_hash = excluded.token_hash, more_hashes = '{}', starts_at$n$);
 
+-- Who came is known only when the call runs in the hub: the server has the calls provider, and calls are not set to the outside link.
+create function app.interview_in_site(p_provider boolean) returns boolean language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(p_provider, false) and app._meeting_cfg() ->> 'calls' = 'in_site';
+$$;
+-- A new time is always ahead: a past one would cancel the invite the candidate holds.
+select pg_temp.patch_fn('app.hire_move(uuid,uuid,text,text,integer,text,timestamptz)'::regprocedure, $o$  perform app._act(p_staff);$o$,
+  $n$  if p_next_at <= now() then raise exception 'That time has passed. Pick a later one.' using errcode = '22023'; end if;
+  perform app._act(p_staff);$n$);
 create function app._interview_joined(c hub.hire_candidate) returns boolean language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select exists (select 1 from hub.meet_attendance a where a.candidate_id = c.id and a.last_seen >= c.next_at - interval '20 minutes');
 $$;
 -- Every minute: the reminder at 6 pm the evening before and the one an hour before (never for a time booked after that moment, never
--- late), and one To do for the business's admins when the candidate is not in the call 15 minutes after the start.
-create function app.interview_watch(p_now timestamptz default now()) returns int language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare r record; c hub.hire_candidate; v_eve timestamptz; v_kind text; v_key text; v_tok text; v_role text; n int := 0;
+-- late), and one To do for the business's admins when the candidate is not in the call 15 minutes after the start (calls in the hub only).
+create function app.interview_watch(p_provider boolean default false, p_now timestamptz default now()) returns int language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare r record; c hub.hire_candidate; v_eve timestamptz; v_kind text; v_key text; v_tok text; v_role text; n int := 0; v_in boolean := app.interview_in_site(p_provider);
 begin
   update hub.email_outbox set status = 'expired', error = 'Not sent in time, so it was not sent late.' where template = 'applicant_interview_reminder' and status = 'queued'
      and created_at < p_now - case when dedupe_key like '%:hour' then interval '40 minutes' else interval '5 hours' end;
@@ -281,23 +289,24 @@ begin
   insert into hub.todo (business, ext_id, kind, title, detail, priority, role, status, url, opened_at)
   select k.business, 'hub:interview:' || k.id || ':' || extract(epoch from k.next_at)::bigint, 'interview', left(k.name || ' is not in the interview', 200),
          'It started 15 minutes ago. Press Did not come to close it with a kind email, or set a new time. You spoke another way? Close this.', 1, 'admin', 'open', '/hiring#cand-' || k.id, p_now
-    from hub.hire_candidate k where k.stage = 'interview' and k.next_at between p_now - interval '2 hours' and p_now - interval '15 minutes' and not app._interview_joined(k)
+    from hub.hire_candidate k where v_in and k.stage = 'interview' and k.next_at between p_now - interval '2 hours' and p_now - interval '15 minutes' and not app._interview_joined(k)
      and exists (select 1 from hub.calendar_invite i where i.kind = 'interview' and i.candidate_id = k.id and i.staff_id is null and i.method = 'REQUEST' and i.starts_at = k.next_at)
   on conflict (business, ext_id) do nothing;
   update hub.todo t set status = 'done', closed_at = p_now, snoozed_until = null where t.ext_id like 'hub:interview:%' and t.status <> 'done'
-     and not exists (select 1 from hub.hire_candidate k where t.ext_id = 'hub:interview:' || k.id || ':' || extract(epoch from k.next_at)::bigint and k.stage = 'interview' and not app._interview_joined(k));
+     and not exists (select 1 from hub.hire_candidate k where v_in and t.ext_id = 'hub:interview:' || k.id || ':' || extract(epoch from k.next_at)::bigint and k.stage = 'interview' and not app._interview_joined(k));
   return n;
 end $$;
 create index todo_ext_id_interview on hub.todo (ext_id) where ext_id like 'hub:interview:%';
 
 -- They did not come: the application closes, and they get one email that says so and that they may apply again.
-create function app.hire_no_show(p_staff uuid, p_id uuid) returns void language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+create function app.hire_no_show(p_staff uuid, p_id uuid, p_provider boolean default false) returns void language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare c hub.hire_candidate; v_role text; v_site text := coalesce((select b.public_url from hub.business b where b.slug = 'almash'), 'https://almash.ca');
 begin
   select * into c from hub.hire_candidate where id = p_id for update;
   if not found or not app._hire_ok(p_staff, c.business) then raise exception 'No such candidate.' using errcode = 'P0002'; end if;
   if c.stage <> 'interview' or c.next_at is null then raise exception 'No interview is booked with them.' using errcode = '22023'; end if;
   if c.next_at > now() - interval '10 minutes' then raise exception 'Give them 10 minutes after the start first.' using errcode = '22023'; end if;
+  if not app.interview_in_site(p_provider) then raise exception 'Calls do not run in the hub now, so it does not know who came. Decline them if you decided that.' using errcode = '22023'; end if;
   if app._interview_joined(c) then raise exception 'They were in the call, so it is not a no-show. Decline them if you decided that.' using errcode = '22023'; end if;
   perform app._act(p_staff);
   v_role := coalesce((select h.title from hub.hire_role h where h.id = c.hire_role_id), initcap(c.role));
@@ -315,6 +324,6 @@ insert into hub.tech_update (title, summary) values ('Calls and texts that go wr
 select app._lock_tables();
 select app.attach_audit();
 revoke all on function app.staff_phone_set(uuid,uuid,text,text), app._staff_phone_check(uuid), app._staff_phone_moved(), app._text_fate(), app._ring_phone(uuid,text), app.person_call(jsonb), app.person_calls_close(),
-  app.staff_calls(uuid,uuid), app.quo_webhook_checked(text,text), app.call_follow_up(uuid,jsonb), app._interview_joined(hub.hire_candidate), app.interview_watch(timestamptz), app.hire_no_show(uuid,uuid) from public;
+  app.staff_calls(uuid,uuid), app.quo_webhook_checked(text,text), app.call_follow_up(uuid,jsonb), app._interview_joined(hub.hire_candidate), app.interview_in_site(boolean), app.interview_watch(boolean,timestamptz), app.hire_no_show(uuid,uuid,boolean) from public;
 grant execute on function app.staff_phone_set(uuid,uuid,text,text), app.person_call(jsonb), app.person_calls_close(), app.staff_calls(uuid,uuid), app.quo_webhook_checked(text,text), app.call_follow_up(uuid,jsonb),
-  app.interview_watch(timestamptz), app.hire_no_show(uuid,uuid) to hub_app;
+  app.interview_in_site(boolean), app.interview_watch(boolean,timestamptz), app.hire_no_show(uuid,uuid,boolean) to hub_app;

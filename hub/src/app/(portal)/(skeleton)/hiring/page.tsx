@@ -1,4 +1,5 @@
 import { call } from '@/lib/db/repo';
+import { calls } from '@/lib/server/meet';
 import { requireStaff } from '@/lib/server/session';
 import { groupPipeline, STAGES, type Stage } from '@/lib/hiring/pipeline';
 import { Act } from '@/components/Act';
@@ -25,7 +26,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
   const can = me.businesses.filter((b) => b.is_admin);
   const names = new Map(me.businesses.map((b) => [b.slug, b.name]));
   const roles = (await call<Array<{ business: string; role: string; label: string }>>('hire_role_options', s.staff_id)).map((r) => [`${r.business}:${r.role}`, `${names.get(r.business) ?? r.business}: ${r.label}`] as [string, string]);
-  const now = Date.now();
+  const now = Date.now(), inSite = await call<boolean>('interview_in_site', calls().provider !== 'off');
   const all = await call<Cand[]>('hire_list', s.staff_id);
   const openRoles = await call<Role[]>('hire_roles', s.staff_id);
   const rows = all.filter((c) => !sp.business || c.business === sp.business);
@@ -88,7 +89,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
                   <span className="row">
                     {(NEXT[st.key] ?? []).map(([to, l]) => <Act key={to} action="hire.move" payload={{ id: c.id, stage: to }} label={l} fields={[{ name: 'note', label: 'Note', type: 'textarea' }, { name: 'score', label: 'Score (0 to 100)', type: 'number' }, { name: 'next_step', label: 'Next step' }, { name: 'next_at', label: 'When', type: 'datetime' }]} done="Moved." />)}
                     {st.key === 'interview' && <Act action="hire.move" payload={{ id: c.id }} label={c.next_at ? 'New time' : 'Set a time'} submitLabel="Save and email them" fields={[{ name: 'next_at', label: 'When', type: 'datetime', required: true }]} done="Saved. They get the invite by email." />}
-                    {st.key === 'interview' && c.next_at && Date.parse(c.next_at) < now - 600_000 && <Act action="hire.noshow" payload={{ id: c.id }} label="Did not come" confirm={`Close this application? ${c.name} gets a kind email that says so, and that they may apply again.`} done="Closed." />}
+                    {inSite && st.key === 'interview' && c.next_at && Date.parse(c.next_at) < now - 600_000 && <Act action="hire.noshow" payload={{ id: c.id }} label="Did not come" confirm={`Close this application? ${c.name} gets a kind email that says so, and that they may apply again.`} done="Closed." />}
                     {st.key === 'offer' && me.is_owner && <Act action="hire.make" payload={{ id: c.id }} label="Hire" variant="primary" confirm={`Hire ${c.name} as ${c.role_label} at ${c.business_name}? This makes their staff account.`} done="Hired." />}
                     {c.referred ? <span className="small muted">{c.referred === 'yes' ? 'Said yes to the referral' : 'Referral sent'}</span>
                       : c.refer_to && <Act action="hire.refer" payload={{ id: c.id }} label={`Refer to ${c.refer_to}`} confirm={`Email ${c.name} a one-click Yes for ${c.refer_to}?`} done="Email sent." />}

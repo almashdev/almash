@@ -1,4 +1,4 @@
--- 47: the hub gaps of 0054 (REQ-150): a staff number corrected, texts that do not arrive, a call to one person, the follow-up of a
+-- 47: the hub gaps of 0055 (REQ-150): a staff number corrected, texts that do not arrive, a call to one person, the follow-up of a
 -- call, and the interview reminders and no-shows.
 select test.suite('47 hub gaps');
 select test.mk_business('hga');
@@ -134,6 +134,7 @@ select test.eq('they pressed 1', pg_temp.pc('p1', '{"kind": "accepted", "leg": "
 select pg_temp.pc('p1', '{"kind": "ring_end", "leg": "phone"}');
 select pg_temp.pc('p1', '{"kind": "end", "leg": "phone", "outcome": "answered"}');
 select test.eq('logged answered on the phone', pg_temp.pcrow('p1'), 'answered/phone/true');
+select test.eq('the same request sent again reads no number', (pg_temp.pc('p1', '{"kind": "ring_end", "leg": "portal"}') ->> 'phone'), null);
 -- nothing rang and the message answered: one alert
 select pg_temp.pc(s, jsonb_build_object('kind', 'start', 'staff', test.id('staff:sam_hg'))), pg_temp.pc(s, '{"kind": "ring_end", "leg": "portal"}'), pg_temp.pc(s, '{"kind": "ring_end", "leg": "phone"}'),
   pg_temp.pc(s, '{"kind": "end", "leg": "phone", "outcome": "missed"}') from unnest(array['p2', 'p3']) s;
@@ -221,21 +222,21 @@ reset role;
 update hub.calendar_invite set created_at = now() - interval '1 minute' where candidate_id in (test.id('hg:1'), test.id('hg:2'));
 create function pg_temp.rem(p_n int) returns bigint language sql as $$ select count(*) from hub.email_outbox where template = 'applicant_interview_reminder' and to_email = 'pat' || p_n || '@example.test' $$;
 set role hub_app;
-select app.interview_watch(pg_temp.tor(1, '17:59'));
+select app.interview_watch(true, pg_temp.tor(1, '17:59'));
 reset role;
 select test.eq('nothing before 6 pm the evening before', pg_temp.rem(1), 0::bigint);
 set role hub_app;
-select app.interview_watch(pg_temp.tor(1, '18:01'));
-select app.interview_watch(pg_temp.tor(1, '18:02'));
+select app.interview_watch(true, pg_temp.tor(1, '18:01'));
+select app.interview_watch(true, pg_temp.tor(1, '18:02'));
 reset role;
 select test.eq('one reminder the evening before, however often the minute runs', pg_temp.rem(1) || '/' || pg_temp.rem(2), '1/1');
 select substring((select text from hub.email_outbox where to_email = 'pat1@example.test' and template = 'applicant_interview_invite') from '/meet/i/([0-9a-f]{48})') as t1,
        substring((select text from hub.email_outbox where to_email = 'pat1@example.test' and template = 'applicant_interview_reminder') from '/meet/i/([0-9a-f]{48})') as t2 \gset
 select test.eq('the link of the invite and the one of the reminder both open the call', (app.meet_guest(:'t1') ->> 'ok') || (app.meet_guest(:'t2') ->> 'ok') || (:'t1' <> :'t2'), 'truetruetrue');
 set role hub_app;
-select app.interview_watch(pg_temp.tor(2, '13:59'));
-select app.interview_watch(pg_temp.tor(2, '14:01'));
-select app.interview_watch(pg_temp.tor(2, '14:20'));
+select app.interview_watch(true, pg_temp.tor(2, '13:59'));
+select app.interview_watch(true, pg_temp.tor(2, '14:01'));
+select app.interview_watch(true, pg_temp.tor(2, '14:20'));
 reset role;
 select test.eq('and one an hour before', (select string_agg(subject, ' | ' order by subject desc) from hub.email_outbox where template = 'applicant_interview_reminder' and to_email = 'pat1@example.test'),
   'Reminder: your Almash interview is tomorrow | Reminder: your Almash interview is in about an hour');
@@ -248,24 +249,42 @@ select test.eq('the link of a reminder stops when the time moves', app.meet_gues
 update hub.calendar_invite set created_at = pg_temp.tor(1, '19:00') where candidate_id = test.id('hg:2') and starts_at = pg_temp.tor(2, '16:00');
 create temp table hg_n as select pg_temp.rem(2) as n;
 set role hub_app;
-select app.interview_watch(pg_temp.tor(1, '19:30'));
+select app.interview_watch(true, pg_temp.tor(1, '19:30'));
 reset role;
 select test.eq('booked after that moment: no reminder of it', pg_temp.rem(2), (select n from hg_n));
 
+-- a new time is always ahead
+set role hub_app;
+select test.throws('a new time that has passed', format('select app.hire_move(%L, %L, null, null, null, null, %L)', test.id('staff:ida_hg'), test.id('hg:1'), now() - interval '1 minute'), 'That time has passed. Pick a later one.');
+select app.meeting_sweep();
+reset role;
+select test.eq('so the invite stands', (select count(*) from hub.email_outbox where to_email = 'pat1@example.test' and template = 'applicant_interview_cancelled') || '/' || (select (next_at = pg_temp.tor(2, '15:00'))::text from hub.hire_candidate where id = test.id('hg:1')), '0/true');
 -- they did not come: both started 20 minutes ago; Pat 2 was in the call
 update hub.hire_candidate set next_at = date_trunc('minute', now()) - interval '20 minutes' where id in (test.id('hg:1'), test.id('hg:2'));
 update hub.calendar_invite i set starts_at = c.next_at from hub.hire_candidate c where c.id = i.candidate_id and c.id in (test.id('hg:1'), test.id('hg:2'));
 insert into hub.meet_attendance (room, identity, candidate_id, first_at, last_seen) values ('hub-interview-' || test.id('hg:2'), 'g-' || test.id('hg:2'), test.id('hg:2'), now() - interval '18 minutes', now());
 set role hub_app;
-select app.interview_watch();
-select app.interview_watch();
+select app.interview_watch(false);
+reset role;
+update hub.setting set value = value || '{"calls": "link"}' where key = 'meeting.weekly';
+set role hub_app;
+select app.interview_watch(true);
+reset role;
+select test.eq('calls do not run in the hub: nobody is called absent', (select count(*) from hub.todo where ext_id like 'hub:interview:%'), 0::bigint);
+set role hub_app;
+select test.throws('nor closed as a no-show', format('select app.hire_no_show(%L, %L, true)', test.id('staff:ida_hg'), test.id('hg:1')), 'Calls do not run in the hub now');
+reset role;
+update hub.setting set value = value || '{"calls": "in_site"}' where key = 'meeting.weekly';
+set role hub_app;
+select app.interview_watch(true);
+select app.interview_watch(true);
 reset role;
 select test.eq('one To do for the one who is not there', (select count(*) || ' ' || min(t.title) || ' ' || min(t.url) || ' ' || min(t.role) from hub.todo t where t.ext_id like 'hub:interview:%' and t.status = 'open'), '1 Pat 1 is not in the interview /hiring#cand-' || test.id('hg:1') || ' admin');
 set role hub_app;
-select test.throws('support does not close it', format('select app.hire_no_show(%L, %L)', test.id('staff:sam_hg'), test.id('hg:1')), 'No such candidate.');
-select test.throws('somebody who came is no no-show', format('select app.hire_no_show(%L, %L)', test.id('staff:ida_hg'), test.id('hg:2')), 'They were in the call, so it is not a no-show.');
-select app.hire_no_show(test.id('staff:ida_hg'), test.id('hg:1'));
-select test.throws('and only once', format('select app.hire_no_show(%L, %L)', test.id('staff:ida_hg'), test.id('hg:1')), 'No interview is booked with them.');
+select test.throws('support does not close it', format('select app.hire_no_show(%L, %L, true)', test.id('staff:sam_hg'), test.id('hg:1')), 'No such candidate.');
+select test.throws('somebody who came is no no-show', format('select app.hire_no_show(%L, %L, true)', test.id('staff:ida_hg'), test.id('hg:2')), 'They were in the call, so it is not a no-show.');
+select app.hire_no_show(test.id('staff:ida_hg'), test.id('hg:1'), true);
+select test.throws('and only once', format('select app.hire_no_show(%L, %L, true)', test.id('staff:ida_hg'), test.id('hg:1')), 'No interview is booked with them.');
 reset role;
 select test.eq('the application closes, and so does the To do', (select stage from hub.hire_candidate where id = test.id('hg:1')) || '/' || (select min(status) from hub.todo where ext_id like 'hub:interview:' || test.id('hg:1') || ':%'), 'declined/done');
 select test.eq('one email, with the way back in, and no second one that declines them', (select string_agg(template, ',') || (bool_and(text like '%/careers%')) from hub.email_outbox where to_email = 'pat1@example.test' and template in ('applicant_interview_no_show', 'applicant_declined')), 'applicant_interview_no_showtrue');
@@ -273,10 +292,10 @@ select test.eq('one email, with the way back in, and no second one that declines
 insert into hub.hire_candidate (id, business, role, name, email, stage, next_at) values (test.id('hg:3'), 'hga', 'support', 'Pat 3', 'pat3@example.test', 'interview', date_trunc('minute', now()) - interval '16 minutes');
 insert into hub.calendar_invite (kind, candidate_id, uid, seq, method, starts_at, ends_at, sig, attendee_email) select 'interview', id, 'interview-' || id || '@almash.ca', 0, 'REQUEST', next_at, next_at + interval '20 minutes', 'x', email from hub.hire_candidate where id = test.id('hg:3');
 set role hub_app;
-select app.interview_watch();
+select app.interview_watch(true);
 reset role;
 insert into hub.meet_attendance (room, identity, candidate_id, first_at, last_seen) values ('hub-interview-' || test.id('hg:3'), 'g-' || test.id('hg:3'), test.id('hg:3'), now(), now());
 set role hub_app;
-select app.interview_watch();
+select app.interview_watch(true);
 reset role;
 select test.eq('joined late: it closes by itself', (select count(*) || min(status) from hub.todo where ext_id like 'hub:interview:' || test.id('hg:3') || ':%'), '1done');

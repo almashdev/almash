@@ -6,7 +6,7 @@ import type { PopupData } from '@/lib/phone/types';
 import { CallPanel } from './CallPanel';
 
 // The call pop-up on every portal page: calls ring everyone, so it opens for every staff member on a ringing
-// call, and for the caller on a call they placed here (0054) (and stays for a call they answered in the browser), polling at the kit's pace while the tab is visible. A call
+// call, and for the caller on a call they placed here (0055) (and stays for a call they answered in the browser), polling at the kit's pace while the tab is visible. A call
 // closed here stays closed on the next page for two hours (this browser only; CarmaCars r43).
 const KEEP = 'almash.hub.calls.closed';
 const readClosed = (): Record<string, number> => { try { return pruneDismissed(JSON.parse(localStorage.getItem(KEEP) ?? '{}') as Record<string, number>, Date.now()); } catch { return {}; } };

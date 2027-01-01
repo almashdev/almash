@@ -1,4 +1,4 @@
-// A call to one person (0054, REQ-150; from the reference platform's staff extensions): their portal rings first, then the
+// A call to one person (0055, REQ-150; from the reference platform's staff extensions): their portal rings first, then the
 // phone on their account, one after the other, because a mobile carrier's voicemail picks up by itself and would end the
 // other ring. On the phone they press 1 to take it, so a voicemail never takes the call. Pure, so it is unit tested.
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -21,8 +21,10 @@ export function screenTwiml(acceptUrl: string): string {
 /** They pressed 1: an empty answer connects the two. */
 export const acceptTwiml = (): string => doc('');
 
-/** One ring ended: what comes next. Only a 1 on the phone counts as taken; declined ("busy") goes to the no-answer message. */
-export function nextStep(o: { leg: 'portal' | 'phone'; dialStatus?: string | null; callStatus?: string | null; accepted: boolean; phone: string | null }): 'answered' | 'phone' | 'missed' | 'hung_up' {
+/** One ring ended: what comes next. Only a 1 on the phone counts as taken; declined ("busy") goes to the no-answer message.
+ *  A call that is over (or one we do not know) gets nothing: a signed request sent again never reads their number. */
+export function nextStep(o: { outcome?: string; leg: 'portal' | 'phone'; dialStatus?: string | null; callStatus?: string | null; accepted: boolean; phone: string | null }): 'answered' | 'phone' | 'missed' | 'hung_up' | 'over' {
+  if (o.outcome !== 'ringing') return 'over';
   const s = (o.dialStatus ?? '').toLowerCase();
   if (o.leg === 'phone' ? o.accepted : s === 'completed' || s === 'answered') return 'answered';
   if ((o.callStatus ?? '').toLowerCase() === 'completed') return 'hung_up';

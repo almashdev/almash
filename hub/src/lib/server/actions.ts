@@ -11,6 +11,8 @@ import { actorFor } from './actor.ts';
 import { newServiceKey } from './keys.ts';
 import { seal } from '../crypto/enc.ts';
 import { env } from './env.ts';
+import { calls } from './meet.ts';
+import { NOTE_MAX } from '../phone/types.ts';
 import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
 import { quoSendText } from './quo-send.ts';
 import { connectQuo } from './quo.ts';
@@ -188,7 +190,7 @@ const H: Record<string, Handler> = {
     const payload = await call('staff_set_status', s.staff_id, p.staff, p.status);
     return ok(null, `Saved.${pushNote(await pushAll(payload))}`);
   },
-  // 0054 (REQ-150): the owner corrects a wrong number, with the reason; the person gets an email
+  // 0055 (REQ-150): the owner corrects a wrong number, with the reason; the person gets an email
   'staff.phone': async (s, raw) => {
     const p = z.object({ staff: uuid, phone: z.string().trim().max(30), reason: z.string().trim().max(200) }).parse(raw);
     await call('staff_phone_set', s.staff_id, p.staff, p.phone, p.reason);
@@ -347,7 +349,7 @@ const H: Record<string, Handler> = {
   },
   'hire.noshow': async (s, raw) => {
     const p = z.object({ id: uuid }).parse(raw);
-    await call('hire_no_show', s.staff_id, p.id);
+    await call('hire_no_show', s.staff_id, p.id, calls().provider !== 'off');
     return ok(null, 'Closed. They get an email about it.');
   },
   'hire.refer': async (s, raw) => {
@@ -385,9 +387,9 @@ const H: Record<string, Handler> = {
     const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: text(4000) }).parse(raw);
     return ok(await call('comms_note_add', s.staff_id, p.thread, p.event ?? null, p.business ?? null, p.text));
   },
-  // 0054: what came of the call, in one save: the note, and one To do when there is a next step or a call-back time
+  // 0055: what came of the call, in one save: the note, and one To do when there is a next step or a call-back time
   'call.follow': async (s, raw) => {
-    const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: z.string().trim().max(3500).optional().nullable(), result: z.string().max(30).optional().nullable(),
+    const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: z.string().trim().max(NOTE_MAX).optional().nullable(), result: z.string().max(30).optional().nullable(),
       next_step: z.string().trim().max(200).optional().nullable(), callback_at: z.string().datetime({ offset: true }).optional().nullable() }).parse(raw);
     return ok(await call('call_follow_up', s.staff_id, json(p)));
   },

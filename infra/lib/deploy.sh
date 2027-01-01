@@ -73,6 +73,8 @@ web_start() {
     if files_probe "$p-web-$new" take; then say "$p: a file written in the old container opens in the new one: yes"
     else say "$p: a file written in the old container opens in the new one: NO; the old one keeps serving"; compose_project "$p" rm -sf "web-$new" > /dev/null 2>&1 || true; return 1; fi
   fi
+  # the first visit to a fresh container fills its memory, which can take many seconds on a big list: that visit is ours, while the old one still serves
+  for i in 1 2 3; do in_net "$p" -T 20 -O /dev/null "http://$p-web-$new:3000/" 2>/dev/null && break; sleep 2; done
   echo "$new" > "$STATE/web-$p.color"
   if [ -n "$old" ]; then
     # what came in while the new one started
@@ -192,7 +194,7 @@ in_net() { shift; docker exec caddy wget -q -T 10 "$@"; }
 
 # verify_live <slug> <tag> <pages-file>: health, schema, key pages and headers; the signed internal health call
 verify_live() {
-  local s="$1" tag="$2" pages="$3" h ver schema dbs p hdr host problems=()
+  local s="$1" tag="$2" pages="$3" h ver schema dbs p hdr host i problems=()
   h=$(in_net "$s" -O - "http://$s-web:3000/api/health" 2>/dev/null || true)
   ver=$(jq -r '.version // empty' <<<"$h" 2>/dev/null || true)
   schema=$(jq -r '.schema // empty' <<<"$h" 2>/dev/null || true); dbs=$(jq -r '.db_schema // empty' <<<"$h" 2>/dev/null || true)
@@ -201,7 +203,8 @@ verify_live() {
   [ -z "$h" ] || [ "$((10#${schema:-0}))" = "$((10#${dbs:--1}))" ] || problems+=("schema $schema but database at $dbs")
   while IFS= read -r p; do
     p="${p%%#*}"; p=$(echo "$p" | tr -d '[:space:]'); [ -n "$p" ] || continue
-    hdr=$(docker exec caddy wget -S -q -T 10 -O /dev/null "http://$s-web:3000$p" 2>&1 || true)
+    # one slow answer is not a broken page (Ajar, Jan 1: a good release was taken back): three tries, and only a page that fails all three counts
+    for i in 1 2 3; do hdr=$(docker exec caddy wget -S -q -T 10 -O /dev/null "http://$s-web:3000$p" 2>&1 || true); grep -q ' 200 ' <<<"$hdr" && break; sleep 3; done
     grep -q ' 200 ' <<<"$hdr" || problems+=("$p: not 200")
     grep -qi 'x-content-type-options' <<<"$hdr" || problems+=("$p: no x-content-type-options")
     grep -qi 'content-security-policy' <<<"$hdr" || problems+=("$p: no content-security-policy")

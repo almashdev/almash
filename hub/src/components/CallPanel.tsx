@@ -7,7 +7,7 @@ import { convert } from './Act';
 import { dayClockTo } from '../../../packages/kit/src/time/clock.ts';
 import { tagLabel } from '../../../packages/kit/src/comms/brand.ts';
 import { callState, callTimer, callerTitle, companyBeside, faqSearch, greetingFor, itemsView, notesView, recordTabs, scriptTabs, tagChoice } from '../../../packages/kit/src/comms/calls.ts';
-import type { PopupData } from '@/lib/phone/types';
+import { NOTE_MAX, type PopupData } from '@/lib/phone/types';
 
 // the kit clock: the same words on the server and in every browser (no hydration mismatch, CarmaCars Release 46)
 const time = (iso: string | number) => dayClockTo(iso);
@@ -17,7 +17,7 @@ const RESULTS: ReadonlyArray<[string, string]> = [['spoke', 'Spoke'], ['no_answe
 /** The call pop-up's body, the call helper (inventory 10b, kit comms; CarmaCars features/caller CallHelper): the caller as
  *  one person across the businesses on the line, the greeting with the staff member's own name (no business name, no
  *  recording notice), each business's record (default: the match), the last calls and texts with what was said (0018),
- * the box for what came of it: result, note, next step and call-back (0054; in view without scrolling), and
+ * the box for what came of it: result, note, next step and call-back (0055; in view without scrolling), and
  *  script tabs with a quick-answer search. The name opens the caller's profile; the header drags the pop-up. */
 export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupData; onChanged: () => void; onClose?: () => void; handle?: HTMLAttributes<HTMLElement> }) {
   const { call: c, brands, scripts } = data;
@@ -72,7 +72,7 @@ export function CallPanel({ data, onChanged, onClose, handle }: { data: PopupDat
           {RESULTS.map(([v, l]) => <button key={v} type="button" className="btn btn--sm" aria-pressed={result === v} onClick={() => setResult(result === v ? '' : v)}>{l}</button>)}
         </div>
         <label className="label" htmlFor="call-note">Note</label>
-        <textarea id="call-note" className="input" rows={3} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea id="call-note" className="input" rows={3} maxLength={NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
         <div className="row">
           <span><label className="label" htmlFor="call-next">Next step</label><input id="call-next" className="input" maxLength={200} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="off" /></span>
           <span><label className="label" htmlFor="call-at">Call back</label><input id="call-at" type="datetime-local" className="input" value={at} onChange={(e) => setAt(e.target.value)} /></span>

@@ -17,11 +17,16 @@ test('the phone rings with our number, asks for 1, and reports that it rings', (
 
 test('the portal first, then the phone, then the message; a voicemail that picks up is not an answer', () => {
   const p = '+14165550101';
-  assert.equal(nextStep({ leg: 'portal', dialStatus: 'completed', accepted: false, phone: p }), 'answered');
-  assert.equal(nextStep({ leg: 'portal', dialStatus: 'no-answer', callStatus: 'in-progress', accepted: false, phone: p }), 'phone');
-  assert.equal(nextStep({ leg: 'portal', dialStatus: 'no-answer', callStatus: 'in-progress', accepted: false, phone: null }), 'missed');
-  assert.equal(nextStep({ leg: 'portal', dialStatus: 'busy', callStatus: 'in-progress', accepted: false, phone: p }), 'missed', 'declined on purpose');
-  assert.equal(nextStep({ leg: 'portal', dialStatus: 'canceled', callStatus: 'completed', accepted: false, phone: p }), 'hung_up');
-  assert.equal(nextStep({ leg: 'phone', dialStatus: 'completed', callStatus: 'in-progress', accepted: false, phone: p }), 'missed', 'voicemail picked up, nobody pressed 1');
-  assert.equal(nextStep({ leg: 'phone', dialStatus: 'completed', callStatus: 'completed', accepted: true, phone: p }), 'answered');
+  assert.equal(nextStep({ outcome: 'ringing', leg: 'portal', dialStatus: 'completed', accepted: false, phone: p }), 'answered');
+  assert.equal(nextStep({ outcome: 'ringing', leg: 'portal', dialStatus: 'no-answer', callStatus: 'in-progress', accepted: false, phone: p }), 'phone');
+  assert.equal(nextStep({ outcome: 'ringing', leg: 'portal', dialStatus: 'no-answer', callStatus: 'in-progress', accepted: false, phone: null }), 'missed');
+  assert.equal(nextStep({ outcome: 'ringing', leg: 'portal', dialStatus: 'busy', callStatus: 'in-progress', accepted: false, phone: p }), 'missed', 'declined on purpose');
+  assert.equal(nextStep({ outcome: 'ringing', leg: 'portal', dialStatus: 'canceled', callStatus: 'completed', accepted: false, phone: p }), 'hung_up');
+  assert.equal(nextStep({ outcome: 'ringing', leg: 'phone', dialStatus: 'completed', callStatus: 'in-progress', accepted: false, phone: p }), 'missed', 'voicemail picked up, nobody pressed 1');
+  assert.equal(nextStep({ outcome: 'ringing', leg: 'phone', dialStatus: 'completed', callStatus: 'completed', accepted: true, phone: p }), 'answered');
+});
+
+test('a call that is over, or not known, gets nothing: never their number again', () => {
+  for (const outcome of ['answered', 'missed', 'hung_up', undefined])
+    assert.equal(nextStep({ outcome, leg: 'portal', dialStatus: 'no-answer', callStatus: 'in-progress', accepted: false, phone: '+14165550101' }), 'over');
 });
