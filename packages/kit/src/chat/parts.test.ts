@@ -32,3 +32,9 @@ test('a site with its own chat: every question is asked for, and what is open is
   assert.deepEqual(await answerEach('Are dogs fine?', one), { reply: 'Pets depend on the place.', open: [] });
   assert.deepEqual(await answerEach('Is the piano tuned?', one), { reply: null, open: ['Is the piano tuned?'] });
 });
+test('a short question, a fifth question and a short form are not lost; a very long text costs no time', () => {
+  assert.deepEqual(questionsIn('Do you deliver to Milton? How much?'), ['Do you deliver to Milton?', 'How much?']);
+  assert.equal(questionsIn('Do you deliver? Are you insured? Do you have dogs? Is parking available? Can my booking be moved?').length, 5);
+  assert.deepEqual(questionsIn('How much is a tent, e.g. the large one?'), ['How much is a tent, e.g. the large one?']);
+  const t = Date.now(); questionsIn(`is it${' '.repeat(100_000)}ok`); questionsIn('and '.repeat(30_000)); assert.ok(Date.now() - t < 1500);
+});

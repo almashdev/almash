@@ -4,7 +4,7 @@
 import { pageField } from '../track/shared.ts';
 import { handoffFor } from './reply-path.ts';
 import { isContact } from './visitor-state.ts';
-import { contactIn, nameIn } from './rules.ts';
+import { asksFor, contactIn, lastAi, nameIn } from './rules.ts';
 import type { AgentResult, Turn } from './agent.ts';
 
 type J = Record<string, unknown>;
@@ -50,10 +50,16 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
     if (action === 'send') {
       const text = String(body.text ?? '').trim().slice(0, 2000);
       const st = await d.db.visitorMessage(token, text);
-      // while nobody of us reads along, an address typed in the chat is where the answer goes, like one typed in the box
-      if (st.ok && !st.ai && st.facts_only && !st.email && !st.phone) {
-        const c = contactIn(text), name = st.name ? undefined : nameIn(text.replace(/[,;]/g, ' '), true);
-        if (isContact(c)) await d.db.contact(token, { ...c, name }).catch(() => undefined);
+      if (st.ok && !st.ai && st.facts_only) {
+        // the chat waits, and what we asked before (a name, an email) may still come: it is kept, and the request starts like in any chat
+        const history = ((st.history as Turn[]) ?? []).filter((t) => !(t.meta as { handoff?: boolean } | undefined)?.handoff), asked = asksFor(lastAi(history)?.body ?? '');
+        const c = contactIn(text), fresh = { ...(c.email && !st.email ? { email: c.email } : {}), ...(c.phone && !st.phone ? { phone: c.phone } : {}) };
+        if (isContact(fresh)) await d.db.contact(token, { ...fresh, name: st.name ? undefined : nameIn(text.replace(/[,;]/g, ' '), asked) }).catch(() => undefined);
+        const r = asked && (isContact(c) || nameIn(text, true)) ? await d.answer({ history, page: st.page as string | null, item: st.item as string | null, name: st.name as string | null, email: st.email as string | null, phone: st.phone as string | null }, text).catch(() => null) : null;
+        if (r?.reply && r.model === 'rules') {
+          await d.db.aiReply(token, { body: r.reply, meta: r.meta, model: r.model, ok: true, facts_only: true });
+          return await d.db.poll(token, Number(body.after) || 0);
+        }
       }
       if (st.ok && !st.ai && st.facts_only && d.known) {
         // a failure here leaves the chat as it was: waiting for a person

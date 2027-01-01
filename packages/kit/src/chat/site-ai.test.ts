@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { BrandChat } from './agent.ts';
-import { askedIn, codeThenAi, groundError, numbered, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
+import type { BrandChat, Turn } from './agent.ts';
+import { askedIn, codeThenAi, groundError, numbered, REST, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
 import { visitorAction, type ChatDb } from './server.ts';
 import { FAMILIES, HOODIES, OFFICE, TENT } from './parts.test.ts';
 
@@ -157,6 +157,7 @@ test('a message with two questions: what code and the AI leave open goes on to a
   assert.match(rain.reply!, /^This is what I found\.\n\nTo change your days/); assert.equal(rain.handoff, undefined);
   const hood = await codeThenAi(shop, mixed(/^can I see one/, fits), turn(HOODIES));
   assert.match(hood.reply!, /^Yes, a proof is sent[^]*full name/); assert.equal(hood.handoff!.reason, 'still to answer: Can it be done in time');
+  assert.match((await codeThenAi(shop, null, turn('We are coming with a dog. Which place would you suggest?'))).handoff!.reason, /suggest/);
   for (const t of [FAMILIES, OFFICE]) { const r = await codeThenAi(shop, null, turn(t)); assert.ok(r.handoff, t); }
   assert.match((await codeThenAi(shop, null, turn(FAMILIES))).handoff!.reason, /suggest \/ can we get in before noon/);
   assert.match((await codeThenAi(shop, null, { history: [], text: 'Are dogs fine, and can we get in before noon?' })).reply!, /^Pets depend on the place\. In case we get cut off/);
@@ -183,5 +184,12 @@ test('the open question: the visitor reads the answer, then that the rest comes;
   calls.length = 0;
   await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'Sam Lee, sam@example.test' });
   await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'call me' });
-  assert.deepEqual(calls, [['contact', { email: 'sam@example.test', name: 'Sam Lee' }]]);
+  await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'Order number 1234567890' });
+  await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'send it to sam@example.test' });
+  assert.deepEqual(calls, [['contact', { email: 'sam@example.test', name: undefined }], ['contact', { email: 'sam@example.test', name: undefined }]]);
+  // we asked for the name, then a question of the same message went on to an agent: the name still starts the request
+  calls.length = 0;
+  const history: Turn[] = [{ sender: 'visitor', body: 'I need gutter cleaning, is Friday ok?' }, { sender: 'ai', body: 'Happy to pass this to our team. I still need your full name and your email or phone number.' }, { sender: 'ai', body: REST, meta: { handoff: true } }, { sender: 'visitor', body: 'Sam Lee, sam@example.test' }];
+  await visitorAction({ db: db({ ai: false, facts_only: true, history }), answer: (st, text) => codeThenAi(shop, null, { ...st, text }) }, { action: 'send', token, text: 'Sam Lee, sam@example.test' });
+  assert.deepEqual(calls[0], ['contact', { email: 'sam@example.test', name: 'Sam Lee' }]); assert.match(String(calls[1]![1]), /reference R-1/); assert.equal(calls.length, 2);
 });

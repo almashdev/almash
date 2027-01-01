@@ -8,13 +8,15 @@ import { runAgent } from './agent.ts';
 
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/;
+const OTHER_NUMBER = /\b(order|invoice|booking|reference|ref|tracking|serial|imei|account|card)( ?(number|no|#|id|code)\b)?[\s.:#]*(is )?\+?\(?\d{3}/i;
 export function contactIn(text: string): { email?: string; phone?: string } {
   const e = text.match(EMAIL)?.[0];
-  const p = text.replace(EMAIL, ' ').match(PHONE)?.[0];
+  // the number of an order or a device is no phone number
+  const p = OTHER_NUMBER.test(text) ? undefined : text.replace(EMAIL, ' ').match(PHONE)?.[0];
   return { ...(e ? { email: e.toLowerCase() } : {}), ...(p ? { phone: p.replace(/[^\d+]/g, '') } : {}) };
 }
 const NAMEWORD = /^[A-Za-zÀ-ÿ'’-]{2,24}$/;
-const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today', 'call', 'text', 'reach', 'use', 'here', 'its', 'me']);
+const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today', 'call', 'text', 'reach', 'use', 'here', 'its', 'me', 'it', 'you', 'send', 'the', 'that', 'this', 'mail', 'write', 'contact', 'my']);
 // "I am interested in ...", "I'm looking for ..." say what is wanted, not who asks: only for the first word after "I am"
 const NOT_AFTER_IAM = new Set(['interested', 'looking', 'searching', 'trying', 'hoping', 'wondering', 'asking', 'calling', 'writing', 'planning', 'thinking', 'moving', 'going', 'having', 'getting', 'not', 'just', 'still', 'also', 'very', 'really', 'new', 'here', 'in', 'at', 'from', 'on', 'for', 'with', 'about', 'the', 'ready', 'happy', 'sorry', 'unable', 'available', 'located', 'based', 'free']);
 /** A full name: "my name is Maya Chen", "I'm Maya Chen", or a bare "Maya Chen" when the assistant just asked for the name. */
@@ -48,11 +50,11 @@ export function isLooseQuestion(input: AgentInput): boolean {
 }
 
 /** Our last line really asked for a detail. A line that only holds the word ("We email you a proof") is no question. */
-const asksFor = (body: string) => body.split(/(?<=[.?!])\s/).some((x) => /\b(full name|your name|email|phone number|best phone)\b/i.test(x) && /\?$|\b(need|leave|share|send me|give me|tell me|type|add)\b/i.test(x));
+export const asksFor = (body: string) => body.split(/(?<=[.?!])\s/).some((x) => /\b(full name|your name|email|phone number|best phone)\b/i.test(x) && /\?$|\b(need|leave|share|send me|give me|tell me|type|add)\b/i.test(x));
 const THANKS = /^((ok|okay|great|cool|perfect|no|alright),? )?(thanks|thank you|thx|ty|bye|goodbye|that'?s all|that is all|all good)\b/i;
 const GREET = /^(hi|hello|hey|hiya|good (morning|afternoon|evening)|yo|salam|assalam\S*|as-?salam\S*)\b[\s!.,?]*$/i;
 
-const lastAi = (history: Turn[]) => [...history].reverse().find((t) => t.sender === 'ai' && !(t.meta as { greeting?: boolean } | undefined)?.greeting);
+export const lastAi = (history: Turn[]) => [...history].reverse().find((t) => t.sender === 'ai' && !(t.meta as { greeting?: boolean } | undefined)?.greeting);
 
 /** What the conversation has told us: the visitor's name and contact, from every visitor message so far. */
 export function slotsOf(input: AgentInput): { name?: string; email?: string; phone?: string } {

@@ -167,7 +167,7 @@ export async function codeThenAi(b: BrandChat, ai: SiteAi | null | undefined, in
   const ours = r.model === 'rules' || r.meta.tools.length > 0, questions = questionsIn(input.text).filter((q) => !ours || !asksForIt(q));
   const told = toldBeside(input.text, questions).split(' ').length > 2;
   // one question and its answer, or nothing asked beside the request
-  if (r.reply && (!questions.length || (!ours && questions.length === 1 && (r.model !== 'items' || !told)))) return r;
+  if (r.reply && (!questions.length || (!ours && questions.length === 1 && !told))) return r;
   const end = Date.now() + (ai?.timeoutMs ?? 20_000), usage = { ...r.usage }, meta = { ...r.meta };
   const askAi = async (text: string): Promise<AiTry> => {
     if (!ai) return { ok: false, why: 'no AI' };
