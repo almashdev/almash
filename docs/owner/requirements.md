@@ -1417,6 +1417,19 @@ How to use this file:
 - Test: agents/sites.test.mjs, infra/tests/agents-watch.test.sh
 - Done when: the per-business limit and alert are live on the server; each business whose domain opens later has its agents on the same day; the CarmaCars rules of Dec 31 (learn from what staff wrote, follow up every lead and visit) are carried over with their tests.
 
+
+### REQ-148 Book or buy by category: the customer picks the kind, we pick the item
+- Status: in progress
+- Asked: Dec 31 2026 17:10 UTC (Toronto Dec 31 12:10)
+- Owner: "we need a feature across all Almash builds and even Karma Cars to have a book or purchase by category. So, for example, for Zillions, it would be t-shirt, and you can just pick the cheapest t-shirt. We'll pick it for you. And like hoodie. For Clean Guys, it would just be like just window cleaning, and then we'll just show up. [...] Kind of like how Enterprise does it. These are all things that need to be built out like ASAP."
+- Owner (17:47 UTC): "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
+- Rule: one shared part in the kit (src/by-category) that each business configures. Short for the customer: the kind, the dates or size, the price, then pay or request. The price shown is the price. The business's own rule picks the cheapest item that can be sold now. If the picked item changes, the replacement is of the same kind at the same price.
+- Rule: every category has something to sell, or says plainly that it does not, and a check tells us when one runs empty.
+- Rule: where it fits. Zillions: t-shirt, hoodie and the other kinds. CleanGuys: a service, a day, an address. Ajar: a kind of item, as a request in steps. Boook: a kind of service, as a request in steps. BuyBack: a kind of device to buy. AdRunners: a kind of advertising. TokenRocket and PiggyBank stay crypto only, with no category to buy until the fit is written here.
+- Proof: none yet
+- Test: GAP
+- Done when: each of those businesses sells or takes a request by category on its live site and app, and the empty-category check runs there.
+
 ### REQ-151 Every open business is set up to be found by search engines and by AI answers
 - Status: in progress
 - Asked: Dec 31 2026 12:25 Toronto (owner)
