@@ -130,6 +130,9 @@ test('an email is answered unless no customer wrote it; only their new words go 
   const r = await call('From: zoe@example.com\r\nTo: desk@shop.example\r\nMessage-ID: <q@e>\r\n\r\nMy card is 4111 1111 1111 1111, ok?\r\n\r\n-----Original Message-----\r\nold');
   assert.equal(r.file?.words, 'My card is [card number removed], ok?'); assert.equal(r.file?.why, null);
   assert.equal((await call('From: other@shop.example\r\nTo: desk@shop.example\r\nMessage-ID: <q@e>\r\n\r\nA copy')).file?.why, 'automatic');
+  // the emails of ours it answers, for the inbox
+  assert.equal((await call('From: zoe@example.com\r\nTo: desk@shop.example\r\nMessage-ID: <q@e>\r\nIn-Reply-To: <a1@mail>\r\nReferences: <a0@mail>\r\n <a1@mail>\r\n\r\nYes')).file?.in_reply_to, '<a1@mail> <a0@mail> <a1@mail>');
+  assert.equal(r.file?.in_reply_to, null);
 });
 
 test('a customer who writes about a code is answered without the code; a machine that sends one is not kept', async () => {

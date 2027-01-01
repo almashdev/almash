@@ -4,8 +4,8 @@
 -- needs no answer ("why": a newsletter, a receipt, a pitch).
 -- Each email is its own lead: words added to one that an agent is answering would be missed. The answer goes to the address of the lead, so
 -- somebody who pretends to be a customer never reads it. An order named from another address is kept from the answer.
-alter table app.inbound_mail add column lead_id uuid references {{LEAD_TABLE}} (id) on delete cascade, add column why text check (length(why) <= 40);
-create index inbound_mail_lead on app.inbound_mail (lead_id);
+alter table app.inbound_mail add column if not exists lead_id uuid references {{LEAD_TABLE}} (id) on delete cascade, add column if not exists why text check (length(why) <= 40);
+create index if not exists inbound_mail_lead on app.inbound_mail (lead_id);
 create index inbound_mail_from on app.inbound_mail (from_address, created_at desc);
 
 -- the business writes this again: a new lead that nobody has answered, from an email. note: which order or booking of theirs it names, for the desk
