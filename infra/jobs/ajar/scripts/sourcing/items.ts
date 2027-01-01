@@ -9,7 +9,7 @@ import { cleanName, isChrome, isThing, tagOf, unent } from './item-words.ts';
 // before every request, a redirect included; one request at a time with a pause; a page budget, a time limit and size limits.
 // The kit's guarded fetch refuses private addresses. A price is kept only when the page says it is for renting.
 /** Goes up when the reader learns more; Ajar's setting sourcing_reader is the same number, so every site is read once more. */
-export const ITEMS_READER = 7;
+export const ITEMS_READER = 8;
 export const ITEMS_AGENT = 'AjarListingsReader/1.0 (+https://ajar.rent/shops)';
 export interface Prices { day?: number; weekend?: number; week?: number; flat?: number }
 export interface SiteItem extends Prices { ref: string; title: string; tag: string; url: string; /** its photos on the shop's own website, and the page they stand on */ photos: string[]; photo_url: string | null; /** only named by the address of its page, which was not read this time */ unread?: true }
@@ -279,8 +279,10 @@ export async function readStock(url: string, shop: { name: string; kinds: string
     let n = 0;
     for (let i = 1; i <= pages && Date.now() < until; i++) {
       let p: Page; try { p = await read(new URL(`${path}page=${i}`, home).href, { accept: 'application/json', anyType: true, maxBytes: 6_000_000 }); } catch { missed++; break; }
+      if (p.status !== 200 && p.status !== 404 && p.status !== 410) missed++;
       const got = p.status === 200 ? parse(p.body, home) : []; found.push(...got); n += got.length; for (const g of got) answered.add(g.url);
       if (got.length < full) break;
+      if (i === pages) missed++; // the list goes on
     }
     return n;
   };
@@ -296,11 +298,13 @@ export async function readStock(url: string, shop: { name: string; kinds: string
   // then the site map, and the pages that look like rental lists, price lists and items, best first
   if (listed < 20) {
     const maps = [...robots.matchAll(/^\s*sitemap\s*:\s*(\S{8,300})/gim)].map((m) => same(m[1]!, home)).filter((x): x is string => !!x).slice(0, 3), todo = maps.length ? maps : [new URL('/sitemap.xml', home).href];
-    for (let i = 0; i < todo.length && i < 6 && Date.now() < until; i++) {
+    if (maps.length === 3) missed++;
+    for (let i = 0; i < todo.length && Date.now() < until; i++) {
+      if (i === 6) { missed++; break; } // more lists than we read
       let p: Page; try { p = await read(todo[i]!, { accept: 'application/xml,text/xml', anyType: true, maxBytes: 3_000_000 }); } catch { missed++; continue; }
       if (p.status !== 200) { if (p.status !== 404 && p.status !== 410) missed++; continue; }
       const locs = [...p.body.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\s\]]{8,400})/gi)].slice(0, 20_000).map((m) => m[1]!);
-      if (/<sitemapindex/i.test(p.body)) todo.push(...locs.map((l) => same(l, home)).filter((x): x is string => !!x && !/post-|blog|news|image|video|author|tag|\.gz$/i.test(x)).sort((a, b) => Number(/product|rental|equip|item|categ|collection/i.test(b)) - Number(/product|rental|equip|item|categ|collection/i.test(a))).slice(0, 5));
+      if (/<sitemapindex/i.test(p.body)) { const more = locs.map((l) => same(l, home)).filter((x): x is string => !!x && !/post-|blog|news|image|video|author|tag|\.gz$/i.test(x)).sort((a, b) => Number(/product|rental|equip|item|categ|collection/i.test(b)) - Number(/product|rental|equip|item|categ|collection/i.test(a))); if (more.length > 5) missed++; todo.push(...more.slice(0, 5)); }
       else locs.forEach((l) => add(l, home, 0.3));
     }
   }
