@@ -21,3 +21,11 @@ test('a second press after a change, or on the next step, is never lost', () => 
   assert.equal(p.again(form, send, 1200, 'email phone'), false, 'the same button, another step');
   assert.equal(p.again(form, send, 1300, 'email phone'), true, 'still a double press of that step');
 });
+
+test('a press after a refusal is sent; "Sent." in the middle of a double press, or an old refusal that goes away, is not', () => {
+  const p = onePress();
+  assert.equal(p.again(form, send, 1000, 'confirm', ''), false, 'the first press');
+  assert.equal(p.again(form, send, 1200, 'confirm', 'A job is still open.'), false, 'refused, pressed again');
+  assert.equal(p.again(form, send, 1300, 'confirm', 'A job is still open.'), true, 'a double press with the old refusal still there');
+  assert.equal(p.again(form, send, 1350, 'confirm', ''), true, 'the old refusal went away while it sends');
+});
