@@ -9,12 +9,12 @@ import { cleanName, isChrome, isThing, tagOf, unent } from './item-words.ts';
 // before every request, a redirect included; one request at a time with a pause; a page budget, a time limit and size limits.
 // The kit's guarded fetch refuses private addresses. A price is kept only when the page says it is for renting.
 /** Goes up when the reader learns more; Ajar's setting sourcing_reader is the same number, so every site is read once more. */
-export const ITEMS_READER = 6;
+export const ITEMS_READER = 9;
 export const ITEMS_AGENT = 'AjarListingsReader/1.0 (+https://ajar.rent/shops)';
 export interface Prices { day?: number; weekend?: number; week?: number; flat?: number }
-export interface SiteItem extends Prices { ref: string; title: string; tag: string; url: string; /** its photos on the shop's own website, and the page they stand on */ photos: string[]; photo_url: string | null }
-export interface SiteStock { state: 'ok' | 'robots' | 'down' | 'parked' | 'moved'; email: string | null; emailUrl: string | null; /** the shop wrote it there itself, no visitor (kit mailboxes) */ emailSure: boolean; noSolicit: boolean; /** the pages themselves say these things are for rent */ rents: boolean; items: SiteItem[]; pages: number; /** why there are no photos, for the job's counts */ photosWhy?: string }
-interface Found extends Prices { name: string; url: string; /** the page or the product says it is for rent */ rent: boolean; /** from product data or a heading of an item page, not from a list of links */ data: boolean; /** the site shows these as photos of this very item */ photos?: Photo[]; photoPage?: string; /** only the page around it says rental: its address, or no more than its title or heading */ byPage?: 'path' | 'words' }
+export interface SiteItem extends Prices { ref: string; title: string; tag: string; url: string; /** its photos on the shop's own website, and the page they stand on */ photos: string[]; photo_url: string | null; /** only named by the address of its page, which was not read this time */ unread?: true }
+export interface SiteStock { state: 'ok' | 'robots' | 'down' | 'parked' | 'moved'; email: string | null; emailUrl: string | null; /** the shop wrote it there itself, no visitor (kit mailboxes) */ emailSure: boolean; noSolicit: boolean; /** the pages themselves say these things are for rent */ rents: boolean; items: SiteItem[]; pages: number; /** every page that lists things was read: what is not here is gone. Else only what stood on the pages in `seen` is judged */ whole: boolean; seen: string[]; /** why there are no photos, for the job's counts */ photosWhy?: string }
+interface Found extends Prices { name: string; /** known only by the address of a page that was not read */ named?: boolean; url: string; /** the page or the product says it is for rent */ rent: boolean; /** from product data or a heading of an item page, not from a list of links */ data: boolean; /** the site shows these as photos of this very item */ photos?: Photo[]; photoPage?: string; /** only the page around it says rental: its address, or no more than its title or heading */ byPage?: 'path' | 'words' }
 
 const host = (h: string) => h.toLowerCase().replace(/^www\./, '');
 const RENT_PATH = /(^|[/_.-])(rentals?|rent|rent-?alls?|rentable|hire|louer|a-louer|en-location|location-(?!s?\b)\p{L}+|locations?-d\w*)(?=[/_.-]|$)/iu;
@@ -22,17 +22,19 @@ const RENT_TEXT = /(?<!\p{L})(rentals?|for rent|to rent|rent (?:a|an|our|it|the)
 const SOLD = /(?<!\p{L})(for sale|used|pre-?owned|buy now only|[àa] vendre|usag[eé]s?|clearance|liquidation|retail only|sales? only)(?!\p{L})/iu;
 
 // ---- prices ----
-const TOKEN = /\$\s?(\d{1,3}(?:[ ,]\d{3})+|\d{1,6})(?:[.,](\d{2}))?(?!\d)|(?<![\d.,])(\d{1,3}(?: \d{3})+|\d{1,6})(?:[.,](\d{2}))?\s?\$|(?<!\p{L})(half[- ]?day|demi-?journ[eé]e|4 ?weeks?|4 semaines|28 ?days?|30 ?days?|months?|monthly|mois|fin de semaine|week[- ]?ends?|week ?days?|(?:1 |one |per |a )?week(?:ly)?|7 ?(?:days?|jours)|(?:1 |une |par )?semaines?|(?:[2-689]|1[0-9]) ?(?:days?|jours|nights?)|24 ?-?(?:hours?|hrs?|h|heures?)|\d{1,2} ?-?(?:hours?|hrs?|h|heures?)|hours?|hourly|hr|heures?|minimum|overnight|nights?|nuits?|(?:1 |one |per |a |each )?(?:additional|extra|suppl\w+) (?:day|jour)|(?:1 |one |per |a )?days?|daily|(?:1 |un |par )?jours?|journ[eé]e)(?!\p{L})/giu;
+const TOKEN = /\$\s?(\d{1,3}(?:[ ,]\d{3})+|\d{1,6})(?:[.,](\d{2}))?(?!\d)|(?<![\d.,])(?!(?<=(?:days?|jours?|nights?|weeks?|semaines?)\s)(?:\d|1[0-4])\s?\$\d)(\d{1,3}(?: \d{3})+|\d{1,6})(?:[.,](\d{2}))?\s?\$|(?<!\p{L})((?:(?:1 |one |per |a |each |every )?(?:add(?:['’.\p{L}]{0,9})(?: an?)?|extra|suppl\p{L}+|next|following|second|2nd|2e) (?:rental |full |business )?|(?:each|every|per) (?:\w+ )?(?=(?:days?|nights?|24 ?h\w*) (?:after|there ?after)))(?:24 ?-?(?:hours?|hrs?|h)|days?|nights?|jours?|journ[eé]es?)(?: (?:after|there ?after))?|(?:(?:par|per|each|every) )?(?:24 ?-?(?:hours?|hrs?|h)|days?|nights?|jours?|journ[eé]es?) (?:there ?after|after|suppl\p{L}+|additionnel\p{L}*|en plus|de plus)|half[- ]?day|demi-?journ[eé]e|4 ?weeks?|4 semaines|28 ?days?|30 ?days?|months?|monthly|mois|fin de semaine|week[- ]?ends?|week ?days?|(?:1 |one |per |a )?week(?:ly)?|7 ?(?:days?|jours)|(?:1 |une |par )?semaines?|(?:[2-689]|1[0-9]) ?(?:days?|jours|nights?)|24 ?-?(?:hours?|hrs?|h|heures?)|\d{1,2} ?-?(?:hours?|hrs?|h|heures?)|hours?|hourly|hr|heures?|minimum|overnight|nights?|nuits?|(?:1 |one |per |a )?days?|daily|(?:1 |un |par )?jours?|journ[eé]e)(?!\p{L})/giu;
 type Unit = 'day' | 'weekend' | 'week' | 'other';
-const unitOf = (s: string): Unit => (/half|demi|4 ?w|4 s|28|30|month|mois|additional|extra|suppl|week ?day|minimum/i.test(s) ? 'other' : /fin de semaine|week[- ]?end/i.test(s) ? 'weekend' : /week|semaine|^7/i.test(s) ? 'week' : /^24/.test(s) ? 'day' : /hour|hr|heure|\dh|^\d+ ?-?h|night|nuit/i.test(s) ? 'other' : /^(?:[2-689]|1\d) ?/.test(s) ? 'other' : 'day');
+const unitOf = (s: string): Unit => (/half|demi|4 ?w|4 s|28|30|month|mois|add|extra|suppl|after|next|following|second|2nd|2e|(?:en|de) plus|week ?day|minimum/i.test(s) ? 'other' : /fin de semaine|week[- ]?end/i.test(s) ? 'weekend' : /week|semaine|^7/i.test(s) ? 'week' : /^24/.test(s) ? 'day' : /hour|hr|heure|\dh|^\d+ ?-?h|night|nuit/i.test(s) ? 'other' : /^(?:[2-689]|1\d) ?/.test(s) ? 'other' : 'day');
 const SKIP_GAP = /deposit|d[eé]p[oô]t|deliver|livraison|damage|waiver|clean|late|replacement|save|off\b|rabais|additional|extra|over|value|valeur|minimum|retail|sale|buy|purchase|vente|achat|msrp|reg(?:ular)?\b/i;
 /** A time that is not how long a thing is rented: "ready in 24 hours", "ships within 7 days", "30 day returns". */
 const NO_TERM = /(?<!\p{L})(?:ready|available|ships?|shipped|shipping|deliver\w*|dispatch\w*|arriv\w*|process\w*|returns?|refunds?|exchanges?|pick-?up|pr[eê]te?s?|exp[eé]di\p{L}*|livr\p{L}*|retours?)(?:\s\p{L}+){0,3}\s(?:in|within|under|en|dans|sous)\s(?:\p{L}+\s)?\d{1,3}(?:\s?(?:-|to|à)\s?\d{1,3})?[\s-]?(?:hours?|hrs?|h|heures?|(?:business |working )?days?|jours|weeks?|semaines?)(?!\p{L})|\d{1,3}[\s-]?(?:hours?|hrs?|days?|weeks?)[\s-](?:returns?|refunds?|exchanges?|warranty|guarantee|money|shipping|delivery|dispatch|turnaround|notice|trial)(?!\p{L})/giu;
 const cents = (whole: string, dec?: string) => Number(whole.replace(/[ ,]/g, '')) * 100 + Number(dec ?? 0);
+/** "$90 / day from 28 days" is the price of a long rental. */
+const LONGER = /^\s*(?:from|over|after|when|if|[àa] partir de|d[eè]s)\s(?:\p{L}+\s){0,2}(?!1\s?\p{L})\d{1,3}\s?\+?\s?(?:or more )?(?:days?|weeks?|months?|jours?|semaines?|mois)(?!\p{L})/iu;
 /** The day, weekend and week prices a short piece of text states, in cents. A price with no time beside it is not one of them. */
 export function pricesIn(text: string): Prices {
   const t = text.slice(0, 4000).replace(/[\u00a0\u202f]/g, ' ').replace(NO_TERM, ' ; ');
-  const toks = [...t.matchAll(TOKEN)].map((m) => (m[5] ? { u: unitOf(m[5]), from: m.index, to: m.index + m[0].length } : { c: cents(m[1] ?? m[3]!, m[2] ?? m[4]), from: m.index, to: m.index + m[0].length })) as Array<{ u?: Unit; c?: number; from: number; to: number }>;
+  const toks = [...t.matchAll(TOKEN)].map((m) => (m[5] ? { u: LONGER.test(t.slice(m.index + m[0].length, m.index + m[0].length + 40)) ? 'other' : unitOf(m[5]), from: m.index, to: m.index + m[0].length } : { c: cents(m[1] ?? m[3]!, m[2] ?? m[4]), from: m.index, to: m.index + m[0].length })) as Array<{ u?: Unit; c?: number; from: number; to: number }>;
   const out: Prices = {}, used = new Set<number>();
   const put = (u: Unit, c: number, before: string) => {
     if (u === 'other' || SKIP_GAP.test(before)) return;
@@ -40,8 +42,8 @@ export function pricesIn(text: string): Prices {
     if (c >= 100 && c <= max && !(out[u]! <= c)) out[u] = c;
   };
   const near = (a: number) => t.slice(Math.max(0, a - 28), a).split(/[.!?;\n|]\s|\d/).at(-1)!;
-  // "$45 / day", "$45 per day": the time belongs to the price before it
-  toks.forEach((k, i) => { const n = toks[i + 1]; if (k.c !== undefined && n?.u && /^\s?(?:\+ ?(?:tax|hst|gst|tx))?\s?(?:cad|cdn)?\s?(?:\/|per\b|par\b|a\b|an\b|la\b|le\b|each\b|\()?\s?$/i.test(t.slice(k.to, n.from)) && (/[/(]|per|par|\ba\b|each/i.test(t.slice(k.to, n.from)) || /^(per|a|par|daily|weekly)/i.test(t.slice(n.from, n.to)))) { put(n.u, k.c, near(k.from)); used.add(i).add(i + 1); } });
+  // "$45 / day", "$45 per day": the time belongs to the price before it. "Daily $45 Weekly $180" is no such pair: $45 has its time already
+  toks.forEach((k, i) => { const n = toks[i + 1], own = used.has(i - 1) ? undefined : toks[i - 1]?.u; if (k.c !== undefined && n?.u && /^\s?(?:\+ ?(?:tax|hst|gst|tx))?\s?(?:cad|cdn)?\s?(?:\/|per\b|par\b|a\b|an\b|la\b|le\b|each\b|\()?\s?$/i.test(t.slice(k.to, n.from)) && (/[/(]|per|par|\ba\b|each/i.test(t.slice(k.to, n.from)) || (!own && /^(each|every|daily|weekly)/i.test(t.slice(n.from, n.to))) || ((!own || own === 'other') && /^(per|a|par)/i.test(t.slice(n.from, n.to))))) { put(n.u, k.c, near(k.from)); used.add(i).add(i + 1); } });
   const rest = toks.filter((_, i) => !used.has(i));
   if (rest.length > 1) {
     const unitFirst = rest[0]!.u !== undefined;
@@ -57,11 +59,15 @@ export function pricesIn(text: string): Prices {
   if (out.week && out.weekend && out.week < out.weekend * 0.7) delete out.week;
   return out;
 }
+/** A day price that does not fit the item's own weekend and week is the price of an extra day, or of one day of a long rental: $20 a day beside $100 a
+ *  weekend and $200 a week. Shops do ask up to about eight days for a week, so only more than nine says it. More than five days for a weekend, or fifteen for a week, is another charge (below). */
+const misfit = (x: Prices): boolean => [[x.weekend, 3, 5], [x.week, 9, 15]].some(([c, from, to]) => !!c && !!x.day && c > x.day * from! && c <= x.day * to!);
 /** Takes out a price that cannot be the item's own: a chair of $7 with a "weekend" of $257 holds a delivery or set-up charge, and
  *  $1 beside a wheelchair is a shop's stand-in for "ask us". `low` is the lowest amount seen beside the item. */
 export function likelyPrice(x: Prices & { tag: string; low: number }): void {
-  if (x.weekend && x.weekend > x.low * 5) { delete x.weekend; if (!x.day && !x.flat && !x.week) x.flat = x.low; }
-  if (x.week && x.week > x.low * 15) { delete x.week; if (!x.day && !x.flat && !x.weekend) x.flat = x.low; }
+  const low = x.day ?? x.low; if (misfit(x)) delete x.day;
+  if (x.weekend && x.weekend > low * 5) { delete x.weekend; if (!x.day && !x.flat && !x.week) x.flat = x.low; }
+  if (x.week && x.week > low * 15) { delete x.week; if (!x.day && !x.flat && !x.weekend) x.flat = x.low; }
   if (!/^(linen|party|kitchen)$/.test(x.tag)) for (const k of ['day', 'weekend', 'week', 'flat'] as const) if (x[k] && x[k]! <= 100) delete x[k];
 }
 const hasPrice = (p: Prices) => !!(p.day || p.weekend || p.week || p.flat);
@@ -137,14 +143,14 @@ function tables(html: string, base: URL): Found[] {
       if (!cells.length) continue;
       const money = cells.map((c) => /\$|^\s*\d{1,5}(?:[.,]\d{2})?\s*$/.test(c));
       if (!money.some(Boolean) || !cells.some((c, i) => !money[i] && c.length > 2)) {
-        const h = cells.map((c) => { const u = c.length < 40 ? [...c.matchAll(TOKEN)].find((m) => m[5])?.[5] : undefined; return u ? unitOf(u) : null; });
+        const h = cells.map((c) => { const u = c.length < 40 ? [...c.matchAll(TOKEN)].find((m) => m[5])?.[5] : undefined; return !u ? null : /(?<!\p{L})(?:min|max)(?!\p{L})|number|nombre|^days$/iu.test(c) ? 'other' : unitOf(u); });
         if (h.some(Boolean)) { cols = h; continue; }
       }
       const i = cells.findIndex((c, k) => !money[k] && /\p{L}{3}/u.test(c)); if (i < 0) continue;
       const p: Prices = {};
       cells.forEach((c, k) => {
         if (k === i) return;
-        const u = cols[k]; if (u && u !== 'other') { const m = /\$?\s?(\d{1,3}(?:,\d{3})+|\d{1,6})(?:\.(\d{2}))?/.exec(c), v = m ? cents(m[1]!, m[2]) : 0; if (v >= 100 && v <= 5_000_000) p[u] = v; } else if (!u) for (const [x, v] of Object.entries(pricesIn(c)) as Array<['day', number]>) p[x] ??= v;
+        const u = cols[k]; if (u && u !== 'other') { const m = /\$?\s?(\d{1,3}(?:,\d{3})+|\d{1,6})(?:\.(\d{2}))?/.exec(c), v = m ? cents(m[1]!, m[2]) : 0; if (v >= 100 && v <= 5_000_000) p[u] ??= v; /* the first column of a kind is the item's: "First day | Xtra day | Week" */ } else if (!u) for (const [x, v] of Object.entries(pricesIn(c)) as Array<['day', number]>) p[x] ??= v;
       });
       if (!hasPrice(p)) Object.assign(p, pricesIn(cells.join(' | ')));
       if (p.day && p.week && p.week < p.day) delete p.week;
@@ -231,7 +237,7 @@ export interface ReadOptions { agent?: string; fetchPage?: (u: string, o: FetchO
 /** Reads one shop's site. `shop.name` and `shop.kinds` come from the map; `fetchPage` is injected so tests need no network. */
 export async function readStock(url: string, shop: { name: string; kinds: string[] }, o: ReadOptions = {}): Promise<SiteStock> {
   const agent = o.agent ?? ITEMS_AGENT, get = o.fetchPage ?? guardedFetch, maxPages = o.maxPages ?? 30, maxItems = o.maxItems ?? 400, until = Date.now() + (o.maxMs ?? 180_000);
-  const out: SiteStock = { state: 'down', email: null, emailUrl: null, emailSure: false, noSolicit: false, rents: false, items: [], pages: 0 };
+  const out: SiteStock = { state: 'down', email: null, emailUrl: null, emailSure: false, noSolicit: false, rents: false, items: [], pages: 0, whole: false, seen: [] };
   const rules = new Map<string, Promise<string>>(); let refused = false, pause = o.pauseMs ?? 700, asked = 0;
   // no answer from robots.txt means: do not read. A site that has none allows it.
   const robotsOf = (origin: string): Promise<string> => {
@@ -270,15 +276,19 @@ export async function readStock(url: string, shop: { name: string; kinds: string
   const take = (html: string, u: string, robots = '') => { if (found.length < 4000) found.push(...itemsOnPage(html, u).map((x) => (noImages(html, robots) ? { ...x, photos: [] } : x))); };
   const box = mailboxes(home.hostname);
   const contact = (html: string, t: string, u: string) => { box.page(html, t, u); const m = box.found(); out.email = m.email; out.emailUrl = m.url; out.emailSure = m.sure; if (asksNoMail(t)) out.noSolicit = true; };
+  // what was really read: a page that gave no answer says nothing about its items
+  const answered = new Set<string>([front.url]); let missed = 0;
   take(front.body, front.url, front.robots); links(front.body, home); contact(front.body, text, front.url);
 
   // the shop software's own list first: a hundred products in one polite request
   const data = async (path: string, pages: number, parse: (b: string, base: URL) => Found[], full: number) => {
     let n = 0;
     for (let i = 1; i <= pages && Date.now() < until; i++) {
-      let p: Page; try { p = await read(new URL(`${path}page=${i}`, home).href, { accept: 'application/json', anyType: true, maxBytes: 6_000_000 }); } catch { break; }
-      const got = p.status === 200 ? parse(p.body, home) : []; found.push(...got); n += got.length;
+      let p: Page; try { p = await read(new URL(`${path}page=${i}`, home).href, { accept: 'application/json', anyType: true, maxBytes: 6_000_000 }); } catch { missed++; break; }
+      if (p.status !== 200 && p.status !== 404 && p.status !== 410) missed++;
+      const got = p.status === 200 ? parse(p.body, home) : []; found.push(...got); n += got.length; for (const g of got) answered.add(g.url);
       if (got.length < full) break;
+      if (i === pages) missed++; // the list goes on
     }
     return n;
   };
@@ -294,11 +304,13 @@ export async function readStock(url: string, shop: { name: string; kinds: string
   // then the site map, and the pages that look like rental lists, price lists and items, best first
   if (listed < 20) {
     const maps = [...robots.matchAll(/^\s*sitemap\s*:\s*(\S{8,300})/gim)].map((m) => same(m[1]!, home)).filter((x): x is string => !!x).slice(0, 3), todo = maps.length ? maps : [new URL('/sitemap.xml', home).href];
-    for (let i = 0; i < todo.length && i < 6 && Date.now() < until; i++) {
-      let p: Page; try { p = await read(todo[i]!, { accept: 'application/xml,text/xml', anyType: true, maxBytes: 3_000_000 }); } catch { continue; }
-      if (p.status !== 200) continue;
+    if (maps.length === 3) missed++;
+    for (let i = 0; i < todo.length && Date.now() < until; i++) {
+      if (i === 6) { missed++; break; } // more lists than we read
+      let p: Page; try { p = await read(todo[i]!, { accept: 'application/xml,text/xml', anyType: true, maxBytes: 3_000_000 }); } catch { missed++; continue; }
+      if (p.status !== 200) { if (p.status !== 404 && p.status !== 410) missed++; continue; }
       const locs = [...p.body.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\s\]]{8,400})/gi)].slice(0, 20_000).map((m) => m[1]!);
-      if (/<sitemapindex/i.test(p.body)) todo.push(...locs.map((l) => same(l, home)).filter((x): x is string => !!x && !/post-|blog|news|image|video|author|tag|\.gz$/i.test(x)).sort((a, b) => Number(/product|rental|equip|item|categ|collection/i.test(b)) - Number(/product|rental|equip|item|categ|collection/i.test(a))).slice(0, 5));
+      if (/<sitemapindex/i.test(p.body)) { const more = locs.map((l) => same(l, home)).filter((x): x is string => !!x && !/post-|blog|news|image|video|author|tag|\.gz$/i.test(x)).sort((a, b) => Number(/product|rental|equip|item|categ|collection/i.test(b)) - Number(/product|rental|equip|item|categ|collection/i.test(a))); if (more.length > 5) missed++; todo.push(...more.slice(0, 5)); }
       else locs.forEach((l) => add(l, home, 0.3));
     }
   }
@@ -307,14 +319,16 @@ export async function readStock(url: string, shop: { name: string; kinds: string
   while (out.pages < maxPages && Date.now() < until && queue.size) {
     let best = '', top = -1; for (const [u, s] of queue) if (s > top) { best = u; top = s; }
     queue.delete(best); if (seen.has(best)) continue; seen.add(best);
-    let p: Page; try { p = await read(best); } catch { continue; }
-    if (p.status === 429 || p.status === 503) break;
+    let p: Page; try { p = await read(best); } catch (e) { if (e instanceof Error && e.message === 'refused: robots.txt') answered.add(best); else missed++; continue; }
+    if (p.status === 429 || p.status === 503) { missed++; break; }
+    if (p.status === 200 || p.status === 404 || p.status === 410) answered.add(best); else missed++;
     if (p.status !== 200 || !p.body || host(new URL(p.url).hostname) !== host(home.hostname)) continue;
-    seen.add(p.url); take(p.body, p.url, p.robots); links(p.body, new URL(p.url));
+    seen.add(p.url); answered.add(p.url); take(p.body, p.url, p.robots); links(p.body, new URL(p.url));
     const t = pageText(p.body); contact(p.body, t, p.url); if (texts.length < 600_000) texts += ` ${t.slice(0, 40_000)}`;
   }
+  out.whole = !queue.size && !missed && Date.now() < until; out.seen = [...answered];
   // item pages the budget did not reach are named by their address, when the address itself says it is an item to rent
-  for (const u of productUrls) if (!seen.has(u) && found.length < 6000) { const n = slugName(u); if (n && (pure || RENT_PATH.test(new URL(u).pathname))) found.push({ name: n, url: u, rent: RENT_PATH.test(new URL(u).pathname), data: false }); }
+  for (const u of productUrls) if (!seen.has(u) && found.length < 6000) { const n = slugName(u); if (n && (pure || RENT_PATH.test(new URL(u).pathname))) found.push({ name: n, url: u, rent: RENT_PATH.test(new URL(u).pathname), data: false, named: true }); }
 
   // A shop whose list cannot be read, or not to its end: an amount with no time beside it, on a page that only mentions rentals, is
   // a store's price unless the item's own address says rental.
@@ -336,7 +350,7 @@ export async function readStock(url: string, shop: { name: string; kinds: string
     // every amount seen for this item, the ones that do not become its price too: the lowest is what the others are measured with
     const low = Math.min(f.day ?? Infinity, f.flat ?? Infinity);
     if (was) { was.low = Math.min(was.low, low); if (f.photos?.length) { was.page ??= f.photoPage ?? f.url; if (was.shots.length < 60) was.shots = unique([...was.shots, ...f.photos]); } }
-    if (!was) { if (best.size < maxItems * 3) best.set(k, { low, ref: createHash('sha256').update(k).digest('hex').slice(0, 20), title, tag, url: f.url, ...price, n: best.size, shots: f.photos ?? [], page: f.photos?.length ? f.photoPage ?? f.url : null }); }
+    if (!was) { if (best.size < maxItems * 3) best.set(k, { low, ref: createHash('sha256').update(k).digest('hex').slice(0, 20), title, tag, url: f.url, ...price, n: best.size, shots: f.photos ?? [], page: f.photos?.length ? f.photoPage ?? f.url : null, ...(f.named ? { unread: true as const } : {}) }); }
     else if (hasPrice(price) && !hasPrice(was)) Object.assign(was, price, { url: f.url });
   }
   for (const x of best.values()) likelyPrice(x);

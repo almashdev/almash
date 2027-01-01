@@ -233,7 +233,7 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 .h-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; } .h-pick input { width: 18px; height: 18px; }
 .h-bulk { position: sticky; top: 56px; z-index: 6; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s2) var(--s3); margin-bottom: var(--s3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .h-bulk .input { width: auto; min-height: 34px; padding: 0 var(--s2); }
-.h-undo { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s3); max-width: min(520px, calc(100vw - 24px)); padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
+.h-undo { position: fixed; z-index: 74; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s3); max-width: min(520px, calc(100vw - 24px)); padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
 .h-undo span { min-width: 0; overflow-wrap: anywhere; } .h-undo .btn { flex: none; }
 .h-views { margin-bottom: var(--s2); } .h-views .h-filters { margin-bottom: 0; }
 nav.h-filters + nav.h-filters { margin-top: 0; }
@@ -242,8 +242,8 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
 @media (min-width: 641px) { .h-table .btn, .h-table .h-biz { white-space: nowrap; } .h-table td.h-cardtitle { min-width: 170px; } .h-table td .row { flex-wrap: nowrap; } .h-table .h-more .row { flex-wrap: wrap; } }
 @media (max-width: 1280px) { .h-table td .row { flex-wrap: wrap; } .h-nav kbd { display: none; } }
 
-@media (max-width: 1000px) {
-  /* the main pages at the thumb; everything else in the menu */
+@media (max-width: 1140px) {
+  /* the main pages at the thumb; everything else in the menu. At 1024 px the names no longer fit beside the help buttons */
   .h-nav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; justify-content: space-around; gap: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 4px max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)); }
   .h-nav a, .h-nav button { position: relative; flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; padding: 0 2px; font-size: min(.78rem, 3.3vw); }
   .h-nav svg { display: block; width: 22px; height: 22px; }
@@ -306,3 +306,6 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
 
 /* a wall screen: larger letters and a wider page */
 @media (min-width: 2200px) { html { font-size: max(15px, min(.7vw, 24px)); } body { font-size: 1rem; } .h-top__in, .h-main { max-width: 90rem; } }
+
+/* an iPhone zooms the whole page in on a box with words under 16 px and stays zoomed (REQ-149) */
+@media (pointer: coarse) { input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: max(16px, 1em) !important; } }

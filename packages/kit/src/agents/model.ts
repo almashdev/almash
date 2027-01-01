@@ -2,6 +2,7 @@
 export interface AgentRole {
   role: string; label: string; enabled: boolean; has_key: boolean; preview_only: boolean; note: string | null; tools: number; waiting: number | null;
   academy: { sections: number; passed: number; trained: boolean }; done_7d: number; handed_back_7d: number; failed_7d: number;
+  /** Rules learned from how our people answered (sql/agents-learn.sql.tmpl), newest first, for an Admin. */ lessons?: Array<{ id: string; lesson: string; at: string }> | null;
 }
 export interface AgentItem {
   /** Only a person writes in this conversation (kit 0.104.0). */
@@ -27,8 +28,8 @@ export function agentState(r: Pick<AgentRole, 'enabled' | 'has_key' | 'academy'>
   return r.enabled ? 'On' : 'Off: ready to switch on';
 }
 
-const words = (k: string) => { const s = k.replace(/_/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
-/** What an agent's tool did, in words: "Lead status", "Todo close". */
+const words = (k: string) => { const s = k.replace(/_/g, ' ').trim().replace(/\btodo\b/gi, 'to do'); return s.charAt(0).toUpperCase() + s.slice(1); };
+/** What an agent's tool did, in words: "Lead status", "To do close". */
 export const toolWords = (tool: string): string => words(tool);
 function shown(v: unknown, when: (iso: string) => string): string {
   if (v === null || v === undefined || v === '') return 'empty';
@@ -60,13 +61,13 @@ export function changeRows(d: Pick<AgentOverview, 'did' | 'roles'>, timeZone = '
   }));
 }
 
-const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo', 'answer', 'person_only', 'agents_again']);
+const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo', 'answer', 'person_only', 'agents_again', 'forget']);
 /** The panel's form as the arguments of app.agent_desk_do(staff, action, p). Null for anything the panel does not send. */
 export function deskAction(fd: FormData): { action: string; p: Record<string, unknown> } | null {
   const s = (k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
   const action = s('action', 20);
   if (!ACTIONS.has(action)) return null;
-  if (['cancel', 'retry', 'undo', 'person_only', 'agents_again'].includes(action)) return { action, p: { id: s('id', 40) } };
+  if (['cancel', 'retry', 'undo', 'person_only', 'agents_again', 'forget'].includes(action)) return { action, p: { id: s('id', 40) } };
   if (action === 'answer') return { action, p: { id: s('id', 40), note: s('note', 1000) } };
   const role = s('role', 40);
   if (action === 'switch') return { action, p: { role, on: s('on', 5) === 'true' } };

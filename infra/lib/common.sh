@@ -245,7 +245,7 @@ hub_call() {
 alert() {
   local key="$1" kind="$2" msg="$3" f last now body hook
   install -d -m 700 "$STATE/alerts"
-  f="$STATE/alerts/$(echo "$key" | tr -c 'a-zA-Z0-9_.-' '_')"
+  f="$STATE/alerts/$(printf '%s' "$key" | tr -c 'a-zA-Z0-9_.-' '_')"
   now=$(date +%s)
   if [ "$kind" = fault ]; then
     last=$(cat "$f" 2>/dev/null || echo 0)

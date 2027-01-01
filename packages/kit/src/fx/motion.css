@@ -53,3 +53,12 @@
 html[data-motion="reduced"] :is(.fx-rise, .fx-float, .fx-shimmer, .fx-marquee > *, .fx-press, .fx-pulse, .fx-pop, .fx-shake),
 html[data-motion="off"] :is(.fx-rise, .fx-float, .fx-shimmer, .fx-marquee > *, .fx-press, .fx-pulse, .fx-pop, .fx-shake) { animation: none; }
 html[data-motion="reduced"] .fx-rise, html[data-motion="off"] .fx-rise { opacity: 1; transform: none; }
+
+/* On a touch screen every box has words of 16 px or more: an iPhone zooms the whole page in on a smaller one and stays zoomed (REQ-149).
+   It stands here because every site loads this file. A box with large digits (a code, data-big) keeps its own size.
+   !important, because a site's own rule for one box (an assistant, a caption) is stronger and was smaller (Jan 1). */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([autocomplete='one-time-code']):not([data-big]):not([class*='text-xl']):not([class*='text-2xl']):not([class*='text-3xl']),
+  textarea:not([data-big]):not([class*='text-xl']):not([class*='text-2xl']),
+  select:not([data-big]):not([class*='text-xl']):not([class*='text-2xl']) { font-size: max(16px, 1em) !important; }
+}

@@ -67,6 +67,35 @@ static CGRect almashKeys;
   [on addObserver:self selector:@selector(began:) name:UITextViewTextDidBeginEditingNotification object:nil];
   [on addObserver:self selector:@selector(keysUp:) name:UIKeyboardDidShowNotification object:nil];
   [on addObserver:self selector:@selector(keysGone:) name:UIKeyboardWillHideNotification object:nil];
+  // the iPhone draws the word it expects, in grey, behind the cursor. React Native takes those letters for typed ones and puts them back
+  // as text: "A quiet place" became "A qu placeiet" in every field of one line. The words above the keyboard stay.
+  if (@available(iOS 17.0, *)) {
+    for (NSString *name in @[ @"RCTUITextField", @"RCTUITextView" ]) {
+      Class field = NSClassFromString(name);
+      Method m = field == nil ? nil : class_getInstanceMethod(field, @selector(initWithFrame:));
+      if (m == nil) continue;
+      id (*was)(id, SEL, CGRect) = (id (*)(id, SEL, CGRect))method_getImplementation(m);
+      IMP now = imp_implementationWithBlock(^id(id me, CGRect frame) {
+        id<UITextInputTraits> made = was(me, @selector(initWithFrame:), frame);
+        made.inlinePredictionType = UITextInlinePredictionTypeNo;
+        return made;
+      });
+      if (!class_addMethod(field, @selector(initWithFrame:), now, method_getTypeEncoding(m))) method_setImplementation(m, now);
+    }
+  }
+  // React Native writes the words of a field back after each letter, because their look differs a little from its own. While it writes, the
+  // keyboard hands over the letters that wait, and then the cursor goes back to where it was before them: "A quiet place" became
+  // "A near the lakequiet place". While somebody types in a field of one line, the same words are never written back.
+  Class box = NSClassFromString(@"RCTTextInputComponentView");
+  SEL same = NSSelectorFromString(@"_textOf:equals:");
+  Method m = box == nil ? nil : class_getInstanceMethod(box, same);
+  if (m == nil) return;
+  BOOL (*was)(id, SEL, id, id) = (BOOL (*)(id, SEL, id, id))method_getImplementation(m);
+  method_setImplementation(m, imp_implementationWithBlock(^BOOL(id me, NSAttributedString *words, NSAttributedString *shown) {
+    UIView *field = [me valueForKey:@"_backedTextInputView"];
+    if ([field isKindOfClass:UITextField.class] && field.isFirstResponder) return [words.string ?: @"" isEqualToString:shown.string ?: @""];
+    return was(me, same, words, shown);
+  }));
 }
 + (void)began:(NSNotification *)n
 {

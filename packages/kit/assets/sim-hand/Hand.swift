@@ -4,7 +4,7 @@ import XCTest
 //   shot NAME                    a picture, and what the page says beside it (.txt)
 //   wait SECONDS
 //   see WORDS                    waits until the page says these words (a part of them is enough)
-//   tap LABEL, press LABEL       a button that stands still, a button further down the page
+//   tap LABEL, press LABEL       a button, a row, a tab or a switch that stands still, or one further down the page
 //   type FIELD WORDS NAME        words in a field: a picture with the keyboard up and one with the words; the keyboard must not cover it
 //   enter                        the return key
 //   stroke NAME X Y X2 Y2        a line in the signature box, in parts of the box; the page must stand still
@@ -24,10 +24,23 @@ import XCTest
   }
   private func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
 
+  /// The very side of the page that scrolls: on an open Duo it starts beside the edge of the screen, and a finger left of it moves nothing.
+  private var side: CGFloat {
+    let page = app.scrollViews.allElementsBoundByIndex.map(\.frame).max { $0.width * $0.height < $1.width * $1.height }
+    return max(app.frame.width * 0.03, (page?.minX ?? 0) + 8)
+  }
+
+  /// Whatever a person presses: a row that opens a page is a link to the phone, a chip or a tab another kind, a switch its own.
+  private lazy var pressed: XCUIElementQuery = {
+    let kinds: [XCUIElement.ElementType] = [.button, .link, .switch, .toggle, .tab, .radioButton, .checkBox, .menuItem, .other]
+    return app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", kinds.map { NSNumber(value: $0.rawValue) }))
+  }()
   private func button(_ label: String) -> XCUIElement {
     for _ in 0..<30 {
       for how in ["label == %@", "label BEGINSWITH %@"] {
-        let all = app.buttons.matching(NSPredicate(format: how, label)); if let e = all.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? (all.count > 0 ? all.firstMatch : nil) { return e }
+        for kind in [app.buttons, pressed] {
+          let all = kind.matching(NSPredicate(format: how, label)); if let e = all.allElementsBoundByIndex.first(where: { $0.isHittable }) ?? (all.count > 0 ? all.firstMatch : nil) { return e }
+        }
       }
       wait(1)
     }
@@ -36,15 +49,20 @@ import XCTest
   /// an empty long box is named by its label and its hint together
   private func field(_ label: String) -> XCUIElement {
     let e = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (elementType == %d OR elementType == %d)", label, XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch
-    if !e.waitForExistence(timeout: 30) { shot("missing"); XCTFail("the field \"\(label)\" is not on the page") }
+    // a long page draws its lower part only when a finger comes near it
+    if !e.waitForExistence(timeout: 10) {
+      let h = app.frame.height, x = side
+      for _ in 0..<60 where !e.exists { at(x, h * 0.7).press(forDuration: 0.05, thenDragTo: at(x, h * 0.35)); wait(0.5) }
+    }
+    if !e.exists { shot("missing"); XCTFail("the field \"\(label)\" is not on the page") }
     return e
   }
   /// Down the page until a finger can reach it. The finger stays at the very side: in the middle it could draw in the signature box.
   private func reach(_ e: XCUIElement) {
-    let h = app.frame.height
+    let h = app.frame.height, x = side
     for _ in 0..<60 where !(e.isHittable && e.frame.midY < h * 0.85) {
       let was = e.frame.minY, up = e.frame.midY > h * 0.5
-      at(app.frame.width * 0.03, h * (up ? 0.7 : 0.35)).press(forDuration: 0.05, thenDragTo: at(app.frame.width * 0.03, h * (up ? 0.35 : 0.7))); wait(0.8)
+      at(x, h * (up ? 0.7 : 0.35)).press(forDuration: 0.05, thenDragTo: at(x, h * (up ? 0.35 : 0.7))); wait(0.8)
       if abs(e.frame.minY - was) < 1 { break }
     }
   }
@@ -65,13 +83,18 @@ import XCTest
     XCTAssertEqual(under.frame.minY, f.minY, accuracy: 3, "\(name): the page moved under the stroke")
   }
   private func photo(_ name: String) {
-    // the phone's own picker is another program: its photos show as images named by their date
-    let all = app.images.matching(NSPredicate(format: "label BEGINSWITH[c] 'Photo' OR label BEGINSWITH[c] 'Screenshot' OR identifier CONTAINS 'PXGGridLayout'"))
-    let there = all.firstMatch.waitForExistence(timeout: 60); wait(3); shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
-    let h = app.frame.height; let one = all.allElementsBoundByIndex.map { $0.frame }.first { $0.minY > h * 0.2 && $0.maxY < h * 0.9 } ?? all.firstMatch.frame
+    // the phone's own picker is another program: its photos show as images named by their date ("Photo, March 30, 2018"). The app behind it
+    // can have pictures of its own called "Photo 1": those are not it
+    let all = app.images.matching(NSPredicate(format: "label BEGINSWITH[c] 'Photo, ' OR label BEGINSWITH[c] 'Screenshot, ' OR identifier CONTAINS 'PXGGridLayout'"))
+    let there = all.firstMatch.waitForExistence(timeout: 60)
+    // the photos come one after the other: wait until their number stands still, or one is asked for that is already drawn anew
+    var was = -1; for _ in 0..<15 { wait(2); let n = all.count; if n > 0 && n == was { break }; was = n }
+    shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
+    let h = app.frame.height; let one = (0..<min(all.count, 30)).compactMap { i -> CGRect? in let e = all.element(boundBy: i); return e.exists ? e.frame : nil }.first { $0.minY > h * 0.2 && $0.maxY < h * 0.9 } ?? all.firstMatch.frame
     at(one.midX, one.midY).tap(); wait(2); shot("\(name)-chosen")
-    let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('")).firstMatch
-    if add.waitForExistence(timeout: 5) { add.tap() } else if all.firstMatch.exists {
+    let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('"))
+    _ = add.firstMatch.waitForExistence(timeout: 5)
+    if let b = add.allElementsBoundByIndex.last(where: { $0.isEnabled && $0.isHittable }) { b.tap() } else if all.firstMatch.exists {
       // the picker's button can be a tick with no word: the last button above the photos
       app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled && $0.frame.maxY < one.minY }.max { $0.frame.maxX < $1.frame.maxX }?.tap()
     }

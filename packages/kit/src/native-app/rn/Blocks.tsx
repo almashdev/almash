@@ -108,7 +108,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{f.options.map((o) => <Button key={o.value} kind={v[f.id] === o.value ? 'primary' : 'quiet'} title={o.label} onPress={() => setV({ ...v, [f.id]: o.value })} />)}</View></View>);
     const k = f.kind;
     return <Field key={f.id} label={f.label} value={String(v[f.id] ?? '')} onChangeText={(x) => setV({ ...v, [f.id]: x })} multiline={k === 'long'} numberOfLines={k === 'long' ? 4 : 1}
-      keyboardType={k === 'email' ? 'email-address' : k === 'number' || k === 'code' ? 'number-pad' : 'default'} autoCapitalize={k === 'email' || k === 'password' || k === 'code' ? 'none' : 'sentences'} secureTextEntry={k === 'password'}
+      {...(k === 'email' ? { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'email', textContentType: 'emailAddress' } as const : k === 'number' ? { keyboardType: 'number-pad' } as const : k === 'code' ? { keyboardType: 'number-pad', autoCapitalize: 'none' } as const : k === 'password' ? { autoCapitalize: 'none', secureTextEntry: true } as const : {})}
       placeholder={'hint' in f ? f.hint : undefined} />;
   };
   return (
@@ -139,7 +139,7 @@ export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks }: { 
       case 'quiet': return <P key={i} quiet>{linked(b.text)}</P>;
       case 'note': return <Note key={i} kind={b.tone === 'accent' ? 'ok' : b.tone}>{b.text}</Note>;
       case 'badges': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{b.items.map((x, j) => <Badge key={j} kind={tone(x.tone)}>{x.text}</Badge>)}</View>;
-      case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 1 }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 2, minWidth: 0, textAlign: 'right' }}>{v}</Text></View>)}</View>;
+      case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 0, maxWidth: '60%' }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 1, minWidth: 0, textAlign: 'right' }}>{v}</Text></View>)}</View>;
       case 'list': return (
         <View key={i}>{b.title ? <H2>{b.title}</H2> : null}
           {b.items.length ? b.items.map((x) => (

@@ -19,6 +19,7 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
   const [lift, setLift] = useState(0);   // how much of this view the keyboard covers; 0 where Android already made the window smaller
   const [leaving, setLeaving] = useState(false);
   const low = lift > 0 && height < 720 && !leaving;   // a folding phone on its side, a small phone: with the keyboard up the room goes to the talk
+  const tight = low && height < 500;   // a closed folding phone on its side: only the box to write in stays, so the last answer stands above it
   const { place, follow } = useChatScroll(list, s.msgs, s.msgs.at(-1)?.ui?.cards?.length ? '' /* somebody reads the cards: nothing moves them */ : `${s.typing}:${lift > 0}`, !reduce);
   useEffect(() => {
     const to = (n: number) => { if (!reduce) LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity')); setLift(n); };
@@ -51,7 +52,7 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
         {s.status === 'waiting' ? <P quiet>{W.waiting}</P> : null}
         {s.status === 'closed' ? <P quiet>{W.closed}</P> : null}
       </ScrollView>
-      <View style={{ borderTopWidth: 1, borderColor: c.line, backgroundColor: c.bg, paddingTop: space.m, paddingBottom: lift ? lift + space.m : Math.max(Platform.OS === 'ios' ? bottom : 0, space.m) }}>
+      <View style={{ borderTopWidth: 1, borderColor: c.line, backgroundColor: c.bg, paddingTop: tight ? space.s : space.m, paddingBottom: lift ? lift + (tight ? space.s : space.m) : Math.max(Platform.OS === 'ios' ? bottom : 0, space.m) }}>
         <View style={{ ...inner, gap: space.s }}>
           {s.asks && !low ? (
             <View style={{ gap: space.xs }}>
@@ -67,7 +68,7 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
             <TextInput accessibilityLabel={W.yours} placeholder={W.yours} placeholderTextColor={c.text2} value={s.text} onChangeText={s.type} multiline maxLength={2000} style={[field, { flex: 1, textAlignVertical: 'top' }]} />
             <Button title={W.send} onPress={s.send} busy={s.busy} disabled={!s.text.trim()} />
           </View>
-          {Speak || s.status === 'ai' ? (
+          {!tight && (Speak || s.status === 'ai') ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.l, alignItems: 'center' }}>
               {Speak ? <Speak value={s.text} onText={s.type} max={2000} /> : null}
               {s.status === 'ai' ? <Pressy label={W.person} onPress={s.person}><Text style={[look.strong, { color: c.ink, fontSize: type.small, textDecorationLine: 'underline' }]}>{W.person}</Text></Pressy> : null}

@@ -24,12 +24,12 @@
 .akch-link{background:none!important;border:0!important;color:var(--brand,#111)!important;text-decoration:underline;padding:0!important}
 .akch-contact{padding:.5rem .75rem;border-top:1px solid var(--line,#ddd);font-size:.9rem}
 .akch-contact div{display:flex;gap:.5rem;margin-top:.25rem}
-.akch-contact input{min-width:0}
+.akch-contact input{min-width:0;font-size:max(16px,1rem)} /* under 16px an iPhone zooms the page in */
 .akch-contact button{flex:none}
 .akch-typing{letter-spacing:.2em}
 .akch-inbox{display:grid;grid-template-columns:minmax(14rem,20rem) 1fr;gap:1rem;min-height:30rem}
 .akch-list ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.25rem}
-.akch-list li button{width:100%;text-align:left;display:flex;flex-direction:column;gap:.15rem;padding:.6rem;border:1px solid var(--line,#ddd);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);min-height:44px;cursor:pointer}
+.akch-list li button{width:100%;font:inherit;text-align:left;display:flex;flex-direction:column;gap:.15rem;padding:.6rem;border:1px solid var(--line,#ddd);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);min-height:44px;cursor:pointer}
 .akch-list li button.is-on{border-color:var(--brand,#111)}
 .akch-list small{color:var(--akch-muted,color-mix(in srgb,currentColor 78%,transparent));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .akch-tabs{display:flex;gap:.25rem;flex-wrap:wrap;margin-bottom:.5rem}
@@ -42,6 +42,15 @@
 .akch-thread{display:flex;flex-direction:column;border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);min-width:0}
 .akch-thread header{padding:.75rem 1rem;border-bottom:1px solid var(--line,#ddd)}
 .akch-thread h2{margin:0;font-size:1.1rem}
+/* the chat speaks first (Nudge.tsx) */
+.akch-nudge{position:absolute;right:0;bottom:calc(100% + .5rem);width:min(17rem,calc(100vw - 2rem));padding:.75rem;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);box-shadow:0 8px 24px #0003;font-size:.95rem;text-align:left}
+@media (max-width:40rem){body:has(.akch-nudge) .ckbar-chip{visibility:hidden}} /* on a phone the cookie chip would lie over the Chat button */
+.akch-nudge p{margin:0 0 .5rem;overflow-wrap:anywhere}
+.akch-nudge div{display:flex;gap:.5rem}
+.akch-nudge button{flex:1;min-height:44px;padding:.35rem .75rem;border-radius:var(--radius,.5rem);border:1px solid var(--brand,#111);background:var(--brand,#111);color:var(--on-brand,#fff);font:inherit;cursor:pointer}
+.akch-nudge .akch-nudge__no{background:var(--surface,#fff);color:var(--text,#111);border-color:var(--line,#bbb)}
+.akch-nudge button:focus-visible{outline:3px solid var(--focus,#2563eb);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.akch-nudge{animation:akch-in .15s ease-out}}
 /* items as cards, choices as buttons (cards.ts) */
 .akch-cards{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}
 .akch-card{border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);background:var(--surface,#fff);overflow:hidden;padding:0 .75rem .75rem}

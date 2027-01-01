@@ -4,6 +4,7 @@
 # enquiry flow, staff sign-in against the kit's fake hub, the v1 contract, the SEO audit).
 # Deploys go to the Almash server over SSH with the app's own deploy key (infra/ci/deploy-app.sh). No Vercel, no Workers.
 name: ci
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Release {0}', inputs.app) || '' }}   # the daily email of failed runs tells the two apps apart
 on:
   pull_request:
   push:
@@ -45,6 +46,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
       - name: Owner requirements file
         run: node scripts/check-requirements.mjs
+      - name: The list of CarmaCars features carried over (REQ-150)
+        run: node scripts/check-carry-over.mjs && node --test scripts/carry-over.test.mjs
       - name: Kit
         working-directory: packages/kit
         run: npm ci && npm test

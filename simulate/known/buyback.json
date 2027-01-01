@@ -1,0 +1,10 @@
+{
+ "/staff/identity | server answers with an error | * | *": "the sample row has a made-up file address: no file stands behind it",
+ "/staff/identity | dead link | * | *": "the sample row has a made-up file address: no file stands behind it",
+ "/staff/disputes/x | dead link | * | *": "the sample row has a made-up file address: no file stands behind it",
+ "/staff/documents/x | server answers with an error | * | *": "the sample row has a made-up file address: no file stands behind it",
+ "/staff/documents/x | console error | * | *": "the sample row has a made-up file address: no file stands behind it",
+ "/staff/shop | server answers with an error | * | *": "the sample row has a made-up file address: no file stands behind it",
+ "/staff/shop | broken picture | * | *": "the sample row has a made-up file address: no file stands behind it",
+ "/staff/todos | odd words | div.ptable__long | ": "a sample To do of the app contract test is called contract todo"
+}

@@ -132,6 +132,9 @@ cmd_job() {
     *:errors-check)
       # read only and fit for a public log: errors, waiting customers and quiet jobs of 7 days (values and names are taken out)
       pg_super "$(reg_get "$s" db)" < "$dir/errors-check.sql" ;;
+    ajar:price-check)
+      # read only: shop items whose day price does not fit their weekend and week price, and the price words of those pages
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node price-check.mjs" ;;
     *:tests-close)
       # closes our own team's test chats, test leads and their To dos, nothing else; counts only
       pg_super "$(reg_get "$s" db)" < "$dir/tests-close.sql" ;;
@@ -215,10 +218,11 @@ cmd_job() {
       local work out rc step
       for step in 'overture.mjs' 'items.mjs'; do
         rc=0; work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"; cp -R "$dir/kit-supply" "$work/"
-        out=$(job_run_node "$s" "$work" "$shops; MAX_MINUTES=100 HOSTS=16 $run_ts scripts/sourcing/$step") || rc=$?
+        out=$(job_run_node "$s" "$work" "$shops; MAX_MINUTES=100 HOSTS=16 PAGES=50 $run_ts scripts/sourcing/$step") || rc=$?
         rm -rf "$work"; out=$(tail -n 1 <<<"$out")
         if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
           job_run sourcing-refresh "$s" failed '{}'
+          echo "$out" # counts only: which area was refused, and why
           alert "sourcing-$s" fault "the import of rental shops for $s failed at $step: nothing is lost, it tries again next week"
           die "sourcing-refresh failed at $step"
         fi

@@ -710,7 +710,6 @@ How to use this file:
 - Rule: the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff "Ask an agent"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.
 - Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
 
-
 ### REQ-068 Every Almash build is as good as CarmaCars or better
 - Status: in progress
 - Proof: Dec 25 2026: CleanGuys live: quote form, estimate, after the job, weather, live map, one menu (migrations 0119 to 0135). Earlier: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)
@@ -783,7 +782,6 @@ How to use this file:
 - Owner: button interactions taken from a reel he sent (the coordinator relayed it without his exact words)
 - Rule: a spotlight glow follows the pointer on buttons, the primary button has a small magnetic pull, large primaries have a 3D press ledge, a working button (`aria-busy`) shows a progress bar, and a quiet button draws its underline in. Mouse and full motion only: phones, coarse pointers, reduced motion and the pause control keep plain buttons. Each brand sets its own ledge and glow colours.
 - Done when: every brand shows it on its own buttons in its own colours, checked at 375 and 1440 wide, and the live brands are deployed.
-
 
 ### REQ-077 No paid GitHub Actions minutes; every Almash repo safe to be public
 - Status: in progress
@@ -860,7 +858,6 @@ How to use this file:
 - Owner: "make sure the main Outmatch website with a storyline has something in it at some point that states that a jar has started, it's live, and also that Outmatch Auto has become Karma Cars."
 - Rule: the timeline on the home page and /about lists Ajar as live and in beta testing (owner Dec 6 07:07: "it should be in beta testing right now") and Almash Auto becoming CarmaCars. Only dates the repos prove are used: Ajar sits in 2026 (live in beta, Dec 2026, per the coordinator), the CarmaCars entry sits in 2026 (CarmaCars repo created Oct 2026). No personal name.
 - Done when: both milestones show on / and /about at 375 and 1440 on almash.ca.
-
 
 ### REQ-085 A quiet blog on every brand except PiggyBank, human in voice, linking the other businesses (CarmaCars REQ number from the deploy thread)
 - Status: done
@@ -1412,11 +1409,21 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 31 2026 17:10 UTC (Toronto 12:10 pm) and 17:47 UTC (12:47 pm)
 - Owner: "And also, all of the Almash agents need to be running as well." and "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
-- Rule: replaces the choice of Dec 14 to keep the Almash agents off. Every agent of every open business is switched on, trained and able to take work. The limit for all agents together stays $200 a month: CarmaCars $6 a day, every Almash agent together $10 a month. Each business has its own part of a day (agents/agent.mjs, dayShares); with it used, other work stops and a person who waits is still answered, until the month's credit is used. An agent that took no work for an hour raises an alert that names its business, and so do two failed runs in a row. A new business is counted and watched from its first key. What a person of the team wrote stands: an agent never overrules it. A person judges what can hurt somebody.
-- Proof: Jan 1 2027 07:08 UTC, read on the server: 20 of 20 agents of the four open businesses and 3 of 3 of the hub are on and trained. agents/agent.mjs (dayShares, shareStep, mark), infra/lib/ops.sh (agents_watch_each), agents/briefs/site.md.
-- Test: agents/sites.test.mjs, infra/tests/agents-watch.test.sh
+- Owner (Dec 31 2026 17:35 UTC, Toronto 12:35 pm): "Also, the agents have to do a better job of being proactive based off of website visits and requests being submitted and leads being generated. They have to reach out to everything and not just reach out once. It should be 2, 3, maybe even 4 times per lead and per request and per website visits and everything. It should be live chat messages, it should be texts, it should be emails."
+- Owner (Dec 31 2026): "The agents have to look at how we respond and use it to learn what mistakes they're making"
+- Rule: replaces the choice of Dec 14 to keep the Almash agents off. Every agent of every open business is switched on, trained and able to take work. The limit for all agents together stays $200 a month: CarmaCars $6 a day, every Almash agent together $10 a month. Each business has its own part of a day (agents/agent.mjs, dayShares); with it used, other work stops and a person who waits is still answered, until the month's credit is used. An agent that took no work for an hour raises an alert that names its business, and so do two failed runs in a row. A new business is counted and watched from its first key. What a person of the team wrote stands: an agent never overrules it. A person judges what can hurt somebody. A lead gets up to four messages in all: the answer, then about 1, 2 and 4 days later, in daytime, and none after they write, buy or say no. The live chat speaks to a visitor up to four times a visit. An agent sends nothing for two hours after a person of ours wrote to the same customer. Once a day an agent reads where a person answered after it and keeps short rules from it; an Admin reads and removes them.
+- Proof: Jan 1 2027 07:08 UTC, read on the server: 20 of 20 agents of the four open businesses and 3 of 3 of the hub are on and trained. agents/agent.mjs (dayShares, shareStep, mark), infra/lib/ops.sh (agents_watch_each), agents/briefs/site.md. Kit 0.120.0: packages/kit/src/sql/follow-ups.sql.tmpl, packages/kit/src/sql/agents-learn.sql.tmpl, packages/kit/src/chat/Nudge.tsx, agents/sites.mjs (siteLearn); each business carries them in its own migration.
+- Test: agents/sites.test.mjs, infra/tests/agents-watch.test.sh, packages/kit/src/chat/nudge-plan.test.ts, packages/kit/src/agents/agents.test.ts; in each business a follow_ups and an agents_learn file in db/tests
 - Done when: the per-business limit and alert are live on the server; each business whose domain opens later has its agents on the same day; the CarmaCars rules of Dec 31 (learn from what staff wrote, follow up every lead and visit) are carried over with their tests.
 
+### REQ-150 Every business has every CarmaCars feature that fits it, live, and the builds never drift apart again
+- Status: in progress
+- Asked: Dec 31 2026 17:25 UTC and 17:47 UTC (owner; Toronto Dec 31, 12:25 pm and 12:47 pm)
+- Owner: "And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP." And at 12:47 pm: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
+- Rule: emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.
+- Proof: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)
+- Test: scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts
+- Done when: the ledger has no open line for a business that is live, every claim in it passes against code and live version, and a daily check fails and says what is missing as soon as CarmaCars gets a feature the ledger does not know.
 
 ### REQ-148 Book or buy by category: the customer picks the kind, we pick the item
 - Status: in progress
@@ -1435,16 +1442,16 @@ How to use this file:
 - Asked: Dec 31 2026 12:25 Toronto (owner)
 - Owner: "The SEO, AEO, and GEO, and whatever else has not been properly set up for all of the Almash builds. It's only been properly set up for Karma Cars, which is an issue, because I want them all to get traffic. [...] I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds, and do the same work that you've done on the Karma Cars to the rest when it comes to how we show up on ChatGPT and other search engines and other AIs, to even the testing that you do with all the clicks and buttons and scrolls. Please do that ASAP." At 12:47: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
 - Rule: each open business (CleanGuys, Ajar, Boook, Zillions, almash.ca) opens for every search and AI crawler, has its sitemaps accepted in Google Search Console and Bing, tells Bing of new and changed pages by itself (IndexNow, with a key no server setting can leave out), states its facts as structured data, llms.txt and llms-full.txt, and has its business listings. A business with no open address keeps the same list for its first day. Ajar keeps its place rule: outside Canada only states and provinces. Accounts, domains and payments are the owner's: each is prepared to the last click. The click and scroll tests are REQ-149.
-- Proof: Jan 1 2027, docs/seo/found-online.md: all five open sites answer 200 to eleven search and AI crawlers, 98 sitemap pages read with no fault. Open: IndexNow had no key on Ajar, Boook and CleanGuys; Search Console and Bing wait for the owner's sign-in.
+- Proof: Jan 1 2027, docs/seo/found-online.md: all five open sites answer 200 to eleven search and AI crawlers, 98 sitemap pages read with no fault. Later that day: the key comes from the address (packages/kit/src/seo/indexnow.ts) and Bing took every waiting page of all four businesses (server job outbox-check: CleanGuys 27, Ajar 31, Boook 15, Zillions 17, none waiting). Open: Search Console and Bing Webmaster wait for the owner's sign-in.
 - Test: packages/kit/bin/sitemap-check.mjs, packages/kit/src/seo/seo.test.ts
 - Done when: for each open business the sitemaps show as accepted in Search Console and Bing, IndexNow has answered 200 or 202, and the table in docs/seo/found-online.md shows before and after.
 
 ### REQ-152 Each business answers the questions buyers really ask, in one shared page type
-- Status: in progress
+- Status: done
 - Asked: Dec 31 2026 12:25 Toronto (owner), the same message as REQ-151
 - Owner: "how we show up on ChatGPT and other search engines and other AIs"
 - Rule: a fixed set of ten buyer questions per business (docs/seo/found-online.md) has its own page each under /answers: the question as the heading, the true answer in the first sentences, then the facts, the steps and the links to act. Only facts the site already states; a fact we do not have is left out, a service we do not have is not named. The page type, its checks and its structured data are in the kit (packages/kit/src/answers); each business brings its words.
-- Proof: none yet
+- Proof: Jan 1 2027, read live: ten pages each on cleanguys.ca, zillions.ink, boook.ca and ajar.rent answer 200, a wrong address 404, all are in the sitemap and llms.txt. Ajar hung for 15 minutes after the release because each page asked slow questions for each visitor: repaired, with the test src/lib/held-read.test.ts in ajar.
 - Test: packages/kit/src/answers/answers.test.ts
 - Done when: the ten pages are live on CleanGuys, Ajar, Boook and Zillions, in the sitemap, in llms.txt and linked from the FAQ page.
 
@@ -1453,6 +1460,25 @@ How to use this file:
 - Asked: Dec 31 2026 12:25 and 12:47 Toronto (owner), the same messages as REQ-151
 - Owner: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
 - Rule: every week the hub reads each open business as a crawler does (home page, robots.txt, llms.txt, sitemap, a sample of pages and their structured data), and the same ten questions per business are asked to ChatGPT, Gemini and Claude. Both are kept per week on the hub's Growth page. A fault, fewer pages offered, or fewer questions that name us than the time before opens a To do and sends one email. A question check that is late opens a To do too, so it cannot stop unseen.
-- Proof: none yet
+- Proof: Jan 1 2027: hub 0051 is live (run 53121919570) and has read all five open sites. It caught a real fault the same day: Ajar back on its older version without the Bing key opened the To do "Ajar: search engines meet a fault" at 11:07 UTC. Open: the second week of AI answers (first round Monday Jan 4).
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
+
+### REQ-154 Every error a business reports is fixed at its cause, and an alert that is over goes away
+- Status: in progress
+- Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts
+- Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts
+- Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
+- Owner: "there's an insane amount of errors and issues in the emails and in the alerts and notifications for each business, which has to be fixed ASAP, even on the Search Console stuff."
+- Rule: an alert or To do that was closed in a business also closes in the hub, for every business, open or not. A run of ours that fails while we work on a branch sends the owner no email. How the alerts read, repeat and open is the audit of the thread "Audit every automated alert and message".
+- Done when: each business's own error list is empty for a day, no closed To do stays open in the hub, and the mail the owner gets about errors is one summary a day.
+
+### REQ-149 Every site is used like a person would, every night: each page opened, scrolled and every control pressed
+- Status: in progress
+- Proof: simulate/ (one tool for every build), .github/workflows/simulate.yml
+- Test: simulate/tool.test.mjs, and the nightly run itself
+- Asked: Dec 31 2026 17:10 UTC (Toronto Dec 31 12:10), 17:25 UTC and 17:47 UTC
+- Owner: "And we also need to do a full simulation across all Almash builds and Karma cars for every single portal and page for scrolling and clicking and everything, because there's still some bugs to be worked out." and "to even the testing that you do with all the clicks and buttons and scrolls. Please do that ASAP." and "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again."
+- Rule: one tool, in simulate/, used for every build. It starts the build's own test copy with made-up people, signs in as each role, opens every page type on a phone and a computer, scrolls to the end, presses every button, link, tab, menu and switch, fills and sends every form, also inside windows that open. It never reaches another server. Live sites are only opened and scrolled. Generated pages are sampled per type, and the report says how many there are.
+- Rule: it runs at night, apart from the release checks, and never holds up a release (owner, Dec 25: "don't create a fucked up CI"). A fault counts when it happens twice in a row. Only faults that are not in simulate/known/ are reported, in one GitHub issue that closes itself when there are none.
+- Done when: every build has a nightly result with pages checked, faults found and faults fixed, and the issue names only new faults.

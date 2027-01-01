@@ -1,0 +1,68 @@
+name: carry-over
+
+# REQ-150: nothing CarmaCars builds is forgotten in the other businesses. Every morning: is everything CarmaCars has done
+# sorted in docs/almash-port/carry-over.json, is what the list claims still in each business's code, and is what was merged
+# live? What is wrong stands in one issue, which closes itself when all is well. It only reads the other repositories (all
+# public), so it needs no key.
+on:
+  schedule:
+    - cron: '20 11 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml]
+
+permissions: {}
+concurrency: { group: carry-over, cancel-in-progress: false }
+
+jobs:
+  check:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    permissions: { contents: read, issues: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Get the code to compare
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/repos"
+          for r in ajar boook.ca zillions cleanguys adrunners tokenrocket.ca buybackprogram.ca piggybank; do
+            git clone -q --single-branch --filter=blob:none "https://github.com/almashdev/$r" "$RUNNER_TEMP/repos/$r"
+          done
+          # the newest release branch: what CarmaCars runs or is about to run
+          src="$RUNNER_TEMP/source"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 --filter=tree:0 https://github.com/carmacars/carmacars '+refs/heads/release/train*:refs/heads/release/train*'
+          ref=$(git -C "$src" for-each-ref --sort=-committerdate --count=1 --format='%(refname:short)' refs/heads/release)
+          test -n "$ref"
+          rm -rf "$src"
+          git clone -q --depth 1 --branch "$ref" https://github.com/carmacars/carmacars "$src"
+          echo "compared with $ref"
+      - name: Compare
+        id: compare
+        run: |
+          set +e
+          node scripts/check-carry-over.mjs --source "$RUNNER_TEMP/source" --repos "$RUNNER_TEMP/repos" --live > report.txt 2>&1
+          code=$?
+          cat report.txt
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: One issue says what is open
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.compare.outputs.code }}
+        run: |
+          set -euo pipefail
+          title='CarmaCars features not yet carried over'
+          [ -s report.txt ] || echo '- The daily check could not read its sources: see the run.' > report.txt
+          n=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ "${CODE:-1}" = 0 ]; then
+            [ -z "$n" ] || gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed --silent
+            exit 0
+          fi
+          { head -c 50000 report.txt; echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > body.txt
+          if [ -n "$n" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -F body=@body.txt --silent
+          else gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@body.txt --silent; fi
+          exit 1

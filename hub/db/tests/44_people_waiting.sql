@@ -17,6 +17,13 @@ create function pg_temp.mails(p_template text default 'waiting_new') returns big
 create function pg_temp.last() returns hub.email_outbox language sql as $$ select o from hub.email_outbox o where to_email = 'owner@example.test' and created_at <= now() order by created_at desc limit 1 $$;
 
 select test.eq('only open businesses are read', app.waiting_businesses(), '["waone","watwo"]'::jsonb);
+-- a business that is not open yet: its closed To dos close here too (0053)
+select pg_temp.todo('S' || n, 'email', '/admin/emails', 'An email could not be sent', null, 'open', null, 'waoff') from generate_series(1, 3) n;
+select test.ok('a business in setup with open To dos is asked for them', app.todo_businesses() ? 'waoff' and not app.todo_businesses() ? 'waone');
+select app.waiting_save('waoff', null, null, '{"whole":true,"ids":{"S3":"open"}}', now() + interval '1 second');
+select test.eq('what it no longer lists is done, what it lists stays', (select string_agg(ext_id || ' ' || status, ',' order by ext_id) from hub.todo where business = 'waoff'), 'S1 done,S2 done,S3 open');
+select app.waiting_save('waoff', null, null, '{"whole":true,"ids":{}}', now() + interval '1 second');
+select test.ok('with none left it is not asked', not app.todo_businesses() ? 'waoff');
 select app.waiting_save('waone', '{"rows":[{"id":"L1","name":"Avery Sample","source":"quote form","url":"/staff/leads/1","at":"2027-03-02T12:30:00Z"}]}', '{"rows":[{"id":"O1","kind":"booking","number":"B-7","name":"Blake Tester","url":"/staff/requests/7","at":"2027-03-02T12:40:00Z"}]}', '{"whole":true,"ids":{}}', pg_temp.t());
 select test.eq('a new lead and a new request are on the list, by first name', pg_temp.list('wa_admin'), 'lead Avery New lead from quote form | request Blake New booking B-7');
 select test.eq('another business does not see them', pg_temp.list('wa_other'), '');
