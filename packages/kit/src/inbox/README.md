@@ -23,6 +23,8 @@ A conversation is `chat:<id>`, `lead:<id>`, `text:<id>`, `mail:<hash>` (the send
 - "No answer needed" counts up to the newest message on the screen. An out of office answer waits for nobody.
 - The To do of an email about a lead holds no words of it: a whole role reads To dos.
 - The menu number comes from the small table `app.inbox_wait`, made again each minute by `reply-watch` and after each answer. No page builds the inbox for a number.
+- An email that answers our email to one lead, or comes from the address of exactly one lead, is seen only by those who may see that lead. It is not linked by that.
+- Opening or answering reads one thread (`app._inbox_thread`), never the whole inbox. A test holds both to the same answer.
 - What a role reads and writes is decided in the database by two hooks. Role agents are refused.
 - A waiting email opens the To do of `reply-watch`. Nothing old opens one on the first run.
 
@@ -32,7 +34,8 @@ Write these again after the template (`create or replace`). Each has an empty de
 
 | Hook | Gives |
 | --- | --- |
-| `_inbox_own()` | conversations the kit does not know: forms, texts, calls. `person` only when it is certain: staff or the signed-in customer set the number or made the request, or the form itself made the customer. `out_at` counts an answer from the moment it is queued |
+| `_inbox_own(convs)` | conversations (only these, null for all) the kit does not know: forms, texts, calls. `person` only when it is certain: staff or the signed-in customer set the number or made the request, or the form itself made the customer. `out_at` counts an answer from the moment it is queued |
+| `_inbox_own_near(convs)` | conversations that may belong to these customers or conversations: too many is fine, a missing one is not |
 | `_inbox_own_lines(convs)` | their messages |
 | `_inbox_joined()` | pairs that are one by nature, such as a chat and the lead made in it |
 | `_inbox_card(person)` | name, email, phone, page and last records of a customer |
@@ -43,4 +46,4 @@ Write these again after the template (`create or replace`). Each has an empty de
 | `_inbox_events(person, before)` | work, updates and visits for the history |
 | `_mail_people(address)`, `_mail_items(...)` | from `inbound-mail` |
 | `_inbox_text`, `_inbox_opened`, `_inbox_lead_answered` | send a text, mark texts read, a lead was reached: only where the business has them |
-| `_inbox_chats`, `_inbox_chat_lines`, `_inbox_chat_read`, `_inbox_chat_do` | only for a business with its own chat tables |
+| `_inbox_chats`, `_inbox_chats_near`, `_inbox_chat_lines`, `_inbox_chat_read`, `_inbox_chat_do` | only for a business with its own chat tables |
