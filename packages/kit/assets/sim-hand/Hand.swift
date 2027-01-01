@@ -36,7 +36,12 @@ import XCTest
   /// an empty long box is named by its label and its hint together
   private func field(_ label: String) -> XCUIElement {
     let e = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (elementType == %d OR elementType == %d)", label, XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch
-    if !e.waitForExistence(timeout: 30) { shot("missing"); XCTFail("the field \"\(label)\" is not on the page") }
+    // a long page draws its lower part only when a finger comes near it
+    if !e.waitForExistence(timeout: 10) {
+      let h = app.frame.height
+      for _ in 0..<60 where !e.exists { at(app.frame.width * 0.03, h * 0.7).press(forDuration: 0.05, thenDragTo: at(app.frame.width * 0.03, h * 0.35)); wait(0.5) }
+    }
+    if !e.exists { shot("missing"); XCTFail("the field \"\(label)\" is not on the page") }
     return e
   }
   /// Down the page until a finger can reach it. The finger stays at the very side: in the middle it could draw in the signature box.
@@ -67,8 +72,11 @@ import XCTest
   private func photo(_ name: String) {
     // the phone's own picker is another program: its photos show as images named by their date
     let all = app.images.matching(NSPredicate(format: "label BEGINSWITH[c] 'Photo' OR label BEGINSWITH[c] 'Screenshot' OR identifier CONTAINS 'PXGGridLayout'"))
-    let there = all.firstMatch.waitForExistence(timeout: 60); wait(3); shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
-    let h = app.frame.height; let one = all.allElementsBoundByIndex.map { $0.frame }.first { $0.minY > h * 0.2 && $0.maxY < h * 0.9 } ?? all.firstMatch.frame
+    let there = all.firstMatch.waitForExistence(timeout: 60)
+    // the photos come one after the other: wait until their number stands still, or one is asked for that is already drawn anew
+    var was = -1; for _ in 0..<15 { wait(2); let n = all.count; if n > 0 && n == was { break }; was = n }
+    shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
+    let h = app.frame.height; let one = (0..<min(all.count, 30)).compactMap { i -> CGRect? in let e = all.element(boundBy: i); return e.exists ? e.frame : nil }.first { $0.minY > h * 0.2 && $0.maxY < h * 0.9 } ?? all.firstMatch.frame
     at(one.midX, one.midY).tap(); wait(2); shot("\(name)-chosen")
     let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('")).firstMatch
     if add.waitForExistence(timeout: 5) { add.tap() } else if all.firstMatch.exists {
