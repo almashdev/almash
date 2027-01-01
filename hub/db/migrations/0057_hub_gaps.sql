@@ -1,4 +1,4 @@
--- 0055 (REQ-150): five gaps of the hub against the reference platform. docs/changes/hub-0055.md. Tests: hub/db/tests/47_hub_gaps.sql.
+-- 0057 (REQ-150): five gaps of the hub against the reference platform. docs/changes/hub-0057.md. Tests: hub/db/tests/47_hub_gaps.sql.
 --  1. The owner corrects a staff member's phone number; three texts in a row that did not arrive there make one alert.
 --  2. A text the phone company could not deliver raises one alert that opens the thread, never one per text.
 --  3. A call to one person: the portal, then the phone on their account (press 1), each call logged, one alert when nothing rang.
@@ -10,6 +10,28 @@ declare d text := pg_get_functiondef(p_sig);
 begin
   if position(p_old in d) = 0 then raise exception 'the text to change was not found in %: %', p_sig, left(p_old, 120); end if;
   execute replace(d, p_old, p_new);
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ alerts only the owner can act on
+-- Everybody who gets an alert can open its page (REQ-156). The Staff page and the card of the line are the owner's, so an alert that
+-- opens them has the role hub_owner, which no business has: admins do not get it.
+create function app._row_visible(p_role text, v_role text, v_admin boolean, p_staff uuid) returns boolean language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when p_role = 'hub_owner' then exists (select 1 from hub.staff s where s.id = p_staff and s.is_owner and s.status = 'active') else app._row_visible(p_role, v_role, v_admin) end;
+$$;
+do $$
+declare r record; n int := 0;
+begin
+  for r in select p.oid, pg_get_functiondef(p.oid) as d from pg_proc p join pg_namespace x on x.oid = p.pronamespace
+            where x.nspname = 'app' and p.prokind = 'f' and p.prosrc like '%app.\_row\_visible(a.role, v.role, v.is\_admin)%' loop
+    execute replace(r.d, 'app._row_visible(a.role, v.role, v.is_admin)', 'app._row_visible(a.role, v.role, v.is_admin, p_staff)');
+    n := n + 1;
+  end loop;
+  if n < 5 then raise exception 'only % lists of alerts were found', n; end if;
+end $$;
+create function app._owner_alert(p_ext_id text, p_severity text, p_title text, p_detail text, p_url text) returns void language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+begin
+  perform app._hub_alert(p_ext_id, p_severity, p_title, p_detail, p_url);
+  update hub.alert set role = 'hub_owner' where ext_id = p_ext_id and role is distinct from 'hub_owner';
 end $$;
 
 -- ------------------------------------------------------------------------------------------------ 1. a staff member's number
@@ -44,9 +66,8 @@ begin
     select e.status, e.at from hub.comms_event e join hub.phone_thread t on t.id = e.thread_id
      where t.e164 = s.phone_e164 and e.channel = 'text' and e.direction = 'out' and e.status in ('delivered', 'failed') order by e.at desc, e.created_at desc limit 3) x;
   if v_n < 3 or v_lost < 3 or not exists (select 1 from hub.comms_event e where e.channel = 'text' and e.direction = 'out' and e.status = 'delivered' and e.at >= v_since) then return; end if;
-  perform app._hub_alert('hub:staff-phone:' || s.id, 'warn', 'Texts to ' || s.name || ' do not arrive: the number needs fixing',
+  perform app._owner_alert('hub:staff-phone:' || s.id, 'warn', 'Texts to ' || s.name || ' do not arrive: the number needs fixing',
     'The last three texts to the number ending ' || right(s.phone_e164, 4) || ' were not delivered. Ask for the new number and change it here. This clears when a text arrives or the number changes.', '/staff?who=' || s.id || '#who');
-  update hub.alert set role = 'admin' where ext_id = 'hub:staff-phone:' || s.id and role is distinct from 'admin';
 end $$;
 create function app._staff_phone_moved() returns trigger language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
@@ -155,11 +176,10 @@ begin
     elsif p ->> 'kind' = 'end' and p ->> 'outcome' in ('answered', 'missed', 'hung_up') then
       update hub.person_call set outcome = p ->> 'outcome', answered_on = case when p ->> 'outcome' = 'answered' then v_leg end, ended_at = now() where call_sid = v_sid returning * into c;
       if c.outcome = 'missed' and c.rang_seconds < 5 then
-        perform app._hub_alert('hub:ring:' || s.id, 'warn', 'A call to ' || s.name || ' rang nowhere', case when app._ring_phone(s.id, null) is null
+        perform app._owner_alert('hub:ring:' || s.id, 'warn', 'A call to ' || s.name || ' rang nowhere', case when app._ring_phone(s.id, null) is null
             then 'The caller heard the no-answer message. The portal was closed and no Canada or US mobile number is on the account: add one here.'
             else 'The caller heard the no-answer message. The portal was closed and the phone on the account did not ring: check the number here, and that the phone is on.' end
           || ' The caller is under Phone, missed calls. This clears with their next call that rings.', '/staff?who=' || s.id || '#who');
-        update hub.alert set role = 'admin' where ext_id = 'hub:ring:' || s.id and role is distinct from 'admin';
       elsif c.outcome = 'answered' or c.rang_seconds >= 5 then perform app._hub_alert_clear('hub:ring:' || s.id);
       end if;
     end if;
@@ -191,9 +211,9 @@ begin
   if p_state = 'on' then
     update hub.alert set cleared_at = now() where ext_id = 'hub:quo-webhook' and cleared_at is null and (severity = 'urgent' or raised_at < now() - interval '1 day');
   elsif p_state = 'fixed' then
-    perform app._hub_alert('hub:quo-webhook', 'warn', 'The phone link had stopped, and is on again', 'Quo had switched off the link that brings calls and texts here. The hub put it on again. Look in Quo for calls and texts of the last hours that are not here.', '/phone#line');
+    perform app._owner_alert('hub:quo-webhook', 'warn', 'The phone link had stopped, and is on again', 'Quo had switched off the link that brings calls and texts here. The hub put it on again. Look in Quo for calls and texts of the last hours that are not here.', '/phone#line');
   else
-    perform app._hub_alert('hub:quo-webhook', 'urgent', 'Calls and texts do not reach the hub', 'The link with Quo is off and could not be put on again: ' || coalesce(nullif(left(p_note, 200), ''), 'no reason given') || ' Press Connect Quo again on the Phone page. Until then answer in the Quo app.', '/phone#line');
+    perform app._owner_alert('hub:quo-webhook', 'urgent', 'Calls and texts do not reach the hub', 'The link with Quo is off and could not be put on again: ' || coalesce(nullif(left(p_note, 200), ''), 'no reason given') || ' Press Connect Quo again on the Phone page. Until then answer in the Quo app.', '/phone#line');
   end if;
 end $$;
 select pg_temp.patch_fn('app.quo_status(uuid)'::regprocedure, $o$'webhook_at', s.webhook_at,$o$, $n$'webhook_at', s.webhook_at, 'checked_at', s.webhook_checked_at,$n$);
@@ -323,7 +343,7 @@ insert into hub.tech_update (title, summary) values ('Calls and texts that go wr
 
 select app._lock_tables();
 select app.attach_audit();
-revoke all on function app.staff_phone_set(uuid,uuid,text,text), app._staff_phone_check(uuid), app._staff_phone_moved(), app._text_fate(), app._ring_phone(uuid,text), app.person_call(jsonb), app.person_calls_close(),
+revoke all on function app._row_visible(text,text,boolean,uuid), app._owner_alert(text,text,text,text,text), app.staff_phone_set(uuid,uuid,text,text), app._staff_phone_check(uuid), app._staff_phone_moved(), app._text_fate(), app._ring_phone(uuid,text), app.person_call(jsonb), app.person_calls_close(),
   app.staff_calls(uuid,uuid), app.quo_webhook_checked(text,text), app.call_follow_up(uuid,jsonb), app._interview_joined(hub.hire_candidate), app.interview_in_site(boolean), app.interview_watch(boolean,timestamptz), app.hire_no_show(uuid,uuid,boolean) from public;
 grant execute on function app.staff_phone_set(uuid,uuid,text,text), app.person_call(jsonb), app.person_calls_close(), app.staff_calls(uuid,uuid), app.quo_webhook_checked(text,text), app.call_follow_up(uuid,jsonb),
   app.interview_in_site(boolean), app.interview_watch(boolean,timestamptz), app.hire_no_show(uuid,uuid,boolean) to hub_app;

@@ -1,3 +1,4 @@
+import { stop } from '../../../../../../packages/kit/src/time/clock.ts';
 import { phoneText } from '@/lib/ui/format';
 import Link from 'next/link';
 import { call } from '@/lib/db/repo';
@@ -51,7 +52,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
   const lastCall = thread?.events.find((e) => e.channel === 'call');
   return (
     <>
-      <PageHead title="Phone" purpose={lines.length ? `${lines.map((l) => `${l.label} ${l.e164}`).join(', ')}: one number for every business. Calls ring everyone; greet with your own name.` : 'No phone line is set up yet.'} />
+      <PageHead title="Phone" purpose={lines.length ? `${lines.map((l) => `${l.label} ${phoneText(l.e164)}`).join(', ')}: one number for every business. Calls ring everyone; greet with your own name.` : 'No phone line is set up yet.'} />
       <Filters base="/phone" name="business" value={sp.business ?? ''} sp={sp} options={[['', `All${counts.all ? ` (${counts.all} waiting)` : ''}`],
         ...lineBiz.map((b) => [b.slug, `${b.name}${counts[b.slug] ? ` (${counts[b.slug]})` : ''}`] as [string, string]), ['none', 'Unassigned']]} />
       <Filters base="/phone" name="channel" value={sp.channel ?? ''} sp={sp} options={[['', 'Calls and texts'], ['call', 'Calls'], ['text', 'Texts']]} />
@@ -70,7 +71,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
       {me.is_owner && (
         <Card id="line" title="The line">
           <div className="row" style={{ marginBottom: 'var(--s3)' }}>
-            <span className="small">{quo?.webhook ? `Quo connected${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}${quo.checked_at ? `, checked ${when(quo.checked_at)}` : ''}.` : 'Quo is not connected yet: it connects by itself within 10 minutes of QUO_API_KEY being set, or press Connect.'}
+            <span className="small">{quo?.webhook ? `Quo connected${stop(`${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}${quo.checked_at ? `, checked ${when(quo.checked_at)}` : ''}`)}` : 'Quo is not connected yet: it connects by itself within 10 minutes of QUO_API_KEY being set, or press Connect.'}
               {quo && ` Quo contacts: ${quo.contacts} saved, ${quo.waiting} waiting${quo.failing ? `, ${quo.failing} failing` : ''}.`}
               {quo?.last_run?.error ? ` Last run: ${quo.last_run.error}` : ''}</span>
             <Act action="quo.connect" label={quo?.webhook ? 'Connect Quo again' : 'Connect Quo'} done="Done." />

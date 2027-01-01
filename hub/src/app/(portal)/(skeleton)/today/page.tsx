@@ -54,7 +54,7 @@ export default async function Today() {
       <PageHead title={`Today, ${s.name.split(' ')[0]}`} purpose={cols.length > 1 ? 'What needs you now, then each business in short. It updates by itself every 30 seconds.' : undefined} />
       {!cols.length && <p className="h-empty">You have no role in any business yet. Ask the owner to give you one on the Staff page.</p>}
       {cols.length > 0 && <Tiles items={[
-        { k: 'People waiting', v: b.waiting, href: '/waiting', warn: b.waiting > 0 }, { k: 'To approve', v: b.approvals, href: '/inbox', warn: b.approvals > 0 }, { k: 'Open To dos', v: b.work, href: '/todos', sub: b.mine ? `${b.mine} yours` : undefined },
+        { k: 'People waiting', v: b.waiting, href: '/waiting', warn: b.waiting > 0 }, { k: 'To approve', v: b.approvals, href: '/inbox', warn: b.approvals > 0 }, { k: 'Open To-dos', v: b.work, href: '/todos', sub: b.mine ? `${b.mine} yours` : undefined },
         { k: 'New alerts', v: b.unseen_alerts, href: '/alerts', warn: b.unseen_alerts > 0 }]} />}
       {cols.length > 0 && (
         <Card title="Needs you now" testId="needs-now">
@@ -80,7 +80,7 @@ export default async function Today() {
               aside={<span className="row">{down ? <span className="h-chip h-chip--amber">Not answering for {ago(x!.since)}</span> : <Freshness syncedAt={c.synced_at} notUpdating={c.not_updating} never={c.never_synced} />}{c.status !== 'live' && <Badge s={c.status} />}</span>}>
               {c.money && <p className="h-net"><b>{sum(c.money.today)}</b> net today <span className="muted">{sum(c.money.week)} in 7 days</span></p>}
               <p className="h-dots">
-                <Link href={`/todos?business=${c.slug}`}><b>{c.open_todos}</b> To dos</Link>
+                <Link href={`/todos?business=${c.slug}`}><b>{c.open_todos}</b> {c.open_todos === 1 ? 'To-do' : 'To-dos'}</Link>
                 {(q.by_business[c.slug] ?? 0) > 0 && <Link href="/inbox"><b>{q.by_business[c.slug]}</b> to approve</Link>}
                 {['open_leads', 'open_orders'].filter((k) => c.counts[k] !== undefined).map((k) => <Link key={k} href={`/${k === 'open_leads' ? 'leads' : 'orders'}?business=${c.slug}`}><b>{c.counts[k]}</b> {METRIC[k]!.toLowerCase()}</Link>)}
                 {(c.counts.unanswered ?? 0) > 0 && <span><b>{c.counts.unanswered}</b> unanswered</span>}

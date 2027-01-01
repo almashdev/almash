@@ -2,7 +2,7 @@ import { clientWebhook, dialWebhook, incomingWebhook, personAcceptWebhook, perso
 
 // Twilio's callbacks for calls in the browser (0011): client (a call placed in the browser, the TwiML App's Voice URL),
 // dial (the person's leg ended), incoming (the shared number's Voice URL, when the owner points it here) and ring-end.
-// A call to one person (0055): incoming?person=, then person-end, person-ringing, person-screen and person-accept.
+// A call to one person (0057): incoming?person=, then person-end, person-ringing, person-screen and person-accept.
 // Every one is checked against Twilio's signature with TWILIO_AUTH_TOKEN (fail closed); dial also carries our per-call token.
 export const dynamic = 'force-dynamic';
 const LEGS: Record<string, (req: Request) => Promise<Response>> = { client: clientWebhook, dial: dialWebhook, incoming: incomingWebhook, 'ring-end': ringEndWebhook,

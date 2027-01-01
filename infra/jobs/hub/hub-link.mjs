@@ -61,6 +61,11 @@ export async function ownWork(sql) {
   console.log(JSON.stringify({ minute_job: steps.map((s) => `${s.name}: ran ${s.ago}s ago, ${s.fails ? `${s.fails} failures in a row, last good ${s.worked ? `${s.ok_ago}s ago` : 'never'}` : 'good'}`) }));
   const pages = await sql`select business, path, result, causes, checked_at from hub.payment_page order by business, path`;
   console.log(JSON.stringify({ payment_pages: pages.map((r) => `${r.business} ${r.path}: ${r.result ?? 'not read yet'}${r.causes.length ? ` (${r.causes.length} causes)` : ''} ${r.checked_at?.toISOString?.() ?? ''}`.trim()) }));
+  // REQ-155: how far each open site's pages were told to Bing, and what Bing said when it refused
+  if ((await sql`select to_regclass('hub.page_offer') is not null as there`)[0].there) {
+    const told = await sql`select business, offered, sent_at, next_at, fails, error, regexp_replace(file, '^https?://[^/]+', '') as file, pos, done_at is not null as done from hub.page_offer order by business`;
+    console.log(JSON.stringify({ pages_told_to_bing: told.map((r) => `${r.business}: ${r.offered} told, last ${r.sent_at?.toISOString?.() ?? 'never'}, ${r.done ? 'all told' : `next ${r.file ?? 'the first file'} from ${r.pos}`}${r.fails ? `, ${r.fails} refused in a row: ${r.error}` : ''}`) }));
+  }
   const own = await sql`select regexp_replace(ext_id, '[0-9a-f-]{16,}|[0-9]{5,}', '#', 'g') id, business, severity, raised_at from hub.alert where ext_id like 'hub:%' and cleared_at is null order by raised_at desc limit 30`;
   console.log(JSON.stringify({ open_alerts: own.map((r) => `${r.business} ${r.id} ${r.severity} since ${r.raised_at.toISOString()}`) }));
   const jobs = await sql`select job, coalesce(business, 'server') business, max(finished_at) filter (where ok) good, count(*) filter (where not ok and finished_at > now() - interval '3 days')::int bad from hub.job_runs group by 1, 2 order by 1, 2`;

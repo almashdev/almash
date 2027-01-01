@@ -1,4 +1,4 @@
--- 47: the hub gaps of 0055 (REQ-150): a staff number corrected, texts that do not arrive, a call to one person, the follow-up of a
+-- 47: the hub gaps of 0057 (REQ-150): a staff number corrected, texts that do not arrive, a call to one person, the follow-up of a
 -- call, and the interview reminders and no-shows.
 select test.suite('47 hub gaps');
 select test.mk_business('hga');
@@ -50,7 +50,10 @@ select pg_temp.txt('HG-5', '+14165550142', 'failed', clock_timestamp() - interva
 select pg_temp.txt('HG-6', '+14165550142', 'failed', clock_timestamp() - interval '4 minutes');
 reset role;
 select test.eq('three in a row while a text arrived elsewhere: one alert', pg_temp.open('hub:staff-phone:' || test.id('staff:sam_hg')), 1::bigint);
-select test.eq('it opens the person on the Staff page', (select url || '/' || role from hub.alert where ext_id = 'hub:staff-phone:' || test.id('staff:sam_hg')), '/staff?who=' || test.id('staff:sam_hg') || '#who/admin');
+select test.eq('it opens the person on the Staff page', (select url || '/' || role from hub.alert where ext_id = 'hub:staff-phone:' || test.id('staff:sam_hg')), '/staff?who=' || test.id('staff:sam_hg') || '#who/hub_owner');
+select test.grant(test.id('staff:ida_hg'), (select business from hub.alert where ext_id = 'hub:staff-phone:' || test.id('staff:sam_hg')), 'admin') where exists (select 1 from hub.role_catalog r join hub.alert a on a.business = r.business where a.ext_id = 'hub:staff-phone:' || test.id('staff:sam_hg') and r.role = 'admin' and r.is_admin);
+select test.ok('the owner gets it', app.portal_alerts((select own from hg))::text like '%hub:staff-phone:%');
+select test.ok('an admin of that business, who cannot open the Staff page, does not', exists (select 1 from app._vis(test.id('staff:ida_hg')) v join hub.alert a on a.business = v.business and v.is_admin where a.ext_id like 'hub:staff-phone:%') and app.portal_alerts(test.id('staff:ida_hg'))::text not like '%hub:staff-phone:%');
 create temp table hg_raised as select raised_at from hub.alert where ext_id = 'hub:staff-phone:' || test.id('staff:sam_hg');
 set role hub_app;
 select pg_temp.txt('HG-7', '+14165550142', 'failed', clock_timestamp() - interval '3 minutes');

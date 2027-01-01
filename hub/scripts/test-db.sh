@@ -99,6 +99,8 @@ for f in "$TESTS"/[0-9]*.sql; do
   run "$DB_URL" -f "$f" >/dev/null
 done
 
+echo "   plain words (kit)"; run "$DB_URL" -f "$ROOT/../packages/kit/src/sql/plain-words.sql" >/dev/null
+
 echo "== summary"
 "$PSQL" -X -q -At "$DB_URL" -f "$TESTS/summary.sql"
 FAILED="$("$PSQL" -X -q -At "$DB_URL" -c "select count(*) from test.results where not passed")"

@@ -1,4 +1,4 @@
-// Is the link that brings calls and texts from Quo still on (0055)? Quo switches a webhook off after failed deliveries and tells
+// Is the link that brings calls and texts from Quo still on (0057)? Quo switches a webhook off after failed deliveries and tells
 // nobody. Pure but for what it is given, so it is unit tested.
 export type WebhookState = { state: 'on' | 'fixed' | 'off'; note?: string };
 /** null: Quo did not answer, so nothing is known and nothing changes. A link that is missing or off is put on again once. */

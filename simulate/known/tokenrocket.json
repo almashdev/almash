@@ -2,5 +2,6 @@
  "/investor/documents/x | the page answers with an error | page | *ERR_NAME_NOT_RESOLVED*": "the sample document stands on a made-up address",
  "/staff/to-sign/x | server answers with an error | * | *": "the sample document has a made-up file address: no PDF stands behind it",
  "/staff/to-sign/x | console error | * | *the PDF was not shown*": "the sample document has a made-up file address: no PDF stands behind it",
- "/staff/to-sign/x | nothing happens when it is pressed | Find the places again | ": "the sample document has a made-up file address: no PDF stands behind it"
+ "/staff/to-sign/x | nothing happens when it is pressed | Find the places again | ": "the sample document has a made-up file address: no PDF stands behind it",
+ "/admin/investors/version/* | the page answers with an error | * | *": "a link to a stored file: the test copy has no file store to send it to"
 }

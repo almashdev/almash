@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { addresses, routes } from './routes.mjs';
 // Small helpers the builds share: signing made-up people in with the links the test copy "emailed".
 export const STAFF = '^/(staff|admin)(/|$)';
 /** An investor: made in the database, then signed in with the link of the investor page (the same page in every build). */
@@ -13,6 +14,9 @@ export const withCookies = (site, list) => async (_page, ctx) => { await ctx.add
 export async function everyone(people, { browser, site, name, simulate, together = 3 }) {
   const who = new RegExp(`^(${process.env.SIM_WHO || '.*'})$`); const sizes = (process.env.SIM_SIZES ?? 'phone,computer').split(',');
   const todo = Object.entries(people).filter(([w]) => who.test(w)).flatMap(([w, o]) => sizes.map((s) => ({ w, o, s })));
-  const one = async () => { for (let t = todo.shift(); t; t = todo.shift()) await simulate({ browser, site, name, who: t.w, ...t.o, sizes: [t.s] }).catch((e) => console.log(`${name} ${t.w} ${t.s}: ${e.message}`)); };
+  // every page type of the build and what its emails and alerts link to (SIM_APP: its src/app folder, SIM_PG: its Postgres). SIM_PRESSED: a file with page types whose buttons were pressed in an earlier run ([name]: [types]); they are opened, looked at and swiped
+  const app = process.env.SIM_APP; const list = app && existsSync(app) ? routes(app.replace(/\/$/, '')) : []; let more = []; try { more = list.length ? addresses(process.env.SIM_PG ?? process.env.PG ?? '', list) : []; } catch (e) { console.log(`no addresses: ${e.message}`); }
+  const had = process.env.SIM_PRESSED && existsSync(process.env.SIM_PRESSED) ? JSON.parse(readFileSync(process.env.SIM_PRESSED, 'utf8'))[name] : null; const extra = { routes: list, more, pictures: true, pressed: had ? new Set(had) : null }; if (list.length) { console.log(`${name}: ${list.length} page types in the code, ${more.length} addresses of its own and from its emails and alerts`); writeFileSync(`${process.env.SIM_OUT ?? 'sim-out'}/${name}-routes.json`, JSON.stringify({ name, routes: list })); }
+  const one = async () => { for (let t = todo.shift(); t; t = todo.shift()) await simulate({ browser, site, name, who: t.w, ...extra, ...t.o, sizes: [t.s] }).catch((e) => console.log(`${name} ${t.w} ${t.s}: ${e.message}`)); };
   await Promise.all(Array.from({ length: together }, one));
 }

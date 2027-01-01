@@ -266,7 +266,7 @@ begin
       from app.heal_tick_run t where not t.ok and t.at > p_now - interval '2 hours' and t.job <> 'heal';
   -- the email outbox: failures on a passing error, and mail an hour past due
   return query
-    select 'queue'::text, q.k, 'queue:' || q.k, q.t, format('%s emails, the oldest since %s', q.n, to_char(q.oldest at time zone 'America/Toronto', 'Mon DD HH24:MI')),
+    select 'queue'::text, q.k, 'queue:' || q.k, q.t, format('%s emails, the oldest since %s', q.n, to_char(q.oldest at time zone 'America/Toronto', 'FMMonth FMDD, FMHH12:MI am')),
            q.st, null::text, jsonb_build_object('count', q.n, 'oldest', q.oldest)
       from (
         select 'outbox_failed' k, 'Emails failed to send' t, 'failed' st, count(*) n, min(o.created_at) oldest from app.notification_outbox o
@@ -383,7 +383,7 @@ declare
 begin
   select * into i from app.heal_incident where id = p_incident for update;
   if i.id is null or i.escalated_at is not null or i.status = 'healed' then return; end if;
-  select string_agg(format('%s: %s%s', to_char(t.started_at at time zone 'America/Toronto', 'Mon DD HH24:MI'), coalesce(p.title, t.action),
+  select string_agg(format('%s: %s%s', to_char(t.started_at at time zone 'America/Toronto', 'FMMonth FMDD, FMHH12:MI am'), coalesce(p.title, t.action),
                            case when t.verified then ' (cleared)' when t.verified is false then ' (did not clear)' else ' (' || t.result || ')' end), '; ' order by t.started_at)
     into v_tried from app.heal_attempt t left join app.heal_playbook p on p.id = t.playbook_id where t.incident_id = i.id;
   insert into app.todo (title, priority, source)

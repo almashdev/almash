@@ -25,6 +25,7 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
   const dlg = useRef<HTMLDialogElement>(null);
   const idp = useId();
   const [busy, setBusy] = useState<'capture' | 'send' | null>(null);
+  const going = useRef(false); // the button is drawn disabled a moment after the press: a quick second press sent the report twice
   const [pics, setPics] = useState<Pic[]>([]);
   const [happened, setHappened] = useState('');
   const [expected, setExpected] = useState('');
@@ -59,7 +60,7 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
   const live = useRef<Pic[]>([]);
   useEffect(() => { live.current = pics; }, [pics]);
   useEffect(() => { installBugRing(); return () => live.current.forEach((p) => URL.revokeObjectURL(p.url)); }, []);
-  const drop = (i: number) => setPics((x) => { const gone = x[i]; if (gone) URL.revokeObjectURL(gone.url); return x.filter((_, j) => j !== i); });
+  const drop = (i: number) => { const gone = pics[i]; setPics((x) => x.filter((p) => p !== gone)); if (gone) setTimeout(() => URL.revokeObjectURL(gone.url), 1000); };
 
   const add = (blob: Blob | null, auto = false, into = key) => {
     if (!blob) return;
@@ -111,7 +112,8 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
     if (!severity) { setError('Choose how bad it is.'); return; }
     const group = key && uploads ? bugGroup(key) : null, how = group ? bugSend(uploads!, group) : null, first = group ? uploads!.group(group)[0]?.args.kind === 'auto' : pics[0]?.auto === true, many = group ? uploads!.group(group).length : pics.length;
     if (how === 'stuck') { setError('A picture was not sent. Retry it or remove it, then send the report.'); return; }
-    setBusy('send'); setError(null);
+    if (going.current) return;
+    going.current = true; setBusy('send'); setError(null);
     const report = {
       happened, expected, steps, severity, portal, page: window.location.pathname + window.location.search, auto_shot: first,
       logs: bugRingEntries(),
@@ -133,7 +135,7 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
         if (how === 'later') { later(); return; }
         const number = await postBugReport(endpoint, args, uploads.results(group));
         sentKey.current = true; uploads.clear(group); setSent(number ?? 'your report'); clean();
-      } catch (e) { if (e instanceof Refused) setError(e.message); else later(); } finally { setBusy(null); }
+      } catch (e) { if (e instanceof Refused) setError(e.message); else later(); } finally { going.current = false; setBusy(null); }
       return;
     }
     const fd = new FormData();
@@ -145,7 +147,7 @@ export function BugReportButton({ portal, mineHref, endpoint = '/api/bug-report'
       if (!res.ok || !j.ok) { setError(j.message ?? 'The report was not sent. Try again.'); return; }
       setSent(j.data?.number ?? 'your report');
       clean(); pics.forEach((p) => URL.revokeObjectURL(p.url)); setPics([]);
-    } catch { setError('The report was not sent (no connection). Try again.'); } finally { setBusy(null); }
+    } catch { setError('The report was not sent (no connection). Try again.'); } finally { going.current = false; setBusy(null); }
   }
 
   const bug = <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0z" /><path d="M12 9v9M4 13h4M16 13h4M5 7l3 2M19 7l-3 2M5 19l3-2M19 19l-3-2M10 5l-1-2M14 5l1-2" /></svg>;

@@ -1,4 +1,4 @@
-// A call to one person (0055, REQ-150; from the reference platform's staff extensions): their portal rings first, then the
+// A call to one person (0057, REQ-150; from the reference platform's staff extensions): their portal rings first, then the
 // phone on their account, one after the other, because a mobile carrier's voicemail picks up by itself and would end the
 // other ring. On the phone they press 1 to take it, so a voicemail never takes the call. Pure, so it is unit tested.
 const E164 = /^\+[1-9]\d{6,14}$/;

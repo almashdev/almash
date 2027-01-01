@@ -52,6 +52,24 @@ q() { jq -r "$1" <<<"$out"; }
 [ "$(q '.[] | select(.m == "2026-12-06T01:10:00Z" and .e == "google") | .ms_max')" = 6200 ] || fail "ms_max: $out"
 [ "$(q '[.[].paths[][0]] | map(select(test("[$;\"?]"))) | length')" = 0 ] || fail "a path kept a character that can break SQL: $out"
 [ "$(q '.[] | select(.m == "2026-12-06T01:10:00Z" and .e == "google") | .paths | map(.[0]) | sort | join(",")')" = "/p_q__z,/rentals/x" ] || fail "paths: $out"
+# the minutes in which somebody waited, for a public log: counts and first parts of paths only
+out=$(app_bad_minutes example.test < "$W/raw")
+grep -q '^  01:10 .*slowest 6200 ms' <<<"$out" || fail "bad minutes: $out"
+if grep -qE '203\.0|p_q|rentals/x' <<<"$out"; then fail "bad minutes name an address or a whole path: $out"; fi
+[ "$(app_bad_minutes nobody.test < "$W/raw")" = "bad minutes: none in this log" ] || fail "bad minutes of a site nobody asked"
+# slow questions to the database: their names, never what a person typed
+cat > "$W/pg" <<'E'
+2027-01-01 20:29:47.526 UTC [71] a@b LOG:  duration: 61301.390 ms  execute <unnamed>: select app.api(p_name => $1, p => $2::jsonb) as r
+2027-01-01 20:29:47.526 UTC [71] a@b DETAIL:  parameters: $1 = 'feed', $2 = '{"q": "secret words"}'
+2027-01-01 20:29:48.526 UTC [72] a@b LOG:  duration: 1301.390 ms  execute <unnamed>: update app.source_item set gone = true where id = $1
+2027-01-01 20:29:48.526 UTC [72] a@b DETAIL:  Parameters: $1 = '12345678'
+2027-01-01 20:30:47.728 UTC [71] a@b ERROR:  canceling statement due to lock timeout
+2027-01-01 20:30:47.728 UTC [71] a@b STATEMENT:  select app.api(p_name => $1, p => $2::jsonb) as r
+E
+out=$(db_slow_minutes < "$W/pg")
+grep -qxF '  2027-01-01 20:29 2: app.api:feed 1x up to 61301 ms, app.source_item 1x up to 1301 ms' <<<"$out" || fail "slow questions: $out"
+grep -qF '20:30 1: GAVE UP waiting for a lock 1x' <<<"$out" || fail "a question that gave up: $out"
+if grep -qE 'secret|12345678' <<<"$out"; then fail "slow questions print a value: $out"; fi
 # a lookup is remembered: the pretend getent is gone, the answers stay
 rm "$W/bin/getent"
 crawl_ip_ok 203.0.113.7 || fail "a verified address was not remembered"

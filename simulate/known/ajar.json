@@ -1,3 +1,5 @@
 {
- "/account* | broken picture | *": "the test copy's photo store holds the addresses of pictures, not the pictures"
+ "/account* | broken picture | *": "the test copy's photo store holds the addresses of pictures, not the pictures",
+ "/staff/listings* | broken picture | *": "the test copy's photo store holds the addresses of pictures, not the pictures",
+ "/rent-a/cine-lens* | broken picture | *": "the test copy's photo store holds the addresses of pictures, not the pictures"
 }

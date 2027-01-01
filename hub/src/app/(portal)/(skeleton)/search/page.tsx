@@ -42,7 +42,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHead title="Search" purpose="Customers, leads, orders, To-dos, alerts, approvals, phone threads and pages, across your businesses.">
-        <Search action="/search" value={q} placeholder="Name, phone, email or words" />
+        <Search action="/search" value={q} placeholder="Name, phone, words" />
       </PageHead>
       {!r && <p className="h-empty">Type at least 2 letters: a name, a phone number, an order number or a few words.</p>}
       {none && <p className="h-empty">Nothing found for "{q}". Try fewer letters.</p>}

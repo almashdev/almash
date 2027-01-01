@@ -190,7 +190,7 @@ const H: Record<string, Handler> = {
     const payload = await call('staff_set_status', s.staff_id, p.staff, p.status);
     return ok(null, `Saved.${pushNote(await pushAll(payload))}`);
   },
-  // 0055 (REQ-150): the owner corrects a wrong number, with the reason; the person gets an email
+  // 0057 (REQ-150): the owner corrects a wrong number, with the reason; the person gets an email
   'staff.phone': async (s, raw) => {
     const p = z.object({ staff: uuid, phone: z.string().trim().max(30), reason: z.string().trim().max(200) }).parse(raw);
     await call('staff_phone_set', s.staff_id, p.staff, p.phone, p.reason);
@@ -387,7 +387,7 @@ const H: Record<string, Handler> = {
     const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: text(4000) }).parse(raw);
     return ok(await call('comms_note_add', s.staff_id, p.thread, p.event ?? null, p.business ?? null, p.text));
   },
-  // 0055: what came of the call, in one save: the note, and one To do when there is a next step or a call-back time
+  // 0057: what came of the call, in one save: the note, and one To do when there is a next step or a call-back time
   'call.follow': async (s, raw) => {
     const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: z.string().trim().max(NOTE_MAX).optional().nullable(), result: z.string().max(30).optional().nullable(),
       next_step: z.string().trim().max(200).optional().nullable(), callback_at: z.string().datetime({ offset: true }).optional().nullable() }).parse(raw);
