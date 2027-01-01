@@ -1,7 +1,8 @@
 // Countries a role may list as applicant locations (ISO 3166-1 alpha-2), with the main business time zone. A role page
 // for a country exists only when the hub's role lists that country; this table only names it and its clock.
-export interface Country { code: string; name: string; slug: string; zone: string }
-const C = (code: string, name: string, zone: string): Country => ({ code, name, slug: name.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''), zone });
+/** `the` is the name inside a sentence: "in the Philippines". */
+export interface Country { code: string; name: string; the: string; slug: string; zone: string }
+const C = (code: string, name: string, zone: string): Country => ({ code, name, the: /^United |^Philippines$/.test(name) ? `the ${name}` : name, slug: name.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''), zone });
 export const COUNTRIES: readonly Country[] = [
   C('CA', 'Canada', 'America/Toronto'), C('US', 'United States', 'America/New_York'), C('MX', 'Mexico', 'America/Mexico_City'), C('CO', 'Colombia', 'America/Bogota'),
   C('BR', 'Brazil', 'America/Sao_Paulo'), C('AR', 'Argentina', 'America/Argentina/Buenos_Aires'), C('PE', 'Peru', 'America/Lima'), C('JM', 'Jamaica', 'America/Jamaica'),

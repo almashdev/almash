@@ -116,6 +116,7 @@ a.card-a:hover { border-color: var(--alm-red-text); }
 .faq p { margin-top: var(--s-3); }
 .linklist { list-style: none; padding: 0; margin: var(--s-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
 .linklist a { font-weight: 600; }
+.prose .linklist { padding: 0; } .prose .linklist li + li { margin-top: 0; }
 
 /* forms */
 .form { display: grid; gap: var(--s-4); margin-top: var(--s-6); max-width: 38rem; }

@@ -51,7 +51,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
   const lastCall = thread?.events.find((e) => e.channel === 'call');
   return (
     <>
-      <PageHead title="Phone" purpose={lines.length ? `${lines.map((l) => `${l.label} ${l.e164}`).join(', ')}: one number for every business. Calls ring everyone; greet with your own name.` : 'No phone line is set up yet.'} />
+      <PageHead title="Phone" purpose={lines.length ? `${lines.map((l) => `${l.label} ${phoneText(l.e164)}`).join(', ')}: one number for every business. Calls ring everyone; greet with your own name.` : 'No phone line is set up yet.'} />
       <Filters base="/phone" name="business" value={sp.business ?? ''} sp={sp} options={[['', `All${counts.all ? ` (${counts.all} waiting)` : ''}`],
         ...lineBiz.map((b) => [b.slug, `${b.name}${counts[b.slug] ? ` (${counts[b.slug]})` : ''}`] as [string, string]), ['none', 'Unassigned']]} />
       <Filters base="/phone" name="channel" value={sp.channel ?? ''} sp={sp} options={[['', 'Calls and texts'], ['call', 'Calls'], ['text', 'Texts']]} />
