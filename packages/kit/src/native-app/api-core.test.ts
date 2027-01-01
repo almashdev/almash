@@ -29,3 +29,8 @@ test('the site is starting again: a read asks once more, a write never, an answe
   assert.equal((await make([503, { ok: false, code: 'refused', error: 'Closed today.' }]).get('/a') as { error: string }).error, 'Closed today.'); assert.equal(asked, 1);
   await make([500, undefined]).get('/a'); assert.equal(asked, 1);
 });
+test('the home page is asked for without a slash at the end: an iPhone drops the sign-in when the site redirects', async () => {
+  const seen: string[] = [], c = createClient('https://x.test/api/m/v1', 1, 'h', async () => 'tok', async (url) => { seen.push(url.slice(23)); return { status: 200, json: async () => ({ ok: true, data: 1 }) }; });
+  await c.get('/v/'); await c.get('/v/?near=a/'); await c.post('/v/?act=go'); await c.get('/v/rent/tools'); await c.get('/v/search?q=a/');
+  assert.deepEqual(seen, ['/v', '/v?near=a/', '/v?act=go', '/v/rent/tools', '/v/search?q=a/']);
+});
