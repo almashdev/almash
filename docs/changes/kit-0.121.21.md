@@ -1,9 +1,6 @@
-# Kit 0.121.21: an alert that opens nothing stops the release (REQ-156)
+# Kit 0.121.21: 12,50 is twelve and a half (REQ-120)
 
-- `bin/alert-links.mjs` (`almash-alert-links`), run by `almash-check-notification-registry`, so every business has it in its checks: it reads the database functions as they run in the end, takes every address they put on an alert, a To do, a phone notice or an email, and looks for its page in `src/app` or a redirect in `next.config`. No page: the check fails and names the address and the line.
-- It also fails on a date or time people read written "Jan 02 14:05", in any migration after the one that put the older ones right.
-- `docs/notifications/links.json` in the business: `under` (a beginning that a helper puts before a path), `ignore` (a path that is no link, with the reason in words) and `datesAfter` (the number of that migration). A reason that is no longer needed fails too.
-- What it found on its first run over the eight businesses, each fixed in `NNNN_alerts_clear.sql`: 6 addresses with no page (Boook 2, AdRunners 2, BuyBack 1, the almash.ca site 1).
-- A business takes the tag and writes its `links.json`. No migration.
-- The almash repo's own checks run it for the hub and the almash.ca site.
-- It reads addresses in SQL only. Whether the person who gets an alert may open the page is not checked here.
+- Found by Zillions (Jan 1). A phone set to a region that writes 12,50 (French Canada, most of Europe) has a comma on its number keys and no point. The sites take commas out of an amount, so 12,50 became 1,250.
+- Fix in one place: `Field` turns a comma that is typed in a `decimal-pad` field into a point (`pointTyped` in `src/native-app/typing.ts`). A pasted "1,250" stays as it is.
+- Who needs it: every brand, with the new tag in the app's folder. AdRunners, Boook and PiggyBank have their own `Field`: pass an amount through `pointTyped(text, before)` there. Zillions has its own repair (PR 222).
+- On the server: `amountText(typed)` from `@almash/kit/native-app/typing` reads "12,50" as 12.50 and "$1,250" as 1250. Use it wherever a brand has `replace(/[$,\s]/g, '')` on an amount (AdRunners, Boook, BuyBack and PiggyBank do), so a website form is right too.
