@@ -4,18 +4,18 @@
       "ajar": {"file": "src/server/actions/auth.ts", "has": "sendEmail('account_password_reset'"},
       "boook": {"file": "src/server/actions/guest.ts", "has": "'account_sign_in', { name: r.name, url: `/account-link/${r.token}${nex"},
       "zillions": {"file": "src/app/api/account/signin/route.ts", "has": "queueEmail('account_sign_in_link', email.toLowerCase("},
-      "cleanguys": {"file": "db/migrations/0164_client_login.sql", "has": "app.notify('account_sign_in_link'", "open": "Only the sign-in link is sent. The welcome email (client_account_created) has a template but nothing raises it. account_password_reset is also never raised; clients have no password."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.client_welcome(p jsonb)"},
       "adrunners": {"file": "src/server/actions/account.ts", "has": "queueAccountEmail('account_password_reset'"},
       "buyback": {"file": "db/migrations/0014_sales_offers.sql", "has": "perform app.notify(case p_purpose when 'reset' then 'account_password_reset'"},
-      "tokenrocket": {"file": "db/migrations/0024_projects.sql", "has": "create function app.client_link_begin", "open": "Clients get the one-time sign-in link only; no welcome email when an account is first made. Password reset does not apply (no client password)."},
-      "piggybank": {"file": "emails/catalogue.json", "has": "cardholder_magic_link", "open": "Sign-in link, password and security emails exist; no welcome email when a cardholder account is first opened."}
+      "tokenrocket": {"file": "src/emails/r2-templates.ts", "has": "Your client account follows the project from here"},
+      "piggybank": {"file": "db/migrations/0132_emails_and_leads.sql", "has": "('account_welcome', false, 'account'"}
     }},
     {"id": "request-received", "title": "The customer gets a confirmation when a request, quote request or enquiry arrives.", "priority": 1, "from": ["email:renter_request_received"], "in": {
       "ajar": {"file": "src/server/actions/request.ts", "has": "sendEmail('rent_request_received'"},
       "boook": {"file": "src/server/capture.ts", "has": "'stay_request_received', { name: input.name, number: r.number, listing"},
       "zillions": {"file": "db/migrations/0009_leads_games.sql", "has": "perform app.email_enqueue('customer_request_received'"},
       "cleanguys": {"file": "db/migrations/0011_leads_quote_requests.sql", "has": "perform app.notify('client_request_received', v_q.email,"},
-      "adrunners": {"file": "src/server/capture.ts", "has": "queue('advertiser_request_received'", "open": "A visitor who leaves only a phone number gets no confirmation at all, by text or otherwise."},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_request_received"},
       "buyback": {"file": "db/migrations/0009_leads_email.sql", "has": "when 'contact' then 'contact_received' else 'sell_request_received' end"},
       "tokenrocket": {"file": "db/migrations/0008_enquiries.sql", "has": "values ('enquiry_received', v_email, 'transactional',"},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
@@ -23,25 +23,25 @@
     {"id": "request-declined-more-info", "title": "The customer is told when a request is declined or needs more information.", "priority": 1, "from": ["email:renter_request_declined", "email:renter_request_needs_info"], "in": {
       "ajar": {"file": "src/server/actions/request.ts", "has": "sendEmail('renter_request_needs_info'"},
       "boook": {"file": "src/server/actions/staff.ts", "has": "stay_request_needs_info', confirmed: 'stay_request_confirmed', decline"},
-      "zillions": {"file": "db/migrations/0034_qc_claims.sql", "has": "'shop_info_requested'", "open": "A customer whose quote or contact request is declined or needs more details gets no notice from a status change; only print shop applicants have these emails. Staff must write the email by hand on the lead."},
-      "cleanguys": {"open": "A client whose request is declined or needs more information gets no email; no such code in the catalogue (searched declined, needs_info, quote_request_status)."},
-      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_booking_cancelled_by_us", "open": "There is no decline with a reason and no 'we need more information' message for a new slot request. Staff can only cancel, and that email carries no reason."},
-      "buyback": {"file": "db/migrations/0088_data_checks.sql", "has": "perform app.notify('seller_data_check', x.email", "open": "A seller or business whose request is marked lost without a sale gets no message saying we are not buying. More information is asked only by a person or a data check."},
-      "tokenrocket": {"file": "db/migrations/0010_staff_portal.sql", "has": "create function app.enquiry_set_status", "open": "Marking an enquiry lost or cancelled sends the person nothing, and there is no 'we need more information' message. Staff can only write a free email from the lead."},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "'customer_request_declined' else 'customer_request_needs_info'"},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.quote_request_decline(p jsonb)"},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_request_needs_info"},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create function app.lead_decline(p jsonb)"},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "create function app.enquiry_answer(p jsonb)"},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "offer-email", "title": "The customer gets an offer or quote by email and is told if it is withdrawn.", "priority": 1, "from": ["email:renter_offer_ready", "email:renter_offer_withdrawn", "job:carmacars-request-offers"], "in": {
-      "ajar": {"file": "src/server/actions/request.ts", "has": "sendEmail('rent_offer_ready'", "open": "A renter gets the offer by email but no one can withdraw an open offer and tell the renter; it can only be changed or left to expire."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "create function app.rental_offer_withdraw"},
       "boook": {"file": "src/server/actions/staff.ts", "has": "stayMail('stay_offer_sent', mail(r), `offer:${String(r.offer_id)}`); }"},
       "zillions": {"file": "db/migrations/0017_quotes.sql", "has": "app.email_enqueue('customer_quote_withdrawn'"},
       "cleanguys": {"file": "db/migrations/0029_job_notices.sql", "has": "perform app.notify('client_quote_ready'"},
-      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_quote_ready", "open": "A withdrawn quote has no own message: it reads as a cancellation with no reason."},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_quote_withdrawn"},
       "buyback": {"file": "db/migrations/0014_sales_offers.sql", "has": "perform app.notify('offer_ready', app.sale_email(s)"},
       "tokenrocket": {"file": "db/migrations/0033_every_brand.sql", "has": "proposal_withdrawn"},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "offer-expiry-reminder", "title": "An unaccepted offer gets a reminder, expires at its own deadline, and the customer is told.", "priority": 1, "from": ["email:renter_offer_reminder", "email:renter_offer_expired", "job:carmacars-offers-expire"], "in": {
-      "ajar": {"file": "db/migrations/0018_rentals.sql", "has": "'code', 'rent_offer_expired'", "open": "The offer expires and the renter is told, but no reminder goes before the 24 hour deadline."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('renter_offer_expiring'"},
       "boook": {"file": "db/migrations/0233_waiting.sql", "has": "'stay_offer_reminder', 12), ('payment_reminder', 24), ('finish_request"},
       "zillions": {"file": "db/migrations/0017_quotes.sql", "has": "app.email_enqueue('customer_quote_reminder'"},
       "cleanguys": {"file": "src/server/tick.ts", "has": "server('job_quote_followups')"},
@@ -51,14 +51,14 @@
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "unfinished-recovery", "title": "A customer who leaves a request, quote, change or payment unfinished is reminded with a link to finish.", "priority": 1, "from": ["email:renter_recovery_change", "email:renter_recovery_offer", "email:renter_recovery_pay", "email:renter_recovery_request", "job:carmacars-booking-recovery"], "in": {
-      "ajar": {"file": "src/server/jobs/tick.ts", "has": "sendEmail('renter_finish_request'", "open": "Unsent forms and unpaid accepted rentals get one reminder; a renter who leaves an offer or a change unanswered gets none."},
-      "boook": {"file": "src/server/leads.ts", "has": "'finish_request', { form: LEAD_FORM_NAMES[m.form] ?? 'request', url: m", "open": "A guest whose sent offer runs out, or whose offer staff withdraw, gets no email; only a staff To do opens and the offer page says it ended."},
-      "zillions": {"file": "db/migrations/0096_order_help.sql", "has": "app.email_enqueue('customer_continue_order'", "open": "Only unpaid checkouts and e-Transfers are reminded. A person who leaves the quote or contact form half done gets no email with a link to finish: app.lead_opt fixes finish_on at 0 (0127), and the tick drops the send list that app.lead_follow returns."},
-      "cleanguys": {"file": "db/migrations/0176_sales_followup.sql", "has": "create function app.lead_follow(p_now timestamptz", "open": "A person who leaves the quote form or a payment unfinished gets no email with a link to finish. Staff get a To do only; the client_continue_request template exists but nothing raises it."},
-      "adrunners": {"file": "src/server/request-draft.ts", "has": "export async function sendDraftReminders()", "open": "Only an unfinished request form and an unpaid quote are chased. An advertiser who starts a change request or a payment page and leaves gets no link back."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('renter_offer_waiting'"},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "stay_offer_ended"},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "app.email_enqueue('customer_finish_request'"},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.lead_finish_link(p jsonb)"},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_quote_unfinished"},
       "buyback": {"file": "db/migrations/0009_leads_email.sql", "has": "perform app.notify('sell_continue_request', q.contact_email"},
-      "tokenrocket": {"file": "db/migrations/0014_r1_finish.sql", "has": "enquiry_continue", "open": "A continue link goes only when the visitor presses Save and finish later. A form simply abandoned, an unsigned change or a payment not started gets no automatic reminder email (only a staff To do)."},
-      "piggybank": {"file": "db/migrations/0115_sales_followup.sql", "has": "create function app.lead_follow", "open": "An abandoned form only makes a staff To do, and only a quote about to expire reminds the customer. No email or bot message with a link to finish an unfinished request or top-up."}
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "create function app.enquiry_remind("},
+      "piggybank": {"file": "db/migrations/0132_emails_and_leads.sql", "has": "create function app._unfinished_due"}
     }},
     {"id": "order-confirmed-notice", "title": "The customer and staff are told when a booking or order is confirmed or added by staff.", "priority": 1, "from": ["email:renter_booking_confirmed", "email:renter_rental_added", "email:staff_offer_approved_paid"], "in": {
       "ajar": {"file": "src/server/actions/staff.ts", "has": "sendEmail('rent_request_confirmed'"},
@@ -76,27 +76,27 @@
       "zillions": {"file": "db/migrations/0026_order_notices.sql", "has": "when 'cancelled' then 'customer_order_cancelled'"},
       "cleanguys": {"file": "db/migrations/0033_job_money.sql", "has": "app.notify_staff('staff_cancellation_received', array['dispatch', 'finance']"},
       "adrunners": {"file": "src/emails/catalogue.ts", "has": "staff_cancellation_received"},
-      "buyback": {"file": "db/migrations/0014_sales_offers.sql", "has": "perform app.notify('offer_withdrawn', app.sale_email(s)", "open": "The seller is told, but no staff member, Finance included, gets an alert when a sale is cancelled. A seller cannot cancel on screen after accepting."},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "'staff_sale_cancelled', array['sales', 'intake', 'finance']"},
       "tokenrocket": {"file": "db/migrations/0076_quality_fixes.sql", "has": "'project_cancelled_money:' || pj.id"},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "supplier-order-notices", "title": "A supplier is told about new, changed and completed orders, gets a weekly summary, and a new order is not final until checks are done.", "priority": 1, "from": ["email:owner_new_booking", "email:owner_booking_changed", "email:owner_booking_confirmed", "email:owner_trip_completed", "REQ-330", "REQ-635", "REQ-636", "email:owner_weekly_summary", "job:carmacars-owner-weekly"], "in": {
-      "ajar": {"file": "src/server/actions/request.ts", "has": "sendEmail('lister_booking_new'", "open": "Listers hear of new, changed and completed rentals but get no weekly summary of upcoming jobs and earnings."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "request_untaken"},
       "boook": {"file": "db/migrations/0029_owners.sql", "has": "owner_stay_new'; v_title := 'New stay at ' || l.title;"},
-      "zillions": {"file": "db/migrations/0031_fulfilment.sql", "has": "'shop_job_new'", "open": "Print shops get new, artwork-ready, cancelled, late and delivered notices, but no weekly summary of open jobs and no automatic notice when a routed job changes (quantity, sizes, address)."},
-      "cleanguys": {"file": "db/migrations/0037_subcontractors.sql", "has": "app.sub_tell(f.id, 'subcontractor_job_confirmed'", "open": "Crew companies get offer, assigned, moved, removed and cancelled notices but no weekly summary of their jobs and pay."},
-      "adrunners": {"file": "src/emails/catalogue.ts", "has": "distributor_route_offered", "open": "Distributors get no route completed or approved notice and no weekly summary of routes and pay."},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "app.email_enqueue('shop_job_week'"},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.job_crew_week("},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "distributor_week"},
       "buyback": {"no": "No supplier receives orders here: devices come from sellers, and partners only send referral traffic."},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "start-reminders", "title": "The customer gets reminders before the start time or appointment and before a delivery, with who and where.", "priority": 1, "from": ["email:renter_booking_reminder", "email:renter_pickup_soon", "email:renter_pickup_details", "email:renter_trip_started", "job:carmacars-notify-reminders", "REQ-436", "REQ-020", "REQ-146", "REQ-242", "REQ-439", "REQ-083"], "in": {
-      "ajar": {"file": "db/migrations/0018_rentals.sql", "has": "'code', 'rental_pickup_soon'", "open": "Both sides get one reminder 24 hours before pickup; it names no place, address or person and there is no second or delivery reminder."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('rental_pickup_today'"},
       "boook": {"file": "db/migrations/0233_waiting.sql", "has": "check_in_soon', 24), ('stay_offer_reminder', 12), ('payment_reminder',"},
       "zillions": {"no": "Orders ship by courier with no appointment or start time. Expected dates and tracking already go in the confirmed, production and shipped emails, and late proofs have their own reminder."},
-      "cleanguys": {"file": "db/migrations/0029_job_notices.sql", "has": "app.notify('client_job_reminder'", "open": "One reminder the day before with date and window. It does not name the crew company or the address, and there is no second reminder."},
-      "adrunners": {"file": "src/server/tick.ts", "has": "name: 'routes', dailyAt: '08:10'", "open": "Advertisers get no reminder before their run date saying when and where flyers go out. Only distributors get a day-before notice."},
-      "buyback": {"open": "A seller with a booked drop-off gets the confirmation only: no reminder before the time, and nothing nudges a label that has not been shipped. Searched reminder notices and tick jobs."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.job_today_reminders("},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_run_soon"},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create function app.sale_reminders("},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
@@ -134,10 +134,10 @@
       "ajar": {"file": "db/migrations/0204_still_to_pay.sql", "has": "'code', 'lister_price_changed'", "open": "Staff or lister changes apply at once with a notice; the renter cannot propose new days or accept a change on a confirmed rental, and nothing expires or reminds."},
       "boook": {"file": "db/migrations/0242_stay_over.sql", "has": "stay_ask_answer', 'Your extra nights to ' || to_char(a.want_date, 'Mon"},
       "zillions": {"file": "db/migrations/0021_proofs.sql", "has": "'staff_proof_changes'", "open": "A customer can ask for artwork changes on a proof, but cannot propose a change to a confirmed order (quantity, sizes, address, date) with accept, expiry, reminders and notices to both sides."},
-      "cleanguys": {"file": "db/migrations/0033_job_money.sql", "has": "create function app.job_change_ask(p jsonb)", "open": "Only the client can propose a change. Staff cannot propose a new date for the client to accept, and an unanswered request has no reminder or expiry notice."},
-      "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_change_request_received", "open": "Only the advertiser can propose a change. Staff cannot propose one that the advertiser accepts, and an unanswered request gets no reminder or expiry."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.job_date_propose(p jsonb)"},
+      "adrunners": {"file": "db/migrations/0176_emails_and_leads.sql", "has": "app.change_offer_answer"},
       "buyback": {"no": "A sale has no two-sided change request: a price change is the final offer the seller signs, and other changes are handled by message."},
-      "tokenrocket": {"file": "db/migrations/0024_projects.sql", "has": "staff_change_answered", "open": "A priced change that the client has not answered gets no reminder and never expires."},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "create function app.change_answers("},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "price-change-notice", "title": "The customer is told when a charge on a confirmed order is added, changed or removed, with a way to pay it.", "priority": 1, "from": ["email:renter_charge_added", "email:renter_price_changed", "email:renter_winter_tire_changed", "email:renter_coverage_switched", "REQ-100", "REQ-026"], "in": {
@@ -153,7 +153,7 @@
     {"id": "marketing-sends", "title": "Marketing email goes to consenting people through a working provider with fallback, caps, one-click unsubscribe and visible counts.", "priority": 1, "from": ["email:marketing_greeting", "email:marketing_new_vehicle", "email:marketing_new_vehicles", "email:marketing_promo", "email:marketing_weekly", "job:carmacars-marketing", "job:carmacars-marketing-email-check", "job:carmacars-holiday-greetings", "job:carmacars-promo-calendar", "REQ-261", "REQ-664", "REQ-776", "REQ-1105"], "in": {
       "ajar": {"file": "src/app/api/unsubscribe/route.ts", "has": "await api('unsubscribe', { email: e });"},
       "boook": {"file": "src/server/greetings.ts", "has": "greeting_queue', { p_run: r.run_id, p_email: r.email, p_subject: m.sub", "open": "Guests and owners get no campaigns, newsletters or win-back messages; only holiday greetings and form follow-ups exist, and greetings wait for a mailing address."},
-      "zillions": {"file": "db/migrations/0168_holiday_greetings.sql", "has": "function app.greeting_address_ok()", "off": "Email setting footer_address. The seeded value 'Zillions, Toronto, Ontario, Canada' has no postal code, so app.greeting_room returns 0. Live setting not checked."},
+      "zillions": {"file": "db/migrations/0202_greetings_on.sql", "has": "update app.greeting_settings set enabled = true where id;", "off": "Email setting footer_address. The seeded value 'Zillions, Toronto, Ontario, Canada' has no postal code, so app.greeting_room returns 0. Live setting not checked."},
       "cleanguys": {"file": "db/migrations/0146_marketing_switch.sql", "has": "('marketing_on', 'false', 'email', 'Send offer emails'", "off": "Setting marketing_on is false by default and mailing_address is empty; only holiday greetings bypass marketing_on."},
       "adrunners": {"file": "src/server/greetings.ts", "has": "runGreetings({", "off": "setting mail_address, seeded blank (0118); also held while site_origin is the old domain"},
       "buyback": {"file": "src/app/unsubscribe/[token]/route.ts", "has": "await rpc('unsubscribe_email', { p_address: email });"},
@@ -161,17 +161,17 @@
       "piggybank": {"file": "src/server/jobs.ts", "has": "('campaign_batch', { p_limit: 50 })"}
     }},
     {"id": "promo-calendar", "title": "A calendar prepares holiday, sale, event and greeting emails with a small discount or points.", "priority": 1, "from": ["REQ-669", "REQ-809", "REQ-1406", "email:renter_comeback_1m", "email:renter_comeback_1w", "email:renter_promo_expiry_1d", "email:renter_promo_expiry_3d", "REQ-772"], "in": {
-      "ajar": {"file": "src/server/jobs/tick.ts", "has": "renderEmail('holiday_greeting'", "open": "Only holiday greetings exist, and nothing is sent until a mailing address is typed in Settings. No sale or event email, win-back, renewal or code-expiring email."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('game_code_ending'", "open": "Code ending, rent again and holiday mails go out by themselves. A sale or an event still has no screen where a person writes one email to everybody who agreed to get them."},
       "boook": {"file": "src/server/greetings.ts", "has": "greeting_queue', { p_run: r.run_id, p_email: r.email, p_subject: m.sub", "off": "supply_mail_address, default empty (app.greeting_ready needs 10 characters)."},
       "zillions": {"file": "src/server/tick.ts", "has": "{ name: 'greetings', every: 1, run: () => sendGreetings() }", "off": "Same block as marketing-sends: greeting_settings.enabled is true (0202) but email.footer_address has no postal code by default."},
       "cleanguys": {"file": "db/migrations/0207_greetings_on.sql", "has": "update app.greeting_settings set enabled = true where id;", "off": "Greetings are switched on, but greeting_ready() needs mailing_address, which is empty by default. Birthday and seasonal emails also need marketing_on (false)."},
       "adrunners": {"file": "db/migrations/0171_greetings_on.sql", "has": "update app.greeting_settings set enabled = true", "open": "Only holiday greetings exist, and they wait for a mailing address. No sale or event calendar, no staff preview of upcoming sends."},
-      "buyback": {"file": "src/server/greetings.ts", "has": "if (!company_address.trim()) return null;", "off": "company_address setting, default empty; greetings_on is true"},
-      "tokenrocket": {"file": "db/migrations/0138_greetings_on.sql", "has": "update app.greeting_settings set enabled = true", "open": "Holiday greetings only, with no discount or points (app.greeting_code returns false). No sale or event emails, win-back or follow-up after delivery."},
+      "buyback": {"file": "db/migrations/0154_greetings_on.sql", "has": "update app.greeting_settings set enabled = true where id;", "off": "company_address setting, default empty; greetings_on is true"},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "'client_next_project', r.email, 'marketing'", "open": "Prize code ending and next project mails exist. A sale or an event still has no screen where a person writes one email to everybody who agreed to get them."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "new-listing-digest", "title": "Subscribers get one batched email when new listings or products are live, complete and public.", "priority": 1, "from": ["REQ-262", "REQ-915", "REQ-919", "REQ-926", "REQ-1102"], "in": {
-      "ajar": {"file": "src/emails/templates.ts", "has": "renter_wanted_match: (d, o)", "open": "Only a person who saved a wanted ask or a listing hears of it; subscribers get no batched email of new live listings."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('member_new_listings'", "off": "Commercial mail: nothing goes out while the mailing address in Settings is empty."},
       "boook": {"open": "Past guests and subscribers are not told about new places; only a dates-open alert exists (searched listing_digest, new listing, subscribers)."},
       "zillions": {"open": "Subscribers get no email when new products are live. Searched new_products, newsletter, subscribers and the email catalogue."},
       "cleanguys": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
@@ -205,7 +205,7 @@
     }},
     {"id": "instant-delivery", "title": "Alerts and emails go out within seconds through working providers, with fallback, retry and no stale burst after an outage.", "priority": 1, "from": ["REQ-042", "REQ-045", "REQ-118", "REQ-147", "REQ-258", "REQ-327", "REQ-124", "REQ-458"], "in": {
       "ajar": {"file": "src/server/jobs/tick.ts", "has": "runOutbox(rows, from, senders"},
-      "boook": {"file": "src/server/mail.ts", "has": "const senders: Senders = ses ? { ses: sesSender(ses) } : {};", "open": "When Amazon SES refuses or is down, booking and sign-in emails wait or fail; there is no second provider."},
+      "boook": {"file": "src/server/mail.ts", "has": "const senders: Senders = ses ? { ses: sesSender(ses) } : {};"},
       "zillions": {"file": "src/server/tick.ts", "has": "{ name: 'outbox', every: 1, run: () => sendOutbox() }"},
       "cleanguys": {"file": "src/server/tick.ts", "has": "const res = await runOutbox(g.rows, g.from, senders(), {"},
       "adrunners": {"file": "src/server/outbox.ts", "has": "if (!ownAddress(await siteData())) return", "off": "setting site_origin, seeded https://adrunners.ca; app.own_address (0112) returns null for it. The live value could not be checked."},
@@ -215,11 +215,11 @@
     }},
     {"id": "bounce-delivery-alerts", "title": "Bounced or failed emails are retried, shown to staff and raise one accurate alert.", "priority": 1, "from": ["REQ-136", "REQ-914"], "in": {
       "ajar": {"file": "src/app/api/webhooks/ses/route.ts", "has": "verifySns(raw, { topicArn })"},
-      "boook": {"file": "src/app/api/webhooks/ses/route.ts", "has": "email_suppress', { p_address: e.email, p_reason: e.kind });", "open": "When a guest's address bounces it is suppressed, but no staff alert or note on the record tells anyone the offer or receipt never arrived."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "mail_event"},
       "zillions": {"file": "src/app/api/webhooks/ses/route.ts", "has": "call('email_suppress', ev.email, ev.kind)"},
-      "cleanguys": {"file": "db/migrations/0020_kit_upgrade_email_routing.sql", "has": "if p_reason not in ('bounce', 'complaint', 'unsubscribe')", "open": "No SES bounce or complaint webhook exists and nothing calls suppress for a bounce, so a dead address is never learned. Staff have no failed-emails screen."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.mail_undelivered(p_address text)", "off": "Needs the SNS topic in the server settings (SES_SNS_TOPIC_ARN) before Amazon reports a bounce."},
       "adrunners": {"file": "src/app/api/webhooks/ses/route.ts", "has": "await rpc('email_suppress'"},
-      "buyback": {"file": "src/app/api/webhooks/ses/route.ts", "has": "await rpc('email_suppress', { p_address: e.email, p_reason: e.kind });", "open": "Staff see only counts of failed or suppressed emails, with no list of which customer did not get which email and no alert for a bounce."},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create function app.mail_undelivered("},
       "tokenrocket": {"file": "src/app/api/webhooks/ses/route.ts", "has": "await rpc('email_suppress'"},
       "piggybank": {"file": "src/app/api/webhooks/ses/route.ts", "has": "email_suppress"}
     }},
@@ -227,10 +227,10 @@
       "ajar": {"file": "src/emails/templates.ts", "has": "markTogether(r.html, code, r.category)"},
       "boook": {"file": "src/server/mail.ts", "has": "quiet: { from: number; until: number } }"},
       "zillions": {"file": "src/server/email.ts", "has": "quiet: { from: 21, until: 8, offsetMinutes"},
-      "cleanguys": {"file": "src/server/tick.ts", "has": "quiet: { from: c.settings.quiet_from, until: c.settings.quiet_until", "open": "Quiet hours and late-mail dropping exist, but messages close together are not merged and staff edits have no silent option."},
-      "adrunners": {"file": "src/server/outbox.ts", "has": "quiet: { from: 21, until: 8", "open": "Messages raised close together are not merged into one."},
+      "cleanguys": {"file": "src/server/tick.ts", "has": "quiet: { from: c.settings.quiet_from"},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "markTogether"},
       "buyback": {"file": "src/server/mail.ts", "has": "markTogether(fix(render(t.html, values)), code, t.category, GO_ALONE)"},
-      "tokenrocket": {"file": "db/migrations/0033_every_brand.sql", "has": "notify_digest_sweep", "open": "Quiet hours, digests and silent edits work, but two notices to one person a few minutes apart are still two emails."},
+      "tokenrocket": {"file": "src/emails/templates.ts", "has": "markTogether"},
       "piggybank": {"file": "src/server/jobs.ts", "has": "of joinDue(due.map("}
     }},
     {"id": "message-honesty-style", "title": "Customer messages are short, current, clear about the next step, and never promise or invent anything.", "priority": 1, "from": ["REQ-1277", "REQ-1304", "REQ-1409", "REQ-1423", "REQ-1347", "REQ-1455", "REQ-1459", "REQ-1475", "REQ-1077"], "in": {
@@ -244,12 +244,12 @@
       "piggybank": {"file": "emails/check.mjs", "has": "has a long dash"}
     }},
     {"id": "no-contact-details-out", "title": "Staff-to-customer messages carry only approved company addresses and numbers, sent from the brand.", "priority": 1, "from": ["REQ-613", "REQ-1072", "REQ-1280", "REQ-1220"], "in": {
-      "ajar": {"file": "db/migrations/0142_pass_on_leads.sql", "has": "app.mask_contact(btrim(", "open": "Member messages are masked and mail comes from the brand, but text staff type into a lead email or rental note is not checked for personal numbers or addresses."},
-      "boook": {"file": "db/migrations/0239_lead_privacy.sql", "has": "mask_contact(p ->> 'item'), 200), v_stage, e, f,", "open": "Contact masking covers supply and agent paths; a message typed by an owner or staff to a guest can still carry a personal number or email (no send-time filter found)."},
-      "zillions": {"file": "db/migrations/0106_agent_guards.sql", "has": "A message never carries an email address or a phone number", "open": "AI agent messages are checked for contact details, but emails and texts that staff type are not checked for personal addresses or numbers."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "create function app.staff_words_check"},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "staff_words_check"},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "create function app.contact_out_error("},
       "cleanguys": {"file": "db/migrations/0099_role_agents.sql", "has": "insert into app.agent_role (role, label, brief, preview_only)", "open": "Agent and AI messages are word-checked, but staff-typed lead emails and chat replies are not checked for personal numbers or addresses."},
-      "adrunners": {"file": "db/migrations/0112_own_address.sql", "has": "create function app.own_address()", "open": "The block on outside contact details covers agent replies and our own links; text a staff member types into an email or text is not checked."},
-      "buyback": {"file": "db/migrations/0014_sales_offers.sql", "has": "perform app.notify('seller_staff_message', app.sale_email(s)", "open": "Emails go from the brand with settings contacts, but text typed by staff is sent as is: a personal number or address in it is not blocked."},
+      "adrunners": {"file": "db/migrations/0176_emails_and_leads.sql", "has": "function app.contact_error"},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create function app.contact_out_check("},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
@@ -260,28 +260,28 @@
       "hub": {"file": "hub/packages/kit/src/comms/messages.ts", "has": "export const isStop = (body: string): boolean =>"}
     }},
     {"id": "supplier-onboarding-nudges", "title": "A supplier applies or is invited, gets decision and next-step emails, is told when an item goes live, and staff see stalls.", "priority": 1, "from": ["email:owner_application_approved", "email:owner_application_declined", "email:owner_application_info_requested", "email:owner_application_received", "email:partner_signup_approved", "email:partner_signup_declined", "email:partner_signup_received", "email:partner_invite", "email:partner_email_confirm", "email:staff_owner_application_received", "email:owner_onboarding_steps", "email:owner_registry_visit", "email:owner_stage_nudge", "email:owner_stage_your_turn", "email:owner_car_delivered", "email:owner_vehicle_enrolled", "email:owner_permit_filed", "email:staff_owner_stage_stalled", "job:carmacars-owner-pipeline", "email:owner_car_set_up", "email:owner_car_photos_ready", "email:owner_vehicle_listed"], "in": {
-      "ajar": {"file": "src/server/actions/staff.ts", "has": "sendEmail('lister_approved'", "open": "A declined lister application sends no email and there is no ask-for-more-information email."},
+      "ajar": {"file": "src/emails/templates.ts", "has": "lister_declined: (d, o)"},
       "boook": {"file": "db/migrations/0221_suppliers.sql", "has": "owner_stages_tick()'::regprocedure, $o$|| (n ->> 'stage'), 1, current_"},
       "zillions": {"file": "db/migrations/0171_suppliers.sql", "has": "app.step_reminders('shop', '{2,5,10}', p_now)"},
       "cleanguys": {"file": "db/migrations/0182_suppliers.sql", "has": "('crew', 'agreement', 'Subcontractor agreement signed'"},
-      "adrunners": {"file": "src/server/tick.ts", "has": "name: 'distributor_steps'", "open": "Distributors get step reminders, but no application received or decision email here (applications go to the central careers site) and no you-are-live notice."},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "distributor_application_received"},
       "buyback": {"no": "No supplier applies or lists here: sellers request offers and partners are added by an Admin."},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "supplier-term-notices", "title": "A supplier is told in advance of fee or terms changes.", "priority": 1, "from": ["email:owner_fee_change_notice", "email:owner_fee_change_cancelled", "email:owner_mode_change_notice", "job:carmacars-mode-changes"], "in": {
-      "ajar": {"file": "db/migrations/0074_every_brand.sql", "has": "create function app.d_terms_publish", "open": "Terms changes show only as an in-app notice with no email or effective date, and a lister's fee rate changes with no notice at all."},
-      "boook": {"file": "src/features/account/AccountNotices.tsx", "has": "account_terms_pending', { p_session: g.session }).catch(() => null), r", "open": "New terms show only as a pop-up at next sign-in: no email and no effective date, so an owner who does not sign in never hears."},
-      "zillions": {"file": "db/migrations/0053_r48_port.sql", "has": "perform app.email_enqueue('account_terms_updated'", "open": "Print shops are emailed when an Admin publishes new terms, but there is no effective date or advance notice period, and a change to fee settings sends nothing."},
-      "cleanguys": {"open": "Crew companies are not told in advance of a fee or terms change (searched terms change, effective date, agreement_version)."},
-      "adrunners": {"file": "src/emails/catalogue.ts", "has": "staff_terms_updated", "open": "A distributor whose rate or terms change is told nothing in advance."},
-      "buyback": {"open": "A referral partner whose commission changes is not told; partner_save changes it silently."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('lister_terms_fee_change'"},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "owner_terms_fee"},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "v_on date := nullif(p ->> 'effective_on', '')::date", "open": "New terms can name the day they start and the email says it. A change of a print shop fee in Settings still sends nothing by itself."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.sub_terms_announce(p jsonb)"},
+      "adrunners": {"file": "src/emails/catalogue.ts", "has": "distributor_rate_changed"},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create trigger partner_commission_told", "open": "A referral partner is told when the change is already in force; there is no notice some days before."},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "identity-check-emails", "title": "A customer is asked for ID or proof, staff review it and the result is emailed.", "priority": 1, "from": ["email:renter_identity_needed", "email:renter_identity_approved", "email:renter_identity_rejected", "email:renter_licence_approved", "email:renter_coverage_needed", "email:staff_identity_review", "job:carmacars-coverage-reminders", "job:web-id-review"], "in": {
       "ajar": {"file": "db/migrations/0062_id_checks.sql", "has": "id_check_approved"},
-      "boook": {"file": "src/server/actions/staff.ts", "has": "guest_id_refused', r as unknown as MailRow, `idrefused:${String(r.book", "open": "A guest whose ID is approved gets no message; only refusal and the request are emailed."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "guest_id_approved"},
       "zillions": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "cleanguys": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "adrunners": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
@@ -290,13 +290,13 @@
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "lead-confirmation", "title": "Anyone who leaves a phone or email gets one instant confirmation, without duplicates, and a fast sales reply.", "priority": 1, "from": ["email:contact_confirm", "email:lead_welcome", "REQ-1104", "REQ-1469", "REQ-691", "REQ-923", "REQ-872"], "in": {
-      "ajar": {"file": "src/server/actions/lead.ts", "has": "sendEmail('staff_lead_new'", "open": "A person who sends the contact or lister form or an email gets no confirmation email or text, only the words on the page."},
-      "boook": {"file": "src/server/capture.ts", "has": "'enquiry_received', { name: input.name, about: r.is_sample ? 'a place", "open": "A visitor who leaves only a phone number gets no instant confirmation text."},
-      "zillions": {"file": "db/migrations/0009_leads_games.sql", "has": "'lead_rx:' || v_lead.id", "open": "Web forms get one confirmation, but a person who emails a desk or leaves an email in the live chat gets no instant acknowledgement."},
-      "cleanguys": {"file": "db/migrations/0011_leads_quote_requests.sql", "has": "v_lead := app.lead_upsert(p, coalesce(nullif(p ->> 'form', ''), 'contact'));", "open": "The quote form is confirmed, but the contact form and chat lead get no email back; only staff are alerted unless an agent is switched on."},
-      "adrunners": {"file": "src/server/capture.ts", "has": "queue('advertiser_enquiry_received'", "open": "A phone-only lead gets no instant confirmation by text."},
-      "buyback": {"file": "db/migrations/0009_leads_email.sql", "has": "when 'bulk' then 'bulk_enquiry_received' when 'contact' then 'contact_received'", "open": "A person who leaves only a phone number (call-back box, call me now, phone-only form) gets no text confirming it; confirmation is email only."},
-      "tokenrocket": {"file": "db/migrations/0008_enquiries.sql", "has": "'enquiry_received|' || v_enq", "open": "Only the enquiry form sends a confirmation. A person who leaves an email in the chat or the prize game gets no email, not even their game code."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('lead_received'"},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "lead_text_daily"},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "create function app.message_received_mail("},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "client_message_received"},
+      "adrunners": {"file": "db/migrations/0108_money_todos_texts.sql", "has": "lead_text_on"},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create function app.lead_text_confirm("},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "create function app.chat_received("},
       "piggybank": {"file": "src/server/actions/public.ts", "has": "queueEmail('lead_welcome'"}
     }},
     {"id": "partial-lead-capture", "title": "Typed contact details and half-finished entries are kept, listed as Unfinished and turned into a To do.", "priority": 1, "from": ["email:renter_continue_request", "job:carmacars-capture", "job:carmacars-form-drafts-purge", "REQ-633", "REQ-022", "REQ-234", "REQ-435"], "in": {
@@ -310,33 +310,33 @@
       "piggybank": {"file": "db/migrations/0115_sales_followup.sql", "has": "create function app.lead_follow"}
     }},
     {"id": "next-booking-ask", "title": "Before or after work ends, the customer is asked to extend, rebook or book again.", "priority": 1, "from": ["job:carmacars-next-rental"], "in": {
-      "ajar": {"file": "src/emails/templates.ts", "has": "Need it longer? Ask on the rental page.", "open": "The return reminder asks about extending, but no one is asked to rent again after a rental ends."},
-      "boook": {"file": "src/features/site/StayPlan.tsx", "has": "Ask to stay longer</h3>", "open": "Guests can ask to stay longer from the stay page, but nothing asks them to extend or book again before or after check-out."},
-      "zillions": {"file": "db/migrations/0096_order_help.sql", "has": "function app.order_again(p_token text)", "open": "Customers have an Order again button, but no email or text ever asks them to reorder after delivery."},
-      "cleanguys": {"file": "src/server/actions/client-more.ts", "has": "client_book_again", "open": "The client can tap Book again, but nothing asks them to rebook after a job; the seasonal reminder is off (season_on and marketing_on false)."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('renter_rent_again'", "off": "Commercial mail: nothing goes out while the mailing address in Settings is empty."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "stay_again", "off": "Commercial mail: nothing goes out while the mailing address in Settings is empty."},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "app.email_enqueue('customer_order_again'", "off": "Commercial mail: nothing goes out while the mailing address in Settings is empty."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "create function app.job_book_again()", "off": "Commercial mail: nothing goes out while the mailing address in Settings is empty."},
       "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_results_second"},
-      "buyback": {"open": "After a payout the seller is never asked to sell another device; only a review request and tier emails exist. Searched sell again, trade again, book again."},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create function app.sell_again_ask(", "off": "Commercial mail: nothing goes out while the mailing address in Settings is empty."},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "staff-email-from-record", "title": "Staff email a customer or lead from the record, it is logged there, and a reply raises a task.", "priority": 1, "from": ["email:sales_lead_reply", "email:renter_staff_message", "email:staff_renter_replied", "REQ-382"], "in": {
       "ajar": {"file": "src/server/actions/staff.ts", "has": "addLeadEmail({ id, email, save:"},
-      "boook": {"file": "src/app/staff/leads/[id]/page.tsx", "has": "LeadEmailBox to={l.email} add={addLeadAddress.bind(null, l.id)} send={", "open": "Staff can email from a lead only, not from a stay request or guest record, which has no send box."},
-      "zillions": {"file": "src/server/staff-actions.ts", "has": "return sendLeadEmail({ brand: investorDeps().brand", "open": "Staff can email from a lead only. There is no email box on a customer, order or quote record, and a reply arrives as a new lead instead of a task on that record."},
+      "boook": {"file": "src/server/actions/staff.ts", "has": "emailGuest"},
+      "zillions": {"file": "db/migrations/0198_emails_answered.sql", "has": "function app._mail_desk(", "open": "Staff write from the lead, the order and the customer, and a reply reaches the desk as a lead. It is not yet shown on the order or the customer it is about."},
       "cleanguys": {"file": "db/migrations/0101_kit_050.sql", "has": "create function app.lead_email_send(p_staff uuid, p jsonb)"},
       "adrunners": {"file": "db/migrations/0083_kit_050.sql", "has": "create function app.lead_email_send", "open": "A customer's email reply never comes back to the record or raises a task. Emailing from an advertiser or booking record is not offered, only from a lead."},
       "buyback": {"file": "src/app/staff/(sales)/leads/[id]/page.tsx", "has": "<LeadEmailBox key=\"em\" to={l.email}"},
-      "tokenrocket": {"file": "db/migrations/0075_kit_050.sql", "has": "create function app.lead_email_done(p_staff uuid", "open": "Staff can email a lead from the record, but a reply goes to the desk mailbox: it is not logged on the lead and raises no task."},
+      "tokenrocket": {"file": "db/migrations/0143_emails_answered.sql", "has": "function app._mail_desk(", "open": "Staff write from a lead and a reply comes back to it. The project and the client page still have no email box."},
       "piggybank": {"file": "src/server/actions/portal.ts", "has": "return sendLead(s.name, id, v", "open": "Staff can email a lead from the record, but an email reply is not received by the app, so it is not logged and raises no task."}
     }},
     {"id": "new-request-staff-alert", "title": "Staff are alerted to every new request and re-alerted while it waits, salaried staff first and commission sales after a delay.", "priority": 1, "from": ["email:staff_booking_request_new", "email:staff_request_waiting", "email:staff_request_open_to_sales", "job:carmacars-requests-open-to-sales", "REQ-016", "REQ-166", "REQ-349"], "in": {
       "ajar": {"file": "db/migrations/0012_server_gateway.sql", "has": "'code', 'staff_request_waiting'"},
-      "boook": {"file": "src/server/capture.ts", "has": "'staff_stay_request_new', { number: r.number, listing: r.listing_title", "open": "The alert for an untaken request or lead is raised once and never repeats or escalates to a manager."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "untaken_alert_minutes"},
       "zillions": {"file": "db/migrations/0009_leads_games.sql", "has": "'lead_unassigned', 'urgent', 'A lead is waiting for an owner'"},
-      "cleanguys": {"file": "db/migrations/0011_leads_quote_requests.sql", "has": "perform app.notify_staff('staff_request_waiting', array['sales']", "open": "Sales are alerted at once and re-alerted only once after 10 minutes. No salaried-first then commission timing."},
-      "adrunners": {"file": "src/server/tick.ts", "has": "name: 'requests_waiting'", "open": "Waiting requests are re-alerted only once after 10 minutes and then in one weekday morning email to a single address. No salaried first, commission later order."},
-      "buyback": {"file": "emails/catalogue.json", "has": "\"staff_sell_request_waiting\"", "open": "Sales are alerted once and reminded once. There is no repeated alert while a request keeps waiting and no delay tier for commission sales."},
-      "tokenrocket": {"file": "db/migrations/0011_internal_api.sql", "has": "values ('staff_enquiry_waiting'", "open": "The waiting alert fires once per lead after 10 minutes. It is not repeated while the lead stays unclaimed."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "add column waiting_alerts"},
+      "adrunners": {"file": "db/migrations/0176_emails_and_leads.sql", "has": "lead_alert_again_minutes"},
+      "buyback": {"file": "db/migrations/0162_emails_and_leads.sql", "has": "create function app.leads_waiting_again("},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "' enquiries wait for an owner'"},
       "piggybank": {"file": "db/migrations/0003_ops_signals_leads.sql", "has": "'A lead is waiting for an owner'"}
     }},
     {"id": "lead-routing-waves", "title": "Unclaimed leads reach sales in timed waves with claim holds, and only one person can claim or answer each.", "priority": 1, "from": ["REQ-264", "REQ-496", "REQ-224", "REQ-583", "REQ-690", "REQ-767", "REQ-773", "REQ-865", "REQ-874", "REQ-348", "REQ-562", "REQ-581"], "in": {
@@ -361,13 +361,13 @@
     }},
     {"id": "lead-dedupe-real-only", "title": "Duplicate leads merge, and only real customers become leads, never tests, bank notices, codes or pitches.", "priority": 1, "from": ["REQ-061", "REQ-434", "REQ-468", "REQ-567", "REQ-180", "REQ-1412", "REQ-116", "REQ-576", "REQ-814", "REQ-917"], "in": {
       "ajar": {"file": "src/server/actions/lead.ts", "has": "dedupeKey({ ...c.lead, brand: 'ajar' })"},
-      "boook": {"file": "db/migrations/0042_every_brand.sql", "has": "d_lead_merge(p jsonb) returns jsonb language plpgsql security definer", "open": "Duplicates are merged and spam can be marked, but no filter keeps test or supplier addresses out of the lead list and counts."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "lead_not_real"},
       "zillions": {"file": "db/migrations/0053_r48_port.sql", "has": "function app.lead_merge(p jsonb, p_staff uuid)"},
       "cleanguys": {"file": "db/migrations/0204_emails_answered.sql", "has": "create function app._mail_desk(p_message text, p jsonb)"},
-      "adrunners": {"file": "db/migrations/0035_r48b_every_brand.sql", "has": "create function app.lead_merge", "open": "Duplicates merge by hand and repeat forms within ten minutes collapse, but nothing filters test entries, codes or sales pitches out of leads."},
+      "adrunners": {"file": "db/migrations/0176_emails_and_leads.sql", "has": "function app.message_junk"},
       "buyback": {"file": "db/migrations/0054_r48_port.sql", "has": "create function app.lead_merge(p jsonb)"},
       "tokenrocket": {"file": "db/migrations/0033_every_brand.sql", "has": "create function app.lead_merge"},
-      "piggybank": {"file": "db/migrations/0003_ops_signals_leads.sql", "has": "select id into v_id from pb.lead where email = v_email", "open": "A repeated email updates the open lead and test addresses are flagged, but a Telegram lead and a form lead of one person stay separate and staff cannot merge them."}
+      "piggybank": {"file": "db/migrations/0132_emails_and_leads.sql", "has": "create function app._lead_merge"}
     }},
     {"id": "lead-source-dashboard", "title": "Staff see every lead with its source, search terms and activity in one list that sorts hottest first.", "priority": 1, "from": ["REQ-082", "REQ-215", "REQ-356", "REQ-062", "REQ-688", "REQ-716", "REQ-717", "REQ-718", "REQ-805", "REQ-1254", "REQ-993", "REQ-692", "REQ-1027"], "in": {
       "ajar": {"file": "db/migrations/0119_lead_dashboard.sql", "has": "app.lead_dashboard"},
@@ -375,23 +375,23 @@
       "zillions": {"file": "db/migrations/0091_lead_dashboard.sql", "has": "function app.lead_dashboard(p jsonb"},
       "cleanguys": {"file": "db/migrations/0093_lead_dashboard.sql", "has": "create function app.dash_leads(p_from timestamptz)"},
       "adrunners": {"file": "src/app/staff/leads/page.tsx", "has": "LeadDashboard"},
-      "buyback": {"file": "src/app/staff/(sales)/leads/page.tsx", "has": "<LeadDashboard d={stats}", "open": "The lead list has no source or search term column and opens newest first, not hottest; source shows only in the dashboard and on each lead."},
+      "buyback": {"file": "src/features/portal/leads.tsx", "has": "head: 'Source'"},
       "tokenrocket": {"file": "db/migrations/0072_lead_dashboard.sql", "has": "lead_dashboard"},
       "piggybank": {"file": "db/migrations/0063_lead_dashboard.sql", "has": "_lead_dashboard"}
     }},
     {"id": "hot-lead-scoring", "title": "Active or hot visitors show a score with reasons, and the salesperson on shift is alerted.", "priority": 1, "from": ["job:carmacars-lead-hot", "job:carmacars-intent", "job:carmacars-lead-waves", "job:carmacars-visitor-followups", "job:carmacars-visitor-signals", "job:carmacars-visitor-signals-housekeeping", "job:carmacars-visitor-housekeeping", "REQ-1248", "REQ-1337", "REQ-711"], "in": {
       "ajar": {"file": "src/server/jobs/tick.ts", "has": "api('tick_signals')"},
-      "boook": {"file": "db/migrations/0148_staff_day.sql", "has": "create function app.lead_heat(d app.lead) returns jsonb language sql s", "open": "Leads are scored and listed hottest in the daily plan, but no live alert reaches sales when a lead turns hot or a known visitor returns."},
-      "zillions": {"file": "db/migrations/0094_staff_desk.sql", "has": "'t', 'On the site now'", "open": "Leads show a heat score with reasons, but nobody is alerted when a hot visitor is on the site (the Hot visitors push topic is never raised) and there is no stuck-on-form prompt."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "lead_hot"},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "create function app.leads_hot_alert()"},
       "cleanguys": {"file": "db/migrations/0012_tracking.sql", "has": "values (s.id, 'visitor_hot', 'normal'"},
-      "adrunners": {"file": "db/migrations/0093_lead_heat_jump.sql", "has": "create function app.lead_heat(l app.lead)", "open": "The score shows in the list, but no salesperson is alerted when a hot visitor is on the site."},
+      "adrunners": {"file": "db/migrations/0176_emails_and_leads.sql", "has": "lead_hot_score"},
       "buyback": {"file": "db/migrations/0094_lead_dashboard.sql", "has": "app.hot_reasons(s.vid, s.score), '/staff/visitors'"},
-      "tokenrocket": {"file": "db/migrations/0008_enquiries.sql", "has": "create function app.intent_level", "open": "Leads get a score and a hot flag, but nobody is alerted when a visitor or lead turns hot before sending a form."},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "' is back on the site'"},
       "piggybank": {"file": "db/migrations/0003_ops_signals_leads.sql", "has": "perform app._alert('lead_hot', 'urgent'"}
     }},
     {"id": "inquiry-to-request", "title": "Any enquiry, including on a sample listing, becomes a trackable request.", "priority": 1, "from": ["REQ-017", "REQ-306"], "in": {
       "ajar": {"file": "db/migrations/0142_pass_on_leads.sql", "has": "app.item_ask_notify"},
-      "boook": {"file": "db/migrations/0020_r2_stays.sql", "has": "create function app.d_booking_create(p jsonb) returns jsonb language p", "open": "A lead or enquiry cannot be turned into a stay request in one step: staff retype the person in New request by phone, which creates it without a confirmation email."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "lead_id"},
       "zillions": {"file": "db/migrations/0198_emails_answered.sql", "has": "function app._mail_lead(p_from text"},
       "cleanguys": {"file": "db/migrations/0176_sales_followup.sql", "has": "create function app.lead_quote(p jsonb)"},
       "adrunners": {"file": "db/migrations/0145_sales_followup.sql", "has": "create function app.lead_request"},
@@ -402,7 +402,7 @@
     {"id": "unanswered-watch", "title": "Anyone waiting for a reply is found from their newest message, made a To do and alerted until answered.", "priority": 1, "from": ["job:carmacars-unanswered", "job:carmacars-unanswered-elsewhere", "job:carmacars-req982-msg-unanswered", "job:carmacars-req1145-lead-reply-watch", "REQ-1062", "REQ-1464"], "in": {
       "ajar": {"file": "src/server/jobs/tick.ts", "has": "rpc('reply_watch'"},
       "boook": {"file": "db/migrations/0246_reply_words.sql", "has": "reply_watch(timestamptz)'::regprocedure, $old$  return n;$old$, $new$"},
-      "zillions": {"file": "db/migrations/0082_reply_watch.sql", "has": "create trigger chat_message_reply_watch", "open": "Only live chat is watched until answered. A lead that was taken and then left waiting, or a missed call or text, gets no waiting-since To do here."},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "'A lead still waits for an owner'"},
       "cleanguys": {"file": "db/migrations/0064_parity_desks.sql", "has": "create function app.unanswered_list(p jsonb)", "open": "The list covers new leads and texts, but nothing writes inbound texts into this database, and a customer who writes again on a claimed lead or a job is not listed from their newest message."},
       "adrunners": {"file": "db/migrations/0047_unanswered_desk.sql", "has": "create function app.unanswered_list"},
       "buyback": {"file": "src/server/tick.ts", "has": "name: 'reply-watch'"},
@@ -410,31 +410,31 @@
       "piggybank": {"file": "db/migrations/0120_waiting_and_late_messages.sql", "has": "create function app.waiting_sweep"}
     }},
     {"id": "unanswered-followups", "title": "Every unanswered message, missed call or expired quote gets a fitting follow-up, including a staff batch send with a dry run.", "priority": 1, "from": ["REQ-523", "REQ-536", "REQ-832"], "in": {
-      "ajar": {"file": "db/migrations/0160_leads_capture.sql", "has": "perform app.lead_todo(l.id, left(case when", "open": "Leads get a follow-up To do and expired offers one email, but there is no staff batch follow-up with a dry run."},
-      "boook": {"file": "db/migrations/0171_leads_unsent.sql", "has": "follow_minutes\": 30, \"claim_minutes\": 15, \"keep_days\": 180}', 'Forms t", "open": "Staff get follow-up To dos one by one but cannot send a batch follow-up to quiet leads with a preview first."},
-      "zillions": {"file": "db/migrations/0017_quotes.sql", "has": "Quote ' || q.number || ' expired without an answer", "open": "An expired quote emails the customer and reopens the lead, but there is no follow-up job for unanswered messages or missed calls and no staff batch send with a dry run."},
-      "cleanguys": {"file": "db/migrations/0032_quotes_to_jobs.sql", "has": "perform app.notify('client_quote_expired'", "open": "An expired quote emails the client and opens a To do, but missed calls get no follow-up and there is no staff batch send with a dry run."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "create function app.d_lead_followup_send"},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "lead_follow_up", "off": "Commercial mail: nothing goes out while the mailing address in Settings is empty."},
+      "zillions": {"file": "db/migrations/0017_quotes.sql", "has": "Quote ' || q.number || ' expired without an answer", "open": "The agents and the kit follow up each person by email. Staff have no button that writes to everybody who waits, after a preview of who and what."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "client_deposit_waiting"},
       "adrunners": {"file": "src/app/staff/unanswered/page.tsx", "has": "requireStaff('/staff/unanswered')", "open": "No staff batch send with a dry run, and no fitting follow-up for expired quotes; staff answer one by one."},
-      "buyback": {"file": "db/migrations/0010_visitors_ops.sql", "has": "'Call back a missed caller', 'Number ending '", "open": "A missed caller only makes a To do (no text from this site), and staff have no batch send with a dry run for people waiting or expired offers."},
-      "tokenrocket": {"file": "db/migrations/0112_sales_followup.sql", "has": "'Contact this lead again: '", "open": "Follow-ups are To dos for a person. No automatic follow-up email to the client after an unanswered message or an expired proposal, and no batch send with a dry run."},
-      "piggybank": {"file": "db/migrations/0115_sales_followup.sql", "has": "'Contact this lead again: '", "open": "Follow-ups are To dos for staff. No follow-up sent to the person after an unanswered chat or expired quote, and no batch send with a dry run."}
+      "buyback": {"file": "db/migrations/0010_visitors_ops.sql", "has": "'Call back a missed caller', 'Number ending '", "open": "The agents and the kit follow up each person by email. Staff have no button that writes to everybody who waits, after a preview of who and what."},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "create function app.leads_follow_up(p jsonb)"},
+      "piggybank": {"file": "db/migrations/0132_emails_and_leads.sql", "has": "create function app._lead_follow_up"}
     }},
     {"id": "auto-reply-ladder", "title": "Every inbound message gets an instant reply from code, then a labelled AI answer, then a person.", "priority": 1, "from": ["email:renter_auto_reply_email", "job:web-reply-probe", "REQ-044", "REQ-266", "REQ-1145", "REQ-1173", "REQ-1463", "REQ-1470", "REQ-1414", "REQ-1453"], "in": {
-      "ajar": {"file": "src/server/chat.ts", "has": "codeThenAi(brand, siteAi()", "open": "Only the live chat answers at once; emails and forms get no code or AI reply and every staff agent starts off."},
-      "boook": {"file": "src/app/api/chat/route.ts", "has": "chatAnswer(body, facts) ?? await aiAnswer(keyOf(raw), body, boookChat("},
-      "zillions": {"file": "src/server/chat.ts", "has": "answer: (st, text) => codeThenAi(zillionsChat", "open": "Chat answers from code then AI then a person. An inbound email gets no instant reply from code; it waits for an agent (agents start switched off) or a person."},
-      "cleanguys": {"file": "src/app/api/agent/route.ts", "has": "return text ? siteAnswer(await chatBrand(), siteAi(), { text }) : null;", "open": "Chat gets code then AI then a person. Emails and forms get a code or AI answer only when the agent runner runs, and agents start off."},
-      "adrunners": {"file": "src/server/chat.ts", "has": "codeThenAi(brand, siteAi()", "open": "Only website chat gets an instant code or AI answer. A text or form gets no labelled AI answer unless the role agents are switched on, and they start off."},
-      "buyback": {"file": "src/server/chat.ts", "has": "kitAnswer(buybackChat(s, faq), ai", "open": "Only web chat gets the code then AI then person ladder. A later inbound email or message on an existing lead gets no instant reply; agents are off by default."},
-      "tokenrocket": {"file": "src/server/chat.ts", "has": "return codeThenAi(", "open": "Website chat answers from code and AI at once. Enquiry forms and project messages get an automatic answer only through the staff agents, which start switched off, and inbound email is not read."},
+      "ajar": {"file": "db/migrations/0250_emails_answered.sql", "has": "function app._mail_desk("},
+      "boook": {"file": "src/server/site-chat.ts", "has": "const auto = chatAnswer(m.body, facts) ?? await aiAnswer(key, m.body, boookChat(facts, s));"},
+      "zillions": {"file": "db/migrations/0198_emails_answered.sql", "has": "function app._mail_desk("},
+      "cleanguys": {"file": "db/migrations/0204_emails_answered.sql", "has": "function app._mail_desk("},
+      "adrunners": {"file": "src/server/chat.ts", "has": "codeThenAi(brand, siteAi()", "open": "Only the website chat answers at once. An email to the business never reaches the site, so neither code nor an agent can answer it."},
+      "buyback": {"file": "db/migrations/0040_access_usage.sql", "has": "function app.inbound_email_take(", "open": "A new email is answered by the agents. A later message on an open sale gets no word at once that it arrived."},
+      "tokenrocket": {"file": "db/migrations/0143_emails_answered.sql", "has": "function app._mail_desk("},
       "piggybank": {"file": "db/migrations/0012_engage.sql", "has": "('chat_ai_on', 'false'", "off": "chat_ai_on = false (Admin, Settings); staff agents also start switched off"}
     }},
     {"id": "owner-lead-handling", "title": "A person who wants to supply or list is answered as a supplier, never as a customer.", "priority": 1, "from": ["REQ-1485"], "in": {
-      "ajar": {"file": "src/app/(site)/list-your-items/page.tsx", "has": "<LeadForm form=\"lister\"", "open": "A would-be lister's form is tagged lister for staff, but no reply or wording goes to them as a supplier."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "lead_untaken"},
       "boook": {"file": "src/server/capture.ts", "has": "owner_application_received', { name: input.name });"},
       "zillions": {"file": "db/migrations/0009_leads_games.sql", "has": "elsif v_kind = 'supplier' then"},
       "cleanguys": {"file": "db/migrations/0050_r48_port.sql", "has": "app.notify('subcontractor_referral_invite'"},
-      "adrunners": {"file": "src/server/capture.ts", "has": "staff_partner_signup", "open": "A would-be distributor who writes through the public contact form is answered with advertiser wording."},
+      "adrunners": {"file": "db/migrations/0176_emails_and_leads.sql", "has": "function app.lead_deliver"},
       "buyback": {"no": "Every lead here is already a seller; there is no separate customer side to mistake a supplier for (bulk and partner enquiries have their own forms)."},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
@@ -442,21 +442,21 @@
     {"id": "comms-auto-link", "title": "Calls, texts and emails attach themselves to the right customer and record, past and future.", "priority": 1, "from": ["REQ-1051", "REQ-1058", "REQ-1380", "REQ-1445"], "in": {
       "ajar": {"file": "db/migrations/0250_emails_answered.sql", "has": "create function app.inbound_mail_take"},
       "boook": {"file": "db/migrations/0250_emails_answered.sql", "has": "inbound_mail_take(p jsonb) returns text"},
-      "zillions": {"file": "db/migrations/0198_emails_answered.sql", "has": "function app.inbound_mail_take(p jsonb)", "open": "Inbound emails are matched to a customer and order in the database, but no staff page shows that list or the unmatched ones (inbound_mail_list and inbound_mail_of have no caller). Calls and texts are not linked here."},
-      "cleanguys": {"file": "db/migrations/0204_emails_answered.sql", "has": "create or replace function app._mail_people(p_address text)", "open": "Emails attach to the client by address, but calls and texts are never stored or linked here."},
+      "zillions": {"file": "db/migrations/0198_emails_answered.sql", "has": "function app.inbound_mail_file(", "open": "Email is matched to the customer and the order. No staff page shows the matched, unmatched or set aside mail, and calls and texts are not linked."},
+      "cleanguys": {"file": "db/migrations/0204_emails_answered.sql", "has": "function app.inbound_mail_file(", "open": "Email attaches to the client. Calls and texts are never stored or linked here."},
       "adrunners": {"file": "db/migrations/0016_phone_texts.sql", "has": "create function app.phone_event", "open": "Calls and texts attach by phone number, but incoming emails attach to nothing."},
       "buyback": {"file": "db/migrations/0040_access_usage.sql", "has": "create function app.inbound_email_take(p jsonb)", "open": "Inbound email attaches to the record, and a missed call to the newest lead with the exact number; other calls and inbound texts do not attach to a sale or lead in this site."},
-      "tokenrocket": {"file": "db/migrations/0051_live_chat.sql", "has": "create function app.chat_link_lead", "open": "Chats attach to the lead; email replies never reach the record."},
+      "tokenrocket": {"file": "db/migrations/0143_emails_answered.sql", "has": "function app.inbound_mail_file("},
       "piggybank": {"file": "db/migrations/0004_inbox_email.sql", "has": "select id into v_lead from pb.lead where telegram_user_id = v_user", "open": "Telegram and chat attach to the lead by Telegram id or visit; email replies are not received, and a Telegram person is not matched to their email record."}
     }},
     {"id": "central-inbox", "title": "One inbox holds every message, chat and social enquiry, tied to the person and record, with quick replies.", "priority": 1, "from": ["REQ-614", "REQ-644", "REQ-698", "REQ-982", "REQ-999", "REQ-980", "REQ-107", "REQ-444", "REQ-520"], "in": {
-      "ajar": {"file": "db/migrations/0090_parity_desks.sql", "has": "create function app.d_inbox", "open": "The Messages desk holds rental conversations only; chat, filed email, leads and texts sit in separate places with no quick replies."},
-      "boook": {"file": "src/app/staff/inbox/page.tsx", "has": "stay ${r.number}` : ' (site chat)'}</Link>{' '}", "open": "Chat and stay messages share an inbox, but social, marketplace and inbound email threads are not in that one list."},
-      "zillions": {"file": "db/migrations/0068_live_chat.sql", "has": "function app.chat_visitor_message(p_token text", "open": "There is a live chat inbox, but no single inbox of email, chat, texts and social or marketplace messages tied to the person."},
-      "cleanguys": {"file": "src/app/staff/messages/page.tsx", "has": "door<Thread[]>(me, 'staff_read', 'messages'", "open": "No one inbox holds chat, email and texts together, and the Messages page stays empty because nothing writes text threads here."},
-      "adrunners": {"file": "src/app/staff/unanswered/page.tsx", "has": "'staff_read', 'unanswered'", "open": "No single inbox with the whole conversation per person, email replies, social messages or quick replies."},
-      "buyback": {"file": "src/features/portal/menu.ts", "has": "href: '/staff/chats', label: 'Chats'", "open": "Chats and social messages are in Chats, but email and texts live on each record and an unanswered list; there is no one inbox with all messages."},
-      "tokenrocket": {"file": "src/features/portal/menu.ts", "has": "label: \"Live chat\", href: \"/staff/chat\"", "open": "Live chat, project messages and enquiries are three separate pages; email replies are in none of them; no quick replies."},
+      "ajar": {"file": "db/migrations/0090_parity_desks.sql", "has": "create function app.d_inbox", "open": "The kit has one inbox (packages/kit/src/inbox, sql/inbox.sql.tmpl) and this business has not installed it: chat, mail, texts and rental messages still sit on separate pages."},
+      "boook": {"file": "src/app/staff/inbox/page.tsx", "has": "stay ${r.number}` : ' (site chat)'}</Link>{' '}", "open": "The kit has one inbox (packages/kit/src/inbox, sql/inbox.sql.tmpl) and this business has not installed it: stay messages, chat, mail and social messages still sit on separate pages."},
+      "zillions": {"file": "db/migrations/0068_live_chat.sql", "has": "function app.chat_visitor_message(p_token text", "open": "The kit has one inbox (packages/kit/src/inbox, sql/inbox.sql.tmpl) and this business has not installed it: chat, mail and social messages still sit on separate pages."},
+      "cleanguys": {"file": "src/app/staff/messages/page.tsx", "has": "door<Thread[]>(me, 'staff_read', 'messages'", "open": "The kit has one inbox (packages/kit/src/inbox, sql/inbox.sql.tmpl) and this business has not installed it: chat, mail and job messages still sit on separate pages."},
+      "adrunners": {"file": "src/app/staff/unanswered/page.tsx", "has": "'staff_read', 'unanswered'", "open": "The kit has one inbox (packages/kit/src/inbox, sql/inbox.sql.tmpl) and this business has not installed it: chat, leads and run messages still sit on separate pages."},
+      "buyback": {"file": "src/features/portal/menu.ts", "has": "href: '/staff/chats', label: 'Chats'", "open": "The kit has one inbox (packages/kit/src/inbox, sql/inbox.sql.tmpl) and this business has not installed it: chats, sale messages, mail and texts still sit on separate pages."},
+      "tokenrocket": {"file": "src/features/portal/menu.ts", "has": "label: \"Live chat\", href: \"/staff/chat\"", "open": "The kit has one inbox (packages/kit/src/inbox, sql/inbox.sql.tmpl) and this business has not installed it: chat, project messages, mail and enquiries still sit on separate pages."},
       "piggybank": {"file": "db/migrations/0074_team_desk.sql", "has": "_saved_replies"}
     }},
     {"id": "live-chat", "title": "Website chat answers from code or a model, shows items, hands to a person and back, and asks for contact details without blocking.", "priority": 1, "from": ["email:renter_chat_transcript", "email:staff_chat_waiting", "job:carmacars-chat-auto-close", "job:carmacars-chat-no-reply-notice", "REQ-668", "REQ-687", "REQ-830", "REQ-831", "REQ-1095", "REQ-1158", "REQ-1159", "REQ-1316", "REQ-1429", "REQ-425"], "in": {
@@ -467,7 +467,7 @@
       "adrunners": {"file": "src/server/chat.ts", "has": "export async function adrunnersChat()"},
       "buyback": {"file": "db/migrations/0034_chat_ai.sql", "has": "create function app.chat_handoff(p_token text, p_why text)"},
       "tokenrocket": {"file": "src/server/chat.ts", "has": "handoff: (token, reason, message) =>"},
-      "piggybank": {"file": "src/components/chat.tsx", "has": "export function ChatPanel", "open": "The website chat never asks for an email or Telegram handle, so an answer after the visitor leaves is lost; it shows no items, sends no transcript and automatic answers are off."}
+      "piggybank": {"file": "db/migrations/0132_emails_and_leads.sql", "has": "create function app.chat_contact"}
     }},
     {"id": "meeting-booking", "title": "A lead or applicant supplier books a call from set weekly hours, with invite, reminder and cancellation emails.", "priority": 1, "from": ["email:owner_lead_meeting_booked", "email:owner_lead_meeting_cancelled", "email:owner_lead_meeting_link", "email:owner_lead_meeting_reminder", "job:web-meet", "REQ-787", "REQ-875", "REQ-876", "REQ-1049"], "in": {
       "ajar": {"open": "No way to book a call from set weekly hours, so no invite or reminder for leads or new listers; searched availability_hours, meeting, ics."},
@@ -502,8 +502,8 @@
     {"id": "missed-call-handling", "title": "Missed and chat-app callers get a fitting reply, urgent ones reach a person, and own calls never count as missed.", "priority": 1, "from": ["REQ-524", "REQ-1357", "REQ-1358", "REQ-1462"], "in": {
       "hub": {"file": "hub/hub/db/migrations/0039_missed_calls.sql", "has": "('comms.missed_texts', 'false')", "off": "hub.setting comms.missed_texts, default false (owner turns it on under Phone, Missed calls)"}
     }},
-    {"id": "staff-calling", "title": "Staff call and receive calls in the site reliably, with keypad, ring when closed and a fault check.", "priority": 1, "from": ["REQ-046", "REQ-638", "REQ-715", "REQ-763", "REQ-778", "REQ-903", "REQ-906", "REQ-902", "REQ-1172", "REQ-707"], "in": {
-      "hub": {"file": "hub/hub/src/components/VoiceDock.tsx", "has": "export function VoiceDock({ quiet }: { quiet?: boolean })", "open": "Calls and keypad work only with a portal page open: no ring when the portal is closed, no call check button, and a Quo webhook that gets disabled after setup is never re-enabled or alerted, so calls and texts can stop arriving unnoticed. Incoming browser calls also need the number's voice pointed at the hub."}
+    {"id": "staff-calling", "title": "Staff call and receive calls in the site reliably, with keypad, ring when closed and a fault check.", "priority": 1, "from": ["REQ-046", "REQ-638", "REQ-715", "REQ-763", "REQ-778", "REQ-903", "REQ-906", "REQ-902", "REQ-1172", "REQ-707", "REQ-1499"], "in": {
+      "hub": {"file": "hub/hub/src/components/VoiceDock.tsx", "has": "export function VoiceDock({ quiet }: { quiet?: boolean })", "open": "Calls and keypad work only with a portal page open: no ring when the portal is closed, no call check button, and a Quo webhook that gets disabled after setup is never re-enabled or alerted, so calls and texts can stop arriving unnoticed. Incoming browser calls also need the number's voice pointed at the hub. A call to one person also never rings the phone on that account, and nothing alerts when such calls reach voicemail without a ring."}
     }},
     {"id": "caller-popup", "title": "A call shows the caller profile, records, notes and script, with follow-up in one step.", "priority": 1, "from": ["REQ-463", "REQ-563", "REQ-1178", "REQ-1233", "REQ-1299"], "in": {
       "hub": {"file": "hub/hub/src/components/CallPopup.tsx", "has": "export function CallPopup() {", "open": "Profile, records, notes and scripts show, but there is no call result, call-back date or next step from the pop-up. It does not open for an outbound call that has not been answered in the hub's own flow."}
@@ -520,8 +520,8 @@
     }},
     {"id": "payment-receipt-failed", "title": "The customer gets a receipt naming how money came in, or a notice when payment fails, and Finance is told.", "priority": 1, "from": ["email:renter_payment_receipt", "email:renter_payment_failed", "email:staff_payment_failed", "REQ-1037"], "in": {
       "ajar": {"file": "src/emails/templates.ts", "has": "renter_payment_receipt: (d, o)"},
-      "boook": {"file": "src/server/stays.ts", "has": "stayMail('payment_receipt', m, `pay:${e.event_id}`, { amount: r.amount", "open": "The receipt does not say how the money came in (card or e-Transfer)."},
-      "zillions": {"file": "db/migrations/0099_order_payments.sql", "has": "app.email_enqueue('customer_payment_receipt'", "open": "Receipts and failure notices go out, but the receipt does not name how the money came in (card or e-Transfer)."},
+      "boook": {"file": "src/server/stays.ts", "has": "payHow"},
+      "zillions": {"file": "db/migrations/0216_etransfer_match.sql", "has": "jsonb_build_object('method', case when p_method = 'card' then 'Card'"},
       "cleanguys": {"file": "db/migrations/0033_job_money.sql", "has": "perform app.notify('client_payment_failed', v_email"},
       "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_payment_failed"},
       "buyback": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
@@ -539,9 +539,9 @@
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "balance-overdue-chasing", "title": "Anyone owing money gets a breakdown and reminders until paid, with a daily Finance digest and overdue list.", "priority": 1, "from": ["email:renter_balance_overdue", "email:staff_balance_overdue_digest", "job:carmacars-req1219-recover-charges", "job:carmacars-r49-notices", "REQ-1401", "REQ-1404", "REQ-1362", "REQ-1386", "REQ-1368"], "in": {
-      "ajar": {"file": "db/migrations/0201_deposit_and_start.sql", "has": "app.rental_note('renter_balance_overdue'", "open": "An unpaid accepted rental is chased once; later balances, charges and extensions are not reminded again and Finance gets no overdue list or daily digest."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "create function app.balances_owed"},
       "boook": {"file": "db/migrations/0144_card_money.sql", "has": "balance_overdue', 'amount', app.money(v_cents), 'offer_token', o.token"},
-      "zillions": {"file": "db/migrations/0096_order_help.sql", "has": "'etransfer_remind:' || o.id", "open": "An unpaid order gets one reminder only. A balance left after a price increase is told once, there are no repeated reminders and no daily Finance digest of money owed."},
+      "zillions": {"file": "db/migrations/0212_follow_ups.sql", "has": "create function app.orders_owed_chase()"},
       "cleanguys": {"file": "src/server/tick.ts", "has": "server('job_balance_chase')"},
       "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_balance_overdue"},
       "buyback": {"no": "Nobody owes this business money through the site: money goes out to sellers and there is no customer payment."},
@@ -550,7 +550,7 @@
     }},
     {"id": "payment-links", "title": "Anything owed has a pay link on the site's own page, sent by email, that records itself when paid.", "priority": 1, "from": ["REQ-383", "REQ-850", "REQ-1314", "REQ-1315", "REQ-1346"], "in": {
       "ajar": {"file": "db/migrations/0204_still_to_pay.sql", "has": "'code', 'renter_balance_paid'"},
-      "boook": {"file": "db/migrations/0203_still_to_pay.sql", "has": "account_claim_pay(p_session text, p_claim uuid) returns jsonb language", "open": "A guest can pay from the offer and stay pages, but staff cannot make and send a link for any chosen amount."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "d_pay_link"},
       "zillions": {"file": "src/server/checkout.ts", "has": "export async function payForOrder(order: Pick<Order"},
       "cleanguys": {"file": "db/migrations/0033_job_money.sql", "has": "'pay_url', app.setting_text('site_origin') || '/invoice/' || i.view_token"},
       "adrunners": {"file": "src/server/actions/pay.ts", "has": "payLinkTrouble(payDb, link, what, cardRefused)"},
@@ -559,37 +559,37 @@
       "piggybank": {"file": "emails/catalogue.json", "has": "licence_invoice"}
     }},
     {"id": "etransfer-customer", "title": "A customer pays by bank transfer, Finance confirms or declines, and unmatched or late ones are chased.", "priority": 1, "from": ["email:renter_etransfer_confirmed", "email:renter_etransfer_declined", "email:renter_etransfer_request", "email:staff_etransfer_confirmed", "email:staff_etransfer_declined", "email:staff_etransfer_reported", "email:staff_etransfer_unmatched", "job:carmacars-etransfer-pair", "job:carmacars-req1063-etransfer-overdue", "job:web-etransfers"], "in": {
-      "ajar": {"file": "db/migrations/0133_tips_etransfer.sql", "has": "create function app.d_etransfer_record", "open": "Finance can record a transfer but cannot decline one and tell the renter, and a transfer reported but not found is not chased."},
-      "boook": {"file": "src/server/stays.ts", "has": "?pay=etransfer` };", "open": "A guest sees the e-Transfer steps but cannot say they have sent it, and gets no reminder or decline message while Finance waits."},
-      "zillions": {"file": "db/migrations/0131_etransfer_by_hand.sql", "has": "function app.order_etransfer_todo(o zil.orders", "open": "The customer says sent and Finance records it, but Finance has no decline or not-received button that tells the customer."},
-      "cleanguys": {"file": "db/migrations/0168_what_is_owed.sql", "has": "create function app.etransfer_sent(p jsonb)", "open": "Finance gets a To do and can record the money, but cannot decline the claim with a notice to the client, and an unmatched claim has no chase of its own."},
+      "ajar": {"file": "db/migrations/0133_tips_etransfer.sql", "has": "create function app.d_etransfer_record", "open": "Finance can record a transfer but cannot decline one and tell the renter, and a transfer reported but not found is not chased. Being built: pull request of Jan 1 2027."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "d_etransfer_declined", "open": "On the website only. The phone app does not show the e-Transfer steps or \"I sent it\"."},
+      "zillions": {"file": "db/migrations/0216_etransfer_match.sql", "has": "create function app.order_etransfer_declined(p jsonb, p_staff uuid)"},
+      "cleanguys": {"file": "db/migrations/0168_what_is_owed.sql", "has": "create function app.etransfer_sent(p jsonb)", "open": "Finance gets a To do and can record the money, but cannot decline the claim with a notice to the client, and an unmatched claim has no chase of its own. Being built: pull request of Jan 1 2027."},
       "adrunners": {"file": "src/emails/catalogue.ts", "has": "advertiser_etransfer_not_found"},
       "buyback": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "etransfer-auto-match", "title": "Incoming bank transfers match themselves to records from bank mail and messages, with unsure ones on a desk.", "priority": 1, "from": ["REQ-038", "REQ-121", "REQ-298", "REQ-1063", "REQ-1064", "REQ-1111", "REQ-1112", "REQ-1354", "REQ-1468"], "in": {
-      "ajar": {"open": "Bank mail and messages are never read to match e-Transfers; Finance types reference, amount and bank number by hand. Searched bank_mail, bank_line, inbound_mail."},
-      "boook": {"open": "Bank e-Transfer notices are not read or matched; Finance records each by hand (searched auto match, unmatched, bank email)."},
-      "zillions": {"open": "Incoming bank e-Transfers do not match themselves to orders; bank mail is set aside by the mail desk and there is no unmatched desk."},
-      "cleanguys": {"open": "Bank transfer mail is not read or matched to jobs (searched bank_receipt, transfer matching)."},
-      "adrunners": {"file": "src/app/staff/reconciliation/page.tsx", "has": "bank_line_act", "open": "Bank lines are pasted in by Finance; no bank mail or messages are read automatically."},
+      "ajar": {"open": "Bank mail and messages are never read to match e-Transfers; Finance types reference, amount and bank number by hand. Searched bank_mail, bank_line, inbound_mail. Being built: pull request of Jan 1 2027."},
+      "boook": {"file": "db/migrations/0262_etransfer_match.sql", "has": "bank_receipt", "off": "Settings: off until an owner switches it on and the bank mail is forwarded."},
+      "zillions": {"file": "db/migrations/0216_etransfer_match.sql", "has": "create function app.bank_receipt_tick() returns jsonb", "off": "Settings: waits until the bank mail is forwarded to the site."},
+      "cleanguys": {"open": "Bank transfer mail is not read or matched to jobs (searched bank_receipt, transfer matching). Being built: pull request of Jan 1 2027."},
+      "adrunners": {"file": "src/app/staff/reconciliation/page.tsx", "has": "bank_line_act", "open": "Bank lines are pasted in by Finance; no bank mail or messages are read automatically. Being built: pull request of Jan 1 2027."},
       "buyback": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "record-manual-payments", "title": "Staff record, split, move and correct any payment, and a paid order never shows failed or zero.", "priority": 1, "from": ["REQ-039", "REQ-358", "REQ-587", "REQ-378", "REQ-651", "REQ-976", "REQ-996"], "in": {
-      "ajar": {"file": "src/server/actions/staff.ts", "has": "etransfer_record: 'staff_do'", "open": "Staff can only record an e-Transfer against an open request; no screen to record cash or cheque, split, move or correct a payment."},
-      "boook": {"file": "db/migrations/0020_r2_stays.sql", "has": "function app.d_payment_manual(p jsonb) returns jsonb language plpgsql", "open": "A payment recorded by hand on the wrong stay or with the wrong amount cannot be voided, moved or split."},
-      "zillions": {"file": "db/migrations/0099_order_payments.sql", "has": "create function app.order_payment(p jsonb, p_staff uuid)", "open": "Staff can record e-Transfer payments, parts and refunds on an order, but cannot record other methods there, move a payment to another order or correct a wrong entry."},
-      "cleanguys": {"file": "db/migrations/0033_job_money.sql", "has": "create function app.payment_manual(p jsonb)", "open": "Staff can record and match payments, but cannot split, move or void a wrongly recorded manual payment."},
-      "adrunners": {"file": "src/app/staff/bookings/[id]/page.tsx", "has": "action=\"payment_manual\"", "open": "Staff can record a payment but cannot void, move, split or correct one that was entered wrong."},
+      "ajar": {"file": "src/server/actions/staff.ts", "has": "etransfer_record: 'staff_do'", "open": "Staff can only record an e-Transfer against an open request; no screen to record cash or cheque, split, move or correct a payment. Being built: pull request of Jan 1 2027."},
+      "boook": {"file": "db/migrations/0263_carry_emails.sql", "has": "d_payment_fix"},
+      "zillions": {"file": "db/migrations/0216_etransfer_match.sql", "has": "create function app.order_payment_fix(p jsonb, p_staff uuid)"},
+      "cleanguys": {"file": "db/migrations/0033_job_money.sql", "has": "create function app.payment_manual(p jsonb)", "open": "Staff can record and match payments, but cannot split, move or void a wrongly recorded manual payment. Being built: pull request of Jan 1 2027."},
+      "adrunners": {"file": "src/app/staff/bookings/[id]/page.tsx", "has": "action=\"payment_manual\"", "open": "Staff can record a payment but cannot void, move, split or correct one that was entered wrong. Being built: pull request of Jan 1 2027."},
       "buyback": {"file": "src/app/staff/payouts/page.tsx", "has": "name=\"payout_send\""},
       "tokenrocket": {"file": "db/migrations/0027_crypto_payments.sql", "has": "create or replace function app.invoice_record_payment", "open": "Staff can record a payment and link a stray transfer, but cannot void, split or move a payment recorded on the wrong invoice."},
       "piggybank": {"file": "db/migrations/0069_access_and_approvals.sql", "has": "_two_person_sum", "open": "Admins can adjust a card balance and release deposits, but cannot record, move or split a payment against a licence invoice or concierge order received another way."}
     }},
     {"id": "supplier-billing-notices", "title": "Suppliers get fee invoices with paid, void, late and manual payment notices.", "priority": 1, "from": ["email:owner_fee_invoice", "email:owner_invoice_issued", "email:owner_invoice_voided", "email:owner_payment_received", "email:owner_payment_recorded", "email:owner_payment_reversed", "email:owner_upfront_invoice", "email:owner_use_charges", "job:carmacars-owner-invoices", "job:carmacars-owner-use-charges"], "in": {
-      "ajar": {"file": "db/migrations/0045_reports_instalments_pickup_wallet.sql", "has": "lister_cash_fee", "open": "Listers get fee and plan receipts but no invoice with due date, paid, void or late notices."},
+      "ajar": {"no": "Fees come out of the payout. A lister is never sent a bill, so there is no due date or reminder to send."},
       "boook": {"no": "Owners are never invoiced: the fee is taken from their statement and expenses already send owner_expense_added."},
       "zillions": {"file": "db/migrations/0038_store_domain_plan.sql", "has": "'shop_domain_payment_failed'", "open": "Print shops get Pro plan paid and failed notices and monthly statements, but no fee invoice with void, late and manual-payment notices."},
       "cleanguys": {"file": "db/migrations/0131_plans.sql", "has": "('subcontractor_plan_receipt', 'crew', 'transactional'"},
@@ -599,14 +599,14 @@
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "supplier-payout-notices", "title": "The payee is told when a payout is sent and paid, or asked for missing bank details.", "priority": 1, "from": ["email:owner_payout_bank_needed", "email:owner_payout_choice_needed", "email:owner_payout_sent", "email:owner_payout_waiting_invoices", "email:partner_payout_bank_needed", "email:partner_payout_sent", "email:staff_payouts_due", "job:carmacars-payout-run-daily", "job:carmacars-payout-todos", "job:web-payouts"], "in": {
-      "ajar": {"file": "src/server/jobs/tick.ts", "has": "api<{ notices: Array<{ code: string; to: string[]; data: Record<string, unknown> }> }>('payout_notices')", "open": "A lister is told when a payout is sent but is never asked by email to add a missing or unverified bank account."},
+      "ajar": {"file": "db/migrations/0264_carry_emails.sql", "has": "app.notice_first('lister_payout_bank_needed'"},
       "boook": {"file": "db/migrations/0030_statements_partners.sql", "has": "owner_payout_sent' else 'partner_payout_sent' end,"},
       "zillions": {"file": "db/migrations/0031_fulfilment.sql", "has": "'shop_payout_sent'"},
       "cleanguys": {"file": "db/migrations/0037_subcontractors.sql", "has": "'subcontractor_payout_sent'"},
       "adrunners": {"file": "src/emails/catalogue.ts", "has": "distributor_payout_sent"},
       "buyback": {"file": "emails/catalogue.json", "has": "\"payout_failed\""},
       "tokenrocket": {"no": "The feature has no use in this business (sorted Jan 1 2027)."},
-      "piggybank": {"file": "emails/catalogue.json", "has": "referral_paid", "open": "Cardholder referrers are emailed. Referral partners get no email when a commission is marked paid."}
+      "piggybank": {"file": "db/migrations/0132_emails_and_leads.sql", "has": "partner_payout_sent"}
     }},
     {"id": "role-agents", "title": "Supervised AI agents per role sweep for waiting work and answer customers and suppliers on every channel.", "priority": 1, "from": ["job:carmacars-agent-chase", "REQ-681", "REQ-781", "REQ-856", "REQ-1071", "REQ-1148", "REQ-1217", "REQ-1229", "REQ-1391", "REQ-1443", "REQ-1449", "REQ-1330", "REQ-1269", "REQ-1396", "REQ-1399", "REQ-1444", "REQ-1472", "REQ-1473", "REQ-1478", "REQ-1480", "REQ-1481", "REQ-1483", "REQ-1484", "REQ-1488", "REQ-1497"], "thread": "Build staff agents for every Almash brand", "in": {
 
@@ -631,7 +631,7 @@
       "ajar": {"file": "src/server/actions/auth.ts", "has": "sendEmail('account_security_notice'", "open": "The notice goes only after a password reset, not on a new device sign-in or other account change."},
       "boook": {"open": "Nobody is emailed after a new device sign-in or a change to sign-in or payout details (searched security notice, new sign-in, email changed)."},
       "zillions": {"file": "db/migrations/0010_accounts_staff.sql", "has": "'account_security_notice'"},
-      "cleanguys": {"open": "No email on a new sign-in or email change; the account_security_notice template exists but nothing raises it."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "perform app.notify('account_security_notice'", "open": "The notice goes when the phone number changes, not on a sign-in from a new device or a new email address."},
       "adrunners": {"file": "src/server/actions/account.ts", "has": "queueAccountEmail('account_security_notice'", "open": "No notice for a new sign-in or an email change, only a password change."},
       "buyback": {"file": "db/migrations/0014_sales_offers.sql", "has": "perform app.notify('account_security_notice', s.email", "open": "No notice for a sign-in from a new device."},
       "tokenrocket": {"file": "db/migrations/0056_notice_gaps.sql", "has": "account_security_notice"},
@@ -828,7 +828,7 @@
     }},
     {"id": "quote-builder-flow", "title": "Staff turn a request into a quote in one guided step with preview, editable price, missing-item checklist and partial details allowed.", "priority": 2, "from": ["REQ-007", "REQ-203", "REQ-227", "REQ-409", "REQ-570", "REQ-389", "REQ-347", "REQ-571", "REQ-218", "REQ-700", "REQ-819", "REQ-860", "REQ-881", "REQ-1121", "REQ-1146", "REQ-1189", "REQ-1227", "REQ-1243", "REQ-1289", "REQ-1310", "REQ-253", "REQ-255", "REQ-225", "REQ-296", "REQ-013"], "in": {
       "ajar": {"file": "db/migrations/0204_still_to_pay.sql", "has": "create function app.d_request_change(p jsonb)", "open": "Only the lister sends an offer on a waiting request; staff can change price later but have no guided quote with preview and missing item checklist."},
-      "boook": {"file": "src/server/actions/staff.ts", "has": "stayMail('stay_offer_sent', mail(r), `offer:${String(r.offer_id)}`); }", "open": "Staff cannot preview the offer email and page before sending, and withdrawing an offer sends the guest nothing."},
+      "boook": {"file": "src/server/actions/staff.ts", "has": "stayMail('stay_offer_sent', mail(r), `offer:${String(r.offer_id)}`); }", "open": "Staff cannot preview the offer email and page before sending."},
       "zillions": {"file": "db/migrations/0017_quotes.sql", "has": "function app.quote_save("},
       "cleanguys": {"file": "src/server/actions/staff.ts", "has": "act('staff_do', 'quote_save'"},
       "adrunners": {"file": "src/app/staff/bookings/[id]/page.tsx", "has": "action=\"booking_quote\"", "open": "No preview of the email before sending and no checklist of what is missing on the request."},
@@ -1010,13 +1010,14 @@
     }},
     {"id": "uptime-alerts", "title": "Admin is alerted when a page or service fails its check and when it recovers.", "priority": 2, "from": ["email:staff_site_alert", "email:staff_site_recovered", "job:carmacars-uptime"], "in": {
       "ajar": {"file": "src/server/jobs/tick.ts", "has": "api<Notices & { problems: number }>('tick_health')"},
-      "boook": {"file": "src/app/healthz/route.ts", "has": "export const GET = () => new Response('ok', { headers: { 'cache-contro", "open": "The site has health routes and self-healing, but nothing in this code alerts a person when the whole site is down; an outside monitor is a setup step not visible here."},
+      "boook": {"no": "Done once for every business on the shared server: infra/systemd/almash-health.timer checks each site from outside the app and alerts an Admin when it fails and when it is back."},
       "zillions": {"file": "src/server/tick.ts", "has": "{ name: 'site_watch', every: 5, run: () => call('site_watch') }"},
-      "cleanguys": {"file": "src/server/tick.ts", "has": "async function siteCheck()", "open": "The check only asks the database from inside the app, so a page or the whole site being down raises no alert from here."},
-      "adrunners": {"file": "db/migrations/0045_r50_self_heal.sql", "has": "^web_unhealthy$", "open": "Nothing in this repo checks public pages from outside and no recovery message was found; it relies on a server agent not in this copy."},
+      "cleanguys": {"no": "Done once for every business on the shared server: infra/systemd/almash-health.timer checks each site from outside the app and alerts an Admin when it fails and when it is back."},
+      "adrunners": {"no": "Done once for every business on the shared server: infra/systemd/almash-health.timer checks each site from outside the app and alerts an Admin when it fails and when it is back."},
       "buyback": {"file": "src/app/api/health/route.ts", "has": "checkSchema(Number(SCHEMA_MARKER)"},
-      "tokenrocket": {"file": "db/migrations/0012_alert_emails.sql", "has": "staff_site_alert", "open": "Job failures and site alerts are emailed. No check in this code that pages or services answer (server timers are outside the copy given)."},
-      "piggybank": {"file": "src/server/jobs.ts", "has": "'staff_site_recovered'"}
+      "tokenrocket": {"no": "Done once for every business on the shared server: infra/systemd/almash-health.timer checks each site from outside the app and alerts an Admin when it fails and when it is back."},
+      "piggybank": {"file": "src/server/jobs.ts", "has": "'staff_site_recovered'"},
+      "hub": {"file": "infra/systemd/almash-health.service", "has": "almash health --quiet"}
     }},
     {"id": "job-failure-self-heal", "title": "Failed jobs retry or heal from a known list, raise one To do and triage open errors.", "priority": 2, "from": ["email:staff_job_failed", "job:carmacars-heal", "job:carmacars-crash-todos", "REQ-196", "REQ-542", "REQ-148", "REQ-1013", "REQ-1015", "REQ-1295", "REQ-1405", "email:staff_usage_alert", "job:carmacars-usage", "job:web-usage", "REQ-043", "REQ-159", "REQ-368", "REQ-388", "REQ-466", "REQ-198", "REQ-333"], "in": {
       "ajar": {"file": "src/server/jobs/tick.ts", "has": "heal: () => api('job_heal')"},
@@ -1029,14 +1030,15 @@
       "piggybank": {"file": "src/server/jobs.ts", "has": "('heal_tick_report', { p: rows(out) })"}
     }},
     {"id": "backups", "title": "Encrypted backups and restore tests run daily with an off-server copy.", "priority": 2, "from": ["REQ-725", "REQ-1410", "job:carmacars-cron-history-purge", "job:carmacars-rate-limit-purge", "job:carmacars-req1096-lens-housekeeping", "REQ-115", "REQ-367", "REQ-1457"], "in": {
-      "ajar": {"file": "docs/hosting/README.md", "has": "restore the database from the infra backup", "open": "No backup or restore test job is in this repo or the hub copy given; it relies on server infra backups that could not be verified here."},
-      "boook": {"file": "docs/handoff/BUILD_PLAN.md", "has": "covers every database |", "open": "Backups live in server tooling outside this copy, so a working backup and restore test for this database could not be confirmed here."},
+      "ajar": {"no": "Done once for every business on the shared server: infra/systemd/almash-backup.timer and almash-wal-push.timer copy every database, infra/backup/offsite-restore-test.sh restores the copy."},
+      "boook": {"no": "Done once for every business on the shared server: infra/systemd/almash-backup.timer and almash-wal-push.timer copy every database, infra/backup/offsite-restore-test.sh restores the copy."},
       "zillions": {"file": "db/migrations/0016_r1_finish.sql", "has": "'The weekly restore test of the backup'"},
-      "cleanguys": {"open": "No backup or restore test is in the brand code (searched backup, restore). The shared server may run them; that was not in this copy."},
-      "adrunners": {"open": "No backup or restore test job is in this repo; docs say the platform infra owns it, and that infra is not in the copies checked, so it is unproven."},
+      "cleanguys": {"no": "Done once for every business on the shared server: infra/systemd/almash-backup.timer and almash-wal-push.timer copy every database, infra/backup/offsite-restore-test.sh restores the copy."},
+      "adrunners": {"no": "Done once for every business on the shared server: infra/systemd/almash-backup.timer and almash-wal-push.timer copy every database, infra/backup/offsite-restore-test.sh restores the copy."},
       "buyback": {"file": "docs/handoff/SETUP.md", "has": "kept between deploys and in the nightly backup"},
-      "tokenrocket": {"file": "docs/hosting/README.md", "has": "outside its container and in the nightly backup", "open": "Only the documentation mentions the nightly backup; no backup, restore test or off-server copy script is in the copied code, so it could not be verified."},
-      "piggybank": {"file": "docs/hosting/README.md", "has": "a nightly restore test", "open": "Only the documentation describes the backup timers and restore test; the infra scripts are not in the copied code, so it could not be verified. No off-server copy seen."}
+      "tokenrocket": {"no": "Done once for every business on the shared server: infra/systemd/almash-backup.timer and almash-wal-push.timer copy every database, infra/backup/offsite-restore-test.sh restores the copy."},
+      "piggybank": {"file": "docs/hosting/README.md", "has": "a nightly restore test", "open": "Only the documentation describes the backup timers and restore test; the infra scripts are not in the copied code, so it could not be verified. No off-server copy seen."},
+      "hub": {"file": "infra/systemd/almash-backup.service", "has": "almash backup"}
     }},
     {"id": "order-flow-clarity", "title": "Each step from request to paid is said once, with clear wording that a request is not yet an order and a clear next button.", "priority": 2, "from": ["REQ-011", "REQ-179", "REQ-697", "REQ-822", "REQ-985", "REQ-1000", "REQ-1313", "REQ-1430", "REQ-1432", "REQ-628", "REQ-685", "REQ-818", "REQ-816", "REQ-1065", "REQ-1066"], "in": {
       "ajar": {"file": "src/features/rentals/next.ts", "has": "This offer has expired"},
@@ -1049,7 +1051,7 @@
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "progress-saved", "title": "Request, upload and signing progress survives a refresh or lost connection.", "priority": 2, "from": ["REQ-1287", "REQ-1312", "REQ-321", "REQ-1436", "REQ-1439"], "in": {
-      "ajar": {"file": "src/app/(site)/request/[item]/page.tsx", "has": "<KeepDraft id={`ask-"},
+      "ajar": {"file": "src/app/(site)/request/[item]/page.tsx", "has": "<KeepDraft id={asked.start"},
       "boook": {"file": "src/features/site/RequestForm.tsx", "has": "useKept(`stay-${listing.slug}`, { name: \"\", email: \"\", phone: \"\", mess"},
       "zillions": {"file": "src/features/forms/UnsentForms.tsx", "has": "@almash/kit/leads/capture"},
       "cleanguys": {"file": "src/features/quote/draft.ts", "has": "export const saveDraft ="},
@@ -1110,7 +1112,7 @@
     }},
     {"id": "sales-portal-tools", "title": "Sales sees contact details and next steps and can create, edit, extend and collect on quotes.", "priority": 2, "from": ["REQ-377", "REQ-511", "REQ-568", "REQ-265", "REQ-419", "REQ-025", "REQ-027"], "in": {
       "ajar": {"file": "src/features/staff/menu.ts", "has": "label: 'Book it now', roles: [S, M]", "open": "Marketing (sales) can book for a renter and work leads but cannot open Rent requests to extend or collect payment."},
-      "boook": {"file": "src/server/actions/staff.ts", "has": "'booking_create', { listing_id: s(f, 'listing_id'), name: s(f, 'name')"},
+      "boook": {"file": "src/server/actions/staff.ts", "has": "return run(f, 'staff_do', 'booking_create', p, async (r) =>"},
       "zillions": {"file": "src/features/staff/nav.ts", "has": "sales: [\"/staff\", \"/staff/leads\", \"/staff/quotes\""},
       "cleanguys": {"file": "src/app/staff/leads/[id]/page.tsx", "has": "<ActionForm action={quoteLead} label=\"Build the quote\""},
       "adrunners": {"file": "src/app/staff/leads/page.tsx", "has": "from '@almash/kit/leads/call'"},
@@ -1119,14 +1121,14 @@
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "activity-log", "title": "One newest-first log per customer shows messages, calls and site use with filters.", "priority": 2, "from": ["REQ-477"], "in": {
-      "ajar": {"file": "db/migrations/0013_staff_and_hub.sql", "has": "create function app.d_activity", "open": "The staff Activity log is the last 200 events for everyone and the account page timeline is short; no one log per customer holds messages, calls and site use with filters."},
-      "boook": {"file": "db/migrations/0009_work.sql", "has": "function app.activity_add(p_verb text, p_object_kind text, p_object_id", "open": "Staff see one global activity list, but a stay, guest or owner record has no history timeline of its own."},
-      "zillions": {"file": "db/migrations/0094_staff_desk.sql", "has": "function app.customer_note_set(p jsonb)", "open": "The customer page lists orders, claims and reviews, but there is no one newest-first log of messages, calls and site use with filters."},
-      "cleanguys": {"file": "db/migrations/0016_staff_door.sql", "has": "create function app.activity_list(p jsonb)", "open": "There is one business-wide activity feed, not one log per client with messages, calls and site use."},
-      "adrunners": {"file": "src/app/staff/advertisers/[id]/page.tsx", "has": "'staff_read', 'advertiser', { id }", "open": "No one newest first timeline per advertiser that mixes messages, calls and site use with filters."},
-      "buyback": {"file": "db/migrations/0017_sales_ops.sql", "has": "create function app.lead_person(p jsonb)", "open": "A person view lists their leads and sales, but messages, calls and site use are not one filtered newest-first timeline per customer."},
-      "tokenrocket": {"file": "src/app/staff/activity/page.tsx", "has": "door<{ rows:", "open": "One global activity list searched by text. No timeline per client that shows messages and site use together with filters."},
-      "piggybank": {"file": "src/app/staff/cardholders/[id]/page.tsx", "has": "<h2>Support messages</h2>", "open": "A cardholder record shows messages and notes but not one newest-first timeline with site use and filters."}
+      "ajar": {"file": "db/migrations/0013_staff_and_hub.sql", "has": "create function app.d_activity", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."},
+      "boook": {"file": "db/migrations/0009_work.sql", "has": "function app.activity_add(p_verb text, p_object_kind text, p_object_id", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."},
+      "zillions": {"file": "db/migrations/0094_staff_desk.sql", "has": "function app.customer_note_set(p jsonb)", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."},
+      "cleanguys": {"file": "db/migrations/0016_staff_door.sql", "has": "create function app.activity_list(p jsonb)", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."},
+      "adrunners": {"file": "src/app/staff/advertisers/[id]/page.tsx", "has": "'staff_read', 'advertiser', { id }", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."},
+      "buyback": {"file": "db/migrations/0017_sales_ops.sql", "has": "create function app.lead_person(p jsonb)", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."},
+      "tokenrocket": {"file": "src/app/staff/activity/page.tsx", "has": "door<{ rows:", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."},
+      "piggybank": {"file": "src/app/staff/cardholders/[id]/page.tsx", "has": "<h2>Support messages</h2>", "open": "No one history per person, newest first, with messages, mail, calls, payments and site visits. It comes with the kit inbox (History tab), which this business has not installed."}
     }},
     {"id": "staff-todos", "title": "Staff get To dos and alerts for anything needing action, one per event, grouped, and they close themselves.", "priority": 2, "from": ["email:staff_approval_needed", "job:carmacars-staff-alerts", "job:carmacars-ops-watch", "job:carmacars-todo-sweep", "job:carmacars-task-hygiene", "job:carmacars-staff-reminders", "REQ-817", "REQ-1022", "REQ-1082", "REQ-1083", "REQ-1091", "REQ-1375", "REQ-1201"], "in": {
       "ajar": {"file": "db/migrations/0195_todo_rules.sql", "has": "todo_rules_apply"},
@@ -1405,6 +1407,228 @@
     }},
     {"id": "time-clock-location", "title": "Staff clock in with reminders and, after consent, location shows on check-in and the live map.", "priority": 3, "from": ["job:carmacars-va-clock", "job:carmacars-va-breaks-idle", "email:staff_location_policy", "REQ-488", "job:carmacars-field-shift-jobs", "job:carmacars-field-shift-offers", "job:carmacars-field-shift-plan", "REQ-054", "REQ-053", "REQ-483", "REQ-525", "REQ-537", "REQ-056", "REQ-150"], "in": {
       "hub": {"open": "No clock in or out, shifts, idle or break reminders, location consent or staff location on a map. The hub live map shows website visitors only. Searched clock in, shifts, location consent."}
+    }},
+    {"id": "follow-ups-to-the-end", "title": "A person who asked and went quiet hears from us up to four times over the first days, by day, and a late step is seen.", "priority": 1, "from": ["REQ-1500", "email:sales_form_follow_up", "job:carmacars-follow-ups-late"], "in": {
+      "ajar": {"file": "db/migrations/0256_follow_ups.sql", "has": "function app._agent_follow_due(", "open": "The steps go by email only: nobody who left just a phone number is followed up."},
+      "boook": {"file": "db/migrations/0257_follow_ups.sql", "has": "function app._agent_follow_due(", "open": "The steps go by email only: nobody who left just a phone number is followed up."},
+      "zillions": {"file": "db/migrations/0209_follow_ups.sql", "has": "function app._agent_follow_due(", "open": "The steps go by email only: nobody who left just a phone number is followed up."},
+      "cleanguys": {"file": "db/migrations/0214_follow_ups.sql", "has": "function app._agent_follow_due(", "open": "The steps go by email only: nobody who left just a phone number is followed up."},
+      "adrunners": {"open": "A lead that goes quiet only makes a To do (lead_follow). No message goes to the person by itself: install the kit follow-ups (1, 2 and 4 days, by day) and its late check, as buyback 0164_follow_ups.sql did."},
+      "tokenrocket": {"file": "db/migrations/0144_follow_ups.sql", "has": "function app._agent_follow_due("},
+      "buyback": {"file": "db/migrations/0164_follow_ups.sql", "has": "function app._agent_follow_due(", "open": "The steps go by email only: nobody who left just a phone number is followed up."},
+      "piggybank": {"file": "db/migrations/0134_lead_answers.sql", "has": "follow_ups_late"}
+    }},
+    {"id": "chat-speaks-first", "title": "The website chat offers help first, with a line about the page the visitor is on.", "priority": 2, "from": ["REQ-1501"], "in": {
+      "ajar": {"file": "src/features/site/PublicChat.tsx", "has": "nudges={"},
+      "boook": {"file": "src/features/site/ChatBox.tsx", "has": "@almash/kit/chat/nudge"},
+      "zillions": {"file": "src/features/layout/StorefrontLayout.tsx", "has": "nudges={chatLines}"},
+      "cleanguys": {"file": "src/features/chat/PublicChat.tsx", "has": "nudges={"},
+      "adrunners": {"open": "The chat button waits for a click. ChatWidget in src/app/(site)/layout.tsx gets no nudges; the kit part (chat/nudge) is ready and needs only the lines per page."},
+      "tokenrocket": {"file": "src/features/site/public-chat.tsx", "has": "nudges={"},
+      "buyback": {"file": "src/features/chat/ChatWidget.tsx", "has": "udge"},
+      "piggybank": {"file": "src/components/chat-nudge.tsx", "has": "udge"}
+    }},
+    {"id": "agents-learn-from-staff", "title": "An agent reads what a person of the team wrote or corrected, keeps the lesson and never answers over that person.", "priority": 1, "from": ["REQ-1504", "REQ-1505"], "in": {
+      "ajar": {"file": "db/migrations/0261_agents_learn.sql", "has": "function app._agent_lesson_save("},
+      "boook": {"file": "db/migrations/0261_agents_learn.sql", "has": "function app._agent_lesson_save("},
+      "zillions": {"file": "db/migrations/0210_agents_learn.sql", "has": "function app._agent_lesson_save("},
+      "cleanguys": {"file": "db/migrations/0221_agents_learn.sql", "has": "function app._agent_lesson_save("},
+      "adrunners": {"open": "The agents keep no lessons from staff corrections: port *_agents_learn.sql (tokenrocket 0145 is the smallest) with the Lessons card on the agents page."},
+      "tokenrocket": {"file": "db/migrations/0145_agents_learn.sql", "has": "function app._agent_lesson_save("},
+      "buyback": {"file": "db/migrations/0165_agents_learn.sql", "has": "function app._agent_lesson_save("},
+      "piggybank": {"file": "db/migrations/0135_agents_learn.sql", "has": "_agent_lesson_save"}
+    }},
+    {"id": "agents-send-what-staff-ask", "title": "What a person of the team asks an agent to send goes out, and no follow-up leaves in the evening or at night.", "priority": 2, "from": ["REQ-1524"], "in": {
+      "ajar": {"file": "db/migrations/0271_agents_same_person.sql", "has": "r.last_at > p_now - interval '7 days'", "open": "What the team asks an agent to send goes out. The evening rule is missing: port tokenrocket 0149_agents_evening.sql."},
+      "boook": {"file": "db/migrations/0267_agents_same_person.sql", "has": "r.last_at > p_now - interval '7 days'", "open": "What the team asks an agent to send goes out. The evening rule is missing: port tokenrocket 0149_agents_evening.sql."},
+      "zillions": {"open": "A message the team asks an agent to send is still held back by the limits meant for the agent itself, and a follow-up can go out late in the evening. Port tokenrocket 0148_agents_same_person.sql and 0149_agents_evening.sql."},
+      "cleanguys": {"file": "db/migrations/0223_agents_evening.sql", "has": "Nothing was sent by the evening. It comes back in the morning."},
+      "adrunners": {"open": "A message the team asks an agent to send is still held back by the limits meant for the agent itself, and a follow-up can go out late in the evening. Port tokenrocket 0148_agents_same_person.sql and 0149_agents_evening.sql."},
+      "tokenrocket": {"file": "db/migrations/0149_agents_evening.sql", "has": "Nothing was sent by the evening. It comes back in the morning."},
+      "buyback": {"open": "A message the team asks an agent to send is still held back by the limits meant for the agent itself, and a follow-up can go out late in the evening. Port tokenrocket 0148_agents_same_person.sql and 0149_agents_evening.sql."},
+      "piggybank": {"open": "A message the team asks an agent to send is still held back by the limits meant for the agent itself, and a follow-up can go out late in the evening. Port tokenrocket 0148_agents_same_person.sql and 0149_agents_evening.sql."}
+    }},
+    {"id": "agents-calm-and-true", "title": "An agent judges how big a problem is, stays calm, promises nothing it cannot do and corrects our own mistake at once.", "priority": 1, "from": ["REQ-1492", "REQ-1493", "REQ-1506", "REQ-1511"], "in": {
+      "hub": {"file": "agents/briefs/site.md", "has": "Judge how big a problem is before you answer", "open": "The brief has no line that forbids asking a customer for \"updates\", and the agents of PiggyBank do not read this brief: add one line to agents/briefs/site.md and the same words to the agent rules in PiggyBank."}
+    }},
+    {"id": "agents-field-jobs", "title": "An agent never takes a field job from the person who has it.", "priority": 2, "from": ["REQ-1491"], "in": {
+      "ajar": {"no": "No field staff: a lister and a renter meet."},
+      "boook": {"file": "db/migrations/0151_agent_guards.sql", "has": "Somebody has this turnover. A person moves it."},
+      "zillions": {"no": "No field staff: work is printed and shipped."},
+      "cleanguys": {"file": "db/migrations/0139_agent_guards.sql", "has": "A person has this To do. Leave it to them."},
+      "adrunners": {"no": "The agents have no tool that gives a route to a distributor; staff do it."},
+      "tokenrocket": {"no": "No field staff: the work is done online."},
+      "buyback": {"no": "No field staff: sellers ship or drop off."},
+      "piggybank": {"no": "No field staff: an online card."}
+    }},
+    {"id": "confirmation-complete", "title": "A confirmation goes out only when the place is known, and a closed or withdrawn offer is always told.", "priority": 1, "from": ["REQ-1490"], "in": {
+      "ajar": {"file": "db/migrations/0054_shipping_profiles.sql", "has": "Write the address for the %"},
+      "boook": {"file": "db/migrations/0029_owners.sql", "has": "select 'Add the street address' as r"},
+      "zillions": {"file": "db/migrations/0017_quotes.sql", "has": "app.email_enqueue('customer_quote_withdrawn'"},
+      "cleanguys": {"file": "db/migrations/0032_quotes_to_jobs.sql", "has": "'client_quote_withdrawn'"},
+      "adrunners": {"file": "db/migrations/0176_emails_and_leads.sql", "has": "quote_withdrawn"},
+      "tokenrocket": {"file": "db/migrations/0130_closed_is_closed.sql", "has": "'proposal_withdrawn'"},
+      "buyback": {"file": "db/migrations/0164_follow_ups.sql", "has": "'offer_expired'"},
+      "piggybank": {"no": "No booking with a place, a date or a deposit: an order is confirmed by the payment itself."}
+    }},
+    {"id": "extension-approves-itself", "title": "More days are agreed at once when they are free and paid, without waiting for a person.", "priority": 1, "from": ["REQ-1518"], "in": {
+      "ajar": {"file": "db/migrations/0073_rental_charges.sql", "has": "function app.api_extension_ask(", "open": "Extra days wait for the lister for up to 12 hours (extension_answer_hours) and then lapse, also when nothing else is booked, unless the listing takes instant bookings. Rentals by the hour and pay at pickup cannot be extended. Approve at once in app.api_extension_ask when the days are free and the lister has not said no beforehand."},
+      "boook": {"file": "db/migrations/0203_still_to_pay.sql", "has": "function app.extension_quote(", "open": "A guest who wants more nights always waits for a person (app.account_ask makes a To do), although extension_quote knows the price and date_conflicts knows the nights are free. Approve at once and show the payment."},
+      "zillions": {"no": "Nothing is rented by the day, so there is nothing to extend."},
+      "cleanguys": {"no": "A job has hours, not days; added hours are priced and accepted on the job."},
+      "adrunners": {"no": "A run is one delivery on one day; a second run is a new order."},
+      "tokenrocket": {"no": "Nothing is rented by the day, so there is nothing to extend."},
+      "buyback": {"no": "Nothing is rented by the day, so there is nothing to extend."},
+      "piggybank": {"no": "Nothing is rented by the day, so there is nothing to extend."}
+    }},
+    {"id": "no-charge-on-paid-money", "title": "No automatic charge runs on money that is already paid, and money paid twice is seen the same day.", "priority": 1, "from": ["REQ-1517"], "in": {
+      "ajar": {"file": "db/migrations/0204_still_to_pay.sql", "has": "'paid_for_nothing'"},
+      "boook": {"file": "db/migrations/0144_card_money.sql", "has": "Paid twice on"},
+      "zillions": {"file": "db/migrations/0216_etransfer_match.sql", "has": "function app.order_money_in(", "open": "Nobody is told when an order is paid twice (card and e-Transfer): order_money_in adds it up, and no To do says give back."},
+      "cleanguys": {"file": "src/app/staff/jobs/[id]/page.tsx", "has": "too much was paid", "open": "The job page shows \"too much was paid\", but only to a person who opens that job. Raise a Finance To do when balance_cents falls below zero."},
+      "adrunners": {"file": "db/migrations/0057_reconciliation.sql", "has": "'overpaid', coalesce((select"},
+      "tokenrocket": {"file": "db/migrations/0027_crypto_payments.sql", "has": "perform app.todo_open('crypto_overpaid:'"},
+      "buyback": {"no": "BuyBack pays the seller. It never charges a customer by itself."},
+      "piggybank": {"file": "db/migrations/0069_access_and_approvals.sql", "has": "A concierge order was paid twice"}
+    }},
+    {"id": "deposit-named-only-when-held", "title": "An email or page names a deposit only when we hold one.", "priority": 1, "from": [], "in": {
+      "ajar": {"open": "The late return, claim closed and claim approved emails always speak of a deposit hold, also on a rental without one (src/emails/templates.ts: renter_late_return_first, renter_late_return_final, renter_claim_closed, lister_claim_decided). Pass deposit_cents from the database and word it both ways."},
+      "boook": {"open": "The late check-out email says the fee \"was added\" and \"is taken from your damage deposit hold\", while tick_operations only proposes the charge and a stay may have no hold (emails/src/templates.ts: late_check_out_fee). Say it is proposed, and name the hold only when there is one."},
+      "zillions": {"no": "No deposit is taken or held here."},
+      "cleanguys": {"file": "db/migrations/0219_emails_and_leads.sql", "has": "deposit_cents"},
+      "adrunners": {"no": "No deposit is taken or held here."},
+      "tokenrocket": {"file": "src/emails/r2-templates.ts", "has": "d.kind === 'deposit' ?"},
+      "buyback": {"no": "No deposit is taken or held here."},
+      "piggybank": {"no": "No deposit is taken or held here."}
+    }},
+    {"id": "day-count-says-return-time", "title": "Where the number of days stands, the return day and time stand beside it.", "priority": 2, "from": ["REQ-1525"], "in": {
+      "ajar": {"open": "Requests, offers and emails say \"3 days\" with no return time, and a rental by the day has no agreed hour at all (requestFacts in src/emails/templates.ts, the request page). Take the hour from the listing, show \"back by Friday 6:00 pm\"."},
+      "boook": {"file": "src/app/(site)/account/stays/[number]/page.tsx", "has": "check_out_time", "open": "Only the arrival and departure mails say the check-out hour. The offer, the price box and the receipt show dates only (stayRows, stayFacts)."},
+      "zillions": {"no": "Nothing is rented by the day, so there is no return time."},
+      "cleanguys": {"no": "Nothing is rented by the day, so there is no return time."},
+      "adrunners": {"no": "Nothing is rented by the day, so there is no return time."},
+      "tokenrocket": {"no": "Nothing is rented by the day, so there is no return time."},
+      "buyback": {"no": "Nothing is rented by the day, so there is no return time."},
+      "piggybank": {"no": "Nothing is rented by the day, so there is no return time."}
+    }},
+    {"id": "agreed-return-time-kept", "title": "A later return time a person agreed to is on the record, and no late mail or fee goes out against it.", "priority": 1, "from": ["REQ-1507"], "in": {
+      "ajar": {"open": "Staff and listers cannot put an agreed later time on a running rental: only paid extra days exist. app.api_tick_trust sends the late mails and the lister can claim late days, although a message said it was fine. Add \"later time agreed\" to the rental (lister, staff and agent tool) and read it in api_tick_trust."},
+      "boook": {"file": "db/migrations/0145_stay_asks.sql", "has": "out_time_agreed = case when a.kind = 'late_check_out'"},
+      "zillions": {"no": "Nothing is rented by the day, so there is no return time."},
+      "cleanguys": {"no": "Nothing is rented by the day, so there is no return time."},
+      "adrunners": {"no": "Nothing is rented by the day, so there is no return time."},
+      "tokenrocket": {"no": "Nothing is rented by the day, so there is no return time."},
+      "buyback": {"no": "Nothing is rented by the day, so there is no return time."},
+      "piggybank": {"no": "Nothing is rented by the day, so there is no return time."}
+    }},
+    {"id": "alerts-before-the-event", "title": "Every job, alert and email comes before the event it is about, and one that is over is never sent.", "priority": 1, "from": ["REQ-1502"], "in": {
+      "ajar": {"file": "db/migrations/0229_no_silent_waits.sql", "has": "function app.api_mail_late("},
+      "boook": {"file": "db/migrations/0233_waiting.sql", "has": "function app.mail_drop_late("},
+      "zillions": {"file": "db/migrations/0180_nothing_silent.sql", "has": "function app.outbox_drop_late("},
+      "cleanguys": {"file": "db/migrations/0188_quiet_and_on_time.sql", "has": "function app.mail_late("},
+      "adrunners": {"open": "Mail that waited (the sender was down, a limit was reached) goes out at any age: app.outbox_due has no rule for when a message is over. Port outbox_drop_late from Zillions with a time per code."},
+      "tokenrocket": {"file": "db/migrations/0141_emails_and_leads.sql", "has": "late_minutes"},
+      "buyback": {"open": "Mail that waited (the sender was down, a limit was reached) goes out at any age: app.outbox_due has no rule for when a message is over. Port outbox_drop_late from Zillions with a time per code."},
+      "piggybank": {"file": "db/migrations/0079_comms_status_terms.sql", "has": "_staff_mail_after"}
+    }},
+    {"id": "failed-job-stays-visible", "title": "A job that fails is shown and told until it works again.", "priority": 1, "from": ["REQ-1514"], "in": {
+      "ajar": {"open": "A job that runs once a day or a week and fails leaves the problem list after two hours as \"gone by itself\", before it ever ran again: app.heal_signals reads only failures of the last 2 hours. Keep it until the next run of that job is good (kit packages/kit/src/sql/self-heal.sql.tmpl, then one patch here)."},
+      "cleanguys": {"open": "A job that runs once a day or a week and fails leaves the problem list after two hours as \"gone by itself\", before it ever ran again: app.heal_signals reads only failures of the last 2 hours. Keep it until the next run of that job is good (kit packages/kit/src/sql/self-heal.sql.tmpl, then one patch here)."},
+      "adrunners": {"open": "A job that runs once a day or a week and fails leaves the problem list after two hours as \"gone by itself\", before it ever ran again: app.heal_signals reads only failures of the last 2 hours. Keep it until the next run of that job is good (kit packages/kit/src/sql/self-heal.sql.tmpl, then one patch here)."},
+      "tokenrocket": {"open": "A job that runs once a day or a week and fails leaves the problem list after two hours as \"gone by itself\", before it ever ran again: app.heal_signals reads only failures of the last 2 hours. Keep it until the next run of that job is good (kit packages/kit/src/sql/self-heal.sql.tmpl, then one patch here)."},
+      "piggybank": {"open": "A job that runs once a day or a week and fails leaves the problem list after two hours as \"gone by itself\", before it ever ran again: app.heal_signals reads only failures of the last 2 hours. Keep it until the next run of that job is good (kit packages/kit/src/sql/self-heal.sql.tmpl, then one patch here)."},
+      "boook": {"file": "db/migrations/0017_r1_leftovers.sql", "has": "function app.job_results(", "open": "A job that runs once a day or a week and fails leaves the problem list after two hours as \"gone by itself\", before it ever ran again: app.heal_signals reads only failures of the last 2 hours. Keep it until the next run of that job is good (kit packages/kit/src/sql/self-heal.sql.tmpl, then one patch here)."},
+      "zillions": {"file": "db/migrations/0180_nothing_silent.sql", "has": "function app.jobs_watch("},
+      "buyback": {"file": "db/migrations/0017_sales_ops.sql", "has": "function app.site_checks_run("}
+    }},
+    {"id": "no-customer-hidden-by-filter", "title": "A customer is never lost in a mail filter: what was set aside is on a page, with the reason, and one tap brings it back.", "priority": 1, "from": ["REQ-1509"], "in": {
+      "ajar": {"open": "Mail set aside as automatic, advertising or \"too many\" gets no To do and stands on no page: app.inbound_mail_list has no caller. A customer put there by mistake is lost. Show it with the reason and one button \"This is a customer\" (buyback has it: src/app/staff/(sales)/leads/page.tsx)."},
+      "boook": {"open": "Mail set aside as automatic, advertising or \"too many\" gets no To do and stands on no page: app.inbound_mail_list has no caller. A customer put there by mistake is lost. Show it with the reason and one button \"This is a customer\" (buyback has it: src/app/staff/(sales)/leads/page.tsx)."},
+      "zillions": {"open": "Mail set aside as automatic, advertising or \"too many\" gets no To do and stands on no page: app.inbound_mail_list has no caller. A customer put there by mistake is lost. Show it with the reason and one button \"This is a customer\" (buyback has it: src/app/staff/(sales)/leads/page.tsx)."},
+      "cleanguys": {"open": "Mail set aside as automatic, advertising or \"too many\" gets no To do and stands on no page: app.inbound_mail_list has no caller. A customer put there by mistake is lost. Show it with the reason and one button \"This is a customer\" (buyback has it: src/app/staff/(sales)/leads/page.tsx)."},
+      "adrunners": {"open": "Mail to the business never reaches the site, so nobody sees here that a customer wrote. Port the mail intake (tokenrocket 0143_emails_answered.sql and the SES inbound route)."},
+      "tokenrocket": {"open": "Mail set aside as automatic, advertising or \"too many\" gets no To do and stands on no page: app.inbound_mail_list has no caller. A customer put there by mistake is lost. Show it with the reason and one button \"This is a customer\" (buyback has it: src/app/staff/(sales)/leads/page.tsx)."},
+      "buyback": {"file": "src/app/staff/(sales)/leads/page.tsx", "has": "'emails_set_aside'"},
+      "piggybank": {"open": "Mail to the business never reaches the site, so nobody sees here that a cardholder wrote. Port the mail intake (tokenrocket 0143_emails_answered.sql and the SES inbound route)."}
+    }},
+    {"id": "view-as-read-only", "title": "An Admin sees a person's account exactly as that person does, and can change nothing there.", "priority": 2, "from": ["REQ-1523"], "in": {
+      "ajar": {"open": "An Admin cannot open a customer account and see what that person sees. Add \"View as\" that shows every page and refuses every change (pattern: piggybank _view_as_start)."},
+      "boook": {"open": "An Admin cannot open a customer account and see what that person sees. Add \"View as\" that shows every page and refuses every change (pattern: piggybank _view_as_start)."},
+      "zillions": {"open": "An Admin cannot open a customer account and see what that person sees. Add \"View as\" that shows every page and refuses every change (pattern: piggybank _view_as_start)."},
+      "cleanguys": {"open": "An Admin cannot open a customer account and see what that person sees. Add \"View as\" that shows every page and refuses every change (pattern: piggybank _view_as_start)."},
+      "adrunners": {"file": "src/app/staff/advertisers/[id]/page.tsx", "has": "view-as-banner"},
+      "tokenrocket": {"open": "An Admin cannot open a customer account and see what that person sees. Add \"View as\" that shows every page and refuses every change (pattern: piggybank _view_as_start)."},
+      "buyback": {"file": "src/app/admin/sellers/[id]/page.tsx", "has": "Viewing as"},
+      "piggybank": {"file": "db/migrations/0010_account_extras.sql", "has": "_view_as_start"}
+    }},
+    {"id": "staff-phone-correct", "title": "An Admin corrects a staff phone, with a reason, and failing texts to one phone raise one alert.", "priority": 1, "from": ["REQ-1498"], "in": {
+      "hub": {"file": "hub/db/migrations/0040_staff_details.sql", "has": "phone_e164", "open": "Only the person can change the phone on their own account (hub/src/app/(portal)/(skeleton)/preferences). An Admin has no way to correct a wrong one, and no alert comes when texts to one staff phone keep failing."}
+    }},
+    {"id": "failed-page-told", "title": "A page that fails tells the team at once, and a slow desk page is noticed before a person complains.", "priority": 2, "from": ["REQ-1519"], "in": {
+      "ajar": {"file": "db/migrations/0088_r5_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},
+      "boook": {"file": "db/migrations/0057_r50_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},
+      "zillions": {"file": "db/migrations/0064_r50_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},
+      "cleanguys": {"file": "db/migrations/0063_r50_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},
+      "adrunners": {"file": "db/migrations/0045_r50_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},
+      "tokenrocket": {"file": "db/migrations/0043_r5_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},
+      "buyback": {"file": "db/migrations/0067_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},
+      "piggybank": {"file": "db/migrations/0042_self_heal.sql", "has": "crash_todos_sweep", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."}
+    }},
+    {"id": "nightly-walk", "title": "Every page is walked each night at phone and desktop size, and a page wider than the screen is a fault.", "priority": 2, "from": ["REQ-1503", "REQ-1516"], "in": {
+      "hub": {"file": "simulate/look.mjs", "has": "de.scrollWidth > de.clientWidth + 1"}
+    }},
+    {"id": "book-by-category", "title": "A customer can ask for a kind of thing with a price to start from, without choosing one item.", "priority": 2, "from": ["REQ-1515"], "in": {
+      "ajar": {"file": "src/app/(site)/pick/page.tsx", "has": "@almash/kit/by-category"},
+      "boook": {"file": "src/app/(site)/page.tsx", "has": "@almash/kit/by-category"},
+      "zillions": {"file": "db/migrations/0207_by_category.sql", "has": "by_category"},
+      "cleanguys": {"file": "db/migrations/0212_by_category.sql", "has": "by_category"},
+      "adrunners": {"file": "src/app/(site)/pricing/page.tsx", "has": "@almash/kit/by-category"},
+      "tokenrocket": {"no": "A project is quoted after an enquiry; there are no single items to choose from."},
+      "buyback": {"file": "src/app/layout.tsx", "has": "@almash/kit/by-category"},
+      "piggybank": {"no": "One card with one price list; there is nothing to choose by kind."}
+    }},
+    {"id": "partner-item-confirmed-first", "title": "An item of a partner, or one whose calendar we cannot read, is confirmed with the partner before it is promised.", "priority": 1, "from": ["REQ-1513", "REQ-1521"], "in": {
+      "ajar": {"file": "db/migrations/0067_ical_map_listers.sql", "has": "function app.api_ical_result(", "open": "Instant booking stays on while the outside calendar of a listing cannot be read: after some failed tries only the lister gets an email. Turn it into a request until the calendar is read again (app.instant_ok or rental_create)."},
+      "boook": {"file": "db/migrations/0020_r2_stays.sql", "has": "function app.feed_result(", "open": "Instant booking stays on while the outside calendar of a place cannot be read: after three failed tries there is only an alert. In app.capture make it a request until the feed is read again."},
+      "zillions": {"no": "Print shops are routed after the order; a shop that says no is replaced and the customer sees nothing of it."},
+      "cleanguys": {"no": "The client is given a date by Dispatch, not by a crew company: a crew that says no is replaced before the day."},
+      "adrunners": {"no": "The slots are our own and are held in our own calendar."},
+      "tokenrocket": {"no": "The team does the work itself."},
+      "buyback": {"no": "We buy from the seller; no partner has to agree."},
+      "piggybank": {"no": "No partner stock: the card issuer answers at once by its API."}
+    }},
+    {"id": "weekly-search-read", "title": "Every week the search numbers of each business are read, and a fault or a falling page count is told.", "priority": 2, "from": ["REQ-1512", "job:carmacars-seo-week", "job:carmacars-sitemap-counts"], "in": {
+      "hub": {"file": "hub/db/migrations/0051_found_online.sql", "has": "fewer pages offered to search engines"}
+    }},
+    {"id": "past-customer-welcome", "title": "A person who was here before is welcome back: an old late return is no reason to hold a new request.", "priority": 2, "from": ["REQ-1510"], "in": {
+      "ajar": {"file": "db/migrations/0134_lister_tools.sql", "has": "function app.instant_ok("},
+      "boook": {"no": "Nothing here holds or questions a new request for something in the past; only a block by an Admin does."},
+      "zillions": {"no": "Nothing here holds or questions a new request for something in the past; only a block by an Admin does."},
+      "cleanguys": {"no": "Nothing here holds or questions a new request for something in the past; only a block by an Admin does."},
+      "adrunners": {"no": "Nothing here holds or questions a new request for something in the past; only a block by an Admin does."},
+      "tokenrocket": {"no": "Nothing here holds or questions a new request for something in the past; only a block by an Admin does."},
+      "buyback": {"no": "Nothing here holds or questions a new request for something in the past; only a block by an Admin does."},
+      "piggybank": {"no": "Nothing here holds or questions a new request for something in the past; only a block by an Admin does."}
+    }},
+    {"id": "app-open-tab-to-top", "title": "In the phone app, a press on the open tab goes to the real top, with the large title whole.", "priority": 3, "from": [], "in": {
+      "ajar": {"no": "The app has no row of tabs at the bottom, so there is no open tab to press."},
+      "boook": {"open": "Pressing the tab that is already open does nothing. It should go to the top: copy the scroll part of apps/piggybank-native/src/ui/ui.tsx, which goes past the large title on iPhone."},
+      "zillions": {"no": "The app has no row of tabs at the bottom, so there is no open tab to press."},
+      "cleanguys": {"no": "The app has no row of tabs at the bottom, so there is no open tab to press."},
+      "adrunners": {"no": "The app has no row of tabs at the bottom, so there is no open tab to press."},
+      "tokenrocket": {"no": "The app has no row of tabs at the bottom, so there is no open tab to press."},
+      "buyback": {"open": "Pressing the tab that is already open does nothing. It should go to the top: copy the scroll part of apps/piggybank-native/src/ui/ui.tsx, which goes past the large title on iPhone."},
+      "piggybank": {"file": "apps/piggybank-native/src/ui/ui.tsx", "has": "const TOP = Platform.OS === 'ios' ? -10_000 : 0;"}
+    }},
+    {"id": "app-days-right-on-phones", "title": "In the phone app a day is never read back from formatted text, which reads differently on a phone than in a browser.", "priority": 2, "from": [], "in": {
+      "ajar": {"no": "No day or hour is read back from formatted text in this app (searched Jan 1 2027)."},
+      "boook": {"file": "apps/boook-native/src/screens/Admin/logic.ts", "has": "formatToParts"},
+      "zillions": {"file": "apps/zillions-native/src/dates.ts", "has": "export const longDay ="},
+      "cleanguys": {"file": "apps/cleanguys-native/src/ui/month.ts", "has": "export const dayTitle = (d: string) =>"},
+      "adrunners": {"open": "The day a quote must be paid by is made with toLocaleDateString('en-CA') and then read as a date (apps/adrunners-native/src/screens/staff/ops/StaffBooking.tsx, line 128). On a phone that text is not 2026-12-31, so the day is wrong or empty. Give longDate the moment itself."},
+      "tokenrocket": {"no": "No day or hour is read back from formatted text in this app (searched Jan 1 2027)."},
+      "buyback": {"no": "No day or hour is read back from formatted text in this app (searched Jan 1 2027)."},
+      "piggybank": {"file": "apps/piggybank-native/src/dates.ts", "has": "so no time zone can move them"}
     }}
   ],
   "none": [
@@ -1420,6 +1644,7 @@
     {"why": "Cars only: government vehicle forms and registration uploads", "from": ["REQ-1012", "REQ-1186", "REQ-1345"]},
     {"why": "Cars only: traffic tickets and violation notices", "from": ["REQ-617", "REQ-1040"]},
     {"why": "Cars only: device tracking customers with trips and alerts", "from": ["REQ-1180"]},
-    {"why": "An add-on insurance product from a provider only the reference uses", "from": ["REQ-220"]}
+    {"why": "An add-on insurance product from a provider only the reference uses", "from": ["REQ-220"]},
+    {"why": "Choices about one company's own insurer, one named car and its own page list, and a rule about how people work in that repo. They hold no feature another business could use.", "from": ["REQ-1487", "REQ-1494", "REQ-1508", "REQ-1522"]}
   ]
 }
