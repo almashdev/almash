@@ -7,7 +7,7 @@ import { TONE_WORDS, groupPerson, hotOf, type AlertGroup, type FeedAlert } from 
 // visitor. For a server page only: the rows carry the marks of `who`, which must not reach the browser (a client page gets
 // the cards of `groupPerson`, made on the server); colours come from the tokens in alert-list.css. `acts` adds the brand's own
 // buttons to a card (Mark read).
-const clockOf = (iso: string, tz: string) => new Date(iso).toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz });
+const clockOf = (iso: string, tz: string) => new Date(iso).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz });
 
 export function AlertList({ items, empty, acts, timeZone = 'America/Toronto', now = Date.now() }:
   { items: readonly FeedAlert[]; empty: ReactNode; acts?: (g: AlertGroup) => ReactNode; timeZone?: string; now?: number }) {
@@ -29,7 +29,7 @@ export function AlertList({ items, empty, acts, timeZone = 'America/Toronto', no
                 </div>)}
               {many ? (
                 <ol className="akal-lines" aria-label={`${g.lines.length} alerts, oldest first`}>
-                  {g.lines.map((l) => <li key={l.id}><time dateTime={l.created_at}>{clockOf(l.created_at, timeZone)}</time><span>{l.title !== g.title || !l.body ? <b>{l.title}</b> : null} {hotOf(l) ? null : l.body}</span></li>)}
+                  {g.lines.map((l) => <li key={l.id}><time dateTime={l.created_at}>{clockOf(l.created_at, timeZone)}</time><span><b>{l.title}</b> {hotOf(l) ? null : l.body}</span></li>)}
                 </ol>) : g.body && !hot && <p className="akal-body">{g.body}</p>}
               <p className="akal-meta">{g.tier && <span className={`akal-tier akal-tier--${g.tier}`}>{TIER_LABEL[g.tier as AlertTier] ?? g.tier}</span>}<time dateTime={g.created_at}>{ago(g.created_at, now)}</time></p>
             </div>

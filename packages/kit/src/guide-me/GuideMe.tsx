@@ -274,7 +274,7 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
   const guide = view?.flow.guide && guideHref[view.flow.guide.portal] ? `${guideHref[view.flow.guide.portal]}#${view.flow.guide.slug}` : null;
   return (<>
     <span className="gm-anchor">
-      <button ref={btn} type="button" className={`${buttonClass} gm-btn${mounted && (on || view) ? ' is-on' : ''}`} title={label} aria-haspopup="true" aria-expanded={menu}
+      <button ref={btn} type="button" className={`${buttonClass} gm-btn${portal === 'account' ? ' gm-btn--words' : ''}${mounted && (on || view) ? ' is-on' : ''}`} title={label} aria-haspopup="true" aria-expanded={menu}
         onClick={() => setMenu(!menu)} data-testid="guide-me-open" data-guide-me-ui>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg>
         <span className="gm-lbl">{label}</span>
@@ -315,7 +315,7 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
         </div>)}
       {!menu && !view && offer && (
         <div ref={offerBox} className="gm-card gm-card--offer" role="dialog" aria-modal="false" aria-label="Guide me" data-guide-me-ui data-testid="guide-me-offer">
-          <p className="gm-card__text"><b>Guide me through {offer.title.charAt(0).toLowerCase() + offer.title.slice(1)}?</b></p>
+          <p className="gm-card__text"><b>{offer.title}: shall I show you how?</b></p>
           <div className="gm-card__acts"><button type="button" className="gm-act gm-act--primary" onClick={() => start(offer.id)} data-testid="guide-me-offer-start">Start</button>
             <button type="button" className="gm-act" onClick={() => dismissOffer(offer)} data-testid="guide-me-offer-no">Not now</button></div>
         </div>)}
