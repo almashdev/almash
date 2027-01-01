@@ -32,6 +32,8 @@ test('the feed never names a sister business, a vendor, a cost or build talk', (
   assert.deepEqual(feed[1]!.points, ['The app for iPhone and Android.']);
   assert.equal(feed[1]!.title, 'The app');
   // the files of the builders stay with the builders, and a title that may not be shown is a plain number or "What changed"
+  const marks = investorFeed([{ id: '2026-12-26-app', title: 'The app: pages without a signal (REQ-112)', date: '2026-12-26', points: ['Holiday greetings are on (2026-12-26)'] }, { id: '2026-12-25-chat', title: 'December 26, 2026: products as cards', date: '2026-12-25', points: ['The team reads what a visitor liked (almash REQ-149)'] }] as never);
+  assert.deepEqual(marks.map((x) => [x.title, x.points[0]]), [['The app: pages without a signal', 'Holiday greetings are on'], ['Products as cards', 'The team reads what a visitor liked']]);
   const own = investorFeed([
     { id: 'r60-suppliers', title: 'Release 60: a price for each printer', date: '2026-12-26', summary: '', points: ['Several people sign one document.', 'Change record: docs/changes/0150_suppliers.md.', 'Not in this release: store submission (OWNER_STEPS 15).', 'Public keys are read when the page loads, never baked into the build.'] },
     { id: '2026-12-25-fees', title: 'Prices by the week', date: '2026-12-25', summary: '', points: ['Pay in two parts.'] }

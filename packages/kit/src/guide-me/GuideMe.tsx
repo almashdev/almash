@@ -274,7 +274,7 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
   const guide = view?.flow.guide && guideHref[view.flow.guide.portal] ? `${guideHref[view.flow.guide.portal]}#${view.flow.guide.slug}` : null;
   return (<>
     <span className="gm-anchor">
-      <button ref={btn} type="button" className={`${buttonClass} gm-btn${mounted && (on || view) ? ' is-on' : ''}`} title={label} aria-haspopup="true" aria-expanded={menu}
+      <button ref={btn} type="button" className={`${buttonClass} gm-btn${portal === 'account' ? ' gm-btn--words' : ''}${mounted && (on || view) ? ' is-on' : ''}`} title={label} aria-haspopup="true" aria-expanded={menu}
         onClick={() => setMenu(!menu)} data-testid="guide-me-open" data-guide-me-ui>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg>
         <span className="gm-lbl">{label}</span>
