@@ -3,6 +3,7 @@
 //   1. the layout puts CONTENT_START and CONTENT_END around the heading and body (inside one cell, or around whole table rows);
 //   2. after rendering, `markTogether(html, code, category)` says that this email may be joined. An email that is not marked goes
 //      alone, always: sign-in links and codes, receipts and money, papers to sign, safety, legal and late notices, summaries, marketing.
+import { tidyEmail } from './say-one.ts';
 import type { MessageCategory } from './ses.ts';
 
 export interface RenderedPart { subject: string; html: string; text: string }
@@ -83,7 +84,8 @@ export interface DueMail extends RenderedPart { to: string; category: string; at
  *  once goes alone the next time, so one bad email never holds back the others. */
 export function joinDue<T extends DueMail>(due: readonly T[], now = Date.now()): Array<{ row: T; of: T[] }> {
   const out: Array<{ row: T; of: T[] }> = [], open = new Map<string, T[]>();
-  for (const r of due) {
+  for (const raw of due) {
+    const r = tidyEmail(raw);
     const may = r.html.includes(TOGETHER) && r.attempts === 0 && r.category !== 'marketing' && !r.unsubscribeUrl && !(r.sendAfter && r.sendAfter > now) && contentRange(r.html);
     if (!may) { out.push({ row: r, of: [r] }); continue; }
     const key = [r.to.trim().toLowerCase(), r.category, r.replyTo ?? '', r.sender ?? '', frameOf(r.html)].join('\n'), have = open.get(key);

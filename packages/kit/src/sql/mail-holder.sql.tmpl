@@ -13,7 +13,7 @@ begin
   update app.lead set owner_id = v where id = p_lead and owner_id is null;
   if not found then return null; end if;
   perform app._agent_handback(jsonb_populate_record(null::app.agent_item, jsonb_build_object('role', '{{ROLE}}', 'number', 'An email', 'source', 'inbox', 'source_ref', 'lead:' || p_lead, 'priority', 1,
-    'title', 'somebody a colleague talks to wrote. Without an answer in an hour an agent answers', 'outcome', 'Somebody a colleague already talks to wrote an email. Without an answer in an hour an agent answers it.')));
+    'title', 'somebody a colleague already talks to wrote', 'outcome', 'Answer it within the hour, or an agent answers it.')));
   update app.todo set {{WHO}} = v{{TODO}} where done_at is null and source = 'agent_handback:{{ROLE}}:lead:' || p_lead;
   return 'held:' || replace(v::text, '-', '');
 end $$;

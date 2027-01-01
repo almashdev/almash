@@ -152,7 +152,7 @@ declare v_src text := left('agent_handback:' || p_item.role || ':' || split_part
 begin
   if p_item.source = 'todo' then return; end if;
   if exists (select 1 from app.todo where source = v_src and done_at is null) then return; end if;
-  insert into app.todo (title, priority, source) values (left(p_item.number || ' needs a person: ' || p_item.title, 200), case when p_item.priority <= 2 then 1 else 2 end, v_src);
+  insert into app.todo (title, priority, source) values (left(case p_item.number when 'Agents' then 'The agents need' else p_item.number || ' needs' end || ' a person: ' || p_item.title, 200), case when p_item.priority <= 2 then 1 else 2 end, v_src);
 end $$;
 
 -- ------------------------------------------------------------------------------------------------ helpers
