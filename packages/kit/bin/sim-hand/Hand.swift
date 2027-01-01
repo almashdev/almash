@@ -71,7 +71,10 @@ import XCTest
     let h = app.frame.height; let one = all.allElementsBoundByIndex.map { $0.frame }.first { $0.minY > h * 0.2 && $0.maxY < h * 0.9 } ?? all.firstMatch.frame
     at(one.midX, one.midY).tap(); wait(2); shot("\(name)-chosen")
     let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('")).firstMatch
-    if add.waitForExistence(timeout: 5) { add.tap() }
+    if add.waitForExistence(timeout: 5) { add.tap() } else if all.firstMatch.exists {
+      // the picker's button can be a tick with no word: the last button above the photos
+      app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled && $0.frame.maxY < one.minY }.max { $0.frame.maxX < $1.frame.maxX }?.tap()
+    }
     wait(2.5); shot("\(name)-sending")
   }
 
