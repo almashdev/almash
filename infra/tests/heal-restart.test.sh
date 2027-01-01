@@ -8,7 +8,7 @@ export A="$W" CERT_DIR="$W/certs"; STATE="$W/state"; LOG="$W/log"; mkdir -p "$ST
 # shellcheck source=/dev/null
 . "$ROOT/lib/heal.sh"
 ANSWERS=1 HEALTH=healthy START=0
-# shellcheck disable=SC2329 # called by the functions under test
+# shellcheck disable=SC2317,SC2329 # called by the functions under test
 {
   web_color() { echo blue; }
   reg_get() { [ "$2" != db ] || echo ajar_db; }
