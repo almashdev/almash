@@ -45,6 +45,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
       - name: Owner requirements file
         run: node scripts/check-requirements.mjs
+      - name: The list of CarmaCars features carried over (REQ-150)
+        run: node scripts/check-carry-over.mjs && node --test scripts/carry-over.test.mjs
       - name: Kit
         working-directory: packages/kit
         run: npm ci && npm test
