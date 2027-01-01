@@ -1,5 +1,5 @@
 // Says which jobs the simulation runs: one for each build and group of people. ONLY or "[sim: ajar|hub]" in the commit message
-// picks builds, "[sim: none]" none. Without either, all of them.
+// picks builds, "[sim: .*]" all. A push that does not ask for any runs none (only the tool's own test); the night runs all of them.
 const supa = { image: 'supabase/postgres:17.6.1.003', auth: 'scram-sha-256' }; const plain = { image: 'postgres:17', auth: 'trust' };
 const site = (repo, pg, parts) => ({ repo, folder: 'build', ...pg, parts });
 const BUILDS = {
@@ -14,7 +14,7 @@ const BUILDS = {
   hub: { repo: '', folder: 'hub', ...plain, parts: { admin: 'owner|admin', staff: 'sales|service|finance|field|nobody' } },
   almash: { repo: '', folder: 'site', ...plain, parts: { all: '.*' } }
 };
-const said = process.env.EVENT === 'push' ? /\[sim:\s*([^\]]*)\]/.exec(process.env.MESSAGE ?? '')?.[1] : ''; const only = new RegExp(`^(${process.env.ONLY || said || '.*'})$`);
+const said = process.env.EVENT === 'push' ? /\[sim:\s*([^\]]*)\]/.exec(process.env.MESSAGE ?? '')?.[1] : ''; const only = new RegExp(`^(${process.env.ONLY || said || (process.env.EVENT === 'push' ? 'none' : '.*')})$`);
 const ORDER = ['customers', 'all', 'staff', 'admin', 'others', 'visitor']; // a little of every build first
 const jobs = Object.entries(BUILDS).filter(([b]) => only.test(b)).flatMap(([build, { parts, ...o }]) => Object.entries(parts).map(([part, people]) => ({ build, part, people, ...o }))).sort((a, b) => ORDER.indexOf(a.part) - ORDER.indexOf(b.part));
 console.log(`jobs=${JSON.stringify(jobs)}`); const short = /\[minutes:\s*(\d+)\]/.exec(process.env.MESSAGE ?? '')?.[1]; // "[minutes: 2]" in the message: a short run while the tool changes

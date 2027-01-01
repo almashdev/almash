@@ -54,6 +54,9 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
               <details><summary>Extra instructions</summary>
                 <form action={act}><input type="hidden" name="action" value="note" /><input type="hidden" name="role" value={r.role} />
                   <label>For the {r.label} agent<textarea name="note" rows={4} maxLength={2000} defaultValue={r.note ?? ''} /></label><button type="submit">Save</button></form></details>
+              {r.lessons && r.lessons.length > 0 && <details><summary>Learned from your team: {r.lessons.length}</summary>
+                <ul className="akag-calls">{/* order: newest first, the database's */}{r.lessons.map((l) => <li key={l.id}>{l.lesson} <span className="akag-small">{day(l.at, timeZone)}</span>
+                  <form action={act}><input type="hidden" name="action" value="forget" /><input type="hidden" name="id" value={l.id} /><button type="submit" aria-label={`Remove: ${l.lesson}`}>Remove</button></form></li>)}</ul></details>}
             </>}
           </li>))}
       </ul>

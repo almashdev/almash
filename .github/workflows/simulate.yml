@@ -1,5 +1,7 @@
 # The full simulation (REQ-149): every build on its own test copy, every person, every page scrolled, every button, link, menu
-# and form pressed. It reports only what is new, in one issue that closes itself. It never stops a release: no other workflow waits for it.
+# and form pressed. It reports only what is new, in one issue that closes itself. It never stops a release: no other workflow waits
+# for it, and it holds few machines (every repository shares one small pool: on Jan 1 2027 three of these runs left releases waiting
+# for half an hour). A push of the tool runs only the tool's own test, unless its message asks for builds: "[sim: ajar|hub]".
 name: Simulate every build
 on:
   schedule: [{ cron: '20 6 * * *' }]   # 1:20 am in Toronto (winter)
@@ -12,7 +14,7 @@ on:
     paths: ['simulate/**', '.github/workflows/simulate.yml']
 permissions: { contents: read, issues: write }
 concurrency:
-  group: simulate-${{ github.ref }}
+  group: simulate${{ github.event_name == 'push' && format('-{0}', github.ref) || '' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
@@ -35,7 +37,7 @@ jobs:
     if: needs.plan.outputs.jobs != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
-    strategy: { fail-fast: false, max-parallel: 12, matrix: { include: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
+    strategy: { fail-fast: false, max-parallel: "${{ github.event_name == 'schedule' && 4 || 2 }}", matrix: { include: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
     name: ${{ matrix.build }} ${{ matrix.part }}
     services:
       pg:
