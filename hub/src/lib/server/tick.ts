@@ -8,6 +8,7 @@ import { quoMinute } from './quo.ts';
 import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 import { runMissedCalls } from './missed-calls.ts';
 import { growthReads } from './growth-read.ts';
+import { foundReads } from './found-read.ts';
 import { pushTextStops } from './text-stops.ts';
 import { paymentPages } from './payment-pages.ts';
 import { readWaiting } from './waiting.ts';
@@ -26,7 +27,8 @@ import { runSteps, type Step } from '../tick-steps.ts';
 //                     the visitors now and requests today of every business, with an email at each milestone (0048),
 //                     the health of each business (0035, every 5 minutes; every minute while one is down),
 //                     and growth (0030): once a day per business from 9:00 Toronto, its listings, promos and their To dos,
-//                     and the pages that carry a listing or a link, each read once a week (0041)
+//                     and the pages that carry a listing or a link, each read once a week (0041),
+//                     and each business's own site read as a crawler once a week, with the AI questions that are late (0051)
 const deps: SyncDeps = {
   plan: () => call<PlanItem[]>('sync_plan'),
   get: async (b, p) => {
@@ -74,7 +76,7 @@ const STEPS: readonly Step[] = [
   { name: 'missed_calls', run: runMissedCalls },              // then a missed caller who needs somebody now
   { name: 'text_stops', run: pushTextStops },
   db('tick_clean'), db('voice_clean'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'),
-  db('reply_watch'), db('reply_late_watch'), db('growth_tick'),
+  db('reply_watch'), db('reply_late_watch'), db('growth_tick'), db('found_tick'),
   { name: 'waiting', run: readWaiting },                     // before staff_alerts, which sends its email in the same minute
   { name: 'milestones', run: readMilestones },               // before staff_alerts, which sends its email in the same minute
   { name: 'signing_keys', run: rotateSigningKeys },
@@ -84,7 +86,8 @@ const STEPS: readonly Step[] = [
   { name: 'health', run: healthMinute },
   { name: 'quo', run: quoMinute },
   { name: 'payment_pages', run: paymentPages },
-  { name: 'growth_reads', run: growthReads }
+  { name: 'growth_reads', run: growthReads },
+  { name: 'found_reads', run: foundReads }
 ];
 
 async function minuteTick(s: State) {

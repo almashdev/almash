@@ -54,6 +54,7 @@ jobs:
           bash tests/config-backup.test.sh
           bash tests/mail-auth.test.sh
           bash tests/public-logs.test.sh
+          bash tests/web-restarts.test.sh
           bash tests/health-waits.test.sh
           bash tests/site-agents.test.sh
           bash tests/agents-watch.test.sh
