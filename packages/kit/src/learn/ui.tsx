@@ -164,13 +164,13 @@ export function AcademySetup({ data, action, error, saved, home }: { data: Acade
         <h2 className="lr-h2">Progress</h2>
         {data.progress.length === 0 ? <p className="lr-muted">No staff yet.</p> : (
           <table className="lr-table" tabIndex={0} aria-label="Progress by person"><thead><tr><th>Name</th><th>Role</th><th>Passed</th><th>Attempts</th><th>Last try</th></tr></thead>
-            <tbody>{data.progress.map((p) => <tr key={p.staff_id}><td>{p.name}</td><td data-label="Role">{p.role}</td><td data-label="Passed">{p.passed} of {p.total}</td><td data-label="Attempts">{p.attempts}</td><td data-label="Last try">{p.last_at ? p.last_at.slice(0, 10) : 'none yet'}</td></tr>)}</tbody></table>
+            <tbody>{data.progress.map((p) => <tr key={p.staff_id}><td>{p.name}</td><td data-label="Role">{p.role.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())}</td><td data-label="Passed">{p.passed} of {p.total}</td><td data-label="Attempts">{p.attempts}</td><td data-label="Last try">{p.last_at ? p.last_at.slice(0, 10) : 'none yet'}</td></tr>)}</tbody></table>
         )}
       </section>
       <section className="lr-card">
         <h2 className="lr-h2">Paths</h2>
         {data.paths.length === 0 ? <p className="lr-muted">No path yet. Paths come from docs/academy/paths.json.</p> : (
-          <ul className="lr-list">{data.paths.map((p) => <li key={p.code}><strong>{p.title}</strong> <span className="lr-muted lr-small">for {p.roles.join(', ')}: {p.sections.length ? p.sections.join(', ') : 'no sections yet'}</span></li>)}</ul>
+          <ul className="lr-list">{data.paths.map((p) => <li key={p.code}><strong>{p.title}</strong> <span className="lr-muted lr-small">for {p.roles.map((r) => r.replace(/_/g, ' ')).join(', ')}: {p.sections.length ? p.sections.map((x) => data.sections.find((y) => y.slug === x)?.title ?? x).join(', ') : 'no sections yet'}</span></li>)}</ul>
         )}
       </section>
       {data.sections.map((s) => (
@@ -234,7 +234,7 @@ export function DeckView({ deck, updates }: { deck: Deck; updates: DeckUpdate[] 
   return (
     <div className="lr">
       <h1 className="lr-h1">{deck.title}</h1>
-      {deck.asOf ? <p className="lr-muted">As of {dayWords(deck.asOf)}</p> : null}
+      {deck.asOf ? <p className="lr-muted" style={{ marginBottom: 12 }}>As of {dayWords(deck.asOf)}</p> : null}
       <nav className="lr-tabs" aria-label="Slides">{deck.slides.map((s, i) => <a key={i} href={`#slide-${i + 1}`}>{i + 1}</a>)}<a href="#updates">Updates</a></nav>
       <div className="lr-deck">
         {deck.slides.map((s, i) => (
