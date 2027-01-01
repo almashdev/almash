@@ -16,4 +16,5 @@ if (name === 'boook') {
 } else if (name === 'hub') {
   const lib = await import(`${process.cwd()}/scripts/e2e/lib.mjs`); site = lib.BASE; people = Object.fromEntries(['owner', 'admin', 'sales', 'service', 'finance', 'field', 'nobody'].map((r) => [r, { start: '/today', signIn: async (_p, ctx) => { const s = await lib.signIn(browser, r); const st = await s.ctx.storageState(); await s.ctx.close(); await ctx.addCookies(st.cookies); } }]));
 } else if (name === 'almash') people = { visitor: { within: open, pages: 160 }, admin: { start: '/staff', within: STAFF, signIn: async (_p, ctx) => { await ctx.addCookies(H.cookies); } } };
-await everyone(people, { browser, site, name, simulate, together: name === 'piggybank' && !/cardholder|visitor/.test(process.env.SIM_WHO ?? '') ? 1 : 3 }); // its staff person changes role in the database: one at a time await browser.close(); process.exit(0);
+await everyone(people, { browser, site, name, simulate, together: name === 'piggybank' && !/cardholder|visitor/.test(process.env.SIM_WHO ?? '') ? 1 : 3 }); // its staff person changes role in the database: one at a time
+await browser.close(); process.exit(0);
