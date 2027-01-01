@@ -155,7 +155,7 @@ export async function simulate(o) {
         while (todo.length && done < perPage && Date.now() < until) {
           const it = todo.shift(); if (SKIP.test(it.t) || o.skip && new RegExp(o.skip, 'i').test(it.t)) continue; const lid = `${it.shared ? '' : kind(path)}>${it.via.join('>')}>${it.t}`; if ((often.get(lid) ?? 0) >= (it.shared ? 1 : per)) continue;
           if (LATE.test(it.name) && !it.late) { if (late.length < 80) late.push({ ...it, late: true, path }); continue; }
-          if (!it.via.length && await box().isVisible().catch(() => false) && !await closeBox()) { await add(res.faults, { k: 'a window cannot be closed', t: '' }, res.lastOpen); await open(path); }
+          if (!it.via.length && await box().isVisible().catch(() => false) && !await closeBox()) { await add(res.faults, { k: 'a window cannot be closed', t: await box().evaluate((d) => `${d.tagName.toLowerCase()} ${d.className} ${d.getAttribute('aria-label') ?? ''}`.trim().slice(0, 90)).catch(() => '') }, res.lastOpen); await open(path); }
           if (page.url() !== site + path && page.url().split(/[?#]/)[0] !== (site + path).split(/[?#]/)[0]) { if (openSignIn()) await signAgain(); await open(path); }
           if (!await sees(it.k) && !await reach(it)) continue;
           const label = it.via.length ? `${it.via.map((k) => k.split('|')[1] || k.split('|')[0]).join(' > ')} > ${it.name}` : it.name; const before = new Set((await list()).map((x) => x.k));
@@ -168,7 +168,7 @@ export async function simulate(o) {
             if (!p.moved && it.via.length < 2 && !it.menu) { res.lastOpen = label; const fresh = (await list()).filter((x) => !before.has(x.k) && !had.has(x.k) && x.n <= 2).slice(0, 25); if (fresh.length) todo.unshift(...fresh.map((x) => { had.add(x.k); return { ...x, shared: it.shared, via: [...it.via, it.k] }; })); }
           }
         }
-        if (!await closeBox()) await add(res.faults, { k: 'a window cannot be closed', t: '' }, res.lastOpen);
+        if (!await closeBox()) await add(res.faults, { k: 'a window cannot be closed', t: await box().evaluate((d) => `${d.tagName.toLowerCase()} ${d.className} ${d.getAttribute('aria-label') ?? ''}`.trim().slice(0, 90)).catch(() => '') }, res.lastOpen);
         if (res.pages.length % 20 === 0) log(`${name} ${who} ${size}: ${res.pages.length} pages, ${res.presses} presses, ${res.faults.length} faults, ${queue.length - i - 1} pages waiting`);
       }
       // what takes something away comes last, so the pages above still had it
