@@ -81,7 +81,7 @@ begin
   if exists (select 1 from jsonb_array_elements(o.merged) m where (select jsonb_agg(m -> c) from unnest(v_same || 'title'::text) c) = (select jsonb_agg(j -> c) from unnest(v_same || 'title'::text) c)) then return null; end if;
   -- no room to show it: it stays a To do of its own
   if length(concat_ws(E'\n', o.detail, v_also)) > 1900 then return new; end if;
-  update app.todo t set priority = least(t.priority, new.priority), due = least(t.due, new.due), detail = concat_ws(E'\n', t.detail, v_also), merged = t.merged || jsonb_build_array(j - 'id' - 'merged') where t.id = o.id;
+  update app.todo t set priority = least(t.priority, new.priority), due = least(t.due, new.due), detail = concat_ws(E'\n', t.detail, case when v_also = any (string_to_array(app.todo_also(t.title, t.detail), E'\n')) then null else v_also end), merged = t.merged || jsonb_build_array(j - 'id' - 'merged') where t.id = o.id;
   return null;
 end $$;
 

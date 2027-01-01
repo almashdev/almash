@@ -1,5 +1,6 @@
 import 'server-only';
 import { call } from '../db/repo.ts';
+import { tidyEmail } from '../../../../packages/kit/src/email/say-one.ts';
 import { sesConfig, sesSend } from '../../../../packages/kit/src/email/ses.ts';
 import { parseFcmAccount, sendFcm } from '../../../../packages/kit/src/push/fcm.ts';
 import { icsAttachment, type IcsEvent } from '../../../../packages/kit/src/calendar/ics.ts';
@@ -23,7 +24,8 @@ export async function sendOutbox(env: (k: string) => string | undefined = (k) =>
   if (!cfg) return 0;
   const due = await call<OutboxDue>('outbox_due', 25);
   let sent = 0;
-  for (const m of due.rows) {
+  for (const raw of due.rows) {
+    const m = tidyEmail(raw);
     if (due.suppressed.includes(m.to)) { await call('outbox_result', m.id, { status: 'suppressed' }); continue; }
     if (due.ses_today + sent >= due.ses_cap) break;
     let attachments: ReturnType<typeof icsAttachment>[] | undefined;
