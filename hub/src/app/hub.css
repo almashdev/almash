@@ -242,8 +242,8 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
 @media (min-width: 641px) { .h-table .btn, .h-table .h-biz { white-space: nowrap; } .h-table td.h-cardtitle { min-width: 170px; } .h-table td .row { flex-wrap: nowrap; } .h-table .h-more .row { flex-wrap: wrap; } }
 @media (max-width: 1280px) { .h-table td .row { flex-wrap: wrap; } .h-nav kbd { display: none; } }
 
-@media (max-width: 1000px) {
-  /* the main pages at the thumb; everything else in the menu */
+@media (max-width: 1140px) {
+  /* the main pages at the thumb; everything else in the menu. At 1024 px the names no longer fit beside the help buttons */
   .h-nav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; justify-content: space-around; gap: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 4px max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)); }
   .h-nav a, .h-nav button { position: relative; flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; padding: 0 2px; font-size: min(.78rem, 3.3vw); }
   .h-nav svg { display: block; width: 22px; height: 22px; }
@@ -306,3 +306,6 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
 
 /* a wall screen: larger letters and a wider page */
 @media (min-width: 2200px) { html { font-size: max(15px, min(.7vw, 24px)); } body { font-size: 1rem; } .h-top__in, .h-main { max-width: 90rem; } }
+
+/* an iPhone zooms the whole page in on a box with words under 16 px and stays zoomed (REQ-149) */
+@media (pointer: coarse) { input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: max(16px, 1em); } }
