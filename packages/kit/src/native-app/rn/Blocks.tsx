@@ -139,7 +139,7 @@ export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks }: { 
       case 'quiet': return <P key={i} quiet>{linked(b.text)}</P>;
       case 'note': return <Note key={i} kind={b.tone === 'accent' ? 'ok' : b.tone}>{b.text}</Note>;
       case 'badges': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{b.items.map((x, j) => <Badge key={j} kind={tone(x.tone)}>{x.text}</Badge>)}</View>;
-      case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 1 }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 2, minWidth: 0, textAlign: 'right' }}>{v}</Text></View>)}</View>;
+      case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 0, maxWidth: '60%' }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 1, minWidth: 0, textAlign: 'right' }}>{v}</Text></View>)}</View>;
       case 'list': return (
         <View key={i}>{b.title ? <H2>{b.title}</H2> : null}
           {b.items.length ? b.items.map((x) => (
