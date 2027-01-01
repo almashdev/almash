@@ -11,10 +11,12 @@
 // It also fails on an email that nothing sends (REQ-150, bin/emails-raised.mjs): a template and a registry row are not enough,
 // a database function or a server file has to raise it. One sent from elsewhere goes in docs/notifications/not-raised.json
 // with the reason.
+// And on an alert that opens nothing, or a date written the machine's way (REQ-156, bin/alert-links.mjs).
 // --ignore names keys of a TypeScript map that are not email codes. A registry row with no template only warns (the kit's
 // investor emails are listed but live in the kit).
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { check as alertLinks } from './alert-links.mjs';
 import { notRaised } from './emails-raised.mjs';
 
 const DEFAULTS = ['emails/catalogue.json', 'src/emails/catalogue.ts', 'src/emails/templates.ts', 'src/emails/r2-templates.ts', 'emails/templates.ts'];
@@ -66,6 +68,7 @@ export function check({ root = process.cwd(), registry = 'docs/notifications/reg
     ...sent.dead.map((c) => `${c}: has a template but nothing sends it, so nobody ever gets it. Raise it in a database function or a server file, or take the template out.`),
     ...sent.noReason.map((c) => `${c}: docs/notifications/not-raised.json needs the reason in words (15 characters or more).`),
     ...sent.stale.map((c) => `${c}: is sent now (or is gone): take it out of docs/notifications/not-raised.json.`),
+    ...alertLinks(root).errors,
   ];
   return {
     ok: errors.length === 0,

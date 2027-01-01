@@ -1466,12 +1466,21 @@ How to use this file:
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
 
-### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take
+### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
+- Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
+- Owner: "there's a lot of alerts that I click on and it just doesn't go anywhere in the app. Like, you have to do a full audit of all of the automated texts, emails, alerts. There's also just a lot of repetitive alerts that are just kind of weird."
+- Rule: an alert, text or email of any business opens the exact record it is about, for every person who gets it, on the site and in the app. It says in plain words what happened; on a Lock Screen with no name, number or amount. One matter gives one alert. Dates read "January 2, 2:05 pm". A release stops when the database links to a page that does not exist.
+- Proof: packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, hub/db/migrations/0055_alerts_clear.sql, site/db/migrations/0039_alerts_clear.sql
+- Test: packages/kit/src/ci/alert-links.test.ts, hub/db/tests/01_schema.sql
+- Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator.
+
+### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take
+- Status: done
 - Asked: Jan 1 2027 17:30 to 17:33 UTC (Toronto 12:30 to 12:33)
 - Owner: "Make sure that Bing and Brave are getting every single page that we've ever built and that are all live." "across all businesses" "I disagree with making it only the strong pages, to be honest. It should be all the pages. You should just be improving what's getting indexed and non-indexed." "maybe the sitemaps have to be improved. I don't really know what you have to do here, but you have to do something because the SEO is doing way, way worse across all websites, I think."
 - Rule: all pages, every engine, every business; "strong pages only" is never proposed again. The sitemaps named in robots.txt offer every page. On top of that the hub tells Bing of each open site's pages in sitemap order, the strongest first, at most 10,000 a day for each site, from the day a business opens (new pages keep going out by each site's own queue). No site may turn a search engine's crawler away or close a page that its sitemap offers. When Google reads far fewer pages than before, the business gets an alert.
-- Proof: hub/db/migrations/0054_offer_pages.sql, hub/src/lib/server/offer-pages.ts. Jan 1 2027: live since 18:50 UTC (run 53182701970); Bing took the first 10,000 pages each of CleanGuys, Zillions, Boook and Ajar and all 24 of almash.ca by 18:56 UTC. On boook.ca 60 of 60 quick requests as Brave's crawler answer 200 (before: 13 refused). Open: the alert goes live with each brand's next release.
+- Proof: hub/db/migrations/0054_offer_pages.sql, hub/src/lib/server/offer-pages.ts. Jan 1 2027: live since 18:50 UTC (run 53182701970); Bing took the first 10,000 pages each of CleanGuys, Zillions, Boook and Ajar and all 24 of almash.ca by 18:56 UTC. On boook.ca 60 of 60 quick requests as Brave's crawler answer 200 (before: 13 refused). The alert is live since Jan 1 2027 in Boook (schema 0270), Ajar (0273), Zillions (0221) and CleanGuys (0226, 20:24 UTC).
 - Test: hub/db/tests/49_offer_pages.sql, hub/src/lib/offer-walk.test.ts, packages/kit/src/sql/tests/20_crawl_watch.sql
 - Done when: each open site has had its first daily send taken by Bing, the numbers are on the Growth page, Brave's crawler gets 200 on all five open sites, and the alert is live in each business.
 
