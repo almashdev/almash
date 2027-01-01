@@ -56,7 +56,7 @@ export interface ChangeRow { id: string; meta: string; what: string; label: stri
 export function changeRows(d: Pick<AgentOverview, 'did' | 'roles'>, timeZone = 'America/Toronto'): ChangeRow[] {
   const when = (iso: string) => day(iso, timeZone);
   return (d.did ?? []).map((c) => ({
-    id: c.id, meta: `${d.roles.find((r) => r.role === c.role)?.label ?? c.role}, ${when(c.at)}, ${c.number}`, what: toolWords(c.tool), label: c.label, path: c.path, lines: changeLines(c, when), undo: !c.undone && !c.why,
+    id: c.id, meta: `${d.roles.find((r) => r.role === c.role)?.label ?? c.role}, ${when(c.at)}, ${c.number}`, what: toolWords(c.tool), label: c.label && UUID.test(c.label) ? null : c.label, path: c.path, lines: changeLines(c, when), undo: !c.undone && !c.why,
     end: c.undone ? `Undone${c.undone.by ? ` by ${c.undone.by}` : ''}, ${when(c.undone.at)}` : c.why ? `No undo: ${c.why.charAt(0).toLowerCase()}${c.why.slice(1)}.` : null
   }));
 }
