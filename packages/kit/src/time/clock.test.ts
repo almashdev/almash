@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clockSecondsTo, clockTo, dayClockTo, isoDay, torontoAt, weekdayClockTo, weekdayDateTo } from './clock.ts';
+import { clockSecondsTo, clockTo, dayClockTo, isoDay, stop, torontoAt, weekdayClockTo, weekdayDateTo } from './clock.ts';
 
 // r35: Toronto times written with our own words, so the server's page and the browser's first draw match (React 418).
 test('a time of day in Toronto, the same words whatever the ICU', () => {
@@ -17,4 +17,9 @@ test('a time of day in Toronto, the same words whatever the ICU', () => {
   assert.equal(torontoAt('2026-07-01T03:59:00Z')?.day, 30);
   assert.equal(isoDay('2026-07-01T03:59:00Z'), '2026-06-30');
   assert.equal(clockTo('not a date'), '');
+});
+
+test('a sentence that ends in a time has one full stop (REQ-156)', () => {
+  assert.equal(stop(dayClockTo('2026-11-08T20:05:09Z')), 'Nov 8, 3:05 p.m.');
+  assert.equal(stop('Nov 8'), 'Nov 8.');
 });
