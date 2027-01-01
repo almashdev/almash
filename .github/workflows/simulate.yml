@@ -13,8 +13,9 @@ on:
     branches: ['claude/**']
     paths: ['simulate/**', '.github/workflows/simulate.yml']
 permissions: { contents: read, issues: write }
+# a push that only tests the tool never stops builds that are being walked
 concurrency:
-  group: simulate${{ github.event_name == 'push' && format('-{0}', github.ref) || '' }}
+  group: simulate${{ github.event_name == 'push' && format('-{0}-{1}', github.ref, contains(github.event.head_commit.message, '[sim') && 'builds' || 'tool') || '' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
