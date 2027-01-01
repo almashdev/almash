@@ -65,6 +65,13 @@ select to_char(at, 'Mon DD HH24:MI') as minute, kind, count(*), count(distinct d
   from app.site_error where at > now() - interval '24 hours' group by date_trunc('minute', at), 1, kind, 6, 7 order by date_trunc('minute', max(at)) desc limit 40;
 \echo == self-heal: open or handed on, 7 days
 select source, pg_temp.words(title) as title, state, status, sum(seen_count) as seen, to_char(max(last_seen), 'Mon DD HH24:MI') as newest from app.heal_incident where last_seen > now() - interval '7 days' group by 1, 2, 3, 4 order by 5 desc limit 40;
+\echo == minutes of 3 days in which Google or Bing got no answer or waited 5 seconds (a minute with no answer, then a restart: the repair program)
+select to_regclass('app.crawler_minute') is not null as has_crawl \gset
+\if :has_crawl
+select to_char(c.minute, 'Mon DD HH24:MI') as minute, c.engine, c.hits, c.down, c.slow, (c.ms_sum / greatest(c.hits, 1))::int as average_ms,
+  (select string_agg(distinct pg_temp.place(q ->> 0) || ' ' || (q ->> 1), ', ') from jsonb_array_elements(c.paths) q) as pages
+  from app.crawler_minute c where c.minute > now() - interval '3 days' and (c.down > 0 or c.slow > 0) order by c.minute desc limit 40;
+\endif
 \echo == what the repair program did on the server, 3 days
 select action, status, to_char(created_at, 'Mon DD HH24:MI:SS') as asked, to_char(finished_at, 'HH24:MI:SS') as finished, pg_temp.words(result) as words from app.heal_request where created_at > now() - interval '3 days' order by created_at desc limit 30;
 \echo == bug reports
