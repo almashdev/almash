@@ -10,3 +10,6 @@ the first line, behind the bar, where nobody can read them (PiggyBank's Simulato
 **A brand's steps:** raise the kit in the app before its next iPhone build. No migration.
 
 Checked: the plugin test. Not seen on a Simulator yet: PiggyBank's next run types in that box.
+
+**Also:** `BarConfig.clear`. An app that keeps its pages clear of the window's sides itself had that room twice in the drawn bar (Android),
+so its buttons stood short of the page's edge. Such an app passes `clear: true`.

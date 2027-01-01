@@ -109,7 +109,7 @@ function Menu({ open, groups, onClose }: { open: boolean; groups: BarItem[][]; o
 /** Android's bar: the way back or a tab's first button, the title at the left, the buttons as plain icons and the rest behind the dots. */
 function Drawn({ head: h, bar, title, tab, back, children }: { head: Head; bar: Laid; title: string; tab: boolean; back: BarItem | null; children: ReactNode }) {
   const { c, look } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets(), clear = !!useContext(BarCtx)?.clear;
   const [more, setMore] = useState(false);
   const large = h.big;
   // the small title comes in as the large one goes; a page without one has it there from the start
@@ -120,7 +120,7 @@ function Drawn({ head: h, bar, title, tab, back, children }: { head: Head; bar: 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={{ paddingTop: insets.top, backgroundColor: c.bg }}>
-        <View style={[s.row, { paddingLeft: insets.left + 6, paddingRight: insets.right + 6 }]}>
+        <View style={[s.row, { paddingLeft: (clear ? 0 : insets.left) + 6, paddingRight: (clear ? 0 : insets.right) + 6 }]}>
           {left.map((i) => <BarButton key={i.label} item={i} />)}
           <Animated.View pointerEvents="none" style={{ flex: 1, marginLeft: left.length ? 6 : 10, opacity: large ? come : 1 }} accessibilityElementsHidden={waits} importantForAccessibility={waits ? 'no-hide-descendants' : 'auto'}>
             {title ? <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.25} style={[look.strong.fontFamily ? look.strong : { fontWeight: '700' }, { fontSize: type.h2, lineHeight: 26, color: c.text }]}>{title}</Text> : null}
