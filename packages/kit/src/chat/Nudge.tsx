@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { nudgeAllowed, nudgeCovers, nudgeWait, type NudgeVisit } from './nudge-plan.ts';
 
 // The bubble beside the chat button: one line about the page, with "Chat" and "No thanks". `off` while the chat is open or a conversation
-// exists. It waits while a dialog (a game, a form) is open, while the visitor types, while the tab is hidden and while it would lie over a
+// exists. It waits while a dialog (a game, a form) or the cookie bar is open, while the visitor types, while the tab is hidden and while it would lie over a
 // field or the button that sends a form; a line that comes to lie over one, or a field in use, takes it away. An automated browser sees it
 // only when a test asks: localStorage ak_nudge_test = the seconds of every wait.
 const KEY = 'ak_nudge';
@@ -15,7 +15,7 @@ const save = (v: NudgeVisit) => { try { sessionStorage.setItem(KEY, JSON.stringi
 const kept = () => { try { return sessionStorage.getItem(KEY) !== null; } catch { return false; } };
 const test = () => { try { return Number(localStorage.getItem('ak_nudge_test')) * 1000 || null; } catch { return null; } };
 const FIELD = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"]';
-const busy = () => document.hidden || !!document.querySelector('[role="dialog"], dialog[open], [data-ak-modal]') || !!document.activeElement?.matches(FIELD);
+const busy = () => document.hidden || !!document.querySelector('[role="dialog"], dialog[open], [data-ak-modal], .ckbar') || !!document.activeElement?.matches(FIELD);
 const inTheWay = (el: Element) => nudgeCovers(el.getBoundingClientRect(), [...document.querySelectorAll(`${FIELD}, button[type="submit"], form button:not([type="button"])`)].map((x) => x.getBoundingClientRect()));
 
 export function ChatNudge({ name, path, lines, off, onChat }: { name: string; path: string; /** the lines for this page, the first one first */ lines: readonly string[] | null | undefined; off: boolean; onChat: (line: string) => void }) {
