@@ -1,9 +1,14 @@
-# Kit 0.121.20: an alert that opens nothing stops the release (REQ-156)
+# Kit 0.121.20: what the Admin pictures showed (REQ-149)
 
-- `bin/alert-links.mjs` (`almash-alert-links`), run by `almash-check-notification-registry`, so every business has it in its checks: it reads the database functions as they run in the end, takes every address they put on an alert, a To do, a phone notice or an email, and looks for its page in `src/app` or a redirect in `next.config`. No page: the check fails and names the address and the line.
-- It also fails on a date or time people read written "Jan 02 14:05", in any migration after the one that put the older ones right.
-- `docs/notifications/links.json` in the business: `under` (a beginning that a helper puts before a path), `ignore` (a path that is no link, with the reason in words) and `datesAfter` (the number of that migration). A reason that is no longer needed fails too.
-- What it found on its first run over the eight businesses, each fixed in `NNNN_alerts_clear.sql`: 6 addresses with no page (Boook 2, AdRunners 2, BuyBack 1, the almash.ca site 1).
-- A business takes the tag and writes its `links.json`. No migration.
-- The almash repo's own checks run it for the hub and the almash.ca site.
-- It reads addresses in SQL only. Whether the person who gets an alert may open the page is not checked here.
+- Photos being sent: a line that cannot finish says so and can be put away. It stood over the foot of every page for good when sending kept failing.
+- The audit log in words, in one place for every business: `auditWords`, `auditWho`, `auditQuiet` in `@almash/kit/audit`. No codes, no ids, and no line for a person who closed What's new.
+- Investor deck: a source or a note that names a file of the build is not shown.
+- Guide me asks in good English: "Schedule a job: shall I show you how?"
+- Emails to you: every name starts with a capital.
+- Hub, Earnings: "Same day last month" on the first of a month.
+
+No migration. Brands take it by changing the kit number.
+
+## For Admin
+- The audit log says what was done in plain words.
+- The bar about photos being sent can be put away.

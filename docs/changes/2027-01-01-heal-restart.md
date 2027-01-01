@@ -7,3 +7,7 @@
 - The job `errors-check` lists what the repair program did on the server in the last three days, with the times.
 - Test: `infra/tests/heal-restart.test.sh`. Every business on the server gets it with the server tooling.
 - Guide: none, no step changed.
+- Confirmed in the record the same evening: the website was restarted at 19:14:10Z, five minutes before it answered well again. It had been restarted so seven times in three days.
+- The same record showed that "End idle database connections" had never worked: its SQL used a psql variable with `-c`, which psql does not fill in. It reads the SQL from stdin now, with a test.
+- `errors-check` also lists the minutes in which Google or Bing got no answer or waited five seconds.
+- The crawler minutes showed that pages of ajar.rent hung from 19:08Z, before the restart, robots.txt included. So a site's own process stood still. The job `app-stats` now lists the minutes of six hours in which somebody waited five seconds or got no answer, with what was asked then, and how much of the time a container was held back at its processor limit.

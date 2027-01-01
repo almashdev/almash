@@ -221,12 +221,15 @@ function QuestionForm({ action, op, id, slug, q }: { action: Action; op: 'questi
 }
 
 // ------------------------------------------------------------------ investor deck
+/** A source that is a file of the build means nothing to a reader: it stays in the code. */
+const FILE = /\b(docs|src|db|apps|packages|scripts)\/|\b[\w-]+\.(md|tsx?|sql|json|mjs)\b/;
+const plain = (words: string | undefined): string => (words ?? '').split(/(?<=\.)\s+(?=[A-Z])/).map((w) => w.replace(/\s*\([^()]*\)/g, (b) => (FILE.test(b) ? '' : b))).filter((w) => !FILE.test(w)).join(' ').trim();
 function SlideBody({ s, updates }: { s: Slide; updates: DeckUpdate[] }): ReactNode {
   switch (s.kind) {
     case 'title': return <>{s.subtitle ? <p className="lr-lead">{s.subtitle}</p> : null}</>;
     case 'points': return <ul className="lr-points">{s.points.map((p, i) => <li key={i}>{p}</li>)}</ul>;
     case 'text': return <p className="lr-lead">{s.body}</p>;
-    case 'figures': return <dl className="lr-figs">{s.figures.map((f, i) => <div key={i}><dt>{f.label}</dt><dd>{f.value}</dd><dd className="lr-small lr-muted">Source: {f.source}</dd></div>)}</dl>;
+    case 'figures': return <dl className="lr-figs">{s.figures.map((f, i) => <div key={i}><dt>{f.label}</dt><dd>{f.value}</dd>{plain(f.source) ? <dd className="lr-small lr-muted">Source: {plain(f.source)}</dd> : null}</div>)}</dl>;
     case 'updates': return updates.length ? <ul className="lr-points">{updates.slice(0, s.count ?? 3).map((u) => <li key={u.id}><strong>{u.title}</strong>{u.date ? ` (${dayWords(u.date)})` : ''}: {u.summary}</li>)}</ul> : <p className="lr-muted">No release notes yet.</p>;
   }
 }
@@ -242,13 +245,13 @@ export function DeckView({ deck, updates }: { deck: Deck; updates: DeckUpdate[] 
             <p className="lr-small lr-muted">{deck.business} | {i + 1} of {deck.slides.length}</p>
             <h2 className="lr-slide-title">{s.title}</h2>
             <SlideBody s={s} updates={updates} />
-            {s.note ? <p className="lr-small lr-muted lr-notes">Notes: {s.note}</p> : null}
+            {plain(s.note) ? <p className="lr-small lr-muted lr-notes">Notes: {plain(s.note)}</p> : null}
           </section>
         ))}
       </div>
       <section id="updates" className="lr-card">
         <h2 className="lr-h2">Investor updates</h2>
-        <p className="lr-muted lr-small">Written from the release notes in docs/releases, newest first.</p>
+        <p className="lr-muted lr-small">Written from our release notes, newest first.</p>
         {updates.length === 0 ? <p className="lr-muted">No release notes yet.</p> : updates.map((u) => (
           <article key={u.id} className="lr-update">
             <h3 className="lr-h3">{u.title}{u.date ? <span className="lr-muted lr-small"> {dayWords(u.date)}</span> : null}</h3>

@@ -149,7 +149,9 @@ cmd_job() {
         echo "$c: $(docker inspect -f 'state {{.State.Status}}{{if .State.Health}} health {{.State.Health.Status}} failing {{.State.Health.FailingStreak}}{{end}} restarts {{.RestartCount}} oom {{.State.OOMKilled}} started {{.State.StartedAt}}' "$c")"
       done
       docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} memory {{.MemUsage}} pids {{.PIDs}}' | sort
-      echo "ended for lack of memory: $(web_memory_ends "$s-web-$(web_color "$s")")"
+      # a container at its processor limit is stopped for a moment again and again: the whole site waits then, its health check too
+      echo "held back at its processor limit: $(docker exec "$s-web-$(web_color "$s")" cat /sys/fs/cgroup/cpu.stat 2>/dev/null | awk '$1 == "nr_periods" {n = $2} $1 == "nr_throttled" {t = $2} $1 == "throttled_usec" {u = $2} END {if (n) printf "%d%% of the time since its start, %d seconds together", 100 * t / n, u / 1000000; else print "unknown"}')"
+      echo "ended for lack of memory:$(web_memory_ends "$s-web-$(web_color "$s")")"
       # the names of outside services this site has a key for; a missing key is an owner step (docs/handoff/OWNER_STEPS.md)
       if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
         echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
@@ -159,7 +161,8 @@ cmd_job() {
       if [ "$s" != hub ]; then echo "uploaded files: $(file_counts "$s")"; echo "card records by processor: $(processor_counts "$s")"; fi
       echo "card payments: $(payment_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
-      docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
+      docker logs --since 15m caddy 2>&1 | app_requests "$dom"
+      docker logs -t --since 6h caddy 2>&1 | app_bad_minutes "$dom" ;;
     hub:hub-check)
       # read only: which businesses are connected to the hub, and how its reads of each are going (no secret is printed)
       hub_link check "$dir" ;;
