@@ -21,6 +21,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 Next tag (REQ-141): `sql/reply-words.sql.tmpl`: the To do for a waiting chat holds the person's last message and opens that chat: docs/changes/2026-12-26-reply-words.md.
 
 Next tag: on a phone the chat window grows to the full screen height (`src/chat/chat.css`), so a whole card fits.
+0.119.4 (REQ-140): `supply/photo-cache` tells the brand what a website answered (`onAnswer`: ok, gone, refused), so an address that stays bad is forgotten: docs/changes/kit-0.119.4.md.
+
 0.118.0 (REQ-148): `by-category`: book or buy by kind, we pick the exact one, and a To do when a kind has nothing to sell: docs/changes/kit-0.118.0.md.
 
 0.117.0 (REQ-151, REQ-152): `answers`: one page for each question buyers really ask (`/answers`), and `indexNowKey`: Bing hears of new pages with no server setting: docs/changes/kit-0.117.0.md.
