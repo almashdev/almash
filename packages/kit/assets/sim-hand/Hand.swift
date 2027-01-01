@@ -24,10 +24,15 @@ import XCTest
   }
   private func at(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
 
-  /// The very side of the page that scrolls: on an open Duo it starts beside the edge of the screen, and a finger left of it moves nothing.
-  private var side: CGFloat {
-    let page = app.scrollViews.allElementsBoundByIndex.map(\.frame).max { $0.width * $0.height < $1.width * $1.height }
-    return max(app.frame.width * 0.03, (page?.minX ?? 0) + 8)
+  private var page: XCUIElement? { app.scrollViews.allElementsBoundByIndex.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height } }
+  /// One stroke of the finger that moves the page. It goes along the very side of the page: in the middle it could draw in the signature box.
+  /// On an OPENED Duo a finger at a place on the screen moves nothing (Ajar, Jan 1: 60 strokes, the page stood still), and one on the page itself does: then that one.
+  private var sideWorks = true
+  private func move(down: Bool) {
+    guard let page else { return }
+    let h = app.frame.height, x = max(app.frame.width * 0.03, page.frame.minX + 8), mark = page.staticTexts.firstMatch, was = mark.exists ? mark.frame.minY : 0
+    if sideWorks { at(x, h * (down ? 0.7 : 0.35)).press(forDuration: 0.05, thenDragTo: at(x, h * (down ? 0.35 : 0.7))); wait(0.8); if mark.exists && abs(mark.frame.minY - was) >= 1 { return }; sideWorks = false }
+    down ? page.swipeUp() : page.swipeDown(); wait(0.8)
   }
 
   /// Whatever a person presses: a row that opens a page is a link to the phone, a chip or a tab another kind, a switch its own.
@@ -50,19 +55,15 @@ import XCTest
   private func field(_ label: String) -> XCUIElement {
     let e = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND (elementType == %d OR elementType == %d)", label, XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch
     // a long page draws its lower part only when a finger comes near it
-    if !e.waitForExistence(timeout: 10) {
-      let h = app.frame.height, x = side
-      for _ in 0..<60 where !e.exists { at(x, h * 0.7).press(forDuration: 0.05, thenDragTo: at(x, h * 0.35)); wait(0.5) }
-    }
+    if !e.waitForExistence(timeout: 10) { for _ in 0..<60 where !e.exists { move(down: true) } }
     if !e.exists { shot("missing"); XCTFail("the field \"\(label)\" is not on the page") }
     return e
   }
-  /// Down the page until a finger can reach it. The finger stays at the very side: in the middle it could draw in the signature box.
+  /// Down the page until a finger can reach it.
   private func reach(_ e: XCUIElement) {
-    let h = app.frame.height, x = side
+    let h = app.frame.height
     for _ in 0..<60 where !(e.isHittable && e.frame.midY < h * 0.85) {
-      let was = e.frame.minY, up = e.frame.midY > h * 0.5
-      at(x, h * (up ? 0.7 : 0.35)).press(forDuration: 0.05, thenDragTo: at(x, h * (up ? 0.35 : 0.7))); wait(0.8)
+      let was = e.frame.minY; move(down: e.frame.midY > h * 0.5)
       if abs(e.frame.minY - was) < 1 { break }
     }
   }
@@ -90,13 +91,13 @@ import XCTest
     // the photos come one after the other: wait until their number stands still, or one is asked for that is already drawn anew
     var was = -1; for _ in 0..<15 { wait(2); let n = all.count; if n > 0 && n == was { break }; was = n }
     shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
-    let h = app.frame.height; let one = (0..<min(all.count, 30)).compactMap { i -> CGRect? in let e = all.element(boundBy: i); return e.exists ? e.frame : nil }.first { $0.minY > h * 0.2 && $0.maxY < h * 0.9 } ?? all.firstMatch.frame
-    at(one.midX, one.midY).tap(); wait(2); shot("\(name)-chosen")
+    let h = app.frame.height; let it = (0..<min(all.count, 30)).map { all.element(boundBy: $0) }.first { $0.exists && $0.frame.minY > h * 0.2 && $0.frame.maxY < h * 0.9 } ?? all.firstMatch, one = it.frame
+    it.tap(); wait(2); shot("\(name)-chosen") // the photo itself, not its place on the screen: on an opened Duo that place is another one
     let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('"))
     _ = add.firstMatch.waitForExistence(timeout: 5)
     if let b = add.allElementsBoundByIndex.last(where: { $0.isEnabled && $0.isHittable }) { b.tap() } else if all.firstMatch.exists {
       // the picker's button can be a tick with no word: the last button above the photos
-      app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled && $0.frame.maxY < one.minY }.max { $0.frame.maxX < $1.frame.maxX }?.tap()
+      app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled && $0.frame.maxY < one.minY && !["Photos", "Collections", "Cancel"].contains($0.label) }.max { $0.frame.maxX < $1.frame.maxX }?.tap()
     }
     wait(2.5); shot("\(name)-sending")
   }
