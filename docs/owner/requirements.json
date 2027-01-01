@@ -1764,6 +1764,18 @@
     "test": "hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts"
   },
   {
+    "id": "REQ-154",
+    "title": "Every error a business reports is fixed at its cause, and an alert that is over goes away",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 1 2027 16:44 UTC (Toronto 11:44)",
+    "owner_quote": "\"there's an insane amount of errors and issues in the emails and in the alerts and notifications for each business, which has to be fixed ASAP, even on the Search Console stuff.\"",
+    "rule": "an alert or To do that was closed in a business also closes in the hub, for every business, open or not. A run of ours that fails while we work on a branch sends the owner no email. How the alerts read, repeat and open is the audit of the thread \"Audit every automated alert and message\".",
+    "done_when": "each business's own error list is empty for a day, no closed To do stays open in the hub, and the mail the owner gets about errors is one summary a day.",
+    "proof": "hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts",
+    "test": "hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts"
+  },
+  {
     "id": "REQ-149",
     "title": "Every site is used like a person would, every night: each page opened, scrolled and every control pressed",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
