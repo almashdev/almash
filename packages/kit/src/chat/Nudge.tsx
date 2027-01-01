@@ -4,7 +4,8 @@ import { nudgeAllowed, nudgeButton, nudgeCovers, nudgeWait, type NudgeVisit } fr
 
 // The bubble beside the chat button: one line about the page, with "Chat" and "No thanks". `off` while the chat is open or a conversation
 // exists. It waits while a dialog (a game, a form) or the cookie bar is open, while the visitor types, while the tab is hidden and while it would lie over a
-// field, the button that sends a form or a button of the page (also a link that looks like one); a line that comes to lie over a field or a send button, or a field in use, takes it away. An automated browser sees it
+// field, the button that sends a form or a button of the page (also a link that looks like one); a line that comes to lie over a field or a send button, or a field in use, takes it away.
+// A line that comes to lie over a button of the page hides until the button is free again. An automated browser sees it
 // only when a test asks: localStorage ak_nudge_test = the seconds of every wait.
 const KEY = 'ak_nudge';
 const read = (): NudgeVisit => {
@@ -17,7 +18,7 @@ const test = () => { try { return Number(localStorage.getItem('ak_nudge_test')) 
 const FIELD = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"]';
 const busy = () => document.hidden || !!document.querySelector('[role="dialog"], dialog[open], [data-ak-modal], .ckbar') || !!document.activeElement?.matches(FIELD);
 const inTheWay = (el: Element) => nudgeCovers(el.getBoundingClientRect(), [...document.querySelectorAll(`${FIELD}, button[type="submit"], form button:not([type="button"])`)].map((x) => x.getBoundingClientRect()));
-// asked once, before the line shows: a reader who moves the page past a button keeps the line
+// before the line shows it waits for room; once shown it hides while a button is under it
 const overButton = (el: Element) => { const b = el.getBoundingClientRect(); return [...document.querySelectorAll('main a[href], main button')].some((x) => { const r = x.getBoundingClientRect(), c = getComputedStyle(x); return nudgeCovers(b, [r]) && nudgeButton(r.height, c.backgroundColor, parseFloat(c.borderTopWidth)); }); };
 
 export function ChatNudge({ name, path, lines, off, onChat }: { name: string; path: string; /** the lines for this page, the first one first */ lines: readonly string[] | null | undefined; off: boolean; onChat: (line: string) => void }) {
@@ -57,11 +58,13 @@ export function ChatNudge({ name, path, lines, off, onChat }: { name: string; pa
     save({ ...v, n: v.n + 1, last: Date.now() });
     next.current?.plan();
     let frame = 0;
-    const look = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { if (inTheWay(el)) setSaid(null); }); };
+    // back only on the half second, so it does not blink while the page moves
+    const look = (back: boolean) => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { if (inTheWay(el)) setSaid(null); else if (overButton(el) && !el.contains(document.activeElement)) el.setAttribute('data-hid', ''); else if (back) el.removeAttribute('data-hid'); }); };
     const typing = (e: FocusEvent) => { if ((e.target as Element | null)?.matches?.(FIELD)) setSaid(null); };
-    const every = setInterval(look, 500);   // the cookie note closes, a page grows: the bubble or the field moves without a scroll
-    addEventListener('scroll', look, { passive: true, capture: true }); addEventListener('resize', look); addEventListener('focusin', typing);
-    return () => { clearInterval(every); cancelAnimationFrame(frame); removeEventListener('scroll', look, { capture: true }); removeEventListener('resize', look); removeEventListener('focusin', typing); };
+    const every = setInterval(look, 500, true);   // the cookie note closes, a page grows: the bubble or the field moves without a scroll
+    const moved = () => look(false);
+    addEventListener('scroll', moved, { passive: true, capture: true }); addEventListener('resize', moved); addEventListener('focusin', typing);
+    return () => { clearInterval(every); cancelAnimationFrame(frame); removeEventListener('scroll', moved, { capture: true }); removeEventListener('resize', moved); removeEventListener('focusin', typing); };
   }, [said]);
   if (off) return null;
   const end = () => { save({ ...read(), done: true }); setSaid(null); };
