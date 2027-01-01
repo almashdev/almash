@@ -26,7 +26,7 @@ What stands out: ChatGPT picks local companies from Google business profiles wit
 
 | | CleanGuys | Ajar | Boook | Zillions | almash.ca |
 |---|---|---|---|---|---|
-| Addresses in the sitemaps | 14,293 | 73,089 | 27,436 | 15,575 | 24 |
+| Listed in the sitemaps (files for the large ones, pages for the rest) | 14,293 | 73,089 | 27,436 | 15,575 | 24 |
 | Faults in the hub's first read | none | one at 11:07, on the older version: no Bing key. Read by hand at 11:45: gone | none | none | none |
 | Answer pages, read live one by one | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | not planned |
 | Pages Bing took by IndexNow, waiting | 27, 0 | 31, 0 | 15, 0 | 17, 0 | on |
@@ -36,6 +36,22 @@ What stands out: ChatGPT picks local companies from Google business profiles wit
 Sitemap addresses on Boook, CleanGuys and almash.ca also grew from other releases of the same week.
 
 Ajar stopped answering from about 10:42 to 10:57 UTC after its release: each answer page asked the database six slow questions for each visitor. The questions are fast now (1.8 s became 0.03 s), equal ones are asked once, and the figures are read once an hour behind the page. Twelve answer pages at once took under 0.5 s each on the live site. CleanGuys has no live figures on its pages, Zillions reads its price list once for the whole site and Boook keeps its counts.
+
+## Why search is weak, read on January 1 2027 (REQ-155)
+
+Pages offered, worked out from the files and a sample of each kind: CleanGuys about 699 million, Zillions about 779 million, Boook about 377 million, Ajar about 3.65 billion, almash.ca 24. The tables above count files.
+
+| Google's own crawler, pages read in the week of | Dec 7 | Dec 14 | Dec 21 | Dec 28 (to Jan 1) |
+|---|---|---|---|---|
+| CleanGuys | 61,009 | 53,284 | 49,312 | 27,993 |
+| Boook | 79,967 | 7,079 | 114 | 29 |
+| Ajar | 990 | 1,886 | 532 | 1,442 |
+
+- Visits from search engines were close to none on every brand before and after, so they did not fall. What fell is Google's reading of Boook, from December 13. Boook answered slowly on December 11 and 12. Google's reason is only in Search Console.
+- Bing read 9 to 28 pages a week on CleanGuys and about one on the others.
+- Found and repaired: Boook refused Brave's crawler after a few pages (429), and its robots.txt closed two owner pages that its sitemap offers. Nobody was told when Google stopped.
+- `BraveSearchBot` is the name of Brave's crawler since December 2026. Brave takes no sitemap and no list: it finds pages by links and by what its users visit, and has a form for one address at a time.
+- The hub tells Bing of up to 10,000 pages a day for each site, the strongest first (Growth page, Found online). The sitemaps in robots.txt offer all of them. At this size the sitemap is the only way to offer every page.
 
 ## How the questions are asked
 
