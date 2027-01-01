@@ -1,0 +1,17 @@
+-- The one order of a feed of things to rent (REQ-129), used by every brand that lists them: nearest first, where
+--   * each further thing of one seller counts as 4 km farther, so sellers take turns,
+--   * a thing with no price counts as 10 km farther, and one with a real photo of itself (never an example) as 10 km nearer,
+--   * inside a step of 25 km the kinds take turns, and a step holds six of a kind, so many cars in one town do not push the rest away.
+-- A brand reads its own rows, then:
+--   score = app.feed_score(km, turn, has_price, has_photo)      turn: 1, 2, 3 ... among the things of that seller
+--   step  = app.feed_step(score, nth)                           nth: 1, 2, 3 ... by score among the things of that kind
+--   order by step, row_number() over (partition by step, kind order by score, id), score, id
+-- Things with no sellers to take turns (one fleet of cars) pass turn 1. The words of the choices: SORT_WORDS of @almash/kit/browse.
+-- Written as one expression (`return`), so the planner puts it into the query: twenty thousand rows cost no function calls.
+-- Copy it into a migration as it is: change it here, never in a brand.
+create function app.feed_score(p_km double precision, p_turn bigint, p_priced boolean, p_photo boolean) returns double precision language sql immutable parallel safe
+  return coalesce(p_km, 60) + 4 * (p_turn - 1) + case when p_priced then 0 else 10 end - case when p_photo then 10 else 0 end;
+create function app.feed_step(p_score double precision, p_nth bigint) returns bigint language sql immutable parallel safe
+  return greatest(floor((p_score + 10) / 25)::bigint, (p_nth - 1) / 6);
+revoke all on function app.feed_score(double precision, bigint, boolean, boolean), app.feed_step(double precision, bigint) from public;
+grant execute on function app.feed_score(double precision, bigint, boolean, boolean), app.feed_step(double precision, bigint) to service_role;
