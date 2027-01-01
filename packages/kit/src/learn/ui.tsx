@@ -149,7 +149,7 @@ export function AcademySetup({ data, action, error, saved, home }: { data: Acade
     <div className="lr">
       <p><a href={home}>Academy</a></p>
       <h1 className="lr-h1">Academy setup</h1>
-      <p className="lr-lead">The lessons and quizzes come from the repository (docs/academy). An edit here is kept when new content arrives; the section then shows Edited here.</p>
+      <p className="lr-lead">The lessons and quizzes come with each release. An edit here is kept when new content arrives; the section then shows Edited here.</p>
       <LearnNotice error={error} saved={saved} />
       <section className="lr-card">
         <h2 className="lr-h2">Pass mark and gate</h2>
@@ -169,7 +169,7 @@ export function AcademySetup({ data, action, error, saved, home }: { data: Acade
       </section>
       <section className="lr-card">
         <h2 className="lr-h2">Paths</h2>
-        {data.paths.length === 0 ? <p className="lr-muted">No path yet. Paths come from docs/academy/paths.json.</p> : (
+        {data.paths.length === 0 ? <p className="lr-muted">No path yet. Paths come with each release.</p> : (
           <ul className="lr-list">{data.paths.map((p) => <li key={p.code}><strong>{p.title}</strong> <span className="lr-muted lr-small">for {p.roles.map((r) => r.replace(/_/g, ' ')).join(', ')}: {p.sections.length ? p.sections.map((x) => data.sections.find((y) => y.slug === x)?.title ?? x).join(', ') : 'no sections yet'}</span></li>)}</ul>
         )}
       </section>
