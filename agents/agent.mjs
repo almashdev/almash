@@ -14,9 +14,9 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildKnowledge } from './knowledge.mjs';
-import { ask, DEFAULT_MODEL, nextPeriodStart } from './sdk-runner.mjs';
+import { ask, DEFAULT_MODEL, nextPeriodStart, torontoDay } from './sdk-runner.mjs';
 import { SafeLedger } from './spend.mjs';
-import { siteAgents, siteWork, sitePause, siteAcademy, op as siteOp } from './sites.mjs';
+import { siteAgents, siteWork, sitePause, siteAcademy, siteLearn, op as siteOp } from './sites.mjs';
 import { post } from './relay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -46,6 +46,7 @@ const mark = (who, text = new Date().toISOString(), onlyNew = false) => {
   const f = join(STATE, 'seen', who);
   try { mkdirSync(join(STATE, 'seen'), { recursive: true }); if (!onlyNew || !existsSync(f)) writeFileSync(f, text); } catch (e) { log('no mark:', e.message); }
 };
+const marked = (who) => { try { return readFileSync(join(STATE, 'seen', who), 'utf8'); } catch { return ''; } };
 let failedRuns = 0;
 /** Turns in a row that ended in an error, for each agent: a site that answers "alive" and refuses the work is no agent at work. */
 const errors = new Map();
@@ -253,6 +254,7 @@ function academyLessons(k, s) {
 }
 
 const DAY_MS = 86_400_000, SWEEP_MS = 55_000;
+const torontoHour = () => Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
 
 /** Every agent studies what it has not passed yet: at the start, and once a day after that (a changed lesson voids its pass). */
 async function trainAll(roles, sites) {
@@ -305,11 +307,16 @@ async function main() {
   }
   await trainAll(roles, sites);
   if (ACADEMY) return;
-  let trained = Date.now(), swept = 0, busy = false;
+  let trained = Date.now(), swept = 0, learned = marked('_learned'), busy = false;
   for (;;) {
     beat();
     if (Date.now() - trained > DAY_MS) { trained = Date.now(); await trainAll(roles, sites); }
     if (Date.now() - swept > SWEEP_MS) { swept = Date.now(); await sweepSites(sites); }
+    // once a day, in the morning: what the team wrote after the agents
+    if (learned !== torontoDay() && torontoHour() >= 6 && !noStudy(spend())) {
+      learned = torontoDay(); mark('_learned', learned); // kept over a restart
+      for (const a of sites) { try { if (shareStep(spend(), a.biz, shares[a.biz])?.waiting === undefined) await siteLearn(a, { run: (o) => claude({ cwd: tmpdir(), ...o }), log }); } catch (e) { log(`${a.biz} ${a.role}`, 'learning failed:', e.message); } }
+    }
     busy = false;
     for (const r of roles) { try { busy = (await work(r, shares.hub)) || busy; turn(`hub-${r}`, true); } catch (e) { turn(`hub-${r}`, false); log(r, 'error:', e.message); } }
     for (const a of sites) {

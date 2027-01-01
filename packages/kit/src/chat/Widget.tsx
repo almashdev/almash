@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { askAbout, CARD, tasteOf, type ChatCard, type Tastes } from './cards.ts';
+import { ChatNudge } from './Nudge.tsx';
 import { useVisitorChat } from './useVisitorChat.ts';
 import { CHAT_WORDS as W, chatTitle, shownMessages, type Poll } from './visitor-state.ts';
 
@@ -19,9 +20,10 @@ const vid = (k: string) => {
   return v;
 };
 
-export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_chat', page, item, placeholder = 'Write a message', emailOnly = false }: {
-  brand: string; endpoint?: string; storageKey?: string; page?: string; item?: string; placeholder?: string; /** no phone line: only an email is asked for and taken */ emailOnly?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_chat', page, item, placeholder = 'Write a message', emailOnly = false, nudges }: {
+  brand: string; endpoint?: string; storageKey?: string; page?: string; item?: string; placeholder?: string; /** no phone line: only an email is asked for and taken */ emailOnly?: boolean;
+  /** the lines the chat says first on a page, up to four in a visit; none: it stays silent there */ nudges?: (path: string) => readonly string[] | null }) {
+  const [open, setOpen] = useState(false), [said, setSaid] = useState('');   // said: the line that opened the chat
   const log = useRef<HTMLDivElement>(null);
   const { token, msgs, status, agent, typing, unread, text, contact, setContact, busy, error, hello, tastes, taste, choices, asks, type, send, say, person, leave } = useVisitorChat({
     post: async (body) => (await (await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })).json()) as Poll,
@@ -44,7 +46,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
             <button type="button" className="akch-x" aria-label="Close chat" onClick={() => setOpen(false)}>×</button>
           </header>
           <div className="akch-log" ref={log} role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
-            {!msgs.length && !token && hello?.greeting && <p className="akch-msg akch-msg--them">{hello.greeting}</p>}
+            {said ? <p className="akch-msg akch-msg--them">{said}</p> : !msgs.length && !token && hello?.greeting && <p className="akch-msg akch-msg--them">{hello.greeting}</p>}
             {shownMessages(msgs).map((m) => [
               <p key={m.id} data-msg={m.id} className={`akch-msg akch-msg--${m.sender === 'visitor' ? 'me' : 'them'}`}>{m.body}</p>,
               m.ui?.cards?.length ? <Cards key={`c${m.id}`} cards={m.ui.cards} tastes={tastes} onTaste={taste} onSay={say} busy={busy} /> : null
@@ -72,6 +74,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
           </form>
         </section>
       )}
+      {nudges && page && <ChatNudge name={brand} path={page} lines={nudges(page)} off={open || !!token} onChat={(line) => { setSaid(line); setOpen(true); }} />}
       <button type="button" className="akch-launch" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? 'Close' : 'Chat'}{!open && unread > 0 && <span className="akch-badge">{unread}</span>}
       </button>
