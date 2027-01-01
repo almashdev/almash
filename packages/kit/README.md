@@ -6,6 +6,8 @@ Each module has a README listing what a business must wire up. SQL templates are
 
 Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, alerts.sql.tmpl, telephony.sql.tmpl, then what the business needs of payments.sql.tmpl (payments and Connect payouts) with payments-webhook-guards.sql.tmpl right after it, manual-payout.sql.tmpl and airwallex-payout.sql.tmpl (payouts by an Admin To do or, once an Admin approves, through Airwallex), booking.sql.tmpl (request, offer, booking) esign.sql.tmpl (signatures and documents) and learn.sql.tmpl (guides and the staff academy), then the business's own tables. A database made from the templates before kit 0.1.1 takes `upgrade-grants.sql.tmpl` as its next migration, and one made before 0.1.2 takes `upgrade-email-routing.sql.tmpl`. Develop with `npm run typecheck` and `npm test` (Node 22, no build step). `npm run test:sql` applies every template to an empty database and checks grants, `search_path`, foreign key indexes, the rate check, email routing, payments, payouts, bookings and signatures, then runs the driver and flow tests against it (`KIT_TEST_PGURL=postgres://postgres@127.0.0.1:5432/postgres`, a superuser on a server you run).
 
+0.119.0 (REQ-150): `almash-check-notification-registry` also fails on an email that has a template but that nothing sends (`bin/emails-raised.mjs`): every code of the catalogue must be raised by a database function in its last definition (with the patches made to it) or by a server file. Listing it in a table or comparing with it does not count. An email sent from elsewhere goes in `docs/notifications/not-raised.json` as `{ "code": "the reason" }`. No migration. Of the eight businesses only CleanGuys has such emails (4), fixed in the same change that takes this version.
+
 0.114.0 (REQ-142): an email to a desk is answered like a form: `mail-in` `sortMail`, `sql/mail-answer.sql.tmpl` and the mail worker: docs/changes/kit-0.114.0.md.
 
 0.113.0 (REQ-136): emails to one person that are due in the same minute go as one; a brand marks its layout and its templates: docs/changes/kit-0.113.0.md.
@@ -19,7 +21,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 Next tag (REQ-141): `sql/reply-words.sql.tmpl`: the To do for a waiting chat holds the person's last message and opens that chat: docs/changes/2026-12-26-reply-words.md.
 
 Next tag: on a phone the chat window grows to the full screen height (`src/chat/chat.css`), so a whole card fits.
-0.118.1 (REQ-140): `supply/photo-cache` tells the brand what a website answered (`onAnswer`: ok, gone, refused), so an address that stays bad is forgotten: docs/changes/kit-0.118.1.md.
+0.119.2 (REQ-140): `supply/photo-cache` tells the brand what a website answered (`onAnswer`: ok, gone, refused), so an address that stays bad is forgotten: docs/changes/kit-0.119.2.md.
 
 0.118.0 (REQ-148): `by-category`: book or buy by kind, we pick the exact one, and a To do when a kind has nothing to sell: docs/changes/kit-0.118.0.md.
 
