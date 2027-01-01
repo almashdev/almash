@@ -1,4 +1,4 @@
-# Kit 0.116.4: the place list takes a tenth of the memory (REQ-049, REQ-074)
+# Kit 0.117.1: the place list takes a tenth of the memory (REQ-049, REQ-074)
 
 - Seen on Dec 31: the website of a brand ended for lack of memory twice in a day and did not answer for 3 to 4 minutes each time. Another brand stood at the same limit.
 - Cause: `seo/removed-pages` `retiredPlaces` kept all 265,613 rows of the shared place list, and a brand's server code holds that once for its pages and once more for its routes.
