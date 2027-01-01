@@ -14,7 +14,7 @@ export function contactIn(text: string): { email?: string; phone?: string } {
   return { ...(e ? { email: e.toLowerCase() } : {}), ...(p ? { phone: p.replace(/[^\d+]/g, '') } : {}) };
 }
 const NAMEWORD = /^[A-Za-zÀ-ÿ'’-]{2,24}$/;
-const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today']);
+const NOT_NAME = new Set(['yes', 'no', 'ok', 'okay', 'sure', 'thanks', 'thank', 'hello', 'hi', 'hey', 'please', 'tomorrow', 'today', 'call', 'text', 'reach', 'use', 'here', 'its', 'me']);
 // "I am interested in ...", "I'm looking for ..." say what is wanted, not who asks: only for the first word after "I am"
 const NOT_AFTER_IAM = new Set(['interested', 'looking', 'searching', 'trying', 'hoping', 'wondering', 'asking', 'calling', 'writing', 'planning', 'thinking', 'moving', 'going', 'having', 'getting', 'not', 'just', 'still', 'also', 'very', 'really', 'new', 'here', 'in', 'at', 'from', 'on', 'for', 'with', 'about', 'the', 'ready', 'happy', 'sorry', 'unable', 'available', 'located', 'based', 'free']);
 /** A full name: "my name is Maya Chen", "I'm Maya Chen", or a bare "Maya Chen" when the assistant just asked for the name. */
@@ -36,6 +36,8 @@ const YES = /^(yes|yeah|yep|yup|sure|ok|okay|please|go ahead|do it|sounds good|t
 const QUESTION = /\?|^(so |and |hi,? |hello,? |hey,? )?(do|does|did|can|could|is|are|will|would|should|what|how|which|when|where|who|why|if)\b/i;
 const ASKS_FOR_IT = /\b(can|could|may|will|would) (i|we|you|someone|somebody|anyone) (please )?(get|have|book|request|order|send|give|call|email|come|help|make|do|write|prepare|tell me (how much|the price))\b|\b(possible|able|like|want|need|how do i|can i) to (get|book|order|request|have|hire|reserve)\b|\b(sign me up|get started|call me back|contact me|reach me|send me)\b/i;
 // "Looking for window cleaning. Do you do Oakville?", "I need help moving, is Friday ok?": a request with a question beside it stays a request
+/** A question that is a wish: "Can I get a quote?" "Can we get in before noon?" asks something. */
+export const asksForIt = (text: string): boolean => ASKS_FOR_IT.test(text) && !/\b(get|have|come|make) (in|into|it|them|this|that|there|here|to|by|inside|done|ready)\b/i.test(text);
 const TELL_ME = /\b(want|need|like|looking|wanted) (to )?(know|ask|understand|check|see|find out|be sure)\b/i;
 const STARTS_WITH_A_WISH = /^((hi|hello|hey|good (morning|afternoon|evening))( there)?[ ,!]*)?((i|we)( am| are|'m|'re|'d| would| really| also)* )?(need|want|like|looking for|interested)\b/i;
 const wishBeside = (text: string) => text.split(/(?<=[.!?;,\n])\s*/).some((c) => WANTS.test(c) && !TELL_ME.test(c) && (STARTS_WITH_A_WISH.test(c.trim()) || !QUESTION.test(c.trim())));

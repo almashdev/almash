@@ -4,6 +4,7 @@
 import { pageField } from '../track/shared.ts';
 import { handoffFor } from './reply-path.ts';
 import { isContact } from './visitor-state.ts';
+import { contactIn, nameIn } from './rules.ts';
 import type { AgentResult, Turn } from './agent.ts';
 
 type J = Record<string, unknown>;
@@ -49,6 +50,11 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
     if (action === 'send') {
       const text = String(body.text ?? '').trim().slice(0, 2000);
       const st = await d.db.visitorMessage(token, text);
+      // while nobody of us reads along, an address typed in the chat is where the answer goes, like one typed in the box
+      if (st.ok && !st.ai && st.facts_only && !st.email && !st.phone) {
+        const c = contactIn(text), name = st.name ? undefined : nameIn(text.replace(/[,;]/g, ' '), true);
+        if (isContact(c)) await d.db.contact(token, { ...c, name }).catch(() => undefined);
+      }
       if (st.ok && !st.ai && st.facts_only && d.known) {
         // a failure here leaves the chat as it was: waiting for a person
         const k = await Promise.resolve().then(() => d.known!({ history: (st.history as Turn[]) ?? [] }, text)).catch(() => null);
@@ -66,8 +72,11 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
         await d.db.handoff(token, 'the assistant is not available', st.email || st.phone ? COMING : undefined);
         return await d.db.poll(token, Number(body.after) || 0);
       }
-      if (result.reply) await d.db.aiReply(token, { body: result.reply, meta: result.meta, model: result.model, ok: true });
-      else {
+      if (result.reply) {
+        await d.db.aiReply(token, { body: result.reply, meta: result.meta, model: result.model, ok: true });
+        // one question is still open: the chat goes on to an agent, under the answer we had
+        if (result.handoff) await d.db.handoff(token, result.handoff.reason, result.handoff.hold ?? COMING);
+      } else {
         const h = handoffFor(result);
         await d.db.aiReply(token, { body: null, model: result.model, ok: result.ok, error: result.error });
         if (h.note) await d.db.staffNote(token, h.note);

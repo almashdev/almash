@@ -5,7 +5,9 @@
 // check (`refuse`). No answer, a slow or a paused AI: the message moves on to the agents, as if this step were not there.
 import { amountsIn, checkReply, escalationFor, isOwnCase, percentsIn } from './guardrails.ts';
 import { faqReply, replyContext, runAgent, withContactAsk, type AgentInput, type AgentResult, type BrandChat, type Turn } from './agent.ts';
-import { isLooseQuestion, rulesAgent } from './rules.ts';
+import { asksForIt, isLooseQuestion, rulesAgent } from './rules.ts';
+import { questionsIn, toldBeside } from './parts.ts';
+import { asksShown } from './cards.ts';
 import type { ChatOut } from './model.ts';
 
 export interface SiteAi {
@@ -64,8 +66,8 @@ const parse = (s: string): Record<string, unknown> | null => {
 };
 
 /** Why an answer of the AI may not go out, or null. `quotes` are the sentences of the facts it says it used, `about` the FAQ questions they
- *  answer: those lend their words, never a number, a date or something free. */
-export function groundError(facts: string, answer: string, quotes: string[], question: string, about = ''): string | null {
+ *  answer: those lend their words, never a number, a date or something free. `whole` is the message the question stands in. */
+export function groundError(facts: string, answer: string, quotes: string[], question: string, about = '', whole = question): string | null {
   const f = plain(facts), q = quotes.map(plain).filter(Boolean);
   if (!q.length || q.length !== quotes.length) return 'no quote from the facts';
   if (q.some((x) => !f.includes(x))) return 'a quote that is not in the facts';
@@ -83,9 +85,9 @@ export function groundError(facts: string, answer: string, quotes: string[], que
     const own = [...stems(plain(x.replace(FREE, ' ')))].filter((w) => !/^(charg|cost|free|there|alway|compl)$/.test(w));
     if (!own.length ? !freeSaid.length : !freeSaid.some((k) => share(own, k) >= 0.6)) return 'something free the quotes do not give';
   }
-  const own = [...stems(plain(answer))], from = stems(`${said} ${plain(about)}`), asked = stems(plain(question)), all = stems(f);
+  const own = [...stems(plain(answer))], from = stems(`${said} ${plain(about)}`), asked = stems(plain(question)), named = stems(plain(whole)), all = stems(f);
   // the person's own words prove nothing: a thing only they named is not in our facts
-  if ((plain(answer).match(/\p{L}{6,}/gu) ?? []).some((w) => { const [k] = stems(w); return !!k && asked.has(k) && !all.has(k); })) return 'a thing our facts do not name';
+  if ((plain(answer).match(/\p{L}{6,}/gu) ?? []).some((w) => { const [k] = stems(w); return !!k && named.has(k) && !all.has(k); })) return 'a thing our facts do not name';
   if (share(own, from) < 0.4 || share(own, new Set([...from, ...asked])) < 0.55) return 'words the quotes do not give';
   return null;
 }
@@ -103,15 +105,16 @@ const CHECK = 'You check an answer before a customer reads it. The QUOTES are tr
 const slow = <T>(p: Promise<T>, ms: number, other: T): Promise<T> => { let t: ReturnType<typeof setTimeout>; return Promise.race([p, new Promise<T>((ok) => { t = setTimeout(() => ok(other), ms); })]).finally(() => clearTimeout(t)); };
 
 export type AiTry = { ok: true; reply: string; model: string; usage: { inputTokens: number; outputTokens: number } } | { ok: false; why: string };
-/** The website's AI on one message. Never throws. */
-export async function askSiteAi(b: BrandChat, ai: SiteAi, input: Pick<AgentInput, 'text' | 'history' | 'page' | 'item'>): Promise<AiTry> {
+/** The website's AI on one message, or on one question (`text`) of a longer message (`whole`). Never throws. */
+export async function askSiteAi(b: BrandChat, ai: SiteAi, input: Pick<AgentInput, 'text' | 'history' | 'page' | 'item'> & { whole?: string }): Promise<AiTry> {
   const no = (why: string): AiTry => ({ ok: false, why });
-  const text = input.text.trim();
-  if (text.length < 8 || text.length > 1500 || !/\p{L}{3}/u.test(text)) return no('nothing to answer');
-  if (escalationFor(text, b.escalate) || isOwnCase(text) || URGENT.test(text) || NO_USE.test(text)) return no('not for the website AI');
+  const text = input.text.trim(), whole = (input.whole ?? text).trim();
+  if (text.length < 8 || whole.length > 1500 || !/\p{L}{3}/u.test(text)) return no('nothing to answer');
+  if (escalationFor(whole, b.escalate) || isOwnCase(whole) || URGENT.test(whole) || NO_USE.test(whole)) return no('not for the website AI');
   const ms = ai.timeoutMs ?? 20_000, end = Date.now() + ms;
   const facts = siteFacts(b, input), list = numbered(facts), left = () => Math.max(1, end - Date.now());
   const talk = input.history.filter((t) => t.sender !== 'system').slice(-6).map((t) => `${t.sender === 'visitor' ? 'Visitor' : 'We'}: ${t.body.replace(/\s+/g, ' ').slice(0, 400)}`);
+  if (whole !== text) talk.push(`Visitor: ${whole.replace(/\s+/g, ' ')}`);
   const user = `FACTS:\n${list.map((x, i) => `[${i + 1}] ${shown(x)}`).join('\n')}\n\nCONVERSATION:\n${talk.join('\n')}\n\nQUESTION:\n${text}`;
   const usage = { inputTokens: 0, outputTokens: 0 };
   const call = async (system: string, words: string, maxTokens: number) => {
@@ -133,7 +136,7 @@ export async function askSiteAi(b: BrandChat, ai: SiteAi, input: Pick<AgentInput
     // an amount or a percentage stands in the quotes, not only somewhere on the site
     const words = quotes.join(' '), cents = new Set(amountsIn(words)), shares = new Set(percentsIn(words));
     if (amountsIn(c.text).some((x) => !cents.has(x)) || percentsIn(c.text).some((x) => !shares.has(x))) return refused('an amount the quotes do not give');
-    const bad = groundError(facts, c.text, quotes, text, used.map((x) => x.about).join(' '));
+    const bad = groundError(facts, c.text, quotes, text, used.map((x) => x.about).join(' '), whole);
     if (bad) return refused(bad);
     const v = await call(CHECK, `QUESTION:\n${text}\n\nQUOTES:\n${used.map((x) => `- ${shown(x)}`).join('\n')}\n\nANSWER:\n${c.text}`, 30);
     if (!v.ok || parse(v.content)?.proven !== true) return refused('the quotes do not prove it');
@@ -148,24 +151,63 @@ export async function askSiteAi(b: BrandChat, ai: SiteAi, input: Pick<AgentInput
   return slow(run().catch((e) => no(`error: ${e instanceof Error ? e.message : 'unknown'}`)), ms, no('the AI was too slow'));
 }
 
-/** One live chat turn: the code (rulesAgent) first, then the website's AI for what no rule understood. Without `ai` it is the code alone. */
+/** Known answers and cards only: no question of ours for a name. */
+const known = (b: BrandChat, input: AgentInput) => runAgent(b, async () => ({ ok: true, data: { action: 'handoff', reason: NO_RULE }, usage: { inputTokens: 0, outputTokens: 0 }, model: 'rules' }), input);
+const isOpen = (r: AgentResult) => !r.reply && r.handoff?.reason === NO_RULE;
+/** Said under an answer that leaves one of the questions open: an agent, then a person, answers it here. */
+export const REST = 'I am checking the rest of your question now. The answer comes here in the chat.';
+
+/** One live chat turn: the code (rulesAgent) first, then the website's AI for what no rule understood. Without `ai` it is the code alone.
+ *  Each question of the message counts: what the code and the AI leave open goes on to the agents, under the part we could answer. */
 export async function codeThenAi(b: BrandChat, ai: SiteAi | null | undefined, input: AgentInput): Promise<AgentResult> {
   // "Do I need a ladder?" is a question, no request yet: known answers and cards, then the AI, then an agent. Our own question for a name is no answer.
   const loose = isLooseQuestion(input);
-  const r = loose ? await runAgent(b, async () => ({ ok: true, data: { action: 'handoff', reason: NO_RULE }, usage: { inputTokens: 0, outputTokens: 0 }, model: 'rules' }), input) : await rulesAgent(b, input);
-  if (!ai || r.reply || r.handoff?.reason !== NO_RULE) return r;
-  const a = await askSiteAi(b, ai, input);
-  if (!a.ok) return { ...r, meta: { ...r.meta, site_ai: a.why } };
-  return { ok: true, usage: a.usage, model: a.model, reply: withContactAsk(a.reply, input, b.emailOnly), meta: { ...r.meta, site_ai: 'answered' } };
+  const r = loose ? await known(b, input) : await rulesAgent(b, input);
+  if ((!r.reply && !isOpen(r)) || asksShown(input.text, input.history)) return r;
+  const ours = r.model === 'rules' || r.meta.tools.length > 0, questions = questionsIn(input.text).filter((q) => !ours || !asksForIt(q));
+  const told = toldBeside(input.text, questions).split(' ').length > 2;
+  // one question and its answer, or nothing asked beside the request
+  if (r.reply && (!questions.length || (!ours && questions.length === 1 && (r.model !== 'items' || !told)))) return r;
+  const end = Date.now() + (ai?.timeoutMs ?? 20_000), usage = { ...r.usage }, meta = { ...r.meta };
+  const askAi = async (text: string): Promise<AiTry> => {
+    if (!ai) return { ok: false, why: 'no AI' };
+    const a = await askSiteAi(b, { ...ai, timeoutMs: Math.max(1, end - Date.now()) }, { ...input, text, whole: input.text });
+    if (a.ok) { usage.inputTokens += a.usage.inputTokens; usage.outputTokens += a.usage.outputTokens; }
+    return a;
+  };
+  if (!r.reply && questions.length < 2) {
+    if (!ai) return r;
+    const a = await askAi(input.text);
+    if (!a.ok) return { ...r, meta: { ...meta, site_ai: a.why } };
+    return { ok: true, usage, model: a.model, reply: withContactAsk(a.reply, input, b.emailOnly), meta: { ...meta, site_ai: 'answered' } };
+  }
+  const said: string[] = [], open: string[] = [], why: string[] = [];
+  let model = r.model, cards = false;
+  for (const q of questions) {
+    const k = await known(b, { ...input, text: q, email: input.email ?? '-' });   // '-': the contact question stands once, at the end
+    if (k.reply) { said.push(k.reply); if (k.model === 'items' && !cards) { cards = true; meta.ui = k.meta.ui; } meta.faq ??= k.meta.faq; if (k.meta.cents) meta.cents = [...new Set([...(meta.cents ?? []), ...k.meta.cents])].slice(0, 40); continue; }
+    const a = await askAi(q);
+    if (a.ok) { said.push(a.reply); model = a.model; why.push('answered'); } else { open.push(q); why.push(a.why); }
+  }
+  // cards found for the message as a whole stay; our question for a name comes after the answers
+  const first = r.reply && !ours && (r.model === 'items' ? !cards : !said.length) ? [r.reply] : [];
+  const lines = [...new Set([...first, ...said, ...(ours && r.reply ? [r.reply] : [])])];
+  if (why.length) meta.site_ai = why.join('; ');
+  if (!lines.length) return { ...r, usage, meta };
+  const reply = lines.join('\n\n');
+  return { ok: true, usage, model, reply: meta.ui?.cards || ours ? reply : withContactAsk(reply, input, b.emailOnly), meta,
+    ...(open.length ? { handoff: { reason: `still to answer: ${open.join(' / ')}`.slice(0, 300), hold: REST } } : {}) };
 }
 
 /** Code, then the website's AI, for a message that is no chat, or for a chat that waits for a person (there `waits`: a person or an agent still
  *  reads it, so a wish in the message is not lost). Null: the next step answers. */
-export async function siteAnswer(b: BrandChat, ai: SiteAi | null | undefined, input: { text: string; history?: Turn[]; page?: string | null; item?: string | null; waits?: boolean }): Promise<SiteAnswer | null> {
-  const text = input.text.trim(), history = input.history ?? [];
-  if (!text || text.length > 1500 || escalationFor(text, b.escalate) || isOwnCase(text) || (!input.waits && (ACTION.test(text) || URGENT.test(text)))) return null;
-  const faq = faqReply(b, text), c = faq && checkReply(faq.reply, replyContext(b, [], history));
-  if (faq && c?.ok) return { by: 'code', reply: c.text, topic: faq.topic };
+export async function siteAnswer(b: BrandChat, ai: SiteAi | null | undefined, input: { text: string; /** the message `text` is one question of */ whole?: string; history?: Turn[]; page?: string | null; item?: string | null; waits?: boolean }): Promise<SiteAnswer | null> {
+  const text = input.text.trim(), whole = input.whole ?? text, history = input.history ?? [];
+  if (!text || whole.length > 1500 || escalationFor(whole, b.escalate) || isOwnCase(whole) || (!input.waits && (ACTION.test(whole) || URGENT.test(whole)))) return null;
+  // an answer to one question of two is an answer only while somebody still reads the message
+  const asked = questionsIn(text), each = asked.length > 1 ? asked.map((q) => faqReply(b, q)) : [faqReply(b, text)], found = each.filter((x) => x !== null);
+  const c = found.length && (input.waits || found.length === each.length) ? checkReply([...new Set(found.map((x) => x.reply))].join('\n\n'), replyContext(b, [], history)) : null;
+  if (c?.ok) return { by: 'code', reply: c.text, topic: found[0]!.topic };
   const a = ai ? await askSiteAi(b, ai, { ...input, text, history }) : null;
   return a?.ok ? { by: 'ai', reply: a.reply, topic: 'site_ai' } : null;
 }
