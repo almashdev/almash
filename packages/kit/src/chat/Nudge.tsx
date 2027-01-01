@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { nudgeAllowed, nudgeCovers, nudgeWait, type NudgeVisit } from './nudge-plan.ts';
+import { nudgeAllowed, nudgeButton, nudgeCovers, nudgeWait, type NudgeVisit } from './nudge-plan.ts';
 
 // The bubble beside the chat button: one line about the page, with "Chat" and "No thanks". `off` while the chat is open or a conversation
 // exists. It waits while a dialog (a game, a form) or the cookie bar is open, while the visitor types, while the tab is hidden and while it would lie over a
-// field or the button that sends a form; a line that comes to lie over one, or a field in use, takes it away. An automated browser sees it
+// field, the button that sends a form or a button of the page (also a link that looks like one); a line that comes to lie over a field or a send button, or a field in use, takes it away. An automated browser sees it
 // only when a test asks: localStorage ak_nudge_test = the seconds of every wait.
 const KEY = 'ak_nudge';
 const read = (): NudgeVisit => {
@@ -17,6 +17,8 @@ const test = () => { try { return Number(localStorage.getItem('ak_nudge_test')) 
 const FIELD = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"]';
 const busy = () => document.hidden || !!document.querySelector('[role="dialog"], dialog[open], [data-ak-modal], .ckbar') || !!document.activeElement?.matches(FIELD);
 const inTheWay = (el: Element) => nudgeCovers(el.getBoundingClientRect(), [...document.querySelectorAll(`${FIELD}, button[type="submit"], form button:not([type="button"])`)].map((x) => x.getBoundingClientRect()));
+// asked once, before the line shows: a reader who moves the page past a button keeps the line
+const overButton = (el: Element) => { const b = el.getBoundingClientRect(); return [...document.querySelectorAll('main a[href], main button')].some((x) => { const r = x.getBoundingClientRect(), c = getComputedStyle(x); return nudgeCovers(b, [r]) && nudgeButton(r.height, c.backgroundColor, parseFloat(c.borderTopWidth)); }); };
 
 export function ChatNudge({ name, path, lines, off, onChat }: { name: string; path: string; /** the lines for this page, the first one first */ lines: readonly string[] | null | undefined; off: boolean; onChat: (line: string) => void }) {
   const [said, setSaid] = useState<{ text: string } | null>(null);
@@ -50,7 +52,7 @@ export function ChatNudge({ name, path, lines, off, onChat }: { name: string; pa
   useLayoutEffect(() => {
     const el = box.current?.firstElementChild;
     if (!said || !el) return;
-    if (inTheWay(el)) { setSaid(null); next.current?.again(); return; }
+    if (inTheWay(el) || overButton(el)) { setSaid(null); next.current?.again(); return; }
     const v = read();
     save({ ...v, n: v.n + 1, last: Date.now() });
     next.current?.plan();
