@@ -65,6 +65,8 @@ select to_char(at, 'Mon DD HH24:MI') as minute, kind, count(*), count(distinct d
   from app.site_error where at > now() - interval '24 hours' group by date_trunc('minute', at), 1, kind, 6, 7 order by date_trunc('minute', max(at)) desc limit 40;
 \echo == self-heal: open or handed on, 7 days
 select source, pg_temp.words(title) as title, state, status, sum(seen_count) as seen, to_char(max(last_seen), 'Mon DD HH24:MI') as newest from app.heal_incident where last_seen > now() - interval '7 days' group by 1, 2, 3, 4 order by 5 desc limit 40;
+\echo == what the repair program did on the server, 3 days
+select action, status, to_char(created_at, 'Mon DD HH24:MI:SS') as asked, to_char(finished_at, 'HH24:MI:SS') as finished, pg_temp.words(result) as words from app.heal_request where created_at > now() - interval '3 days' order by created_at desc limit 30;
 \echo == bug reports
 select status, severity, count(*), to_char(max(created_at), 'Mon DD') as newest, string_agg(distinct pg_temp.place(page_path), ' ') as pages from app.bug_report group by 1, 2 order by 1, 2;
 \echo == jobs: last good run, last failed run, fails in a row, words
