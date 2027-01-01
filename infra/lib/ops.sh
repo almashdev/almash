@@ -258,7 +258,7 @@ agents_watch() {
 
 # The memory of one website against its limit, in percent: what its program holds, without the files the system keeps ready.
 web_memory_pct() { # web_memory_pct <container>
-  docker stats --no-stream --format '{{.MemPerc}}' "$1" 2>/dev/null | tr -d '%' | cut -d. -f1
+  docker stats --no-stream --format '{{.MemPerc}}' "$1" 2>/dev/null | tr -d '%' | cut -d. -f1 || true
 }
 # How often this website's program ended for lack of memory, and who ended it. Counts only, for a public log.
 web_memory_ends() { # web_memory_ends <container>
