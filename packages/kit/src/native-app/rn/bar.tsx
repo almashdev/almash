@@ -5,7 +5,7 @@
 import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { layItems, planFor, type BarAt, type BarKey } from '../bar-map';
+import { layItems, planAt, planFor, type BarAt, type BarKey } from '../bar-map';
 import { lookOf } from '../bar-look';
 import { pageTitle } from '../layout';
 import { BarCtx, BIG_EDGE, HeadCtx, live, makeHead, useBarActs, useHead, type BarConfig, type BarItem, type Head } from './bar-head';
@@ -40,6 +40,7 @@ function On({ config, at, title, extra, children }: { config: BarConfig; at: Bar
   const v = useHead(head);
   const { name } = useTheme();
   const where = tab ? at.tab : at.path;
+  const win = useWindowDimensions(), { width, fontScale } = win;
   const every = { ...config.buttons?.(at), ...extra };
   if (config.phone && every.call === undefined) every.call = { label: `Call ${name}`, onPress: () => { void Linking.openURL(`tel:${config.phone}`).catch(() => undefined); } };
   // the brand's buttons are made again on each draw of the app: only a change to be seen lays the bar again
@@ -48,14 +49,14 @@ function On({ config, at, title, extra, children }: { config: BarConfig; at: Bar
   const bar = useMemo<Laid>(() => {
     const own = [...head.acts.values()].flat().map((a) => ({ key: a.key, item: dress(a.key, a.item) }));
     const all = Object.fromEntries(Object.entries(every).map(([k, i]) => [k, i ? dress(k, live(() => now.current.every[k] ?? undefined)) : null]));
-    return layItems(planFor(config.map, tab ? { tab: where } : { path: where }), own, all, tab, !!config.phone);
+    return layItems(planAt(planFor(config.map, tab ? { tab: where } : { path: where }), tab, { width, fontScale }), own, all, tab, !!config.phone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.map, config.phone, head, v, where, look]);
+  }, [config.map, config.phone, head, v, where, look, width, fontScale]);
   const homes = !!config.home;
   const can = !tab && !!config.back && (config.canGoBack?.() ?? true);
   const back = useMemo<BarItem | null>(() => (tab ? null : can ? { label: 'Back', icon: 'back', sf: 'chevron.backward', onPress: () => now.current.config.back?.() } : homes ? { label: 'Home', icon: 'home', sf: 'house', onPress: () => now.current.config.home?.() } : null), [tab, can, homes]);
   const name1 = head.title ?? title;
-  const own = pageTitle(useWindowDimensions());   // the page says a tab's name too (bar-title.tsx)
+  const own = pageTitle(win);   // the page says a tab's name too (bar-title.tsx)
   return (
     <HeadCtx.Provider value={head}>
       {SYSTEM_BAR ? <SystemFrame head={head} bar={bar} title={name1} tab={tab && !own} back={back}>{children}</SystemFrame>
