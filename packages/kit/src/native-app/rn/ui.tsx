@@ -9,7 +9,7 @@ import { BarTitle } from './bar-title';
 import { PageScroll } from './system-bar';
 import { usePullHold } from './hold';
 import { voice } from './voice-slot';
-import { pointTyped, typingFor } from '../typing';
+import { amountShown, amountText, typingFor } from '../typing';
 import { HIT, motion, radius, space, type, useTheme } from './theme';
 
 const ease = Easing.bezier(0.4, 0, 0.2, 1);
@@ -54,14 +54,21 @@ export function Button({ title, label, onPress, kind = 'primary', busy = false, 
   );
 }
 
+/** Spread after a field's own props: an amount (decimal-pad) shows what was typed, and the page gets the number (typing.ts). */
+export function useAmount(p: Pick<TextInputProps, 'keyboardType' | 'value' | 'onChangeText'>): Pick<TextInputProps, 'value' | 'onChangeText'> {
+  const [keys, setKeys] = useState(p.value ?? ''), tell = p.onChangeText;
+  if (p.keyboardType !== 'decimal-pad' || !tell) return {};
+  return { ...(p.value === undefined ? {} : { value: amountShown(keys, p.value) }), onChangeText: (t) => { setKeys(t); tell(amountText(t)); } };
+}
+
 /** `speak={false}` leaves the Speak button off a long box (an app that started voice, Speak.tsx). */
 export function Field({ speak = true, ...p }: TextInputProps & { label: string; error?: string; speak?: boolean }) {
-  const { c, look } = useTheme();
+  const { c, look } = useTheme(), amount = useAmount(p);
   const Speak = speak && p.multiline && p.value !== undefined && p.onChangeText && p.editable !== false && !p.secureTextEntry ? voice.parts?.Speak : null;
   return (
     <View style={{ gap: space.xs }}>
       <Text style={[s.label, look.strong, { color: c.text2 }]}>{p.label}</Text>
-      <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...(p.multiline || p.secureTextEntry || p.keyboardType ? {} : typingFor(p.label))} {...p} {...(p.keyboardType === 'decimal-pad' && p.onChangeText ? { onChangeText: (t: string) => p.onChangeText!(pointTyped(t, p.value)) } : {})} style={[s.input, look.words, { borderRadius: look.inner, color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
+      <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...(p.multiline || p.secureTextEntry || p.keyboardType ? {} : typingFor(p.label))} {...p} {...amount} style={[s.input, look.words, { borderRadius: look.inner, color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
       {p.error ? <Text accessibilityLiveRegion="polite" style={[look.words, { color: c.bad, fontSize: type.small }]}>{p.error}</Text> : null}
       {Speak ? <Speak value={p.value!} onText={p.onChangeText!} max={p.maxLength} /> : null}
     </View>

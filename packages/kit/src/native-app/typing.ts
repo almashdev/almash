@@ -25,16 +25,17 @@ export function typingFor(label: string): Typing {
   return {};
 }
 
-/** What an amount field holds after a key: a phone set to a region that writes 12,50 has a comma on its number keys and no point, and a
- *  comma is taken out of an amount later, so 12,50 became 1,250. Only a comma that was just typed turns; a pasted "1,250" stays. */
-export function pointTyped(next: string, before = ''): string {
-  const commas = (t: string) => t.split(',').length;
-  const one = next.length === before.length + 1 && commas(next) === commas(before) + 1;
-  return one && !before.includes('.') ? next.replace(',', '.') : next.replace('\u066b', '.');
+/** An amount as a person wrote it, ready for Number(): "$1,250.00" and "1,250" are 1250, "12,50" is 12.50, "0,005" is 0.005. A comma with
+ *  three digits after it parts the thousands; any other single comma is the point of a keyboard that writes 12,50. In place of
+ *  replace(/[$,\s]/g, ''), on the phone and on the server. */
+export function amountText(typed: string): string {
+  const t = typed.replace(/[$\s]/g, '').replace('\u066b', '.'), comma = t.lastIndexOf(','), point = t.lastIndexOf('.');
+  if (comma < 0) return t;
+  if (point > comma) return t.replace(/,/g, '');
+  if (point >= 0) return t.replace(/\./g, '').replace(',', '.');
+  return /^-?[1-9]\d{0,2}(,\d{3})+$/.test(t) || t.indexOf(',') !== comma ? t.replace(/,/g, '') : t.replace(',', '.');
 }
 
-/** An amount as a person wrote it, ready for Number(): "$1,250.00" is 1250.00 and "12,50" is 12.50. In place of replace(/[$,\s]/g, ''). */
-export function amountText(typed: string): string {
-  const t = typed.replace(/[$\s]/g, '');
-  return /^-?\d+,\d{1,2}$/.test(t) ? t.replace(',', '.') : t.replace(/,/g, '');
-}
+/** What an amount field shows: the keys as they were pressed, while the page holds the number they make. At the comma itself nobody can
+ *  know if 1,250 or 1,25 comes, so the typed text is never changed. A value the page sets itself (cleared, filled in) wins. */
+export const amountShown = (keys: string, value: string): string => (amountText(keys) === value ? keys : value);
