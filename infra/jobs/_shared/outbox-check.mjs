@@ -29,6 +29,8 @@ try {
   // is the site found (REQ-155): what verified Google and Bing crawlers read, and who came from a search engine or an AI, by week
   await show('crawler pages by week', ['app.crawler_minute'], `
     select date_trunc('week', minute)::date as week, engine, sum(hits)::int as pages, sum(e5xx)::int as failed, sum(slow)::int as slow, (sum(ms_sum) / greatest(sum(hits), 1))::int as ms from app.crawler_minute group by 1, 2 order by 1, 2`);
+  await show('crawler pages by day', ['app.crawler_minute'], `
+    select minute::date as day, engine, sum(hits)::int as pages, sum(e5xx)::int as failed, sum(slow)::int as slow, (sum(ms_sum) / greatest(sum(hits), 1))::int as ms from app.crawler_minute group by 1, 2 order by 1, 2`);
   const from = `case when referrer ~* '^https?://([a-z0-9-]+[.])*google[.]' then 'google' when referrer ~* '^https?://([a-z0-9-]+[.])*bing[.]com' then 'bing' when referrer ~* 'search[.]brave[.]com' then 'brave'
     when referrer ~* 'duckduckgo[.]com|search[.]yahoo[.]|ecosia[.]org' then 'other search' when referrer ~* 'chatgpt[.]com|openai[.]com|perplexity[.]ai|claude[.]ai|gemini[.]google|copilot[.]microsoft' then 'ai' end`;
   await show('visitors by week, and from where', ['app.visitor_signal'], `
