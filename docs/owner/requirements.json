@@ -1716,6 +1716,18 @@
     "test": "scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts"
   },
   {
+    "id": "REQ-148",
+    "title": "Book or buy by category: the customer picks the kind, we pick the item",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 31 2026 17:10 UTC (Toronto Dec 31 12:10)",
+    "owner_quote": "\"we need a feature across all Almash builds and even Karma Cars to have a book or purchase by category. So, for example, for Zillions, it would be t-shirt, and you can just pick the cheapest t-shirt. We'll pick it for you. And like hoodie. For Clean Guys, it would just be like just window cleaning, and then we'll just show up. [...] Kind of like how Enterprise does it. These are all things that need to be built out like ASAP.\"",
+    "rule": "where it fits. Zillions: t-shirt, hoodie and the other kinds. CleanGuys: a service, a day, an address. Ajar: a kind of item, as a request in steps. Boook: a kind of service, as a request in steps. BuyBack: a kind of device to buy. AdRunners: a kind of advertising. TokenRocket and PiggyBank stay crypto only, with no category to buy until the fit is written here.",
+    "done_when": "each of those businesses sells or takes a request by category on its live site and app, and the empty-category check runs there.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
     "id": "REQ-151",
     "title": "Every open business is set up to be found by search engines and by AI answers",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
