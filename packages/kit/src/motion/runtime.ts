@@ -104,7 +104,12 @@ export function startMotion(hooks: MotionHooks = {}): () => void {
   try { if (localStorage.getItem(PAUSE_KEY) === 'reduced') document.documentElement.dataset.motion = 'reduced'; } catch { /* private mode */ }
 
   // tabs: placed now, on resize, and slid on a click before the next page or panel shows
-  const scanTabs = () => document.querySelectorAll<HTMLElement>(tabSel).forEach((b) => placeTabs(b));
+  // placed again when a tab changes size: the site's letters arrive after the first paint, and the marker stood beside its tab (REQ-149)
+  const sized = new WeakSet<Element>();
+  const ro = 'ResizeObserver' in window ? new ResizeObserver((es) => new Set(es.map((e) => e.target.parentElement)).forEach((b) => { if (b?.matches(tabSel)) placeTabs(b); })) : null;
+  off.push(() => ro?.disconnect());
+  const scanTabs = () => document.querySelectorAll<HTMLElement>(tabSel).forEach((b) => { placeTabs(b);
+    for (const c of b.children) if (ro && !sized.has(c) && !c.classList.contains('mo-tab-ind')) { sized.add(c); ro.observe(c); } });
   const onTabClick = (e: Event) => {
     const t = (e.target as Element | null)?.closest<HTMLElement>('a, button, [role="tab"]');
     const bar = t?.parentElement; if (!t || !bar || !bar.matches(tabSel) || bar.dataset.moTabs !== 'on') return;

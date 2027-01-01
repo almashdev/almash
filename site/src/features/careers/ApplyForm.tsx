@@ -24,7 +24,7 @@ export function ApplyForm({ role, roleTitle, countries, from, siteKey, nonce }: 
           </select>
         </label>
       </div>
-      <label>Your experience<span className="hint">What you have done before that fits this role.</span><textarea name="experience" required maxLength={2000} defaultValue={val('experience')} /></label>
+      <label>Your experience <span className="hint">What you have done before that fits this role.</span><textarea name="experience" required maxLength={2000} defaultValue={val('experience')} /></label>
       <label>Anything else we should know <span className="hint">(optional)</span><textarea name="about" maxLength={2000} defaultValue={val('about')} /></label>
       <div className="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       {siteKey ? <><Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" strategy="afterInteractive" nonce={nonce} /><div className="cf-turnstile" data-sitekey={siteKey} /></> : null}

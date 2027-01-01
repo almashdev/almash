@@ -44,9 +44,9 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<Re
     <>
       <LiveRefresh />
       <PageHead title="Inbox" purpose="Everything waiting for you across every business, in one place. Decisions go to the business and are recorded there.">
-        <Search action="/people" placeholder="Find a customer in any business" />
+        <Search action="/people" placeholder="Find a customer" />
       </PageHead>
-      <Tabs current={`/inbox${tab === 'work' ? '?tab=work' : ''}`} items={[['/inbox', 'Approvals', b.approvals], ['/inbox?tab=work', 'To dos and alerts', b.work + b.unseen_alerts]]} />
+      <Tabs current={`/inbox${tab === 'work' ? '?tab=work' : ''}`} items={[['/inbox', 'Approvals', b.approvals], ['/inbox?tab=work', 'To-dos and alerts', b.work + b.unseen_alerts]]} />
       {tab === 'approvals'
         ? <ApprovalQueue rows={q.rows} names={names} />
         : <>

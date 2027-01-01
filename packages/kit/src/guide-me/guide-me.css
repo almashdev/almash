@@ -6,6 +6,7 @@
   background: var(--gm-surface, #fff); color: inherit; border: 1px solid var(--gm-line, rgb(0 0 0 / .14)); border-radius: 999px; white-space: nowrap;
   transition: border-color 150ms ease, color 150ms ease; }
 .gm-btn-base:hover { border-color: currentColor; }
+button.gm-btn { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 .gm-btn svg { width: 18px; height: 18px; flex: none; }
 .gm-btn.is-on { color: var(--gm-accent, #2563eb); }
 .gm-btn:focus-visible, .gm-act:focus-visible, .gm-flows button:focus-visible, .gm-card__x:focus-visible { outline: 3px solid var(--gm-accent, #2563eb); outline-offset: 2px; }
@@ -67,4 +68,5 @@ body:has(.gm-card--offer:not(.gm-card--done)) { padding-bottom: 9rem; } /* the l
   @keyframes gm-in { from { opacity: 0; } to { opacity: 1; } }
 }
 @media (prefers-reduced-motion: reduce) { .gm-ring, .gm-card, .gm-card__bar span, .gm-act, .gm-btn-base, .gm-flows button { transition: none; } }
-@media (max-width: 40rem) { .gm-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; } }
+/* a staff bar has no room for the words on a phone; on a customer's page a lone compass says nothing (REQ-149) */
+@media (max-width: 40rem) { .gm-btn:not(.gm-btn--words) .gm-lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; } }

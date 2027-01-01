@@ -1,0 +1,3 @@
+{
+ "/admin/investors/version/* | the page answers with an error | * | *": "a link to a stored file: the test copy has no file store to send it to"
+}

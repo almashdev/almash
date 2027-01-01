@@ -27,9 +27,9 @@ export function roleFacts(r: Role, country?: Country, at = new Date()): Fact[] {
   add('Hiring steps', r.process.join(', then '));
   if (country) {
     const k = clockFor(country, at);
-    add(`Clock in ${country.name}`, k.diffText);
-    add(`Toronto day on the ${country.name} clock`, k.localDay);
-    add('Shared daytime hours', k.overlapHours > 0 ? `${k.overlapHours} of 9` : 'none: this is an evening or night schedule locally');
+    add(`Clock in ${country.the}`, k.diffText);
+    add(`Toronto day on the clock in ${country.the}`, k.localDay);
+    add('Shared daytime hours', k.overlapHours > 0 ? `${k.overlapHours} of 9` : 'None: this is an evening or night schedule locally');
   }
   return out;
 }
@@ -39,19 +39,19 @@ export function roleText(r: Role, country?: Country, at = new Date()): string {
   const facts = roleFacts(r, country, at).map((f) => `${f.label}: ${f.value}.`).join(' ');
   if (!country) return [r.title, r.summary, r.duties.join('. '), r.requirements.join('. '), facts].join(' ');
   const k = clockFor(country, at);
-  return [`${r.title} from ${country.name}.`, countryParagraphs(r, country, at).join(' '), facts, `When it is 09:00 in Toronto it is ${k.localStart} in ${country.name}.`].join(' ');
+  return [`${r.title} from ${country.the}.`, countryParagraphs(r, country, at).join(' '), facts, `When it is 09:00 in Toronto it is ${k.localStart} in ${country.the}.`].join(' ');
 }
 
 /** The country page's own paragraphs: only what differs for that country, built from the role and the clock. */
 export function countryParagraphs(r: Role, c: Country, at = new Date()): string[] {
   const k = clockFor(c, at);
   const out = [
-    `${r.title} is open to people living in ${c.name}. ${r.business_name} hires for it centrally, so the application, the video interview and the short conversation all happen online, wherever in ${c.name} you live.`,
-    `${c.name} runs ${k.diffText}. The team's core day in Toronto is ${k.torontoDay}, which is ${k.localDay} on the ${c.name} clock.`
+    `${r.title} is open to people living in ${c.the}. ${r.business_name} hires for it centrally, so the application, the video interview and the short conversation all happen online, wherever in ${c.the} you live.`,
+    `${c.the[0]!.toUpperCase()}${c.the.slice(1)} runs ${k.diffText}. The team's core day in Toronto is ${k.torontoDay}, which is ${k.localDay} on the clock there.`
   ];
-  if (k.overlapHours >= 6) out.push(`That puts ${k.overlapHours} of the 9 core hours inside the ${c.name} daytime, so this is a daytime job there.`);
-  else if (k.overlapHours > 0) out.push(`Only ${k.overlapHours} of the 9 core hours fall inside the ${c.name} daytime, so expect a late or early shift. Check that the hours suit you before you apply.`);
-  else out.push(`None of the core hours fall inside the ${c.name} daytime. This is night work locally, so apply only if a night schedule suits you.`);
+  if (k.overlapHours >= 6) out.push(`That puts ${k.overlapHours} of the 9 core hours inside the daytime there, so this is a daytime job.`);
+  else if (k.overlapHours > 0) out.push(`Only ${k.overlapHours} of the 9 core hours fall inside the daytime there, so expect a late or early shift. Check that the hours suit you before you apply.`);
+  else out.push(`None of the core hours fall inside the daytime there. This is night work locally, so apply only if a night schedule suits you.`);
   if (r.hours) out.push(`Hours for the role: ${r.hours}.`);
   if (r.schedule) out.push(`Schedule: ${r.schedule}.`);
   return out;
