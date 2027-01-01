@@ -10,7 +10,7 @@ const withCount = (o: Choice) => (o.n === undefined ? o.label : `${o.label} (${o
 
 function Choices({ name, options, on, onPick }: { name: string; options: Choice[]; on: string[]; onPick: (v: string) => void }) {
   const { c } = useTheme();
-  return (<ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={name} contentContainerStyle={{ gap: space.s, paddingRight: space.l }}>
+  return (<ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} accessibilityLabel={name} contentContainerStyle={{ gap: space.s, paddingRight: space.l }}>
     {options.map((o) => { const sel = on.includes(o.value); return (
       <Pressable key={o.value} accessibilityRole="button" accessibilityState={{ selected: sel }} onPress={() => onPick(o.value)} style={{ minHeight: HIT, justifyContent: 'center', paddingHorizontal: space.l, borderRadius: radius.outer, borderWidth: 1, borderColor: sel ? c.ink : c.line, backgroundColor: sel ? c.ink : c.card }}>
         <Text style={{ color: sel ? c.onInk : c.text, fontSize: 15, fontWeight: sel ? '700' : '500' }}>{withCount(o)}</Text>

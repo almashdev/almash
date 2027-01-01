@@ -52,7 +52,7 @@ export function PortalShell({ portals, roles, open, edges }: { portals: Portal[]
   return (
     <SafeAreaView edges={[...(bar ? [] : ['top' as const]), ...(edges ? [] : ['left' as const, 'right' as const])]} style={{ flex: 1, backgroundColor: c.bg }}>
       {shown.length > 1 && !bar ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s, padding: space.s, paddingLeft: space.s + inset.left, paddingRight: space.s + inset.right }}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.s, padding: space.s, paddingLeft: space.s + inset.left, paddingRight: space.s + inset.right }}>
           {shown.map((p) => (
             <Pressy key={p.id} role="tab" label={p.label} selected={p.id === portal.id} onPress={() => { setPid(p.id); setTid(''); }}>
               <Text style={{ color: p.id === portal.id ? c.ink : c.text2, fontSize: type.small, fontWeight: '700', paddingHorizontal: space.m }}>{p.label}</Text>
