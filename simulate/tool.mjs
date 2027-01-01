@@ -109,8 +109,9 @@ export async function simulate(o) {
       const found = []; const el = at(it.k); errors = []; const a0 = acts; const url0 = page.url(); await page.evaluate(() => { window.__act = 0; }).catch(() => {});
       if (filled) { found.push(...await sign(page)); if (!await page.evaluate(FILL, it.k).catch(() => 0) && !found.length) { /* nothing was empty: send it as it is */ } await wait(150); await page.evaluate(() => { window.__act = 0; }).catch(() => {}); }
       const act = async () => { if (it.tag === 'SELECT') { const v = await el.evaluate((e) => [...e.options].find((x) => !x.disabled && x.value !== e.value)?.value ?? null); if (v !== null) await el.selectOption(v, { timeout: 2000 }); return; } await el.click({ timeout: 2500 }); };
-      // a person scrolls a control out from under a bar that stays on the screen, and closes an open menu: only what is still covered then is a fault
-      const again = async (e) => { if (!/intercepts pointer events/.test(e.message)) throw e; await page.keyboard.press('Escape').catch(() => {}); await el.evaluate((x) => x.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(300); await act(); };
+      // a person scrolls a control out from under a bar that stays on the screen, and closes an open menu: only what is still covered then is a fault.
+      // A page that somebody else's work just refreshed (three people are at it) has no such control any more: no fault either
+      const again = async (e) => { if (!/intercepts pointer events/.test(e.message)) { if (/Timeout/.test(e.message) && !await sees(it.k)) return; await wait(400); await act(); return; } await page.keyboard.press('Escape').catch(() => {}); await el.evaluate((x) => x.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(300); await act(); };
       try { await act().catch(again); } catch (e) { const m = /<([^>]{0,160})[^\n]*intercepts pointer events/.exec(e.message); return { found: [{ k: m ? 'covered by another part' : 'cannot be pressed', t: m ? m[1].slice(0, 110) : e.message.split('\n')[0].slice(0, 90) }], stuck: true }; }
       await wait(120); await settle(1600);
       const moved = page.url() !== url0; let quiet = false; if (!moved && acts === a0 && it.tag !== 'SELECT' && !it.chosen) { await wait(500); quiet = acts === a0 && !(await page.evaluate(() => window.__act).catch(() => 1)); }
