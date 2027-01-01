@@ -67,6 +67,22 @@ static CGRect almashKeys;
   [on addObserver:self selector:@selector(began:) name:UITextViewTextDidBeginEditingNotification object:nil];
   [on addObserver:self selector:@selector(keysUp:) name:UIKeyboardDidShowNotification object:nil];
   [on addObserver:self selector:@selector(keysGone:) name:UIKeyboardWillHideNotification object:nil];
+  // the iPhone draws the word it expects, in grey, behind the cursor. React Native takes those letters for typed ones and puts them back
+  // as text: "A quiet place" became "A qu placeiet" in every field of one line. The words above the keyboard stay.
+  if (@available(iOS 17.0, *)) {
+    for (NSString *name in @[ @"RCTUITextField", @"RCTUITextView" ]) {
+      Class field = NSClassFromString(name);
+      Method m = field == nil ? nil : class_getInstanceMethod(field, @selector(initWithFrame:));
+      if (m == nil) continue;
+      id (*was)(id, SEL, CGRect) = (id (*)(id, SEL, CGRect))method_getImplementation(m);
+      IMP now = imp_implementationWithBlock(^id(id me, CGRect frame) {
+        id<UITextInputTraits> made = was(me, @selector(initWithFrame:), frame);
+        made.inlinePredictionType = UITextInlinePredictionTypeNo;
+        return made;
+      });
+      if (!class_addMethod(field, @selector(initWithFrame:), now, method_getTypeEncoding(m))) method_setImplementation(m, now);
+    }
+  }
 }
 + (void)began:(NSNotification *)n
 {
