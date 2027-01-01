@@ -710,7 +710,6 @@ How to use this file:
 - Rule: the role agents (Claude Code on the office PC, on the owner's subscription, never an API key) work for every Almash brand except CarmaCars and PiggyBank. Each brand's academy (lessons and quiz) and its master spec and owner docs are built into one handbook on the office PC from the brand repos (never committed here, they hold plans). Each agent takes every brand's quiz for its role before it can be switched on, and again when a brand's content changes. Escalations come from the shared Almash line (a thread that no person answered, a customer the site's model could not answer) and from the hub (an Admin or staff "Ask an agent"). The agent reads the thread and what the hub knows, answers from the brand's handbook, writes a draft reply and a note on the thread, and hands back to a person for anything that sends a text, moves money, or changes a setting. Site AI stays on the server's own model.
 - Done when: an Admin can switch an agent on only after it passed every brand quiz of its role, a missed call or an unanswered text on the shared line queues for an agent, the agent's draft and note appear on the thread, and every run is logged.
 
-
 ### REQ-068 Every Almash build is as good as CarmaCars or better
 - Status: in progress
 - Proof: Dec 25 2026: CleanGuys live: quote form, estimate, after the job, weather, live map, one menu (migrations 0119 to 0135). Earlier: parity matrix docs/almash-port/parity-matrix.md; hub and site gaps in docs/almash-port/parity-gaps.md (hub 0020: /unanswered, /search, /whats-new, /reports; site 0023 live chat and on-site search)
@@ -783,7 +782,6 @@ How to use this file:
 - Owner: button interactions taken from a reel he sent (the coordinator relayed it without his exact words)
 - Rule: a spotlight glow follows the pointer on buttons, the primary button has a small magnetic pull, large primaries have a 3D press ledge, a working button (`aria-busy`) shows a progress bar, and a quiet button draws its underline in. Mouse and full motion only: phones, coarse pointers, reduced motion and the pause control keep plain buttons. Each brand sets its own ledge and glow colours.
 - Done when: every brand shows it on its own buttons in its own colours, checked at 375 and 1440 wide, and the live brands are deployed.
-
 
 ### REQ-077 No paid GitHub Actions minutes; every Almash repo safe to be public
 - Status: in progress
@@ -860,7 +858,6 @@ How to use this file:
 - Owner: "make sure the main Outmatch website with a storyline has something in it at some point that states that a jar has started, it's live, and also that Outmatch Auto has become Karma Cars."
 - Rule: the timeline on the home page and /about lists Ajar as live and in beta testing (owner Dec 6 07:07: "it should be in beta testing right now") and Almash Auto becoming CarmaCars. Only dates the repos prove are used: Ajar sits in 2026 (live in beta, Dec 2026, per the coordinator), the CarmaCars entry sits in 2026 (CarmaCars repo created Oct 2026). No personal name.
 - Done when: both milestones show on / and /about at 375 and 1440 on almash.ca.
-
 
 ### REQ-085 A quiet blog on every brand except PiggyBank, human in voice, linking the other businesses (CarmaCars REQ number from the deploy thread)
 - Status: done
@@ -1419,6 +1416,14 @@ How to use this file:
 - Test: agents/sites.test.mjs, infra/tests/agents-watch.test.sh, packages/kit/src/chat/nudge-plan.test.ts, packages/kit/src/agents/agents.test.ts; in each business a follow_ups and an agents_learn file in db/tests
 - Done when: the per-business limit and alert are live on the server; each business whose domain opens later has its agents on the same day; the CarmaCars rules of Dec 31 (learn from what staff wrote, follow up every lead and visit) are carried over with their tests.
 
+### REQ-150 Every business has every CarmaCars feature that fits it, live, and the builds never drift apart again
+- Status: in progress
+- Asked: Dec 31 2026 17:25 UTC and 17:47 UTC (owner; Toronto Dec 31, 12:25 pm and 12:47 pm)
+- Owner: "And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP." And at 12:47 pm: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
+- Rule: emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.
+- Proof: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)
+- Test: scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts
+- Done when: the ledger has no open line for a business that is live, every claim in it passes against code and live version, and a daily check fails and says what is missing as soon as CarmaCars gets a feature the ledger does not know.
 
 ### REQ-148 Book or buy by category: the customer picks the kind, we pick the item
 - Status: in progress
