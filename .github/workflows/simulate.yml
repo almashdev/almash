@@ -11,7 +11,9 @@ on:
     branches: ['claude/**']
     paths: ['simulate/**', '.github/workflows/simulate.yml']
 permissions: { contents: read, issues: write }
-concurrency: { group: 'simulate-${{ github.ref }}', cancel-in-progress: ${{ github.event_name == 'push' }} }
+concurrency:
+  group: simulate-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   plan:
