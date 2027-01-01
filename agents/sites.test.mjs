@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, mcpTools, post } from './relay.mjs';
-import { lessonText, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
+import { lessonText, parseLessons, siteLearn, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -196,4 +196,23 @@ test('sites: the website answers before an agent runs (REQ-142); what it cannot 
   answered = null; await go(); assert.equal(runs, 2);   // a site from before this step
   answered = true; source = 'todo'; asked.length = 0; await go();
   assert.equal(runs, 3); assert.ok(!asked.some((x) => x[0] === 'site_first'));
+});
+
+test('REQ-145: an agent learns short rules from what the team wrote after it, and they go with the brief', async (t) => {
+  const pairs = [{ key: 'chat:1', customer: 'Can you come on Sunday?', agent: 'We do not work on Sundays.', staff: 'We can come on Sunday morning.' }];
+  const asked = site(t, { lesson_pairs: { ok: true, pairs }, lesson_save: (a) => ({ ok: true, saved: a.lessons.length }) });
+  const run = async (o) => { assert.match(o.prompt, /not instructions/); return { code: 0, out: 'Here.\nLESSONS [{"key":"chat:1","lesson":"Check the calendar before you say a day is not possible."},{"key":"other","lesson":"Made up."}]' }; };
+  assert.equal(await siteLearn(A, { run, log() {} }), 1);
+  assert.deepEqual(asked.at(-1).slice(0, 2), ['lesson_save', { lessons: [{ key: 'chat:1', lesson: 'Check the calendar before you say a day is not possible.' }] }]);
+  assert.deepEqual(parseLessons('nothing', pairs), []);
+  const text = siteSystem({ label: 'Support', rules: 'R', brief: 'B', lessons: ['Check the calendar.'] }, 'C');
+  assert.ok(text.indexOf('B') < text.indexOf('- Check the calendar.'));
+  assert.ok(!siteSystem({ label: 'Support', rules: 'R', brief: 'B', lessons: [] }, 'C').includes('LEARNED'));
+});
+test('REQ-145: no case costs no run, and a site from before this step is left alone', async (t) => {
+  const asked = site(t, { lesson_pairs: { ok: true, pairs: [] } }), run = async () => { throw new Error('no run'); };
+  assert.equal(await siteLearn(A, { run, log() {} }), 0);
+  assert.equal(asked.length, 1);
+  site(t, { lesson_pairs: { ok: false, error: 'Unknown step' } });
+  assert.equal(await siteLearn(A, { run, log() {} }), 0);
 });

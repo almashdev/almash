@@ -39,7 +39,7 @@ export function proxy(req: NextRequest) {
   res.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
   res.headers.set('x-content-type-options', 'nosniff');
   res.headers.set('referrer-policy', 'same-origin');
-  res.headers.set('permissions-policy', `camera=${callPage ? '(self)' : '()'}, microphone=${voice ? '(self)' : '()'}, display-capture=${callPage ? '(self)' : '()'}, geolocation=()`);
+  res.headers.set('permissions-policy', `camera=${callPage ? '(self)' : '()'}, microphone=${voice ? '(self)' : '()'}, display-capture=(self), geolocation=()`);
   return res;
 }
 

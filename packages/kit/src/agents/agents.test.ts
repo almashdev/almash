@@ -85,3 +85,12 @@ test('before an agent (REQ-142): the site answers through the agent\'s own tool,
   assert.equal((await run(undefined)).answered, false);
   call = null; assert.equal((await run()).answered, false);
 });
+
+test('an Admin removes a learned rule; the runner may ask for the cases', async () => {
+  const f = new FormData(); f.set('action', 'forget'); f.set('id', 'l1');
+  assert.deepEqual(deskAction(f), { action: 'forget', p: { id: 'l1' } });
+  const asked: string[] = [];
+  const r = agentRoute(async (_k, o) => { asked.push(o); return { ok: true, pairs: [] }; });
+  for (const o of ['lesson_pairs', 'lesson_save']) assert.equal((await r(post(JSON.stringify({ op: o, args: {} })))).status, 200);
+  assert.deepEqual(asked, ['lesson_pairs', 'lesson_save']);
+});
