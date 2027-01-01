@@ -48,13 +48,13 @@ export async function addLeadEmail(o: { id: string; email: string; save: (p: Rec
 
 /** What a brand's server action calls once it knows who is signed in: makes the email and hands it to `send`, the brand's own door call for
  *  app.lead_email_send. A refusal comes back as written; anything else goes up to the action's own error handling. */
-export async function sendLeadEmail(o: { brand: LeadEmailBrand; id: string; subject: string; body: string; from: string; send: (p: Record<string, unknown>) => Promise<unknown>; refusal?: (e: unknown) => string | null }): Promise<LeadEmailResult> {
+export async function sendLeadEmail(o: { brand: LeadEmailBrand; id: string; /** the address the person saw: another one is refused */ to?: string; subject: string; body: string; from: string; send: (p: Record<string, unknown>) => Promise<unknown>; refusal?: (e: unknown) => string | null }): Promise<LeadEmailResult> {
   const subject = String(o.subject ?? '').trim(), body = String(o.body ?? '').trim();
   if (!subject || subject.length > 200) return { ok: false, message: 'Write a subject of up to 200 characters.' };
   if (body.length < 2 || body.length > 20_000) return { ok: false, message: 'Write a message of 2 to 20,000 characters.' };
   try {
     const m = leadEmail(o.brand, { subject, body, from: o.from });
-    await o.send({ id: o.id, subject: m.subject, body, html: m.html, text: m.text });
+    await o.send({ id: o.id, ...(o.to ? { to: o.to } : {}), subject: m.subject, body, html: m.html, text: m.text });
     return { ok: true, message: 'Sent.' };
   } catch (e) {
     const said = refused(e, o.refusal);

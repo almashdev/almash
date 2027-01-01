@@ -1,7 +1,7 @@
 -- kit reply-watch: a message with no reply in the window opens one To do; a reply closes it; the matrix counts who answered.
 select test.suite('kit reply watch');
 insert into app.reply_channel (channel, label, sort) values ('sms', 'Text', 1), ('chat', 'Live chat', 2);
-insert into app.reply_channel (channel, label, sort, enabled) values ('email', 'Email', 3, false);
+insert into app.reply_channel (channel, label, sort, enabled) values ('email', 'Email', 3, false) on conflict (channel) do update set sort = excluded.sort, enabled = excluded.enabled;
 set role service_role;
 select app.reply_in('{"channel": "sms", "ref": "m1", "at": "2026-03-02T10:00:00Z"}');
 select app.reply_in('{"channel": "sms", "ref": "m1", "at": "2026-03-02T10:00:00Z"}');
