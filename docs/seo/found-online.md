@@ -27,7 +27,7 @@ What stands out: ChatGPT picks local companies from Google business profiles wit
 | | CleanGuys | Ajar | Boook | Zillions | almash.ca |
 |---|---|---|---|---|---|
 | Addresses in the sitemaps | 14,293 | 73,089 | 27,436 | 15,575 | 24 |
-| Faults a crawler meets (the hub's own read) | none | none since 11:44 | none | none | none |
+| Faults in the hub's first read | none | one at 11:07, on the older version: no Bing key. Read by hand at 11:45: gone | none | none | none |
 | Answer pages, read live one by one | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | not planned |
 | Pages Bing took by IndexNow, waiting | 27, 0 | 31, 0 | 15, 0 | 17, 0 | on |
 | Search Console sitemaps, Bing Webmaster | wait for the owner's sign-in | same | same | same | same |
