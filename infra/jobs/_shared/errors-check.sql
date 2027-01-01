@@ -51,8 +51,10 @@ select 'quote' as what, status, count(*), pg_temp.ago(max(created_at)::text) as 
 \echo -- agents: limits, what they took today, what waits in their queue
 select r.role, r.enabled, r.max_per_hour, r.max_per_day, count(i.id) filter (where i.created_at > now() - interval '24 hours') as items_24h, count(i.id) filter (where i.status in ('queued', 'running')) as waits, (select count(*) from app._agent_work(r.role) w where w.source = 'inbox') as inbox_seen
   from app.agent_role r left join app.agent_item i on i.role = r.role group by r.role, r.enabled, r.max_per_hour, r.max_per_day order by 1;
-\echo -- open To dos
-select kind, role, count(*), pg_temp.ago(min(created_at)::text) as oldest_h from (select to_jsonb(t) ->> 'kind' as kind, to_jsonb(t) ->> 'role' as role, t.created_at from app.todo t where to_jsonb(t) ->> 'done_at' is null) x group by 1, 2 order by 3 desc;
+\echo -- open To dos: what raised them (a code, with the month it is about; never the title)
+select kind, role, about, count(*), pg_temp.ago(min(created_at)::text) as oldest_h from (select to_jsonb(t) ->> 'kind' as kind, to_jsonb(t) ->> 'role' as role,
+    substring(to_jsonb(t) ->> 'source' from '^[a-z_]{2,40}(?=:|$)') || coalesce(' ' || substring(to_jsonb(t) ->> 'source' from ':(20[0-9]{2}-[0-9]{2})-[0-9]{2}$'), '') as about, t.created_at
+  from app.todo t where to_jsonb(t) ->> 'done_at' is null) x group by 1, 2, 3 order by 4 desc, 5 desc limit 40;
 -- the tables below differ by brand: a part a brand does not have says so, and the rest goes on
 \set ON_ERROR_STOP 0
 \echo == errors of 7 days: kind, times, newest, version of the words, where

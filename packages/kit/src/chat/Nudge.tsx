@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { nudgeAllowed, nudgeWait, type NudgeVisit } from './nudge-plan.ts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { nudgeAllowed, nudgeCovers, nudgeWait, type NudgeVisit } from './nudge-plan.ts';
 
 // The bubble beside the chat button: one line about the page, with "Chat" and "No thanks". `off` while the chat is open or a conversation
-// exists. It waits while a dialog (a game, a form) is open, while the visitor types and while the tab is hidden. An automated browser sees it
+// exists. It waits while a dialog (a game, a form) or the cookie bar is open, while the visitor types, while the tab is hidden and while it would lie over a
+// field or the button that sends a form; a line that comes to lie over one, or a field in use, takes it away. An automated browser sees it
 // only when a test asks: localStorage ak_nudge_test = the seconds of every wait.
 const KEY = 'ak_nudge';
 const read = (): NudgeVisit => {
@@ -13,15 +14,19 @@ const read = (): NudgeVisit => {
 const save = (v: NudgeVisit) => { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch { /* private mode: no second line is planned */ } };
 const kept = () => { try { return sessionStorage.getItem(KEY) !== null; } catch { return false; } };
 const test = () => { try { return Number(localStorage.getItem('ak_nudge_test')) * 1000 || null; } catch { return null; } };
-const busy = () => document.hidden || !!document.querySelector('[role="dialog"], dialog[open], [data-ak-modal]') || !!document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
+const FIELD = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"]';
+const busy = () => document.hidden || !!document.querySelector('[role="dialog"], dialog[open], [data-ak-modal], .ckbar') || !!document.activeElement?.matches(FIELD);
+const inTheWay = (el: Element) => nudgeCovers(el.getBoundingClientRect(), [...document.querySelectorAll(`${FIELD}, button[type="submit"], form button:not([type="button"])`)].map((x) => x.getBoundingClientRect()));
 
 export function ChatNudge({ name, path, lines, off, onChat }: { name: string; path: string; /** the lines for this page, the first one first */ lines: readonly string[] | null | undefined; off: boolean; onChat: (line: string) => void }) {
-  const [line, setLine] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ text: string } | null>(null);
+  const line = said?.text ?? null;
   const box = useRef<HTMLDivElement>(null);
   const now = useRef(lines); now.current = lines;
   const any = !!lines?.length;
+  const next = useRef<{ plan: () => void; again: () => void } | null>(null);
   useEffect(() => {
-    setLine(null);
+    setSaid(null);
     if (off && kept()) save({ ...read(), done: true });   // they opened the chat themselves
     if (off || !any || !nudgeAllowed(path) || (navigator.webdriver && !test())) return;
     let t: ReturnType<typeof setTimeout>;
@@ -31,24 +36,39 @@ export function ChatNudge({ name, path, lines, off, onChat }: { name: string; pa
       t = setTimeout(show, test() ?? Math.max(wait, 1000));
     };
     const show = () => {
-      if (busy()) { t = setTimeout(show, test() ?? 10_000); return; }
+      if (busy()) { again(); return; }
       const v = read(), all = now.current ?? [];
       if (v.done || !all.length) return;
-      save({ ...v, n: v.n + 1, last: Date.now() });
-      setLine(all[v.n % all.length]!);
-      plan();
+      setSaid({ text: all[v.n % all.length]! });
     };
+    const again = () => { clearTimeout(t); t = setTimeout(show, test() ?? 10_000); };
+    next.current = { plan, again };
     plan();
-    return () => clearTimeout(t);
+    return () => { next.current = null; clearTimeout(t); };
   }, [off, any, path]);
+  // measured before it is painted: a line without room is not shown and not counted
+  useLayoutEffect(() => {
+    const el = box.current?.firstElementChild;
+    if (!said || !el) return;
+    if (inTheWay(el)) { setSaid(null); next.current?.again(); return; }
+    const v = read();
+    save({ ...v, n: v.n + 1, last: Date.now() });
+    next.current?.plan();
+    let frame = 0;
+    const look = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { if (inTheWay(el)) setSaid(null); }); };
+    const typing = (e: FocusEvent) => { if ((e.target as Element | null)?.matches?.(FIELD)) setSaid(null); };
+    const every = setInterval(look, 500);   // the cookie note closes, a page grows: the bubble or the field moves without a scroll
+    addEventListener('scroll', look, { passive: true, capture: true }); addEventListener('resize', look); addEventListener('focusin', typing);
+    return () => { clearInterval(every); cancelAnimationFrame(frame); removeEventListener('scroll', look, { capture: true }); removeEventListener('resize', look); removeEventListener('focusin', typing); };
+  }, [said]);
   if (off) return null;
-  const end = () => { save({ ...read(), done: true }); setLine(null); };
+  const end = () => { save({ ...read(), done: true }); setSaid(null); };
   // the region stays on the page, so a screen reader hears the line when it comes
   return (
     <div role="status" ref={box}>{line && (
       <div className="akch-nudge" data-testid="chat-nudge">
         <p><b>{name}</b> {line}</p>
-        <div><button type="button" onClick={() => { const said = line; end(); onChat(said); }}>Chat</button><button type="button" className="akch-nudge__no" onClick={() => { const next = box.current?.parentElement?.querySelector<HTMLElement>('[data-ak-launch], .akch-launch'); end(); next?.focus(); }}>No thanks</button></div>
+        <div><button type="button" onClick={() => { const text = line; end(); onChat(text); }}>Chat</button><button type="button" className="akch-nudge__no" onClick={() => { const launch = box.current?.parentElement?.querySelector<HTMLElement>('[data-ak-launch], .akch-launch'); end(); launch?.focus(); }}>No thanks</button></div>
       </div>)}
     </div>);
 }

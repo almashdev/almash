@@ -44,6 +44,7 @@
 .akch-thread h2{margin:0;font-size:1.1rem}
 /* the chat speaks first (Nudge.tsx) */
 .akch-nudge{position:absolute;right:0;bottom:calc(100% + .5rem);width:min(17rem,calc(100vw - 2rem));padding:.75rem;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);box-shadow:0 8px 24px #0003;font-size:.95rem;text-align:left}
+@media (max-width:40rem){body:has(.akch-nudge) .ckbar-chip{visibility:hidden}} /* on a phone the cookie chip would lie over the Chat button */
 .akch-nudge p{margin:0 0 .5rem;overflow-wrap:anywhere}
 .akch-nudge div{display:flex;gap:.5rem}
 .akch-nudge button{flex:1;min-height:44px;padding:.35rem .75rem;border-radius:var(--radius,.5rem);border:1px solid var(--brand,#111);background:var(--brand,#111);color:var(--on-brand,#fff);font:inherit;cursor:pointer}

@@ -16,7 +16,7 @@ function phone(o: { slowMs?: number; againMs?: number } = {}) {
     list: async () => [...files].map(([name, f]) => ({ name, at: f.at })), wipe: async () => { files.clear(); }
   };
   const net: { say: () => Promise<unknown>; n: number } = { say: async () => reply({ ok: true, data: { jobs: 2 } }), n: 0 };
-  const make = (version = '1') => createSaved({ base: BASE, keep: [/^\/(home|stay)(\?|\/|$)/], disk, version, hash, now: () => clock.now, slowMs: 20, againMs: 60_000, pauseMs: 1, ...o });
+  const make = (version = '1') => createSaved({ base: BASE, keep: [/^\/(home|stay)(\?|\/|$)/, /^\/v\/(rent)?(\?|$)/], disk, version, hash, now: () => clock.now, slowMs: 20, againMs: 60_000, pauseMs: 1, ...o });
   const app = (s: ReturnType<typeof make>, token: string | null) => createClient(BASE, 1, 'x-b', async () => token, s.wrap(async () => { net.n++; return (await net.say()) as { status: number; json: () => Promise<unknown> }; }), 1);
   return { files, clock, net, make, app };
 }
@@ -30,6 +30,14 @@ test('a page opened before opens with no signal, after the app was closed, with 
   assert.deepEqual(await p.app(s, 'anna').get('/home'), { ok: true, data: { jobs: 2 }, savedAt: Date.parse('2026-12-26T15:00:00Z') });
   assert.equal(s.get(), Date.parse('2026-12-26T15:00:00Z'));
   assert.equal((await p.app(s, 'anna').get('/home?day=2')).ok, false, 'a page not opened before stays a plain error');
+});
+
+test('the home page is kept when the list names it "/v/" and the app asks for "/v"', async () => {
+  const p = phone(), a = p.app(p.make(), 'anna');
+  await a.get('/v/'); await a.get('/v/money');
+  assert.equal(p.files.size, 1);
+  p.net.say = offline;
+  assert.equal((await a.get('/v/')).ok, true);
 });
 
 test('one person never sees the pages of another, and signing out removes only their own', async () => {

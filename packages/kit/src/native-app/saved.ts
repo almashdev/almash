@@ -38,6 +38,8 @@ export interface SavedOptions {
 }
 
 const isBody = (b: unknown): b is Record<string, unknown> => !!b && typeof b === 'object' && 'ok' in b;
+/** A brand's list may name the home page "/v/", as the app called it before kit 0.121.3, or "/v". */
+const kept = (keep: RegExp[], path: string) => keep.some((k) => k.test(path) || k.test(path.replace(/^(\/[^/?]+)(?=\?|$)/, '$1/')));
 const down = (r: Reply) => r.status >= 502 && r.status <= 504;
 /** The person behind a request: the subject of a token that names one, so a renewed token keeps its copies; else the token itself. */
 export function personOf(auth: string | undefined): string {
@@ -133,7 +135,7 @@ export function createSaved(o: SavedOptions) {
     const asked = async (url: string, init: Init = {}): Promise<Reply> => {
       const path = url.startsWith(o.base) ? url.slice(o.base.length) : url;
       const reading = (init.method ?? 'GET') === 'GET';
-      if (!reading || !o.keep.some((k) => k.test(path))) {
+      if (!reading || !kept(o.keep, path)) {
         if (!reading) { wrote = now(); late.clear(); }
         const x = await live(url, init).catch((e: unknown) => { if (reading) { away = true; if (!timer) later(url, init); } throw e; });
         if (!reading) { wrote = now(); late.clear(); }

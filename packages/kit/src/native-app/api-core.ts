@@ -17,6 +17,12 @@ export function query(o: Record<string, string | number | boolean | null | undef
 export const seg = (s: string) => encodeURIComponent(s);
 
 /**
+ * An address of ours never ends in "/": Next.js answers "/v/" (the home page) with a redirect, and an iPhone follows it without the
+ * sign-in, so a signed-in person got the visitor's home page.
+ */
+export const address = (path: string) => path.replace(/^([^?]*?)\/+(?=\?|$)/, '$1');
+
+/**
  * `buildHeader` is the brand's build header name, for example x-ajar-build. While the site starts again (a new release) the
  * server in front of it answers 502, 503 or 504 with no answer of ours: a read asks once more after `pause`, a write never does.
  */
@@ -28,7 +34,7 @@ export function createClient(base: string, build: number, buildHeader: string, g
     if (body !== undefined) headers['content-type'] = 'application/json';
     try {
       for (let left = method === 'GET' ? 1 : 0; ; left--) {
-        const r = await f(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+        const r = await f(`${base}${address(path)}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
         const j = (await r.json().catch(() => null)) as Answer<T> | null;
         if (j && typeof j === 'object' && 'ok' in j) return j;
         if (left < 1 || ![502, 503, 504].includes(r.status)) break;
