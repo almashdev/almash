@@ -38,7 +38,8 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
     union all select o.id, s.at, false from open o cross join lateral app._agent_follow_site(o.email, o.since) s (at)),
   runs as (select x.id, count(*) filter (where x.before is null or x.at - x.before > interval '1 hour')::integer as sent, max(x.at) as last_at, max(x.at) filter (where x.person) as person_at
              from (select u.*, lag(u.at) over (partition by u.id order by u.at) as before from ours u) x group by x.id)
-  select r.id, r.sent, r.last_at, greatest(r.last_at + (array['20 hours', '44 hours', '92 hours'])[r.sent]::interval, r.person_at + interval '2 days') from runs r where r.sent <= 3
+  select r.id, r.sent, r.last_at, greatest(r.last_at + (array['20 hours', '44 hours', '92 hours'])[r.sent]::interval, r.person_at + interval '2 days') from runs r
+   where r.sent <= 3 and r.last_at > p_now - interval '7 days'   -- who heard nothing for a week is left in peace, also on the day the agents are switched on
 $$;
 -- how many messages the agents sent this person since the last thing they did, whatever the item was about
 create function app._agent_follow_sent(p_lead uuid) returns integer

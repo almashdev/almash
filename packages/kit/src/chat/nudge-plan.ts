@@ -19,3 +19,7 @@ export function nudgeWait(v: NudgeVisit, now: number): number | null {
 export type NudgeBox = { left: number; top: number; right: number; bottom: number };
 export const nudgeCovers = (bubble: NudgeBox, others: readonly NudgeBox[]): boolean =>
   others.some((o) => o.right > o.left && o.bottom > o.top && o.left < bubble.right && o.right > bubble.left && o.top < bubble.bottom && o.bottom > bubble.top);
+
+/** A link or button that looks like one: of a button's height, not a whole card, with its own colour or a border. */
+export const nudgeButton = (h: number, background: string, border: number): boolean =>
+  h >= 40 && h <= 80 && (border > 0 || !/^(transparent|rgba\(.*, 0\)|.*\/ 0\))$/.test(background));
