@@ -37,6 +37,8 @@ one item, starts one model run with the site's tools (`relay.mjs`, a local MCP s
 - An answer comes from code first: an agent sees only what the site's own rules could not settle, and hands back to a person what it cannot.
 - Once a minute one agent of each site asks for the sweep: what waits is queued, at most 40 items a role a day.
 - install makes the keys (`infra/agents/site-agents.sh`); academy trains; switch-on starts every agent that passed; switch-off stops all. Both take one business alone (`only`: ajar, boook, zillions, cleanguys or hub), so a site starts when its own release is live.
+- Each business has its own part of a day (REQ-145): an eighth of the day's credit for the hub, the rest in even parts. With it used only people who wait are answered.
+- Every agent leaves a mark in `state/agents/seen` when it could ask for work. The health check (`infra/lib/ops.sh`, agents_watch_each) alerts for the business whose mark is over an hour old, and when two runs in a row failed.
 - A new site is one more entry in `SITES` in infra/server/agents.sh, after its domain is live.
 - PiggyBank is a separate company: same code, its own server, its own key and its own limit. It is never in `SITES`.
 
