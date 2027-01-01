@@ -2,8 +2,8 @@
 // answer and training crawlers, each by the token its company publishes (October 2026). All may read every public page;
 // none may read the private ones. A crawler not listed still falls under "*" with the same rules.
 const ANSWER_ALL = [
-  // search engines (ChatGPT search and Copilot also read Bing's index; Brave and You.com have no token of their own)
-  'Googlebot', 'Googlebot-Image', 'Bingbot', 'DuckDuckBot', 'Applebot', 'YandexBot', 'Yeti', 'SeznamBot', 'Baiduspider',
+  // search engines (ChatGPT search and Copilot also read Bing's index; Brave names its crawler since December 2026)
+  'Googlebot', 'Googlebot-Image', 'Bingbot', 'BraveSearchBot', 'DuckDuckBot', 'Applebot', 'YandexBot', 'Yeti', 'SeznamBot', 'Baiduspider',
   // OpenAI: search, a person's request, training
   'OAI-SearchBot', 'ChatGPT-User', 'GPTBot',
   // Anthropic
@@ -48,7 +48,7 @@ export const BLOCKED_CRAWLERS = ['AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot',
 // gets a page's last good copy or a 304). While the month's crawler guard is on (projected CPU cost above
 // crawler_guard_usd, US$40), every crawler not named here keeps to the crawl scope (security/crawl-scope.ts) until the
 // month ends; these never do. Keep in step with security/bot-shield.ts SEARCH_CRAWLER.
-export const FULL_SCOPE_CRAWLERS = ['Googlebot', 'Googlebot-Image', 'Bingbot', 'DuckDuckBot', 'Applebot', 'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User',
+export const FULL_SCOPE_CRAWLERS = ['Googlebot', 'Googlebot-Image', 'Bingbot', 'BraveSearchBot', 'SeznamBot', 'MojeekBot', 'Qwantbot', 'DuckDuckBot', 'Applebot', 'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User',
   'PerplexityBot', 'Perplexity-User', 'Google-CloudVertexBot', 'Gemini-Deep-Research', 'Meta-ExternalFetcher', 'Amzn-SearchBot', 'Amzn-User', 'DuckAssistBot', 'MistralAI-User', 'YandexBot'] as const;
 
 // Every search and AI crawler of the list, with full access (r27b: none is refused).

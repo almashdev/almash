@@ -7,6 +7,7 @@
 -- engine opens the incidents, runs the fixes and escalates what no fix clears.
 --   crawler_down       (3 or more answers 502, 503 or 504, the app not answering): fix "Restart the website"
 --   crawler_slow       (5 or more answers of 5 s or more, or an average over 3 s on 20 pages): fix "End idle database connections"
+--   crawler_gone       (a week of Google under a fifth of the best of the three before): no safe fix; escalated once (REQ-155)
 --   crawler_app_error  (1 or more other 5xx): no safe fix; escalated once with the pages
 -- Apply it after self-heal.sql.tmpl, in a migration that starts with patch-fn.sql.tmpl. Placeholders: none.
 -- Answers Cloudflare served from its cache, and errors Cloudflare made itself (520 to 524), never reach Caddy and are not counted.
@@ -92,6 +93,13 @@ begin
                               round(w.ms_sum::numeric / greatest(w.hits, 1)), coalesce(w.engines, 'both'), left(coalesce(pth.words, '-'), 300)),
              'state', 'slow', 'paths', pth.top)
       from w, pth where w.slow >= 5 or (w.hits >= 20 and w.ms_sum > 3000 * w.hits)
+    union all
+    select jsonb_build_object('key', 'crawler_gone', 'title', 'Google reads far fewer pages than before',
+             'detail', format('%s pages in the last 7 days, and %s in the best of the three weeks before. Search Console, Settings, Crawl stats says why.', g.now7, g.best), 'state', 'gone', 'paths', '[]'::jsonb)
+      from (select coalesce(sum(hits) filter (where wk = 0), 0) now7, coalesce(max(hits) filter (where wk > 0), 0) best
+              from (select floor(extract(epoch from p_now - minute) / 604800)::int wk, sum(hits) hits from app.crawler_minute
+                     where engine = 'google' and minute > p_now - interval '28 days' group by 1) k) g
+     where g.best >= 700 and g.now7 * 5 < g.best
   ) z;
   return jsonb_build_object('stored', n, 'problems', coalesce(v_problems, '[]'::jsonb));
 end $$;
