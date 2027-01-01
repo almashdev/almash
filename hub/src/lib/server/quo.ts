@@ -5,7 +5,8 @@ import { env } from './env.ts';
 import { quoFake, quoOptions } from './quo-send.ts';
 import { parseQuo, quoE164, verifyQuo, QUO_EVENTS, type HeaderGet } from '../../../../packages/kit/src/comms/quo.ts';
 import { isMilestoneText, lineFor, permanentDbError, recordPayload } from '../phone/quo-event.ts';
-import { ensureWebhook, listContactsPage, listNumbers, throttle, upsertContact, QuoError } from '../../../../packages/kit/src/comms/quo-api.ts';
+import { checkWebhook } from '../phone/webhook-check.ts';
+import { ensureWebhook, listContactsPage, listNumbers, listWebhooks, throttle, upsertContact, QuoError } from '../../../../packages/kit/src/comms/quo-api.ts';
 import { syncContacts, type ContactsBook, type Due, type SyncDb } from '../../../../packages/kit/src/comms/quo-contacts.ts';
 
 // Quo on the shared line (0018; from CarmaCars src/server/phone.ts and src/integrations/phone): the webhook (verified on
@@ -73,6 +74,7 @@ export async function connectQuo(actor: string | null): Promise<{ ok: true; acti
     const w = await ensureWebhook(o, { url: `${env.publicUrl()}/api/webhooks/quo`, events: [...QUO_EVENTS], resourceIds: ids, label: 'Almash hub', haveKey });
     await call('quo_webhook_save', actor, w.id, w.key ? seal(env.keyEnc(), w.key, KEY_AAD) : null);
     stateCache = null;
+    if (actor) await call('quo_webhook_checked', 'on', null);      // pressed by a person: the alert about it clears
     return { ok: true, action: w.action };
   } catch (e) {
     return { ok: false, message: e instanceof QuoError ? e.message : 'Quo could not be reached.' };
@@ -99,8 +101,9 @@ const contactsDb: SyncDb = {
   run: (p) => call('comms_contacts_run', json(p))
 };
 
-let lastConnect = 0;
+let lastConnect = 0, lastCheck = 0;
 /** The minute tick's Quo work: the webhook registration once a key is set (and again if its key is lost) (retried every 10 minutes until it works),
+ *  then a look every 30 minutes that it is still on (0054),
  *  then every caller saved as a Quo contact. A failure is recorded and never stops the tick. */
 export async function quoMinute(): Promise<void> {
   if (quoFake() || !quoOptions()) return;
@@ -111,6 +114,12 @@ export async function quoMinute(): Promise<void> {
     lastConnect = Date.now();
     const r = await connectQuo(null);
     if (!r.ok) console.error('[hub] Quo webhook not registered:', r.message);
+  }
+  if (!missing && s.lines.length && Date.now() - lastCheck > 30 * 60_000) {
+    lastCheck = Date.now();
+    const o = quoOptions()!;
+    const r = await checkWebhook({ url: `${env.publicUrl()}/api/webhooks/quo`, list: () => listWebhooks(o), connect: () => connectQuo(null) });
+    if (r) await call('quo_webhook_checked', r.state, r.note ?? null);
   }
   await syncContacts(contactsDb, quoBook(), { limit: 30, budgetMs: 40_000 });
 }

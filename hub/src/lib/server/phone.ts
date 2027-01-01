@@ -27,5 +27,5 @@ export async function popupFor(s: Session, eventId: string): Promise<PopupData |
   const checked = brands.map((b) => b.id).filter((id) => !match.unreachable.includes(id));
   await call('comms_match_save', s.staff_id, row.thread.id, checked, json(match.records.map((r) => ({ business: r.brand, customer_id: r.customerId, company: r.company ?? null }))));
   const scripts = await call<Record<string, BrandScripts>>('comms_scripts', s.staff_id);
-  return { call: buildLiveCall(row, brands, match), brands, scripts, recent: row.recent, filed: row.matches.filter((m) => m.source === 'staff').map((m) => m.business), staff: s.name.split(' ')[0] ?? s.name, links: Object.fromEntries(me.businesses.map((b) => [b.slug, b.public_url])) };
+  return { call: buildLiveCall(row, brands, match), brands, scripts, recent: row.recent, outgoing: row.event.direction === 'out', follow_up: row.follow_up ?? null, filed: row.matches.filter((m) => m.source === 'staff').map((m) => m.business), staff: s.name.split(' ')[0] ?? s.name, links: Object.fromEntries(me.businesses.map((b) => [b.slug, b.public_url])) };
 }

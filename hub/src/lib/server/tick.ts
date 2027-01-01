@@ -22,6 +22,7 @@ import { runSteps, type Step } from '../tick-steps.ts';
 //                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
 //                     missed calls and voicemails that are due (0037),
 //                     the numbers on STOP to every business on the line (0042),
+//                     interview reminders and the candidates who did not come (0054),
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
 //                     every person who waits in any business, with an email to the owner for each new one (0047),
 //                     the visitors now and requests today of every business, with an email at each milestone (0048),
@@ -75,7 +76,7 @@ const STEPS: readonly Step[] = [
   { name: 'customer_mail', run: () => sendCustomerMail() },   // first: a waiting sign-in code is held up by nothing below
   { name: 'missed_calls', run: runMissedCalls },              // then a missed caller who needs somebody now
   { name: 'text_stops', run: pushTextStops },
-  db('tick_clean'), db('voice_clean'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'),
+  db('tick_clean'), db('voice_clean'), db('person_calls_close'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'), db('interview_watch'),
   db('reply_watch'), db('reply_late_watch'), db('growth_tick'), db('found_tick'),
   { name: 'waiting', run: readWaiting },                     // before staff_alerts, which sends its email in the same minute
   { name: 'milestones', run: readMilestones },               // before staff_alerts, which sends its email in the same minute

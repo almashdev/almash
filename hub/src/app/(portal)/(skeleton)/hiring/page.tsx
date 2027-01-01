@@ -25,6 +25,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
   const can = me.businesses.filter((b) => b.is_admin);
   const names = new Map(me.businesses.map((b) => [b.slug, b.name]));
   const roles = (await call<Array<{ business: string; role: string; label: string }>>('hire_role_options', s.staff_id)).map((r) => [`${r.business}:${r.role}`, `${names.get(r.business) ?? r.business}: ${r.label}`] as [string, string]);
+  const now = Date.now();
   const all = await call<Cand[]>('hire_list', s.staff_id);
   const openRoles = await call<Role[]>('hire_roles', s.staff_id);
   const rows = all.filter((c) => !sp.business || c.business === sp.business);
@@ -80,12 +81,14 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<R
             <p className="small muted">{st.hint}</p>
             {g.by[st.key].length ? (
               <ul className="h-list">{g.by[st.key].map((c) => (
-                <li key={c.id}>
+                <li key={c.id} id={`cand-${c.id}`}>
                   <span><b>{c.name}</b> {c.role_label}, {c.business_name}{c.score !== null ? `, score ${c.score}` : ''}, added {when(c.created_at, false)}
                     {c.next_step && <span className="small muted"><br />Next: {c.next_step}{c.next_at ? ` (${when(c.next_at)})` : ''}</span>}
                     {c.notes[0] && <span className="small muted"><br />{c.notes[0].text}</span>}</span>
                   <span className="row">
                     {(NEXT[st.key] ?? []).map(([to, l]) => <Act key={to} action="hire.move" payload={{ id: c.id, stage: to }} label={l} fields={[{ name: 'note', label: 'Note', type: 'textarea' }, { name: 'score', label: 'Score (0 to 100)', type: 'number' }, { name: 'next_step', label: 'Next step' }, { name: 'next_at', label: 'When', type: 'datetime' }]} done="Moved." />)}
+                    {st.key === 'interview' && <Act action="hire.move" payload={{ id: c.id }} label={c.next_at ? 'New time' : 'Set a time'} submitLabel="Save and email them" fields={[{ name: 'next_at', label: 'When', type: 'datetime', required: true }]} done="Saved. They get the invite by email." />}
+                    {st.key === 'interview' && c.next_at && Date.parse(c.next_at) < now - 600_000 && <Act action="hire.noshow" payload={{ id: c.id }} label="Did not come" confirm={`Close this application? ${c.name} gets a kind email that says so, and that they may apply again.`} done="Closed." />}
                     {st.key === 'offer' && me.is_owner && <Act action="hire.make" payload={{ id: c.id }} label="Hire" variant="primary" confirm={`Hire ${c.name} as ${c.role_label} at ${c.business_name}? This makes their staff account.`} done="Hired." />}
                     {c.referred ? <span className="small muted">{c.referred === 'yes' ? 'Said yes to the referral' : 'Referral sent'}</span>
                       : c.refer_to && <Act action="hire.refer" payload={{ id: c.id }} label={`Refer to ${c.refer_to}`} confirm={`Email ${c.name} a one-click Yes for ${c.refer_to}?`} done="Email sent." />}

@@ -254,7 +254,7 @@
       "piggybank": {"no": "The feature has no use in this business (sorted Jan 1 2027)."}
     }},
     {"id": "text-delivery", "title": "Order texts are sent on time, and a text that cannot be sent goes by email, never late, with an alert on the cause.", "priority": 1, "from": ["job:web-phone", "job:carmacars-phone-housekeeping", "job:carmacars-req1051-comms-relink", "email:text_fell_back", "REQ-1228", "REQ-1471"], "in": {
-      "hub": {"file": "hub/hub/db/migrations/0044_waits_and_causes.sql", "has": "create function app._notice_no(p_thread hub.phone_thread", "open": "A text the provider accepts and later reports as failed or undelivered only shows a chip on the thread: no email instead, no alert or To do, and the sending business still holds it as sent. Late or night notices are refused and provider refusals raise an alert; the email instead is left to each business."}
+      "hub": {"file": "hub/hub/db/migrations/0054_hub_gaps.sql", "has": "create function app._text_fate() returns trigger", "open": "A text that did not arrive raises one alert that opens the thread. The sending business is not told, so its email does not go instead: the contract needs a signed POST /internal/v1/comms/text-failed (idempotency key, reason) and a receiver in each business's outbox."}
     }},
     {"id": "text-opt-out-keywords", "title": "Opt out and opt in keywords act only when they are the whole text.", "priority": 1, "from": ["REQ-727"], "in": {
       "hub": {"file": "hub/packages/kit/src/comms/messages.ts", "has": "export const isStop = (body: string): boolean =>"}
@@ -503,10 +503,10 @@
       "hub": {"file": "hub/hub/db/migrations/0039_missed_calls.sql", "has": "('comms.missed_texts', 'false')", "off": "hub.setting comms.missed_texts, default false (owner turns it on under Phone, Missed calls)"}
     }},
     {"id": "staff-calling", "title": "Staff call and receive calls in the site reliably, with keypad, ring when closed and a fault check.", "priority": 1, "from": ["REQ-046", "REQ-638", "REQ-715", "REQ-763", "REQ-778", "REQ-903", "REQ-906", "REQ-902", "REQ-1172", "REQ-707", "REQ-1499"], "in": {
-      "hub": {"file": "hub/hub/src/components/VoiceDock.tsx", "has": "export function VoiceDock({ quiet }: { quiet?: boolean })", "open": "Calls and keypad work only with a portal page open: no ring when the portal is closed, no call check button, and a Quo webhook that gets disabled after setup is never re-enabled or alerted, so calls and texts can stop arriving unnoticed. Incoming browser calls also need the number's voice pointed at the hub. A call to one person also never rings the phone on that account, and nothing alerts when such calls reach voicemail without a ring."}
+      "hub": {"file": "hub/hub/src/lib/phone/person-call.ts", "has": "export function phoneLegTwiml(", "open": "Built: a call to one person rings the portal, then their phone (press 1), with a log and an alert when nothing rang, and the phone webhook is checked. It needs a Twilio number pointed at the address on the Staff page. There is no call check button for staff."}
     }},
     {"id": "caller-popup", "title": "A call shows the caller profile, records, notes and script, with follow-up in one step.", "priority": 1, "from": ["REQ-463", "REQ-563", "REQ-1178", "REQ-1233", "REQ-1299"], "in": {
-      "hub": {"file": "hub/hub/src/components/CallPopup.tsx", "has": "export function CallPopup() {", "open": "Profile, records, notes and scripts show, but there is no call result, call-back date or next step from the pop-up. It does not open for an outbound call that has not been answered in the hub's own flow."}
+      "hub": {"file": "hub/hub/db/migrations/0054_hub_gaps.sql", "has": "create function app.call_follow_up("}
     }},
     {"id": "unsigned-start-alerts", "title": "A person is alerted until someone acts when a customer waits at start time, has not signed or something left unsigned.", "priority": 1, "from": ["job:carmacars-unsigned-out", "REQ-1274", "REQ-1275"], "in": {
       "ajar": {"file": "db/migrations/0201_deposit_and_start.sql", "has": "perform app.watch_sync('start'"},
@@ -612,7 +612,7 @@
 
     }},
     {"id": "hiring-emails-booking", "title": "Applicants get status emails and replies, and book interviews with reminders and no-show notices.", "priority": 1, "from": ["email:applicant_received", "email:applicant_invited", "email:applicant_declined", "email:applicant_referred", "email:applicant_hired", "email:applicant_new_times", "email:applicant_booked", "email:applicant_cancelled", "email:applicant_confirm", "email:applicant_reminder", "email:applicant_unconfirmed", "email:applicant_no_show", "job:carmacars-hiring", "REQ-111", "REQ-244", "REQ-260", "REQ-369", "REQ-386", "REQ-396", "REQ-404", "REQ-565", "REQ-366", "REQ-364", "REQ-341"], "in": {
-      "hub": {"file": "hub/hub/db/migrations/0017_staff_meeting_calls.sql", "has": "'applicant_interview_invite' else 'applicant_interview_moved' end", "open": "The hub sends no received confirmation on applying, applicants cannot pick an interview time themselves, and there are no interview reminders or no-show notices."}
+      "hub": {"file": "hub/hub/db/migrations/0054_hub_gaps.sql", "has": "create function app.interview_watch(", "open": "Reminders and no-shows are built, and the site that takes the application sends the received confirmation. Applicants cannot pick an interview time themselves."}
     }},
     {"id": "incident-help", "title": "A customer reports a problem during an order, gets instructions, and staff and the supplier are alerted.", "priority": 2, "from": ["email:renter_accident_instructions", "email:renter_breakdown_help", "email:staff_breakdown_reported", "email:staff_incident_reported", "email:owner_incident_opened", "REQ-491", "REQ-499", "REQ-472"], "in": {
       "ajar": {"open": "A renter with a problem during a rental has only rental messages: no report problem button, emergency steps or staff alert. The Report page covers listings and members only."},
@@ -1562,7 +1562,7 @@
       "piggybank": {"file": "db/migrations/0010_account_extras.sql", "has": "_view_as_start"}
     }},
     {"id": "staff-phone-correct", "title": "An Admin corrects a staff phone, with a reason, and failing texts to one phone raise one alert.", "priority": 1, "from": ["REQ-1498"], "in": {
-      "hub": {"file": "hub/db/migrations/0040_staff_details.sql", "has": "phone_e164", "open": "Only the person can change the phone on their own account (hub/src/app/(portal)/(skeleton)/preferences). An Admin has no way to correct a wrong one, and no alert comes when texts to one staff phone keep failing."}
+      "hub": {"file": "hub/hub/db/migrations/0054_hub_gaps.sql", "has": "create function app.staff_phone_set("}
     }},
     {"id": "failed-page-told", "title": "A page that fails tells the team at once, and a slow desk page is noticed before a person complains.", "priority": 2, "from": ["REQ-1519"], "in": {
       "ajar": {"file": "db/migrations/0088_r5_self_heal.sql", "has": "function app.crash_todos_sweep(", "open": "A failed page makes a To do. Nothing measures how long a staff page takes to open, so a slow list is only found by the person who waits."},

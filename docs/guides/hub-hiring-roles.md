@@ -8,3 +8,9 @@ The hub owns every open role for every Almash business. almash.ca/careers lists 
 - **Reopen:** press Reopen.
 
 Applications from any site arrive in the Applied stage, tagged with the business, the role and the country.
+
+# Staff guide: interviews (hub Hiring)
+
+- **Reminders** go by themselves: at 6 pm Toronto the evening before, and an hour before. Each has the button to join.
+- **New time:** press New time on the candidate. They get the new invite by email, and the old link stops.
+- **They are not there:** after 15 minutes a To do opens the candidate. Press Did not come to close the application with a kind email, or New time.
