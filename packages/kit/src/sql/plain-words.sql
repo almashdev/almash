@@ -8,7 +8,7 @@ create or replace function test.odd_words(p text) returns text language sql immu
     '|\([a-z]{0,3}s\)|\mA (?:extra|added|approved|open|email|old|invoice|order|agent|enquiry)\M(?! ?s)|\$-\d|\$\d{4,}(?:\.\d\d)?\M|\m20\d\d-\d\d-\d\d\M|\S  +\S|\S ,|[a-z] \.(?: |$)|\mAgents needs\M|\mnull\M|\mundefined\M|\mNaN\M)')
 $$;
 do $$
-declare r record; v_bad text; v_n bigint;
+declare r record; v_bad text; v_n bigint; v_read integer := 0;
 begin
   for r in
     select c.oid::regclass as tab, string_agg(format('coalesce(%I::text, '''')', a.attname), ' || '' | '' || ' order by a.attnum) as words
@@ -16,7 +16,9 @@ begin
      where c.relkind = 'r' and n.nspname not in ('test', 'pg_catalog', 'information_schema', 'auth', 'storage') and c.relname ~ '^(alert|todo|notice|.*_notice|notification)s?$' and a.attname in ('title', 'body', 'detail', 'text')
      group by c.oid order by 1
   loop
+    v_read := v_read + 1;
     execute format('select string_agg(distinct left(w, 160), E''\n      '' order by left(w, 160)), count(*) from (select %s as w from %s) x where test.odd_words(w) is not null', r.words, r.tab) into v_bad, v_n;
     perform test.record('every text in ' || r.tab || ' reads as a person would write it', v_n = 0, E'\n      ' || v_bad);
   end loop;
+  perform test.record('there are alerts or To dos to read', v_read > 0, null);
 end $$;

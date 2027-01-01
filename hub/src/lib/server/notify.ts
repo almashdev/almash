@@ -52,7 +52,8 @@ export async function sendCustomerMail(id: string | null = null): Promise<number
   const cfg = sesConfig((k) => process.env[k]);
   if (!cfg) return 0;
   const due = await call<{ rows: Array<{ id: string; to: string; subject: string; html: string; text: string }>; from: string }>('customer_mail_take', id);
-  const sent = await Promise.all(due.rows.map(async (m) => {
+  const sent = await Promise.all(due.rows.map(async (raw) => {
+    const m = tidyEmail(raw);
     const r = await sesSend(cfg, { from: due.from, to: m.to, subject: m.subject, html: m.html, text: m.text });
     await call('outbox_result', m.id, 'id' in r ? { status: 'sent', message_id: r.id } : { status: r.kind === 'email' ? 'failed' : 'retry', error: r.error, retry_at: new Date().toISOString() });
     return 'id' in r;
