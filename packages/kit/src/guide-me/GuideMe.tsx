@@ -315,7 +315,7 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
         </div>)}
       {!menu && !view && offer && (
         <div ref={offerBox} className="gm-card gm-card--offer" role="dialog" aria-modal="false" aria-label="Guide me" data-guide-me-ui data-testid="guide-me-offer">
-          <p className="gm-card__text"><b>Guide me through {offer.title.charAt(0).toLowerCase() + offer.title.slice(1)}?</b></p>
+          <p className="gm-card__text"><b>{offer.title}: shall I show you how?</b></p>
           <div className="gm-card__acts"><button type="button" className="gm-act gm-act--primary" onClick={() => start(offer.id)} data-testid="guide-me-offer-start">Start</button>
             <button type="button" className="gm-act" onClick={() => dismissOffer(offer)} data-testid="guide-me-offer-no">Not now</button></div>
         </div>)}
