@@ -27,3 +27,6 @@ problems() { heal_state ajar | jq -r '[.problems[].key] | join(",")'; }
 HEALTH=starting; is 'the first minute of a container is no fault' "$(problems)" ""
 HEALTH=unhealthy; is 'an unhealthy one is' "$(problems)" "web_unhealthy"
 HEALTH=missing; is 'so is a missing one' "$(problems)" "web_unhealthy"
+# psql puts a variable into a script, never into -c: this repair failed with a syntax error each time it was needed
+pg_super() { case " $* " in *' -c '*) return 1 ;; esac; grep -c "datname = :'db'"; }
+is 'idle connections are ended' "$(heal_run ajar reset_db_connections)" "1 idle connections ended"
