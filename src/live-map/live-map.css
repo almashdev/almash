@@ -1,0 +1,125 @@
+/* The Live map and the VisitorPulse card (REQ-112). A brand sets any --lm-* on .lm (or higher up) and it wins: the defaults
+   have no weight. Light and dark follow the page behind the map (theme.ts). The map itself reads the same values. */
+:where(.lm) {
+  --lm-water: #c4d8e6; --lm-land: #f3f1ea; --lm-land-2: #faf9f5; --lm-shore: #9dbacd; --lm-border: #a9a698; --lm-park: #dbe8cf; --lm-road: #dedacd; --lm-road-2: #cbc5b3; --lm-highway: #d9a54a;
+  --lm-label: #33383f; --lm-label-2: #666c75; --lm-halo: #ffffff;
+  --lm-visitor: #0b7fa6; --lm-past: #7a8290; --lm-hot: #cf2338; --lm-warm: #b45f06; --lm-cool: #4056c4; --lm-order: #1c7c47; --lm-bubble: #ffffff; --lm-bubble-ink: #15181d;
+  --lm-ink: #171a1f; --lm-ink-2: #5b616b; --lm-surface: #ffffff; --lm-panel: #ffffff; --lm-line: #dfe1e5; --lm-press: #eef0f3; --lm-accent: #171a1f; --lm-accent-ink: #ffffff; --lm-radius: 12px; --lm-font: inherit; --lm-height: clamp(420px, 68vh, 760px);
+}
+:where(.lm[data-theme="dark"]) {
+  --lm-water: #080b11; --lm-land: #151b26; --lm-land-2: #1b2331; --lm-shore: #33455f; --lm-border: #55678a; --lm-park: #14231f; --lm-road: #2b3547; --lm-road-2: #56637b; --lm-highway: #b08b55;
+  --lm-label: #c9d3e3; --lm-label-2: #8d9bb2; --lm-halo: #0b0e14;
+  --lm-visitor: #22d3ee; --lm-past: #8b98ae; --lm-hot: #fb7185; --lm-warm: #fbbf24; --lm-cool: #a5b4fc; --lm-order: #34d399; --lm-bubble: #101826; --lm-bubble-ink: #eef2f8;
+  --lm-ink: #eef2f8; --lm-ink-2: #a3aec0; --lm-surface: #0f141d; --lm-panel: #151b26; --lm-line: #2a3446; --lm-press: #212a3a; --lm-accent: #eef2f8; --lm-accent-ink: #0f141d;
+}
+.lm { color: var(--lm-ink); font-family: var(--lm-font); font-size: 15px; line-height: 1.4; min-width: 0; }
+.lm *, .lm *::before { box-sizing: border-box; }
+.lm :is(p, dl, dd, ul, h2) { margin: 0; padding: 0; }
+.lm button { font: inherit; color: inherit; cursor: pointer; }
+.lm :is(button, a, .lm-card):focus-visible { outline: 3px solid var(--lm-visitor); outline-offset: 2px; }
+.lm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lm-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--lm-line); border-radius: calc(var(--lm-radius) - 2px); background: var(--lm-panel); color: var(--lm-ink); font-weight: 600; text-decoration: none; }
+.lm-btn:hover { background: var(--lm-press); }
+.lm-head { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px 24px; margin-bottom: 12px; }
+.lm .lm-title { font-size: 20px; line-height: 1.2; font-weight: 700; align-self: center; }
+.lm-full { grid-row: 1; grid-column: 2; }
+.lm-numbers { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 0; border-block: 1px solid var(--lm-line); }
+.lm-numbers > div { flex: 1; min-width: 0; padding: 10px 0 10px 14px; border-left: 1px solid var(--lm-line); display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.lm-numbers > div:first-child { padding-left: 0; border-left: 0; }
+.lm-numbers dt { font-size: 13px; color: var(--lm-ink-2); }
+.lm-numbers dd { font-size: 26px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lm-numbers [data-live] dd { color: var(--lm-visitor); }
+.lm .lm-note { margin-bottom: 10px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--lm-warm) 16%, var(--lm-panel)); font-size: 14px; }
+.lm-bar { margin-bottom: 10px; }
+.lm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lm-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px; border: 1px solid var(--lm-line); border-radius: 999px; background: transparent; font-size: 14px !important; color: var(--lm-ink-2) !important; }
+.lm-chip b { font-variant-numeric: tabular-nums; }
+.lm-chip i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--c); }
+.lm-chip[data-layer="now"] { --c: var(--lm-visitor); } .lm-chip[data-layer="week"] { --c: var(--lm-past); } .lm-chip[data-layer="leads"] { --c: var(--lm-warm); } .lm-chip[data-layer="heat"] { --c: var(--lm-hot); }
+.lm-chip[aria-pressed="true"] { background: var(--lm-press); border-color: var(--lm-ink-2); color: var(--lm-ink) !important; }
+.lm-chip[aria-pressed="true"] i { background: var(--c); }
+.lm-body { display: grid; gap: 12px; }
+.lm-map { position: relative; height: min(var(--lm-height), 62vh); min-height: 380px; overflow: hidden; border: 1px solid var(--lm-line); border-radius: var(--lm-radius); background: var(--lm-water); isolation: isolate; }
+.lm-stage, .lm-stage.maplibregl-map { position: absolute; inset: 0; font: inherit; background: var(--lm-water); }
+.lm-stage[data-view="globe"], .lm-stage[data-view="globe"].maplibregl-map { background: var(--lm-surface); }
+.lm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+.lm .lm-over { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 48px)); padding: 14px 18px; border-radius: var(--lm-radius); background: var(--lm-panel); border: 1px solid var(--lm-line); text-align: center; pointer-events: none; }
+.lm-views { position: absolute; left: 10px; top: 10px; display: flex; border: 1px solid var(--lm-line); border-radius: 10px; overflow: hidden; background: var(--lm-panel); }
+.lm-views button { min-height: 40px; padding: 0 13px; border: 0; background: transparent; font-size: 14px; font-weight: 600; color: var(--lm-ink-2); }
+.lm-views button + button { border-left: 1px solid var(--lm-line); }
+.lm-views button[aria-pressed="true"] { background: var(--lm-accent); color: var(--lm-accent-ink); }
+.lm-zoom { position: absolute; right: 10px; top: 10px; display: grid; border: 1px solid var(--lm-line); border-radius: 10px; overflow: hidden; background: var(--lm-panel); }
+.lm-zoom button { width: 40px; height: 40px; border: 0; background: transparent; font-size: 21px; line-height: 1; }
+.lm-zoom button + button { border-top: 1px solid var(--lm-line); }
+.lm :is(.lm-views, .lm-zoom) button:focus-visible { outline-offset: -3px; }
+.lm-out { position: absolute; left: 10px; bottom: 10px; min-height: 40px; padding: 0 14px; border: 1px solid var(--lm-line); border-radius: 999px; background: var(--lm-panel); font-size: 14px !important; }
+.lm-out b { margin-left: 4px; text-decoration: underline; text-underline-offset: 3px; }
+.lm .lm-credit { position: absolute; right: 0; bottom: 0; padding: 2px 7px; border-top-left-radius: 6px; background: color-mix(in srgb, var(--lm-panel) 82%, transparent); font-size: 11px; }
+.lm-credit a { color: var(--lm-ink-2); text-decoration: none; }
+.lm-card { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 16px 18px 18px; background: var(--lm-panel); border-top: 1px solid var(--lm-line); border-radius: var(--lm-radius) var(--lm-radius) 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / .18); max-height: 92%; overflow: auto; }
+.lm-card[data-floats] { right: auto; bottom: auto; width: 296px; border: 1px solid var(--lm-line); border-radius: var(--lm-radius); box-shadow: 0 8px 28px rgb(0 0 0 / .2); }
+.lm .lm-kind { display: flex; align-items: center; gap: 8px; padding-right: 36px; font-size: 14px; color: var(--lm-ink-2); }
+.lm .lm-place { margin: 2px 0 10px; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.lm-card dl { display: grid; gap: 7px; font-size: 14px; }
+.lm-card dl > div { display: grid; grid-template-columns: 112px 1fr; gap: 10px; }
+.lm-card dt { color: var(--lm-ink-2); }
+.lm-card dd { overflow-wrap: anywhere; }
+.lm-card dd small { display: block; color: var(--lm-ink-2); font-size: 13px; }
+.lm-go { width: 100%; margin-top: 14px; background: var(--lm-accent); color: var(--lm-accent-ink); border-color: transparent; }
+.lm-go:hover { background: var(--lm-accent); opacity: .9; }
+.lm-x { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; background: transparent; font-size: 22px !important; line-height: 1; color: var(--lm-ink-2) !important; }
+.lm-dot { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.lm-dot[data-kind="visitor"]:not([data-live]) { width: 9px; height: 9px; margin: 0 1.5px; }
+.lm-dot[data-kind="lead"] { background: transparent; border: 3px solid var(--c); }
+.lm-dot[data-kind="order"] { box-shadow: 0 0 0 2px var(--lm-panel), 0 0 0 3.5px var(--c); width: 9px; height: 9px; margin: 0 2px; }
+.lm-side { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--lm-line); border-radius: var(--lm-radius); background: var(--lm-panel); overflow: hidden; }
+.lm-tabs { display: flex; border-bottom: 1px solid var(--lm-line); }
+.lm-tabs button { flex: 1; min-height: 44px; border: 0; background: transparent; font-weight: 600; color: var(--lm-ink-2); box-shadow: inset 0 0 0 transparent; }
+.lm-tabs button[aria-pressed="true"] { color: var(--lm-ink); box-shadow: inset 0 -3px 0 var(--lm-visitor); }
+.lm .lm-list { list-style: none; overflow-y: auto; overscroll-behavior: contain; max-height: 420px; flex: 1; min-height: 0; }
+.lm-list li + li { border-top: 1px solid var(--lm-line); }
+.lm-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: transparent; text-align: left; }
+.lm-list button:is(:hover, [aria-current]) { background: var(--lm-press); }
+.lm-list button:focus-visible { outline-offset: -3px; }
+.lm-row { flex: 1; min-width: 0; }
+.lm-row :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lm-row b { font-weight: 600; }
+.lm-row small { color: var(--lm-ink-2); font-size: 13px; }
+.lm-list time { flex: none; color: var(--lm-ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.lm .lm-none { padding: 14px; color: var(--lm-ink-2); font-size: 14px; }
+.lm .lm-foot { padding: 10px 14px; border-top: 1px solid var(--lm-line); color: var(--lm-ink-2); font-size: 13px; }
+@media (min-width: 760px) {
+  .lm-head { grid-template-columns: 1fr auto auto; }
+  .lm-numbers { grid-row: 1; grid-column: 2; border: 0; }
+  .lm-full { grid-column: 3; }
+  .lm-numbers > div { flex: none; padding: 0 22px; }
+}
+@media (min-width: 1000px) {
+  .lm-body { grid-template-columns: minmax(0, 1fr) 320px; }
+  .lm-map, .lm-side { height: var(--lm-height); }
+  .lm .lm-list { max-height: none; }
+}
+/* ---- a wall screen */
+.lm[data-wall] { position: fixed; inset: 0; z-index: 2147483000; width: 100%; height: 100%; display: flex; flex-direction: column; padding: clamp(12px, 1.6vw, 32px); background: var(--lm-surface); font-size: clamp(15px, 1.1vw, 26px); }
+.lm[data-wall] .lm-bar { display: none; }
+.lm[data-wall] .lm-title { font-size: 1.6em; }
+.lm[data-wall] .lm-numbers dd { font-size: 2.6em; }
+.lm[data-wall] :is(.lm-numbers dt, .lm-row small, .lm-list time, .lm-foot, .lm-btn) { font-size: .9em; }
+.lm[data-wall] .lm-body { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.lm[data-wall] :is(.lm-map, .lm-side) { height: auto; min-height: 0; }
+.lm[data-wall] :is(.lm-zoom, .lm-views) { display: none; }
+.lm[data-wall] .lm-list { max-height: none; overflow: hidden; }
+.lm[data-wall] .lm-list button { pointer-events: none; }
+@media (max-width: 999px) { .lm[data-wall] .lm-side { display: none; } }
+@media (min-width: 1000px) { .lm[data-wall] .lm-body { grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 560px); } }
+/* ---- the small card for home pages */
+.lm-pulse { display: flex; align-items: center; gap: 18px; padding: 16px; border: 1px solid var(--lm-line); border-radius: var(--lm-radius); background: var(--lm-panel); }
+.lm-pulse__globe { position: relative; flex: none; width: 132px; height: 132px; }
+.lm-pulse .lm-btn { padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.lm-pulse .lm-stage, .lm-pulse .lm-stage[data-view] { background: transparent; }
+.lm-pulse__text { min-width: 0; }
+.lm-pulse__now b { display: block; font-size: 38px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--lm-visitor); }
+.lm-pulse__now span { font-weight: 600; }
+.lm .lm-pulse__rest { margin: 4px 0 12px; font-size: 14px; color: var(--lm-ink-2); }
+/* thumbs: 44 px on a phone */
+@media (max-width: 760px) { .lm-chip, .lm-views button, .lm-out { min-height: 44px; } .lm-zoom button { width: 44px; height: 44px; } }
