@@ -58,14 +58,16 @@ export async function readBusiness(get: Get, business: string): Promise<Waiting>
 /** The minute step: every open business is read, then the list is brought up to date and the email written. */
 export async function readWaiting(): Promise<void> {
   const from = new Date().toISOString();
-  // a business that is not open yet has nobody waiting, but a To do closed there is closed here too (0053)
-  await Promise.all((await call<string[]>('todo_businesses')).map(async (b) => {
-    const todos = await readTodos((x, p) => callBusiness(x, 'GET', p), b);
-    if (todos) await call('waiting_save', b, json(null), json(null), json(todos), from);
-  }));
+
   await Promise.all((await call<string[]>('waiting_businesses')).map(async (b) => {
     const w = await readBusiness((x, p) => callBusiness(x, 'GET', p), b);
     await call('waiting_save', b, json(w.leads), json(w.requests), json(w.todos), from);
   }));
   await call('waiting_tick');
+  // a business that is not open yet has nobody waiting, but a To do closed there is closed here too (0053). Last, and a
+  // failure is only logged: it never holds up the people who wait
+  await Promise.all((await call<string[]>('todo_businesses')).map(async (b) => {
+    const todos = await readTodos((x, p) => callBusiness(x, 'GET', p), b);
+    if (todos) await call('waiting_save', b, json(null), json(null), json(todos), from);
+  })).catch((e: unknown) => console.error('closed To dos of a business in setup', e instanceof Error ? e.message : e));
 }

@@ -1,5 +1,5 @@
 // One email a day with the automatic GitHub runs that still fail, instead of one email for each failed run (REQ-154).
-//   node infra/server/failed-runs.mjs <owner/repo> ...     reads the last 3 days (GH_TOKEN), prints one line for each fault
+//   node infra/server/failed-runs.mjs <owner/repo> ...     reads the last days (GH_TOKEN), prints one line for each fault
 // A fault is a scheduled job, a run on the main branch or a release whose newest finished run failed. A run that failed and
 // then passed is no fault. A check of a pull request and a picture or film tool belong to the one who started them.
 import { pathToFileURL } from 'node:url';
@@ -39,9 +39,10 @@ async function api(path) {
 }
 async function read(repo) {
   const main = (await api(`repos/${repo}`)).default_branch;
-  const from = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 19) + 'Z';
   const runs = [];
-  for (const q of ['event=schedule', `branch=${encodeURIComponent(main)}`]) {
+  // nine days of schedules, so a weekly job that failed stays on the list until it runs well
+  for (const [q, days] of [['event=schedule', 9], [`branch=${encodeURIComponent(main)}`, 2]]) {
+    const from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 19) + 'Z';
     for (let page = 1; page <= 10; page++) {
       const got = (await api(`repos/${repo}/actions/runs?${q}&created=%3E${from}&per_page=100&page=${page}`)).workflow_runs;
       runs.push(...got);
