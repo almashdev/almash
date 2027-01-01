@@ -34,5 +34,9 @@ test('few files a minute, and a file that does not open stops the walk', async (
   assert.deepEqual([w.paths.length, w.end, w.to.file], [6, false, `${o}/g-2.xml`]);
   const broken = site(); delete broken[`${o}/g-1.xml`];
   await assert.rejects(nextPages(o, start, 99, reader(broken)), /no .*g-1/);
+  const cut = site(); cut[`${o}/g-1.xml`] = cut[`${o}/g-1.xml`]!.slice(0, 60);
+  await assert.rejects(nextPages(o, start, 99, reader(cut)), /g-1\.xml came empty or cut off/);
+  const empty = site(); empty[`${o}/index.xml`] = '<sitemapindex></sitemapindex>';
+  await assert.rejects(nextPages(o, start, 99, reader(empty)), /index\.xml came empty or cut off/);
   await assert.rejects(nextPages(o, start, 9, async () => 'User-agent: *'), /names no sitemap/);
 });

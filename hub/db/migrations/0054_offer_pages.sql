@@ -29,14 +29,21 @@ create table hub.page_offer (
 insert into app.audit_exempt values ('page_offer', 'how far the server told each site''s pages to Bing');
 insert into hub.setting (key, value) values ('offer.daily', '10000') on conflict (key) do nothing;
 
-create function app.offer_due(p_now timestamptz default now()) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-  select coalesce((select jsonb_build_object('business', b.slug, 'url', b.public_url, 'file', o.file, 'file_no', coalesce(o.file_no, 0), 'pos', coalesce(o.pos, 0), 'max', x.room)
+-- taking a site holds it for an hour: when the answer of Bing cannot be stored, the same pages do not go out again each minute
+create function app.offer_due(p_now timestamptz default now()) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
+declare v jsonb;
+begin
+  select jsonb_build_object('business', b.slug, 'url', b.public_url, 'file', o.file, 'file_no', coalesce(o.file_no, 0), 'pos', coalesce(o.pos, 0), 'max', x.room) into v
     from hub.business b left join hub.page_offer o on o.business = b.slug
     cross join lateral (select least(10000, (select (value #>> '{}')::integer from hub.setting where key = 'offer.daily'))
       - case when o.day = (p_now at time zone 'America/Toronto')::date then o.day_sent else 0 end as room) x
    where b.status = 'live' and b.public_url like 'https://%' and o.done_at is null and coalesce(o.next_at, p_now) <= p_now and x.room > 0
-   order by o.tried_at nulls first, b.slug limit 1), 'null'::jsonb);
-$$;
+   order by o.tried_at nulls first, b.slug limit 1;
+  if v is null then return 'null'::jsonb; end if;
+  insert into hub.page_offer (business, tried_at, next_at) values (v ->> 'business', p_now, p_now + interval '1 hour')
+  on conflict (business) do update set tried_at = excluded.tried_at, next_at = excluded.next_at;
+  return v;
+end $$;
 
 create function app.offer_store(p_business text, p_file text, p_file_no integer, p_pos integer, p_sent integer, p_end boolean, p_now timestamptz default now()) returns void
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$

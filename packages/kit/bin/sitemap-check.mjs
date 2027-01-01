@@ -49,7 +49,7 @@ for (const [kind, k] of kinds) {
     if (new Set(l).size !== l.length) fail(f, 'names an address twice');
     (k.seen ??= []).push(...(l.length > 2000 ? some(l.slice(0, 2000), 200) : l)); pages.push(...some(l, Math.ceil(per / pick.length)));
   }
-  // every own address is matched with robots.txt, not only the few that are asked for
+  // the addresses of the files that were opened are matched with robots.txt too (200 of a large file), not only the few that are asked for
   for (const u of k.seen ?? []) { const r = shut(closed, pathOf(u)); if (r) fail(pathOf(u), `is closed by robots.txt (${r})`); }
   let ok = 0;
   for (const u of pages) {

@@ -4,12 +4,22 @@ select test.mk_business('oplive'); select test.mk_business('opsetup', 'setup');
 select test.mk_staff('op_admin'); select test.grant(test.id('staff:op_admin'), 'oplive', 'admin');
 update hub.setting set value = '"owner@example.test"' where key = 'milestones.email';
 create function pg_temp.t0() returns timestamptz language sql as $$ select (app._today() + 1)::timestamp at time zone 'America/Toronto' + interval '12 hours' $$;
-create function pg_temp.due(p_after interval) returns jsonb language sql as $$ select app.offer_due(pg_temp.t0() + p_after) $$;
+-- a look that takes nothing: the hold of an hour is put back
+create function pg_temp.due(p_after interval) returns jsonb language plpgsql as $$
+declare v jsonb; n timestamptz;
+begin
+  select next_at into n from hub.page_offer where business = 'oplive';
+  v := app.offer_due(pg_temp.t0() + p_after);
+  update hub.page_offer set next_at = coalesce(n, next_at - interval '1 hour') where business = 'oplive' and v <> 'null'::jsonb;
+  return v;
+end $$;
 create function pg_temp.todo() returns text language sql as $$ select status from hub.todo where business = 'oplive' and ext_id = 'hub:found:bing' $$;
 -- the other businesses of the test database are through already
 insert into hub.page_offer (business, tried_at, next_at, done_at) select slug, now(), now(), now() from hub.business where slug not in ('oplive', 'opsetup');
 
 select test.eq('an open site starts at its first page, with the day''s share', (pg_temp.due('0') ->> 'business') || (pg_temp.due('0') ->> 'pos') || ' ' || (pg_temp.due('0') ->> 'max'), 'oplive0 10000');
+select app.offer_due(pg_temp.t0());
+select test.ok('taken, it is held for an hour, whatever happens to the answer', app.offer_due(pg_temp.t0() + interval '59 minutes') = 'null'::jsonb and pg_temp.due('1 hour') ->> 'pos' = '0');
 select app.offer_store('oplive', 'https://oplive.example.test/g-1.xml', 1, 20, 400, false, pg_temp.t0());
 select test.ok('the rest of the day''s share follows from there', pg_temp.due('1 minute') @> '{"file":"https://oplive.example.test/g-1.xml","file_no":1,"pos":20,"max":9600}');
 select app.offer_store('oplive', 'https://oplive.example.test/g-1.xml', 1, 9620, 9600, false, pg_temp.t0() + interval '1 minute');
