@@ -13,6 +13,13 @@ test('a form keeps its key when the page comes back with more or less above it, 
   assert.equal(new Set(blockKeys([a, a, b])).size, 3);
 });
 
+test('a form the app draws itself keeps its key too, so its "Saved." stays when the page is read again', () => {
+  const own = (id: string): Block => ({ t: 'custom', key: 'form', props: { form: { t: 'form', id, fields: [], submit: { act: 'save', label: 'Save' } } } });
+  const before = blockKeys([own('basics'), own('rental')]), after = blockKeys([{ t: 'note', tone: 'accent', text: 'Next: photos.' }, own('basics'), own('suggest'), own('rental')]);
+  assert.deepEqual([after[1], after[3]], before);
+  assert.deepEqual(blockKeys([{ t: 'custom', key: 'cards', props: { cards: [] } }, { t: 'custom', key: 'x' }]), ['0', '1']);
+});
+
 test('only a page that is one list says "nothing here" in the middle', () => {
   const list: Block = { t: 'list', items: [], empty: 'No documents yet.' };
   assert.equal(onlyList([{ t: 'quiet', text: 'Send a PDF.' }, list]), true);
