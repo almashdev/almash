@@ -43,13 +43,15 @@ export function assignSlugs<T extends { geonameId: number; base: string }>(rows:
 }
 
 const num = (s: string): number | null => (s === '' ? null : Number(s));
+/** A copy of its own: a piece cut from a long text keeps that whole text in memory for as long as the piece is held. */
+const own = (s: string): string => Buffer.from(s).toString();
 
 export function parseTsv(text: string): WorldPlace[] {
   const out: WorldPlace[] = [];
   for (const line of text.split('\n')) {
     if (!line) continue;
     const c = line.split('\t');
-    out.push({ slug: c[0]!, country: c[1]!, admin1: c[2]!, feature: c[3] as WorldPlace['feature'], name: c[4]!, lat: num(c[5]!), lng: num(c[6]!), population: num(c[7]!), geonameId: Number(c[8]) });
+    out.push({ slug: own(c[0]!), country: c[1]!, admin1: c[2]!, feature: c[3] as WorldPlace['feature'], name: own(c[4]!), lat: num(c[5]!), lng: num(c[6]!), population: num(c[7]!), geonameId: Number(c[8]) });
   }
   return out;
 }

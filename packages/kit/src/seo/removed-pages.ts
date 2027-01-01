@@ -39,18 +39,19 @@ export function worldParentOf(rows: Iterable<WorldPlace>): (slug: string) => str
   };
 }
 
-/** The place a retired place slug goes to, for a brand whose served set is a rule over the shared place rows (`isServed`). Null when the slug is served or unknown (an unknown slug stays a 404). `fallback` is the place a retired place with no served ancestor goes to (a Canada-only brand sends a foreign town to Canada). Build once, call per request on the not-found path. */
+/** The place a retired place slug goes to, for a brand whose served set is a rule over the shared place rows (`isServed`). Null when the slug is served or unknown (an unknown slug stays a 404). `fallback` is the place a retired place with no served ancestor goes to (a Canada-only brand sends a foreign town to Canada). Build once, keep it for the whole process, call per request.
+ *  Every answer is worked out here and only the answers are kept: holding the 170,000 rows took 140 MB in each copy of a brand's server code (pages and routes are two), and filled the memory of two sites (Dec 31, REQ-074). */
 export function retiredPlaces(rows: WorldPlace[], isServed: (p: WorldPlace) => boolean, fallback?: string): (slug: string) => string | null {
   const bySlug = new Map(rows.map((r) => [r.slug, r]));
   const country = new Map(rows.filter((r) => r.feature === 'country').map((r) => [r.country, r.slug]));
   const parentOf = worldParentOf(rows);
   const live = (s: string) => { const r = bySlug.get(s); return !!r && isServed(r); };
-  return (slug) => {
-    const r = bySlug.get(slug);
-    if (!r || isServed(r)) return null;
-    return nearestLive(slug, parentOf, live, () => country.get(r.country)) ?? (fallback && live(fallback) ? fallback : null);
-  };
+  const last = fallback && live(fallback) ? fallback : null, to = new Map<string, string | null>();
+  for (const r of rows) if (!live(r.slug)) to.set(r.slug, nearestLive(r.slug, parentOf, live, () => country.get(r.country)) ?? last);
+  return answersOf(to);
 }
+/** On its own, so the answer holds nothing of the rows it was made from. */
+const answersOf = (to: Map<string, string | null>) => (slug: string): string | null => to.get(slug) ?? null;
 
 /** The request path with each retired place segment swapped for its nearest served place, or null when no segment is retired. */
 export function retiredPath(path: string, retired: (slug: string) => string | null): string | null {
