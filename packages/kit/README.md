@@ -121,6 +121,7 @@ Next tag: on a phone the chat window grows to the full screen height (`src/chat/
 
 0.68.0 (REQ-120): `glance` for a brand that has it: ten phones a person, and card sends go ten at a time for at most 20 seconds a tick (docs/changes/kit-0.68.0.md).
 0.117.1 (REQ-120, REQ-049): `bin/sim-hand.mjs`, a finger on the app on the Simulator, also on an opened iPhone Duo; `retiredPlaces` takes a tenth of the memory (docs/changes/kit-0.117.1.md).
+0.121.10 (REQ-120): `assets/sim-touch/touch.ts`, the hands for a film of an app: the app presses, types and scrolls by itself from inside, so a film needs no test tool. A brand's film run copies it beside its own entry; it is in no store build (docs/changes/kit-0.121.10.md).
 
 0.67.0 (REQ-120): `bin/sim-look.mjs`, the real app on an iPhone or iPad Simulator signed in as every role: a picture of each main screen and a video per role. How a brand turns it on: docs/changes/kit-0.67.0.md.
 
