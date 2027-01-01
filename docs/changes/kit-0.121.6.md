@@ -1,8 +1,6 @@
-# Kit 0.121.6: the chat's line leaves the page's own button free (REQ-145)
+# Kit 0.121.6: the finger scrolls and picks a photo on an open iPhone Duo (REQ-120)
 
-- On a phone the line that the live chat says first could lie over the main button of a page, which is often a link. It now waits while it would cover a link or button that looks like one, and comes when the visitor moved on.
-- SQL templates, for a brand that applies them from now on (the eight brands have the same in their own migrations):
-  - `agents-learn`: an agent also stays silent about a booking, an order or a request when a colleague just wrote to that person. An agent's note about it is allowed. Leave the `_agent_people` line out where one record belongs to two people.
-  - `follow-ups`: nobody is followed up when our last message is more than a week old.
-  - `mail-holder`: a colleague who has an hour to answer an email sees a To do for it; a lead that somebody took meanwhile stays theirs.
-- A brand's steps: take the tag. The line and the chat button take `--brand` and `--on-brand`; a brand with other names sets them on `.akch, .akch-launch, .akch-nudge`.
+- Two faults of the test tool, both found in Ajar's run of Jan 1 on the open Duo. The app was right.
+- The page that scrolls starts beside the edge of the open screen. The finger went down left of it, so the page did not move and a low field was "not on the page". It now goes down at the side of the page itself.
+- The app has pictures of its own called "Photo 1". The finger took one of them for a photo of the phone's picker, tapped while the picker was still loading, and no photo was sent. It now takes only the picker's photos, and only a button that can be pressed.
+- Only `assets/sim-hand/Hand.swift` changes. A brand takes the tag before its next run on an open Duo.
