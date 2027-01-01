@@ -80,12 +80,13 @@ cmd_job() {
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
   if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
   elif [ "$name" = test-people ]; then [[ "$areas" =~ ^[0-9a-f]{64}(,[0-9a-f]{64}){2}$ ]] || die "test-people needs the SHA-256 of three sign-in links"
+  elif [ "$name" = answers-record ]; then [[ "$areas" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ (chatgpt|gemini|claude)(\ [a-z]+=(-|[0-9]{1,2}(,[0-9]{1,2}){0,9}))+$ ]] || die "answers-record needs the day, who was asked and each business, such as 2027-01-04 chatgpt ajar=3,7 boook=-"
   else [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
   dir=$(readlink -f "$dir")
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | mail-in-key | mail-in-test | tests-close | ses-test | ai-test | invites-* | link-key) ;;
+    app-stats | app-restart | *-check | test-people* | hub-link | answers-record | owner-link | seal-key | mail-address | mail-in-key | mail-in-test | tests-close | ses-test | ai-test | invites-* | link-key) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -161,6 +162,9 @@ cmd_job() {
     hub:hub-link)
       # makes the missing keys between the hub and each business (lib/hub-link.sh) and restarts the sites that got one; safe to run again
       hub_link link "$dir" ;;
+    hub:answers-record)
+      # REQ-153: which of the ten fixed questions named each business this week, for the hub's Growth page
+      job_run_node "$s" "$dir" "export ANSWERS='$areas'; npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node answers-record.mjs" ;;
     hub:live-map-tiles)
       # REQ-112: builds the live map's two street files now (lib/tiles.sh); the first build, or a rebuild asked for by hand
       map_tiles first "$dir" ;;

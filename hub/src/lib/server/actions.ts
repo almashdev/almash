@@ -489,6 +489,12 @@ const H: Record<string, Handler> = {
     await call('growth_post_save', s.staff_id, json({ ...p, name: `${post.question} (${post.kind})`, links: post.body.includes('{site}') }));
     return ok();
   },
+  // 0051: which of the ten fixed questions named the business this week
+  'growth.found': async (s, raw) => {
+    const p = z.object({ business: slug, engine: z.enum(['chatgpt', 'gemini', 'claude']), day: z.string().date(), named: z.string().trim().regex(/^(\d{1,2}(\s*,\s*\d{1,2})*)?$/, 'Numbers from 1 to 10, with commas.').optional() }).parse(raw);
+    await call('found_answers_save', s.staff_id, p.engine, p.day, json({ [p.business]: (p.named || '').split(',').filter((x) => x.trim()).map(Number) }));
+    return ok();
+  },
   'growth.operator': async (s, raw) => {
     const p = z.object({ business: slug, staff: uuid, on: z.boolean() }).parse(raw);
     await call('growth_operator_set', s.staff_id, p.business, p.staff, p.on);
