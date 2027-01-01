@@ -26,6 +26,14 @@ try {
   // pages told to Bing (REQ-151): sent = Bing took them; what waits for more than a day was refused or never sent
   for (const t of ['app.indexnow_queue', 'zil.indexnow_queue']) await show('pages told to Bing', [t], `
     select count(*) filter (where sent_at is not null)::int as sent, max(sent_at) as newest, count(*) filter (where sent_at is null)::int as waiting, min(queued_at) filter (where sent_at is null) as waiting_since from ${t}`);
+  // is the site found (REQ-155): what verified Google and Bing crawlers read, and who came from a search engine or an AI, by week
+  await show('crawler pages by week', ['app.crawler_minute'], `
+    select date_trunc('week', minute)::date as week, engine, sum(hits)::int as pages, sum(e5xx)::int as failed, sum(slow)::int as slow, (sum(ms_sum) / greatest(sum(hits), 1))::int as ms from app.crawler_minute group by 1, 2 order by 1, 2`);
+  const from = `case when referrer ~* '^https?://([a-z0-9-]+[.])*google[.]' then 'google' when referrer ~* '^https?://([a-z0-9-]+[.])*bing[.]com' then 'bing' when referrer ~* 'search[.]brave[.]com' then 'brave'
+    when referrer ~* 'duckduckgo[.]com|search[.]yahoo[.]|ecosia[.]org' then 'other search' when referrer ~* 'chatgpt[.]com|openai[.]com|perplexity[.]ai|claude[.]ai|gemini[.]google|copilot[.]microsoft' then 'ai' end`;
+  await show('visitors by week, and from where', ['app.visitor_signal'], `
+    select week, count(*)::int as visitors, count(*) filter (where s = 'google')::int as google, count(*) filter (where s = 'bing')::int as bing, count(*) filter (where s = 'brave')::int as brave, count(*) filter (where s = 'other search')::int as other_search, count(*) filter (where s = 'ai')::int as ai
+    from (select date_trunc('week', at)::date as week, visitor, max(${from}) as s from app.visitor_signal group by 1, 2) x group by 1 order by 1`);
   // the holiday greeting (REQ-132): on or off, whom it may reach, and what the last three holidays did
   await show('holiday greetings', ['app.greeting_settings', 'app.greeting_run', 'app.greeting_send'], `
     select s.enabled, s.from_hour, (app.greeting_ready() ->> 'address') is not null as address, (app.greeting_ready() ->> 'room')::int as room,
