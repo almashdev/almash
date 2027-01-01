@@ -4,6 +4,7 @@
 import { pageField } from '../track/shared.ts';
 import { handoffFor } from './reply-path.ts';
 import { isContact } from './visitor-state.ts';
+import { asksFor, contactIn, lastAi, nameIn } from './rules.ts';
 import type { AgentResult, Turn } from './agent.ts';
 
 type J = Record<string, unknown>;
@@ -49,6 +50,18 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
     if (action === 'send') {
       const text = String(body.text ?? '').trim().slice(0, 2000);
       const st = await d.db.visitorMessage(token, text);
+      if (st.ok && !st.ai && st.facts_only) {
+        // the chat waits, and what we asked before (a name, an email) may still come: it is kept, and the request starts like in any chat
+        const history = ((st.history as Turn[]) ?? []).filter((t) => !(t.meta as { handoff?: boolean } | undefined)?.handoff), asked = asksFor(lastAi(history)?.body ?? '');
+        const c = contactIn(text), fresh = { ...(c.email && !st.email ? { email: c.email } : {}), ...(c.phone && !st.phone ? { phone: c.phone } : {}) };
+        if (isContact(fresh)) await d.db.contact(token, { ...fresh, name: st.name ? undefined : nameIn(text, asked) }).catch(() => undefined);
+        // only a contact or a plain name answers our question: "Any update" is neither
+        const r = asked && (isContact(c) || nameIn(text, false) || /^\p{Lu}\S+( \p{Lu}\S+){1,2}$/u.test(text) && nameIn(text, true)) ? await d.answer({ history, page: st.page as string | null, item: st.item as string | null, name: st.name as string | null, email: st.email as string | null, phone: st.phone as string | null }, text).catch(() => null) : null;
+        if (r?.reply && (r.model === 'rules' || r.meta.tools.some((t) => t.name === 'start_request'))) {
+          await d.db.aiReply(token, { body: r.reply, meta: r.meta, model: r.model, ok: true, facts_only: true });
+          return await d.db.poll(token, Number(body.after) || 0);
+        }
+      }
       if (st.ok && !st.ai && st.facts_only && d.known) {
         // a failure here leaves the chat as it was: waiting for a person
         const k = await Promise.resolve().then(() => d.known!({ history: (st.history as Turn[]) ?? [] }, text)).catch(() => null);
@@ -66,8 +79,11 @@ export async function visitorAction(d: VisitorDeps, body: J): Promise<J> {
         await d.db.handoff(token, 'the assistant is not available', st.email || st.phone ? COMING : undefined);
         return await d.db.poll(token, Number(body.after) || 0);
       }
-      if (result.reply) await d.db.aiReply(token, { body: result.reply, meta: result.meta, model: result.model, ok: true });
-      else {
+      if (result.reply) {
+        await d.db.aiReply(token, { body: result.reply, meta: result.meta, model: result.model, ok: true });
+        // one question is still open: the chat goes on to an agent, under the answer we had
+        if (result.handoff) await d.db.handoff(token, result.handoff.reason, result.handoff.hold ?? COMING);
+      } else {
         const h = handoffFor(result);
         await d.db.aiReply(token, { body: null, model: result.model, ok: result.ok, error: result.error });
         if (h.note) await d.db.staffNote(token, h.note);

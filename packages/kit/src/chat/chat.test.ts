@@ -121,12 +121,25 @@ test('rules: a request asks for the name, then starts once name and email are gi
   assert.deepEqual(slotsOf({ history, text: 'my name is Sam Lee, sam@example.test' }), { name: 'Sam Lee', email: 'sam@example.test', phone: undefined });
   assert.equal(planStep({ history: [], text: 'what is the meaning of life' }).action, 'handoff');
 });
+test('rules: a signed-in customer is not made into a request by an answer that only holds the word email', () => {
+  const say = (body: string, text: string) => planStep({ history: [{ sender: 'ai', body }], text, name: 'Sam Lee', email: 'sam@example.test' }).action;
+  assert.equal(say('Yes. We email you a proof before we print.', 'ok thank you'), 'reply');
+  assert.equal(say('Your request R-1 is in. We answer by email.', 'thanks'), 'reply');
+  for (const q of ['I still need your email or phone number.', 'What is your email?', 'Please leave your phone number or email in case we get cut off.']) assert.equal(say(q, 'you have it'), 'start_request', q);
+});
 test('a business with no phone line asks for an email only', async () => {
   const b = { ...brand, emailOnly: true };
   const first = await rulesAgent(b, { history: [], text: 'I need a quote for my house, call 416 555 0199, my name is Sam Lee' });
   assert.match(first.reply!, /your email\b/); assert.doesNotMatch(first.reply!, /phone/i);
   assert.match(withContactAsk('We do that.', { history: [] }, true), /best email to reach you/);
   assert.match(withContactAsk('We do that.', { history: [] }), /phone number or email/);
+});
+test('rules: a bare name is a whole part of the answer, never the first words of a sentence', () => {
+  const is = (t: string) => slotsOf({ history: [{ sender: 'ai', body: 'I still need your full name.' }], text: t });
+  for (const t of ['Sam Lee, sam@example.test', 'sam@example.test Sam Lee', 'Sam Lee +1 555 010 0100 and I live in Milton', 'sure, sam lee', 'Sam Lee thanks']) assert.equal(is(t).name, 'Sam Lee', t);
+  for (const t of ['Best way sam@example.test', 'Booking for Saturday? 416-555-0100', 'My account manager is Bob, call me 416-555-0100', 'send it to sam@example.test', 'Any update', 'Still there', 'Not yet']) assert.equal(is(t).name, undefined, t);
+  assert.equal(is('my account number is 123456, call me at 416-555-0100').phone, '4165550100');
+  assert.equal(is('Order number 1234567890').phone, undefined);
 });
 test('rules: escalation words still go to a person first', async () => {
   const r = await rulesAgent(brand, { history: [], text: 'I want a refund' });

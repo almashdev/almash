@@ -39,13 +39,19 @@ function part(got: { rows: Row[]; whole: boolean } | null, at: string, name: str
  *  nobody paid: it waits for us once it is paid. */
 const requestWaits = (r: Row) => (r.kind === 'order' && (r.status === 'new' || r.status === 'paid') ? r.status === 'paid' : r.status_group === 'new' && r.status !== 'quoted');
 
+/** The open To dos of a business, by id: what it no longer lists is closed there. Null when it did not answer. */
+export async function readTodos(get: Get, business: string): Promise<Waiting['todos']> {
+  const got = await all(get, business, '/todos?status=open&limit=200');
+  return got && { ids: Object.fromEntries(got.rows.map((r) => [r.id, String(r.status)])), whole: got.whole };
+}
+
 /** What one business says. */
 export async function readBusiness(get: Get, business: string): Promise<Waiting> {
-  const [leads, orders, todos] = await Promise.all([all(get, business, '/leads?status=new&limit=200'), all(get, business, '/orders?limit=200'), all(get, business, '/todos?status=open&limit=200')]);
+  const [leads, orders, todos] = await Promise.all([all(get, business, '/leads?status=new&limit=200'), all(get, business, '/orders?limit=200'), readTodos(get, business)]);
   return {
     leads: part(leads, 'created_at', 'name', (r) => r.status === 'new'),
     requests: part(orders, 'placed_at', 'customer_name', requestWaits),
-    todos: todos && { ids: Object.fromEntries(todos.rows.map((r) => [r.id, String(r.status)])), whole: todos.whole }
+    todos
   };
 }
 
@@ -57,4 +63,10 @@ export async function readWaiting(): Promise<void> {
     await call('waiting_save', b, json(w.leads), json(w.requests), json(w.todos), from);
   }));
   await call('waiting_tick');
+  // a business that is not open yet has nobody waiting, but a To do closed there is closed here too (0053). Last, and a
+  // failure is only logged: it never holds up the people who wait
+  await Promise.all((await call<string[]>('todo_businesses')).map(async (b) => {
+    const todos = await readTodos((x, p) => callBusiness(x, 'GET', p), b);
+    if (todos) await call('waiting_save', b, json(null), json(null), json(todos), from);
+  })).catch((e: unknown) => console.error('closed To dos of a business in setup', e instanceof Error ? e.message : e));
 }

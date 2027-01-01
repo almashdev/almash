@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readBusiness } from './waiting.ts';
+import { readBusiness, readTodos } from './waiting.ts';
 import type { BizResult } from './bizclient.ts';
 
 // 0047: nobody leaves the list because a business did not answer, and a request already given a price is not waiting for us.
@@ -29,4 +29,8 @@ test('a list that breaks off or never ends still gives what was read, and says h
   let n = 0;
   const w = await readBusiness(async (_, p) => (p.startsWith('/leads') ? (n++ ? no(0, 'timeout') : ok([{ id: 'L1', status: 'new', created_at: '2027-01-02' }, { id: 'L0', status: 'won', created_at: '2027-01-01' }], 'more')) : ok([{ id: 'T', status: 'open', placed_at: 'p' }], 'again')), 'shop');
   assert.deepEqual([w.leads!.rows.length, w.leads!.from, w.requests!.from, w.todos!.whole], [1, '2027-01-01', 'p', false]);
+});
+test('the open To dos of a business that is not open yet are read on their own, and no answer is not an empty list', async () => {
+  assert.deepEqual(await readTodos(async () => ok([{ id: 'T1', status: 'open' }]), 'shop'), { ids: { T1: 'open' }, whole: true });
+  assert.equal(await readTodos(async () => no(0, 'timeout'), 'shop'), null);
 });

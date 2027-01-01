@@ -45,6 +45,7 @@ test('the iPhone plugin changes the library once, and stops the build when the l
   const once = barFollows('#import "RNSScreen.h"\n@implementation RNSScreenView {\na\n- (void)updateContentScrollViewEdgeEffectsIfExists\n{\nb');
   assert.match(once, /registerDescendantScrollView[\s\S]+updateContentScrollViewEdgeEffectsIfExists\n\{\nb$/);
   assert.match(once, /inlinePredictionType = UITextInlinePredictionTypeNo/, 'the grey word the iPhone expects is never taken for typed text');
+  assert.match(once, /_textOf:equals:[\s\S]+field\.isFirstResponder\) return \[words\.string/, 'the words of a field are not written back while somebody types in it');
   assert.match(once, /^#import "RNSScreen\.h"\n#import <objc\/runtime\.h>\n@interface AlmashTyping[\s\S]+UIKeyboardDidShowNotification[\s\S]+@end\n@interface AlmashListTop[\s\S]+@end\n\n@implementation RNSScreenView \{\na/, 'a keyboard never covers the box somebody types in, and leaves a page at its top where it stands');
   assert.match(once, /if \(line < 0\) by = line;/, 'a line hidden behind the bar comes back into view');
   assert.equal(barFollows(once), once);

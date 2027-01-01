@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { BrandChat } from './agent.ts';
-import { askedIn, codeThenAi, groundError, numbered, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
+import type { BrandChat, Turn } from './agent.ts';
+import { askedIn, codeThenAi, groundError, numbered, REST, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
 import { visitorAction, type ChatDb } from './server.ts';
+import { FAMILIES, HOODIES, OFFICE, TENT } from './parts.test.ts';
 
 const FACTS = 'Visit price: from $120.00. We bring our own water and ladders. Booking closes 2 days before the visit. We work in the rain, but not in a storm. Read more at https://example.test/care';
 const b: BrandChat = {
@@ -45,8 +46,13 @@ test('a question with a word of a request is answered, or goes to an agent; only
   for (const t of ['Will I need to sign up before I see the crew?', 'I want to know, do your people carry a ladder?', 'If I need a ladder, do you bring one?', 'Do I need a ladder?', 'Do I have to book the crew lunch?']) assert.equal((await codeThenAi(b, ai({ sure: false }), turn(t))).handoff?.reason, 'no rule matched the question', t);
   assert.ok((await codeThenAi(b, null, turn('Am I able to reach the crew by phone before a booking?'))).handoff);
   const a = ai(good);
-  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?', 'Could someone give me a quote?', 'Is it possible to book Monday?', 'I need gutter cleaning, is Friday ok?', 'Looking for window cleaning. Do you do Oakville?', 'Hi, I need help moving, are you available Saturday?', 'Interested in gutters, is Friday ok?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
+  for (const t of ['Can I get a quote for my ladder?', 'I need a quote', 'Can we book it for Monday?', 'Could someone give me a quote?', 'Is it possible to book Monday?']) assert.match((await codeThenAi(b, a, turn(t))).reply!, /full name/, t);
   assert.equal(a.seen.length, 0);
+  // the question beside the request is answered too, or goes on to an agent; our question for the name stays
+  for (const t of ['I need gutter cleaning, is Friday ok?', 'Looking for window cleaning. Do you do Oakville?', 'Hi, I need help moving, are you available Friday?']) {
+    const r = await codeThenAi(b, ai({ sure: false }), turn(t));
+    assert.match(r.reply!, /full name/, t); assert.match(r.handoff!.reason, /^still to answer: .*(Friday|Oakville)/, t);
+  }
 });
 test('no AI, an unsure, slow, broken or refused AI: the chat moves on as before', async () => {
   const why = async (a: SiteAi | null) => { const r = await codeThenAi(b, a, turn(ask)); assert.equal(r.reply, undefined); assert.equal(r.handoff?.reason, 'no rule matched the question'); assert.equal(r.ok, true); return r.meta.site_ai; };
@@ -135,4 +141,59 @@ test('the quotes prove the answer: free is about the same thing, a date and a th
   assert.equal(groundError(facts, 'Yes, quotes are free.', ['Free quotes for every job.'], 'Are quotes free'), null);
   assert.match(groundError(facts, 'We answer by May 5.', ['We answer within 5 days.'], 'When do you answer')!, /date/);
   assert.match(groundError(facts, 'Yes, we clean asbestos roofs with ladders.', ['Our crews bring their own ladders to every job.'], 'Do you clean asbestos roofs with ladders?')!, /do not name/);
+});
+
+// Jan 1 2027, live: code answered one question of two, and nobody ever saw the other one
+const shop: BrandChat = { ...b, facts: () => 'A proof is sent before anything is printed. To change your days, write to us in the chat of the rental.',
+  faqs: [{ topic: 'pets', test: /\b(pet|dog)s?\b/, reply: () => 'Pets depend on the place.' }],
+  items: async ({ text }) => (/\btent\b/.test(text) ? { cards: [{ id: 't', name: 'Tent' }], reply: 'This is what I found.' } : null) };
+const fits = { sure: true, facts: [1], answer: 'Yes, a proof is sent before anything is printed.' };
+const mixed = (ok: RegExp, j: J) => { const a = ai(j), all = a.ask; a.ask = async (c, ms) => (/^FACTS/.test(c.user) && !ok.test(c.user.split('QUESTION:\n')[1]!) ? { ok: true, content: '{"sure":false}', promptTokens: 1, outputTokens: 1, model: 'stub' } : all(c, ms)); return a; };
+test('a message with two questions: what code and the AI leave open goes on to an agent, under the answer', async () => {
+  const tent = await codeThenAi(shop, ai({ sure: false }), turn(TENT));
+  assert.equal(tent.reply, 'This is what I found.'); assert.equal(tent.meta.ui?.cards?.length, 1);
+  assert.match(tent.handoff!.reason, /^still to answer: what happens if it rains/);
+  const rain = await codeThenAi(shop, mixed(/^what happens/, { sure: true, facts: [2], answer: 'To change your days, write to us in the chat of the rental.' }), turn(TENT));
+  assert.match(rain.reply!, /^This is what I found\.\n\nTo change your days/); assert.equal(rain.handoff, undefined);
+  const hood = await codeThenAi(shop, mixed(/^can I see one/, fits), turn(HOODIES));
+  assert.match(hood.reply!, /^Yes, a proof is sent[^]*full name/); assert.equal(hood.handoff!.reason, 'still to answer: Can it be done in time');
+  assert.match((await codeThenAi(shop, null, turn('We are coming with a dog. Which place would you suggest?'))).handoff!.reason, /suggest/);
+  for (const t of [FAMILIES, OFFICE]) { const r = await codeThenAi(shop, null, turn(t)); assert.ok(r.handoff, t); }
+  assert.match((await codeThenAi(shop, null, turn(FAMILIES))).handoff!.reason, /suggest \/ can we get in before noon/);
+  assert.match((await codeThenAi(shop, null, { history: [], text: 'Are dogs fine, and can we get in before noon?' })).reply!, /^Pets depend on the place\. In case we get cut off/);
+});
+test('a message whose questions are all answered stays with the site, and one question is answered as before', async () => {
+  const two = { ...shop, faqs: [...shop.faqs!, { topic: 'hours', test: /\bhours\b/, reply: () => 'We are open 9 to 5.' }] };
+  const r = await codeThenAi(two, null, turn('Are dogs welcome, and what are your hours?'));
+  assert.equal(r.reply, 'Pets depend on the place.\n\nWe are open 9 to 5.'); assert.equal(r.handoff, undefined);
+  assert.equal((await codeThenAi(two, null, turn('We have a dog. Is that fine with your hours?'))).reply !== undefined, false);
+  assert.equal((await codeThenAi(two, null, turn('what are your hours?'))).handoff, undefined);
+});
+test('an email or a form is answered by code only when every question of it is', async () => {
+  const two = 'Are dogs welcome, and can we get in before noon?';
+  assert.equal(await siteAnswer(shop, null, { text: two }), null);
+  assert.equal((await siteAnswer(shop, null, { text: two, waits: true }))?.reply, 'Pets depend on the place.');
+});
+test('the open question: the visitor reads the answer, then that the rest comes; an address typed while waiting is kept', async () => {
+  const calls: unknown[][] = [];
+  const db = (st: J) => ({ visitorMessage: async () => ({ ok: true, history: [], ...st }), aiReply: async (_t: string, p: J) => { calls.push(['say', p.body]); return {}; }, handoff: async (_t: string, why: string, m?: string) => { calls.push(['on', why, m]); return {}; },
+    contact: async (_t: string, p: J) => { calls.push(['contact', p]); return {}; }, staffNote: async () => ({}), poll: async () => ({ ok: true }) }) as unknown as ChatDb;
+  const answer = (_st: unknown, text: string) => codeThenAi(shop, null, turn(text)), token = 'a'.repeat(64);
+  await visitorAction({ db: db({ ai: true }), answer }, { action: 'send', token, text: TENT });
+  assert.deepEqual(calls.map((c) => c[0]), ['say', 'on']); assert.match(String(calls[1]![1]), /rains/); assert.match(String(calls[1]![2]), /rest of your question/);
+  calls.length = 0;
+  await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'Sam Lee, sam@example.test' });
+  await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'call me' });
+  await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'Order number 1234567890' });
+  await visitorAction({ db: db({ ai: false, facts_only: true }), answer }, { action: 'send', token, text: 'send it to sam@example.test' });
+  assert.deepEqual(calls, [['contact', { email: 'sam@example.test', name: undefined }], ['contact', { email: 'sam@example.test', name: undefined }]]);
+  // we asked for the name, then a question of the same message went on to an agent: the name still starts the request
+  calls.length = 0;
+  const history: Turn[] = [{ sender: 'visitor', body: 'I need gutter cleaning, is Friday ok?' }, { sender: 'ai', body: 'Happy to pass this to our team. I still need your full name and your email or phone number.' }, { sender: 'ai', body: REST, meta: { handoff: true } }, { sender: 'visitor', body: 'Sam Lee, sam@example.test' }];
+  await visitorAction({ db: db({ ai: false, facts_only: true, history }), answer: (st, text) => codeThenAi(shop, null, { ...st, text }) }, { action: 'send', token, text: 'Sam Lee, sam@example.test' });
+  assert.deepEqual(calls[0], ['contact', { email: 'sam@example.test', name: 'Sam Lee' }]); assert.match(String(calls[1]![1]), /reference R-1/); assert.equal(calls.length, 2);
+  // with a question beside the name the request still starts once, and we say so; "Any update" starts nothing
+  const say = async (text: string, st: J = {}) => { calls.length = 0; await visitorAction({ db: db({ ai: false, facts_only: true, history, ...st }), answer: (s, t) => codeThenAi(shop, mixed(/proof/, fits), { ...s, text: t }) }, { action: 'send', token, text }); return calls.filter((c) => c[0] === 'say').map((c) => String(c[1])); };
+  assert.match((await say('My name is Sam Lee, sam@example.test. Do you send a proof?'))[0]!, /proof is sent[^]*reference R-1/);
+  for (const t of ['Any update', 'Still there', 'Not yet']) assert.deepEqual(await say(t, { email: 'sam@example.test' }), [], t);
 });

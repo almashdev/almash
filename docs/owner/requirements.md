@@ -1385,6 +1385,7 @@ How to use this file:
 - Asked again: Dec 26 2026 21:48 UTC: "Requests are coming in, leads are coming in, and they're not getting responded to. It should never be notifying you of this manually. It should all get auto responses from code, and then from out to AI, and then the agents, and then it should go to me." and 21:58 UTC: "Make sure Almash chats and messages and emails are being responded in the same manner that karma cars ones do."
 - Rule: a message moves on only when the step before it has no good answer. Code: the FAQ, the item cards, the rules planner. The website's AI (Workers AI, its own spend line): only from the business's own facts, each answer quotes them, checked by code and by the same money and promise check the agents have. Agents: what is about the person's own case or needs a record. A person: money, complaints, what an agent hands back. An escalation word or "talk to a person" skips the website's AI. It covers chat, request forms, messages and email in every business, and texts on the shared line.
 - Rule (Dec 26 21:58 UTC): an email to a brand's desk (hello, support, billing, privacy) is answered like a form: Cloudflare Email Routing hands it to infra/cloudflare/mail-in, the site makes it a lead (packages/kit/src/sql/mail-answer.sql.tmpl), and the same order answers it. A new lead, request or email is taken within two minutes. A second message never disappears behind an answered first one. A silent lister on Ajar: we step in after 4 hours.
+- Rule (Jan 1 2027, from our own live tries): a message with two questions gets two answers. Code or the AI answering one of them never ends the message: what is open goes on to an agent, under the answer we had. Our question for a name never replaces an answer. (packages/kit/src/chat/parts.ts, parts.test.ts, kit 0.121.11)
 - Done when: on each live business a question the FAQ knows is answered by code, one only the facts know by the website's AI, one about their own case by an agent, and money by a person; the chat keeps which step answered; the three tests above pass. An own-team email to each open brand's desk gets a real answer.
 
 ### REQ-143 Today's misses fixed for good, for every agent and every business
@@ -1420,6 +1421,7 @@ How to use this file:
 - Status: in progress
 - Asked: Dec 31 2026 17:25 UTC and 17:47 UTC (owner; Toronto Dec 31, 12:25 pm and 12:47 pm)
 - Owner: "And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP." And at 12:47 pm: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
+- Owner (Jan 1 2027): "make sure that all the changes are being applied to the rest of the builds."
 - Rule: emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.
 - Proof: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)
 - Test: scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts
@@ -1463,6 +1465,15 @@ How to use this file:
 - Proof: Jan 1 2027: hub 0051 is live (run 53121919570) and has read all five open sites. It caught a real fault the same day: Ajar back on its older version without the Bing key opened the To do "Ajar: search engines meet a fault" at 11:07 UTC. Open: the second week of AI answers (first round Monday Jan 4).
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
+
+### REQ-154 Every error a business reports is fixed at its cause, and an alert that is over goes away
+- Status: in progress
+- Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts
+- Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts
+- Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
+- Owner: "there's an insane amount of errors and issues in the emails and in the alerts and notifications for each business, which has to be fixed ASAP, even on the Search Console stuff."
+- Rule: an alert or To do that was closed in a business also closes in the hub, for every business, open or not. A run of ours that fails while we work on a branch sends the owner no email. How the alerts read, repeat and open is the audit of the thread "Audit every automated alert and message".
+- Done when: each business's own error list is empty for a day, no closed To do stays open in the hub, and the mail the owner gets about errors is one summary a day.
 
 ### REQ-149 Every site is used like a person would, every night: each page opened, scrolled and every control pressed
 - Status: in progress
