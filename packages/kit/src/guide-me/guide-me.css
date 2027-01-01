@@ -36,6 +36,7 @@
   border-left: 5px solid var(--gm-accent, #2563eb); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / .25); transition: transform 200ms ease-out; }
 @media (max-width: 359px) { .gm-card { width: calc(100vw - 16px); padding: .75rem; } }
 .gm-card--offer { left: auto; top: auto; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); transform: none; }
+body:has(.gm-card--offer:not(.gm-card--done)) { padding-bottom: 9rem; } /* the last rows of the page scroll clear of the offer */
 .gm-card__arrow { position: absolute; width: 12px; height: 12px; margin-left: -6px; background: var(--gm-card, #111); transform: rotate(45deg); }
 .gm-card--below .gm-card__arrow { top: -6px; }
 .gm-card--above .gm-card__arrow { bottom: -6px; }

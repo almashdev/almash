@@ -245,6 +245,21 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
     save({ flow: v.flow, run: o.run });
     void post({ op: 'step', run: o.run.id, index: o.run.index, step: o.run.steps[o.run.index] ?? null, skipped: o.run.skipped });
   };
+  // a bar that stays at the bottom of a phone (Menu, Inbox) keeps its place: the offer stands above it
+  const offerBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = offerBox.current; if (!el) return;
+    const put = () => {
+      let bar = 0;
+      for (const x of [0.2, 0.5, 0.8]) for (let e = document.elementsFromPoint(innerWidth * x, innerHeight - 3).find((n) => !n.closest('[data-guide-me-ui]')) ?? null; e; e = e.parentElement) {
+        const r = e.getBoundingClientRect();
+        if (getComputedStyle(e).position === 'fixed' && r.height < 160 && r.width > innerWidth * 0.6) bar = Math.max(bar, innerHeight - r.top);
+      }
+      el.style.bottom = bar ? `${Math.round(bar) + 8}px` : '';
+    };
+    put(); window.addEventListener('resize', put);
+    return () => window.removeEventListener('resize', put);
+  }, [offer, menu, view]);
   const dismissOffer = (f: Flow) => { const n = [...offered, f.id]; store.set(OFFERED, n, sessionStorage); setOffered(n); };
 
   if (!mine.length) return null;
@@ -299,7 +314,7 @@ export function GuideMe({ flows, portal, admin = false, functions = NONE, people
           {guide && <p className="gm-card__more gm-small"><a className="gm-a" href={guide} target="_blank" rel="noopener">Read the guide chapter</a></p>}
         </div>)}
       {!menu && !view && offer && (
-        <div className="gm-card gm-card--offer" role="dialog" aria-modal="false" aria-label="Guide me" data-guide-me-ui data-testid="guide-me-offer">
+        <div ref={offerBox} className="gm-card gm-card--offer" role="dialog" aria-modal="false" aria-label="Guide me" data-guide-me-ui data-testid="guide-me-offer">
           <p className="gm-card__text"><b>Guide me through {offer.title.charAt(0).toLowerCase() + offer.title.slice(1)}?</b></p>
           <div className="gm-card__acts"><button type="button" className="gm-act gm-act--primary" onClick={() => start(offer.id)} data-testid="guide-me-offer-start">Start</button>
             <button type="button" className="gm-act" onClick={() => dismissOffer(offer)} data-testid="guide-me-offer-no">Not now</button></div>
