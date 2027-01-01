@@ -39,6 +39,7 @@ for f in "$ROOT"/db/tests/[0-9]*.sql; do
   echo "   $(basename "$f")"
   run "$URL" -f "$f" >/dev/null
 done
+run "$URL" -f "$ROOT/../packages/kit/src/sql/plain-words.sql" >/dev/null
 psql -X -q -At "$URL" -c "select suite || ': ' || count(*) filter (where passed) || ' passed, ' || count(*) filter (where not passed) || ' failed' from test.results group by suite order by suite"
 FAILED="$(psql -X -q -At "$URL" -c "select count(*) from test.results where not passed")"
 [ "$FAILED" = "0" ] || { psql -X -q -At "$URL" -c "select suite || ' / ' || name || ': ' || coalesce(detail, '') from test.results where not passed"; echo "FAILED: $FAILED assertion(s)"; exit 1; }

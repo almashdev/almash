@@ -53,8 +53,24 @@ app_bad_minutes() {
       def top: group_by(.p) | sort_by(-length) | .[0:4] | map("\(.[0].p) \(length)") | join(", ");
       def slow: map(select(.ms >= 5000 or .s >= 500));
       group_by(.t) | map(select((slow | length) > 0)) | .[-45:]
-      | if length == 0 then "bad minutes: none" else "bad minutes (somebody waited 5 seconds or got no answer):" end,
+      | if length == 0 then "bad minutes: none in this log" else "bad minutes (somebody waited 5 seconds or got no answer):" end,
         (.[] | "  \(.[0].t[11:]) \(length) asked by \(map(.v) | unique | length), busiest \(group_by(.v) | map(length) | max), bots \(map(select(.b)) | length); slow or failed \(slow | length), slowest \(map(.ms) | max) ms; asked: \(top); slow: \(slow | top)")'
+}
+
+# db_slow_minutes: the minutes with questions to the database of over a second, from Postgres' own log on stdin. That log holds
+# days, the visitor log about an hour. Per question only its name, how many and the longest: no value a person gave is printed.
+db_slow_minutes() {
+  awk '
+    function keep() { if (name != "") { k = minute SUBSEP name; n[k]++; if (ms > top[k]) top[k] = ms; if (!(minute in all)) order[++m] = minute; all[minute]++; seen[minute] = seen[minute] (n[k] == 1 ? "\t" name : ""); name = "" } }
+    function word(s, lead,   w) { if (!match(s, lead "[a-z_]+\\.[a-z_0-9]+")) return ""; w = substr(s, RSTART, RLENGTH); sub(/.* /, "", w); return w }
+    /(LOG|ERROR):  / { keep() }
+    /LOG:  duration: / { match($0, /20[0-9][0-9]-/); minute = substr($0, RSTART, 16); s = $0; sub(/.*duration: /, "", s); ms = s + 0; s = tolower(s)
+      name = word(s, "select ([*] from )?"); if (name == "") name = word(s, "(from|into|update|refresh materialized view|analyze) "); if (name == "") name = "other"; next }
+    /canceling statement|deadlock detected/ { match($0, /20[0-9][0-9]-/); minute = substr($0, RSTART, 16); ms = 0; name = ($0 ~ /lock/ ? "GAVE UP waiting for a lock" : "STOPPED at its time limit"); next }
+    /DETAIL:  [Pp]arameters: [$]1 = / { if (name != "") { s = $0; sub(/.*arameters: [$]1 = ./, "", s); if (match(s, /^[a-z_]+[0-9]?/) && substr(s, RLENGTH + 1, 1) == "\047") name = name ":" substr(s, 1, RLENGTH) } keep() }
+    END { keep(); if (!m) print "slow questions to the database: none"; else print "slow questions to the database (over a second), by the minute they ended, UTC:"
+      for (i = (m > 90 ? m - 89 : 1); i <= m; i++) { c = split(substr(seen[order[i]], 2), q, "\t"); line = "  " order[i] " " all[order[i]] ":"
+        for (j = 1; j <= c && j <= 7; j++) line = line " " q[j] " " n[order[i], q[j]] "x up to " int(top[order[i], q[j]] + 0.5) " ms" (j < c ? "," : ""); print line } }'
 }
 
 # crawl_events <domain>: the crawler requests of one site as one JSON object a line, from docker log lines on stdin
