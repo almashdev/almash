@@ -50,7 +50,9 @@ if [ -n "$HOST_FILES$HOST_LINES" ]; then
   exit 1
 fi
 # REQ-156: a time put straight before a full stop reads "10:00 a.m..": stop() from @almash/kit/time writes it once
-STOPS="$(git grep -nE '\{([a-zA-Z]*[wW]hen|at|time|timeOf|hhmm|stamp|dateTime|[a-zA-Z]*[cC]lock(To)?)\([^()]*(\([^()]*\)[^()]*)*\)\}(</[a-zA-Z]+>)?\.([[:space:]`<"'"'"')]|$)' -- 'src/*.ts' 'src/*.tsx' '*/src/*.ts' '*/src/*.tsx' 'apps/*.tsx' ':!*.test.ts' 2>/dev/null | grep -vE ', false\)\}' || true)"
+TIMED='([a-zA-Z]*[wW]hen|at|time|timeOf|hhmm|stamp|dateTime|[a-zA-Z]*[cC]lock(To)?)\([^()]*(\([^()]*\)[^()]*)*\)'
+AFTER='([[:space:]`<"'"'"')]|$)'
+STOPS="$(git grep -nE -e "\{$TIMED\}(</[a-zA-Z]+>)?\\.$AFTER" -e "(\{| \? )$TIMED(\}\`)? : ''\}\\.$AFTER" -- 'src/*.ts' 'src/*.tsx' '*/src/*.ts' '*/src/*.tsx' 'apps/*.tsx' ':!*.test.ts' 2>/dev/null | grep -vE ', false\)\}' || true)"
 if [ -n "$STOPS" ]; then
   printf '%s\n' "$STOPS"
   echo "TEXT CHECK FAILED: a time before a full stop gives two: {when(x)}. becomes {stop(when(x))}, from @almash/kit/time"
