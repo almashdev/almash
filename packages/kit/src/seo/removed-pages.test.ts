@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { retiredPath, retiredPlaces, worldParentOf, ancestorPaths, checkRedirects, nearestLive, removedAnswer, removedResponse, swapSegment } from './removed-pages.ts';
+import type { WorldPlace } from '../world-places/index.ts';
 
 const parent: Record<string, string> = { 'ca-on-hood': 'ca-on-toronto', 'ca-on-toronto': 'ca-on', 'ca-on': 'ca', 'fr-paris': 'fr' };
 const parentOf = (s: string) => parent[s] ?? null;
@@ -77,4 +78,16 @@ test('removed pages: a retired place with no served ancestor goes to the fallbac
   const served = (p: { country: string }) => p.country === 'CA';
   assert.equal(retiredPlaces(rows, served)('france-paris'), null);
   assert.equal(retiredPlaces(rows, served, 'canada')('france-paris'), 'canada');
+});
+
+test('the answers of the whole place list hold none of its rows (REQ-074: two sites ran out of memory)', async () => {
+  const { loadWorldPlaces } = await import('../world-places/index.ts');
+  let rows: WorldPlace[] | null = loadWorldPlaces().all();
+  const gone = new WeakRef(rows[1000]!), to = retiredPlaces(rows, (p) => p.feature !== 'neighbourhood' && p.feature !== 'city');
+  rows = null;
+  const { setFlagsFromString } = await import('node:v8'), { runInNewContext } = await import('node:vm');
+  setFlagsFromString('--expose-gc');
+  await new Promise((r) => setTimeout(r, 0)); (runInNewContext('gc') as () => void)();
+  assert.equal(gone.deref(), undefined);
+  assert.equal(to('canada'), null);
 });

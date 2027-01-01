@@ -10,6 +10,7 @@ export interface BarItem { label: string; /** the drawn bar's icon */ icon?: Tab
 export interface BarSearch { placeholder: string; value: string; onChange: (v: string) => void; onSubmit?: () => void }
 export interface BarAct { key: BarKey; item: BarItem }
 export interface BarConfig {
+  /** the brand keeps its pages clear of the window's sides itself (pages side by side, a camera strip): the drawn bar adds no room there */ clear?: boolean;
   /** which buttons each tab and page has (../bar-map.ts): one map for the brand's app */ map: BarMap;
   /** what the buttons of every screen do, by their name in the map; null or left out: not there now (nobody signed in) */ buttons?: (at: BarAt) => Record<string, BarItem | null | undefined>;
   /** the brand's phone line. Left out, no screen has a Call button */ phone?: string | null;

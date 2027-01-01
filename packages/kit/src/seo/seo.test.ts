@@ -4,6 +4,7 @@ import { pageMeta, checkMeta, mustNotIndex } from './meta.ts';
 import { canonicalPath, type SiteSeo } from './config.ts';
 import * as ld from './jsonld.ts';
 import { robotsTxt } from './robots.ts';
+import { indexNowBody, indexNowKey, validIndexNowKey } from './indexnow.ts';
 import { chunk, locsOf, sitemapIndex, urlset } from './sitemap.ts';
 import { logoData, ogHandler, ogSvg, ogUrl, wrapTitle } from './og.ts';
 import { clickDepth, hubSpokeGaps, orphans, relatedLinks, tooDeep, weakAnchor } from './links.ts';
@@ -202,4 +203,13 @@ test('the share image is a PNG when the route passes ImageResponse, and the SVG 
   const type = async (I?: unknown) => (await ogHandler({ brand: 'Example', ImageResponse: I as never })(new Request('https://example.test/og?title=Hi'))).headers.get('content-type');
   assert.equal(await type(Draw), 'image/png');
   assert.match((await type(Broken))!, /svg/); assert.match((await type())!, /svg/);
+});
+
+test('IndexNow has a valid key with no setting, the same one each time (REQ-151)', () => {
+  assert.equal(indexNowKey('https://brand.example.test'), 'brand-example-test-indexnow');
+  assert.ok(validIndexNowKey(indexNowKey('https://a.ca')));
+  assert.equal(indexNowKey('https://brand.example.test', 'abcdef1234'), 'abcdef1234');
+  assert.equal(indexNowKey('https://brand.example.test', ''), 'brand-example-test-indexnow');
+  const b = indexNowBody('https://brand.example.test', indexNowKey('https://brand.example.test'), ['/a']);
+  assert.equal(b.keyLocation, 'https://brand.example.test/indexnow.txt');
 });
