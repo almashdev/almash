@@ -1,0 +1,30 @@
+-- A To do for a person who waits says what they wrote and opens that conversation (kit reply-words, REQ-141). Apply after
+-- reply-watch, a chat, and To dos with a url and a detail (todo-rules), as the next migration of a business that has them; needs
+-- patch-fn.sql.tmpl before it. Placeholders: {{CHAT_KEY}} the column of app.chat_message that names the conversation, {{CHAT_WHO}} the
+-- column that says who wrote, {{CHAT_VISITOR}} its value for the customer, {{CHAT_URL}} the staff address up to the conversation's id.
+create function app.reply_todo_words() returns integer
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare n integer;
+begin
+  with w as (
+    select t.id, '{{CHAT_URL}}' || c.ref as url, 'They wrote: ' || nullif(case when length(m.body) > 300 then left(m.body, 297) || '...' else m.body end, '') as detail
+      from app.todo t
+      cross join lateral (select case when split_part(t.source, ':', 3) ~ '^[0-9a-f]{8}-[0-9a-f-]{27}$' then split_part(t.source, ':', 3)::uuid end as ref) c
+      left join lateral (select btrim(regexp_replace(x.body, '\s+', ' ', 'g')) as body from app.chat_message x
+                          where x.{{CHAT_KEY}} = c.ref and x.{{CHAT_WHO}} = '{{CHAT_VISITOR}}' order by x.id desc limit 1) m on true
+     where t.done_at is null and t.source like 'reply_unanswered:chat:%' and c.ref is not null
+       -- a To do that others were joined into keeps its own words
+       and coalesce(jsonb_array_length(nullif(to_jsonb(t) -> 'merged', 'null')), 0) = 0)
+  update app.todo t set url = w.url, detail = coalesce(w.detail, t.detail) from w
+   where t.id = w.id and (t.url is distinct from w.url or (w.detail is not null and t.detail is distinct from w.detail));
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function app.reply_todo_words() from public, anon, authenticated;
+-- a business that pins the list of functions the server may call leaves the next line out: app.reply_watch calls it as its owner
+grant execute on function app.reply_todo_words() to service_role;
+
+-- every minute with the watch: a new To do gets both, one that is open follows the person's newest message
+select pg_temp.patch_fn('app.reply_watch(timestamptz)'::regprocedure, $old$  return n;$old$, $new$  -- the words never stop the watch
+  begin perform app.reply_todo_words(); exception when others then raise warning 'words of a waiting message: %', sqlerrm; end;
+  return n;$new$);
