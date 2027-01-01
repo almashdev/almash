@@ -258,24 +258,27 @@ agents_watch() {
 
 # The memory of one website against its limit, in percent: what its program holds, without the files the system keeps ready.
 web_memory_pct() { # web_memory_pct <container>
-  docker stats --no-stream --format '{{.MemPerc}}' "$1" 2>/dev/null | tr -d '%' | cut -d. -f1 || true
+  docker stats --no-stream --format '{{.MemPerc}}' "$1" 2>/dev/null | tr -dc '0-9.' | cut -d. -f1 || true
 }
 # How often this website's program ended for lack of memory, and who ended it. Counts only, for a public log.
 web_memory_ends() { # web_memory_ends <container>
   local id; id=$(docker inspect -f '{{.Id}}' "$1" 2>/dev/null) || { echo "unknown, no such container"; return 0; }
-  echo "$(docker logs "$1" 2>&1 | grep -c 'JavaScript heap out of memory' || true) times by the program itself, $(journalctl -k --since '-14 days' --no-pager 2>/dev/null | grep 'oom-kill' | grep -c "$id" || true) times by the server, last exit code $(docker inspect -f '{{.State.ExitCode}}' "$1"), last end $(docker inspect -f '{{.State.FinishedAt}}' "$1")"
+  echo "$(docker logs "$1" 2>&1 | grep -c 'JavaScript heap out of memory' || true) times by the program itself, $(journalctl -k --since '-14 days' --no-pager 2>/dev/null | grep 'oom-kill' | grep -c "$id" || true) times by the server, last end $(docker inspect -f '{{.State.FinishedAt}}' "$1")"
 }
 # A website whose program ended starts again by itself, so nothing looks broken a minute later: the count of its restarts is
 # kept, and each new one is told for an hour (REQ-049, REQ-074).
 web_restarts() { # web_restarts <slug> <container>: "<new ones in the last hour>"
-  local f="$STATE/restarts/$1" now was
+  local f="$STATE/restarts/$1" now was d
   now=$(docker inspect -f '{{.Id}} {{.RestartCount}}' "$2" 2>/dev/null) || { echo 0; return 0; }
   install -d -m 700 "$STATE/restarts"
   was=$(cut -d' ' -f1,2 "$f" 2>/dev/null || true)
   if [ "$was" != "$now" ]; then
-    # a new container (a release) starts its own count
     if [ -z "$was" ]; then echo "$now 0" > "$f"   # the first look: nobody knows when the restarts so far were
-    elif [ "${was%% *}" = "${now%% *}" ]; then echo "$now $(( ${now##* } - ${was##* } ))" > "$f"; else echo "$now ${now##* }" > "$f"; fi
+    else
+      # a new container (a release) and one restarted by hand start their count again
+      d=$(( ${now##* } - ${was##* } )); if [ "${was%% *}" != "${now%% *}" ] || [ "$d" -lt 0 ]; then d=${now##* }; fi
+      echo "$now $d" > "$f"
+    fi
   fi
   if [ -n "$(find "$f" -mmin -60)" ]; then cut -d' ' -f3 "$f"; else echo 0; fi
 }

@@ -11,9 +11,8 @@ ID=aaa N=3
   docker() {
     case "$1 $*" in
       logs*) printf 'someone@example.test\nFATAL ERROR: JavaScript heap out of memory\nFATAL ERROR: JavaScript heap out of memory\n' ;;
-      stats*) echo '93.4%' ;;
+      stats*) echo "${PCT:-93.4%}" ;;
       *RestartCount*) echo "$ID $N" ;;
-      *ExitCode*) echo 134 ;;
       *FinishedAt*) echo 2027-01-01T00:00:00Z ;;
       *) echo "$ID" ;;
     esac
@@ -27,7 +26,9 @@ is 'and told again within the hour' "$(web_restarts ajar c)" 2
 touch -d '-61 minutes' "$STATE/restarts/ajar"; is 'not after an hour' "$(web_restarts ajar c)" 0
 ID=bbb N=0; is 'a release is no restart' "$(web_restarts ajar c)" 0
 N=1; is 'a restart after a release' "$(web_restarts ajar c)" 1
-N=0; [ "$(web_restarts ajar c)" -le 0 ] && echo 'ok a count that starts again is none'
-ID=aaa; is 'why it ended' "$(web_memory_ends c)" '2 times by the program itself, 1 times by the server, last exit code 134, last end 2027-01-01T00:00:00Z'
+N=0; is 'restarted by hand' "$(web_restarts ajar c)" 0
+N=4; web_restarts ajar c > /dev/null; N=1; is 'a restart after one by hand' "$(web_restarts ajar c)" 1
+ID=aaa; is 'why it ended' "$(web_memory_ends c)" '2 times by the program itself, 1 times by the server, last end 2027-01-01T00:00:00Z'
 is 'memory in percent' "$(web_memory_pct c)" 93
+PCT='--'; is 'memory that cannot be read' "$(web_memory_pct c)" ''
 echo 'web restarts test passed'
