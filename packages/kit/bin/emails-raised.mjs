@@ -25,14 +25,26 @@ const noComments = (sql) => sql.replace(/^\s*--(?:(?!\$[a-z_0-9]*\$)[^\n])*/gm, 
 const argCount = (args) => { const t = args.replace(/\([^()]*\)/g, '').trim(); return t ? (t.match(/,/g) ?? []).length + 1 : 0; };
 
 /** The code that runs in the end: every function in its last definition with the patches made to THAT definition, and the
- *  do blocks. A patch lost because a later migration wrote the function again is therefore not counted. */
-export function sqlBodies(files) {
+ *  do blocks. A patch lost because a later migration wrote the function again is therefore not counted. With `exact` a patch
+ *  takes its old text out as well (bin/alert-links.mjs: a link that was corrected is gone); without it both texts count. */
+export function sqlBodies(files, { exact = false } = {}) {
   const last = new Map();
   const loose = [];
   for (const f of files) {
     const text = noComments(readFileSync(f, 'utf8'));
     const head = /alter\s+function\s+([a-z_.0-9]+)\s*(?:\([^;]*?\))?\s*rename\s+to\s+([a-z_0-9]+)|create\s+(?:or\s+replace\s+)?(?:function|procedure)\s+([a-z_.0-9]+)\s*\(|(?:patch_fn|patch_def)\s*\(\s*'([a-z_.0-9]+)\s*(\([^']*\))?'|\bdo\s+(\$[a-z_0-9]*\$)|(\$[a-z_0-9]*\$)/gi;
     let patched = null;
+    let pair = [];
+    const patchWith = (words) => {
+      if (!exact) { last.set(patched, `${last.get(patched)}\n${words.join('\n')}`); return; }
+      for (const w of words) {
+        pair.push(w);
+        if (pair.length < 2) continue;
+        const body = last.get(patched);
+        last.set(patched, body.includes(pair[0]) ? body.split(pair[0]).join(pair[1]) : `${body}\n${pair[1]}`);
+        pair = [];
+      }
+    };
     for (let m = head.exec(text); m; m = head.exec(text)) {
       const [, from, to, name, patch, patchArgs, doTag, tag] = m;
       if (from) { // a wrapper keeps the older one under another name: both still run
@@ -49,13 +61,14 @@ export function sqlBodies(files) {
         head.lastIndex = end + t[1].length;
         patched = null;
       } else if (patch) {
+        pair = [];
         const key = `${patch.toLowerCase()}/${patchArgs ? argCount(patchArgs.slice(1, -1)) : 0}`;
         patched = last.has(key) ? key : [...last.keys()].find((k) => k.startsWith(`${patch.toLowerCase()}/`)) ?? null;
         // the old and new text in plain quotes ('' inside stands for one): without this a code that a patch raises looked never sent
         const plain = /^\s*(?:::\s*\w+)?\s*((?:,\s*'(?:[^']|'')*'\s*)+)/.exec(text.slice(m.index + m[0].length));
         if (plain) {
-          const words = [...plain[1].matchAll(/'((?:[^']|'')*)'(?!')/g)].map((w) => w[1].replace(/''/g, "'")).join('\n');
-          if (patched) last.set(patched, `${last.get(patched)}\n${words}`); else loose.push(words);
+          const words = [...plain[1].matchAll(/'((?:[^']|'')*)'(?!')/g)].map((w) => w[1].replace(/''/g, "'"));
+          if (patched) patchWith(words); else loose.push(words.join('\n'));
           head.lastIndex = m.index + m[0].length + plain[0].length;
         }
       } else { // a dollar quoted text: of a do block, or the old and new text of a patch
@@ -64,7 +77,7 @@ export function sqlBodies(files) {
         const end = text.indexOf(q, start);
         if (end < 0) break;
         const body = text.slice(start, end);
-        if (!doTag && patched) last.set(patched, `${last.get(patched)}\n${body}`); else loose.push(body);
+        if (!doTag && patched) patchWith([body]); else loose.push(body);
         head.lastIndex = end + q.length;
       }
     }

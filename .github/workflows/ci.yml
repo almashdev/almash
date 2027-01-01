@@ -51,6 +51,8 @@ jobs:
       - name: Kit
         working-directory: packages/kit
         run: npm ci && npm test
+      - name: Every alert of the hub and the site opens a page (REQ-156)
+        run: (cd hub && node ../packages/kit/bin/alert-links.mjs) && (cd site && node ../packages/kit/bin/alert-links.mjs)
       # ---- the site
       - name: Site install
         working-directory: site
