@@ -159,7 +159,8 @@ cmd_job() {
       if [ "$s" != hub ]; then echo "uploaded files: $(file_counts "$s")"; echo "card records by processor: $(processor_counts "$s")"; fi
       echo "card payments: $(payment_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
-      docker logs --since 15m caddy 2>&1 | app_requests "$dom" ;;
+      docker logs --since 15m caddy 2>&1 | app_requests "$dom"
+      echo "crawlers in the kept log:"; docker logs -t caddy 2>&1 | crawler_days "$dom" ;;
     hub:hub-check)
       # read only: which businesses are connected to the hub, and how its reads of each are going (no secret is printed)
       hub_link check "$dir" ;;
