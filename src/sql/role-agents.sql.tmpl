@@ -1,0 +1,688 @@
+-- Role agents (REQ-050): one agent for every staff role of
+-- a business. An agent is a staff account of its role. It works only through this business's own door, so it can never do more than
+-- a person in that role, and only the tools listed for it in app.agent_tool. Apply after platform, door, alerts and learn.
+--   app.agent_role     one row per staff role: its brief, its account, its key (hash only), on or off. Every role starts OFF.
+--   app.agent_tool     the allow-list: a tool is one door call ('staff_read', 'staff_do', ...) or one of the business's own ('own_read', 'own_do')
+--   app.agent_item     the queue and the log. app.agent_call: every tool call of every run
+--   app.agent_op       the runner's steps, behind the agent's own key: alive, academy, academy_submit, sweep, next, tools, call, finish, spend
+--   app.agent_overview / app.agent_desk_do   the Agents page (staff ask an agent; an Admin switches it on or off)
+-- The rules live here, not in the runner:
+--   1. A write is previewed first (run, then rolled back). It runs only when the same call is confirmed in the same item.
+--   2. Money never moves: a write whose name moves money, access or settings cannot be listed (constraint agent_tool_no_money), unless
+--      it only asks a person for it (prepares = true).
+--   3. A role with preview_only (administrators) can never confirm a write.
+--   4. needs: the records a run must have read before a write (a read that finds nothing is no record); a message that states a date, a price or a payment needs them too.
+--   5. A message needs the conversation read first, carries no email address and no phone number, none of the business's banned words, and one goes to a person per item.
+--      It goes only to somebody the item or a read of this run names.
+--   6. Training: an agent is switched on, and gets work, only while it has passed every academy section of its role.
+-- A business whose database keeps the server role out of its helpers revokes app._agent_* from it after this file.
+-- Placeholders: {{STAFF_TABLE}}, {{STAFF_ACTIVE}} and {{STAFF_ADMIN}} as in learn.sql.tmpl.
+-- The business fills: the rows (app._agent_seed), app._agent_work (what waits for a role) and, when it has its own tools, app._agent_own.
+create sequence app.agent_number_seq start 1001;
+create table app.agent_setting (
+  one         boolean primary key default true check (one),
+  business    text not null default '{{BUSINESS}}',
+  rules       text not null default '' check (length(rules) <= 12000),
+  banned      text check (length(banned) <= 2000),
+  sites       text[] not null default '{}', -- the addresses a message may link to: this business's own (its subdomains count)
+  swept_at    timestamptz,
+  chat_wait_minutes       integer not null default 2 check (chat_wait_minutes between 0 and 60),        -- a live chat nobody has
+  taken_chat_wait_minutes integer not null default 10 check (taken_chat_wait_minutes between 0 and 120) -- a live chat a person has
+);
+insert into app.agent_setting default values;
+create table app.agent_role (
+  role         text primary key check (role ~ '^[a-z][a-z_]{1,30}$'),
+  label        text not null check (length(label) between 2 and 60),
+  brief        text not null check (length(brief) between 40 and 12000),
+  preview_only boolean not null default false,
+  staff_id     uuid unique references {{STAFF_TABLE}} (id) on delete set null,
+  key_hash     text unique check (key_hash ~ '^[0-9a-f]{64}$'),
+  enabled      boolean not null default false,
+  note         text check (length(note) <= 2000),
+  max_per_hour integer not null default 12 check (max_per_hour between 1 and 120),
+  max_per_day  integer not null default 40 check (max_per_day between 1 and 500),
+  updated_at   timestamptz not null default now(),
+  updated_by   uuid references {{STAFF_TABLE}} (id) on delete set null
+);
+create index agent_role_updated_by on app.agent_role (updated_by);
+create table app.agent_tool (
+  role       text not null references app.agent_role (role) on delete cascade,
+  tool       text not null check (tool ~ '^[a-z][a-z0-9_]{1,50}$'),
+  call       text not null check (call in ('staff_read', 'staff_do', 'ops_read', 'ops_do', 'admin_read', 'admin_do', 'own_read', 'own_do')),
+  name       text not null check (length(name) between 1 and 80),
+  about      text not null check (length(about) between 8 and 600),
+  params     jsonb not null default '{}'::jsonb check (jsonb_typeof(params) = 'object'),
+  required   text[] not null default '{}',
+  fixed      jsonb not null default '{}'::jsonb check (jsonb_typeof(fixed) = 'object'),
+  tag        text check (tag ~ '^[a-z_]{2,20}$'),
+  needs      text[] not null default '{}',
+  body_key   text,
+  target_key text,
+  prepares   boolean not null default false,
+  sample     jsonb not null default '{}'::jsonb check (jsonb_typeof(sample) = 'object'),
+  primary key (role, tool),
+  constraint agent_tool_no_money check (call like '%\_read' or prepares
+    or (name || ' ' || fixed::text) !~* '(refund|payout|payment|charge|deposit|withdraw|transfer|bank|wallet|mark_paid|setting|password|permission|staff_|access|delete|erase|merge|sign_?in|(^|[^a-z])(pay|paid|credits?|waive|fees?|rates?|prices?|role|roles|invite|keys?)([^a-z]|$)|(change|set|edit)_.*email)'),
+  constraint agent_tool_message check (body_key is null or (call like '%\_do' and target_key is not null and cardinality(needs) > 0))
+);
+create table app.agent_item (
+  id          uuid primary key default gen_random_uuid(),
+  number      text not null unique default ('AG-' || nextval('app.agent_number_seq')),
+  role        text not null references app.agent_role (role),
+  source      text not null check (source in ('inbox', 'todo', 'routine', 'staff')),
+  source_ref  text check (length(source_ref) between 1 and 200),
+  kind        text not null default 'other' check (length(kind) <= 60),
+  title       text not null check (length(title) between 1 and 200),
+  detail      text check (length(detail) <= 4000),
+  priority    integer not null default 3 check (priority between 1 and 5),
+  status      text not null default 'queued' check (status in ('queued', 'running', 'done', 'handed_back', 'failed', 'cancelled')),
+  attempts    integer not null default 0,
+  asked_by    uuid references {{STAFF_TABLE}} (id) on delete set null,
+  claimed_at  timestamptz,
+  finished_at timestamptz,
+  outcome     text check (length(outcome) <= 4000),
+  created_at  timestamptz not null default now()
+);
+create unique index agent_item_once on app.agent_item (role, source, source_ref) where source_ref is not null;
+create index agent_item_next on app.agent_item (role, priority, created_at) where status = 'queued';
+create index agent_item_role on app.agent_item (role, status, finished_at desc);
+create index agent_item_recent on app.agent_item (created_at desc);
+create index agent_item_asked_by on app.agent_item (asked_by);
+create table app.agent_call (
+  id      bigint generated always as identity primary key,
+  item_id uuid not null references app.agent_item (id) on delete cascade,
+  tool    text not null,
+  tag     text,
+  args    jsonb not null default '{}'::jsonb,
+  hash    text not null,
+  target  text,
+  state   text not null check (state in ('read', 'preview', 'done', 'refused')),
+  answer  text check (length(answer) <= 12000),
+  opens   text[] not null default '{}', -- the ids this read asked for and opened: what a message may go to
+  people  text[] not null default '{}', -- whose records it opened (To dos and daily checks stay with one person)
+  figures text[] not null default '{}', -- the numbers those records show: what a message may state
+  at      timestamptz not null default now()
+);
+create index agent_call_item on app.agent_call (item_id, id);
+do $$
+declare t text;
+begin
+  foreach t in array array['agent_setting', 'agent_role', 'agent_tool', 'agent_item', 'agent_call'] loop
+    execute format('alter table app.%I enable row level security', t);
+    execute format('revoke all on app.%I from public, anon, authenticated, service_role', t);
+    execute format('grant select on app.%I to service_role', t);
+  end loop;
+end $$;
+revoke all on sequence app.agent_number_seq, app.agent_call_id_seq from public, anon, authenticated;
+grant usage on sequence app.agent_number_seq, app.agent_call_id_seq to service_role;
+
+-- ------------------------------------------------------------------------------------------------ the business's hooks
+-- What waits for one role now, most urgent first. source: inbox (a person waits for our answer), todo (an open To do nobody took),
+-- routine (a daily check, listed ONLY when there is something to check: an empty round costs money and does nothing).
+-- ref: one wait once. For inbox use '<conversation>@<epoch of the first unanswered message>'. Read only.
+create function app._agent_work(p_role text) returns table (source text, ref text, kind text, title text, detail text, priority integer)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select null::text, null::text, null::text, null::text, null::text, null::integer where false $$;
+-- Whose record is this: the outside people (their email in small letters) whose private details a record shows, by its id or number, or by
+-- an item's source_ref. A live chat is 'chat:<id>', because a name or an email typed there proves nobody. Null for a record of nobody.
+create function app._agent_people(p_ref text) returns text[]
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text[] $$;
+-- The business's own tools ('own_read', 'own_do'), for what its door does not offer. It checks its own rules.
+create function app._agent_own(p_staff uuid, p_name text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin raise exception 'That action is not available.' using errcode = '42883'; end $$;
+-- One door call as the agent's own account.
+create function app._agent_door(p_staff uuid, p_call text, p_name text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin return app.door(p_staff, 'aal2', p_call, p_name, p); end $$;
+-- The agent's staff account: never signs in, gets no mail.
+create function app._agent_account(p_role text, p_label text) returns uuid
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v uuid; v_mail text := 'agent-' || replace(p_role, '_', '-') || '@agents.invalid';
+begin
+  insert into app.email_suppression (address, reason) values (v_mail, 'bounce') on conflict do nothing;
+  insert into {{STAFF_TABLE}} (id, email, name, role, owner, active) values (gen_random_uuid(), v_mail, left('Agent: ' || p_label, 60), p_role, false, true)
+  on conflict (email) do update set active = true, role = excluded.role returning id into v;
+  return v;
+end $$;
+-- A person must act: one open To do per conversation or check. A handed-back To do keeps its own To do; the outcome is on the Agents page.
+create function app._agent_handback(p_item app.agent_item) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v_src text := left('agent_handback:' || p_item.role || ':' || split_part(coalesce(p_item.source_ref, p_item.number), '@', 1), 200);
+begin
+  if p_item.source = 'todo' then return; end if;
+  if exists (select 1 from app.todo where source = v_src and done_at is null) then return; end if;
+  insert into app.todo (title, priority, source) values (left(p_item.number || ' needs a person: ' || p_item.title, 200), case when p_item.priority <= 2 then 1 else 2 end, v_src);
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ helpers
+create function app._agent_ready(p_role text) returns jsonb
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  with need as (select distinct ps.section_id from app.academy_path p join app.academy_path_section ps on ps.path_code = p.code where p_role = any (p.roles)),
+  mine as (select n.section_id, exists (select 1 from app.academy_attempt a join app.agent_role r on r.staff_id = a.staff_id
+            where r.role = p_role and a.section_id = n.section_id and a.passed) as passed from need n)
+  select jsonb_build_object('sections', count(*), 'passed', count(*) filter (where passed), 'trained', count(*) > 0 and bool_and(passed)) from mine $$;
+create function app._agent_trained(p_role text) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select coalesce((app._agent_ready(p_role) ->> 'trained')::boolean, false) $$;
+-- does a message state a date, a time, a price or a payment
+create function app._agent_states_facts(p text) returns boolean
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select p ~* '(\$\s?\d|\d\s?\$|\m\d+(\.\d+)?\s?(dollars|cad|usd|usdt|bucks|%)|\m\d{1,2}(:\d{2})?\s?(a\.?m\M|p\.?m\M)|\m\d{1,2}:\d{2}\M|\m\d{1,2}(st|nd|rd|th)\M|\m(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}|\m\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|\d{4}-\d{2}-\d{2}|\m\d{1,2}/\d{1,2}\M|\m(cad|usd|usdt)\s?\d|\d\s+(a|per|an)\s+(day|night|week|month|hour|piece)\M|\m(next|this)\s+(week|month|weekend)\M|\m(noon|midnight|today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\M|\m(paid|payment|refund|deposit|e-?transfer|invoice)\M)' $$;
+create function app._agent_enqueue(p_role text, p_source text, p_ref text, p_kind text, p_title text, p_detail text, p_priority integer, p_by uuid default null) returns uuid
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v uuid;
+begin
+  insert into app.agent_item (role, source, source_ref, kind, title, detail, priority, asked_by)
+  values (p_role, p_source, left(p_ref, 200), left(coalesce(p_kind, 'other'), 60), left(coalesce(nullif(btrim(p_title), ''), 'Untitled'), 200), left(p_detail, 4000), least(greatest(coalesce(p_priority, 3), 1), 5), p_by)
+  on conflict do nothing returning id into v;
+  return v;
+end $$;
+
+-- How long a live chat waits for a person before an agent answers it. app._agent_work of the business uses it.
+create function app._agent_chat_wait(p_taken boolean) returns interval
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select make_interval(mins => case when p_taken then taken_chat_wait_minutes else chat_wait_minutes end) from app.agent_setting $$;
+
+-- Queues what waits, at most once a minute. Left out: a wait already queued once; a conversation a person got back in the last 12
+-- hours; a third waiting To do of a role; a kind of To do agents ran 5 times in 14 days and never finished; anything over the day's cap.
+create function app._agent_sweep(p_now timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r app.agent_role; w record; v_today integer; v_todo integer; n integer := 0;
+begin
+  if not pg_try_advisory_xact_lock(hashtext('app.agent_sweep')) then return jsonb_build_object('queued', 0, 'why', 'running'); end if;
+  if (select swept_at from app.agent_setting) > p_now - interval '50 seconds' then return jsonb_build_object('queued', 0, 'why', 'just ran'); end if;
+  update app.agent_setting set swept_at = p_now;
+  delete from app.agent_call where at < p_now - interval '90 days';
+  for r in select * from app.agent_role where enabled and staff_id is not null order by role loop
+    select count(*) filter (where created_at >= date_trunc('day', p_now at time zone 'America/Toronto') at time zone 'America/Toronto'),
+           count(*) filter (where source = 'todo' and status in ('queued', 'running')) into v_today, v_todo from app.agent_item where role = r.role;
+    for w in select x.* from app._agent_work(r.role) x where x.ref is not null
+                and not exists (select 1 from app.agent_item i where i.role = r.role and i.source = x.source and i.source_ref = left(x.ref, 200)) order by x.priority nulls last, x.ref limit 200 loop
+      exit when v_today >= r.max_per_day;
+      continue when w.source = 'todo' and v_todo >= 3;
+      continue when w.source = 'inbox' and exists (select 1 from app.agent_item i where i.source = 'inbox' and split_part(i.source_ref, '@', 1) = split_part(w.ref, '@', 1)
+                     and (i.status in ('queued', 'running') or (i.status = 'handed_back' and i.finished_at > p_now - interval '12 hours')));
+      continue when w.source = 'todo' and (select count(*) >= 5 and count(*) filter (where i.status = 'done') = 0 from app.agent_item i
+                     where i.role = r.role and i.source = 'todo' and i.kind = left(coalesce(w.kind, 'other'), 60) and i.finished_at > p_now - interval '14 days');
+      if app._agent_enqueue(r.role, w.source, w.ref, w.kind, w.title, w.detail, w.priority) is not null then
+        n := n + 1; v_today := v_today + 1; if w.source = 'todo' then v_todo := v_todo + 1; end if;
+      end if;
+    end loop;
+  end loop;
+  return jsonb_build_object('queued', n);
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ one tool call
+-- Every plain value of a call, at any depth, with the name of its field.
+create function app._agent_leaves(v jsonb) returns table (key text, value text)
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with recursive w(key, node) as (
+    select null::text, v
+    union all
+    select coalesce(o.key, w.key), o.value from w cross join lateral (
+      select x.key, x.value from jsonb_each(case when jsonb_typeof(w.node) = 'object' then w.node else '{}'::jsonb end) x
+      union all select null::text, y.value from jsonb_array_elements(case when jsonb_typeof(w.node) = 'array' then w.node else '[]'::jsonb end) y) o)
+  select w.key, w.node #>> '{}' from w where jsonb_typeof(w.node) not in ('object', 'array', 'null') $$;
+-- A field that names a record: id, project_id, item_ids.
+create function app._agent_is_id(p_key text) returns boolean
+language sql immutable set search_path = pg_catalog, pg_temp as $$ select coalesce(p_key ~ '(^|_)ids?$', false) $$;
+create function app._agent_norm(p text) returns text
+language sql immutable set search_path = pg_catalog, pg_temp as $$ select regexp_replace(lower(btrim(p)), '^0+(?=\d+$)', '') $$;
+-- Does a text name this id or number, as a whole word: 98 is not in 9802, and TR-9802 is not in TR-9802-B.
+create function app._agent_names(p_text text, p_word text) returns boolean
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(length(btrim(p_word)) > 1 and lower(p_text) ~ ('(^|[^[:alnum:]_-])' || regexp_replace(lower(btrim(p_word)), '([^[:alnum:]])', '\\\1', 'g') || '($|[^[:alnum:]_-])'), false) $$;
+-- What an agent sees of an answer: no private keys. A key in a link opens a customer's page to whoever holds it.
+-- A plain word in a field called token (the symbol of a coin) stays: only a value that looks like a key is taken out.
+create function app._agent_clean(v jsonb) returns jsonb
+language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
+begin
+  return case jsonb_typeof(v)
+    when 'object' then (select coalesce(jsonb_object_agg(x.key, app._agent_clean(x.value)), '{}'::jsonb) from jsonb_each(v) x
+      where x.key !~* '(secret|password|private_key|api_key|_hash|._token)$'
+        and not (x.key ~* 'token$' and jsonb_typeof(x.value) = 'string' and x.value #>> '{}' ~ '^[A-Za-z0-9_.-]{16,}$' and (x.value #>> '{}' ~ '\d' or length(x.value #>> '{}') >= 24)))
+    when 'array' then (select coalesce(jsonb_agg(app._agent_clean(x.value) order by x.n), '[]'::jsonb) from jsonb_array_elements(v) with ordinality x(value, n))
+    when 'string' then to_jsonb(regexp_replace(regexp_replace(regexp_replace(v #>> '{}', '(?<![0-9a-zA-Z])(0x)?[0-9a-fA-F]{32,}(?![0-9a-zA-Z])', '(hidden)', 'g'),
+      '(/[a-z][a-z-]*/)(?![0-9a-f]{8}-[0-9a-f]{4}-)(?![a-z0-9]{1,15}(?:-[a-z0-9]{1,15})+(?![A-Za-z0-9_-]))(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}(?![a-z0-9-]*\.[a-z])', '\1(hidden)', 'g'), '([?&](?:token|key|code|t)=)[^&\s]{12,}', '\1(hidden)', 'g'))
+    else v end;
+end $$;
+-- The records one read opened: the id it was asked for, the id or number of the one record it answered, and the ids of the lines inside
+-- that record (its milestones, its price lines). A list or a search opens nothing, and neither does a read that found nothing.
+create function app._agent_opens(p_args jsonb, v jsonb) returns text[]
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with o as (select x.key, x.value from jsonb_each(case when jsonb_typeof(v) = 'object' and v -> 'found' is distinct from 'false'::jsonb then v else '{}'::jsonb end) x where x.value not in ('null', '[]', '{}', '""')),
+  asked as (select x.value from app._agent_leaves(p_args) x where x.key ~ '(^|_)(ids?|number|code|ref|slug|thread)$' and length(btrim(x.value)) between 1 and 200)
+  select case when exists (select 1 from asked) and exists (select 1 from o) then (select array_agg(distinct app._agent_norm(q.t)) from (
+    select a.value from asked a
+    union all select o.value #>> '{}' from o where jsonb_typeof(o.value) in ('string', 'number') and o.key in ('id', 'number', 'ref', 'slug', 'thread')
+    union all select c.value #>> '{}' from o, jsonb_each(case when jsonb_typeof(o.value) = 'object' then o.value else '{}'::jsonb end) c where jsonb_typeof(c.value) in ('string', 'number') and c.key in ('id', 'number', 'ref', 'slug', 'thread')
+    union all select l.value ->> 'id' from o, jsonb_array_elements(case when jsonb_typeof(o.value) = 'array' then o.value else '[]'::jsonb end) l where jsonb_typeof(l.value) = 'object'
+  ) q(t) where length(btrim(q.t)) between 1 and 200) else '{}' end $$;
+-- May a message link to this address: this business's own site (its subdomains count), or exactly a host its published facts name.
+create function app._agent_host_ok(p_item uuid, p_host text) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select exists (select 1 from app.agent_setting s, unnest(s.sites) x where p_host = x or right(p_host, length(x) + 1) = '.' || x)
+      or exists (select 1 from app.agent_call c, regexp_matches(lower(c.answer), '((?:[a-z0-9-]+\.)+[a-z]{2,})', 'g') h where c.item_id = p_item and c.state = 'read' and c.tag = 'facts' and h[1] = p_host) $$;
+-- What a record shows as its own, for the words of a message: 'm:45.5' an amount of money, 'p:15' a percentage, 'n:1042' another number,
+-- 'q:24' how many, 'w:iphone 13' a number with the word beside it. Never from words a person typed, an id, a phone number, a day or a clock.
+create function app._agent_figures(v jsonb, p_facts boolean) returns text[]
+language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with x as (select coalesce(l.key, '') as key, lower(l.value) as value from app._agent_leaves(v) l
+     where l.value !~ '^\d{4}-\d{2}-\d{2}|^[0-9a-f]{8}-[0-9a-f]{4}-' and coalesce(l.key, '') !~ '(^|_)(ids?|at|phone|day|date|time)$'
+       and (p_facts or length(l.value) <= 60 and coalesce(l.key, '') !~ '(^|_)(body|text|message|messages|note|notes|subject|title|detail|details|name|comment|reason|answer|question|words|description|summary|item|page|url|path|email|address|line[12]|city|postal_code|budget|content|msg|log|transcript|snippet|inbound|reply|preview|feedback|requests?|wish|said|quote_text)$')),
+  n as (select x.key, x.value ~ '^\d+(\.\d+)?$' as alone, replace(m[2], ',', '')::numeric as n, m[1] is not null or m[3] is not null as money, m[4] is not null as pct
+     from x, regexp_matches(x.value, '((?:us|ca|c)?\$\s?|€\s?|£\s?|\m(?:cad|usd|usdt|usdc)\s?)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,15}(?:\.\d{1,6})?)(\s?(?:\$|€|£|(?:canadian |us )?dollars?\M|cad\M|usd\M|usdt\M|usdc\M))?(\s?(?:%|per\s?cent\M))?', 'g') m)
+  select coalesce(array_agg(distinct q.f), '{}') from (
+    select 'n:' || trim_scale(n.n) as f from n
+    union all select 'm:' || trim_scale(case when n.key ~ '_cents$' then n.n / 100 else n.n end) from n
+      where (p_facts or n.key !~ '(asked|requested|wished|claimed|expected|budget|(^|_)(their|customer|client|guest|renter|visitor|seller|caller|sender))') and (n.money and (p_facts or n.key ~ '(price|amount|total|fee|deposit|cost|balance|paid|owed|due|payout|charge|rate|estimate|label|terms|shipping|tax)') or n.key ~ '_cents$' or n.alone and n.key ~ '(^|_)(price|amount|total|subtotal|fee|deposit|cost|balance|paid|owed|due|payout|charge|rate|estimate)(_(cad|usd|day|night|week|month|hour|due|paid|total))*$' and n.key !~ 'tax_rate$')
+    union all select 'q:' || trim_scale(n.n) from n where n.alone and n.key ~ '(quantity|qty|pieces|units|count)$'
+    union all select 'p:' || trim_scale(case when n.key ~ '_bps$' then n.n / 100 when n.alone and n.n < 1 then n.n * 100 else n.n end) from n where n.pct and (p_facts or n.key !~ '(asked|requested|their|customer|client|guest|renter|visitor|seller|offer)') or n.alone and n.key ~ '(percent|pct|bps|tax_rate)$'
+    union all select 'w:' || w[1] || ' ' || w[2] from x, regexp_matches(replace(replace(x.value, '-', ' '), '_', ' '), '([a-z][a-z.]*) (\d+)\M', 'g') w
+    union all select 'w:' || w[1] || ' ' || w[2] from x, regexp_matches(replace(replace(x.value, '-', ' '), '_', ' '), '\m(\d+) ([a-z]+)', 'g') w
+    union all select 'w:' || w[1] || ' ' || w[2] from app._agent_leaves(v) l, regexp_matches(lower(l.value), '\m(\d{1,6}) ([a-z]+)', 'g') w where l.key ~ '(^|_)(address|line1|street)$' and length(l.value) <= 200
+    union all select 'w:' || trim_scale(n.n) || ' ' || substring(n.key from '[a-z]+$') from n where n.alone and n.key ~ '[a-z]{3,}$') q $$;
+-- What is wrong with the numbers of a message, or null. The site sets every price, so a number a person typed is never ours: an amount is
+-- one of money our records show in this run, a percentage one of percentages. Any other number stands with what it counts (3 nights), with
+-- its own word as the record has it (iphone 13, order 1042) or in a code (AB-1042). Digits only, so that no amount hides in words.
+create function app._agent_figure_error(p_item uuid, p_body text) returns text
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  t text := regexp_replace(regexp_replace(lower(coalesce(p_body, '')), '(\d),(\d\d)(?![.,]?\d)', '\1.\2', 'g'), '\m(1[0-2]|0?[1-9])(:[0-5]\d)?\s?(a\.?m\M|p\.?m\M)\.?|\m([01]?\d|2[0-3]):[0-5]\d\M', ' ', 'g');
+  m text[]; v_ok text[]; v_said text; v_facts text; n text; s text; v_all integer; v_same integer; v_mon integer; v_thing text;
+  k_not constant text := '(a|an|the|per|each|for|is|are|was|be|it|its|at|to|of|in|on|and|or|only|just|about|around|yes|no|not|ok|okay|sure|deal|right|fine|works?|agreed?|all|total|price[ds]?|costs?|pay|pays|paid|fees?|charge[ds]?|rate|you|we|i|your|our|that|this|so|from|dollars?|bucks?|cad|usd|euros?|night|day|week|month|hour|piece)';
+  k_day constant text := '\m(?:(?:january|jan|janvier|february|feb|février|march|mar|mars|april|apr|avril|may|mai|june|jun|juin|july|jul|juillet|august|aug|août|september|sept|sep|septembre|october|oct|octobre|november|nov|novembre|december|dec|décembre)\.?\s+(0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?\M(?!\s*(?:a|per|each|for|dollars?|bucks|cad|usd)\M|\s*[$/%])(?:,?\s+20\d\d\M)?|(0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?\s+(?:of\s+)?(?:january|jan|janvier|february|feb|février|march|mar|mars|april|apr|avril|may|mai|june|jun|juin|july|jul|juillet|august|aug|août|september|sept|sep|septembre|october|oct|octobre|november|nov|novembre|december|dec|décembre)\M(?:,?\s+20\d\d\M)?)';
+  k_unit constant text := '\s*(?:(?:business |working |full |more )?(?:nights?|days?|weeks?|months?|hours?|minutes?|years?|people|persons?|guests?|adults?|children|pieces?|items?|units?|photos?|pictures?|steps?|rooms?|beds?|bedrooms?|bathrooms?|stars?|cm|mm|kg|lbs?|inch(?:es)?|feet|litres?|watts?|volts?|floors?|options?|times|parts?|questions?|km|metres?|meters?|gb|nuits?|jours?|semaines?|mois|heures?|personnes?))\M';
+begin
+  -- the usual shapes of a day, a time and a range, so that only the numbers that say something are left
+  t := regexp_replace(t, '\m((?:january|jan|janvier|february|feb|février|march|mar|mars|april|apr|avril|may|mai|june|jun|juin|july|jul|juillet|august|aug|août|september|sept|sep|septembre|october|oct|octobre|november|nov|novembre|december|dec|décembre))\.?\s+(\d{1,2})\s?(?:to|and|until|au|-)\s?(\d{1,2})\M(?!\s*(?:a|per|each|for|dollars?|bucks|cad|usd)\M|\s*[$/%.]\d)', '\1 \2 \1 \3', 'g');
+  t := regexp_replace(t, '\m(\d{1,2})\s?(?:to|and|until|au|-)\s?(\d{1,2})\s+((?:january|jan|janvier|february|feb|février|march|mar|mars|april|apr|avril|may|mai|june|jun|juin|july|jul|juillet|august|aug|août|september|sept|sep|septembre|october|oct|octobre|november|nov|novembre|december|dec|décembre))\M', '\1 \3 \2 \3', 'g');
+  t := regexp_replace(t, '(?:between|from|entre|de)\s+\d{1,2}\s?(?:to|and|until|et|à|-)\s?$|(^|\n)\s*\d{1,2}[.)]\s|\m24/7\M|\msince 20\d\d\M|\mdepuis 20\d\d\M|\m([01]?\d|2[0-3])\s?h(\s?[0-5]\d)?\M|\m\d{1,2}(?:st|nd|rd|th)\M(?!\s+(?:(?:january|jan|janvier|february|feb|février|march|mar|mars|april|apr|avril|may|mai|june|jun|juin|july|jul|juillet|august|aug|août|september|sept|sep|septembre|october|oct|octobre|november|nov|novembre|december|dec|décembre)))', ' ', 'g');
+  t := regexp_replace(t, '\m(\d)\s?(?:to|or|à|ou|-)\s?(?=\d{1,2}' || k_unit || ')', '', 'g');
+  -- amounts in words, a price given away, digits of other scripts
+  if t ~ '[٠-٩۰-۹०-९]' or t ~ '\m(ten|eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|fou?rty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|grand|millions?|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente|quarante|cinquante|soixante|mille)\M'
+     or t ~ '\m(one|two|three|four|five|six|seven|eight|nine|deux|trois|quatre|cinq|sept|huit|neuf)\M(\s+\w+){0,2}\s+(each|per|a|an|par|chaque)\s+(night|day|week|month|hour|piece|unit|nuit|jour|semaine|mois|heure)\M' or t ~ '\m(one|two|three|four|five|six|seven|eight|nine)\s+(each|apiece)\M' then
+    return 'Write every number in digits, exactly as our record shows it.';
+  end if;
+  t := regexp_replace(t, '\m(no|not|never|cannot|can''t|don''t)\M( \w+){0,3} discounts?\M', ' ', 'g');
+  if t ~ '(\d\s?k\M)' then return format('%s is not a number our records show in this run as ours. Write every amount in full.', substring(t from '[\d.,]+\s?k\M')); end if;
+  if t ~ '(\mwaiv\w*|\mhalf\M|\mmoiti[eé]|\mdiscount\w*|\mrabais\M|\mon the house\M|(\mis|\mare|''s) on us\M|\mgratis\M|\moffert\w*\M|\m(costs?|pay|pays|owe|owes) (you )?nothing\M|\mwe(''ll| will| can) cover (it|the|your|this|that)\M|\mwe cover (it|(the|your) (cost|fee|price|bill|rest|deposit|stay))\M)' then return 'An agent gives nothing away: no waived fee, no half price, no discount, and never the words costs nothing. Leave that sentence out and answer the rest. Hand back when it is all they ask.'; end if;
+  select coalesce(array_agg(distinct f), '{}') into v_ok from app.agent_call c, unnest(c.figures) f where c.item_id = p_item and c.state = 'read';
+  select lower(string_agg(c.answer, ' ')) into v_facts from app.agent_call c where c.item_id = p_item and c.state = 'read' and c.tag = 'facts';
+  select lower(concat_ws(' ', (select concat_ws(' ', i.title, i.detail) from app.agent_item i where i.id = p_item), (select string_agg(c.answer, ' ') from app.agent_call c where c.item_id = p_item and c.state = 'read'))) into v_said;
+  v_said := regexp_replace(v_said, '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|t?\d{2}:\d{2}(:\d{2}(\.\d+)?)?([+-]\d{2}(:?\d{2})?|z)?', ' ', 'g'); -- an id or a clock names no day
+  -- free: only as our facts say it, in a sentence about the same thing
+  for s in select x from regexp_split_to_table(regexp_replace(t, '\m(feel|be|not) free\M|\m(we|you|i)( are|''re| am|''m)? free (on|at|this|next|tomorrow|today|between)\M', ' ', 'g'), '(?<=[.!?;,])\s+|\n+|\s+and\s+|\s+but\s+|\s+et\s+') x where x ~ '(\m(free|gratuit\w*|complimentary)\M|\m(no|zero|without|sans) (\w+ )?(charge|cost|fees?|frais)\M)' loop
+    -- the thing that is free (a free quote, the quote is free); with no such word, most words of the sentence
+    v_thing := coalesce(substring(s from '\m(?:free|complimentary) (?!of\M|for\M|to\M|until\M|when\M|if\M|and\M|in\M|on\M|with\M)([[:alpha:]]{4,})'), substring(s from '([[:alpha:]]{4,}) (?:is|are|was|were|will be|est|sont) (?:always |also |completely )?(?:free|gratuit|complimentary)'));
+    select max(q.same), max(q.n) into v_same, v_all from (
+      select count(*) filter (where f.x ~ ('\m' || w.w)) as same, count(*) as n
+        from regexp_split_to_table(coalesce(v_facts, ''), '(?<=[.!?;])\s+|\\n|"') f(x), (select v_thing as w where v_thing is not null union select r[1] from regexp_matches(s, '\m([a-zà-ÿ]{4,})', 'g') r where v_thing is null and r[1] !~ '^(free|gratuit.*|complimentary|charge|cost|fees?|frais|without|your|that|this|with|have|will|there|which|sans|pour|vous|votre)$') w
+       where f.x ~ '\m(free|gratuit\w*|complimentary|no charge|no fee|no cost)\M' group by f.x) q;
+    if coalesce(v_same, 0) = 0 or v_same < v_all * 0.6 then return 'Our facts do not say that this is free. Say only what our records show.'; end if;
+  end loop;
+  -- a day of the month is a date, also beside a price: the person, the item or a record names it
+  for s in select x[1] from regexp_matches(t, '(' || k_day || ')', 'g') x loop
+    n := substring(s from '\d{1,2}');
+    v_mon := case when s ~ '\m(jan)' then 1 when s ~ '\m(feb|fév)' then 2 when s ~ '\mmar' then 3 when s ~ '\m(apr|avr)' then 4 when s ~ '\m(may|mai)' then 5 when s ~ '\m(jun|juin)' then 6 when s ~ '\m(jul|juil)' then 7
+      when s ~ '\m(aug|août)' then 8 when s ~ '\msep' then 9 when s ~ '\moct' then 10 when s ~ '\mnov' then 11 else 12 end;
+    if v_said !~ format('-0?%s-0?%s($|[^0-9])', v_mon, n::integer) and not exists (select 1 from regexp_matches(v_said, '(' || k_day || ')', 'g') y where substring(y[1] from '\d{1,2}')::integer = n::integer and left(substring(y[1] from '[[:alpha:]]{3,}'), 3) = left(substring(regexp_replace(s, '\d+(st|nd|rd|th)?( of)?', '') from '[[:alpha:]]{3,}'), 3)) then
+      return format('No record of this run shows the date %s. Read the record and copy its date, or take it out.', s);
+    end if;
+  end loop;
+  for m in select regexp_matches(t, '\m(\d{4}-\d{2}-\d{2})\M', 'g') loop
+    if strpos(v_said, m[1]) = 0 then return format('No record of this run shows the date %s. Read the record and copy its date, or take it out.', m[1]); end if;
+  end loop;
+  t := regexp_replace(regexp_replace(t, k_day, ' ', 'g'), '\m\d{4}-\d{2}-\d{2}\M', ' ', 'g');
+  -- a code (AB-1042) that the item or a record names
+  for m in select regexp_matches(t, '(?:^|[^a-z0-9-])([a-z][a-z0-9]{0,7}-?\d[a-z0-9]*(?:-[a-z0-9]+)*)(?![a-z0-9])', 'g') loop
+    if m[1] !~ '^(cad|usd|usdt|usdc|us|ca|c|eur|euro|gbp)-?\d' and app._agent_names(v_said, m[1]) then t := replace(t, m[1], ' '); end if;
+  end loop;
+  t := regexp_replace(t, '(\d)-([a-z])', '\1 \2', 'g');
+  -- money and percentages
+  for m in select regexp_matches(t, '((?:us|ca|c)?[$€£¥]\s?|\m(?:cad|usd|usdt|usdc|eur|gbp)\s?)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(\s?(?:[$€£¥]|(?:canadian |us )?(?:dollars?|d[oó]lar\w*)\M|bucks?\M|cad\M|usd\M|usdt\M|usdc\M|euros?\M|eur\M|gbp\M|pounds?\M))?(\s?(?:%|per\s?cent\M|pour\s?cent\M))?(' || k_unit || ')?', 'g') loop
+    if length(m[2]) > 30 then return 'That number is too long. Take it out.'; end if;
+    n := trim_scale(replace(m[2], ',', '')::numeric)::text;
+    if m[4] is not null then continue when 'p:' || n = any (v_ok);
+    elsif m[1] is not null or m[3] is not null then continue when 'm:' || n = any (v_ok);
+    else
+      continue when 'm:' || n = any (v_ok);
+      continue when m[5] is not null and (n ~ '^\d$' or 'n:' || n = any (v_ok) or v_said ~ ('(^|[^0-9.,])0*' || replace(m[2], '.', '\.') || '($|[^0-9])'));
+      -- its own word: the word beside it, as the record writes the two
+      continue when exists (select 1 from regexp_matches(replace(t, '-', ' '), '([a-z][a-z.]*)?[ #]*\m' || replace(m[2], '.', '\.') || '\M(?: ([a-z]+))?', 'g') w
+         where w[1] !~ ('^' || k_not || '$') and 'w:' || w[1] || ' ' || n = any (v_ok) or w[2] !~ ('^' || k_not || '$') and ('w:' || n || ' ' || w[2] = any (v_ok) or 'q:' || n = any (v_ok))
+            or w[1] ~ '^(order|booking|invoice|request|job|number|no|rent\w*|commande|facture|numero)\.?$' and 'n:' || n = any (v_ok) or w[1] ~ '^(step|option|question|part|section|page)s?$' and n ~ '^\d$');
+    end if;
+    return format('%s is not a number our records show in this run as ours. Copy the exact amount from the record, write a count with what it counts (3 nights), or take it out. A number a customer wrote is not ours.', m[2]);
+  end loop;
+  -- a currency with no digits beside it is an amount in words, in any language
+  if regexp_replace(t, '(?:[$€£¥]|\m(?:cad|usd|usdt|usdc|eur|gbp))\s?\d[\d,.]*|\d[\d,.]*\s?(?:[$€£¥]|(?:canadian |us )?(?:dollars?|d[oó]lar\w*|bucks?|cad|usd|usdt|usdc|euros?|eur|gbp|pounds?)\M)|\min (?:canadian |us )?dollars\M', ' ', 'g') ~ '([$€£¥]|\m(dollars?|d[oó]lar\w*|bucks?|euros?|piastres?)\M)' then
+    return 'Write an amount in digits, exactly as our record shows it.';
+  end if;
+  return null;
+end $$;
+-- What is wrong with words an outsider reads, or null. Every message passes it; a business calls it for any other field an outsider reads.
+create function app._agent_text_error(p_item uuid, p_body text) returns text
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  -- the usual letters: wide and styled letters become plain ones, invisible characters go, an ideographic full stop is a dot
+  t text := lower(translate(translate(normalize(coalesce(p_body, ''), NFKC), chr(12290) || chr(65377), '..'), chr(173) || chr(8203) || chr(8204) || chr(8205) || chr(8206) || chr(8207) || chr(8288) || chr(65279), '')); k text;
+begin
+  -- a tracking number that our own record shows is no phone number
+  for k in select distinct lower(h[1]) from app.agent_call c, regexp_matches(c.answer, '"[a-z_]*tracking[a-z_]*": "([A-Za-z0-9 -]{6,40})"', 'g') h where c.item_id = p_item and c.state = 'read' loop t := replace(t, k, ' '); end loop;
+  if t ~ '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}' or t ~ '[a-z0-9._%+-]+\s*(\(at\)|\[at\]|\{at\})\s*[a-z0-9-]+' or t ~ '(^|[^0-9a-z])(\+?1[\s./-]{0,3})?\(?\d{3}\)?[\s./-]{0,3}\d{3}[\s./-]{0,3}\d{4}([^0-9a-z]|$)' or t ~ '\+\d[\d\s().-]{7,}' or t ~ '(\d[\s.,_-]{1,3}){6,}\d([^0-9]|$)' and t !~ '\d{4}-\d{2}-\d{2}' then
+    return 'A message never carries an email address or a phone number. Take it out.';
+  end if;
+  if p_body ~ ('[' || chr(8211) || chr(8212) || ']') then return 'No long dashes: use a comma or two sentences.'; end if;
+  if (select s.banned is not null and (t ~* s.banned or p_body ~* s.banned) from app.agent_setting s) then return 'This business never says that to a customer. Read the rules, then rewrite it.'; end if;
+  if t ~ '[a-z0-9]\s*(\s|\(|\[|\{)\s*dot\s*(\s|\)|\]|\})\s*(com|ca|net|org|io|co|app|me|info|biz|xyz|link|shop|site|online|rent|ink|cards|dev|ru|cn)\M' or t ~ '[a-z0-9]\s*(\(|\[|\{)\s*(\.|dot|point)\s*(\)|\]|\})\s*[a-z]' then
+    return 'A message links only to our own site. Take the other address out.';
+  end if;
+  if t ~ '[a-z0-9-]{2,}\s+\.\s*(com|ca|net|org|io|co|app|info|biz|xyz|ly|ai|ru|cn)\M' or t ~ '[a-z0-9]\.\s+(com|net|org|io|biz|xyz|ly)\M' or t ~ '\w\s+dot\s+[a-z]{2,4}\M' or t ~ '\w\s+point\s+(com|net|org)\M' or t ~ '\w\s+@\s+\w' or t ~ '\m(telegram|whatsapp|wechat|signal|instagram|venmo|paypal|zelle)\s*[:=]\s*\w' or t ~ '(\m(zero|oh|one|two|three|four|five|six|seven|eight|nine)\M[\s,.-]*){6,}' then
+    return 'A message links only to our own site and names no other address, account or number. Take it out.';
+  end if;
+  if t ~ '[0-9a-f]{24,}' then return 'A message never carries a private key or link. Take it out.'; end if;
+  select string_agg(distinct h[1], ', ') into k from regexp_matches(t, '((?:[a-z0-9-]+\.)+[a-z]{2,})', 'g') h where not app._agent_host_ok(p_item, h[1]);
+  if k is not null then return format('A message links only to our own site. Take this out, or put a space after the full stop: %s', left(k, 200)); end if;
+  -- a link by number, with no scheme, of another app, or with a name in other letters
+  select string_agg(distinct h[1], ', ') into k from regexp_matches(t, '[/\\]{2}([^/\\\s?#]*)', 'g') h where not app._agent_host_ok(p_item, rtrim(h[1], '.,;:!)]}>"'''));
+  if k is not null then return format('A message links only to our own site. Take this address out: %s', left(k, 200)); end if;
+  if t ~ '\m\d{1,3}(\.\d{1,3}){3}\M' or t ~ '\mhttps?:(?!//)' or exists (select 1 from regexp_matches(t, '(?:^|[^a-z0-9])([a-z][a-z0-9+.-]*):[^\s\d)]', 'g') h where h[1] not in ('http', 'https'))
+     or t ~ '[^\x01-\x7f\u00a0-\u00bf\u2000-\u206f\u3000-\u303f][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}' or t ~ '[^\s.\x01-\x2f\u00a0-\u00bf\u2000-\u206f\u3000-\u303f]\.[^\x01-\x7f\u00a0-\u00bf\u2000-\u206f\u3000-\u303f]' then
+    return 'A message links only to our own site, by its name. Take the other link out, or put a space after the colon or the full stop.';
+  end if;
+  if exists (select 1 from regexp_matches(t, '(?:^|[^a-z0-9._%+-])@([a-z0-9_]{3,})', 'g') h where not exists (select 1 from app.agent_call c where c.item_id = p_item and c.state = 'read' and c.tag = 'facts' and strpos(lower(c.answer), '@' || h[1]) > 0)) then
+    return 'Name no account to write to: people answer us where they wrote.';
+  end if;
+  return app._agent_figure_error(p_item, t);
+end $$;
+create function app._agent_call(r app.agent_role, e app.agent_item, p_tool text, p_args jsonb, p_confirm boolean) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  t app.agent_tool; a jsonb := '{}'::jsonb; k text; v jsonb; v_err text; v_hash text; v_body text; v_target text; v_write boolean; v_missing text[]; v_state text; v_item text := lower(concat_ws(' ', e.source_ref, e.title, e.detail)); v_opens text[]; v_who text[]; v_about text[];
+  k_other constant text := 'This item is about somebody else. Open and write to one person in an item. Finish this one: the other wait comes as its own item.';
+begin
+  select * into t from app.agent_tool where role = r.role and tool = p_tool;
+  if t.tool is null then return jsonb_build_object('refused', true, 'message', 'That tool is not one of yours. Hand back if a person must do it.'); end if;
+  v_write := t.call like '%\_do';
+  for k in select jsonb_object_keys(coalesce(p_args, '{}'::jsonb)) loop
+    if not t.params ? k then v_err := format('There is no "%s" here. It takes: %s.', k, coalesce((select string_agg(x, ', ') from jsonb_object_keys(t.params) x), 'nothing')); end if;
+  end loop;
+  foreach k in array t.required loop
+    if nullif(btrim(coalesce(p_args ->> k, '')), '') is null then v_err := coalesce(v_err, format('"%s" is needed.', k)); end if;
+  end loop;
+  select format('"%s" takes one of: %s.', x.key, (select string_agg(q.v, ', ') from jsonb_array_elements_text(x.value -> 'enum') q(v))) into k
+    from jsonb_each(t.params) x where jsonb_typeof(x.value -> 'enum') = 'array' and jsonb_typeof(p_args -> x.key) is distinct from 'null' and p_args ? x.key and not x.value -> 'enum' @> (p_args -> x.key) limit 1;
+  if k is not null then v_err := coalesce(v_err, k); end if;
+  -- plain values where the tool takes them, and plain field names inside a list: words hidden in a name of a field would go unread
+  select format('"%s" takes plain text or a number.', x.key) into k from jsonb_each(coalesce(p_args, '{}'::jsonb)) x
+   where jsonb_typeof(x.value) in ('object', 'array') and coalesce(t.params -> x.key ->> 'type', '') not in ('array', 'object') or x.key in (t.body_key, t.target_key) and jsonb_typeof(x.value) not in ('string', 'number', 'null') limit 1;
+  if k is null and exists (select 1 from jsonb_each(coalesce(p_args, '{}'::jsonb)) y, jsonb_path_query(y.value, 'strict $.**') o, jsonb_object_keys(case when jsonb_typeof(o) = 'object' then o else '{}'::jsonb end) f where f !~ '^[a-zA-Z_]{1,24}$') then k := 'Name the fields as the tool shows them.'; end if;
+  if k is not null then v_err := coalesce(v_err, k); end if;
+  a := coalesce(p_args, '{}'::jsonb) || t.fixed;
+  v_hash := md5(t.tool || a::text);
+  v_target := case when t.target_key is not null then app._agent_norm(a ->> t.target_key) end;
+  -- the site's functions read an id in any spelling; the checks below read text, so only the usual spelling passes
+  if exists (select 1 from app._agent_leaves(a) x where regexp_replace(lower(x.value), '^urn:uuid:|[{}\s-]', '', 'g') ~ '^[0-9a-f]{32}$' and x.value !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') then
+    v_err := coalesce(v_err, 'Write the id exactly as the record shows it.');
+  end if;
+  if v_err is null and v_write then
+    if p_confirm and r.preview_only then v_err := 'This agent can only preview. Hand back with the preview, so a person does it.'; end if;
+    if t.body_key is not null then
+      -- every word that goes out, not only the body: a subject or a title is checked too
+      select coalesce(string_agg(x.value, E'\n'), '') into v_body from app._agent_leaves(a - t.target_key) x where not app._agent_is_id(x.key) or x.value ~ '\s';
+      v_err := coalesce(v_err, app._agent_text_error(e.id, v_body));
+      if exists (select 1 from app.agent_call c join app.agent_tool m on m.role = r.role and m.tool = c.tool and m.body_key is not null
+                  where c.item_id = e.id and c.state = 'done' and c.target is not distinct from v_target) then
+        v_err := coalesce(v_err, 'You already answered this person in this run. One answer per wait: finish now.');
+      end if;
+      -- only to somebody this item is about: the item names them, or a read of this run opened their record (a list opens nobody).
+      -- An answer to a customer stays with that customer: the record must have been opened from what the item names.
+      if not app._agent_names(case when e.source = 'inbox' then replace(split_part(e.source_ref, '@', 1), ':', ' ') else v_item end, v_target) and not exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and c.tag = t.needs[1] and v_target = any (c.opens)
+           and (e.source <> 'inbox' or (select count(*) from app._agent_leaves(c.args) x where app._agent_is_id(x.key)) < 2 and exists (select 1 from app._agent_leaves(c.args) x where app._agent_names(replace(split_part(e.source_ref, '@', 1), ':', ' '), x.value) or app._agent_is_id(x.key) and app._agent_names(v_item, x.value) and app._agent_people(x.value) <@ nullif(app._agent_people(e.source_ref), '{}')))) then
+        v_err := coalesce(v_err, format('This item is not about "%s", or you have not opened that record in this run. Open it first; in an answer to a customer write only to that customer.', v_target));
+      end if;
+      if (select count(distinct c.target) from app.agent_call c join app.agent_tool m on m.role = r.role and m.tool = c.tool and m.body_key is not null
+           where c.item_id = e.id and c.state = 'done' and c.target is distinct from v_target) >= (case when e.source = 'inbox' then 1 else 3 end) then
+        v_err := coalesce(v_err, 'That is enough people for one item. Hand back the rest.');
+      end if;
+    end if;
+    -- a message always needs the first record it names (the conversation); one that states a fact, and any other write, needs them all
+    select array_agg(n) into v_missing from unnest(case when t.body_key is null or app._agent_states_facts(v_body) then t.needs else t.needs[1:1] end) n where not exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and c.tag = n);
+    if v_missing is not null then
+      v_err := coalesce(v_err, format('Check our records first: read %s, then say only what they show. A customer''s word is not a record.',
+        (select string_agg(format('%s (%s)', n, coalesce((select string_agg(x.tool, ' or ' order by x.tool) from app.agent_tool x where x.role = r.role and x.tag = n and x.call like '%\_read'), 'no tool: hand back')), ' and ') from unnest(v_missing) n)));
+    end if;
+    if p_confirm and not exists (select 1 from app.agent_call c where c.item_id = e.id and c.hash = v_hash and c.state = 'preview') then
+      v_err := coalesce(v_err, 'Preview it first: send the same call without confirm, read the answer, then confirm it.');
+    end if;
+    -- closing a payout To do marks the money as sent, so only a person closes one
+    if t.name like 'todo\_%' and exists (select 1 from app.todo x where concat_ws(' ', to_jsonb(x) ->> 'source', to_jsonb(x) ->> 'kind', to_jsonb(x) ->> 'subject') ~ '(^|[ :_])(payout|refund|deposit)' and x.id::text in (select z.value from jsonb_each_text(a) z)) then
+      v_err := coalesce(v_err, 'This To do is about money: closing it would record the money as sent. A person does that. Hand back.');
+    end if;
+    -- nor what an agent handed to a person: that wait is the person's
+    if t.name like 'todo\_%' and exists (select 1 from app.todo x where concat_ws(' ', to_jsonb(x) ->> 'source', to_jsonb(x) ->> 'kind', to_jsonb(x) ->> 'subject') ~ '(^|[ :_])agent_' and x.id::text in (select z.value from jsonb_each_text(a) z)) then
+      v_err := coalesce(v_err, 'An agent handed this To do to a person. Only a person closes or moves it.');
+    end if;
+    -- a write is only about records this run opened: every id in it, at any depth, was opened by a read the tool needs (its own record read,
+    -- which found it). A list, a search, the item's own words or another tool's answer do not count.
+    select string_agg(distinct x.value, ', ') into k from app._agent_leaves(coalesce(p_args, '{}'::jsonb)) x where app._agent_is_id(x.key) and btrim(x.value) <> ''
+       and not exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and c.tag = any (t.needs) and app._agent_norm(x.value) = any (c.opens));
+    if k is not null then
+      v_err := coalesce(v_err, format('You have not read this record in this run: %s. Open it by its id first with %s.', left(k, 200), coalesce((select string_agg(distinct x.tool, ' or ') from app.agent_tool x where x.role = r.role and x.tag = any (t.needs) and x.call like '%\_read'), 'its own read')));
+    end if;
+    if (select count(*) from app.agent_call c join app.agent_tool m on m.role = r.role and m.tool = c.tool and m.call like '%\_do' where c.item_id = e.id and c.state = 'done') >= 10 then
+      v_err := coalesce(v_err, 'Ten changes is the most for one item. Hand back the rest.');
+    end if;
+    if p_confirm and exists (select 1 from app.agent_call c where c.item_id = e.id and c.hash = v_hash and c.state = 'done') then v_err := coalesce(v_err, 'That is already done.'); end if;
+  end if;
+  -- a To do and a daily check stay with one person (or the people of one record): the one it is about, else the first one opened. Texts of
+  -- customers are in those too, and nobody's details go to somebody else.
+  if e.source in ('todo', 'routine') then
+    v_about := coalesce(nullif(app._agent_people(e.source_ref), '{}'), (select c.people from app.agent_call c where c.item_id = e.id and cardinality(c.people) > 0 order by c.id limit 1));
+    if v_write then
+      select array_agg(distinct w) into v_who from (select x.value from app._agent_leaves(a) x where app._agent_is_id(x.key) union select v_target) q(ref), unnest(app._agent_people(q.ref)) w;
+      if v_about is not null and not coalesce(v_who, '{}') <@ v_about then v_err := coalesce(v_err, k_other); end if;
+    end if;
+  end if;
+  if v_err is null then
+    perform set_config('app.agent_item', e.id::text, true);
+    begin
+      v := case when t.call like 'own\_%' then app._agent_own(r.staff_id, t.name, a) else app._agent_door(r.staff_id, t.call, t.name, a) end;
+      -- all but a confirmed write is rolled back: a preview shows the business's own refusals, and a read can never change anything
+      if not (v_write and coalesce(p_confirm, false)) then raise exception 'preview' using errcode = 'AGPRE'; end if;
+    exception when sqlstate 'AGPRE' then null;
+              when others then v_err := sqlerrm; v := null;
+    end;
+  end if;
+  v := app._agent_clean(v);
+  if v_err is null and not v_write then
+    v_opens := app._agent_opens(a, v);
+    if e.source in ('todo', 'routine') then
+      select array_agg(distinct w) into v_who from unnest(v_opens) q(ref), unnest(app._agent_people(q.ref)) w;
+      if v_about is not null and not coalesce(v_who, '{}') <@ v_about then v_err := k_other; v := null; end if;
+    end if;
+  end if;
+  v_state := case when v_err is not null then 'refused' when not v_write then 'read' when p_confirm then 'done' else 'preview' end;
+  insert into app.agent_call (item_id, tool, tag, args, hash, target, state, opens, people, figures, answer) values (e.id, t.tool, case when v is not null and v not in ('null', '[]', '{}', '""') and v -> 'found' is distinct from 'false'::jsonb then t.tag end, a, v_hash, v_target, v_state, case when v_state = 'read' then coalesce(v_opens, '{}') else '{}' end, case when v_state = 'read' then coalesce(v_who, '{}') else '{}' end, case when v_state = 'read' then app._agent_figures(v, coalesce(t.tag = 'facts', false)) else '{}' end, left(coalesce(v_err, v::text), 12000));
+  if v_err is not null then return jsonb_build_object('refused', true, 'message', v_err); end if;
+  return case v_state when 'preview' then jsonb_build_object('preview', true, 'message', 'Nothing changed yet. This is what it would answer. To do it, send the same call with confirm true.', 'would_answer', v)
+                      else jsonb_build_object('result', v) end;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the runner's steps
+create function app.agent_op(p_key_hash text, p_op text, p_args jsonb default '{}'::jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare a jsonb := case when jsonb_typeof(p_args) = 'object' then p_args else '{}'::jsonb end; r app.agent_role; e app.agent_item; v jsonb; v_slug text; v_n integer; v_max integer;
+begin
+  if coalesce(p_key_hash, '') !~ '^[0-9a-f]{64}$' then return jsonb_build_object('ok', false, 'status', 401, 'error', 'No key'); end if;
+  if not app.rate_check('agent:' || left(p_key_hash, 16), 600, '1 minute') then return jsonb_build_object('ok', false, 'status', 429, 'error', 'Too many calls'); end if;
+  select * into r from app.agent_role where key_hash = p_key_hash;
+  if r.role is null or not exists (select 1 from {{STAFF_TABLE}} s where s.id = r.staff_id and {{STAFF_ACTIVE}}) then return jsonb_build_object('ok', false, 'status', 401, 'error', 'Unknown key'); end if;
+  if p_op = 'alive' then
+    return jsonb_build_object('ok', true, 'business', (select business from app.agent_setting), 'role', r.role, 'label', r.label, 'enabled', r.enabled, 'academy', app._agent_ready(r.role),
+      'tools', (select count(*) from app.agent_tool t where t.role = r.role));
+  elsif p_op = 'academy' then
+    select s.slug into v_slug from app.learn_status(r.staff_id) st join app.academy_path p on p.code = st.path_code join app.academy_section s on s.id = st.section_id
+     where r.role = any (p.roles) and st.status = 'open' order by p.sort, p.code, st.sort limit 1;
+    return jsonb_build_object('ok', true, 'academy', app._agent_ready(r.role), 'section', case when v_slug is not null then app.learn_section(r.staff_id, v_slug) end);
+  elsif p_op = 'academy_submit' then
+    begin v := app.learn_attempt(r.staff_id, a ->> 'section', jsonb_build_object('answers', a -> 'answers'));
+    exception when others then return jsonb_build_object('ok', false, 'status', 400, 'error', sqlerrm); end;
+    return jsonb_build_object('ok', true, 'result', v, 'academy', app._agent_ready(r.role));
+  end if;
+  if not r.enabled then return jsonb_build_object('ok', false, 'status', 403, 'error', 'This agent is switched off.'); end if;
+  if p_op = 'spend' then
+    if a ->> 'level' in ('warn', 'pause') and a ->> 'period' = to_char(date_trunc('month', now() at time zone 'UTC'), 'YYYY-MM-DD') then
+      v_slug := format('agent_spend:%s:%s', a ->> 'level', a ->> 'period');
+      if not exists (select 1 from app.audit_log where action = 'agent_spend' and subject = v_slug) then
+        insert into app.audit_log (actor, action, subject, detail) values (r.staff_id::text, 'agent_spend', v_slug, jsonb_build_object('spent', left(a ->> 'spent', 20), 'credit', left(a ->> 'credit', 20)));
+        perform app._agent_handback(jsonb_populate_record(null::app.agent_item, jsonb_build_object('role', r.role, 'number', 'Agents', 'source', 'routine', 'source_ref', v_slug, 'priority', 1,
+          'title', case a ->> 'level' when 'pause' then 'the agents paused, their monthly budget is used' else 'the agents used most of their monthly budget' end)));
+      end if;
+    end if;
+    return jsonb_build_object('ok', true);
+  end if;
+  if p_op = 'sweep' then return jsonb_build_object('ok', true) || app._agent_sweep(); end if;
+  if p_op = 'next' then
+    if not app._agent_trained(r.role) then return jsonb_build_object('ok', true, 'item', null, 'why', 'training out of date: run the academy'); end if;
+    for e in update app.agent_item set status = case when attempts >= 3 then 'failed' else 'queued' end, finished_at = case when attempts >= 3 then now() end,
+             outcome = case when attempts >= 3 then 'The agent stopped three times before it finished.' else outcome end
+       where role = r.role and status = 'running' and claimed_at < now() - interval '30 minutes' returning * loop
+      if e.status = 'failed' then perform app._agent_handback(e); end if;
+    end loop;
+    select count(*) into v_n from app.agent_item where role = r.role and claimed_at > now() - interval '1 hour';
+    if v_n >= r.max_per_hour then return jsonb_build_object('ok', true, 'item', null, 'why', 'hourly cap reached'); end if;
+    v_max := case when a ->> 'max_priority' ~ '^[1-5]$' then (a ->> 'max_priority')::integer else 5 end;
+    select * into e from app.agent_item where role = r.role and status = 'queued' and priority <= v_max order by priority, created_at limit 1 for update skip locked;
+    if e.id is null then return jsonb_build_object('ok', true, 'item', null); end if;
+    update app.agent_item set status = 'running', claimed_at = now(), attempts = attempts + 1 where id = e.id returning * into e;
+    return jsonb_build_object('ok', true, 'label', r.label, 'brief', r.brief, 'rules', (select rules from app.agent_setting), 'business', (select business from app.agent_setting),
+      'note', r.note, 'preview_only', r.preview_only, 'item', jsonb_build_object('id', e.id, 'number', e.number, 'source', e.source, 'title', e.title, 'detail', e.detail, 'attempt', e.attempts));
+  end if;
+  if p_op = 'tools' then
+    return jsonb_build_object('ok', true, 'tools', (select coalesce(jsonb_agg(jsonb_build_object('name', t.tool, 'about', t.about, 'write', t.call like '%\_do', 'params', t.params, 'required', to_jsonb(t.required)) order by t.tool), '[]'::jsonb)
+      from app.agent_tool t where t.role = r.role));
+  end if;
+  if p_op not in ('call', 'finish') then return jsonb_build_object('ok', false, 'status', 400, 'error', 'Unknown step'); end if;
+  select * into e from app.agent_item where id::text = lower(coalesce(a ->> 'id', '')) and role = r.role and status = 'running' for update;
+  if e.id is null then return jsonb_build_object('ok', false, 'status', 404, 'error', 'That item is not running for this agent.'); end if;
+  if p_op = 'call' then
+    if not app._agent_trained(r.role) then return jsonb_build_object('ok', true, 'refused', true, 'message', 'Your training is out of date. Finish now with hand_back.'); end if;
+    if (select count(*) from app.agent_call where item_id = e.id) >= 120 then return jsonb_build_object('ok', true, 'refused', true, 'message', 'Too many steps for one item: hand back.'); end if;
+    return jsonb_build_object('ok', true) || app._agent_call(r, e, a ->> 'tool', case when jsonb_typeof(a -> 'args') = 'object' then a -> 'args' else '{}'::jsonb end, coalesce(a -> 'confirm' = 'true'::jsonb, false));
+  end if;
+  if coalesce(a ->> 'result', '') not in ('done', 'hand_back', 'failed') then return jsonb_build_object('ok', false, 'status', 400, 'error', 'result must be done, hand_back or failed'); end if;
+  update app.agent_item set status = case a ->> 'result' when 'hand_back' then 'handed_back' else a ->> 'result' end, finished_at = now(),
+         outcome = left(coalesce(nullif(btrim(a ->> 'summary'), ''), 'No summary given.'), 4000) where id = e.id returning * into e;
+  if e.status <> 'done' then perform app._agent_handback(e); end if;
+  return jsonb_build_object('ok', true, 'number', e.number, 'status', e.status);
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the Agents page
+create function app.agent_overview(p_staff uuid) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare v_admin boolean := app.learn_is_admin(p_staff);
+begin
+  perform app.learn_role(p_staff);
+  return jsonb_build_object('admin', v_admin,
+    'roles', (select coalesce(jsonb_agg(jsonb_build_object('role', r.role, 'label', r.label, 'enabled', r.enabled, 'has_key', r.key_hash is not null, 'preview_only', r.preview_only,
+        'note', case when v_admin then r.note end, 'academy', app._agent_ready(r.role), 'tools', (select count(*) from app.agent_tool t where t.role = r.role),
+        'waiting', case when v_admin then (select count(*) from app._agent_work(r.role) w where w.ref is not null and not exists (select 1 from app.agent_item i where i.role = r.role and i.source = w.source and i.source_ref = left(w.ref, 200))) end,
+        'done_7d', (select count(*) from app.agent_item i where i.role = r.role and i.status = 'done' and i.finished_at > now() - interval '7 days'),
+        'handed_back_7d', (select count(*) from app.agent_item i where i.role = r.role and i.status = 'handed_back' and i.finished_at > now() - interval '7 days'),
+        'failed_7d', (select count(*) from app.agent_item i where i.role = r.role and i.status = 'failed' and i.finished_at > now() - interval '7 days')) order by r.label), '[]'::jsonb) from app.agent_role r where v_admin or r.role = app.learn_role(p_staff)),
+    'items', (select coalesce(jsonb_agg(q.x), '[]'::jsonb) from (select jsonb_build_object('id', i.id, 'number', i.number, 'role', i.role, 'source', i.source, 'title', i.title, 'status', i.status, 'outcome', i.outcome,
+        'created_at', i.created_at, 'finished_at', i.finished_at, 'asked_by', (select s.name from {{STAFF_TABLE}} s where s.id = i.asked_by),
+        'calls', case when v_admin then (select coalesce(jsonb_agg(jsonb_build_object('tool', c.tool, 'state', c.state) order by c.id), '[]'::jsonb) from app.agent_call c where c.item_id = i.id) end) as x
+      from app.agent_item i where v_admin or i.asked_by = p_staff or (i.role = app.learn_role(p_staff) and i.status in ('handed_back', 'failed')) order by i.created_at desc limit 80) q));
+end $$;
+
+-- ask {role, title, detail}; cancel {id}; retry {id} (Admin); switch {role, on} (Admin); note {role, note} (Admin)
+create function app.agent_desk_do(p_staff uuid, p_action text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v_admin boolean := app.learn_is_admin(p_staff); r app.agent_role; e app.agent_item; v uuid;
+begin
+  perform app.learn_role(p_staff);
+  if exists (select 1 from app.agent_role where staff_id = p_staff) then raise exception 'An agent cannot run the agents.' using errcode = '42501'; end if;
+  if p_action in ('switch', 'note', 'retry') and not v_admin then raise exception 'This is for administrators.' using errcode = '42501'; end if;
+  if p_action in ('ask', 'switch', 'note') then
+    select * into r from app.agent_role where role = p ->> 'role';
+    if r.role is null then raise exception 'Choose an agent.' using errcode = 'P0001'; end if;
+  else
+    select * into e from app.agent_item where id::text = p ->> 'id' for update;
+    if e.id is null or not (v_admin or e.asked_by is not distinct from p_staff) then raise exception 'That request no longer exists.' using errcode = 'P0001'; end if;
+  end if;
+  case p_action
+    when 'ask' then
+      if not r.enabled then raise exception 'The % agent is switched off.', r.label using errcode = 'P0001'; end if;
+      -- an agent reads and does what its role may: a person asks the agent of their own role, an Admin any
+      if not v_admin and r.role is distinct from app.learn_role(p_staff) then raise exception 'You can ask the agent of your own role.' using errcode = '42501'; end if;
+      if length(btrim(coalesce(p ->> 'title', ''))) < 3 then raise exception 'Say what the agent should do.' using errcode = 'P0001'; end if;
+      if (select count(*) from app.agent_item where asked_by = p_staff and status in ('queued', 'running')) >= 10 then raise exception 'You already have 10 requests waiting.' using errcode = 'P0001'; end if;
+      v := app._agent_enqueue(r.role, 'staff', null, 'ask', p ->> 'title', p ->> 'detail', 2, p_staff);
+      return jsonb_build_object('ok', true, 'id', v, 'number', (select number from app.agent_item where id = v));
+    when 'cancel' then
+      if e.status not in ('queued', 'running') then raise exception 'It already finished.' using errcode = 'P0001'; end if;
+      update app.agent_item set status = 'cancelled', finished_at = now(), outcome = 'Cancelled by a person.' where id = e.id;
+    when 'retry' then
+      if e.status not in ('failed', 'cancelled', 'handed_back') then raise exception 'Only a request that stopped can run again.' using errcode = 'P0001'; end if;
+      delete from app.agent_call where item_id = e.id and state <> 'done';
+      update app.agent_item set status = 'queued', attempts = 0, claimed_at = null, finished_at = null where id = e.id;
+    when 'note' then update app.agent_role set note = nullif(btrim(p ->> 'note'), ''), updated_at = now(), updated_by = p_staff where role = r.role;
+    when 'switch' then perform app._agent_switch(r.role, coalesce(p -> 'on' = 'true'::jsonb, false), p_staff);
+    else raise exception 'That action is not available.' using errcode = '42883';
+  end case;
+  insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'agent_' || p_action, coalesce(r.role, e.number), p - 'note');
+  return jsonb_build_object('ok', true);
+end $$;
+create function app._agent_switch(p_role text, p_on boolean, p_by uuid default null) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r app.agent_role;
+begin
+  select * into r from app.agent_role where role = p_role;
+  if r.role is null then raise exception 'Unknown agent %', p_role using errcode = 'P0001'; end if;
+  if p_on and (r.staff_id is null or r.key_hash is null) then raise exception 'This agent has no account or key yet.' using errcode = 'P0001'; end if;
+  if p_on and not app._agent_trained(p_role) then raise exception 'This agent has not passed its academy yet.' using errcode = 'P0001'; end if;
+  update app.agent_role set enabled = p_on, updated_at = now(), updated_by = p_by where role = p_role;
+end $$;
+-- The server script only (infra/server/agents.sh): new keys {role: sha256 hex}; makes each agent's account the first time.
+create function app._agent_setup_make(p_hashes jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r app.agent_role; v_done text[] := '{}';
+begin
+  for r in select * from app.agent_role order by role loop
+    continue when coalesce(p_hashes ->> r.role, '') !~ '^[0-9a-f]{64}$';
+    update app.agent_role set staff_id = coalesce(r.staff_id, app._agent_account(r.role, r.label)), key_hash = p_hashes ->> r.role, updated_at = now() where role = r.role;
+    v_done := v_done || r.role;
+  end loop;
+  return jsonb_build_object('ok', true, 'roles', to_jsonb(v_done));
+end $$;
+-- The business's rows, from its agents file: {business, rules, banned, roles: [{role, label, brief, preview_only, tools: [{tool, call, name, about, ...}]}]}.
+-- Safe to repeat: accounts, keys, the switch and an Admin's note stay. A role left out is switched off.
+create function app._agent_seed(p jsonb) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare x jsonb; t jsonb;
+begin
+  update app.agent_setting set business = coalesce(p ->> 'business', business), rules = coalesce(p ->> 'rules', ''), banned = nullif(p ->> 'banned', ''),
+    sites = case when p ? 'sites' then array(select jsonb_array_elements_text(p -> 'sites')) else sites end; -- a seed that names no site keeps them
+  update app.agent_role set enabled = false where role not in (select q ->> 'role' from jsonb_array_elements(p -> 'roles') q);
+  for x in select * from jsonb_array_elements(p -> 'roles') loop
+    insert into app.agent_role (role, label, brief, preview_only) values (x ->> 'role', x ->> 'label', x ->> 'brief', coalesce((x ->> 'preview_only')::boolean, false))
+    on conflict (role) do update set label = excluded.label, brief = excluded.brief, preview_only = excluded.preview_only;
+    delete from app.agent_tool where role = x ->> 'role';
+    for t in select * from jsonb_array_elements(x -> 'tools') loop
+      insert into app.agent_tool (role, tool, call, name, about, params, required, fixed, tag, needs, body_key, target_key, prepares, sample)
+      values (x ->> 'role', t ->> 'tool', t ->> 'call', t ->> 'name', t ->> 'about', coalesce(t -> 'params', '{}'), array(select jsonb_array_elements_text(coalesce(t -> 'required', '[]'))),
+              coalesce(t -> 'fixed', '{}'), t ->> 'tag', array(select jsonb_array_elements_text(coalesce(t -> 'needs', '[]'))), t ->> 'body_key', t ->> 'target_key', coalesce((t ->> 'prepares')::boolean, false), coalesce(t -> 'sample', '{}'));
+    end loop;
+  end loop;
+end $$;
+do $$
+declare f text;
+begin
+  for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and (p.proname like '\_agent\_%' or p.proname in ('agent_op', 'agent_overview', 'agent_desk_do')) loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
