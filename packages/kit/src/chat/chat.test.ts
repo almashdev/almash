@@ -121,6 +121,12 @@ test('rules: a request asks for the name, then starts once name and email are gi
   assert.deepEqual(slotsOf({ history, text: 'my name is Sam Lee, sam@example.test' }), { name: 'Sam Lee', email: 'sam@example.test', phone: undefined });
   assert.equal(planStep({ history: [], text: 'what is the meaning of life' }).action, 'handoff');
 });
+test('rules: a signed-in customer is not made into a request by an answer that only holds the word email', () => {
+  const say = (body: string, text: string) => planStep({ history: [{ sender: 'ai', body }], text, name: 'Sam Lee', email: 'sam@example.test' }).action;
+  assert.equal(say('Yes. We email you a proof before we print.', 'ok thank you'), 'reply');
+  assert.equal(say('Your request R-1 is in. We answer by email.', 'thanks'), 'reply');
+  for (const q of ['I still need your email or phone number.', 'What is your email?', 'Please leave your phone number or email in case we get cut off.']) assert.equal(say(q, 'you have it'), 'start_request', q);
+});
 test('a business with no phone line asks for an email only', async () => {
   const b = { ...brand, emailOnly: true };
   const first = await rulesAgent(b, { history: [], text: 'I need a quote for my house, call 416 555 0199, my name is Sam Lee' });
