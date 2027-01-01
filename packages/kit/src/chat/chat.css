@@ -29,7 +29,7 @@
 .akch-typing{letter-spacing:.2em}
 .akch-inbox{display:grid;grid-template-columns:minmax(14rem,20rem) 1fr;gap:1rem;min-height:30rem}
 .akch-list ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.25rem}
-.akch-list li button{width:100%;text-align:left;display:flex;flex-direction:column;gap:.15rem;padding:.6rem;border:1px solid var(--line,#ddd);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);min-height:44px;cursor:pointer}
+.akch-list li button{width:100%;font:inherit;text-align:left;display:flex;flex-direction:column;gap:.15rem;padding:.6rem;border:1px solid var(--line,#ddd);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);min-height:44px;cursor:pointer}
 .akch-list li button.is-on{border-color:var(--brand,#111)}
 .akch-list small{color:var(--akch-muted,color-mix(in srgb,currentColor 78%,transparent));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .akch-tabs{display:flex;gap:.25rem;flex-wrap:wrap;margin-bottom:.5rem}
