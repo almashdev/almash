@@ -132,6 +132,9 @@ cmd_job() {
     *:errors-check)
       # read only and fit for a public log: errors, waiting customers and quiet jobs of 7 days (values and names are taken out)
       pg_super "$(reg_get "$s" db)" < "$dir/errors-check.sql" ;;
+    ajar:price-check)
+      # read only: shop items whose day price does not fit their weekend and week price, and the price words of those pages
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node price-check.mjs" ;;
     *:tests-close)
       # closes our own team's test chats, test leads and their To dos, nothing else; counts only
       pg_super "$(reg_get "$s" db)" < "$dir/tests-close.sql" ;;
