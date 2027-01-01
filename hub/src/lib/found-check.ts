@@ -7,6 +7,10 @@ export const CRAWLERS = ['Googlebot', 'bingbot', 'GPTBot', 'OAI-SearchBot', 'Cha
 const ok = (g: Got | null): g is Got => !!g && g.status >= 200 && g.status < 300;
 const said = (g: Got | null) => (g ? `answers ${g.status}` : 'does not answer');
 export const locs = (xml: string): string[] => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1]!.replaceAll('&amp;', '&'));
+/** An address a crawler can open: whole, and https. */
+export const opens = (u: string): boolean => URL.canParse(u) && new URL(u).protocol === 'https:';
+/** Does this sitemap list other sitemap files, not pages? Told by its text: an address can end in anything. */
+export const isIndex = (xml: string): boolean => /<sitemapindex[\s>]/.test(xml.slice(0, 2000));
 /** The sitemaps robots.txt names. */
 export const sitemapsOf = (robots: string): string[] => [...robots.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((m) => m[1]!);
 /** A few addresses spread over a list: the same ones only while the list is the same. */
@@ -26,8 +30,8 @@ export function pageFaults(url: string, g: Got | null): string[] {
   return out;
 }
 
-export interface Site { home: Got | null; asCrawlers: ReadonlyArray<readonly [name: string, got: Got | null]>; robots: Got | null; llms: Got | null; indexnow: Got | null; sitemaps: ReadonlyArray<readonly [url: string, got: Got | null]>; pages: ReadonlyArray<readonly [url: string, got: Got | null]> }
-/** Every fault of a site, the worst first, and how many addresses its sitemaps list. */
+export interface Site { home: Got | null; asCrawlers: ReadonlyArray<readonly [name: string, got: Got | null]>; robots: Got | null; llms: Got | null; indexnow: Got | null; sitemaps: ReadonlyArray<readonly [url: string, got: Got | null]>; files: ReadonlyArray<readonly [url: string, got: Got | null]>; pages: ReadonlyArray<readonly [url: string, got: Got | null]> }
+/** Every fault of a site, the worst first, and how many addresses its sitemaps list (for one that lists files: its files). */
 export function siteFaults(s: Site): { addresses: number; faults: string[] } {
   if (!ok(s.home)) return { addresses: 0, faults: [`The home page ${said(s.home)}.`] };   // the rest would only say it again
   const out = [...pageFaults(s.home.url, s.home)];
@@ -39,11 +43,14 @@ export function siteFaults(s: Site): { addresses: number; faults: string[] } {
   if (!ok(s.indexnow) || !/^[a-zA-Z0-9-]{8,128}$/.test(s.indexnow.body.trim())) out.push('Bing cannot check our page notices: indexnow.txt has no key.');
   let addresses = 0;
   if (!s.sitemaps.length) out.push('robots.txt names no sitemap.');
-  for (const [url, g] of s.sitemaps) {
-    const n = ok(g) ? locs(g.body).length : 0;
-    addresses += n;
-    if (!n) out.push(`The sitemap ${new URL(url).pathname} ${ok(g) ? 'is empty' : said(g)}.`);
-  }
+  const sitemap = (url: string, g: Got | null) => {
+    const list = ok(g) ? locs(g.body) : [], { pathname, search } = new URL(url), at = `The sitemap ${pathname}${search}`;
+    if (!list.length) out.push(`${at} ${ok(g) ? 'is empty' : said(g)}.`);
+    if (!list.every(opens)) out.push(`${at} lists an address that is not whole.`);
+    return list.length;
+  };
+  for (const [url, g] of s.sitemaps) addresses += sitemap(url, g);
+  for (const [url, g] of s.files) sitemap(url, g);
   for (const [url, g] of s.pages) out.push(...pageFaults(url, g));
   return { addresses, faults: [...new Set(out)] };
 }

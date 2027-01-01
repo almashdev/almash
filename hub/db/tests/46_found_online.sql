@@ -10,7 +10,7 @@ create function pg_temp.todo(p_key text) returns text language sql as $$ select 
 create function pg_temp.mails() returns bigint language sql as $$ select count(*) from hub.email_outbox where template = 'found_online' $$;
 create function pg_temp.due(p_after interval) returns boolean language sql as $$ select coalesce(app.found_due(pg_temp.t0() + p_after) ->> 'business' = 'folive', false) $$;
 -- the other businesses of the test database are read already
-insert into hub.found_check (business, week_of, read_at, addresses) select slug, app._week_of(now()) + 70, now() + interval '100 days', 1 from hub.business where slug not in ('folive', 'fosetup');
+insert into hub.found_check (business, week_of, read_at, addresses, usual) select slug, app._week_of(now()) + 70, now() + interval '100 days', 1, 1 from hub.business where slug not in ('folive', 'fosetup');
 
 select test.ok('a live business is due', pg_temp.due('0'));
 select app.found_store('folive', 100, '{}', pg_temp.t0());
@@ -28,9 +28,17 @@ select app.found_store('folive', 0, '{"The home page answers 500."}', pg_temp.t0
 select test.eq('a person who closed it is not asked again about it', pg_temp.todo('site') || pg_temp.mails(), 'done1');
 select app.found_store('folive', 98, '{}', pg_temp.t0() + interval '10 days 2 hours');
 select app.found_store('folive', 70, '{}', pg_temp.t0() + interval '17 days 3 hours');
-select test.eq('a fifth fewer addresses than the week before is a drop', (select status || ': ' || detail from hub.todo where business = 'folive' and ext_id = 'hub:found:site') || ' ' || pg_temp.mails(), 'open: The sitemaps list 70 addresses. The time before it was 98. 2');
-select app.found_store('folive', 97, '{}', pg_temp.t0() + interval '17 days 4 hours');
+select test.eq('a fifth fewer addresses than usual is a drop', (select status || ': ' || detail from hub.todo where business = 'folive' and ext_id = 'hub:found:site') || ' ' || pg_temp.mails(), 'open: The sitemaps list fewer addresses than the usual 98. 2');
+select app.found_store('folive', 0, '{"The home page answers 500."}', pg_temp.t0() + interval '24 days 3 hours');
+select app.found_store('folive', 70, '{}', pg_temp.t0() + interval '24 days 4 hours');
+select test.eq('it stays open while the number stays low, over one bad read too', pg_temp.todo('site') || pg_temp.mails(), 'open2');
+select app.found_store('folive', 97, '{}', pg_temp.t0() + interval '24 days 5 hours');
 select test.eq('back again, it closes itself', pg_temp.todo('site'), 'done');
+select app.found_store('folive', 60, '{}', pg_temp.t0() + interval '25 days');
+update hub.todo set status = 'done', closed_at = pg_temp.t0() + interval '25 days 1 hour' where business = 'folive' and ext_id = 'hub:found:site';
+select app.found_store('folive', 60, '{}', pg_temp.t0() + interval '25 days 2 hours');
+select app.found_store('folive', 40, '{}', pg_temp.t0() + interval '25 days 3 hours');
+select test.eq('closed by a person, the lower number is the usual one, and a new drop is told', (select status || ': ' || detail from hub.todo where business = 'folive' and ext_id = 'hub:found:site'), 'open: The sitemaps list fewer addresses than the usual 60.');
 
 -- the questions
 create function pg_temp.say(p_who text, p_days int, p_named text, p_engine text default 'chatgpt') returns integer language sql as $$
@@ -42,11 +50,17 @@ select pg_temp.say('fo_admin', 7, '[4,1,4]');
 select test.eq('the first result is no drop', coalesce(pg_temp.todo('answers'), 'none'), 'none');
 select pg_temp.say(null, 0, '[2]');
 select test.eq('fewer questions than the time before opens a To do', (select status || ': ' || detail from hub.todo where business = 'folive' and ext_id = 'hub:found:answers'), 'open: ChatGPT named us for 1 of 10 questions. The time before it was 2.');
+update hub.todo set status = 'done', closed_at = clock_timestamp() where business = 'folive' and ext_id = 'hub:found:answers';
+select app._found_todos('folive', now() + interval '1 day');
+select test.eq('closed by a person, the same result does not open it again', pg_temp.todo('answers'), 'done');
 select test.eq('with its email', (select count(*) from hub.email_outbox where template = 'found_online' and text like '%ChatGPT named us for 1 of 10%'), 1::bigint);
 select pg_temp.say(null, 0, '[2,3]');
 select test.eq('recorded again with more, it closes', pg_temp.todo('answers'), 'done');
 select app.found_tick(app._week_of(now())::timestamp at time zone 'America/Toronto' + interval '9 days 10 hours');
-select test.ok('nobody asked for nine days: not yet', pg_temp.todo('late') is distinct from 'open');
+select test.ok('two assistants that were never asked are late on their own', (select status = 'open' and detail like 'Ask Claude, Gemini the ten%' from hub.todo where business = 'folive' and ext_id = 'hub:found:late'));
+select pg_temp.say(null, 0, '[2]', 'gemini'); select pg_temp.say(null, 0, '[]', 'claude');
+select app.found_tick(app._week_of(now())::timestamp at time zone 'America/Toronto' + interval '9 days 10 hours');
+select test.ok('asked now, it closes: nine days are not over', pg_temp.todo('late') is distinct from 'open');
 create temp table m as select pg_temp.mails() as n;
 select app.found_tick(app._week_of(now())::timestamp at time zone 'America/Toronto' + interval '9 days 13 hours');
 select test.ok('then it is late, with one email', pg_temp.todo('late') = 'open' and pg_temp.mails() = (select n + 1 from m));

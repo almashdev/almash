@@ -1,4 +1,5 @@
 import { readScripts } from '../phone/script-text.ts';
+import { FOUND_QUESTIONS } from '@/content/found-questions';
 import { GROWTH_POSTS } from '@/content/growth-posts';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
@@ -492,6 +493,7 @@ const H: Record<string, Handler> = {
   // 0051: which of the ten fixed questions named the business this week
   'growth.found': async (s, raw) => {
     const p = z.object({ business: slug, engine: z.enum(['chatgpt', 'gemini', 'claude']), day: z.string().date(), named: z.string().trim().regex(/^(\d{1,2}(\s*,\s*\d{1,2})*)?$/, 'Numbers from 1 to 10, with commas.').optional() }).parse(raw);
+    if (!FOUND_QUESTIONS[p.business]) throw new z.ZodError([{ code: 'custom', path: ['business'], message: 'This business has no fixed questions yet.', input: p.business }]);
     await call('found_answers_save', s.staff_id, p.engine, p.day, json({ [p.business]: (p.named || '').split(',').filter((x) => x.trim()).map(Number) }));
     return ok();
   },

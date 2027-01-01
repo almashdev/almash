@@ -2,14 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageFaults, siteFaults, sitemapsOf, spread, type Got, type Site } from './found-check.ts';
+import { isIndex, opens, pageFaults, siteFaults, sitemapsOf, spread, type Got, type Site } from './found-check.ts';
 import { FOUND_QUESTIONS } from '../content/found-questions.ts';
 
 const page = (o: { head?: string; facts?: string; robots?: string } = {}): Got => ({ url: 'https://shop.example.test/', status: 200, robots: o.robots, body: `<html><head><title>Shop</title>${o.head ?? ''}</head><body>${o.facts ?? '<script type="application/ld+json">{"a":1}</script>'}</body></html>` });
 const text = (body: string, status = 200): Got => ({ url: 'https://shop.example.test/x', status, body });
 const good: Site = {
   home: page(), asCrawlers: [['GPTBot', page()], ['bingbot', page()]], robots: text('User-agent: *\nDisallow: /admin\n\nSitemap: https://shop.example.test/sitemap.xml\n'), llms: text('# Shop\n'), indexnow: text('shop-example-test-indexnow'),
-  sitemaps: [['https://shop.example.test/sitemap.xml', text('<loc>https://shop.example.test/a</loc><loc>https://shop.example.test/b</loc>')]], pages: [['https://shop.example.test/a', page()]]
+  sitemaps: [['https://shop.example.test/sitemap.xml', text('<loc>https://shop.example.test/a</loc><loc>https://shop.example.test/b</loc>')]], files: [], pages: [['https://shop.example.test/a', page()]]
 };
 const faults = (o: Partial<Site>) => siteFaults({ ...good, ...o }).faults;
 
@@ -25,6 +25,8 @@ test('each thing that hides a site is said in words', () => {
   assert.match(faults({ indexnow: text('Not found') }).join(), /indexnow\.txt has no key/);
   assert.deepEqual(faults({ sitemaps: [] }), ['robots.txt names no sitemap.']);
   assert.deepEqual(faults({ sitemaps: [['https://shop.example.test/sitemap.xml', text('<urlset/>')]] }), ['The sitemap /sitemap.xml is empty.']);
+  assert.deepEqual(faults({ files: [['https://shop.example.test/sitemap.xml?file=2', text('', 404)]] }), ['The sitemap /sitemap.xml?file=2 answers 404.']);
+  assert.deepEqual(faults({ sitemaps: [['https://shop.example.test/sitemap.xml', text('<loc>/a</loc>')]] }), ['The sitemap /sitemap.xml lists an address that is not whole.']);
   assert.deepEqual(faults({ pages: [['https://shop.example.test/a', text('', 404)]] }), ['The page /a is in the sitemap and answers 404.']);
 });
 
@@ -39,6 +41,8 @@ test('a page that tells search engines to leave it out is caught in the page and
 });
 
 test('sitemaps and samples', () => {
+  assert.deepEqual(['https://a.test/x', '/x', 'http://a.test/x', 'https://'].map(opens), [true, false, false, false]);
+  assert.deepEqual([isIndex('<?xml version="1.0"?><sitemapindex xmlns="x">'), isIndex('<urlset>')], [true, false]);
   assert.deepEqual(sitemapsOf('Sitemap: https://a.test/1.xml\nsitemap:https://a.test/2.xml'), ['https://a.test/1.xml', 'https://a.test/2.xml']);
   assert.deepEqual(spread(['a', 'b', 'c', 'd', 'e'], 3), ['a', 'c', 'e']);
   assert.deepEqual(spread(['a'], 3), ['a']);
