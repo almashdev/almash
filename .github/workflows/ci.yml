@@ -4,6 +4,7 @@
 # enquiry flow, staff sign-in against the kit's fake hub, the v1 contract, the SEO audit).
 # Deploys go to the Almash server over SSH with the app's own deploy key (infra/ci/deploy-app.sh). No Vercel, no Workers.
 name: ci
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Release {0}', inputs.app) || '' }}   # the daily email of failed runs tells the two apps apart
 on:
   pull_request:
   push:

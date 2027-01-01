@@ -66,7 +66,7 @@ jobs:
           sudo apt-get update -q > /dev/null && sudo apt-get install -y -q age > /dev/null
           RCLONE="$RUNNER_TEMP/rclone" bash tests/drive-backup.test.sh
           bash tests/live-check.test.sh
-          node --test 'hosts/*.test.mjs' '../agents/*.test.mjs'
+          node --test 'hosts/*.test.mjs' 'server/*.test.mjs' '../agents/*.test.mjs'
       - name: White label end to end (the real Caddyfile and Caddy, almash-hosts, two made-up businesses)
         run: |
           image=$(sed -n 's/^    image: \(caddy:.*\)/\1/p' infra/compose/edge/docker-compose.yml)

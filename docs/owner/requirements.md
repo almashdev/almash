@@ -1464,6 +1464,15 @@ How to use this file:
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
 
+### REQ-154 Every error a business reports is fixed at its cause, and an alert that is over goes away
+- Status: in progress
+- Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts
+- Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts
+- Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
+- Owner: "there's an insane amount of errors and issues in the emails and in the alerts and notifications for each business, which has to be fixed ASAP, even on the Search Console stuff."
+- Rule: an alert or To do that was closed in a business also closes in the hub, for every business, open or not. A run of ours that fails while we work on a branch sends the owner no email. How the alerts read, repeat and open is the audit of the thread "Audit every automated alert and message".
+- Done when: each business's own error list is empty for a day, no closed To do stays open in the hub, and the mail the owner gets about errors is one summary a day.
+
 ### REQ-149 Every site is used like a person would, every night: each page opened, scrolled and every control pressed
 - Status: in progress
 - Proof: simulate/ (one tool for every build), .github/workflows/simulate.yml

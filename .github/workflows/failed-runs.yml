@@ -1,0 +1,45 @@
+name: failed-runs
+
+# REQ-154: one email a day, 7:30 am in Toronto, with the automatic runs that still fail in all our repositories. Nothing fails: no
+# email. It takes the place of GitHub's own email for each failed run, which the owner turns off at
+# https://github.com/settings/notifications (Actions). What counts: infra/server/failed-runs.mjs.
+on:
+  schedule:
+    - cron: '30 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tell:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: infra
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read the runs, write the email
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_SES_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SES_SECRET_ACCESS_KEY }}
+          SES_REGION: ${{ vars.AWS_SES_REGION || 'ca-central-1' }}
+          ALERT_TO: ${{ vars.ALERT_TO || 'info@almash.ca' }}
+          ALERT_FROM: ${{ vars.ALERT_FROM || 'Almash Server <alerts@almash.ca>' }}
+        run: |
+          node infra/server/failed-runs.mjs carmacars/carmacars almashdev/{almash,adrunners,ajar,boook.ca,buybackprogram.ca,cleanguys,piggybank,tokenrocket.ca,zillions} > "$RUNNER_TEMP/faults.txt"
+          cat "$RUNNER_TEMP/faults.txt"
+          n=$(grep -c . "$RUNNER_TEMP/faults.txt" || true)
+          [ "$n" -gt 0 ] || { echo "::notice::nothing fails: no email"; exit 0; }
+          { [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]; } || { echo "::error::no SES secrets: the summary could not be emailed"; exit 1; }
+          [ "$n" = 1 ] && subject="1 automatic job needs a look" || subject="$n automatic jobs need a look"
+          body=$( { echo "These jobs still fail. The threads that own them see this too; there is nothing you need to do."; echo; sed 's/^/- /; G' "$RUNNER_TEMP/faults.txt"; } )
+          code=$(curl -sS -o "$RUNNER_TEMP/ses.json" -w '%{http_code}' --aws-sigv4 "aws:amz:$SES_REGION:ses" --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" \
+            "https://email.$SES_REGION.amazonaws.com/v2/email/outbound-emails" -H 'content-type: application/json' \
+            --data "$(jq -n --arg f "$ALERT_FROM" --arg to "$ALERT_TO" --arg s "$subject" --arg t "$body" '{FromEmailAddress: $f, Destination: {ToAddresses: [$to]}, Content: {Simple: {Subject: {Data: $s}, Body: {Text: {Data: $t}}}}}')")
+          if [ "${code:0:1}" = 2 ]; then echo "::notice::summary sent: $n"; else echo "::error::SES answered $code: $(head -c 300 "$RUNNER_TEMP/ses.json")"; exit 1; fi
