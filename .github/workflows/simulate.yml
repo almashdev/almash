@@ -1,0 +1,89 @@
+# The full simulation (REQ-149): every build on its own test copy, every person, every page scrolled, every button, link, menu
+# and form pressed. It reports only what is new, in one issue that closes itself. It never stops a release: no other workflow waits for it.
+name: Simulate every build
+on:
+  schedule: [{ cron: '20 6 * * *' }]   # 1:20 am in Toronto (winter)
+  workflow_dispatch:
+    inputs:
+      only: { description: 'Builds, as a pattern (ajar|zillions). Empty is all', type: string, default: '' }
+      minutes: { description: 'Longest time for one person on one size', type: string, default: '25' }
+  push:
+    branches: ['claude/**']
+    paths: ['simulate/**', '.github/workflows/simulate.yml']
+permissions: { contents: read, issues: write }
+concurrency: { group: 'simulate-${{ github.ref }}', cancel-in-progress: false }
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs: { jobs: '${{ steps.p.outputs.jobs }}', minutes: '${{ steps.p.outputs.minutes }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The tool still finds the faults it is there for
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --no-audit --no-fund playwright && npx playwright install --with-deps chromium && cd - && SIM_MODULES=/tmp/pw node --test simulate/tool.test.mjs
+      - id: p
+        name: Which builds, which people
+        env: { ONLY: "${{ inputs.only }}", MINUTES: "${{ inputs.minutes }}", MESSAGE: "${{ github.event.head_commit.message }}", EVENT: "${{ github.event_name }}" }
+        run: node simulate/plan.mjs >> "$GITHUB_OUTPUT"
+
+  simulate:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { include: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
+    name: ${{ matrix.build }} ${{ matrix.part }}
+    services:
+      pg:
+        image: ${{ matrix.image }}
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_HOST_AUTH_METHOD: '${{ matrix.auth }}' }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: matrix.repo != ''
+        with: { repository: 'almashdev/${{ matrix.repo }}', ref: main, path: build }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Packages
+        working-directory: ${{ matrix.folder }}
+        run: npm ci --no-audit --no-fund
+      - name: Browser
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --no-audit --no-fund playwright axe-core && npx playwright install --with-deps chromium
+          cd "$GITHUB_WORKSPACE/${{ matrix.folder }}" && { [ ! -d node_modules/playwright-core ] || npx playwright install chromium; }
+      - name: Simulate
+        env:
+          PG: ${{ matrix.auth == 'trust' && 'postgres://postgres@127.0.0.1:5432' || 'postgres://postgres:postgres@127.0.0.1:5432' }}
+          SIM_OUT: ${{ github.workspace }}/sim-out
+          SIM_MODULES: /tmp/pw
+          HUB_E2E_MODULES: /tmp/pw
+          SIM_MINUTES: ${{ needs.plan.outputs.minutes }}
+          SIM_MIX: ${{ github.event_name == 'schedule' && '1' || '' }}
+        run: bash simulate/run.sh ${{ matrix.build }} ${{ matrix.repo != '' && 'build' || '.' }} '${{ matrix.people }}'
+      - if: always()
+        run: for f in /tmp/sim-*.log; do [ -f "$f" ] && { echo "== $f"; tail -25 "$f"; }; done; ls sim-out | head -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'sim-${{ matrix.build }}-${{ matrix.part }}', path: sim-out, retention-days: 7, if-no-files-found: warn }
+
+  report:
+    needs: [plan, simulate]
+    if: always() && needs.plan.outputs.jobs != '[]' && needs.plan.outputs.jobs != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'sim-*', path: results }
+      - run: node simulate/report.mjs results --md report.md --json report.json > /dev/null && cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: report, path: 'report.*', retention-days: 30 }
+      - name: One issue with what is new
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: '${{ github.token }}', JOBS: '${{ needs.simulate.result }}' }
+        run: node simulate/issue.mjs report.json report.md

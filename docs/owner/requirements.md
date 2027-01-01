@@ -1408,3 +1408,12 @@ How to use this file:
 - Test: hub/db/tests/45_milestones.sql, hub/src/lib/server/milestones.test.ts
 - Done when: live, and a real milestone email arrived at info@almash.ca and a text on the owner's phone.
 
+### REQ-149 Every site is used like a person would, every night: each page opened, scrolled and every control pressed
+- Status: in progress
+- Proof: simulate/ (one tool for every build), .github/workflows/simulate.yml
+- Test: simulate/tool.test.mjs, and the nightly run itself
+- Asked: Dec 31 2026 17:10 UTC (Toronto Dec 31 12:10), 17:25 UTC and 17:47 UTC
+- Owner: "And we also need to do a full simulation across all Almash builds and Karma cars for every single portal and page for scrolling and clicking and everything, because there's still some bugs to be worked out." and "to even the testing that you do with all the clicks and buttons and scrolls. Please do that ASAP." and "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again."
+- Rule: one tool, in simulate/, used for every build. It starts the build's own test copy with made-up people, signs in as each role, opens every page type on a phone and a computer, scrolls to the end, presses every button, link, tab, menu and switch, fills and sends every form, also inside windows that open. It never reaches another server. Live sites are only opened and scrolled. Generated pages are sampled per type, and the report says how many there are.
+- Rule: it runs at night, apart from the release checks, and never holds up a release (owner, Dec 25: "don't create a fucked up CI"). A fault counts when it happens twice in a row. Only faults that are not in simulate/known/ are reported, in one GitHub issue that closes itself when there are none.
+- Done when: every build has a nightly result with pages checked, faults found and faults fixed, and the issue names only new faults.
