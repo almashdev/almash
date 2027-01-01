@@ -256,6 +256,30 @@ agents_watch() {
   if [ "$age" -lt 45 ]; then okay "agents at work ${age}m ago"; else fault agents-stale "the role agents last worked ${age} minutes ago"; fi
 }
 
+# The memory of one website against its limit, in percent: what its program holds, without the files the system keeps ready.
+web_memory_pct() { # web_memory_pct <container>
+  docker stats --no-stream --format '{{.MemPerc}}' "$1" 2>/dev/null | tr -d '%' | cut -d. -f1
+}
+# How often this website's program ended for lack of memory, and who ended it. Counts only, for a public log.
+web_memory_ends() { # web_memory_ends <container>
+  local id; id=$(docker inspect -f '{{.Id}}' "$1" 2>/dev/null) || { echo "unknown, no such container"; return 0; }
+  echo "$(docker logs "$1" 2>&1 | grep -c 'JavaScript heap out of memory' || true) times by the program itself, $(journalctl -k --since '-14 days' --no-pager 2>/dev/null | grep 'oom-kill' | grep -c "$id" || true) times by the server, last exit code $(docker inspect -f '{{.State.ExitCode}}' "$1"), last end $(docker inspect -f '{{.State.FinishedAt}}' "$1")"
+}
+# A website whose program ended starts again by itself, so nothing looks broken a minute later: the count of its restarts is
+# kept, and each new one is told for an hour (REQ-049, REQ-074).
+web_restarts() { # web_restarts <slug> <container>: "<new ones in the last hour>"
+  local f="$STATE/restarts/$1" now was
+  now=$(docker inspect -f '{{.Id}} {{.RestartCount}}' "$2" 2>/dev/null) || { echo 0; return 0; }
+  install -d -m 700 "$STATE/restarts"
+  was=$(cut -d' ' -f1,2 "$f" 2>/dev/null || true)
+  if [ "$was" != "$now" ]; then
+    # a new container (a release) starts its own count
+    if [ -z "$was" ]; then echo "$now 0" > "$f"   # the first look: nobody knows when the restarts so far were
+    elif [ "${was%% *}" = "${now%% *}" ]; then echo "$now $(( ${now##* } - ${was##* } ))" > "$f"; else echo "$now ${now##* }" > "$f"; fi
+  fi
+  if [ -n "$(find "$f" -mmin -60)" ]; then cut -d' ' -f3 "$f"; else echo 0; fi
+}
+
 cmd_health() {
   local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct x a
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
@@ -281,6 +305,9 @@ cmd_health() {
     [ -n "$(web_color "$s")" ] || continue
     if docker exec caddy wget -q -T 5 -O /dev/null "http://$s-web:3000/healthz" 2>/dev/null; then okay "$s /healthz"
     else fault "healthz-$s" "$s /healthz does not answer"; fi
+    c="$s-web-$(web_color "$s")"; x=$(web_restarts "$s" "$c"); pct=$(web_memory_pct "$c")
+    if [ "${x:-0}" -gt 0 ]; then fault "restarted-$s" "the website of $s ended and started again by itself ($x times in the last hour): $(web_memory_ends "$c")"; fi
+    if [ "${pct:-0}" -lt 92 ]; then okay "$s memory ${pct:-?}%"; else fault "memory-$s" "the website of $s uses ${pct}% of its memory: it can stop soon"; fi
   done
   # Postgres answers in each database made so far
   for s in $(reg_slugs); do

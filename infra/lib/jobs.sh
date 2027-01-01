@@ -145,6 +145,7 @@ cmd_job() {
         echo "$c: $(docker inspect -f 'state {{.State.Status}}{{if .State.Health}} health {{.State.Health.Status}} failing {{.State.Health.FailingStreak}}{{end}} restarts {{.RestartCount}} oom {{.State.OOMKilled}} started {{.State.StartedAt}}' "$c")"
       done
       docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} memory {{.MemUsage}} pids {{.PIDs}}' | sort
+      echo "ended for lack of memory: $(web_memory_ends "$s-web-$(web_color "$s")")"
       # the names of outside services this site has a key for; a missing key is an owner step (docs/handoff/OWNER_STEPS.md)
       if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
         echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
