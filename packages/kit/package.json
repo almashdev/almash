@@ -962,6 +962,10 @@
       "types": "./src/demo/index.ts",
       "default": "./dist/demo/index.js"
     },
+    "./native-app/typing": {
+      "types": "./src/native-app/typing.ts",
+      "default": "./dist/native-app/typing.js"
+    },
     "./native-app/anchors": {
       "types": "./src/native-app/anchors.ts",
       "default": "./dist/native-app/anchors.js"
