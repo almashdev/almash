@@ -59,7 +59,7 @@ export function ChatWidget({ brand, endpoint = '/api/chat', storageKey = 'ak_cha
           {asks && (
             <form className="akch-contact" onSubmit={(e) => { e.preventDefault(); void leave(); }}>
               <label htmlFor="akch-contact">{emailOnly ? W.contactEmail : W.contact}</label>
-              <div><input id="akch-contact" value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" /><button type="submit">Save</button></div>
+              <div><input id="akch-contact" required value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" /><button type="submit">Save</button></div>
             </form>
           )}
           {error && <p className="akch-error" role="alert">{error}</p>}

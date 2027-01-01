@@ -1762,5 +1762,17 @@
     "done_when": "live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.",
     "proof": "none yet",
     "test": "hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts"
+  },
+  {
+    "id": "REQ-149",
+    "title": "Every site is used like a person would, every night: each page opened, scrolled and every control pressed",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 31 2026 17:10 UTC (Toronto Dec 31 12:10), 17:25 UTC and 17:47 UTC",
+    "owner_quote": "\"And we also need to do a full simulation across all Almash builds and Karma cars for every single portal and page for scrolling and clicking and everything, because there's still some bugs to be worked out.\" and \"to even the testing that you do with all the clicks and buttons and scrolls. Please do that ASAP.\" and \"Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again.\"",
+    "rule": "it runs at night, apart from the release checks, and never holds up a release (owner, Dec 25: \"don't create a fucked up CI\"). A fault counts when it happens twice in a row. Only faults that are not in simulate/known/ are reported, in one GitHub issue that closes itself when there are none.",
+    "done_when": "every build has a nightly result with pages checked, faults found and faults fixed, and the issue names only new faults.",
+    "proof": "simulate/ (one tool for every build), .github/workflows/simulate.yml",
+    "test": "simulate/tool.test.mjs, and the nightly run itself"
   }
 ]

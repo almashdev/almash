@@ -170,6 +170,8 @@ a.card-a:hover { border-color: var(--alm-red-text); }
 .portal input, .portal select, .portal textarea { font: inherit; padding: var(--s-2) var(--s-3); border: var(--bw) solid var(--grey-400); border-radius: var(--r-2); min-height: 40px; }
 .portal input[type='checkbox'], .portal input[type='radio'] { width: 1.1rem; height: 1.1rem; min-height: 0; padding: 0; flex: none; }
 .portal textarea { width: 100%; min-height: 6rem; }
+/* an iPhone zooms the whole page in on a box whose words are under 16 px and stays zoomed (REQ-149) */
+@media (pointer: coarse) { :is(.form, .portal) :is(input, select, textarea) { font-size: max(16px, 1rem) !important; } }
 .btn-s { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); font: inherit; font-weight: 700; min-height: 40px; padding: 0 var(--s-4); border-radius: var(--r-pill); border: var(--bw) solid #000; background: #000; color: #fff; cursor: pointer; text-decoration: none; }
 .btn-s--quiet { background: #fff; color: #000; }
 .portal .panel { border: 1px solid var(--line); border-radius: var(--ui-r-card); padding: var(--s-5); }

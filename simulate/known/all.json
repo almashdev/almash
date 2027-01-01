@@ -1,0 +1,4 @@
+{
+ "* | console error | * | Permissions policy violation: camera is not allowed in this document.": "headless Chrome asks for the camera when it shares a screen; a person's browser does not",
+ "* | server answers with an error | * | # GET /live-map/tiles/status.json": "the test copy has no map tiles; the live site answers 200"
+}
