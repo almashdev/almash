@@ -1,0 +1,33 @@
+/* The staff alerts list (kit alerts/AlertList.tsx). A brand sets --akal-* to match its own colours; the defaults suit a light page.
+   Nothing scrolls sideways at 360 px. */
+.akal { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; min-width: 0; color: var(--akal-ink, #111); }
+.akal-card { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: space-between; min-width: 0; padding: 14px 16px; background: var(--akal-surface, #fff);
+  border: 1px solid var(--akal-line, #d9d9de); border-left: 4px solid var(--akal-line, #d9d9de); border-radius: var(--akal-radius, 10px); }
+.akal-card.is-unread { border-left-color: var(--akal-accent, #2563eb); }
+.akal-card.is-urgent.is-unread { border-left-color: var(--akal-urgent, #b91c1c); }
+.akal-main { flex: 1 1 16rem; min-width: 0; display: grid; gap: 6px; }
+.akal-title { color: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.is-unread .akal-title { font-weight: 700; }
+.akal-title:focus-visible { outline: 3px solid var(--akal-accent, #2563eb); outline-offset: 2px; }
+.akal-n, .akal-meta, .akal-lines time, .akal-empty { color: var(--akal-muted, #55555d); font-size: .85rem; }
+.akal-body, .akal-meta, .akal-score, .akal-empty { margin: 0; overflow-wrap: anywhere; }
+.akal-body { font-size: .925rem; }
+.akal-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.akal-tier--urgent { color: var(--akal-urgent, #b91c1c); font-weight: 700; }
+.akal-lines { list-style: none; margin: 0; padding: 0 0 0 12px; border-left: 2px solid var(--akal-line, #d9d9de); display: grid; gap: 6px; font-size: .925rem; }
+.akal-lines li { display: flex; gap: 10px; min-width: 0; }
+.akal-lines span { min-width: 0; overflow-wrap: anywhere; }
+.akal-lines time { flex: none; font-variant-numeric: tabular-nums; }
+.akal-hot { --tone: #6b7280; display: grid; gap: 8px; }
+.akal-hot--warm { --tone: #ca8a04; }
+.akal-hot--hot { --tone: #ea580c; }
+.akal-hot--blazing { --tone: #dc2626; }
+.akal-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.akal-score b { font-size: 1.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.akal-band { margin-left: 6px; padding: 1px 9px; border: 2px solid var(--tone); border-radius: 999px; font-size: .8rem; font-weight: 700; }
+.akal-meter { flex: 1 1 100%; height: 6px; margin-top: 4px; max-width: 18rem; border-radius: 999px; background: var(--akal-line, #d9d9de); overflow: hidden; }
+.akal-meter span { display: block; height: 100%; background: var(--tone); }
+.akal-why { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.akal-why li { padding: 3px 10px; border: 1px solid var(--akal-line, #d9d9de); border-radius: 999px; font-size: .85rem; }
+.akal-acts { flex: none; display: flex; gap: 8px; align-items: center; }
+.akal-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
