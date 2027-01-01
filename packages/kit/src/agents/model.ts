@@ -28,8 +28,8 @@ export function agentState(r: Pick<AgentRole, 'enabled' | 'has_key' | 'academy'>
   return r.enabled ? 'On' : 'Off: ready to switch on';
 }
 
-const words = (k: string) => { const s = k.replace(/_/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
-/** What an agent's tool did, in words: "Lead status", "Todo close". */
+const words = (k: string) => { const s = k.replace(/_/g, ' ').trim().replace(/\btodo\b/gi, 'to do'); return s.charAt(0).toUpperCase() + s.slice(1); };
+/** What an agent's tool did, in words: "Lead status", "To do close". */
 export const toolWords = (tool: string): string => words(tool);
 function shown(v: unknown, when: (iso: string) => string): string {
   if (v === null || v === undefined || v === '') return 'empty';

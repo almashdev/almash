@@ -233,7 +233,7 @@ dialog :is(h1, h2, h3, p, li, label, legend, dd, dt), .h-call :is(h1, h2, h3, p,
 .h-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; cursor: pointer; } .h-pick input { width: 18px; height: 18px; }
 .h-bulk { position: sticky; top: 56px; z-index: 6; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s2) var(--s3); margin-bottom: var(--s3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .h-bulk .input { width: auto; min-height: 34px; padding: 0 var(--s2); }
-.h-undo { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s3); max-width: min(520px, calc(100vw - 24px)); padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
+.h-undo { position: fixed; z-index: 74; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s3); max-width: min(520px, calc(100vw - 24px)); padding: var(--s2) var(--s2) var(--s2) var(--s4); border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
 .h-undo span { min-width: 0; overflow-wrap: anywhere; } .h-undo .btn { flex: none; }
 .h-views { margin-bottom: var(--s2); } .h-views .h-filters { margin-bottom: 0; }
 nav.h-filters + nav.h-filters { margin-top: 0; }
@@ -308,4 +308,4 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
 @media (min-width: 2200px) { html { font-size: max(15px, min(.7vw, 24px)); } body { font-size: 1rem; } .h-top__in, .h-main { max-width: 90rem; } }
 
 /* an iPhone zooms the whole page in on a box with words under 16 px and stays zoomed (REQ-149) */
-@media (pointer: coarse) { input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: max(16px, 1em); } }
+@media (pointer: coarse) { input:not([type='checkbox']):not([type='radio']), select, textarea { font-size: max(16px, 1em) !important; } }
