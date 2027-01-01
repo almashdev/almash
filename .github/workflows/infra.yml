@@ -60,6 +60,7 @@ jobs:
           bash tests/site-agents.test.sh
           bash tests/agents-watch.test.sh
           bash tests/files-kept.test.sh
+          bash tests/heal-restart.test.sh
           bash tests/files-backup.test.sh
           c=$(docker create "$(sed -n 's/^RCLONE_IMAGE=.*:-\(.*\)}"$/\1/p' lib/backup.sh)")   # the server's own rclone
           docker cp -q "$c:/usr/local/bin/rclone" "$RUNNER_TEMP/rclone" && docker rm "$c" > /dev/null
