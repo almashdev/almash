@@ -45,11 +45,11 @@ heal_threads() { # <pid...> -> "<thread> <name> <ticks>" a line
 heal_witness() {
   local s="$1" out="$STATE/standstill-$1.log" c pid cg t0 t1 db dom pids; c="$s-web-$(web_color "$s")"
   db=$(reg_get "$s" db 2>/dev/null || true); dom=$(reg_get "$s" domain 2>/dev/null || true)
-  {
+  ( # a shell of its own: whatever goes wrong in here ends here, never the repair
     echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $c, started $(docker inspect -f '{{.State.StartedAt}}' "$c" 2>/dev/null | cut -c1-19)"
     pid=$(docker inspect -f '{{.State.Pid}}' "$c" 2>/dev/null || true); cg="/sys/fs/cgroup$(cut -d: -f3 "/proc/$pid/cgroup" 2>/dev/null | head -n 1)"
     if [ -n "$pid" ] && [ -r "$cg/cgroup.procs" ]; then
-      echo "memory $(( $(cat "$cg/memory.current") / 1048576 )) MB; $(awk '$1 ~ /^(usage_usec|nr_periods|nr_throttled)$/ {printf "%s %s ", $1, $2}' "$cg/cpu.stat")"
+      echo "memory $(awk '{printf "%d", $1 / 1048576}' "$cg/memory.current") MB; $(awk '$1 ~ /^(usage_usec|nr_periods|nr_throttled)$/ {printf "%s %s ", $1, $2}' "$cg/cpu.stat")"
       mapfile -t pids < "$cg/cgroup.procs"; t0=$(heal_threads "${pids[@]}"); sleep 2; t1=$(heal_threads "${pids[@]}")
       echo "busiest threads in 2 seconds, percent of one processor: $(awk 'NR == FNR {b[$1] = $3; next} $1 in b && $3 > b[$1] {print ($3 - b[$1]) / 2, $2}' <(echo "$t0") <(echo "$t1") | sort -rn | head -n 5 | awk '{printf "%s%s %d", (NR > 1 ? ", " : ""), $2, $1}')"
       echo "connections by far end and state (01 open, 02 asking, 08 closed there): $(cat "/proc/$pid/net/tcp" "/proc/$pid/net/tcp6" 2>/dev/null | awk '$1 ~ /:$/ && $4 != "0A" {n = split($3, a, ":"); m = split($2, l, ":"); k = (l[m] == "0BB8" ? "visitors" : a[n] == "1538" ? "database" : a[n] == "01BB" ? "https" : "other") " " $4; c[k]++} END {for (k in c) printf "%s: %d, ", k, c[k]}')"
@@ -60,7 +60,7 @@ heal_witness() {
       docker logs -t --since 12m caddy 2>&1 | app_bad_minutes "$dom"
       docker logs --since 12m caddy 2>&1 | app_requests "$dom" | sed 's/^last 15 minutes/last 12 minutes/'
     fi
-  } >> "$out" 2>/dev/null || true
+  ) >> "$out" 2>/dev/null || true
   tail -n 240 "$out" > "$out.new" 2>/dev/null && mv "$out.new" "$out" || true
 }
 
