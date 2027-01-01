@@ -9,8 +9,10 @@ export const investor = (sql, { table = 'app.investor', outbox = 'app.notificati
 };
 /** Cookies written as "name=value". */
 export const withCookies = (site, list) => async (_page, ctx) => { await ctx.addCookies(list.map((c) => { const i = c.indexOf('='); const name = c.slice(0, i); const lock = name.startsWith('__'); return { name, value: c.slice(i + 1), url: lock ? site.replace('http:', 'https:') : site, secure: lock, httpOnly: true, sameSite: 'Lax' }; })); };
-/** Keeps the people whose name the run asked for (SIM_WHO, a pattern) and simulates each; one that stops does not stop the rest. */
-export async function everyone(people, { browser, site, name, simulate }) {
-  const who = new RegExp(`^(${process.env.SIM_WHO || '.*'})$`);
-  for (const [w, o] of Object.entries(people)) if (who.test(w)) await simulate({ browser, site, name, who: w, ...o }).catch((e) => console.log(`${name} ${w}: ${e.message}`));
+/** Simulates the people whose name the run asked for (SIM_WHO, a pattern), on a phone and a computer, `together` at a time. One that stops does not stop the rest. */
+export async function everyone(people, { browser, site, name, simulate, together = 3 }) {
+  const who = new RegExp(`^(${process.env.SIM_WHO || '.*'})$`); const sizes = (process.env.SIM_SIZES ?? 'phone,computer').split(',');
+  const todo = Object.entries(people).filter(([w]) => who.test(w)).flatMap(([w, o]) => sizes.map((s) => ({ w, o, s })));
+  const one = async () => { for (let t = todo.shift(); t; t = todo.shift()) await simulate({ browser, site, name, who: t.w, ...t.o, sizes: [t.s] }).catch((e) => console.log(`${name} ${t.w} ${t.s}: ${e.message}`)); };
+  await Promise.all(Array.from({ length: together }, one));
 }

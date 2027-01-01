@@ -72,6 +72,9 @@ export function VoiceEnhancer({ endpoint = '/api/voice/transcribe', buttonClass 
   const home = el?.closest<HTMLDialogElement>('dialog[open]') ?? null;
   useLayoutEffect(() => { // a window that is moved or scaled measures "fixed" from its own corner
     const b = own.current; if (!b || !box) return;
+    // a panel that floats over the page (the chat) has its own height: the button stands just above it
+    let up = 40; for (let n = box.el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n); if (c.position === 'fixed') { up = Math.max(up, (parseInt(c.zIndex, 10) || 0) + 1); break; } }
+    b.style.zIndex = String(up);
     b.style.margin = '0'; if (!home) return;
     const r = b.getBoundingClientRect(); const x = box.left - r.left, y = box.foot - r.bottom;
     if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) b.style.margin = `${y}px 0 0 ${x}px`;
