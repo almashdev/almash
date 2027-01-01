@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NUDGES, nudgeAllowed, nudgeWait } from './nudge-plan.ts';
+import { NUDGES, nudgeAllowed, nudgeCovers, nudgeWait } from './nudge-plan.ts';
 
 test('the chat speaks first up to four times in a visit: after 45 seconds, then 2, 4 and 6 minutes after the one before', () => {
   const start = 1_000_000;
@@ -13,4 +13,11 @@ test('the chat speaks first up to four times in a visit: after 45 seconds, then 
 test('never in a portal, and never while somebody signs in, books, pays or signs', () => {
   for (const p of ['/', '/services/window-cleaning', '/places/toronto', '/bookshelf-rental']) assert.equal(nudgeAllowed(p), true, p);
   for (const p of ['/staff', '/account/rentals', '/book/loft', '/checkout', '/items/12/book', '/sign-in', '/offer/abc', '/admin/agents']) assert.equal(nudgeAllowed(p), false, p);
+});
+
+test('the bubble gives way to a field or a send button it would lie over, and only to that', () => {
+  const bubble = { left: 100, top: 500, right: 370, bottom: 650 }, at = (left: number, top: number, w = 120, h = 44) => ({ left, top, right: left + w, bottom: top + h });
+  assert.equal(nudgeCovers(bubble, [at(20, 480)]), true, 'a button half under it');
+  assert.equal(nudgeCovers(bubble, [at(0, 440), at(20, 650), at(370, 520)]), false, 'above, below and beside it');
+  assert.equal(nudgeCovers(bubble, [at(150, 550, 0, 0)]), false, 'a field that is not shown');
 });
