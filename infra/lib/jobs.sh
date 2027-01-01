@@ -215,7 +215,7 @@ cmd_job() {
       local work out rc step
       for step in 'overture.mjs' 'items.mjs'; do
         rc=0; work=$(mktemp -d); mkdir -p "$work/scripts"; cp -R "$dir/scripts/sourcing" "$work/scripts/"; cp -R "$dir/kit-supply" "$work/"
-        out=$(job_run_node "$s" "$work" "$shops; MAX_MINUTES=100 HOSTS=16 $run_ts scripts/sourcing/$step") || rc=$?
+        out=$(job_run_node "$s" "$work" "$shops; MAX_MINUTES=100 HOSTS=16 PAGES=50 $run_ts scripts/sourcing/$step") || rc=$?
         rm -rf "$work"; out=$(tail -n 1 <<<"$out")
         if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
           job_run sourcing-refresh "$s" failed '{}'
