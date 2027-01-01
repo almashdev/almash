@@ -37,6 +37,26 @@ app_requests() {
       (group_by(.p) | sort_by(-(map(.ms) | add)) | .[0:12][] | "  \(.[0].p): \(line)")'
 }
 
+# app_bad_minutes <domain>: the minutes in which somebody waited 5 seconds or got no answer, from `docker logs -t` on stdin, as
+# counts: how much was asked, by how many, what was asked most and what was slow. A site that stood still is read here. The same
+# privacy as app_requests: first parts of paths, no address, no name.
+app_bad_minutes() {
+  jq -R -c --arg dom "$1" '
+    try (capture("^(?<t>[0-9-]{10}T[0-9]{2}:[0-9]{2}):[0-9.]+Z .*handled request\\s+(?<j>\\{.*\\})\\s*$") | .t as $t | (.j | fromjson)
+      | select(((.request.host // "") | ascii_downcase) == $dom)
+      | ((.request.headers["User-Agent"] // [""])[0]) as $ua
+      | { t: $t, v: (.request.client_ip // .request.remote_ip // ""), b: ($ua | test("bot|crawl|spider|gpt|claude|perplexity|bytes|ahrefs|semrush"; "i")),
+          s: (.status // 0), ms: ((.duration // 0) * 1000 | round),
+          p: (((.request.uri // "/") | split("?")[0] | split("/")[1] // "") as $f
+              | if $f == "" or ($f | test("^[a-z][a-z-]{0,20}$")) then "/" + $f else "/(other)" end) }) catch empty' |
+    jq -s -r '
+      def top: group_by(.p) | sort_by(-length) | .[0:4] | map("\(.[0].p) \(length)") | join(", ");
+      def slow: map(select(.ms >= 5000 or .s >= 500));
+      group_by(.t) | map(select((slow | length) > 0)) | .[-45:]
+      | if length == 0 then "bad minutes: none" else "bad minutes (somebody waited 5 seconds or got no answer):" end,
+        (.[] | "  \(.[0].t[11:]) \(length) asked by \(map(.v) | unique | length), busiest \(group_by(.v) | map(length) | max), bots \(map(select(.b)) | length); slow or failed \(slow | length), slowest \(map(.ms) | max) ms; asked: \(top); slow: \(slow | top)")'
+}
+
 # crawl_events <domain>: the crawler requests of one site as one JSON object a line, from docker log lines on stdin
 crawl_events() {
   jq -R -c --arg dom "$1" '

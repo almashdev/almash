@@ -52,6 +52,11 @@ q() { jq -r "$1" <<<"$out"; }
 [ "$(q '.[] | select(.m == "2026-12-06T01:10:00Z" and .e == "google") | .ms_max')" = 6200 ] || fail "ms_max: $out"
 [ "$(q '[.[].paths[][0]] | map(select(test("[$;\"?]"))) | length')" = 0 ] || fail "a path kept a character that can break SQL: $out"
 [ "$(q '.[] | select(.m == "2026-12-06T01:10:00Z" and .e == "google") | .paths | map(.[0]) | sort | join(",")')" = "/p_q__z,/rentals/x" ] || fail "paths: $out"
+# the minutes in which somebody waited, for a public log: counts and first parts of paths only
+out=$(app_bad_minutes example.test < "$W/raw")
+grep -q '^  01:10 .*slowest 6200 ms' <<<"$out" || fail "bad minutes: $out"
+if grep -qE '203\.0|p_q|rentals/x' <<<"$out"; then fail "bad minutes name an address or a whole path: $out"; fi
+[ "$(app_bad_minutes nobody.test < "$W/raw")" = "bad minutes: none" ] || fail "bad minutes of a site nobody asked"
 # a lookup is remembered: the pretend getent is gone, the answers stay
 rm "$W/bin/getent"
 crawl_ip_ok 203.0.113.7 || fail "a verified address was not remembered"
