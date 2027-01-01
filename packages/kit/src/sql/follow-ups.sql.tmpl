@@ -38,7 +38,8 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
     union all select o.id, s.at, false from open o cross join lateral app._agent_follow_site(o.email, o.since) s (at)),
   runs as (select x.id, count(*) filter (where x.before is null or x.at - x.before > interval '1 hour')::integer as sent, max(x.at) as last_at, max(x.at) filter (where x.person) as person_at
              from (select u.*, lag(u.at) over (partition by u.id order by u.at) as before from ours u) x group by x.id)
-  select r.id, r.sent, r.last_at, greatest(r.last_at + (array['20 hours', '44 hours', '92 hours'])[r.sent]::interval, r.person_at + interval '2 days') from runs r where r.sent <= 3
+  select r.id, r.sent, r.last_at, greatest(r.last_at + (array['20 hours', '44 hours', '92 hours'])[r.sent]::interval, r.person_at + interval '2 days') from runs r
+   where r.sent <= 3 and r.last_at > p_now - interval '7 days'   -- who heard nothing for a week is left in peace, also on the day the agents are switched on
 $$;
 -- how many messages the agents sent this person since the last thing they did, whatever the item was about
 create function app._agent_follow_sent(p_lead uuid) returns integer
@@ -70,6 +71,13 @@ create function app._agent_follow_watch(p_now timestamptz) returns void
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare v_n integer; v_old timestamptz; v_src text := 'agent_handback:{{ROLE}}:follow_ups_late';
 begin
+  -- one that no agent took by the evening comes back in the morning: a run after midnight, with the new day's budget, would write at night
+  if extract(hour from p_now at time zone 'America/Toronto') not between 9 and 19 then
+    delete from app.agent_item i where i.role = '{{ROLE}}' and i.source = 'routine' and i.status = 'queued' and i.source_ref like '%@follow-%' and not exists (select 1 from app.agent_call c where c.item_id = i.id);
+    -- one that was begun and not finished keeps its record under another name, so that the morning makes a new one
+    update app.agent_item i set status = 'cancelled', finished_at = now(), outcome = 'Nothing was sent by the evening. It comes back in the morning.', source_ref = i.source_ref || '@evening-' || to_char(p_now, 'YYYYMMDD')
+     where i.role = '{{ROLE}}' and i.source = 'routine' and i.status = 'queued' and i.source_ref like '%@follow-%';
+  end if;
   select count(*), min(due_at) into v_n, v_old from app._agent_follow_due(p_now) where due_at < p_now - interval '1 day';
   if v_n > 3 or v_old < p_now - interval '2 days' then
     if not exists (select 1 from app.todo where source = v_src and done_at is null) then
