@@ -9,7 +9,7 @@
 //      brief, the handbook of every business and the thread, and reports done, hand_back or failed with a note for the thread (op finish).
 // The hub's agents have no tool that sends a text, moves money or changes a setting: they read the knowledge folder and write words.
 // REQ-050: the agents of the businesses themselves (one for each staff role of each site) run in the same loop: sites.mjs.
-import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +40,13 @@ const ONCE = process.argv.includes('--once');
 const ACADEMY = process.argv.includes('--academy');
 /** The server's health check reads this file (infra/lib/ops.sh): old means the loop stands still. */
 const beat = () => { try { writeFileSync(join(STATE, 'alive'), new Date().toISOString()); } catch (e) { log('no heartbeat:', e.message); } };
+/** REQ-145: one file for each agent, written when it could ask for work (reached, switched on, trained). The health check names the business whose
+ *  file is old. _model holds how many runs in a row failed: a refused key or an empty account stops every agent while the loop goes on. */
+const mark = (who, text = new Date().toISOString(), onlyNew = false) => {
+  const f = join(STATE, 'seen', who);
+  try { mkdirSync(join(STATE, 'seen'), { recursive: true }); if (!onlyNew || !existsSync(f)) writeFileSync(f, text); } catch (e) { log('no mark:', e.message); }
+};
+let failedRuns = 0;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 async function hub(role, op, args = {}) {
@@ -78,6 +85,17 @@ function spend() {
  *  day's part used or the month near its limit, only who waits, out of the part of the credit kept for them; null when the credit itself is used. */
 export const dayStep = (st) => (st.credit - st.spent < KEEP ? null : st.paused || st.dayOver ? { waiting: true, max_priority: 2 } : st.dayNear ? { max_priority: 2 } : {});
 
+/** REQ-145: each business has its own part of a day, and together they fit in the month's credit: an eighth for the hub, the rest in even
+ *  parts. A new business makes the parts smaller by itself. */
+export function dayShares(credit, businesses) {
+  const day = credit / 31, hub = day / 8;
+  return { hub, ...Object.fromEntries(businesses.map((b) => [b, (day - hub) / businesses.length])) };
+}
+/** What one business spent today. The hub's roles have no business in their name. */
+export const spentBy = (st, biz) => Object.entries(st.roles ?? {}).reduce((n, [role, x]) => n + ((role.includes('_') ? role.slice(0, role.indexOf('_')) : 'hub') === biz ? x.usd : 0), 0);
+/** dayStep for one business: with its own part used, only people who wait are served, and the others keep theirs. */
+export const shareStep = (st, biz, share) => { const s = dayStep(st); return s && spentBy(st, biz) >= share ? { waiting: true, max_priority: 2 } : s; };
+
 /** Lessons are not paid out of the part kept for people who wait. */
 export const noStudy = (st) => Boolean(st.paused || st.dayOver || !dayStep(st));
 
@@ -89,6 +107,8 @@ async function claude({ role = '', ...opts }) {
   LEDGER.hold(budgetUsd, role); // a stop in the middle of the run counts all of it
   const r = await ask({ apiKey: API_KEY, model: MODEL, budgetUsd, maxTurns: MAX_TURNS, timeoutMs: RUN_LIMIT_MS, ...opts });
   LEDGER.settle(r.cost, new Date(), role);
+  failedRuns = r.code === 0 ? 0 : failedRuns + 1;
+  mark('_model', String(failedRuns));
   if (r.usage) log(role, `run cost $${r.cost.toFixed(4)}, ${r.usage.turns} turns, ${r.usage.input} tokens in, ${r.usage.output} out`);
   return r;
 }
@@ -161,16 +181,17 @@ async function register(role) {
   return k;
 }
 
-async function work(role) {
+async function work(role, share) {
   const st = spend();
   if (st.warn) await alertSpend(role, 'warn');
   if (st.paused) await alertSpend(role, 'pause');
-  const step = dayStep(st);
+  const step = shareStep(st, 'hub', share);
   if (!step) {
     await pausedFor(role, `Agents are paused: $${st.spent.toFixed(2)} of the $${st.credit} monthly API credit is used. ${HAND} They restart on ${st.resumes.toISOString().slice(0, 10)}, or when the Admin raises ALMASH_CREDIT_USD.`);
     return false;
   }
   const n = await hub(role, 'next', step.waiting ? { waiting: true } : {});
+  if (!/training/.test(n.why ?? '')) mark(`hub-${role}`);
   if (!n.item) return false;
   log(role, 'takes', n.item.number); // the number only: these logs are public
   const dir = mkdtempSync(join(tmpdir(), `almash-${role}-`));
@@ -265,6 +286,9 @@ async function main() {
   if (cut) log(`the last stop cut a run off: counted at its full budget, $${cut}`);
   if (!roles.length && !sites.length) { console.error('No agent key set (agents/agent.env.example).'); process.exit(2); }
   { const st = spend(); log(`model ${MODEL}; ${roles.length} hub agents, ${sites.length} site agents; used this month $${st.spent.toFixed(2)} of $${st.credit}, pause at $${st.limit.toFixed(2)}; today $${st.today.toFixed(2)} of $${st.dailyCap.toFixed(2)}`); }
+  const shares = dayShares(LEDGER.creditUsd, [...new Set(sites.map((a) => a.biz))]);
+  log('a day for each:', Object.entries(shares).map(([b, x]) => `${b} $${x.toFixed(3)}`).join(', '));
+  for (const who of [...roles.map((r) => `hub-${r}`), ...sites.map((a) => `${a.biz}-${a.role}`)]) mark(who, undefined, true); // from here on its silence counts
   await trainAll(roles, sites);
   if (ACADEMY) return;
   let trained = Date.now(), swept = 0, busy = false;
@@ -273,11 +297,12 @@ async function main() {
     if (Date.now() - trained > DAY_MS) { trained = Date.now(); await trainAll(roles, sites); }
     if (Date.now() - swept > SWEEP_MS) { swept = Date.now(); await sweepSites(sites); }
     busy = false;
-    for (const r of roles) { try { busy = (await work(r)) || busy; } catch (e) { log(r, 'error:', e.message); } }
+    for (const r of roles) { try { busy = (await work(r, shares.hub)) || busy; } catch (e) { log(r, 'error:', e.message); } }
     for (const a of sites) {
-      const step = dayStep(spend());
+      const step = shareStep(spend(), a.biz, shares[a.biz]);
       if (!step) { await sitePause(a, { log, why: 'the budget of this month is used, they start again by themselves.' }); continue; }
       try { const w = await siteWork(a, { run: claude, parse: parseResult, log, step });
+        if (w !== 'untrained') mark(`${a.biz}-${a.role}`);
         // an agent that must study first, with no budget for lessons now: who waits is told, and a person gets it
         if (w === 'untrained' && noStudy(spend())) await sitePause(a, { log, why: 'they study again when the new month starts.' });
         busy = !['idle', 'untrained'].includes(w) || busy; }

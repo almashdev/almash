@@ -5,7 +5,7 @@ import { lessonText, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem,
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dayCap, dayStep, noStudy, onlyIn, parseAnswers, parseResult } from './agent.mjs';
+import { dayCap, dayShares, dayStep, noStudy, shareStep, spentBy, onlyIn, parseAnswers, parseResult } from './agent.mjs';
 import { SafeLedger } from './spend.mjs';
 
 const TOOLS = [{ name: 'read_note', about: 'Read a note.', write: false, params: { number: { type: 'integer' } }, required: ['number'] }, { name: 'reply', about: 'Answer.', write: true, params: { body: { type: 'string' } }, required: ['body'] }];
@@ -147,6 +147,19 @@ test('what may be taken (REQ-143): who waits is served until the credit itself i
   assert.deepEqual(dayStep(l.status()), people, 'over the pause percent, people are still served');
   l.add(0.25);
   assert.equal(dayStep(l.status()), null);
+});
+
+test('each business has its own part of a day, and a month of them fits in the credit (REQ-145)', () => {
+  for (const names of [['ajar', 'boook', 'zillions', 'cleanguys'], ['a', 'b', 'c', 'd', 'e', 'f', 'g']]) {
+    const s = dayShares(10, names);
+    assert.ok(Object.values(s).reduce((a, b) => a + b, 0) * 31 <= 10.000001);
+    assert.ok(names.every((n) => s[n] >= 0.04));
+  }
+  const st = { credit: 10, spent: 1, roles: { ajar_trust_safety: { usd: 0.05 }, ajar_support: { usd: 0.03 }, boook_sales: { usd: 0.01 }, line: { usd: 0.02 }, admin: { usd: 0.01 } } };
+  assert.deepEqual(['ajar', 'boook', 'hub', 'zillions'].map((b) => Math.round(spentBy(st, b) * 100)), [8, 1, 3, 0]);
+  assert.deepEqual(shareStep(st, 'ajar', 0.07), { waiting: true, max_priority: 2 }, 'its part is used: who waits is still answered');
+  assert.deepEqual(shareStep(st, 'boook', 0.07), {}, 'the others keep theirs');
+  assert.equal(shareStep({ ...st, spent: 9.8 }, 'ajar', 0.07), null, 'the month stays the hard limit');
 });
 
 test('the ledger counts what is unsure: a cut run at its full budget, an unreadable file as the whole month', () => {
