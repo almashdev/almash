@@ -6,5 +6,7 @@
  "/staff/documents/x | console error | * | *": "the sample row has a made-up file address: no file stands behind it",
  "/staff/shop | server answers with an error | * | *": "the sample row has a made-up file address: no file stands behind it",
  "/staff/shop | broken picture | * | *": "the sample row has a made-up file address: no file stands behind it",
- "/staff/todos | odd words | div.ptable__long | ": "a sample To do of the app contract test is called contract todo"
+ "/staff/todos | odd words | div.ptable__long | ": "a sample To do of the app contract test is called contract todo",
+ "/staff/todos | dead link | *": "the database tests made these leads and took them away again; a real lead is never removed while it has a To do",
+ "/staff/sales/x | dead link | *": "the sample row has a made-up file address or a lead that the database tests took away"
 }

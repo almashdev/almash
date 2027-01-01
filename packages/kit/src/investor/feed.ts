@@ -16,7 +16,9 @@ export const FEED_DENY: readonly RegExp[] = [
   /`/
 ];
 
-const plain = (s: string): string => s.replace(/\*\*|__/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+/** Marks of our own list, "(REQ-112)", "(0190)", "kit 0.17" or "(2026-12-26)", and a date in front say nothing to an investor: the date stands beside the title. */
+const MARKS = /\s*\((?:[^()]*\bREQ-\d+[^()]*|\d{4}-\d{2}-\d{2}|kit \d[\d.]*|\d{4})\)|,? kit \d+(?:\.\d+)+|^(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}:\s*|\s*\bREQ-\d+\b/g;
+const plain = (s: string): string => s.replace(MARKS, '').replace(/\*\*|__/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 const cleanTitle = (t: string): string => plain(t).replace(/^R\d+[a-z]?\s*(port)?\s*:\s*/i, '').replace(/^[a-z]/, (c) => c.toUpperCase());
 
 /** A title that may not be shown becomes the release's number (`r60-suppliers` is "Release 60"), or "What changed" for a note named by its date. */

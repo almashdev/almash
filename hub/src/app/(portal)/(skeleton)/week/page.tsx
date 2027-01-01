@@ -29,7 +29,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
               {b.money && (b.money.length ? b.money.map((m) => { const t = last ? trend(m.net_cents, m.prev_cents) : null; return (
                 <p key={m.currency} className="h-net"><b>{cents(m.net_cents, m.currency)}</b> net, {m.orders} {m.orders === 1 ? 'order' : 'orders'} {t && <span className={`h-trend ${t.dir}`}>{t.text.replace('the period', 'the week')}</span>}</p>); }) : <p className="muted">No money came in.</p>)}
               <ul className="h-list small">
-                <li><span>To dos done</span><span>{b.todos_done}</span></li>
+                <li><span>To-dos done</span><span>{b.todos_done}</span></li>
                 <li><Link href={`/todos?business=${b.slug}`}>Still open</Link><span>{b.todos_open}{b.todos_late > 0 ? `, ${b.todos_late} late` : ''}</span></li>
                 <li><span>Decisions made</span><span>{b.approved}{b.waiting > 0 ? `, ${b.waiting} waiting` : ''}</span></li>
                 {b.alerts > 0 && <li><span>Alerts raised</span><span>{b.alerts}</span></li>}

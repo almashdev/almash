@@ -9,6 +9,7 @@ import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 import { runMissedCalls } from './missed-calls.ts';
 import { growthReads } from './growth-read.ts';
 import { foundReads } from './found-read.ts';
+import { offerPages } from './offer-pages.ts';
 import { pushTextStops } from './text-stops.ts';
 import { paymentPages } from './payment-pages.ts';
 import { readWaiting } from './waiting.ts';
@@ -87,7 +88,8 @@ const STEPS: readonly Step[] = [
   { name: 'quo', run: quoMinute },
   { name: 'payment_pages', run: paymentPages },
   { name: 'growth_reads', run: growthReads },
-  { name: 'found_reads', run: foundReads }
+  { name: 'found_reads', run: foundReads },
+  { name: 'offer_pages', run: offerPages }
 ];
 
 async function minuteTick(s: State) {

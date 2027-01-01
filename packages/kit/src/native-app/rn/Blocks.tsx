@@ -108,7 +108,7 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{f.options.map((o) => <Button key={o.value} kind={v[f.id] === o.value ? 'primary' : 'quiet'} title={o.label} onPress={() => setV({ ...v, [f.id]: o.value })} />)}</View></View>);
     const k = f.kind;
     return <Field key={f.id} label={f.label} value={String(v[f.id] ?? '')} onChangeText={(x) => setV({ ...v, [f.id]: x })} multiline={k === 'long'} numberOfLines={k === 'long' ? 4 : 1}
-      {...(k === 'email' ? { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'email', textContentType: 'emailAddress' } as const : k === 'number' ? { keyboardType: 'number-pad' } as const : k === 'code' ? { keyboardType: 'number-pad', autoCapitalize: 'none' } as const : k === 'password' ? { autoCapitalize: 'none', secureTextEntry: true } as const : {})}
+      {...(k === 'email' ? { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'email', textContentType: 'emailAddress' } as const : k === 'number' ? { keyboardType: 'decimal-pad' /* an iPhone's number-pad has no point: 12.50 could not be typed */ } as const : k === 'code' ? { keyboardType: 'number-pad', autoCapitalize: 'none' } as const : k === 'password' ? { autoCapitalize: 'none', secureTextEntry: true } as const : {})}
       placeholder={'hint' in f ? f.hint : undefined} />;
   };
   return (

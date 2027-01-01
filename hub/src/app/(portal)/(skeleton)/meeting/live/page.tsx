@@ -4,6 +4,7 @@ import { requireStaff } from '@/lib/server/session';
 import { PageHead } from '@/components/ui';
 import { CallRoom } from '../../../../../../../packages/kit/src/calls/CallRoom.tsx';
 import type { Slide } from '@/components/MeetingDeck';
+import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Staff meeting: live' };
 export const dynamic = 'force-dynamic';
@@ -14,10 +15,13 @@ type State = { admin: boolean; title: string; calls: string; fallback_url: strin
 // outside link is offered instead.
 export default async function MeetingLive() {
   const s = await requireStaff('/meeting/live');
+  // a person with no role yet sees words, not a crash (as /meeting)
+  const team = await call<Me>('portal_me', s.staff_id);
+  if (!team.is_owner && !team.businesses.length) return <PageHead title="Staff meeting" purpose="This opens when you have a role in a business. Ask the owner." />;
   const m = await call<State>('meeting_state', s.staff_id);
   return (
     <>
-      <PageHead title={m.title} purpose="The weekly staff meeting. Your camera and microphone open when you press Join." />
+      <PageHead title="Staff meeting" purpose="The weekly call of the whole team." />
       <CallRoom api="/api/meet" join={{ as: { room: 'meeting' } }} title={m.title} slides={m.deck?.slides ?? []} live={m.admin} fallbackUrl={m.fallback_url} leaveHref="/meeting" />
     </>
   );

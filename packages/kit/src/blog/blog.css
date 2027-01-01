@@ -11,5 +11,7 @@
 .bl__title a:hover { text-decoration: underline; }
 .bl__desc { margin: .25rem 0 0; }
 .bl__body { line-height: 1.7; font-size: 1.05rem; overflow-wrap: anywhere; }
+/* a site whose own reset takes the space off every paragraph ran them together (REQ-149) */
+.bl__body :is(p, ul, ol, blockquote) { margin: 0 0 1rem; }
 .bl__body h2 { font-size: 1.35rem; margin: 2rem 0 .5rem; }
 .bl__body a { color: var(--bl-link, currentColor); text-decoration: underline; text-underline-offset: 2px; }

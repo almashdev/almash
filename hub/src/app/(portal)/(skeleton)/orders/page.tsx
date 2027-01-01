@@ -4,7 +4,7 @@ import { liveList } from '@/lib/server/live';
 import { LiveStatus } from '@/components/LiveParts';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { SavedViews } from '@/components/SavedViews';
-import { Badge, Biz, Filters, PageHead, Table, cents, label, when, type Col } from '@/components/ui';
+import { Badge, Biz, Filters, PageHead, Table, cents, Label, when, type Col } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 
 export const metadata = { title: 'Orders and bookings' };
@@ -24,8 +24,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
   const cols: Array<Col<Row>> = [
     { key: 'number', label: 'Number', className: 'h-cardtitle', render: (r) => <a href={r.url} target="_blank" rel="noreferrer">{r.number}</a> },
     { key: 'business_name', label: 'Brand', render: (r) => <Biz slug={r.business} name={r.business_name} /> },
-    { key: 'kind', label: 'Kind', render: (r) => label(r.kind) },
-    { key: 'status', label: 'Status', render: (r) => <Badge s={r.status_group}>{label(r.status)}</Badge> },
+    { key: 'kind', label: 'Kind', render: (r) => Label(r.kind) },
+    { key: 'status', label: 'Status', render: (r) => <Badge s={r.status_group}>{Label(r.status)}</Badge> },
     { key: 'customer_name', label: 'Customer' },
     { key: 'placed_at', label: 'Placed', render: (r) => when(r.placed_at) },
     { key: 'total_cents', label: 'Total', num: true, render: (r) => cents(r.total_cents, r.currency) },

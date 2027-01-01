@@ -52,6 +52,8 @@ export function fmt(v: unknown): ReactNode {
 
 export { ago, cents, when };
 export const label = (s: unknown) => (typeof s === 'string' ? s.replace(/_/g, ' ') : '');
+/** The same, for a cell of its own: with a capital. */
+export const Label = (s: unknown) => label(s).replace(/^./, (c) => c.toUpperCase());
 
 const TONE: Record<string, string> = {
   urgent: 'b-red', warn: 'b-amber', info: 'b-grey', open: 'b-wait', snoozed: 'b-grey', done: 'b-light',
