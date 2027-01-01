@@ -1,3 +1,4 @@
+import { stop } from '../../../../../packages/kit/src/time/clock.ts';
 import Link from 'next/link';
 import { gscConfig } from '@/integrations/search';
 import { when } from '@/lib/when';
@@ -36,7 +37,7 @@ export default async function SeoPage({ searchParams }: { searchParams: Promise<
               <div className="tile"><b>{d.link.clicks.toLocaleString('en-CA')}</b>Clicks</div><div className="tile"><b>{d.link.impressions.toLocaleString('en-CA')}</b>Shown</div>
               <div className="tile"><b>{pct(d.link.ctr) || '0%'}</b>Click rate</div><div className="tile"><b>{pos(d.link.position) || 'none'}</b>Average position</div>
             </div>
-            <p>{d.link.property ?? 'Property not picked yet'}, connected as {d.link.account_email ?? 'a Google account'}. {d.link.last_sync_at ? `Last read ${when(d.link.last_sync_at)}, for ${d.link.window_start} to ${d.link.window_end}.` : 'Not read yet: the first read happens within an hour.'} {d.link.sitemap_at ? `Sitemap sent ${when(d.link.sitemap_at)}.` : ''}</p>
+            <p>{d.link.property ?? 'Property not picked yet'}, connected as {d.link.account_email ?? 'a Google account'}. {d.link.last_sync_at ? `Last read ${when(d.link.last_sync_at)}, for ${d.link.window_start} to ${d.link.window_end}.` : 'Not read yet: the first read happens within an hour.'} {d.link.sitemap_at ? `Sitemap sent ${stop(when(d.link.sitemap_at))}` : ''}</p>
             {d.link.last_error && <p role="alert">{d.link.last_error}</p>}
             {admin && <form action={disconnectGsc}><button type="submit" className="btn btn--quiet">Disconnect Google</button></form>}
           </>
