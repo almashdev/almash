@@ -19,7 +19,8 @@ type Promo = { id: string; business: string; business_name: string; is_admin: bo
 type Week = { business: string; business_name: string; week_of: string; open: number; owner: number; live: number; links: Array<{ name: string; url: string }> };
 type Engine = 'chatgpt' | 'gemini' | 'claude';
 type Found = { business: string; business_name: string; week_of: string; addresses: number | null; faults: string[]; named: Partial<Record<Engine, number[]>> | null };
-type View = { found: Found[]; is_owner: boolean; businesses: Biz[]; targets: Target[]; promos: Promo[]; no_date: string[]; weeks: Week[]; posts: PostState[]; months: Month[] };
+type Offer = { business: string; business_name: string; offered: number; sent_on: string | null; done: boolean; error: string | null };
+type View = { found: Found[]; offers: Offer[]; is_owner: boolean; businesses: Biz[]; targets: Target[]; promos: Promo[]; no_date: string[]; weeks: Week[]; posts: PostState[]; months: Month[] };
 
 const ENGINE: Record<Engine, string> = { chatgpt: 'ChatGPT', gemini: 'Gemini', claude: 'Claude' };
 const KIND = { profile: 'Profile', directory: 'Directory', backlink: 'Link to ask for', post: 'Our post' };
@@ -92,6 +93,11 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     { key: 'faults', label: 'Our site, read as a search engine', render: (f) => f.addresses === null ? <span className="muted">Not read</span> : f.faults.length ? <><Badge s="urgent">Fault</Badge>{f.faults.map((x) => <div className="small" key={x}>{x}</div>)}</> : <Badge s="live">Good</Badge> },
     { key: 'addresses', label: 'In the sitemaps', num: true, render: (f) => f.addresses?.toLocaleString('en-CA') ?? '' }, named('chatgpt'), named('gemini'), named('claude')
   ];
+  const offers: Array<Col<Offer>> = [
+    { key: 'business_name', label: 'Business' }, { key: 'offered', label: 'Pages told so far', num: true, render: (o) => o.offered.toLocaleString('en-CA') },
+    { key: 'sent_on', label: 'Last send', render: (o) => o.sent_on ? day(o.sent_on) : 'None yet' },
+    { key: 'error', label: 'State', render: (o) => o.error ? <><Badge s="urgent">Tries again tomorrow</Badge><div className="small">{o.error}</div></> : <Badge s={o.done ? 'live' : 'info'}>{o.done ? 'Every page told' : 'More each day'}</Badge> }
+  ];
   return (
     <>
       <PageHead title="Growth" purpose="Listings, links and promos for each business.">
@@ -111,6 +117,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
       {view === 'posts' && <Table cols={ready} rows={mine(posts)} rowKey={(p) => `${p.business}-${p.code}`} caption="Ready posts" empty="No ready post for this business." testId="growth-posts" sort={false} />}
       {view === 'found' && <>
         <Table cols={found} rows={mine(v.found)} rowKey={(f) => `${f.business}-${f.week_of}`} caption="Found online, by week" empty="The first read shows within the hour." testId="growth-found" sort={false} />
+        <Table cols={offers} rows={mine(v.offers)} rowKey={(o) => o.business} caption="Pages told to Bing" empty="The first send is within minutes of the site opening." testId="growth-offers" sort={false} />
         {v.businesses.filter((b) => FOUND_QUESTIONS[b.slug] && (!sp.business || b.slug === sp.business)).map((b) => (
           <Card key={b.slug} title={`The ten questions for ${b.name}`}>
             <p className="small muted">Ask each one in ChatGPT, Gemini and Claude once a week, in these words, then record which ones named {b.name}.</p>

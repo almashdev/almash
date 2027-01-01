@@ -8,6 +8,7 @@ const path = require('node:path');
 const FROM = '- (void)updateContentScrollViewEdgeEffectsIfExists\n{\n';
 const TO = `- (void)registerDescendantScrollView:(UIScrollView *)scrollView fromMarker:(UIView *)marker
 {
+  [AlmashListTop list:scrollView isOf:self.controller];
   [self.controller setContentScrollView:scrollView forEdge:NSDirectionalRectEdgeTop];
   [self updateContentScrollViewEdgeEffectsIfExists];
   // a list that comes after its page was waiting starts under the small title: at its top the large one stands
@@ -27,12 +28,35 @@ ${FROM}`;
 // React Native takes 0 for a list's top. Under the system's bar the top is above 0 by the bar's height, so any keyboard, and the one
 // an iPhone Duo speaks of as it is opened, moved a page at its top up under its bar and hid the first line.
 const TOP_FROM = '@implementation RNSScreenView {\n';
+// React Native keeps a list that has gone and gives it to another page. The bar it was named to must let go of it first: a bar that still
+// names a list of another page sent iOS round in circles, and the app closed the second time somebody opened an iPhone Duo.
 const TOP_TO = `@interface AlmashListTop : NSObject
++ (void)list:(UIScrollView *)list isOf:(UIViewController *)page;
 @end
 
 @implementation AlmashListTop
+static NSMapTable<UIScrollView *, UIViewController *> *almashPages;
+
++ (void)list:(UIScrollView *)list isOf:(UIViewController *)page
+{
+  if (list == nil) return;
+  if (almashPages == nil) almashPages = [NSMapTable weakToWeakObjectsMapTable];
+  UIViewController *before = [almashPages objectForKey:list];
+  if (before != nil && before != page && [before contentScrollViewForEdge:NSDirectionalRectEdgeTop] == list) {
+    [before setContentScrollView:nil forEdge:NSDirectionalRectEdgeTop];
+  }
+  if (page == nil) [almashPages removeObjectForKey:list]; else [almashPages setObject:page forKey:list];
+}
 + (void)load
 {
+  Method gone = class_getInstanceMethod([RCTScrollViewComponentView class], @selector(prepareForRecycle));
+  if (gone != nil) {
+    void (*then)(id, SEL) = (void (*)(id, SEL))method_getImplementation(gone);
+    method_setImplementation(gone, imp_implementationWithBlock(^(RCTScrollViewComponentView *me) {
+      [AlmashListTop list:me.scrollView isOf:nil];
+      then(me, @selector(prepareForRecycle));
+    }));
+  }
   Method m = class_getInstanceMethod([RCTScrollViewComponentView class], @selector(scrollTo:y:animated:));
   if (m == nil) return;
   void (*was)(id, SEL, double, double, BOOL) = (void (*)(id, SEL, double, double, BOOL))method_getImplementation(m);
