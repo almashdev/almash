@@ -1466,6 +1466,15 @@ How to use this file:
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
 
+### REQ-156 Every alert opens what it is about, reads clearly and comes once
+- Status: in progress
+- Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
+- Owner: "there's a lot of alerts that I click on and it just doesn't go anywhere in the app. Like, you have to do a full audit of all of the automated texts, emails, alerts. There's also just a lot of repetitive alerts that are just kind of weird."
+- Rule: an alert, text or email of any business opens the exact record it is about, for every person who gets it, on the site and in the app. It says in plain words what happened; on a Lock Screen with no name, number or amount. One matter gives one alert. Dates read "January 2, 2:05 pm". A release stops when the database links to a page that does not exist.
+- Proof: packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, hub/db/migrations/0055_alerts_clear.sql, site/db/migrations/0039_alerts_clear.sql
+- Test: packages/kit/src/ci/alert-links.test.ts, hub/db/tests/01_schema.sql
+- Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator.
+
 ### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take
 - Status: done
 - Asked: Jan 1 2027 17:30 to 17:33 UTC (Toronto 12:30 to 12:33)

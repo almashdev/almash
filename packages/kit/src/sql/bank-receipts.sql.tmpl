@@ -292,10 +292,10 @@ end $$;
 -- What waits for the site's AI, with everything it may choose from. Proven ones only, between minute 4 and 20.
 create function app.bank_receipt_ai_due() returns jsonb
 language sql stable security definer set search_path = app, pg_temp as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'sender', r.sender_name, 'amount_cents', r.amount_cents, 'message', r.memo, 'sent', to_char(r.sent_at at time zone '{{TIMEZONE}}', 'Mon FMDD HH24:MI'), 'code', r.note, 'orders', c.list)), '[]')
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'sender', r.sender_name, 'amount_cents', r.amount_cents, 'message', r.memo, 'sent', to_char(r.sent_at at time zone '{{TIMEZONE}}', 'FMMonth FMDD, FMHH12:MI am'), 'code', r.note, 'orders', c.list)), '[]')
     from (select * from app.bank_receipt b where b.status = 'new' and b.ai_at is null and b.asked_at is null and app._bank_missing(b) is null and b.received_at between now() - interval '20 minutes' and now() - interval '4 minutes' order by b.received_at limit 5) r
     cross join lateral (select jsonb_agg(jsonb_build_object('order', k.number, 'customer', k.names[1], 'owed_cents', k.owed_cents, 'found', k.why,
-        'words', (select jsonb_agg(to_char(w.at at time zone '{{TIMEZONE}}', 'Mon FMDD HH24:MI') || case when w.mine then ' us: ' else ' customer: ' end || left(w.body, 240) order by w.at)
+        'words', (select jsonb_agg(to_char(w.at at time zone '{{TIMEZONE}}', 'FMMonth FMDD, FMHH12:MI am') || case when w.mine then ' us: ' else ' customer: ' end || left(w.body, 240) order by w.at)
                     from (select * from app._bank_words(k.item, r.sent_at - interval '72 hours', r.sent_at + interval '2 hours') order by at desc limit 10) w)) order by k.by_number desc, k.name_full desc, k.signs desc) as list
       from (select * from app._bank_candidates(r::app.bank_receipt) x where x.over <= 100 order by x.by_number desc, x.name_full desc, x.signs desc limit 10) k) c
    where c.list is not null $$;
