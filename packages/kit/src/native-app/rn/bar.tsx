@@ -90,7 +90,7 @@ function Menu({ open, groups, onClose }: { open: boolean; groups: BarItem[][]; o
     <Modal visible={open} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close the menu" />
       <View accessibilityRole="menu" style={[s.menu, { top: insets.top + space.s, right: insets.right + space.s, borderRadius: look.corner, backgroundColor: c.card, borderColor: c.line }]}>
-        <ScrollView bounces={false}>
+        <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
           {(inside?.items ? [inside.items] : groups).map((g, n) => <View key={n} style={n ? { borderTopWidth: 1, borderColor: c.line, marginTop: 6, paddingTop: 6 } : null}>{g.map((i, k) => {
             const pic = icon(i);
             return (

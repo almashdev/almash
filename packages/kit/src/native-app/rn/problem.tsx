@@ -38,7 +38,7 @@ export function startErrorReports(o: ErrorReports): void {
 function ScreenProblem({ retry }: { retry: () => void }) {
   const { c } = useTheme();
   return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.m }} testID="page-problem">
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: c.bg }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.m }} testID="page-problem">
       <H2>This page did not open</H2>
       <P>Something went wrong and we have been told. Try again, or go back.</P>
       <Button title="Try again" onPress={retry} />
