@@ -22,6 +22,21 @@ Not open: BuyBack (buybackprogram.ca is not registered), TokenRocket (tokenrocke
 
 What stands out: ChatGPT picks local companies from Google business profiles with star ratings. A verified profile with real reviews is the strongest step for CleanGuys and Zillions, and only the owner can do it (docs/owner/business-profiles.md).
 
+## After, January 1 2027, 11:45 UTC
+
+| | CleanGuys | Ajar | Boook | Zillions | almash.ca |
+|---|---|---|---|---|---|
+| Addresses in the sitemaps | 14,293 | 73,089 | 27,436 | 15,575 | 24 |
+| Faults a crawler meets (the hub's own read) | none | none since 11:44 | none | none | none |
+| Answer pages, read live one by one | 10 of 10 | 10 of 10 | 10 of 10 | 10 of 10 | not planned |
+| Pages Bing took by IndexNow, waiting | 27, 0 | 31, 0 | 15, 0 | 17, 0 | on |
+| Search Console sitemaps, Bing Webmaster | wait for the owner's sign-in | same | same | same | same |
+| ChatGPT and Gemini | asked again each Monday | same | same | same | not asked |
+
+Sitemap addresses on Boook, CleanGuys and almash.ca also grew from other releases of the same week.
+
+Ajar stopped answering from about 10:42 to 10:57 UTC after its release: each answer page asked the database six slow questions for each visitor. The questions are fast now (1.8 s became 0.03 s), equal ones are asked once, and the figures are read once an hour behind the page. Twelve answer pages at once took under 0.5 s each on the live site. CleanGuys has no live figures on its pages, Zillions reads its price list once for the whole site and Boook keeps its counts.
+
 ## How the questions are asked
 
 ChatGPT signed out, Gemini signed in, one message per business: "Answer each question on its own in one or two sentences, with web search, and name the companies you would call/use." and then the ten questions. A question counts when the answer names the business or links to its site. Record with the server job `answers-record` (hub), for example `2027-01-01 chatgpt cleanguys=- ajar=3,7 boook=- zillions=1`: the numbers of the questions that named us, or `-` for none.
