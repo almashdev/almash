@@ -20,3 +20,8 @@ test('a release and each server job stand on their own, and are told for one day
   const job = (at, c, t) => run(at, c, { event: 'workflow_dispatch', path: '.github/workflows/server-job.yml', display_title: t });
   assert.deepEqual(names([job(1, 'failure', 'server-job a'), job(2, 'success', 'server-job b'), job(2, 'failure', 'server-job c'), run(2, 'failure', { event: 'workflow_dispatch', path: '.github/workflows/ci.yml', display_title: 'ci' })]).sort(), ['ci 1', 'server-job c 1']);
 });
+test('a nightly job started on the live branch is one job with its old schedule, whichever train it ran on', () => {
+  const live = (at, c, train) => run(at, c, { event: 'workflow_dispatch', head_branch: `release/${train}`, display_title: `run ${train}` });
+  assert.deepEqual(names([run(1, 'failure'), live(2, 'success', 'b')]), []);
+  assert.deepEqual(names([live(1, 'failure', 'a'), live(2, 'failure', 'b')]), ['catalog 2']);
+});
