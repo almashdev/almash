@@ -1702,5 +1702,17 @@
     "done_when": "the per-business limit and alert are live on the server; each business whose domain opens later has its agents on the same day; the CarmaCars rules of Dec 31 (learn from what staff wrote, follow up every lead and visit) are carried over with their tests.",
     "proof": "Jan 1 2027 07:08 UTC, read on the server: 20 of 20 agents of the four open businesses and 3 of 3 of the hub are on and trained. agents/agent.mjs (dayShares, shareStep, mark), infra/lib/ops.sh (agents_watch_each), agents/briefs/site.md.",
     "test": "agents/sites.test.mjs, infra/tests/agents-watch.test.sh"
+  },
+  {
+    "id": "REQ-150",
+    "title": "Every business has every CarmaCars feature that fits it, live, and the builds never drift apart again",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 31 2026 17:25 UTC and 17:47 UTC (owner; Toronto Dec 31, 12:25 pm and 12:47 pm)",
+    "owner_quote": "\"And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP.\" And at 12:47 pm: \"Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type.\"",
+    "rule": "emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.",
+    "done_when": "the ledger has no open line for a business that is live, every claim in it passes against code and live version, and a daily check fails and says what is missing as soon as CarmaCars gets a feature the ledger does not know.",
+    "proof": "docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)",
+    "test": "scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts"
   }
 ]
