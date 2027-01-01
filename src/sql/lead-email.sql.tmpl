@@ -1,0 +1,53 @@
+-- Staff email a lead from the site (kit email, REQ-112; reference platform REQ-1280). The email is queued in the brand's own outbox as a
+-- transactional reply (no unsubscribe link needed), from the brand's own address, and kept on the lead with who sent it.
+-- Apply after platform.sql.tmpl. Placeholder: {{STAFF_TABLE}}.
+-- The brand writes three functions BEFORE this file, over its own tables:
+--   app.lead_email_to(p_staff uuid, p_id text) returns text      the lead's address; refuses a lead this person may not see; null when none
+--   app.lead_email_put(p_to text, p_subject text, p_html text, p_text text) returns void       one row in the outbox, category transactional
+--   app.lead_email_done(p_staff uuid, p_id text, p_subject text, p_body text) returns void
+--                                  the note on the lead, the first reply and last contact, new to contacted, its To do, the activity
+-- and its door calls app.lead_email_send(staff, p) for the roles that work leads.
+create table app.lead_email_sent (
+  id        bigint generated always as identity primary key,
+  lead_id   text not null check (length(lead_id) between 1 and 80),
+  staff_id  uuid references {{STAFF_TABLE}} (id) on delete set null,
+  subject   text not null check (length(subject) between 1 and 200),
+  body_hash text not null,
+  sent_at   timestamptz not null default now()
+);
+create index lead_email_sent_lead on app.lead_email_sent (lead_id, sent_at desc);
+create index lead_email_sent_staff on app.lead_email_sent (staff_id);
+alter table app.lead_email_sent enable row level security;
+revoke all on app.lead_email_sent from public, anon, authenticated;
+grant select on app.lead_email_sent to service_role;
+
+-- p: id (the lead), subject and body as typed, html and text as the server made them from those (kit email, sendLeadEmail)
+create function app.lead_email_send(p_staff uuid, p jsonb) returns jsonb
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare
+  v_id text := left(btrim(coalesce(p ->> 'id', '')), 80);
+  v_subject text := btrim(regexp_replace(coalesce(p ->> 'subject', ''), '\s+', ' ', 'g'));
+  v_body text := btrim(replace(coalesce(p ->> 'body', ''), E'\r', ''), E' \n\t');
+  v_to text; v_first boolean;
+begin
+  if p_staff is null then raise exception 'Sign in first.' using errcode = 'P0001'; end if;
+  if length(v_subject) not between 1 and 200 then raise exception 'Write a subject of up to 200 characters.' using errcode = 'P0001'; end if;
+  if length(v_body) not between 2 and 20000 then raise exception 'Write a message of 2 to 20,000 characters.' using errcode = 'P0001'; end if;
+  if coalesce(p ->> 'html', '') = '' or coalesce(p ->> 'text', '') = '' then raise exception 'The email was not made. Try again.' using errcode = 'P0001'; end if;
+  v_to := nullif(lower(btrim(app.lead_email_to(p_staff, v_id))), '');
+  if v_to is null then raise exception 'This lead left no email address.' using errcode = 'P0001'; end if;
+  if not app.email_may_send(v_to, 'transactional') then raise exception 'Email to this address does not arrive. Reach them another way.' using errcode = 'P0001'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('lead_email:' || v_id, 0));
+  -- Send tapped twice is one email
+  if exists (select 1 from app.lead_email_sent where lead_id = v_id and staff_id = p_staff and body_hash = md5(v_subject || v_body) and sent_at > now() - interval '2 minutes') then
+    return jsonb_build_object('ok', true, 'again', true);
+  end if;
+  if not app.rate_check('lead_email:' || p_staff, 60, '1 hour') then raise exception 'That is a lot of emails in one hour. Wait a little, then send the next one.' using errcode = 'P0001'; end if;
+  v_first := not exists (select 1 from app.lead_email_sent where lead_id = v_id);
+  insert into app.lead_email_sent (lead_id, staff_id, subject, body_hash) values (v_id, p_staff, v_subject, md5(v_subject || v_body));
+  perform app.lead_email_put(v_to, v_subject, p ->> 'html', p ->> 'text');
+  perform app.lead_email_done(p_staff, v_id, v_subject, v_body);
+  return jsonb_build_object('ok', true, 'first', v_first);
+end $$;
+revoke all on function app.lead_email_send(uuid, jsonb), app.lead_email_to(uuid, text), app.lead_email_put(text, text, text, text), app.lead_email_done(uuid, text, text, text) from public, anon, authenticated;
+grant execute on function app.lead_email_send(uuid, jsonb), app.lead_email_to(uuid, text), app.lead_email_put(text, text, text, text), app.lead_email_done(uuid, text, text, text) to service_role;
