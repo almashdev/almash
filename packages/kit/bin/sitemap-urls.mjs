@@ -13,7 +13,9 @@ export async function sitemapUrls(BASE, MAX_FILES = 16) {
   const robots = await get(`${BASE}/robots.txt`).catch(() => '');
   let level = [...robots.matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => local(m[1])).filter(Boolean);
   if (!level.length) level = [`${BASE}/sitemap.xml`];
-  const read = (f) => Promise.race([get(f), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 60000))]).catch(() => '');
+  const once = (f) => Promise.race([get(f), new Promise((_, no) => setTimeout(() => no(new Error(`${f}: timeout`)), 60000))]);
+  // a file that is refused once (a site still waking up after its deploy) is asked for twice more, as a search engine does; what stays refused is said
+  const read = async (f) => { for (let n = 1; ; n++) { try { return await once(f); } catch (e) { console.error(`sitemap, try ${n}: ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ''}`); if (n === 3) return ''; await new Promise((r) => setTimeout(r, n * 5000)); } } };
   // a family is the file's folder and the first two words of its name, digits dropped: sitemap-places-bodyshop.brake.1.xml and
   // sitemap-places-detailing.wash.2.xml are "sitemap-places", sitemaps/core-7.xml is "sitemaps/core"
   const family = (f) => { const p = new URL(f).pathname; const dir = p.slice(0, p.lastIndexOf('/') + 1); return dir + p.slice(dir.length).replace(/\d+/g, '').split(/[-._]+/).filter(Boolean).slice(0, 2).join('-'); };
