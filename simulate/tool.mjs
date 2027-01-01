@@ -114,7 +114,7 @@ export async function simulate(o) {
       // a person scrolls a control out from under a bar that stays on the screen, and closes an open menu: only what is still covered then is a fault.
       // A page that somebody else's work just refreshed (three people are at it) has no such control any more: no fault either
       const again = async (e) => { if (!/intercepts pointer events/.test(e.message)) { if (/Timeout/.test(e.message) && !await sees(it.k)) return; await wait(400); await act(); return; } await page.keyboard.press('Escape').catch(() => {}); await el.evaluate((x) => x.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(300); await act(); };
-      try { await act().catch(again); } catch (e) { const m = /<([^>]{0,160})[^\n]*intercepts pointer events/.exec(e.message); return { found: [{ k: m ? 'covered by another part' : 'cannot be pressed', t: m ? m[1].slice(0, 110) : e.message.split('\n')[0].slice(0, 90) }], stuck: true }; }
+      try { await act().catch(again); } catch (e) { const m = /<([^>]{0,160})[^\n]*intercepts pointer events/.exec(e.message); return { found: [{ k: m ? 'covered by another part' : 'cannot be pressed', t: m ? m[1].slice(0, 110) : `${e.message.split('\n')[0].slice(0, 60)} ${/- (element [^\n]*(?:not|outside)[^\n]*|waiting for locator[^\n]*)/.exec(e.message)?.[1] ?? ''}`.trim().slice(0, 120) }], stuck: true }; }
       await wait(120); await settle(1600);
       const moved = page.url() !== url0; let quiet = false; if (!moved && acts === a0 && it.tag !== 'SELECT' && !it.chosen) { await wait(500); quiet = acts === a0 && !(await page.evaluate(() => window.__act).catch(() => 1)); }
       if (quiet) found.push({ k: 'nothing happens when it is pressed', t: '' }); for (const e of errors.splice(0)) found.push(e);
