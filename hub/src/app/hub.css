@@ -261,10 +261,12 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
   .h-call, .h-undo { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .h-undo { width: calc(100vw - 24px); }
 }
-@media (max-width: 640px) {
-  /* a thumb needs 44 px */
+/* a thumb needs 44 px: every phone, and a tablet or a phone on its side */
+@media (max-width: 640px), (pointer: coarse) {
   .btn, .btn--sm, .input, .select, .h-sort select, .h-bulk .input, .h-search .input, .h-filters button, .h-more > summary { min-height: 44px; }
   .h-tabs a, .h-filters a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 640px) {
   .h-dots a { min-height: 44px; } .h-pick { min-width: 44px; min-height: 44px; margin: 0; } .h-aq__check { width: 24px; height: 24px; }
   /* one row of filters that slides, never a wall of chips */
   .h-tabs, .h-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--s3)); padding-inline: var(--s3); scroll-padding-inline: var(--s3); margin-bottom: var(--s2); }

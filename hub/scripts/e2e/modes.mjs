@@ -5,7 +5,7 @@
 import { chromium, control, inspect, signIn, watch } from './lib.mjs';
 
 const browser = await chromium.launch(); const { page } = await signIn(browser, 'owner'); const eyes = watch(page); let bad = 0, opened = 0;
-const PAGES = ['/today', '/inbox', '/inbox?tab=work', '/todos', '/leads', '/orders', '/visitors', '/people?q=avery', '/admin', '/admin/zillions', '/admin/zillions/staff_read/work_board', '/businesses', '/cards', '/money', '/week', '/alerts', '/activity', '/reports'];
+const PAGES = ['/today', '/inbox', '/inbox?tab=work', '/waiting', '/todos', '/leads', '/orders', '/visitors', '/people?q=avery', '/admin', '/admin/zillions', '/admin/zillions/staff_read/work_board', '/businesses', '/cards', '/money', '/week', '/alerts', '/activity', '/reports'];
 for (const mode of (process.argv[2] ?? 'down,slow,error,bad,empty,many').split(',')) {
   await control(`/mode?biz=${mode === 'many' || mode === 'empty' ? '*' : 'zillions'}&to=${mode}`);
   await control('/sql', `update hub.sync_state set last_ok_at = now() - interval '1 hour'`);

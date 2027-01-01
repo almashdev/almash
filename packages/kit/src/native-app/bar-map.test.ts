@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { keepsPlace, layBar, layItems, planFor, tabTitle, unnamed, type BarMap } from './bar-map.ts';
+import { keepsPlace, layBar, layItems, planAt, planFor, tabTitle, unnamed, type BarMap } from './bar-map.ts';
 
 const all = () => true;
 const names = (l: { label: string }[]) => l.map((i) => i.label);
@@ -45,6 +45,7 @@ test('the iPhone plugin changes the library once, and stops the build when the l
   const once = barFollows('#import "RNSScreen.h"\n@implementation RNSScreenView {\na\n- (void)updateContentScrollViewEdgeEffectsIfExists\n{\nb');
   assert.match(once, /registerDescendantScrollView[\s\S]+updateContentScrollViewEdgeEffectsIfExists\n\{\nb$/);
   assert.match(once, /^#import "RNSScreen\.h"\n#import <objc\/runtime\.h>\n@interface AlmashTyping[\s\S]+UIKeyboardDidShowNotification[\s\S]+@end\n@interface AlmashListTop[\s\S]+@end\n\n@implementation RNSScreenView \{\na/, 'a keyboard never covers the box somebody types in, and leaves a page at its top where it stands');
+  assert.match(once, /if \(line < 0\) by = line;/, 'a line hidden behind the bar comes back into view');
   assert.equal(barFollows(once), once);
   assert.throws(() => barFollows('another library'), /RNSScreen\.mm changed/);
 });
@@ -63,4 +64,12 @@ test("a list under the iPhone's bar keeps the space between its rows, which lie 
 test('an opened page takes the lower bar, a tab and a page with a search keep their place', () => {
   const keeps = (tab: boolean, search: boolean, under = true) => keepsPlace({ under, tab, search });
   assert.deepEqual([keeps(false, false), keeps(true, false), keeps(false, true), keeps(true, true, false)], [false, true, true, false]);
+});
+
+test('large words on a phone leave one button in sight on a tab, so its name stands whole', () => {
+  const plan = { main: ['create', 'search', 'alerts'] }, phone = { width: 393, fontScale: 1.79 };
+  assert.deepEqual(layBar(planAt(plan, true, phone), () => true, true), { lead: [], main: ['create'], more: ['search', 'alerts'] });
+  assert.equal(planAt(plan, false, phone), plan, 'an opened page says its name itself');
+  assert.equal(planAt(plan, true, { width: 393, fontScale: 1.2 }), plan);
+  assert.equal(planAt(plan, true, { width: 1024, fontScale: 1.79 }), plan);
 });

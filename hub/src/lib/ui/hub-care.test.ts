@@ -33,7 +33,7 @@ test('no pop-up button sits inside a paragraph (a dialog there breaks the page w
 });
 
 test('pages people leave open refresh by themselves', () => {
-  for (const p of ['today', 'inbox', 'todos', 'alerts', 'leads', 'orders', 'activity', 'unanswered', 'visitors']) assert.match(read(`app/(portal)/(skeleton)/${p}/page.tsx`), /<LiveRefresh/, p);
+  for (const p of ['today', 'waiting', 'inbox', 'todos', 'alerts', 'leads', 'orders', 'activity', 'unanswered', 'visitors']) assert.match(read(`app/(portal)/(skeleton)/${p}/page.tsx`), /<LiveRefresh/, p);
 });
 
 test('snooze: mornings are 9:00 in Toronto in winter and in summer, and never past 7 days', () => {

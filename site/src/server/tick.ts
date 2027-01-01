@@ -49,7 +49,8 @@ const JOBS: readonly Job[] = [
   { name: 'gsc', every: 30, run: syncSearchConsole },
   { name: 'indexnow', every: 60, run: announce },
   { name: 'notes', every: 60, run: () => runNotes() },
-  { name: 'housekeeping', every: 60, run: () => call('housekeeping') }
+  { name: 'housekeeping', every: 60, run: () => call('housekeeping') },
+  { name: 'visit_purge', every: 1440, run: () => call('visit_live_purge') }
 ];
 
 const g = globalThis as unknown as { __siteTick?: { started: boolean; running: boolean } };

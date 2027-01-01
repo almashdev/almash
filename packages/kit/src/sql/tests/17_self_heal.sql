@@ -49,6 +49,15 @@ insert into app.rate_limit_hits (key, window_start, window_length) values ('heal
 insert into app.sso_jti (jti, expires_at) values ('heal-old-token', now() - interval '1 hour');
 select test.eq('purge_expired clears what is past its time', app.heal_run_action('purge_expired', '{}', null) ->> 'sso_jti', '1');
 select test.eq('and keeps a limit that still counts', (select string_agg(key, ',') from app.rate_limit_hits where key like 'heal-%'), 'heal-now');
+-- right after a deploy: one visitor's burst of broken requests never brings the previous build back, a fault that goes on does
+delete from app.site_error;
+update app.heal_server_state set deployed_at = now() - interval '12 minutes', web_tag = 'new', previous_tag = 'old';
+insert into app.site_error (kind, path, message, signature, at) select 'server', '/', 'Broken request', 'sig-request', date_trunc('minute', now()) - make_interval(mins => 2 + (n % 2) * 2) from generate_series(1, 27) n;
+select test.eq('a burst in two minutes after a deploy is no bad build', (select count(*)::int from app.heal_signals() where key = 'deploy_errors'), 0);
+insert into app.site_error (kind, path, message, signature, at) select 'server', '/', 'Broken page', 'sig-page', date_trunc('minute', now()) - make_interval(mins => n) from generate_series(5, 7) n;
+select test.eq('errors minute after minute are', (select count(*)::int from app.heal_signals() where key = 'deploy_errors'), 1);
+delete from app.site_error;
+update app.heal_server_state set deployed_at = null, web_tag = null, previous_tag = null;
 -- Admin side
 select id as pb_disk from app.heal_playbook where key = 'server.disk' \gset
 select id as pb_rerun from app.heal_playbook where key = 'tick.rerun' \gset

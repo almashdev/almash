@@ -1,4 +1,5 @@
 import { readScripts } from '../phone/script-text.ts';
+import { FOUND_QUESTIONS } from '@/content/found-questions';
 import { GROWTH_POSTS } from '@/content/growth-posts';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
@@ -238,6 +239,12 @@ const H: Record<string, Handler> = {
   'customer.switch': async (s, raw) => {
     const p = z.object({ business: slug.optional(), on: z.boolean() }).parse(raw);
     await call('customer_switch', s.staff_id, p.business ?? null, p.on);
+    return ok();
+  },
+  // 0045: a change on a pay page is ours; the causes the owner read go along, so a newer finding is never accepted unseen
+  'payment.accept': async (s, raw) => {
+    const p = z.object({ business: slug, path: z.string().max(200), causes: z.array(z.string().max(400)).min(1).max(12) }).parse(raw);
+    await call('payment_page_accept', s.staff_id, p.business, p.path, arr(p.causes));
     return ok();
   },
   'card.save': async (s, raw) => {
@@ -481,6 +488,13 @@ const H: Record<string, Handler> = {
     const post = GROWTH_POSTS.find((x) => x.business === p.business && x.code === p.code);
     if (!post) return { ok: false, message: 'That post is not on the list any more. Reload the page.' };
     await call('growth_post_save', s.staff_id, json({ ...p, name: `${post.question} (${post.kind})`, links: post.body.includes('{site}') }));
+    return ok();
+  },
+  // 0051: which of the ten fixed questions named the business this week
+  'growth.found': async (s, raw) => {
+    const p = z.object({ business: slug, engine: z.enum(['chatgpt', 'gemini', 'claude']), day: z.string().date(), named: z.string().trim().regex(/^(\d{1,2}(\s*,\s*\d{1,2})*)?$/, 'Numbers from 1 to 10, with commas.').optional() }).parse(raw);
+    if (!FOUND_QUESTIONS[p.business]) throw new z.ZodError([{ code: 'custom', path: ['business'], message: 'This business has no fixed questions yet.', input: p.business }]);
+    await call('found_answers_save', s.staff_id, p.engine, p.day, json({ [p.business]: (p.named || '').split(',').filter((x) => x.trim()).map(Number) }));
     return ok();
   },
   'growth.operator': async (s, raw) => {

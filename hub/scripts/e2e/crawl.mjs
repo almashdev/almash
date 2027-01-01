@@ -1,5 +1,6 @@
 // Opens every hub page as every role at 375 and 1440 px (REQ-116). Start rig.mjs first.
 //   node --experimental-strip-types scripts/e2e/crawl.mjs [folder for the pictures] [role,role]
+// HUB_E2E_WIDTHS=320,430,767 opens them at other widths.
 // Fails (exit 1) on: a server error, a console error, sideways scroll, clipped text, a small tap target on a phone, a serious axe
 // issue, a dead link inside the hub, or a page a role may not open that opens.
 import { mkdirSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { BASE, ROLES, chromium, inspect, signIn, watch } from './lib.mjs';
 
 const SHOTS = process.argv[2] ?? ''; const only = process.argv[3]?.split(',');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-export const PAGES = ['/today', '/inbox', '/inbox?tab=work', '/unanswered', '/search', '/search?q=quote', '/todos', '/todos?status=done', '/leads', '/leads?who=none', '/leads?who=cold', '/week', '/week?week=this', '/todos?assignee=me', '/search?q=1001', '/visitors', '/phone', '/phone?channel=call', '/orders', '/orders?group=active',
+export const PAGES = ['/today', '/inbox', '/inbox?tab=work', '/waiting', '/waiting?kind=lead', '/unanswered', '/search', '/search?q=quote', '/todos', '/todos?status=done', '/leads', '/leads?who=none', '/leads?who=cold', '/week', '/week?week=this', '/todos?assignee=me', '/search?q=1001', '/visitors', '/phone', '/phone?channel=call', '/orders', '/orders?group=active',
   '/money', '/money?range=week', '/money?range=month', '/money?business=zillions', '/people', '/people?q=avery', '/growth', '/growth?view=promos', '/growth?view=posts', '/growth?view=log', '/growth?view=people', '/reports', '/activity', '/whats-new',
   '/admin', '/admin/zillions', '/admin/zillions/staff_read/work_board', '/admin/zillions/admin_read/settings', '/hiring', '/agents', '/meeting', '/preferences', '/welcome', '/bug-reports', '/alerts', '/alerts?show=cleared',
   '/staff', '/businesses', '/cards', '/reply-channels', '/audit', '/no-access', ...(process.env.HUB_E2E_PAGES ?? '').split(',').filter(Boolean)];
@@ -15,7 +16,7 @@ const OWNER_ONLY = ['/staff', '/businesses', '/cards', '/reply-channels', '/audi
 const browser = await chromium.launch(); let problems = 0, opened = 0;
 const say = (who, w, path, what) => { problems++; console.log(`${who} ${w} ${path}: ${what}`); };
 
-for (const who of ROLES.filter((r) => !only || only.includes(r))) for (const w of [1440, 375]) {
+for (const who of ROLES.filter((r) => !only || only.includes(r))) for (const w of (process.env.HUB_E2E_WIDTHS ?? '1440,375').split(',').map(Number)) {
   const { ctx, page } = await signIn(browser, who, w); const eyes = watch(page); const links = new Set();
   const threads = await page.goto('/phone').then(() => page.locator('table a').first().getAttribute('href', { timeout: 1500 })).catch(() => null);
   const person = await page.goto('/people?q=avery').then(() => page.locator('.h-list a').first().getAttribute('href', { timeout: 1500 })).catch(() => null);

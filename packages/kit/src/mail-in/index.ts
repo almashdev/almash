@@ -2,3 +2,4 @@
 export * from './mime.ts';
 export * from './redact.ts';
 export * from './route.ts';
+export * from './sort.ts';

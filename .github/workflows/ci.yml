@@ -45,6 +45,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
       - name: Owner requirements file
         run: node scripts/check-requirements.mjs
+      - name: The list of CarmaCars features carried over (REQ-150)
+        run: node scripts/check-carry-over.mjs && node --test scripts/carry-over.test.mjs
       - name: Kit
         working-directory: packages/kit
         run: npm ci && npm test
@@ -109,6 +111,12 @@ jobs:
     uses: ./.github/workflows/ai-review.yml
     with: { check_result: '${{ needs.check.result }}' }
     secrets: inherit
+
+  # REQ-026: the line "Requested by" plus a name in the description becomes "Requested by the owner".
+  words:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions: { pull-requests: write }
+    uses: ./.github/workflows/pr-words.yml
 
   deploy:
     needs: check

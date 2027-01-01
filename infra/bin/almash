@@ -14,6 +14,7 @@
 #   almash backup restore-test <slug> [--keep] [--file F --manifest M]
 #   almash backup restore <slug> <stamp> --identity <file>
 #   almash backup configure | files | config | wal-push | base | pitr-test | report
+#   almash backup drive run | status | fetch [slug]   the second copy, on Google Drive (lib/drive.sh)
 #   almash deploy <slug> <image.tar.zst> [--bundle <dir>]  (spec 8.2)
 #   almash rollback <slug>
 #   almash report                                memory, CPU, disk, connections, top queries (spec 1.5)
@@ -27,7 +28,7 @@ set -euo pipefail
 umask 077
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 LIB="${ALMASH_LIB:-$(cd "$(dirname "$SELF")/.." && pwd)/lib}"
-for f in common db migrate backup deploy ops tls crawl heal invites-compare jobs hub-link tiles; do
+for f in common db migrate backup drive deploy ops tls crawl heal invites-compare jobs hub-link tiles; do
   # shellcheck source=/dev/null
   . "$LIB/$f.sh"
 done

@@ -55,6 +55,36 @@ export async function link(sql, plan, mode, encKey, give = () => undefined) {
   }
 }
 
+/** REQ-001: the hub's own work. Names of steps, pages and alerts, counts and times: never a person. */
+export async function ownWork(sql) {
+  const steps = await sql`select name, fails, (extract(epoch from now() - last_run_at))::int ago, last_ok_at is not null as worked, (extract(epoch from now() - last_ok_at))::int ok_ago from hub.tick_step order by name`;
+  console.log(JSON.stringify({ minute_job: steps.map((s) => `${s.name}: ran ${s.ago}s ago, ${s.fails ? `${s.fails} failures in a row, last good ${s.worked ? `${s.ok_ago}s ago` : 'never'}` : 'good'}`) }));
+  const pages = await sql`select business, path, result, causes, checked_at from hub.payment_page order by business, path`;
+  console.log(JSON.stringify({ payment_pages: pages.map((r) => `${r.business} ${r.path}: ${r.result ?? 'not read yet'}${r.causes.length ? ` (${r.causes.length} causes)` : ''} ${r.checked_at?.toISOString?.() ?? ''}`.trim()) }));
+  const own = await sql`select regexp_replace(ext_id, '[0-9a-f-]{16,}|[0-9]{5,}', '#', 'g') id, business, severity, raised_at from hub.alert where ext_id like 'hub:%' and cleared_at is null order by raised_at desc limit 30`;
+  console.log(JSON.stringify({ open_alerts: own.map((r) => `${r.business} ${r.id} ${r.severity} since ${r.raised_at.toISOString()}`) }));
+  const jobs = await sql`select job, coalesce(business, 'server') business, max(finished_at) filter (where ok) good, count(*) filter (where not ok and finished_at > now() - interval '3 days')::int bad from hub.job_runs group by 1, 2 order by 1, 2`;
+  console.log(JSON.stringify({ server_jobs: jobs.map((r) => `${r.job} ${r.business}: last good ${r.good?.toISOString?.() ?? 'never'}${r.bad ? `, ${r.bad} failed in 3 days` : ''}`) }));
+  const [people] = await sql`select count(*) filter (where status = 'active')::int active, count(*) filter (where status = 'active' and totp_confirmed_at is not null)::int two_step from hub.staff`;
+  const digest = await sql`select key, coalesce((value ->> 'on')::boolean, false) as is_on from hub.setting where key like 'digest.%' order by key`;
+  console.log(JSON.stringify({ staff: people, digests_on: digest.filter((r) => r.is_on).map((r) => r.key) }));
+  // which kinds of To do and counts each business sends, for the list of people who wait: kinds, page names and numbers only, never a title
+  const todos = await sql`select business, kind, regexp_replace(split_part(url, '/', 4) || '/' || split_part(split_part(url, '/', 5), '?', 1), '[0-9a-f-]{16,}|[0-9]{3,}', '#', 'g') page, count(*)::int n, min(opened_at) oldest from hub.todo where status = 'open' group by 1, 2, 3 order by 1, 4 desc`;
+  console.log(JSON.stringify({ open_todos: todos.map((r) => `${r.business} ${/^[a-z0-9_:.-]{1,40}$/.test(r.kind) ? r.kind : 'other'} ${r.page}: ${r.n}, oldest ${r.oldest.toISOString()}`) }));
+  const counts = await sql`select business, metric, value::int n from hub.count_now where metric in ('open_leads', 'open_orders', 'unanswered') order by 1, 2`;
+  console.log(JSON.stringify({ counts: counts.map((r) => `${r.business} ${r.metric} ${r.n}`) }));
+  const waits = await sql`select business, kind, count(*)::int n, min(since) oldest, count(told_at)::int told from hub.waiting where closed_at is null group by 1, 2 order by 1, 2`;
+  console.log(JSON.stringify({ people_waiting: waits.map((r) => `${r.business} ${r.kind}: ${r.n}, ${r.told} told, oldest ${r.oldest.toISOString()}`) }));
+  const told = await sql`select template, status, count(*)::int n, max(sent_at) last, (array_agg(regexp_replace(error, '[^ ]*@[^ ]*', '[email]', 'g') order by created_at desc))[1] error from hub.email_outbox where template in ('waiting_new', 'waiting_day') and created_at > now() - interval '2 days' group by 1, 2`;
+  console.log(JSON.stringify({ waiting_emails: told }));
+  // REQ-144: was each source's number read lately, and can a text reach the owner: yes or no and ages, never a count or a number
+  const read = await sql`select source, (extract(epoch from now() - live_at))::int live_ago, requests_day = (now() at time zone 'America/Toronto')::date as requests_today from hub.milestone_count order by source`;
+  const [phone] = await sql`select coalesce((select nullif(btrim(value #>> '{}'), '') from hub.setting where key = 'milestones.text_to'), (select phone_e164 from hub.staff where is_owner and status = 'active')) ~ '^[+][1-9][0-9]{6,14}$' as on_file, (select count(*)::int from hub.comms_line) as lines`;
+  console.log(JSON.stringify({ milestones: read.map((r) => `${r.source}: visitors ${r.live_ago === null ? 'never read' : `read ${r.live_ago}s ago`}, requests ${r.requests_today ? 'read today' : 'not read today'}`), text_number_on_file: phone.on_file === true, shared_line: phone.lines > 0 }));
+  const mail = await sql`select status, count(*)::int n from hub.email_outbox where created_at > now() - interval '7 days' or status = 'queued' group by status order by status`;
+  console.log(JSON.stringify({ hub_emails_7_days: Object.fromEntries(mail.map((r) => [r.status, r.n])) }));
+}
+
 /** Which kind of failure, from a fixed list: the text of an error can hold a person's words, and this log is public. */
 const KINDS = ['unknown_key', 'bad_signature', 'unreachable', 'timeout', 'no_key', 'forbidden', 'not_found', 'rate_limited', 'not_supported',
   'invalid input syntax for type integer', 'invalid input syntax for type bigint', 'invalid input syntax for type timestamp', 'invalid input syntax',
@@ -69,5 +99,6 @@ if (process.argv[1]?.endsWith('hub-link.mjs')) {
   const sql = (await import('postgres')).default(process.env.DATABASE_URL, { max: 1 });
   try {
     await link(sql, JSON.parse(readFileSync(planFile, 'utf8')), mode, encKey, (l) => appendFileSync(answer, `${l}\n`, { mode: 0o600 }));
+    if (mode === 'check') await ownWork(sql);
   } finally { await sql.end(); }
 }

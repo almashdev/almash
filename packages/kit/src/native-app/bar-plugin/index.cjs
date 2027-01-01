@@ -105,16 +105,21 @@ static CGRect almashKeys;
   CGRect box = [field convertRect:field.bounds toView:nil];
   CGFloat top = CGRectGetMinY([page convertRect:page.bounds toView:nil]) + page.adjustedContentInset.top;
   CGFloat edge = CGRectGetMinY(keys) - 12;
-  CGFloat by = fmin(CGRectGetMaxY(box) - edge, CGRectGetMinY(box) - top - 36); // 36: its label stays in view
+  CGFloat by = fmax(0, fmin(CGRectGetMaxY(box) - edge, CGRectGetMinY(box) - top - 36)); // 36: its label stays in view
   if ([field conformsToProtocol:@protocol(UITextInput)]) {
     id<UITextInput> words = (id<UITextInput>)field;
     UITextPosition *at = words.selectedTextRange.end;
     CGRect caret = at == nil ? CGRectNull : [field convertRect:[words caretRectForPosition:at] toView:nil];
-    if (!CGRectIsNull(caret) && !CGRectIsInfinite(caret)) by = fmax(by, fmin(CGRectGetMaxY(caret), CGRectGetMaxY(box)) - edge);
+    if (!CGRectIsNull(caret) && !CGRectIsInfinite(caret)) {
+      by = fmax(by, fmin(CGRectGetMaxY(caret), CGRectGetMaxY(box)) - edge);
+      // touched low in a tall box whose top is under the bar: the page comes back down to the line being typed
+      CGFloat line = fmax(CGRectGetMinY(caret), CGRectGetMinY(box)) - top - 12;
+      if (line < 0) by = line;
+    }
   }
   CGFloat low = page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.size.height;
-  CGFloat y = fmin(page.contentOffset.y + by, low);
-  if (y > page.contentOffset.y + 1) [page setContentOffset:CGPointMake(page.contentOffset.x, y) animated:YES];
+  CGFloat y = by < 0 ? fmax(page.contentOffset.y + by, -page.adjustedContentInset.top) : fmax(page.contentOffset.y, fmin(page.contentOffset.y + by, low));
+  if (fabs(y - page.contentOffset.y) > 1) [page setContentOffset:CGPointMake(page.contentOffset.x, y) animated:YES];
 }
 @end
 `;

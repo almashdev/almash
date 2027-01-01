@@ -24,7 +24,7 @@
 .lm .lm-title { font-size: 20px; line-height: 1.2; font-weight: 700; align-self: center; }
 .lm-full { grid-row: 1; grid-column: 2; }
 .lm-numbers { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 0; border-block: 1px solid var(--lm-line); }
-.lm-numbers > div { flex: 1; min-width: 0; padding: 10px 0 10px 14px; border-left: 1px solid var(--lm-line); display: flex; flex-direction: column-reverse; }
+.lm-numbers > div { flex: 1; min-width: 0; padding: 10px 0 10px 14px; border-left: 1px solid var(--lm-line); display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .lm-numbers > div:first-child { padding-left: 0; border-left: 0; }
 .lm-numbers dt { font-size: 13px; color: var(--lm-ink-2); }
 .lm-numbers dd { font-size: 26px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }

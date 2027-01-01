@@ -246,8 +246,62 @@ cmd_report() {
 }
 
 # ---------------------------------------------------------------- health (spec 11; almash-health.timer, every 2 min)
+# The role agents (infra/server/agents.sh) have their key, nobody stopped them by hand and no academy or single round runs in their place.
+agents_expected() { grep -qs '^ALMASH_ANTHROPIC_KEY=.' "$A/agents/agents.env" && [ ! -e "$A/agents/stopped" ] && [ -z "$(find "$A/agents" -maxdepth 1 -name busy -mmin -240)" ]; }
+# Their loop writes a time each round and at each run (agents/agent.mjs). One run takes 20 minutes at most and may start twice.
+agents_watch() {
+  local f="$STATE/agents/alive" age
+  [ -f "$f" ] || return 0
+  age=$(( ($(date +%s) - $(stat -c %Y "$f")) / 60 ))
+  if [ "$age" -lt 45 ]; then okay "agents at work ${age}m ago"; else fault agents-stale "the role agents last worked ${age} minutes ago"; fi
+}
+# REQ-145: each business by itself. Every agent leaves a mark when it could ask for work (site reached, switched on, trained); a mark older than
+# an hour is an agent that stopped while the loop goes on. The names come from the keys, so a new business is watched from its first day.
+agents_watch_each() {
+  local d="$STATE/agents/seen" who biz n
+  [ -d "$d" ] || return 0 # an older runner leaves no marks
+  local -A stopped=() seen=()
+  while read -r who; do
+    biz="${who%%-*}"; seen[$biz]=1
+    if [ ! -e "$d/$who" ] || [ -n "$(find "$d/$who" -mmin +60)" ]; then stopped[$biz]="${stopped[$biz]:-} ${who#*-}"; fi
+  done < <(sed -n 's/^ALMASH_KEY_\([A-Z_]*\)=..*/hub-\1/p; s/^ALMASH_SITEKEY_\([A-Z]*\)__\([A-Z_]*\)=..*/\1-\2/p' "$A/agents/agents.env" | tr '[:upper:]' '[:lower:]')
+  for biz in "${!seen[@]}"; do
+    if [ -n "${stopped[$biz]:-}" ]; then fault "agents-stopped-$biz" "these agents of $biz have taken no work for over an hour (site down, errors, switched off or not trained):${stopped[$biz]}"
+    else okay "agents of $biz"; fi
+  done
+  n="$(cat "$d/_model" 2>/dev/null || echo 0)"
+  if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 2 ]; then fault agents-model "the last $n runs of the agents failed (key, credit or the model's service)"; fi
+}
+
+# The memory of one website against its limit, in percent: what its program holds, without the files the system keeps ready.
+web_memory_pct() { # web_memory_pct <container>
+  docker stats --no-stream --format '{{.MemPerc}}' "$1" 2>/dev/null | tr -dc '0-9.' | cut -d. -f1 || true
+}
+# How often this website's program ended for lack of memory, and who ended it. Counts only, for a public log.
+web_memory_ends() { # web_memory_ends <container>
+  local id; id=$(docker inspect -f '{{.Id}}' "$1" 2>/dev/null) || { echo "unknown, no such container"; return 0; }
+  echo "$(docker logs "$1" 2>&1 | grep -c 'JavaScript heap out of memory' || true) times by the program itself, $(journalctl -k --since '-14 days' --no-pager 2>/dev/null | grep 'oom-kill' | grep -c "$id" || true) times by the server, last end $(docker inspect -f '{{.State.FinishedAt}}' "$1")"
+}
+# A website whose program ended starts again by itself, so nothing looks broken a minute later: the count of its restarts is
+# kept, and each new one is told for an hour (REQ-049, REQ-074).
+web_restarts() { # web_restarts <slug> <container>: "<new ones in the last hour>"
+  local f="$STATE/restarts/$1" now was d
+  now=$(docker inspect -f '{{.Id}} {{.RestartCount}}' "$2" 2>/dev/null) || { echo 0; return 0; }
+  install -d -m 700 "$STATE/restarts"
+  was=$(cut -d' ' -f1,2 "$f" 2>/dev/null || true)
+  if [ "$was" != "$now" ]; then
+    if [ -z "$was" ]; then echo "$now 0" > "$f"   # the first look: nobody knows when the restarts so far were
+    else
+      # a new container (a release) and one restarted by hand start their count again
+      d=$(( ${now##* } - ${was##* } )); if [ "${was%% *}" != "${now%% *}" ] || [ "$d" -lt 0 ]; then d=${now##* }; fi
+      echo "$now $d" > "$f"
+    fi
+  fi
+  if [ -n "$(find "$f" -mmin -60)" ]; then cut -d' ' -f3 "$f"; else echo 0; fi
+}
+
 cmd_health() {
-  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct a
+  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct x a
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
   for a in "$@"; do case "$a" in --quiet) quiet=1 ;; --no-alert) noalert=1 ;; *) die "health: unknown $a" ;; esac; done
   fault() { faults+=("$1|$2"); echo "FAULT $2"; }
@@ -261,6 +315,7 @@ cmd_health() {
     [ -f "$(compose_dir "$s")/docker-compose.yml" ] || continue
     for c in auth rest storage; do reg_has_service "$s" "$c" && want+=("$s-$c"); done
   done
+  if agents_expected; then want+=(almash-agents); agents_watch; agents_watch_each; fi
   for c in "${want[@]}"; do
     st=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$c" 2>/dev/null || echo missing)
     case "$st" in running/healthy | running/none) okay "container $c" ;; *) fault "container-$c" "container $c is $st" ;; esac
@@ -270,6 +325,9 @@ cmd_health() {
     [ -n "$(web_color "$s")" ] || continue
     if docker exec caddy wget -q -T 5 -O /dev/null "http://$s-web:3000/healthz" 2>/dev/null; then okay "$s /healthz"
     else fault "healthz-$s" "$s /healthz does not answer"; fi
+    c="$s-web-$(web_color "$s")"; x=$(web_restarts "$s" "$c"); pct=$(web_memory_pct "$c")
+    if [ "${x:-0}" -gt 0 ]; then fault "restarted-$s" "the website of $s ended and started again by itself ($x times in the last hour): $(web_memory_ends "$c")"; fi
+    if [ "${pct:-0}" -lt 92 ]; then okay "$s memory ${pct:-?}%"; else fault "memory-$s" "the website of $s uses ${pct}% of its memory: it can stop soon"; fi
   done
   # Postgres answers in each database made so far
   for s in $(reg_slugs); do
@@ -280,7 +338,17 @@ cmd_health() {
   done
   # the minute tick: each deployed business with a TICK_SECRET ran its tick in the last 5 minutes
   for s in $(reg_slugs); do
-    [ "$s" != hub ] || continue   # the hub runs its own tick inside its process (hub/src/instrumentation.ts)
+    if [ "$s" = hub ]; then   # the hub runs its own tick inside its process (hub/src/instrumentation.ts) and records each step
+      [ -n "$(web_color hub)" ] || continue
+      if ! x=$(PGCONNECT_TIMEOUT=10 pg_super "$(reg_get hub db)" -Atc "select to_regprocedure('app.tick_last()') is not null" 2>/dev/null); then
+        fault "tick-stale-hub" "the last run of the hub's minute job could not be read"; continue
+      fi
+      [ "$x" = t ] || { okay "tick hub (this version keeps no record)"; continue; }
+      age=$(PGCONNECT_TIMEOUT=10 pg_super "$(reg_get hub db)" -Atc "select coalesce((extract(epoch from now() - app.tick_last()) / 60)::int, 999)" 2>/dev/null || echo "")
+      if [ -z "$age" ]; then fault "tick-stale-hub" "the last run of the hub's minute job could not be read"
+      elif [ "$age" -lt 10 ]; then okay "tick hub ${age}m"; else fault "tick-stale-hub" "the minute job of the hub last ran ${age} minutes ago"; fi
+      continue
+    fi
     [ -n "$(web_color "$s")" ] && [ -n "$(env_get "$(env_file "$s")" TICK_SECRET)" ] || continue
     f="$STATE/tick/$s.last"
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 60 )); else age=999; fi
@@ -312,6 +380,8 @@ cmd_health() {
     if [ -f "$f" ]; then age=$(( ( $(date +%s) - $(date -d "$(cat "$f")" +%s) ) / 3600 )); else age=999; fi
     if [ "$age" -lt 26 ]; then okay "files $s ${age}h"; else fault "files-$s" "the newest copy of the uploaded files of $s is ${age}h old"; fi
   done
+  # the second copy of the backups, on Google Drive (lib/drive.sh)
+  drive_health
   # certificates: over 14 days left on every host Caddy serves
   # (a business whose domain is not pointed here yet has no certificate: a note, so real faults stand out)
   local host end left

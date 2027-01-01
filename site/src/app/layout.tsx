@@ -4,6 +4,8 @@ import { StaleGuard } from '@kit/client-error/StaleGuard.tsx';
 import { connection } from 'next/server';
 import '@fontsource-variable/dm-sans';
 import '@fontsource/pacifico';
+import '@kit/select/select.css';
+import { SelectSearch } from '@kit/select/SelectSearch.tsx';
 import './site.css';
 import { SITE_ORIGIN } from '@/lib/site';
 import { DomGuard } from '@/lib/client-error/DomGuard'
@@ -18,7 +20,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en-CA">
       <head><DomGuard /></head>
-      <body><StaleGuard />{children}</body>
+      <body><StaleGuard />{children}<SelectSearch /></body>
     </html>
   );
 }

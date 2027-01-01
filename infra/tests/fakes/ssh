@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# A pretend server for smoke-pg.sh: runs the command here, with the settings saved in $FAKE_SERVER_ENV, `sudo almash` as $AL.
+set -euo pipefail
+cmd="${*: -1}"; [ "$cmd" != true ] || exit 0
+# shellcheck disable=SC1090
+. "$FAKE_SERVER_ENV"
+[[ "$cmd" == "sudo almash "* ]] || exit 1
+# shellcheck disable=SC2086 # the words split on purpose
+exec "$AL" ${cmd#sudo almash }

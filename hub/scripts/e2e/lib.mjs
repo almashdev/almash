@@ -21,7 +21,7 @@ export const ROLES = ['owner', 'admin', 'sales', 'service', 'finance', 'field', 
 export async function signIn(browser, who, width = 1440) {
   await control('/reset-limits');
   const a = accounts[who];
-  const ctx = await browser.newContext({ viewport: WIDTHS[width], hasTouch: width === 375, isMobile: width === 375, baseURL: BASE });
+  const ctx = await browser.newContext({ viewport: WIDTHS[width] ?? { width, height: 812 }, hasTouch: width < 768, isMobile: width < 768, baseURL: BASE });
   const page = await ctx.newPage();
   await page.goto('/sign-in');
   await page.fill('#email', a.email); await page.fill('#password', a.password); await page.click('button[type=submit]');
@@ -54,7 +54,7 @@ export async function inspect(page, width) {
       const cut = m.find((x) => { range.setStart(n, x.index); range.setEnd(n, x.index + x[0].length); return new Set([...range.getClientRects()].map((b) => Math.round(b.top))).size > 1; });
       if (cut) { out.push(`word broken over two lines: "${cut[0]}" in ${name(n.parentElement)}`); break; }
     }
-    if (w === 375) for (const e of document.querySelectorAll('button, a.btn, .h-nav a, .h-tabs a, .h-filters a, select, input:not([type=hidden]):not([type=checkbox])')) {
+    if (w < 768) for (const e of document.querySelectorAll('button, a.btn, .h-nav a, .h-tabs a, .h-filters a, select, input:not([type=hidden]):not([type=checkbox])')) {
       if (vis(e) && !e.closest('.vh')) { const r = e.getBoundingClientRect(); if (r.height < 43.5) out.push(`small tap target ${Math.round(r.height)}px: ${name(e)}`); }
     }
     const main = document.querySelector('main'); if (!main || main.innerText.trim().length < 20) out.push('blank page');

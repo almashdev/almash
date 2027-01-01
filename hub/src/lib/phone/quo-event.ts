@@ -24,3 +24,8 @@ export function lineFor(e: Pick<QuoEvent, 'line_number'>, lines: readonly string
 
 /** A database refusal that a retry cannot fix (SQLSTATE class 22: bad data; 23514: a check): logged and acknowledged. */
 export const permanentDbError = (code: string | undefined): boolean => !!code && (code.startsWith('22') || code === '23514');
+
+/** The hub's own milestone text to the owner (0050, REQ-144): not a customer conversation, so it is never filed in the
+ *  phone inbox (where it would count as a staff reply and show the totals to everyone on the line). */
+export const isMilestoneText = (p: Record<string, unknown>): boolean =>
+  p.channel === 'text' && p.direction === 'out' && typeof p.body === 'string' && /^Milestone\. [^:]+: \d+ (visitors at once|requests in a day)/.test(p.body);

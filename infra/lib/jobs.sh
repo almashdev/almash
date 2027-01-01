@@ -80,12 +80,13 @@ cmd_job() {
   reg_check "$s"; [ -d "$dir" ] || die "usage: almash job <slug> <name> <dir> [areas]"
   if [ "$name" = mail-address ]; then [[ "$areas" =~ ^[A-Za-z0-9+/=]{300,400}$ ]] || die "mail-address needs the sealed value"
   elif [ "$name" = test-people ]; then [[ "$areas" =~ ^[0-9a-f]{64}(,[0-9a-f]{64}){2}$ ]] || die "test-people needs the SHA-256 of three sign-in links"
+  elif [ "$name" = answers-record ]; then [[ "$areas" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ (chatgpt|gemini|claude)(\ [a-z]+=(-|[0-9]{1,2}(,[0-9]{1,2}){0,9}))+$ ]] || die "answers-record needs the day, who was asked and each business, such as 2027-01-04 chatgpt ajar=3,7 boook=-"
   else [[ "$areas" =~ ^(all|([A-Z]{2}(,[A-Z]{2})*)?)$ ]] || die "areas are province codes, such as ON,QC, or all"; fi
   dir=$(readlink -f "$dir")
   # Long data jobs take turns here, on the server: each waits up to 3 hours for the one before it, and none is dropped.
   # Short checks and restarts run beside them (a restart takes the site's own deploy lock).
   case "$name" in
-    app-stats | app-restart | *-check | test-people* | hub-link | owner-link | seal-key | mail-address | ses-test | ai-test | invites-* | link-key) ;;
+    app-stats | app-restart | *-check | test-people* | hub-link | answers-record | owner-link | seal-key | mail-address | mail-in-key | mail-in-test | tests-close | ses-test | ai-test | invites-* | link-key) ;;
     *) install -d -m 700 "$STATE"; exec 6> "$STATE/long-job.lock"
        flock -n 6 || { echo "waiting for the long job before this one"; flock -w 10800 6 || die "the job before this one ran for more than 3 hours"; } ;;
   esac
@@ -106,6 +107,9 @@ cmd_job() {
         out=$(docker exec caddy wget -q -T 55 -O - --post-data='' --header "Authorization: Bearer $sec" --header "x-tick-secret: $sec" "http://$s-web:3000$p" 2>&1 | head -c 600 || true)
         echo "answer $p: ${out:-none}"
       done ;;
+    *:greeting-check)
+      # REQ-132: opens the next holiday's greeting and takes it back; prints yes or no
+      job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node greeting-check.mjs" ;;
     *:storage-check)
       # writes, reads and removes one test file through the site's own storage, from inside its web container; prints yes or no
       # and what the server role may do in the storage's own tables, the usual reason for a no
@@ -118,6 +122,19 @@ cmd_job() {
       [ "$s" != hub ] && [ -f "$STATE/web-$s.tag" ] || die "app-restart: $s is not a running site"
       ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "app-restart: $s did not start again; the old one keeps serving"
       echo "$s: restarted" ;;
+    *:mail-in-key)
+      # REQ-142: the secret the site shares with its mail worker; made by the email-routing workflow, never printed. The site reads it at start
+      grep -qxE '[0-9a-f]{64}' "$dir/mail-in.key" || die "mail-in-key: no key came with the job"
+      env_set "$(env_file "$s")" MAIL_IN_SECRET "$(cat "$dir/mail-in.key")"; rm -f "$dir/mail-in.key"
+      [ -f "$STATE/web-$s.tag" ] || die "mail-in-key: $s is not a running site"
+      ( deploy_lock "$s"; web_start "$s" "$(cat "$STATE/web-$s.tag")" ) || die "mail-in-key: $s did not start again; the old one keeps serving"
+      echo "$s: takes its emails" ;;
+    *:errors-check)
+      # read only and fit for a public log: errors, waiting customers and quiet jobs of 7 days (values and names are taken out)
+      pg_super "$(reg_get "$s" db)" < "$dir/errors-check.sql" ;;
+    *:tests-close)
+      # closes our own team's test chats, test leads and their To dos, nothing else; counts only
+      pg_super "$(reg_get "$s" db)" < "$dir/tests-close.sql" ;;
     *:test-pay-check)
       # read only, counts only: rows made by the test card, and how mail left the site
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-pay-check.mjs" ;;
@@ -129,6 +146,7 @@ cmd_job() {
         echo "$c: $(docker inspect -f 'state {{.State.Status}}{{if .State.Health}} health {{.State.Health.Status}} failing {{.State.Health.FailingStreak}}{{end}} restarts {{.RestartCount}} oom {{.State.OOMKilled}} started {{.State.StartedAt}}' "$c")"
       done
       docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} memory {{.MemUsage}} pids {{.PIDs}}' | sort
+      echo "ended for lack of memory: $(web_memory_ends "$s-web-$(web_color "$s")")"
       # the names of outside services this site has a key for; a missing key is an owner step (docs/handoff/OWNER_STEPS.md)
       if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
         echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
@@ -145,6 +163,9 @@ cmd_job() {
     hub:hub-link)
       # makes the missing keys between the hub and each business (lib/hub-link.sh) and restarts the sites that got one; safe to run again
       hub_link link "$dir" ;;
+    hub:answers-record)
+      # REQ-153: which of the ten fixed questions named each business this week, for the hub's Growth page
+      job_run_node "$s" "$dir" "export ANSWERS='$areas'; npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node answers-record.mjs" ;;
     hub:live-map-tiles)
       # REQ-112: builds the live map's two street files now (lib/tiles.sh); the first build, or a rebuild asked for by hand
       map_tiles first "$dir" ;;
@@ -241,6 +262,10 @@ cmd_job() {
       # the same from the address that writes to local businesses (REQ-119)
       [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
       docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs "hello@listings.$(reg_get "$s" domain)" info@almash.ca ;;
+    *:mail-in-test)
+      # REQ-142: our own team writes to the brand's desk like a customer; errors-check shows when and how it was answered
+      [ -f "$STATE/ses.env" ] || die "no $STATE/ses.env (run the ses-env workflow)"
+      docker run --rm --env-file "$STATE/ses.env" -v "$dir:/job" -w /job node:22-bookworm-slim node ses-test.mjs info@almash.ca "hello@$(reg_get "$s" domain)" 'How does it work?' 'Hello, this is a test by our own team. How does it work, and what does it cost to ask you for a price?' ;;
     *:seal-key)
       # the public half of a key kept on the server: a value sealed with it can pass through a public log
       [ -s "$STATE/seal.key" ] || (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$STATE/seal.key" 2>/dev/null)
@@ -274,7 +299,7 @@ cmd_job() {
     cleanguys:test-people|cleanguys:test-people-off)
       # made-up people with one-use sign-in links, to look at the signed-in pages of the live site; -off removes them
       job_run_node "$s" "$dir" "export HASHES='$areas'; npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node test-people.mjs" ;;
-    cleanguys:outbox-check|zillions:outbox-check|ajar:outbox-check|boook:outbox-check)
+    cleanguys:outbox-check|zillions:outbox-check|ajar:outbox-check|boook:outbox-check|tokenrocket:outbox-check)
       # read only: outbox rows by status and age, before the tick is switched on
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node outbox-check.mjs" ;;
     *) die "no job '$name' for $s (allowlist: infra/lib/jobs.sh)" ;;

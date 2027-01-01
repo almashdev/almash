@@ -57,8 +57,12 @@ select pg_temp.post('lc_admin', '{"url":"https://www.p.example.test/1","links":t
 select test.throws('and only once', $$select pg_temp.post('lc_admin', '{"url":"https://p.example.test/2"}')$$, 'published already');
 select test.ok('a published post is read every week like any link', pg_temp.due('0') like '%Post: How to choose%');
 select test.eq('the view shows it with its page', app.growth_view(test.id('staff:lc_admin')) -> 'posts' -> 0 ->> 'url', 'https://www.p.example.test/1');
+-- the reads above ran up to 20 days ahead: in the first half of a month they would count in this one
+delete from hub.growth_log where business = 'lclive' and at > now();
 select test.eq('the month: made, lost, live now, sites that link to us', (select concat_ws(',', m ->> 'made', m ->> 'live', m ->> 'sites') from jsonb_array_elements(app.growth_view(test.id('staff:lc_admin')) -> 'months') m where (m ->> 'month')::date = date_trunc('month', app._today())::date), '3,3,1');
 select app.growth_post_save(test.id('staff:lc_admin'), '{"business":"lclive","code":"b-post","name":"An answer","url":"https://q.example.test/1"}');
+-- the reads above ran up to 17 days ahead: what they lost falls in this month only early in a month, so it is left out of the count
+delete from hub.growth_log where business = 'lclive' and outcome = 'lost' and at > now() + interval '1 day';
 select pg_temp.read('Post: How to choose', 'gone', '0');
 select test.eq('an answer without a link, and a page that is gone, are no site that links to us', (select concat_ws(',', m ->> 'lost', m ->> 'live', m ->> 'sites') from jsonb_array_elements(app.growth_view(test.id('staff:lc_admin')) -> 'months') m where (m ->> 'month')::date = date_trunc('month', app._today())::date), '1,3,0');
 set role hub_app;

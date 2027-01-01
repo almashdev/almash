@@ -25,5 +25,5 @@ try {
   const token = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(token).digest('hex');
   await sql`select app._setup_link_issue(${email}, ${hash}, ${`${base}/sign-in/set-password?t=${token}`}, 24)`;
-  console.log(`A set-password link was emailed to ${email}. It works once and expires in 24 hours.`);
+  console.log(`A set-password link was emailed to the owner. It works once and expires in 24 hours.`);
 } finally { await sql.end(); }

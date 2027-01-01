@@ -9,7 +9,7 @@ export interface UnsentDeps {
   /** false for a person who chose only what is needed: nothing unsent is saved */
   allowed?: () => boolean | Promise<boolean>;
 }
-export interface Unsent { typed: (form: string, about: string | null, raw: { name?: string; email?: string; phone?: string }) => Promise<unknown>; sent: (form: string) => Promise<unknown>; forget: () => Promise<unknown> }
+export interface Unsent { typed: (form: string, about: string | null, raw: { name?: string; email?: string; phone?: string }) => Promise<unknown>; sent: (form: string) => Promise<unknown>; forget: () => Promise<unknown>; look: (about: string, signedIn: boolean) => Promise<unknown> }
 
 /** One for the app. The calls go out one at a time, so a save on its way can never arrive after "sent". */
 export function createUnsent(d: UnsentDeps): Unsent {
@@ -25,7 +25,14 @@ export function createUnsent(d: UnsentDeps): Unsent {
       return d.post({ mark, op: 'typed', form, about, ...c });
     }),
     sent: (form) => next(() => known({ op: 'sent', form })),
-    forget: () => next(() => known({ op: 'forget' }))
+    forget: () => next(() => known({ op: 'forget' })),
+    // the screen of one item stayed open (supplier-leads): a phone with no mark gets one only for a signed-in person
+    look: (about, signedIn) => next(async () => {
+      if ((await d.allowed?.()) === false) return;
+      let mark = await d.read();
+      if (!mark) { if (!signedIn) return; mark = d.id(); await d.keep(mark); }
+      return d.post({ mark, op: 'look', about });
+    })
   };
 }
 

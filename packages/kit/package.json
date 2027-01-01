@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.99.14",
+  "version": "0.119.3",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -71,6 +71,10 @@
     "./payments/etransfer-notice": {
       "types": "./src/payments/etransfer-notice.ts",
       "default": "./dist/payments/etransfer-notice.js"
+    },
+    "./payments/etransfer-judge": {
+      "types": "./src/payments/etransfer-judge.ts",
+      "default": "./dist/payments/etransfer-judge.js"
     },
     "./payments/interac-dkim": {
       "types": "./src/payments/interac-dkim.ts",
@@ -224,6 +228,18 @@
       "types": "./src/chat/Widget.tsx",
       "default": "./dist/chat/Widget.js"
     },
+    "./chat/visitor-state": {
+      "types": "./src/chat/visitor-state.ts",
+      "default": "./dist/chat/visitor-state.js"
+    },
+    "./chat/use-visitor-chat": {
+      "types": "./src/chat/useVisitorChat.ts",
+      "default": "./dist/chat/useVisitorChat.js"
+    },
+    "./chat/use-chat-ui": {
+      "types": "./src/chat/useChatUi.ts",
+      "default": "./dist/chat/useChatUi.js"
+    },
     "./chat/inbox": {
       "types": "./src/chat/Inbox.tsx",
       "default": "./dist/chat/Inbox.js"
@@ -331,6 +347,14 @@
     "./native-app/useSavedFields": {
       "types": "./src/native-app/rn/useSavedFields.ts",
       "default": "./dist/native-app/rn/useSavedFields.js"
+    },
+    "./native-app/ChatTalk": {
+      "types": "./src/native-app/rn/ChatTalk.tsx",
+      "default": "./dist/native-app/rn/ChatTalk.js"
+    },
+    "./native-app/ChatCards": {
+      "types": "./src/native-app/rn/ChatCards.tsx",
+      "default": "./dist/native-app/rn/ChatCards.js"
     },
     "./native-app/PhoneBox": {
       "types": "./src/native-app/rn/PhoneBox.tsx",
@@ -489,6 +513,15 @@
       "types": "./src/ui/LeadEmailBox.tsx",
       "default": "./dist/ui/LeadEmailBox.js"
     },
+    "./select": {
+      "types": "./src/select/SelectSearch.tsx",
+      "default": "./dist/select/SelectSearch.js"
+    },
+    "./select/match": {
+      "types": "./src/select/match.ts",
+      "default": "./dist/select/match.js"
+    },
+    "./select/select.css": "./src/select/select.css",
     "./ui/button-motion": {
       "types": "./src/ui/button-motion.tsx",
       "default": "./dist/ui/button-motion.js"
@@ -554,6 +587,15 @@
       "types": "./src/photos/index.ts",
       "default": "./dist/photos/index.js"
     },
+    "./answers": {
+      "types": "./src/answers/index.ts",
+      "default": "./dist/answers/index.js"
+    },
+    "./answers/view": {
+      "types": "./src/answers/view.tsx",
+      "default": "./dist/answers/view.js"
+    },
+    "./answers/answers.css": "./src/answers/answers.css",
     "./investor": {
       "types": "./src/investor/index.ts",
       "default": "./dist/investor/index.js"
@@ -624,6 +666,20 @@
       "default": "./dist/steps/StepsCard.js"
     },
     "./steps/steps.css": "./src/steps/steps.css",
+    "./by-category": {
+      "types": "./src/by-category/index.ts",
+      "default": "./dist/by-category/index.js"
+    },
+    "./by-category/KindTiles": {
+      "types": "./src/by-category/KindTiles.tsx",
+      "default": "./dist/by-category/KindTiles.js"
+    },
+    "./by-category/by-category.css": "./src/by-category/by-category.css",
+    "./request-steps": {
+      "types": "./src/request-steps/RequestSteps.tsx",
+      "default": "./dist/request-steps/RequestSteps.js"
+    },
+    "./request-steps/steps.css": "./src/request-steps/steps.css",
     "./heal": {
       "types": "./src/heal/index.ts",
       "default": "./dist/heal/index.js"
@@ -922,6 +978,14 @@
       "types": "./src/native-app/rn/layout.tsx",
       "default": "./dist/native-app/rn/layout.js"
     },
+    "./links": {
+      "types": "./src/links/Linked.tsx",
+      "default": "./dist/links/Linked.js"
+    },
+    "./links/parts": {
+      "types": "./src/links/parts.ts",
+      "default": "./dist/links/parts.js"
+    },
     "./reply-watch": {
       "types": "./src/reply-watch/index.ts",
       "default": "./dist/reply-watch/index.js"
@@ -981,6 +1045,10 @@
     "./supply/site-read": {
       "types": "./src/supply/site-read.ts",
       "default": "./dist/supply/site-read.js"
+    },
+    "./supply/photo-cache": {
+      "types": "./src/supply/photo-cache.ts",
+      "default": "./dist/supply/photo-cache.js"
     },
     "./supply/site-photo": {
       "types": "./src/supply/site-photo.ts",
@@ -1090,7 +1158,8 @@
     "almash-native-words": "./bin/native-words-check.mjs",
     "almash-live-map-assets": "./bin/live-map-assets.mjs",
     "almash-notification-map": "./bin/notification-map.mjs",
-    "almash-sim-look": "./bin/sim-look.mjs"
+    "almash-sim-look": "./bin/sim-look.mjs",
+    "almash-sim-hand": "./bin/sim-hand.mjs"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

@@ -14,6 +14,8 @@ export type Filter =
 export type BrowseState = Record<string, string>;
 /** The key that lists the filters whose "has not told us" places are kept in the list. */
 export const OPEN = 'open';
+/** The order of a list, in the same words on every brand (REQ-129). The first is what a list shows by itself: sql/feed-order.sql.tmpl. */
+export const SORT_WORDS = { near: 'Nearest first', low: 'Price: low to high', high: 'Price: high to low', new: 'Newest first' } as const;
 
 export const keysOf = (f: Filter): string[] => ('keys' in f ? [...f.keys] : [f.key]);
 export const chosen = (s: BrowseState, key: string): string[] => (s[key] ? s[key]!.split(',') : []);

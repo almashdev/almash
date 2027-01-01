@@ -11,11 +11,15 @@
 //                320px phone. Use max-width, min(), clamp(), % or a grid.
 //   ad-name      a class name that starts with "ad-". Ad blockers hide such names (.ad-card, .ad-head, .ad-table...), so the page looks
 //                empty although its data loaded. Portal pages use "adm-". Ids, test ids, slugs and other text are not looked at.
+//   dead-pattern a box whose pattern="..." no browser accepts: in [ ] a browser wants / and a - at the end written \/ and \-. It drops
+//                the whole rule without a word to the person, so a wrong value is sent. Found by the full simulation (REQ-149).
 //   client-value a page or part without 'use client' that imports a list, a string or a helper function from a 'use client' file. On the
 //                server it is a reference, not the value: the page breaks or a class attribute holds function text, and the build and the
 //                types are fine. Keep the value in a plain .ts file. No baseline: it always fails.
 //   placeholder-icon  the site builder's own logo left in public/ or src/app as the tab, phone or share icon (Almash REQ-090).
 //                Put the brand's real logo there. It has no baseline: it always fails.
+//   select-search  a site with a <select> whose root layout does not mount <SelectSearch /> (@almash/kit/select): its lists cannot be
+//                searched. It has no baseline: it always fails.
 // A line (or the line above it) with "adaptive-allow" and a reason is let through: a table that scrolls in its own box, a drawing.
 import ts from 'typescript';
 import { readFileSync, realpathSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -98,6 +102,16 @@ export function fixedWidths(src, kind) {
   return out;
 }
 
+/** Patterns of a box that a browser throws away (it reads them with the v flag): [{ line, text }]. Exported for the unit test. */
+export function deadPatterns(src) {
+  const out = [];
+  for (const m of src.matchAll(/\spattern=(?:"([^"]*)"|\{\s*(?:'([^'\n]*)'|"([^"\n]*)")\s*\})/g)) {
+    const text = m[1] ?? (m[2] ?? m[3]).replace(/\\\\/g, '\\');
+    try { new RegExp(`^(?:${text})$`, 'v'); } catch { out.push({ line: src.slice(0, m.index).split('\n').length, text }); }
+  }
+  return out;
+}
+
 /** Class names an ad blocker hides ("ad-..."), in a stylesheet (css) or a component or class map (tsx, ts): [{ line, text }]. In code: any
  *  such name inside a className, and elsewhere only a name no plain word has the form of (ad-b--red, ad-tile__v). Exported for the unit test. */
 export function adNames(src, kind) {
@@ -121,6 +135,21 @@ export function adNames(src, kind) {
   };
   visit(sf, false);
   return out;
+}
+
+/** Can every drop-down of the site be searched? files: { path: text }. Gives the layout that lacks it, or null. Exported for the unit test. */
+export function noSelectSearch(files) {
+  const all = Object.entries(files), tags = (f, tag) => {
+    if (!files[f].includes(`<${tag}`)) return 0;
+    let n = 0;
+    const visit = (x) => { if ((ts.isJsxOpeningElement(x) || ts.isJsxSelfClosingElement(x)) && x.tagName.getText() === tag) n++; ts.forEachChild(x, visit); };
+    visit(ts.createSourceFile(f, files[f], ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+    return n;
+  };
+  if (!all.some(([f]) => tags(f, 'select'))) return null;
+  // a layout may draw <html> more than once (a white-label store): each one needs it
+  for (const [f] of all) if (/(^|\/)layout\.tsx$/.test(f) && tags(f, 'html') > tags(f, 'SelectSearch')) return f;
+  return all.some(([f]) => tags(f, 'SelectSearch')) ? null : 'src/app/layout.tsx';
 }
 
 const IS_CLIENT = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use client['"]/;
@@ -150,6 +179,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     console.error(`component-rules: placeholder-icon  ${icons.join(', ')}  the site builder's logo, not the brand's. Put the brand's real logo there.`);
     process.exit(1);
   }
+  const bare = noSelectSearch(Object.fromEntries([...walk(join(WEB, 'src'), '.tsx')].map((f) => [relative(WEB, f), readFileSync(f, 'utf8')])));
+  if (bare) {
+    console.error(`component-rules: select-search  ${bare}  people cannot search the site's drop-down lists. In every <body>: <SelectSearch /> from '@almash/kit/select', and import '@almash/kit/select/select.css'.`);
+    process.exit(1);
+  }
   const byName = new Map(); // component name -> files
   const found = new Map(); // key -> [{ where, text }]
   const add = (k, w) => found.set(k, [...(found.get(k) ?? []), w]);
@@ -160,6 +194,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     const src = readFileSync(f, 'utf8');
     for (const n of clientValues(rel, src, read)) refs.push(`${rel}: ${n}`);
     if (!ROUTE.test(basename(f))) for (const n of new Set(componentNames(src, rel))) byName.set(n, [...(byName.get(n) ?? []), rel]);
+    for (const b of deadPatterns(src)) add(`${rel}|dead-pattern|${b.text}`, { where: `${rel}:${b.line}`, text: b.text });
     if (!WIDTH_EXEMPT.test(rel)) for (const b of fixedWidths(src, 'tsx')) add(`${rel}|fixed-width|${createHash('sha1').update(b.text).digest('hex').slice(0, 12)}`, { where: `${rel}:${b.line}`, text: b.text });
   }
   for (const ext of ['.css', '.tsx', '.ts']) for (const f of walk(join(WEB, 'src'), ext)) {
@@ -191,6 +226,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   if (fresh.length) {
     for (const [k, v] of fresh) console.error(`${v.map((b) => b.where).join(' | ')}  ${rule(k)}  ${v[0].text}`);
     console.error(`\ncomponent-rules: ${fresh.length} new breach(es). One owner per component: import the shared one (@almash/kit first) or give a really different part its own specific name. Layouts adapt from 320px: no fixed width of ${MIN_FIXED_PX}px or more (use max-width, min(), %, grid), or mark a scroll box "adaptive-allow: reason".`);
+    if (fresh.some(([k]) => rule(k) === 'dead-pattern')) console.error('dead-pattern: no browser accepts this pattern, so the box checks nothing. Inside [ ] write \\/ for / and \\- for a dash that is no range.');
     if (fresh.some(([k]) => rule(k) === 'ad-name')) console.error('ad-name: ad blockers hide class names that start with "ad-": use "adm-" (the kit\'s own names are adm- since 0.50.0: adm-card, adm-table, adm-b).');
     process.exit(1);
   }

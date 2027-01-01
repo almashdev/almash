@@ -1,0 +1,73 @@
+name: backup-drive
+run-name: backup-drive ${{ inputs.action }}
+
+# The second copy of the backups, on the company's Google Drive (REQ-139, docs/runbooks/second-backup-copy.md). By hand:
+#   connect   once: step "The code" shows a code, the owner types it on google.com/device and presses Allow; the first copy starts
+#   run       makes the copy now (it runs every night by itself, almash-drive-backup.timer) and waits for the result
+#   status    is it connected, how old is the newest copy
+# The restore test is the workflow restore-test. Secrets for connect: BACKUP_DRIVE_CLIENT_ID and BACKUP_DRIVE_CLIENT_SECRET (a Google
+# OAuth client of the type "TVs and Limited Input devices") and BACKUP_DRIVE_ACCOUNT (the only Google account that is accepted:
+# this log is public, so anybody can read the code). No token is ever printed.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [status, connect, run]
+        default: status
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-drive
+  cancel-in-progress: false
+
+env:
+  SERVER_HOST: ${{ secrets.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+
+jobs:
+  drive:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 350
+    environment: production
+    env:
+      ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: infra
+      - name: The code
+        if: inputs.action == 'connect'
+        env:
+          CLIENT_ID: ${{ secrets.BACKUP_DRIVE_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.BACKUP_DRIVE_CLIENT_SECRET }}
+          ACCOUNT: ${{ secrets.BACKUP_DRIVE_ACCOUNT }}
+        run: |
+          . infra/server/lib.sh
+          words=$(jq -n '{client_id: env.CLIENT_ID, client_secret: env.CLIENT_SECRET, account: env.ACCOUNT}' | srv "sudo almash backup drive connect-start")
+          echo "$words"
+          echo "::notice title=Google Drive::$words"
+          { echo "### Connect Google Drive"; echo; echo "$words"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Wait for Allow, then start the first copy
+        if: inputs.action == 'connect'
+        run: |
+          . infra/server/lib.sh
+          srv "sudo almash backup drive connect-finish"
+          srv "sudo systemctl start --no-block almash-drive-backup.service"
+          echo "::notice title=Google Drive::connected; the first copy has started (action status shows when it is done)"
+      - name: Make the copy now
+        if: inputs.action == 'run'
+        run: |
+          . infra/server/lib.sh
+          # oneshot: start waits until the copy is done
+          srv "sudo systemctl start almash-drive-backup.service" || echo "::error title=second backup copy::the copy failed (the reason is in the next step)"
+      - name: Status
+        run: |
+          . infra/server/lib.sh
+          out=$(srv "sudo almash backup drive status")
+          echo "$out"
+          echo "::notice title=second backup copy::$(paste -sd' ' <<<"$out")"
+          if grep -q '^FAULT' <<<"$out"; then exit 1; fi

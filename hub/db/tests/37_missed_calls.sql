@@ -208,3 +208,12 @@ select app.missed_call_set((select id from mc_owner), 'texts', false);
 update hub.setting set value = '{"from": "09:00", "to": "21:00", "tz": "America/Toronto"}' where key = 'alerts.text_hours';
 update hub.staff set phone_e164 = null where id = test.id('staff:noor_mc');
 update hub.session s set last_seen_at = m.last_seen_at from mc_sessions m where m.id = s.id;
+-- our own call that nobody picked up (REQ-143)
+create function pg_temp.own(p_id text, p_dir text, p_status text) returns uuid language sql as $$
+  select (app.comms_record('+15550180000', jsonb_build_object('ext_id', p_id, 'channel', 'call', 'direction', p_dir, 'number', '+15550188801', 'status', p_status, 'at', clock_timestamp())) ->> 'id')::uuid $$;
+create temp table own as select pg_temp.own('own-1', 'out', 'ringing') as a, pg_temp.own('own-2', 'out', 'missed') as b;
+select pg_temp.own('own-1', 'in', 'missed');  -- the same call, named "missed" later with no direction of its own
+select test.eq('our own call ends, it is not missed', (select string_agg(e.direction || ' ' || e.status, ', ' order by e.ext_id) from hub.comms_event e, own where e.id in (own.a, own.b)), 'out ended, out ended');
+select test.eq('nobody is texted or told about it', (select count(*) from hub.missed_call m, own where m.event_id in (own.a, own.b)), 0::bigint);
+select pg_temp.own('own-4', 'in', 'missed');
+select test.eq('their missed call still waits for an answer', (select count(*) from hub.missed_call m join hub.comms_event e on e.id = m.event_id where e.ext_id = 'own-4'), 1::bigint);

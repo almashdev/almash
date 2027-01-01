@@ -68,3 +68,23 @@ Seen: a Simulator build of Zillions with kit 0.95.1 opened 166 iPhone pages, eve
 Not seen: the signed-in live map and the sending of bug pictures on the live sites (threads cannot sign in), and the bar on a real phone.
 
 Left: TokenRocket 118, 119, 120 and 121 wait only for an iPhone build on a GitHub Mac or for the one before them; AdRunners 134 is in its checks. Holiday greetings (REQ-132) are switched off everywhere; TokenRocket 114 is still open.
+
+# Dec 26, second half (REQ-136, REQ-137, REQ-141)
+
+Every business repeated the investigations that led to the CarmaCars fixes, not only the fixes. The shared list has 42 questions; each business has one list of what was checked, found, fixed and when it was live. State on Dec 26, 19:00 UTC. LIVE, MERGED and the brackets mean the same as above.
+
+| Change | Ajar | Boook | CleanGuys | Zillions | AdRunners | BuyBack | TokenRocket | PiggyBank |
+|---|---|---|---|---|---|---|---|---|
+| Every long drop-down list can be searched (kit 0.101.0) | LIVE | LIVE | LIVE | LIVE | MERGED | MERGED (111) | MERGED (127) | MERGED (111) |
+| A typed price or discount is checked in the database | LIVE | LIVE | LIVE | LIVE | MERGED | not in this batch | MERGED (127) | not in this batch |
+| Live chat shows cards; every chat answer arrives; one email leaves once (kit 0.105.0) | LIVE (191) | LIVE | LIVE (158) | LIVE | MERGED (146) | open (112) | LIVE | own chat |
+| A burst of broken requests never brings an older build back (kit 0.108.2) | LIVE | LIVE | LIVE | LIVE | open (150) | built, after 113 | MERGED (136) | no such rule |
+| A text held back at night is no wrong number | LIVE (196) | LIVE | goes by email | goes by email | goes by email | goes by email; the last case built, after 113 | no texts | no texts |
+| A waiting chat's To do holds the person's last words and opens that chat | MERGED (199) | MERGED (186) | MERGED (166) | MERGED (191) | open (150) | built, after 113 | MERGED (140) | no such To do |
+| The owner's name is taken out of new pull request descriptions | on | on | on | on | open (150) | on | on | on |
+
+Lessons
+- Read the last migration number on main again right before each merge, also when the check is green: seven changes were overtaken today and one number was used twice.
+- A script that merges and then deploys stops when the merge is refused.
+- "The newest row" in a test is read by an id, a time or the transaction, never by its place in the table (ctid): an automatic vacuum changes that.
+- Not done yet: refunds, deposits and payouts by checklist. They wait until the CarmaCars version is live and reviewed; no real money moves.

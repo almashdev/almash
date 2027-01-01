@@ -1,0 +1,11 @@
+[Unit]
+Description=Almash: nightly second copy of the backups on Google Drive (REQ-139)
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=20h
+ExecStart=/opt/almash/bin/almash backup drive run
+Nice=15
+IOSchedulingClass=idle

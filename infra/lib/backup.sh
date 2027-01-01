@@ -13,6 +13,7 @@
 #   almash/_server/config/<stamp>.tar.gz.age               env/, caddy/, compose/ (14 kept)
 # Settings: $A/backup/walg.env (bucket, keys, wal-g key; written by `almash backup configure`) and
 # $A/backup/age-recipient.txt (the age public key; the private key never touches the server).
+# The second copy, on Google Drive: lib/drive.sh.
 
 B="$A/backup"
 WALG_ENV="$B/walg.env"
@@ -472,7 +473,8 @@ cmd_backup() {
     base) backup_base ;;
     pitr-test) backup_pitr_test "$@" ;;
     report) backup_report ;;
+    drive) cmd_drive "$@" ;;
     keep) local now; now=$(date -u -d "${2:-now}" +%s); for st in $1; do if dump_keep "$st" "$now"; then echo "keep $st"; else echo "drop $st"; fi; done ;;
-    *) die "usage: almash backup run|restore-test|restore|configure|files|config|wal-push|base|pitr-test|report" ;;
+    *) die "usage: almash backup run|restore-test|restore|configure|files|config|wal-push|base|pitr-test|report|drive" ;;
   esac
 }

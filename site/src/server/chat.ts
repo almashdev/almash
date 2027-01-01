@@ -1,5 +1,5 @@
 import 'server-only';
-import { rulesAgent, type BrandChat, type ChatTool } from '@kit/chat/index.ts';
+import { knownAnswer, rulesAgent, type BrandChat, type ChatTool } from '@kit/chat/index.ts';
 import type { ChatDb, StaffDb, VisitorDeps } from '@kit/chat/server.ts';
 import { TEMPLATES } from '@/emails/templates';
 import { call } from './db';
@@ -56,6 +56,11 @@ export async function almashChat(): Promise<BrandChat> {
     ].join('\n'),
     allowed: () => ({ cents: [], percents: [] }),
     neverSay: ['guarantee', 'discount'],
+    // read by a visitor we can reach later, in place of the kit's "will reply here shortly"
+    hold: {
+      problem: 'If anyone is hurt, call 911 first. I have asked a person on our team to answer you here, and this chat stays open.',
+      payment: 'I have asked a person on our team to check this and answer you here. This chat stays open.'
+    },
     tools: { companies },
     faqs: [
       { topic: 'jobs', test: /\b(job|jobs|hiring|careers?|apply|vacanc)/, reply: () => 'You can see the open roles and apply on our Careers page, at /careers.' },
@@ -81,6 +86,8 @@ export async function visitorDeps(): Promise<VisitorDeps> {
   return {
     db: chatDb,
     greeting: () => 'Hi, this is the Almash assistant. Ask about our companies, jobs or enquiries, or ask for a person.',
-    answer: async (st, text) => rulesAgent(brand, { history: st.history, text, page: st.page, item: st.item, name: st.name, email: st.email, phone: st.phone })
+    answer: async (st, text) => rulesAgent(brand, { history: st.history, text, page: st.page, item: st.item, name: st.name, email: st.email, phone: st.phone }),
+    // a chat that waits for a person still gets the answers the site has in words (0036)
+    known: (st, text) => knownAnswer(brand, { history: st.history, text })
   };
 }

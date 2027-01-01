@@ -130,7 +130,7 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
         data={data}
         keyExtractor={(_, i) => keys[i] ?? String(i)}
-        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} go={go} run={run} busy={busy} custom={custom} ask={ask} /></Part></View>}
+        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} page={doc.blocks} go={go} run={run} busy={busy} custom={custom} ask={ask} /></Part></View>}
         actions={(doc.pull ?? []).map((a) => ({ id: a.id, label: a.label }))}
         onAction={onAction}
         onRefresh={load}

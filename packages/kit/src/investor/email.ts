@@ -1,5 +1,6 @@
 // The investor portal's emails (kit investor/), rendered by the server in the business's own branding: its name, its
 // colours, its logo and its footer, never another business's. Queued through app.investor (sql/investor-portal.sql.tmpl).
+import { CONTENT_END, CONTENT_START } from '../email/combine.ts';
 import { longDate } from './library.ts';
 
 export interface InvestorBrand {
@@ -37,10 +38,10 @@ function layout(b: InvestorBrand, o: { preheader: string; heading: string; parag
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:10px;overflow:hidden">
 <tr><td style="background:${accent};padding:18px 24px">${logo}</td></tr>
 <tr><td style="padding:24px;font:16px/1.55 Arial,sans-serif;color:#111827">
-<!--almash:content--><h1 style="font:700 22px/1.3 Arial,sans-serif;margin:0 0 12px">${esc(o.heading)}</h1>
+${CONTENT_START}<h1 style="font:700 22px/1.3 Arial,sans-serif;margin:0 0 12px">${esc(o.heading)}</h1>
 ${o.paragraphs.map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join('\n')}
 <p style="margin:20px 0"><a href="${esc(o.button.href)}" style="display:inline-block;background:${accent};color:${on};padding:12px 20px;border-radius:8px;font-weight:700;text-decoration:none">${esc(o.button.label)}</a></p>
-${o.after ? `<p style="margin:0 0 14px;font-size:14px;color:#4b5563">${esc(o.after)}</p>` : ''}<!--/almash:content-->
+${o.after ? `<p style="margin:0 0 14px;font-size:14px;color:#4b5563">${esc(o.after)}</p>` : ''}${CONTENT_END}
 </td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid #e5e7eb;font:13px/1.5 Arial,sans-serif;color:#6b7280">${esc(b.name)} investor portal${b.contactEmail ? ` &middot; ${esc(b.contactEmail)}` : ''}<br>${esc(b.footer)}</td></tr>
 </table></td></tr></table></body></html>`;

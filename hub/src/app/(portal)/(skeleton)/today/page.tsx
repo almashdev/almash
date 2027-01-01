@@ -44,7 +44,7 @@ async function Leads({ sid, staff, cols }: { sid: string; staff: string; cols: C
 // business. Read only from the hub's copies (D6), so a stopped business shows its last numbers, never an error page.
 export default async function Today() {
   const s = await requireStaff('/today');
-  const [cols, b, work, q, health] = await Promise.all([call<Col[]>('portal_today', s.staff_id), call<{ approvals: number; work: number; mine: number; unseen_alerts: number }>('portal_badges', s.staff_id),
+  const [cols, b, work, q, health] = await Promise.all([call<Col[]>('portal_today', s.staff_id), call<{ approvals: number; waiting: number; work: number; mine: number; unseen_alerts: number }>('portal_badges', s.staff_id),
     call<Parameters<typeof needsNow>[0]>('portal_work', s.staff_id, null), call<{ rows: Approval[]; by_business: Record<string, number> }>('portal_approvals', s.staff_id, null, null, 'pending'), call<Health[]>('brand_health', s.staff_id)]);
   const needs = needsNow(work, q.rows, Date.now());
   const h = new Map(health.map((x) => [x.business, x]));
@@ -54,7 +54,7 @@ export default async function Today() {
       <PageHead title={`Today, ${s.name.split(' ')[0]}`} purpose={cols.length > 1 ? 'What needs you now, then each business in short. It updates by itself every 30 seconds.' : undefined} />
       {!cols.length && <p className="h-empty">You have no role in any business yet. Ask the owner to give you one on the Staff page.</p>}
       {cols.length > 0 && <Tiles items={[
-        { k: 'To approve', v: b.approvals, href: '/inbox', warn: b.approvals > 0 }, { k: 'Open To dos', v: b.work, href: '/todos', sub: b.mine ? `${b.mine} yours` : undefined },
+        { k: 'People waiting', v: b.waiting, href: '/waiting', warn: b.waiting > 0 }, { k: 'To approve', v: b.approvals, href: '/inbox', warn: b.approvals > 0 }, { k: 'Open To dos', v: b.work, href: '/todos', sub: b.mine ? `${b.mine} yours` : undefined },
         { k: 'New alerts', v: b.unseen_alerts, href: '/alerts', warn: b.unseen_alerts > 0 }]} />}
       {cols.length > 0 && (
         <Card title="Needs you now" testId="needs-now">

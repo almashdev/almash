@@ -2,7 +2,7 @@ import { createUnsent } from './app.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AGAIN, CALL_TAPS, callTap, cleanContact, contactFrom, formatPhone, gateTotals, gateWords, heldLine, LOST, nextLine, RESULTS, phoneOf, photoLocked, sourceWords } from './model.ts';
-import { createLeadsRoute, type LeadsDeps } from './server.ts';
+import { createLeadsRoute, leadOp, type LeadsDeps } from './server.ts';
 
 test('only a complete contact is kept', () => {
   assert.deepEqual(cleanContact({ name: ' Ann  Lee ', email: 'Ann@Example.test', phone: '(555) 010-0134' }), { name: 'Ann Lee', email: 'ann@example.test', phone: '+15550100134' });
@@ -93,3 +93,10 @@ test('a form in a phone app: only a complete contact is saved, in order, and nev
   assert.deepEqual(out.slice(2), [{ mark: MARK_APP, op: 'forget' }]);
 });
 const MARK_APP = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
+test('a site\u2019s public item page keeps its id; every other path has it masked', async () => {
+  const id = 'ef2e4cf1-2b97-494d-ad20-33481bf3dc1e', seen: unknown[] = [];
+  const d = { rpc: async (_n: string, p: Record<string, unknown>) => { seen.push(p.about); return { ok: true }; }, forms: {}, visitor: async () => 'v', account: async () => null, limit: async () => true, publicPage: /^\/ask\/[0-9a-f-]{36}$/ } as unknown as LeadsDeps;
+  for (const about of [`/ask/${id}`, `/pay/${id}`]) await leadOp(d, { mark: id, op: 'look', about });
+  assert.deepEqual(seen, [`/ask/${id}`, '/pay/private']);
+});

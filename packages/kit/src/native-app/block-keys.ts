@@ -20,3 +20,11 @@ export function blockKeys(blocks: readonly Block[]): string[] {
     return n ? `${k}#${n}` : k;
   });
 }
+
+/** True when the page is one list with no parts and nothing to fill in: an empty one then says so in the middle of the screen. One empty part
+ *  among others is a quiet line, so four empty parts do not read as four headings. */
+export function onlyList(blocks: readonly Block[]): boolean {
+  const inside = (b: Block): Block[] => (b.t === 'card' || b.t === 'panel' ? [b, ...b.blocks.flatMap(inside)] : [b]);
+  const all = blocks.flatMap(inside);
+  return all.filter((b) => b.t === 'list').length === 1 && !all.some((b) => b.t === 'form' || b.t === 'card' || b.t === 'panel' || b.t === 'h2' || b.t === 'section');
+}

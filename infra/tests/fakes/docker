@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# A pretend docker for the backup tests: `docker run ... rclone/rclone:<v> <args>` runs the real rclone ($RCLONE) with only the -e
+# settings of that call, the two outside stores as folders of $CLOUD (r2:<bucket>/... and "gd:Almash backups/..."). It sees only
+# the folders given with -v. $CLOUD.fail (a word of the arguments) makes that call fail, with $CLOUD.why as the message.
+set -euo pipefail
+[ "$1" = run ] || exit 1
+shift; envs=(PATH="$PATH" HOME=/nonexistent); mounts=()
+while [[ "$1" == -* ]]; do case "$1" in
+  -e) case "$2" in *=*) envs+=("$2") ;; *) envs+=("$2=${!2}") ;; esac; shift 2 ;;
+  -v) mounts+=("${2%%:*}"); shift 2 ;;
+  --cpu-shares | --blkio-weight) shift 2 ;;
+  *) shift ;; esac; done
+[[ "$1" == rclone/rclone:* ]] || exit 1
+shift
+echo "$*" >> "$CLOUD.calls"
+for a in "$@"; do
+  [[ "$a" != /* ]] || [[ "$a" == /\** ]] || { ok=""; for m in "${mounts[@]}"; do [[ "$a" == "$m"/* ]] && ok=1; done; [ -n "$ok" ] || { echo "not mounted: $a" >&2; exit 1; }; }
+done
+if [ -s "$CLOUD.fail" ] && [[ "$*" == *"$(cat "$CLOUD.fail")"* ]]; then cat "$CLOUD.why" >&2; exit 1; fi
+[[ " ${envs[*]} " != *" RCLONE_CONFIG_GD_TYPE="* ]] || [[ " ${envs[*]} " == *'"refresh_token":"made-up-refresh"'* ]] || { echo "no connection" >&2; exit 1; }
+cd "$CLOUD"
+exec env -i "${envs[@]}" RCLONE_CONFIG_R2_TYPE=local RCLONE_CONFIG_GD_TYPE=local "$RCLONE" --config /dev/null "$@"

@@ -52,3 +52,39 @@ select test.eq('a waiting chat raises one urgent hub alert', (select severity fr
 select test.eq('the alert says how many wait', (select detail from app.site_alert where code = 'chat_waiting'), '1 chat is waiting for a person');
 update app.chat_conversation set status = 'human' where token = :'tok2';
 select test.eq('a person taking the chat clears it', (select count(*) from app.site_alert where code = 'chat_waiting' and cleared_at is null), 0::bigint);
+
+-- 0036: a chat that waits for a person is never closed by the clock, stays a To do and still answers what the site knows
+reset role;
+update app.chat_conversation set status = 'closed', closed_at = now() where status <> 'closed';
+update app.todo set done_at = now() where done_at is null;
+select app.chat_open('{"vid": "00000000-0000-4000-8000-0000000000ea"}') ->> 'token' as tok3 \gset
+select app.chat_visitor_message(:'tok3', 'I need a person');
+select app.chat_handoff(:'tok3', 'asked for a person');
+reset role;
+select id as cid3, number as n3 from app.chat_conversation where token = :'tok3' \gset
+select test.ok('the visitor is told the chat stays open', (select body like '%may take a while%stays open%' from app.chat_message where conversation_id = :'cid3' and sender = 'ai' order by id desc limit 1));
+select test.eq('a waiting chat opens one To do', (select count(*) from app.todo where source = 'chat:' || :'cid3' and done_at is null), 1::bigint);
+select test.eq('the Today page leads to the chat', (select x ->> 'chat_id' from jsonb_array_elements(app.door('00000000-0000-4000-8000-0000000000f2', 'aal2', 'staff_read', 'todos')) x where x ->> 'title' = 'Answer the live chat LC-' || :'n3'), :'cid3');
+select test.eq('and so does the hub', (select url from internal_api.todos where status = 'open' and title = 'Answer the live chat LC-' || :'n3'), '/staff/chat?c=' || :'cid3');
+select id as tid3 from app.todo where source = 'chat:' || :'cid3' \gset
+select test.throws('its To do cannot be ticked off while the visitor waits', format($$select app.todo_close(%L, '00000000-0000-4000-8000-0000000000f2')$$, :'tid3'), 'answered or closed');
+reset role;
+update app.chat_conversation set last_message_at = now() - interval '3 days', visitor_seen_at = now() - interval '3 days' where id = :'cid3';
+select test.eq('the clock closes nothing that waits', app.job_chat_auto_close(), '0 closed');
+select test.eq('it still waits', (select status from app.chat_conversation where id = :'cid3'), 'waiting');
+select test.eq('a waiting chat asks for a known answer', (app.chat_visitor_message(:'tok3', 'Are you hiring?') ->> 'facts_only')::boolean, true);
+select test.eq('that answer is kept', app.chat_ai_reply(:'tok3', '{"body": "See Careers.", "facts_only": true}') ->> 'dropped', null::text);
+select test.eq('and the chat keeps waiting, its To do open', (select status from app.chat_conversation where id = :'cid3') || (select count(*) from app.todo where source = 'chat:' || :'cid3' and done_at is null), 'waiting1');
+select app.chat_staff_do('00000000-0000-4000-8000-0000000000f2', 'take', jsonb_build_object('id', :'cid3'));
+reset role;
+select test.eq('taking it gives the To do to that person', (select assignee::text from app.todo where id = :'tid3' and done_at is null), '00000000-0000-4000-8000-0000000000f2');
+select app.chat_staff_do('00000000-0000-4000-8000-0000000000f2', 'reply', jsonb_build_object('id', :'cid3', 'body', 'Hi, Sam here.'));
+reset role;
+select test.ok('a reply does the To do', (select done_at is not null from app.todo where id = :'tid3'));
+select app.chat_staff_do('00000000-0000-4000-8000-0000000000f2', 'release', jsonb_build_object('id', :'cid3'));
+reset role;
+select test.eq('handed back, it is a To do again', (select count(*) from app.todo where source = 'chat:' || :'cid3' and done_at is null), 1::bigint);
+select app.chat_staff_do('00000000-0000-4000-8000-0000000000f2', 'close', jsonb_build_object('id', :'cid3'));
+reset role;
+select test.eq('closing the chat by hand does it', (select count(*) from app.todo where source = 'chat:' || :'cid3' and done_at is null), 0::bigint);
+select test.eq('a bare thanks needs no reply', app.message_is_closing('ok thanks') and not app.message_is_closing('thanks, can you call me?'), true);

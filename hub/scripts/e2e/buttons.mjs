@@ -128,6 +128,10 @@ await part('staff', async () => {
 await part('businesses', async () => {
   await go('/businesses'); const card = page.locator('section[aria-labelledby="b-ajar"]'); await press(card, 'Edit', { Name: 'Ajar Rentals' }); check('a business is renamed', (await until(async () => (await one(`select name as v from hub.business where slug = 'ajar'`)) === 'Ajar Rentals')));
   await press(card, 'Edit', { Name: 'Ajar' }); await press(card, 'New business key', {}); await page.locator('.h-kept').waitFor(); check('a new key is shown once', (await page.locator('.h-kept').innerText()).length > 20); await closeKept(); check('and gone after', (await page.locator('.h-kept').count()) === 0);
+  // the daily check of the pay pages (0045): a change is shown with its cause, and the owner accepts it
+  await sql(`update hub.payment_page set result = 'changed', causes = '{a script file changed without a release: /_next/static/chunks/a1.js}', found = '{"hosts":[]}', checked_at = now(), taken_at = now(), unread_since = null where business = 'ajar'`);
+  await go('/businesses'); check('a changed pay page names its cause', /Payment page\s*checked today at .*: a script file changed without a release/.test(await card.innerText())); await press(card, 'Accept the change on /pay', {});
+  check('and is accepted', (await until(async () => (await one(`select result as v from hub.payment_page where business = 'ajar'`)) === 'same')));
 });
 
 await part('cards', async () => {
@@ -142,6 +146,7 @@ await part('growth', async () => {
   await press(p, 'Plan', { 'The offer': '10% off' }); await p.getByRole('button', { name: 'It is on' }).waitFor(); await press(p, 'Skip', {}); await press(p, 'Put back'); check('a promo is planned, skipped and put back', await until(async () => ['open', 'planned'].includes(await one(`select status as v from hub.promo where offer = '10% off' or status = 'open' order by (offer = '10% off') desc nulls last limit 1`))));
   await go('/growth?view=posts&business=zillions'); const art = row('growth-posts', 'LinkedIn article').first(); await art.getByText('Read and copy').click(); await art.getByRole('button', { name: 'Copy', exact: true }).waitFor(); check('a ready post shows its words with our own address', /https:\/\/zillions\.example\.test/.test(await art.innerText()));
   await press(art, 'I published it', { 'Address of the post': 'https://posts.example.test/zillions-1' }); check('a published post is recorded and joins the links', (await until(() => one(`select count(*)::int as v from hub.growth_target t join hub.growth_post p on p.target_id = t.id where t.live_url = 'https://posts.example.test/zillions-1' and t.kind = 'backlink'`))) === 1);
+  await go('/growth?view=found&business=zillions'); await press(page, 'Record the questions', { 'Who was asked': ['Gemini'], 'Questions that named us': '2, 7' }); check('the questions that named us are recorded', (await until(() => one(`select array_to_string(named, ',') as v from hub.found_answer where business = 'zillions' and engine = 'gemini' order by week_of desc limit 1`))) === '2,7');
   await go('/growth?view=people'); await press(page.locator('.h-card').filter({ hasText: 'Zillions' }).first(), 'Choose', {}); await page.getByRole('button', { name: 'Remove', exact: true }).first().waitFor(); await press(page, 'Remove', {}); await page.getByRole('button', { name: 'Remove', exact: true }).first().waitFor({ state: 'detached' }); check('a growth operator is chosen and removed', true);
 });
 

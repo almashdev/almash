@@ -8,3 +8,5 @@ One list with filters, for a site and its app. The brand's server reads the addr
 4. App: `<BrowseFilters>` from `@almash/kit/native-app/Browse` takes the same `Filter[]` and state; pass the brand's date field as `date`.
 
 A page of filters is one page for a search engine: give it a canonical without the query (keep `type` if each category has its own words).
+
+The order (REQ-129) is one for every brand: `sql/feed-order.sql.tmpl` (`app.feed_score`, `app.feed_step`) in a migration of the brand, and `SORT_WORDS` for the words of the choices. Nearest first, sellers and kinds take turns, a price and a real photo count.

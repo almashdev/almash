@@ -34,7 +34,18 @@ export function siteSystem(n, common = readFileSync(join(HERE, 'briefs', 'site.m
 }
 
 export function sitePrompt(item) {
-  return `ITEM ${item.number} (${item.source}, attempt ${item.attempt})\nTitle: ${item.title}\n${item.detail ?? ''}\n\nEnd your last answer with exactly one line: RESULT {"result":"done|hand_back|failed","summary":"what you found and did, or what a person must do, in plain words"}`;
+  return `ITEM ${item.number} (${item.source}, attempt ${item.attempt})\nTitle: ${item.title}\n${item.detail ?? ''}\n\nEnd your last answer with exactly one line: RESULT {"result":"done|hand_back|failed","summary":"what you found and did, or what a person must do, in plain words","customer":"answered|no_answer_needed|not_answered"}\ncustomer: answered when your message went out in this run; no_answer_needed only when nobody waits for one (a person of the team already answered, or they only said thanks); else not_answered.`;
+}
+
+/** The steps before an agent (REQ-142): the site's own code, then the website's AI. True: they answered, and no agent runs. A site from before
+ *  this step, or one that cannot answer, leaves the item to the agent. */
+async function siteFirst(a, item, log) {
+  if (item.source !== 'inbox') return false;
+  const f = await op(a, 'site_first', { id: item.id }).catch(() => null);
+  if (!f?.answered) return false;
+  await op(a, 'finish', { id: item.id, result: 'done', summary: f.by === 'code' ? 'Answered by the website from its known answers, without an agent.' : 'Answered by the website\'s AI from our own facts, without an agent.', customer: 'answered' });
+  log(`${a.biz} ${a.role}`, 'finished', item.number, `by the website (${f.by})`);
+  return true;
 }
 
 /** One item of one agent. `run` is the metered model call; returns 'idle', 'untrained' or the result. */
@@ -42,6 +53,7 @@ export async function siteWork(a, { run, parse, log, step = {} }) {
   const n = await op(a, 'next', step);
   if (!n.item) return /training/.test(n.why ?? '') ? 'untrained' : 'idle';
   log(`${a.biz} ${a.role}`, 'takes', n.item.number); // the number only: these logs are public, a title can name a customer
+  if (await siteFirst(a, n.item, log)) return 'done';
   const dir = mkdtempSync(join(tmpdir(), 'agent-'));
   try {
     const { tools } = await op(a, 'tools');
@@ -55,10 +67,17 @@ export async function siteWork(a, { run, parse, log, step = {} }) {
     // a run that started before its tools were connected could do nothing: one more go
     if (missing && parse(r.out).result !== 'done') { log(`${a.biz} ${a.role}`, 'tools were not connected, once more'); r = await go(); }
     const res = r.code === 0 ? parse(r.out) : { result: 'failed', summary: `The agent stopped (code ${r.code}). ${String(r.err).slice(-500)}` };
-    await op(a, 'finish', { id: n.item.id, result: res.result, summary: res.summary });
+    await op(a, 'finish', { id: n.item.id, result: res.result, summary: res.summary, ...(res.customer ? { customer: res.customer } : {}) });
     log(`${a.biz} ${a.role}`, 'finished', n.item.number, res.result);
     return res.result;
   } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** While the agents are paused nobody is left without a word: the site tells each person who waits that we have their message, and a colleague
+ *  gets the To do. A site from before this step has none: the wait stays where people see it. */
+export async function sitePause(a, { log, why }) {
+  try { const { held } = await op(a, 'pause_hold', { why }); if (held) log(`${a.biz} ${a.role}`, `paused: ${held} given to a person`); }
+  catch (e) { if (!/switched off|Unknown step/.test(e.message)) log(`${a.biz} ${a.role}`, 'pause failed:', e.message); }
 }
 
 const words = (v) => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(words) : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (k === 'kind' || k === 'icon' ? [] : words(x))) : [];
@@ -74,7 +93,7 @@ export async function siteAcademy(a, { run, answersOf, log, paused }) {
     const qs = s.questions.map((q, i) => `${i + 1}. ${q.prompt}\n${q.options.map((o, j) => `   ${j}: ${o}`).join('\n')}`).join('\n');
     let feedback = '', passed = false;
     for (let t = 1; t <= 3 && !passed; t++) {
-      if (paused()) { log(who, 'academy: the limit of the day or the month is near, the rest waits'); return false; }
+      if (paused()) { log(who, 'academy: the budget of this month is used, the rest waits'); return false; }
       const r = await run({ role: `${a.biz}_${a.role}`, maxTurns: 3, prompt: `You are taking the staff academy quiz of the ${a.role.replace(/_/g, ' ')} role. Study the lessons, then answer every question from them.\n\nSECTION: ${s.title}\n\n${s.lessons.map(lessonText).join('\n\n')}\n\nQUESTIONS (answer with the number of the option):\n${qs}\n${feedback}\nEnd your answer with exactly one last line: ANSWERS {"1":<option>,"2":<option>,...}` });
       if (r.code !== 0) { log(who, 'academy: the agent stopped:', String(r.err).slice(-200)); return false; }
       const got = answersOf(r.out);

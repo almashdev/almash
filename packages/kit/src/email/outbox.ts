@@ -1,3 +1,4 @@
+import { joinDue } from './combine.ts';
 import { emailProviderOrder, sesSend, streamOf, type MessageCategory, type Provider, type SesConfig, type SesMail } from './ses.ts';
 
 // The outbox: a business queues mail in its database (notification_outbox); the minute tick calls runOutbox with the due
@@ -7,6 +8,8 @@ import { emailProviderOrder, sesSend, streamOf, type MessageCategory, type Provi
 //   a daily cap on SES (a business setting, within the account's quota);
 //   suppressed addresses (bounce, complaint) never get mail; unsubscribed addresses never get marketing;
 //   marketing waits out quiet hours and carries List-Unsubscribe (RFC 8058 one click);
+//   emails to one person that are due in the same run go as one, when their templates are marked for it (combine.ts): one
+//   send, the same outcome for every row inside;
 //   a failed send backs off 1, 5, 30 minutes, then 6 hours, and gives up after 6 attempts.
 
 export type Category = MessageCategory;
@@ -65,6 +68,11 @@ export class FakeSender implements MailSender {
 }
 
 export async function runOutbox(rows: readonly OutboxRow[], from: string, senders: Senders, s: OutboxState): Promise<Outcome[]> {
+  const joined = joinDue(rows, s.now), one = await sendEach(joined.map((g) => g.row), from, senders, s);
+  return joined.flatMap((g, i) => g.of.map((r) => ({ ...one[i]!, id: r.id })));
+}
+
+async function sendEach(rows: readonly OutboxRow[], from: string, senders: Senders, s: OutboxState): Promise<Outcome[]> {
   const out: Outcome[] = [];
   let ses = s.sesUsedToday, n = 0;
   for (const r of rows) {

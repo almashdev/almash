@@ -1,7 +1,7 @@
 // The shared native component set: every screen in every brand app uses these and nothing else (no one-off styles).
 // Motion matches the site (120, 200, 240 ms ease-in-out, press squash, 40 ms stagger); hit areas are at least 44 pt.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { ScrollOff, useBarScroll } from './bar-head';
@@ -47,7 +47,7 @@ export function Button({ title, label, onPress, kind = 'primary', busy = false, 
   return (
     <Pressy onPress={onPress} disabled={disabled || busy} label={label ?? title}>
       <View style={[s.btn, { borderRadius: look.corner, backgroundColor: bg, borderColor: kind === 'quiet' ? c.line : bg, opacity: disabled ? 0.5 : 1 }]}>
-        {busy ? <ActivityIndicator color={fg} /> : <Text numberOfLines={2} style={[s.btnText, look.button, { color: fg }]}>{title}</Text>}
+        {busy ? <ActivityIndicator color={fg} /> : <Text numberOfLines={2} style={[s.btnText, look.button, { color: fg }, kind === 'quiet' ? look.quiet : null]}>{title}</Text>}
       </View>
     </Pressy>
   );
@@ -87,14 +87,20 @@ export function H1({ children }: { children: ReactNode }) { const { c } = useThe
 export function H2({ children }: { children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityRole="header" style={[look.strong, { fontSize: type.h2, color: c.text }]}>{children}</Text>; }
 export function P({ children, quiet }: { children: ReactNode; quiet?: boolean }) { const { c, look } = useTheme(); return <Text style={[look.words, { fontSize: type.body, lineHeight: 22, color: quiet ? c.text2 : c.text }]}>{children}</Text>; }
 export function Note({ kind, children }: { kind: 'ok' | 'warn' | 'bad'; children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityLiveRegion="polite" style={[look.words, { fontSize: type.body, color: c[kind] }]}>{children}</Text>; }
-export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind?: 'accent' | 'ok' | 'warn' | 'bad' }) {
+export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind?: 'plain' | 'accent' | 'ok' | 'warn' | 'bad' }) {
   const { c, look } = useTheme();
-  const fg = kind === 'accent' ? c.accentInk : c[kind];
-  return <View style={[s.badge, { borderColor: fg }]}><Text style={[look.strong, { color: fg, fontSize: type.small }]}>{children}</Text></View>;
+  const fg = kind === 'plain' ? c.text2 : kind === 'accent' ? c.accentInk : c[kind];
+  return <View style={[s.badge, { borderColor: kind === 'plain' ? c.line : fg }]}><Text style={[look.strong, { color: fg, fontSize: type.small }]}>{children}</Text></View>;
+}
+
+/** An on and off switch in the brand's colours: green when on, the same on every phone. */
+export function Toggle({ value, onChange, label, disabled }: { value: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  const { c } = useTheme();
+  return <Switch style={{ alignSelf: 'center' }} value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} trackColor={{ true: c.ok, false: c.line }} thumbColor="#FFFFFF" ios_backgroundColor={c.line} />;
 }
 
 /** A row in a list: title, optional detail and trailing text; the whole row is one tap target. */
-export function Row({ title, detail, trailing, onPress }: { title: string; detail?: string; trailing?: string; onPress?: () => void }) {
+export function Row({ title, detail, trailing, tone, onPress }: { title: string; detail?: string; trailing?: string; /** colours the trailing words: late, paid */ tone?: 'ok' | 'warn' | 'bad'; onPress?: () => void }) {
   const { c, look } = useTheme();
   const lines = onPress ? 2 : undefined;   // a row that opens nothing is the only place its text can be read
   const body = (
@@ -103,7 +109,7 @@ export function Row({ title, detail, trailing, onPress }: { title: string; detai
         <Text numberOfLines={lines} style={[look.strong, { color: c.text, fontSize: type.body }]}>{title}</Text>
         {detail ? <Text numberOfLines={lines} style={[look.words, { color: c.text2, fontSize: type.small }]}>{detail}</Text> : null}
       </View>
-      {trailing ? <Text style={[look.words, { color: c.text2, fontSize: type.small }]}>{trailing}</Text> : null}
+      {trailing ? <Text style={[look.words, { color: tone ? c[tone] : c.text2, fontSize: type.small }]}>{trailing}</Text> : null}
     </View>
   );
   return onPress ? <Pressy onPress={onPress} role="link">{body}</Pressy> : body;

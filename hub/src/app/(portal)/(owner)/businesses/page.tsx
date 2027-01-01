@@ -1,6 +1,7 @@
 import { call } from '@/lib/db/repo';
 import { requireOwner } from '@/lib/server/session';
 import { callBusiness } from '@/lib/server/bizclient';
+import { paymentLine, type PayPage } from '@/lib/ui/payment-line';
 import { SCHEMA_MARKER } from '@/lib/schema-marker';
 import { Act } from '@/components/Act';
 import { Badge, Biz, Card, Kv, More, PageHead, ago, when } from '@/components/ui';
@@ -20,10 +21,10 @@ const fields = (b?: B) => [
 ];
 
 // Businesses (owner only, 6.6 and 11): status, contract, schema marker against database, sync, last backup and restore
-// test, urgent alerts, keys and their rotation.
+// test, urgent alerts, the daily check of the pay pages (0045), keys and their rotation.
 export default async function Businesses() {
   const s = await requireOwner('/businesses');
-  const [list, settings] = await Promise.all([call<B[]>('portal_businesses', s.staff_id), call<Record<string, { on?: boolean } | undefined>>('settings')]);
+  const [list, pay, settings] = await Promise.all([call<B[]>('portal_businesses', s.staff_id), call<PayPage[]>('payment_pages_view', s.staff_id), call<Record<string, { on?: boolean } | undefined>>('settings')]);
   const customers = settings['customer.login']?.on === true;
   const failing = new Map((await call<Array<{ business: string; failing: Array<{ job: string; at: string }> }>>('brand_health', s.staff_id)).map((x) => [x.business, x.failing]));
   const health = await Promise.all(list.map((b) => callBusiness<Health>(b.slug, 'GET', '/health', { timeoutMs: 2000 })));
@@ -35,13 +36,14 @@ export default async function Businesses() {
       </PageHead>
       <div className="h-grid">
         {list.map((b, i) => {
-          const h = health[i]!;
+          const h = health[i]!, pages = pay.filter((p) => p.business === b.slug);
           return (
             <Card key={b.slug} id={`b-${b.slug}`} title={<Biz slug={b.slug} name={b.name} />} aside={<span className="row"><Badge s={b.status} />{b.urgent_alerts > 0 && <Badge s="urgent">{`${b.urgent_alerts} urgent`}</Badge>}</span>} tone={!h.ok ? 'warn' : undefined}>
               <Kv rows={[
                 ['Site', h.ok ? `answering${h.data.schema < h.data.db_schema ? ', waiting for its deploy' : ''}` : h.message],
                 ['Last sync', b.sync.changes?.last_ok_at ? `${ago(b.sync.changes.last_ok_at)} ago` : 'never'],
                 ['Last backup', b.last_backup ? when(b.last_backup) : 'none recorded'],
+                [pages.length > 1 ? 'Payment pages' : 'Payment page', paymentLine(pages, b.status === 'live')],
                 ['Failing', [...(failing.get(b.slug) ?? []).map((f) => `${f.job} (${ago(f.at)} ago)`)].join(', ') || null],
                 ['Left out', Object.values(b.sync).filter((v) => !v.fail_count && v.last_error).map((v) => v.last_error).join('; ') || null]
               ]} />
@@ -55,6 +57,8 @@ export default async function Businesses() {
                 ['Keys', b.keys.map((k) => `${k.key_id} (${k.direction === 'hub_to_biz' ? 'hub to business' : 'business to hub'}, ${when(k.created_at, false)}${k.retired_at ? ', retiring' : ''})`).join('; ') || 'none']
               ]} /></More>
               <div className="row h-after">
+                {pages.filter((p) => p.result === 'changed').map((p) => <Act key={p.path} action="payment.accept" payload={{ business: b.slug, path: p.path, causes: p.causes }} label={`Accept the change on ${p.path.split('/').slice(0, 2).join('/')}`}
+                  confirm={`Accept this only when a release or a setting of ours explains it: ${p.causes.join('; ')}. From now on it is what the check expects. If nothing explains it, treat it as an attack and stop card payments first.`} done="Accepted." />)}
                 <Act action="business.save" label="Edit" submitLabel="Save" fields={fields(b)} done="Saved." />
                 <Act action="business.key" payload={{ business: b.slug, direction: 'hub_to_biz' }} label="New hub key" confirm="Make a new hub-to-business key? The old one keeps working for 24 hours." done="Made." />
                 <Act action="business.key" payload={{ business: b.slug, direction: 'biz_to_hub' }} label="New business key" confirm="Make a new business-to-hub key? The old one keeps working for 24 hours." done="Made." />

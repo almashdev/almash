@@ -5,13 +5,15 @@ name: email-routing
 # destination address is verified (Cloudflare mails a one-time link to it; rules can only point at a verified address).
 # almash.ca is skipped (Google Workspace owns its MX; its desks are Workspace aliases). A domain whose apex already has
 # MX records is skipped too, so no existing mail is cut off.
+# answer (REQ-142): each desk goes through the brand's mail worker (infra/cloudflare/mail-in), which forwards to the same mailbox and hands the
+# email to the site. The worker is part of Email Routing, on the free plan; no page is served by it. The site and the worker get a new secret each run.
 on:
   workflow_dispatch:
     inputs:
       destination:
-        description: The one mailbox every desk forwards to
+        description: The one mailbox every desk forwards to. Empty - the one they forward to today (these logs are public)
         type: string
-        required: true
+        default: ''
       domains:
         description: Space separated domains, or all
         type: string
@@ -20,6 +22,10 @@ on:
         description: Space separated local parts
         type: string
         default: hello support billing privacy
+      answer:
+        description: The desks' emails also go to the site, which answers them (needs a site that has /api/webhooks/mail)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +41,10 @@ jobs:
       DEST: ${{ inputs.destination }}
       DOMAINS: ${{ inputs.domains }}
       DESKS: ${{ inputs.desks }}
+      ANSWER: ${{ inputs.answer }}
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+      ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Enable routing and add the desks
@@ -42,8 +52,8 @@ jobs:
           set -uo pipefail
           . infra/server/lib.sh
           CF=https://api.cloudflare.com/client/v4
-          case "$DEST" in *@*.*) ;; *) echo "::error::destination is not an email address"; exit 1 ;; esac
-          fail=0
+          case "$DEST" in ''|*@*.*) ;; *) echo "::error::destination is not an email address"; exit 1 ;; esac
+          fail=0; asked="$DEST"
           for d in almash.ca zillions.ink cleanguys.ca adrunners.ca tokenrocket.ca ajar.rent boook.ca buybackprogram.ca; do
             [ "$d" = almash.ca ] && { echo "$d: skipped (Google Workspace owns its mail)"; continue; }
             if [ "$DOMAINS" != all ] && ! grep -qw -- "$d" <<<"$DOMAINS"; then continue; fi
@@ -53,6 +63,17 @@ jobs:
             zone=$(jq -r '.result[0].id' <<<"$z"); acct=$(jq -r '.result[0].account.id' <<<"$z")
             # the destination address (once per account; Cloudflare mails it a verification link)
             addrs=$(api "$CF/accounts/$acct/email/routing/addresses")
+            # what this key may do in this account: a word per right, or Cloudflare's own refusal
+            can() { local r; r=$(api "$1"); if jq -e '.success' <<<"$r" >/dev/null 2>&1; then echo yes; else jq -r '[.errors[]? | "\(.code // "-") \(.message // "-")"] | join(", ")' <<<"$r" 2>/dev/null || echo "no JSON"; fi; }
+            echo "$d: key can read mailboxes: $(can "$CF/accounts/$acct/email/routing/addresses"); rules: $(can "$CF/zones/$zone/email/routing/rules"); workers: $(can "$CF/accounts/$acct/workers/scripts")"
+            DEST="$asked"
+            if [ -z "$DEST" ]; then
+              # the mailbox the desks forward to today; once they all go through the worker, the account's one verified mailbox
+              DEST=$(api "$CF/zones/$zone/email/routing/rules" | jq -r '[.result[]?.actions[]? | select(.type == "forward") | .value[0]] | unique | if length == 1 then .[0] else empty end')
+              [ -n "$DEST" ] || DEST=$(jq -r '[.result[]? | select(.verified) | .email] | if length == 1 then .[0] else empty end' <<<"$addrs")
+              [ -n "$DEST" ] || { echo "::error::$d: no single mailbox found ($(jq '[.result[]? | select(.verified)] | length' <<<"$addrs") verified), name it"; fail=1; continue; }
+              echo "::add-mask::$DEST"
+            fi
             state=$(jq -r --arg e "$DEST" '[.result[]? | select(.email == $e)][0] | if . == null then "none" elif .verified then "verified" else "pending" end' <<<"$addrs")
             if [ "$state" = none ]; then
               if api -X POST "$CF/accounts/$acct/email/routing/addresses" --data "$(jq -nc --arg e "$DEST" '{email: $e}')" | jq -e '.success' >/dev/null; then echo "$d: destination added, verification mail sent"; state=pending; else echo "::error::$d: could not add the destination (token needs Email Routing Addresses edit)"; fail=1; continue; fi
@@ -73,8 +94,34 @@ jobs:
               if api -X POST "$CF/zones/$zone/email/routing/dns" --data "{\"name\":\"listings.$d\"}" | jq -e '.success' >/dev/null; then echo "listings.$d: routing on"; else echo "::error::listings.$d: could not enable routing"; fail=1; fi
               desks="$desks hello@listings" ;;
             esac
+            slug=${d%%.*}; [ "$d" = buybackprogram.ca ] && slug=buyback
+            script="mail-in-$slug"
+            if [ "$ANSWER" = true ]; then
+              # the site must be there first: without its door it answers 404 (with it, an unsigned call is refused: 403)
+              code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --data x "https://$d/api/webhooks/mail" || true)
+              if [ "$code" != 403 ]; then echo "::error::$d: the site has no door for emails yet ($code)"; fail=1; continue; fi
+              key=$(openssl rand -hex 32); echo "::add-mask::$key"
+              if ! MAIL_IN_SECRET="$key" infra/server/job.sh "$slug" mail-in-key < /dev/null; then echo "::error::$d: the site did not get its key"; fail=1; continue; fi
+              meta=$(mktemp)
+              jq -nc --arg k "$key" --arg e "$DEST" --arg u "https://$d/api/webhooks/mail" '{main_module: "worker.js", compatibility_date: "2026-12-01", bindings: [
+                {type: "secret_text", name: "MAIL_IN_SECRET", text: $k}, {type: "secret_text", name: "FORWARD_TO", text: $e}, {type: "plain_text", name: "SITE_URL", text: $u}]}' > "$meta"
+              up=; for try in 1 2 3; do
+              up=$(curl -sS -X PUT -H "Authorization: Bearer $tok" "$CF/accounts/$acct/workers/scripts/$script" -F "metadata=<$meta;type=application/json" \
+                -F "worker.js=@infra/cloudflare/mail-in/worker.js;filename=worker.js;type=application/javascript+module" || true)
+              jq -e '.success' <<<"$up" >/dev/null 2>&1 && break; sleep $((try * 5)); done; rm -f "$meta"
+              if ! jq -e '.success' <<<"$up" >/dev/null; then echo "::error::$d: the mail worker was not taken: $(jq -c '[.errors[]? | [.code, .message]]' <<<"$up" 2>/dev/null || head -c 120 <<<"$up")"; fail=1; continue; fi
+              echo "$d: mail worker in place"
+            fi
             for k in $desks; do
               case "$k" in *@*) addr="$k.$d" ;; *) addr="$k@$d" ;; esac
+              # invitations to businesses without an account (REQ-119) are answered by a person: that desk only forwards
+              if [ "$ANSWER" = true ] && [[ "$k" != *@* ]]; then
+                body=$(jq -nc --arg a "$addr" --arg s "$script" '{name: ("desk " + $a), enabled: true, matchers: [{type: "literal", field: "to", value: $a}], actions: [{type: "worker", value: [$s]}]}')
+                id=$(jq -r --arg a "$addr" '[.result[]? | select(.matchers[]?.value == $a)][0] | .id // .tag // empty' <<<"$rules")
+                if [ -n "$id" ]; then r=$(api -X PUT "$CF/zones/$zone/email/routing/rules/$id" --data "$body"); else r=$(api -X POST "$CF/zones/$zone/email/routing/rules" --data "$body"); fi
+                if jq -e '.success' <<<"$r" >/dev/null; then echo "$addr: answered by the site"; else echo "::error::$addr: rule not changed: $(jq -c '[.errors[]? | [.code, .message]]' <<<"$r")"; fail=1; fi
+                continue
+              fi
               if jq -e --arg a "$addr" '[.result[]? | select(.matchers[]?.value == $a)] | length > 0' <<<"$rules" >/dev/null; then echo "$addr: already there"; continue; fi
               body=$(jq -nc --arg a "$addr" --arg e "$DEST" '{name: ("desk " + $a), enabled: true, matchers: [{type: "literal", field: "to", value: $a}], actions: [{type: "forward", value: [$e]}]}')
               if api -X POST "$CF/zones/$zone/email/routing/rules" --data "$body" | jq -e '.success' >/dev/null; then echo "$addr: added"; else echo "::error::$addr failed"; fail=1; fi

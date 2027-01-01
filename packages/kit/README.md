@@ -6,6 +6,34 @@ Each module has a README listing what a business must wire up. SQL templates are
 
 Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, alerts.sql.tmpl, telephony.sql.tmpl, then what the business needs of payments.sql.tmpl (payments and Connect payouts) with payments-webhook-guards.sql.tmpl right after it, manual-payout.sql.tmpl and airwallex-payout.sql.tmpl (payouts by an Admin To do or, once an Admin approves, through Airwallex), booking.sql.tmpl (request, offer, booking) esign.sql.tmpl (signatures and documents) and learn.sql.tmpl (guides and the staff academy), then the business's own tables. A database made from the templates before kit 0.1.1 takes `upgrade-grants.sql.tmpl` as its next migration, and one made before 0.1.2 takes `upgrade-email-routing.sql.tmpl`. Develop with `npm run typecheck` and `npm test` (Node 22, no build step). `npm run test:sql` applies every template to an empty database and checks grants, `search_path`, foreign key indexes, the rate check, email routing, payments, payouts, bookings and signatures, then runs the driver and flow tests against it (`KIT_TEST_PGURL=postgres://postgres@127.0.0.1:5432/postgres`, a superuser on a server you run).
 
+0.119.0 (REQ-150): `almash-check-notification-registry` also fails on an email that has a template but that nothing sends (`bin/emails-raised.mjs`): every code of the catalogue must be raised by a database function in its last definition (with the patches made to it) or by a server file. Listing it in a table or comparing with it does not count. An email sent from elsewhere goes in `docs/notifications/not-raised.json` as `{ "code": "the reason" }`. No migration. Of the eight businesses only CleanGuys has such emails (4), fixed in the same change that takes this version.
+
+0.114.0 (REQ-142): an email to a desk is answered like a form: `mail-in` `sortMail`, `sql/mail-answer.sql.tmpl` and the mail worker: docs/changes/kit-0.114.0.md.
+
+0.113.0 (REQ-136): emails to one person that are due in the same minute go as one; a brand marks its layout and its templates: docs/changes/kit-0.113.0.md.
+
+0.112.2 (REQ-140): `supply/photo-cache` asks a website for one picture at a time and tries again when it is busy; keep its folder where a release does not empty it: docs/changes/kit-0.112.2.md.
+
+0.112.1 (REQ-120): the edge of a visitor group on the phone map shows on an iPhone: docs/changes/kit-0.112.1.md.
+
+0.112.0 (REQ-143): `sql/six-misses.sql.tmpl` and `sql/refund-once.sql.tmpl`: a second message, the money of their own order, the spend limit, the same refund twice and our own outgoing call: docs/changes/kit-0.112.0.md.
+0.111.0 (REQ-142): `chat/site-ai` with `sql/answer-order.sql.tmpl`: every automatic answer goes code, then the website's AI, then the agents, then a person, in the chat and for every other message: docs/changes/kit-0.111.0.md.
+Next tag (REQ-141): `sql/reply-words.sql.tmpl`: the To do for a waiting chat holds the person's last message and opens that chat: docs/changes/2026-12-26-reply-words.md.
+
+Next tag: on a phone the chat window grows to the full screen height (`src/chat/chat.css`), so a whole card fits.
+0.118.0 (REQ-148): `by-category`: book or buy by kind, we pick the exact one, and a To do when a kind has nothing to sell: docs/changes/kit-0.118.0.md.
+
+0.117.0 (REQ-151, REQ-152): `answers`: one page for each question buyers really ask (`/answers`), and `indexNowKey`: Bing hears of new pages with no server setting: docs/changes/kit-0.117.0.md.
+
+0.109.0 (REQ-136): the live chat for customers as one ready part for a phone app (`native-app/ChatTalk`), on the same code as the website's widget (`chat/use-visitor-chat`): docs/changes/kit-0.109.0.md.
+
+0.107.1 (REQ-050): `sql/agents-always-answer.sql.tmpl`: an agent that says a person will reply hands the work to that person, with a To do: docs/changes/kit-0.107.1.md.
+0.104.3 (REQ-120): the app and the website look like one brand; a date opens a calendar and a web address in a note is a link (`links`): docs/changes/kit-0.104.3.md.
+0.104.0 (REQ-050): `sql/agents-always-answer.sql.tmpl` and `agents`: a person who wrote always gets an answer, a person's decision goes back through the agent, and no message gives money away or tells anybody to wait: docs/changes/kit-0.104.0.md.
+0.99.19 (REQ-135): investor updates: "Open" stays in one piece on a phone, and lines about owner steps or the build are left out: docs/changes/kit-0.99.19.md.
+0.99.18 (REQ-135): `chat`: a business with no phone line sets `emailOnly` on its BrandChat and on `ChatWidget`, and the chat asks for an email only: docs/changes/kit-0.99.18.md.
+0.99.16 (REQ-135): `ui/keep-place`: after a refusal the typed words are back at once, so a quick correction never mixes with them: docs/changes/kit-0.99.16.md.
+0.99.15 (REQ-135): investor updates never show the path of a build file, nor a release name such as "60-SUPPLIERS"; useSavedFields keeps words in boxes that have no saved value: docs/changes/kit-0.99.15.md.
 0.99.14 (REQ-120): a tall sheet over the keyboard stays under the phone's clock: docs/changes/kit-0.99.14.md.
 0.99.13 (REQ-120): the whole box somebody types in stands above the iPhone's keyboard: docs/changes/kit-0.99.13.md.
 0.98.2 (REQ-120): lists under the iPhone's bar keep the space between their cards: docs/changes/kit-0.98.2.md.
@@ -38,6 +66,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.87.1 (REQ-112): the app's bar in a brand's own letters and corners, clear of a side safe area, with Cart and Refresh; `useUnderBar` for a line of the brand's own above the page; a list keeps its own scroll view under an iPhone's bar: docs/changes/kit-0.87.1.md.
 0.87.0 (REQ-112): `sql/agent-undo.sql.tmpl` and `agents`: what every agent changed, with undo for an Admin: docs/changes/kit-0.87.0.md.
 0.86.0 (REQ-112): pages people found in search stay in search (`sql/seo-earned.sql.tmpl`, `seo` `earnedPages`) and a check of how much text sibling pages share (`almash-page-duplication`): docs/changes/kit-0.86.0.md.
+0.106.0 (REQ-129): `sql/feed-order.sql.tmpl` and `browse` `SORT_WORDS`: one order for every feed of things to rent: docs/changes/kit-0.106.0.md.
 0.92.0 (REQ-112): `list` with `sql/list-sorts.sql.tmpl`: find, filter and sort above every staff list, each person's sort remembered; `almash-density-rules` (calm work pages); locks last in a new migration; What's new waits while something is under way; a crash names the part that failed; `platform` `tick` spreads the jobs: docs/changes/kit-0.92.0.md.
 0.85.1 (REQ-113): the app's Live map starts after its page has slid in, so the count and the list show at once: docs/changes/kit-0.85.1.md.
 0.84.0 (REQ-105): `sql/invite-who.sql.tmpl`: a first email to a business goes only to a shared mailbox at its own website: docs/changes/kit-0.84.0.md.
@@ -57,6 +86,10 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.73.3 (REQ-050): `sql/reply-watch.sql.tmpl`: a visitor who got an automatic answer and then asks for a person waits again, so the To do opens and a role agent gets the chat. How a brand takes it: docs/changes/kit-0.73.3.md.
 0.73.2 (REQ-113): `bug-report`: the three "How bad is it?" circles are level with their words: docs/changes/kit-0.73.2.md.
 0.73.1 (REQ-113): `learn`: a release note dated in its title ("December 25, 2026: ...") shows that date to investors: docs/changes/kit-0.73.1.md.
+0.104.2 (REQ-112): a text box no longer jumps for a moment when you leave it (`dictation/VoiceEnhancer`), so the next press lands: docs/changes/kit-0.104.2.md.
+
+0.103.0 (REQ-140): `supply/photo-cache`, another business's photo served from the site's own address: `photoCache({ dir, userAgent, resize })(url, width)` reads it once with the guarded reader, keeps it on disk under a size cap and answers null when there is no picture. Give it only addresses the database holds: docs/changes/kit-0.103.0.md.
+
 0.73.0 (REQ-103, REQ-112): `claim` with `sql/claim.sql.tmpl`, the module that the 0.72.0 notes named but the tag did not hold, stricter website reading in `supply`, and a chat alert opens its own chat (`chat/link`): docs/changes/kit-0.73.0.md.
 0.72.3 (REQ-113): `learn`: guide steps carry one number, whole words in guide tables, quiz choices level with their answers: docs/changes/kit-0.72.3.md.
 0.72.2 (REQ-113): `investor`: What's new has its bullets on sites with a CSS reset, and Sign out sits beside the name on a phone: docs/changes/kit-0.72.2.md.
@@ -78,6 +111,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 0.68.1 (REQ-123): faults a review found in `leads`: a sent form is never saved again as unsent, another device never changes the lead of a person, "needed only" also removes the untouched lead, one refused row never stops the job, a freed lead asks the team at once, and the phone box folds into the form. How a brand that already runs 0.63.0 takes it: docs/changes/kit-0.68.1.md.
 
 0.68.0 (REQ-120): `glance` for a brand that has it: ten phones a person, and card sends go ten at a time for at most 20 seconds a tick (docs/changes/kit-0.68.0.md).
+0.117.1 (REQ-120, REQ-049): `bin/sim-hand.mjs`, a finger on the app on the Simulator, also on an opened iPhone Duo; `retiredPlaces` takes a tenth of the memory (docs/changes/kit-0.117.1.md).
+
 0.67.0 (REQ-120): `bin/sim-look.mjs`, the real app on an iPhone or iPad Simulator signed in as every role: a picture of each main screen and a video per role. How a brand turns it on: docs/changes/kit-0.67.0.md.
 
 0.66.1 (REQ-078): the chat inbox and the search box take their grey from the text colour (a brand's `--muted` is a background in some brands; `--akch-muted` and `--aksr-muted` set another), the marker behind the current tab takes the tab's own corners, the inbox's filter buttons are pills whatever the brand's button style, and the Agents page has the small intro.

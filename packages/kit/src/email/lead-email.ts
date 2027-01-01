@@ -1,5 +1,7 @@
 // An email a person on the team writes to a lead (REQ-112, reference platform REQ-1280): in the brand's look, line breaks kept, signed with
 // the sender's first name. A transactional reply, so it has no unsubscribe link. SQL: sql/lead-email.sql.tmpl.
+import { CONTENT_END, CONTENT_START } from './combine.ts';
+
 export interface LeadEmailBrand {
   name: string; origin: string;
   /** header band colour and the text colour on it */
@@ -26,15 +28,24 @@ export function leadEmail(b: LeadEmailBrand, i: LeadEmailInput): { subject: stri
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:10px;overflow:hidden">
 <tr><td style="background:${accent};padding:18px 24px">${logo}</td></tr>
 <tr><td style="padding:24px;font:16px/1.55 Arial,sans-serif;color:#111827">
-<!--almash:content-->${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${lines(p)}</p>`).join('\n')}
-<p style="margin:20px 0 0">${sign.map(esc).join('<br>')}</p><!--/almash:content-->
+${CONTENT_START}${body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${lines(p)}</p>`).join('\n')}
+<p style="margin:20px 0 0">${sign.map(esc).join('<br>')}</p>${CONTENT_END}
 </td></tr>
 <tr><td style="padding:16px 24px;border-top:1px solid #e5e7eb;font:13px/1.5 Arial,sans-serif;color:#6b7280"><a href="${esc(b.origin)}" style="color:#6b7280">${esc(site)}</a><br>${esc(b.footer)}</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, html, text: `${body}\n\n${sign.join('\n')}\n\n--\n${site}\n${b.footer}\n` };
 }
 
+const refused = (e: unknown, refusal?: (e: unknown) => string | null): string | null =>
+  refusal ? refusal(e) : e instanceof Error && /^(P0001|22023|friendly)$/.test(String((e as { code?: unknown }).code)) ? e.message : null;
+
 export interface LeadEmailResult { ok: boolean; message: string }
+/** What the server action behind the box's address field calls: the brand's own door call for app.lead_email_add. */
+export async function addLeadEmail(o: { id: string; email: string; save: (p: Record<string, unknown>) => Promise<unknown>; refusal?: (e: unknown) => string | null }): Promise<LeadEmailResult> {
+  try { await o.save({ id: o.id, email: String(o.email ?? '').trim().slice(0, 300) }); return { ok: true, message: 'Saved.' }; }
+  catch (e) { const said = refused(e, o.refusal); if (said) return { ok: false, message: said }; throw e; }
+}
+
 /** What a brand's server action calls once it knows who is signed in: makes the email and hands it to `send`, the brand's own door call for
  *  app.lead_email_send. A refusal comes back as written; anything else goes up to the action's own error handling. */
 export async function sendLeadEmail(o: { brand: LeadEmailBrand; id: string; subject: string; body: string; from: string; send: (p: Record<string, unknown>) => Promise<unknown>; refusal?: (e: unknown) => string | null }): Promise<LeadEmailResult> {
@@ -46,7 +57,7 @@ export async function sendLeadEmail(o: { brand: LeadEmailBrand; id: string; subj
     await o.send({ id: o.id, subject: m.subject, body, html: m.html, text: m.text });
     return { ok: true, message: 'Sent.' };
   } catch (e) {
-    const said = o.refusal ? o.refusal(e) : e instanceof Error && /^(P0001|22023|friendly)$/.test(String((e as { code?: unknown }).code)) ? e.message : null;
+    const said = refused(e, o.refusal);
     if (said) return { ok: false, message: said };
     throw e;
   }

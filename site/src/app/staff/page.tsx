@@ -3,7 +3,7 @@ import { LiveRefresh } from '@/components/LiveRefresh';
 import { when } from '@/lib/when';
 import { door, requireStaff } from '@/server/session';
 
-interface Todo { id: string; title: string; priority: number; created_at: string; lead_id: string | null }
+interface Todo { id: string; title: string; priority: number; created_at: string; lead_id: string | null; chat_id: string | null }
 interface Act { id: number; at: string; summary: string; url: string | null }
 interface Alert { code: string; severity: string; title: string; detail: string | null; url: string | null }
 
@@ -30,7 +30,7 @@ export default async function Today() {
       {alerts.map((a) => <p key={a.code} className="msg"><strong>{a.title}.</strong> {a.detail ? `${a.detail}${/[.!?]$/.test(a.detail) ? '' : '.'} ` : ''}{a.url ? <Link href={a.url}>Open</Link> : null}</p>)}
       <section className="panel">
         <h2>To do</h2>
-        {todos.length ? <ul>{todos.map((t) => <li key={t.id}>{t.lead_id ? <Link href={`/staff/enquiries/${t.lead_id}`}>{t.title}</Link> : t.title} <span className="note">{when(t.created_at)}</span></li>)}</ul> : <p className="note">Nothing waiting. New enquiries appear here.</p>}
+        {todos.length ? <ul>{todos.map((t) => <li key={t.id}>{t.lead_id || t.chat_id ? <Link href={t.lead_id ? `/staff/enquiries/${t.lead_id}` : `/staff/chat?c=${t.chat_id}`}>{t.title}</Link> : t.title} <span className="note">{when(t.created_at)}</span></li>)}</ul> : <p className="note">Nothing waiting. New enquiries appear here.</p>}
       </section>
       <section className="panel">
         <h2>Latest activity</h2>

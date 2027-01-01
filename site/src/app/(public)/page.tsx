@@ -14,7 +14,6 @@ export default async function Home() {
     <>
       <JsonLd path="/" />
       <section className="hero">
-        <div className="hero-names" aria-hidden="true">{names} · {names} · {names} · {names}</div>
         <div className="wrap">
           <h1 className="h-hero">Building practical businesses across services, commerce and technology.</h1>
           <p className="lead">Almash is a portfolio of companies built around real demand, scalable systems and long-term brand value.</p>
@@ -23,6 +22,7 @@ export default async function Home() {
             <Link className="btn-a btn-a--line" href="/about">Read the Almash story</Link>
           </div>
         </div>
+        <div className="hero-names" aria-hidden="true">{names} · {names} · {names} · {names}</div>
       </section>
 
       <section className="section section--cream" id="portfolio">

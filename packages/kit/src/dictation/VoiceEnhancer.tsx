@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supportsRecording, useDictation } from './useDictation.ts';
 import { joinSpoken, voiceSpot, VOICE_ROOM } from './core.ts';
 
@@ -29,7 +30,13 @@ function makeRoom(el: HTMLTextAreaElement): () => void {
   el.style.paddingBottom = `${VOICE_ROOM}px`;
   const follow = () => { if (el.selectionEnd === el.value.length) el.scrollTop = el.scrollHeight; }; // the line being typed stays above the button
   el.addEventListener('input', follow); follow();
-  return () => { el.removeEventListener('input', follow); el.style.paddingBottom = paddingBottom; if (el.style.height === held) el.style.height = height; };
+  return () => {
+    el.removeEventListener('input', follow);
+    // both at once: with "reduce motion" every change takes a moment, and a box that is tall for that moment moves the page under a finger
+    const { transition } = el.style; el.style.transition = 'none';
+    el.style.paddingBottom = paddingBottom; if (el.style.height === held) el.style.height = height;
+    void el.offsetHeight; el.style.transition = transition;
+  };
 }
 
 export function VoiceEnhancer({ endpoint = '/api/voice/transcribe', buttonClass = 'akbr-btn' }: { endpoint?: string; buttonClass?: string }) {
@@ -60,13 +67,26 @@ export function VoiceEnhancer({ endpoint = '/api/voice/transcribe', buttonClass 
     return () => el.removeEventListener('input', typed);
   }, [el, dict.note]);
   useEffect(() => (el ? makeRoom(el) : undefined), [el]);
+  // an open window lies over the whole page and nothing outside it can be pressed: the button goes into the window of its box
+  const own = useRef<HTMLSpanElement | null>(null);
+  const home = el?.closest<HTMLDialogElement>('dialog[open]') ?? null;
+  useLayoutEffect(() => { // a window that is moved or scaled measures "fixed" from its own corner
+    const b = own.current; if (!b || !box) return;
+    // a panel that floats over the page (the chat) has its own height: the button stands just above it
+    let up = 40; for (let n = box.el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n); if (c.position === 'fixed') { up = Math.max(up, (parseInt(c.zIndex, 10) || 0) + 1); break; } }
+    b.style.zIndex = String(up);
+    b.style.margin = '0'; if (!home) return;
+    const r = b.getBoundingClientRect(); const x = box.left - r.left, y = box.foot - r.bottom;
+    if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) b.style.margin = `${y}px 0 0 ${x}px`;
+  }, [box, home]);
   if (!box || !document.contains(box.el)) return null;
-  return (
-    <span data-voice-button style={{ position: 'fixed', top: box.foot, left: box.left, transform: 'translateY(-100%)', margin: 0, zIndex: 40, display: 'flex', flexDirection: 'column-reverse', gap: '0.25rem', alignItems: 'flex-start', maxWidth: box.width, whiteSpace: 'nowrap' }} data-testid="voice-enhancer">
+  const button = (
+    <span ref={own} data-voice-button style={{ position: 'fixed', top: box.foot, left: box.left, transform: 'translateY(-100%)', margin: 0, zIndex: 40, display: 'flex', flexDirection: 'column-reverse', gap: '0.25rem', alignItems: 'flex-start', maxWidth: box.width, whiteSpace: 'nowrap' }} data-testid="voice-enhancer">
       {dict.state === 'listening'
         ? <button type="button" className={`${buttonClass} br-mic br-mic--on`} onClick={dict.stop} aria-pressed="true">Stop speaking</button>
         : <button type="button" className={`${buttonClass} br-mic`} onClick={() => { target.current = box.el; setRead(null); dict.start(); }} disabled={dict.state === 'transcribing'}>{dict.state === 'transcribing' ? 'Turning your voice into text…' : 'Speak instead of typing'}</button>}
       {dict.note && dict.note !== read ? <span className="small err" role="alert" style={{ whiteSpace: 'normal', padding: '0.25rem 0.5rem', borderRadius: 6, background: '#fff', color: '#7f1d1d', fontSize: '0.875rem', lineHeight: 1.35 }}>{dict.note}</span> : null}
     </span>
   );
+  return home ? createPortal(button, home) : button;
 }

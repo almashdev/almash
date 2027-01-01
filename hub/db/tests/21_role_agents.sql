@@ -75,6 +75,19 @@ select test.eq('finish writes the note on the thread', app.agent_op(current_sett
 select test.ok('the note is on the thread, from the agent', exists (select 1 from hub.comms_note n where n.staff_id = test.id('staff:ag_bot_line') and n.text like '[Agent HA-%] Draft reply: Friday works.'));
 select test.ok('the thread stays unhandled for a person', (select handled_at is null from hub.comms_event where ext_id = 'AG-1'));
 
+-- 0046: a hand-back opens one To do, and the answer closes it
+create function pg_temp.hub_todo() returns text language sql volatile as $$ select string_agg(t.status || ':' || t.title, ' | ') from hub.todo t join hub.phone_thread p on t.ext_id = 'hub:agent:line:' || p.id where p.e164 = '+15550190001' $$;
+select test.eq('an item that is done opens no To do', pg_temp.hub_todo(), null);
+update hub.agent_item set status = 'handed_back', outcome = 'They ask for a price.' where id = current_setting('t.item')::uuid;
+select test.eq('a hand-back opens one', pg_temp.hub_todo(), 'open:Needs a person: Text on the shared line, no answer yet');
+update hub.agent_item set status = 'running' where id = current_setting('t.item')::uuid;
+update hub.agent_item set status = 'failed' where id = current_setting('t.item')::uuid;
+select test.eq('a second one changes its words', pg_temp.hub_todo(), 'open:The agent stopped: Text on the shared line, no answer yet');
+update hub.comms_event set handled_at = now() where ext_id = 'AG-1';
+select test.eq('answered: it closes', pg_temp.hub_todo(), 'done:The agent stopped: Text on the shared line, no answer yet');
+update hub.comms_event set handled_at = null where ext_id = 'AG-1';
+update hub.agent_item set status = 'done' where id = current_setting('t.item')::uuid;
+
 -- staff ask, and the cap
 select test.eq('a staff member asks the line agent', (app.agent_ask(test.id('staff:ag_plain'), 'line', 'Check the quote for Friday', 'Cleanguys') ->> 'number') like 'HA-%', true);
 select test.throws('a switched-off agent takes no request', $$select app.agent_ask(test.id('staff:ag_plain'), 'admin', 'Anything at all', null)$$, 'switched off');
@@ -106,3 +119,5 @@ select test.eq('a bad hash leaves the line agent''s key as it was', app.agent_op
 select app._agent_setup_make(jsonb_build_object('admin', encode(digest('hag_server_admin_test_key_second_0123456789', 'sha256'), 'hex')));
 select test.eq('a new key stops the earlier one', app.agent_op('hag_server_admin_test_key_0123456789abcdef', 'alive', '{}') ->> 'status', '401');
 select test.eq('running it again makes no second account', (select count(*)::integer from hub.staff where email = 'agent-admin@agents.invalid'), 1);
+-- near the spend limit only callers are served (REQ-143)
+select test.ok('next takes "waiting": the shared line first and only', pg_get_functiondef('app.agent_op(text,text,jsonb)'::regprocedure) like '%source = ''line'' or p_args -> ''waiting''%');

@@ -13,6 +13,7 @@ export function quoOptions(): QuoOptions | null {
 export function quoProblem(error: string): string {
   if (/Quo 402|prepaid credits/i.test(error)) return 'Not sent: the Quo account is out of credits. Top up Quo (Settings, Billing), then send again.';
   if (/Quo 429/i.test(error)) return 'Not sent: Quo asked us to slow down. Send again in a minute.';
+  if (/Quo 40[13]\b/i.test(error)) return 'Not sent: Quo refused our key. A new one is needed on the server (Quo, Settings, API).';
   if (/Quo did not answer|Quo 5\d\d/i.test(error)) return 'Quo did not answer, so this text may or may not have gone. Look at the thread in Quo before you send it again.';
   return `Not sent: ${error || 'Quo refused it'}`.slice(0, 200);
 }

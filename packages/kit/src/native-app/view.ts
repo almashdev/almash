@@ -58,7 +58,7 @@ type BlockShape =
       /** the real Live map (rn/LiveMap.tsx) for staff, where the app has MapLibre: the site's address, the area framed first and
        *  the answer of live-map/server.ts. `ask` is the app API's own path to the staff route (`/live-map`): the map then asks by itself,
        *  who is here every 5 seconds and everything every 30. An app without MapLibre draws the dots. */
-      live?: { site: string; home?: [number, number, number, number]; area?: string; data: unknown; ask?: string } }
+      live?: { site: string; home?: [number, number, number, number]; area?: string; data: unknown; ask?: string; /** the brand's words for a lead and an order */ words?: { lead: string; order: string } } }
   /** Marketing blocks (first built in the AdRunners app): the page opener, a feature strip, a scrolling ticker, a map of
    *  places, a dated timeline and the site footer. `to` follows the same rules as Item.to. */
   | { t: 'hero'; eyebrow?: string; title: string; lead?: string; image?: string; alt?: string; ctas?: { label: string; to: To; kind?: 'primary' | 'quiet' }[] }

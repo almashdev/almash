@@ -24,18 +24,22 @@ certificate, the consent words and the hashes from `esign`.
    `sign_doc_send`, `sign_doc_act` (writes) to `app.sign_docs_door(name, p, staff, role)`. A server role with one door only: take
    the grants it does not use away again (it needs `sign_page`, `sign_page_file`, `sign_sign`, `sign_doc_untold`, `sign_copies_take`,
    `sign_copy_filed`, `sign_copy_failed`, `sign_notices_take`, `sign_notices_sent`, `sign_files_due`, `sign_files_gone`, `sign_docs_chain_watch`).
-   Call `app.sign_doc_party_moved` where two people are merged and `app.sign_doc_party_gone` where an account is deleted.
+   Call `app.sign_doc_party_moved` where two people are merged and `app.sign_doc_party_gone` where an account is deleted. A document
+   sent to a lead or to a typed address belongs to the same person: end the unsigned ones too, but only when the account had proved
+   that address. Otherwise a stranger who types somebody's address could withdraw their documents.
 2. `createSignDocs({...})` from `sign-docs/server` in one server file, and three routes: `/api/staff/sign-doc` (`staffList`),
    `/api/staff/sign-doc/[id]` (`staffDoc`), `/api/sign/[token]` (`signer`). The write check for another website stays on them.
 3. The tick calls `copies()` every minute, `clearFiles()` every hour and `check()` once a day. `mail` answers false when the address is
-   blocked or the email could not be queued. If the outbox keeps the whole email, empty the body of the `document_*` ones once sent:
-   the link in it opens the document.
+   blocked or the email could not be queued. If the outbox keeps the whole email, empty the body of the `document_*` ones when they
+   are sent or stopped: the link in it opens the document. A failed one keeps its body for one day, because the repair job may send
+   it again; empty it after that, for example in `sign_notices_take`. Emptied earlier, a blank email goes out.
 4. Pages: the staff list (`SignDocUpload` and `SignDocsList`), one document (`SignDoc`), and `/sign/[token]` (`open()`, then
    `SignDocument` with `CONSENT_TEXT` from `esign`), private and not indexed. A
    business whose `/sign/` is taken puts its own address in the two `'/sign/'` of the template (Zillions: `'/document/'`). `sign-docs.css` once, with the brand's `--sd-*`.
 5. The emails: `signMailWords(code, vars)` gives the words of the five, built with the brand's own template, and one row for
    each in the registry of notifications (`SIGN_MAILS`).
-6. `pdfjs-dist` as a dev dependency (4.10.38) and `almash-vendor-pdfjs` before each build. The CSP needs `worker-src 'self'`.
+6. `pdfjs-dist` as a dev dependency (4.10.38) and `almash-vendor-pdfjs` before each build. The CSP needs `worker-src 'self'`, and
+   `'wasm-unsafe-eval'` only on the pages that show a PDF: the signer's page, the staff list and one document.
 
 7. The guide of the staff names the labels of these screens: add `node_modules/@almash/kit/src/sign-docs` to `ui` in `learn.config.json`.
 

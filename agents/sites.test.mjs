@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, mcpTools, post } from './relay.mjs';
-import { lessonText, siteAcademy, siteAgents, sitePrompt, siteSystem, siteWork } from './sites.mjs';
+import { lessonText, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dayCap, dayStep, onlyIn, parseAnswers, parseResult } from './agent.mjs';
+import { dayCap, dayShares, dayStep, noStudy, shareStep, spentBy, onlyIn, parseAnswers, parseResult } from './agent.mjs';
 import { SafeLedger } from './spend.mjs';
 
 const TOOLS = [{ name: 'read_note', about: 'Read a note.', write: false, params: { number: { type: 'integer' } }, required: ['number'] }, { name: 'reply', about: 'Answer.', write: true, params: { body: { type: 'string' } }, required: ['body'] }];
@@ -63,10 +63,10 @@ test('sites: an item is taken, run with only the site\'s tools, and reported; th
   let opts;
   const r = await siteWork(A, { step: { max_priority: 2 }, parse: parseResult, log: (...a) => logs.push(a.join(' ')), run: async (o) => { opts = o; return { code: 0, out: 'ok\nRESULT {"result":"done","summary":"Answered."}' }; } });
   assert.equal(r, 'done');
-  assert.deepEqual(asked.map((x) => x[0]), ['next', 'tools', 'finish']);
+  assert.deepEqual(asked.map((x) => x[0]), ['next', 'site_first', 'tools', 'finish']);
   assert.deepEqual(asked[0][1], { max_priority: 2 });
   assert.equal(asked[0][3]['user-agent'], 'almash-agent/shop-support');
-  assert.deepEqual(asked[2][1], { id: 'i1', result: 'done', summary: 'Answered.' });
+  assert.deepEqual(asked[3][1], { id: 'i1', result: 'done', summary: 'Answered.' });
   assert.deepEqual(opts.allowedTools, ['mcp__site__read_note', 'mcp__site__reply']);
   assert.equal(opts.mcpServers.site.env.AGENT_ITEM, 'i1');
   assert.match(opts.system, /RULES[\s\S]*BRIEF[\s\S]*only preview/);
@@ -80,6 +80,19 @@ test('sites: a run whose tools never connected is started once more, and a run t
   await siteWork(A, { parse: parseResult, log: () => {}, run: async (o) => { n++; o.onInit([{ name: 'site', status: 'failed' }]); return { code: 1, out: '', err: 'broke' }; } });
   assert.equal(n, 2);
   assert.equal(asked.at(-1)[1].result, 'failed');
+});
+
+test('sites: a run says whether the customer got an answer, and a pause gives who waits to a person', async (t) => {
+  const asked = site(t, { next: { ok: true, item: { id: 'i1', number: 'AG-9', source: 'inbox', attempt: 1, title: 'x' } }, tools: { ok: true, tools: TOOLS }, finish: { ok: true }, pause_hold: { ok: true, held: 2 } });
+  await siteWork(A, { parse: parseResult, log: () => {}, run: async () => ({ code: 0, out: 'RESULT {"result":"done","summary":"Said thanks.","customer":"no_answer_needed"}' }) });
+  assert.equal(asked.at(-1)[1].customer, 'no_answer_needed');
+  assert.equal(parseResult('RESULT {"result":"done","customer":"maybe"}').customer, undefined);
+  const logs = [];
+  await sitePause(A, { why: 'later', log: (...a) => logs.push(a.join(' ')) });
+  assert.deepEqual(asked.at(-1).slice(0, 2), ['pause_hold', { why: 'later' }]);
+  assert.deepEqual(logs, ['shop support paused: 2 given to a person']);
+  site(t, { pause_hold: { ok: false, error: 'Unknown step.' } });
+  await sitePause(A, { why: 'later', log: () => assert.fail('a site from before this step is quiet') });
 });
 
 test('sites: nothing waiting, and an untrained agent', async (t) => {
@@ -120,11 +133,33 @@ test('the month\'s limit in even parts: a day may take 1.5 times its part, and n
   assert.equal(dayCap({ limit: 9, spent: 3, today: 0 }, new Date('2026-12-31T12:00:00Z'), end), 9);
 });
 
-test('what may be taken: nothing when the month or the day is over, only what is urgent near the day\'s part', () => {
-  assert.equal(dayStep({ paused: true }), null);
-  assert.equal(dayStep({ dayOver: true }), null);
-  assert.deepEqual(dayStep({ dayNear: true }), { max_priority: 2 });
-  assert.deepEqual(dayStep({}), {});
+test('what may be taken (REQ-143): who waits is served until the credit itself is used; other work stops first', () => {
+  const at = (o) => dayStep({ credit: 10, spent: 1, ...o }), people = { waiting: true, max_priority: 2 };
+  assert.deepEqual(at({}), {});
+  assert.deepEqual(at({ dayNear: true }), { max_priority: 2 });
+  assert.deepEqual(at({ dayNear: true, dayOver: true }), people);
+  assert.deepEqual(at({ spent: 9.2, paused: true }), people);
+  const study = (o) => !noStudy({ credit: 10, spent: 1, ...o });
+  assert.deepEqual([study({}), study({ dayOver: true }), study({ paused: true }), study({ spent: 9.75 })], [true, false, false, false], 'lessons never use what is kept for people');
+  assert.equal(at({ spent: 9.75, paused: true }), null, 'the $10 never moves: two runs of room stay unspent');
+  const l = new SafeLedger(join(mkdtempSync(join(tmpdir(), 'spend-')), 'spend.json'), { creditUsd: 10, minRunUsd: 0.03 });
+  l.add(9.5);
+  assert.deepEqual(dayStep(l.status()), people, 'over the pause percent, people are still served');
+  l.add(0.25);
+  assert.equal(dayStep(l.status()), null);
+});
+
+test('each business has its own part of a day, and a month of them fits in the credit (REQ-145)', () => {
+  for (const names of [['ajar', 'boook', 'zillions', 'cleanguys'], ['a', 'b', 'c', 'd', 'e', 'f', 'g']]) {
+    const s = dayShares(10, names);
+    assert.ok(Object.values(s).reduce((a, b) => a + b, 0) * 31 <= 10.000001);
+    assert.ok(names.every((n) => s[n] >= 0.04));
+  }
+  const st = { credit: 10, spent: 1, roles: { ajar_trust_safety: { usd: 0.05 }, ajar_support: { usd: 0.03 }, boook_sales: { usd: 0.01 }, line: { usd: 0.02 }, admin: { usd: 0.01 } } };
+  assert.deepEqual(['ajar', 'boook', 'hub', 'zillions'].map((b) => Math.round(spentBy(st, b) * 100)), [8, 1, 3, 0]);
+  assert.deepEqual(shareStep(st, 'ajar', 0.07), { waiting: true, max_priority: 2 }, 'its part is used: who waits is still answered');
+  assert.deepEqual(shareStep(st, 'boook', 0.07), {}, 'the others keep theirs');
+  assert.equal(shareStep({ ...st, spent: 9.8 }, 'ajar', 0.07), null, 'the month stays the hard limit');
 });
 
 test('the ledger counts what is unsure: a cut run at its full budget, an unreadable file as the whole month', () => {
@@ -148,4 +183,17 @@ test('the hub\'s agents read their own folder only', () => {
   const g = onlyIn('/state/knowledge/line');
   for (const [tool, input] of [['Read', { file_path: '/state/knowledge/line/ajar/lessons.md' }], ['Grep', { pattern: 'refund' }], ['Glob', { pattern: '**/*.md' }], ['Grep', { pattern: '../x', path: 'ajar' }]]) assert.equal(g(tool, input), null, JSON.stringify(input));
   for (const [tool, input] of [['Read', { file_path: '/proc/1/environ' }], ['Read', { file_path: '../admin/x' }], ['Grep', { pattern: 'KEY', path: '/' }], ['Glob', { pattern: '/state/**' }], ['Read', { file_path: '/state/knowledge/line2/x' }]]) assert.match(g(tool, input), /handbook/, JSON.stringify(input));
+});
+
+test('sites: the website answers before an agent runs (REQ-142); what it cannot answer, and a To do, goes to the agent', async (t) => {
+  let answered = true, source = 'inbox', runs = 0;
+  const asked = site(t, { next: () => ({ ok: true, item: { id: 'i1', number: 'AG-9', source, attempt: 1, title: 'x' } }), site_first: () => (answered === null ? { ok: false, error: 'Unknown step' } : { ok: true, answered, by: 'ai' }), tools: { ok: true, tools: TOOLS }, finish: { ok: true } });
+  const go = () => siteWork(A, { parse: parseResult, log: () => {}, run: async () => { runs++; return { code: 0, out: 'RESULT {"result":"done","summary":"ok"}' }; } });
+  assert.equal(await go(), 'done');
+  assert.deepEqual(asked.map((x) => x[0]), ['next', 'site_first', 'finish']);
+  assert.equal(asked[2][1].customer, 'answered'); assert.equal(runs, 0);
+  answered = false; await go(); assert.equal(runs, 1);
+  answered = null; await go(); assert.equal(runs, 2);   // a site from before this step
+  answered = true; source = 'todo'; asked.length = 0; await go();
+  assert.equal(runs, 3); assert.ok(!asked.some((x) => x[0] === 'site_first'));
 });

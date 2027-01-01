@@ -16,6 +16,7 @@ test('the address passes the hash of the key, never the key, and only the listed
   assert.equal((await POST(post('{"op":"next"}', null))).status, 401);
   assert.equal((await POST(post('{"op":"next"}', 'agk_short'))).status, 401);
   assert.equal((await POST(post('{"op":"drop"}'))).status, 400);
+  assert.equal((await agentRoute(async () => ({ ok: true, held: 0 }))(post('{"op":"pause_hold"}'))).status, 200);
   assert.equal((await POST(post('null'))).status, 400);
   assert.equal((await POST(post('nope'))).status, 400);
   assert.equal((await POST(post('x'.repeat(100_001)))).status, 413);
@@ -30,11 +31,23 @@ test('the database refusal keeps its status, a broken site says 503, a long answ
   assert.equal(cut.result.length, MAX_ANSWER); assert.match(cut.cut, /Ask for less/);
 });
 
+test('a site that sends its own emails gets those of the fixed texts, after a step that can write one', async () => {
+  const mail = { tool: 'chat_reply', args: { id: 'c1', text: 'We have it' }, answer: { email: 'a@example.test' } }, sent: unknown[] = [], steps: string[] = [];
+  const POST = agentRoute(async (_k, op) => { steps.push(op); return op === 'held' ? { ok: true, mails: [mail, mail] } : { ok: op !== 'pause_hold' }; }, {}, async (m) => { sent.push(m); if (sent.length === 1) throw new Error('mail'); });
+  const r = await POST(post('{"op":"finish"}'));
+  assert.deepEqual([await r.json(), sent, steps], [{ ok: true }, [mail, mail], ['finish', 'held']]);
+  await POST(post('{"op":"alive"}')); await POST(post('{"op":"pause_hold"}'));
+  assert.deepEqual(steps, ['finish', 'held', 'alive', 'pause_hold']);
+  assert.equal((await POST(post('{"op":"held"}'))).status, 400);
+});
+
 test('the panel form and the state words', () => {
   const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
   assert.deepEqual(deskAction(fd({ action: 'switch', role: 'sales', on: 'true' })), { action: 'switch', p: { role: 'sales', on: true } });
   assert.deepEqual(deskAction(fd({ action: 'ask', role: 'sales', title: ' Call back ', detail: '' })), { action: 'ask', p: { role: 'sales', title: 'Call back', detail: '' } });
   assert.deepEqual(deskAction(fd({ action: 'retry', id: 'x', role: 'admin' })), { action: 'retry', p: { id: 'x' } });
+  assert.deepEqual(deskAction(fd({ action: 'answer', id: 'x', note: ' Yes, on Monday ' })), { action: 'answer', p: { id: 'x', note: 'Yes, on Monday' } });
+  assert.deepEqual(deskAction(fd({ action: 'person_only', id: 'x' })), { action: 'person_only', p: { id: 'x' } });
   assert.equal(deskAction(fd({ action: 'drop' })), null);
   const a = { sections: 4, passed: 4, trained: true };
   assert.equal(agentState({ enabled: true, has_key: true, academy: a }), 'On');
@@ -56,4 +69,19 @@ test('a change in plain lines, and its undo', () => {
   assert.deepEqual(changeRows({ roles: [] }), []);
   const f = new FormData(); f.set('action', 'undo'); f.set('id', '12');
   assert.deepEqual(deskAction(f), { action: 'undo', p: { id: '12' } });
+});
+
+test('before an agent (REQ-142): the site answers through the agent\'s own tool, preview then confirm; a refusal leaves it to the agent', async () => {
+  const steps: unknown[] = [];
+  let refuse = false, call: unknown = { tool: 'lead_reply', body_key: 'body', kind: 'lead', args: { id: 'l1', body: 'fixed' }, reads: [{ tool: 'lead', args: { id: 'l1' } }, { tool: 'facts', args: {} }] };
+  const op = async (_k: string, o: string, a: Record<string, unknown>) => { steps.push([o, a.tool, a.confirm, (a.args as { body?: string } | undefined)?.body]); return o === 'site_call' ? { ok: true, call } : { ok: true, result: { message: 'Do you do gutters?' }, ...(refuse && a.tool === 'lead_reply' ? { refused: true, message: 'Not that.' } : {}) }; };
+  const first = async (m: { kind: string; record: unknown }) => ((m.record as { message: string }).message.includes('gutters') ? { reply: 'Yes, we do.', by: 'ai' as const } : null);
+  const run = async (f = first as Parameters<typeof agentRoute>[3]) => (await agentRoute(op, {}, undefined, f)(post('{"op":"site_first","args":{"id":"i1"}}'))).json();
+  assert.deepEqual(await run(), { ok: true, answered: true, by: 'ai' });
+  assert.deepEqual(steps, [['site_call', undefined, undefined, undefined], ['call', 'lead', false, undefined], ['call', 'facts', false, undefined], ['call', 'lead_reply', false, 'Yes, we do.'], ['call', 'lead_reply', true, 'Yes, we do.']]);
+  refuse = true; steps.length = 0;
+  assert.match((await run()).why, /Not that/); assert.equal(steps.length, 4);
+  assert.equal((await run(async () => null)).answered, false);
+  assert.equal((await run(undefined)).answered, false);
+  call = null; assert.equal((await run()).answered, false);
 });

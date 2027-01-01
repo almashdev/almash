@@ -15,11 +15,11 @@ select test.eq('no app function is executable by anon, authenticated or PUBLIC',
   'none');
 
 -- Functions: every one fixes its search_path, and a SECURITY DEFINER one ends it with pg_temp so a temporary object
--- can never be found before the real one.
+-- can never be found before the real one. One written as `return ...` is bound to its objects when it is made: no path to fix.
 select test.eq('every app function sets search_path',
   (select coalesce(string_agg(p.oid::regprocedure::text, ', ' order by p.proname), 'none')
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'app' and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')),
+    where n.nspname = 'app' and p.prosqlbody is null and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')),
   'none');
 select test.eq('every SECURITY DEFINER search_path names pg_temp last (or is empty)',
   (select coalesce(string_agg(p.oid::regprocedure::text, ', ' order by p.proname), 'none')

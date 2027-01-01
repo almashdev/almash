@@ -6,6 +6,8 @@ apart, age-encrypted, under `almash/<slug>/dumps/<stamp>/`; also one before ever
 and the server's config (`almash/_server/config/`). Each nightly dump is restored into a scratch
 Postgres before it is encrypted (spec 5.2); a failure alerts the owner.
 
+When the bucket cannot be reached, restore from the second copy on Google Drive: `second-backup-copy.md`.
+
 The age private key is needed for anything restored from the bucket. It is in the owner's password manager (and the
 `BACKUP_AGE_IDENTITY` secret). Paste it into a file only for the restore and delete the file afterwards:
 

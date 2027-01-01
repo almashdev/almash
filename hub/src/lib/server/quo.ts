@@ -4,7 +4,7 @@ import { open, seal } from '../crypto/enc.ts';
 import { env } from './env.ts';
 import { quoFake, quoOptions } from './quo-send.ts';
 import { parseQuo, quoE164, verifyQuo, QUO_EVENTS, type HeaderGet } from '../../../../packages/kit/src/comms/quo.ts';
-import { lineFor, permanentDbError, recordPayload } from '../phone/quo-event.ts';
+import { isMilestoneText, lineFor, permanentDbError, recordPayload } from '../phone/quo-event.ts';
 import { ensureWebhook, listContactsPage, listNumbers, throttle, upsertContact, QuoError } from '../../../../packages/kit/src/comms/quo-api.ts';
 import { syncContacts, type ContactsBook, type Due, type SyncDb } from '../../../../packages/kit/src/comms/quo-contacts.ts';
 
@@ -45,6 +45,7 @@ export async function handleQuoWebhook(raw: string, get: HeaderGet): Promise<Web
   if (!e) return { status: 200, body: { ok: true, ignored: true } };
   const line = lineFor(e, lines);
   if (!line) return { status: 200, body: { ok: true, ignored: 'not_our_line' } };
+  if (isMilestoneText(recordPayload(e))) return { status: 200, body: { ok: true, ignored: 'own_alert' } };
   let r: { id: string; new: boolean };
   try {
     r = await call<{ id: string; new: boolean }>('comms_record', line, json(recordPayload(e)));

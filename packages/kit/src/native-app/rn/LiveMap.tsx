@@ -4,7 +4,7 @@ import type { Block } from '../view';
 import { pollDue } from '../../live/poll.ts';
 import { createLiveFeed, type AskLive, type LiveMapState } from '../../live-map/feed.ts';
 import { NOW_IDLE_MS, NOW_MS, REFRESH_MS, SOUTHERN_ONTARIO, STREETS, WORLD, ATTRIBUTION, filesAt, inBounds, overlaps, type Bounds } from '../../live-map/config.ts';
-import { kindWords, onMap, pageOf, placeOf, readLiveData, rowWords, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
+import { ago, kindWords, onMap, pageOf, placeOf, readLiveData, rowWords, sortPins, sourceWords, spent, spread, weight, type LivePin } from '../../live-map/model.ts';
 import { DARK, LIGHT, pinColour, type Palette } from '../../live-map/palette.ts';
 import { NO_TILES, mapStyle, readStatus, type TilesReady } from '../../live-map/style.ts';
 import { Button, Card, H2, P, Row } from './ui';
@@ -111,6 +111,8 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
     }
     setSel(String(f.properties?.id ?? '') || null);
   };
+  // written in full: an iPhone reads the short form ['+', x] as the word "+", and the edge of a circle then falls back to black
+  const sum = (k: string) => [['+', ['accumulated'], ['get', k]], ['get', k]];
   const is = (k: string) => ['==', ['get', k], 1], col = ['get', 'c'], alone = ['!', ['has', 'point_count']];
   const live = pins.filter((p) => p.live || p.kind !== 'visitor').slice(0, LIST);
   if (refused && !data) return <P quiet>{refused}</P>;
@@ -121,12 +123,12 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
         <View style={{ height: 380, borderRadius: look.inner, overflow: 'hidden', borderWidth: 1, borderColor: c.line, backgroundColor: palette.water }}>
             {up ? <ml.Map style={{ flex: 1 }} mapStyle={style} attribution={false} logo={false} compass={false} touchRotate={false} touchPitch={false} accessibilityLabel={`${data.live_now} on the site now. The list below says the same.`}>
               <ml.Camera ref={camera} initialViewState={{ bounds: home, padding: { top: 24, bottom: 24, left: 24, right: 24 } }} maxZoom={14} />
-              <ml.GeoJSONSource ref={source} id="pins" data={shape} cluster clusterRadius={34} clusterMaxZoom={12} clusterProperties={{ hot: ['+', ['get', 'hot']], live: ['+', ['get', 'live']] }} onPress={press} hitbox={{ top: 22, right: 22, bottom: 22, left: 22 }}>
+              <ml.GeoJSONSource ref={source} id="pins" data={shape} cluster clusterRadius={34} clusterMaxZoom={12} clusterProperties={{ hot: sum('hot'), live: sum('live') }} onPress={press} hitbox={{ top: 22, right: 22, bottom: 22, left: 22 }}>
                 <ml.Layer id="pin-glow" type="circle" filter={['all', alone, is('live')]} paint={{ 'circle-color': col, 'circle-radius': 15, 'circle-opacity': 0.25 }} />
                 <ml.Layer id="pin" type="circle" filter={alone} paint={{ 'circle-color': ['case', ['==', ['get', 'kind'], 'lead'], palette.bubble, col], 'circle-radius': ['case', is('hot'), 7.5, 6.5],
                   'circle-stroke-color': ['case', ['==', ['get', 'kind'], 'lead'], col, ['==', ['get', 'kind'], 'order'], '#ffffff', palette.halo], 'circle-stroke-width': ['match', ['get', 'kind'], 'lead', 3.2, 'order', 2.4, 1.5] }} />
                 <ml.Layer id="cluster" type="circle" filter={['has', 'point_count']} paint={{ 'circle-color': palette.bubble, 'circle-radius': ['step', ['get', 'point_count'], 15, 10, 18, 40, 22], 'circle-stroke-width': 3,
-                  'circle-stroke-color': ['case', ['>', ['get', 'hot'], 0], palette.hot, ['>', ['get', 'live'], 0], palette.visitor, palette.past] }} />
+                  'circle-stroke-color': ['case', ['>', ['to-number', ['get', 'hot'], 0], 0], palette.hot, ['>', ['to-number', ['get', 'live'], 0], 0], palette.visitor, palette.past] }} />
                 <ml.Layer id="cluster-n" type="symbol" filter={['has', 'point_count']} layout={{ 'text-field': ['to-string', ['get', 'point_count']], 'text-font': ['noto-medium'], 'text-size': 13, 'text-allow-overlap': true }} paint={{ 'text-color': palette['bubble-ink'] }} />
               </ml.GeoJSONSource>
             </ml.Map> : null}
@@ -151,7 +153,7 @@ export function LiveMap({ site, data: raw, ask, home = SOUTHERN_ONTARIO, area = 
           <Button kind="quiet" title="Close" onPress={() => setSel(null)} />
         </Card>
       ) : null}
-      {live.map((p) => <Row key={p.id} title={placeOf(p)} detail={rowWords(p, words).join(', ')} trailing={p.live ? spent(p.seconds) ?? 'now' : undefined} onPress={() => show(p)} />)}
+      {live.map((p) => <Row key={p.id} title={placeOf(p)} detail={rowWords(p, words).join(', ')} trailing={p.live ? spent(p.seconds) ?? 'now' : p.at ? ago(p.at, Date.parse(data.at)) : undefined} tone={p.live ? 'ok' : undefined} onPress={() => show(p)} />)}
       {!pins.length ? <P quiet>No one is on the site right now.</P> : null}
     </View>
   );
