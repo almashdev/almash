@@ -1,7 +1,7 @@
 // The chat speaks first (REQ-145; reference platform REQ-1501): up to four lines in a visit, each about the page. Pure, so it is unit tested.
 
 /** Never in a portal or while somebody signs in, books, pays or signs. */
-const NEVER = /^\/(account|admin|staff|owner|partner|supplier|portal|sign|sign-in|sign-up|login|register|auth|sso|book|booking|cart|checkout|pay|payment|order|offer|quote|app|unsubscribe|subcontractor|shop|host|lister|investor|invoice|tip|po|q|my-request|claim|document|reset-password|update-password|create-account|verify-email|break-glass)(\/|$)|\/(book|checkout|pay|payment|sign)(\/|$)/;
+const NEVER = /^\/(account|admin|staff|owner|partner|supplier|portal|sign|sign-in|sign-up|login|register|auth|sso|book|booking|cart|checkout|pay|payment|order|offer|quote|app|unsubscribe|subcontractor|shop|host|lister|investor|invoice|tip|po|q|my-request|claim|document|reset-password|update-password|create-account|verify-email|break-glass|review|refer|answer|sizes|notifications|fleet|link-expired)(\/|$)|\/(book|checkout|pay|payment|sign|portal)(\/|$)/;
 export const nudgeAllowed = (path: string): boolean => !NEVER.test(path);
 
 /** What this visit has seen (kept for the browser tab). `done`: No thanks, or the visitor opened the chat. */

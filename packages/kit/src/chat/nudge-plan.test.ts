@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NUDGES, nudgeAllowed, nudgeWait } from './nudge.ts';
+import { NUDGES, nudgeAllowed, nudgeWait } from './nudge-plan.ts';
 
 test('the chat speaks first up to four times in a visit: after 45 seconds, then 2, 4 and 6 minutes after the one before', () => {
   const start = 1_000_000;

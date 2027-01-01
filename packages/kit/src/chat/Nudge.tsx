@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { nudgeAllowed, nudgeWait, type NudgeVisit } from './nudge.ts';
+import { nudgeAllowed, nudgeWait, type NudgeVisit } from './nudge-plan.ts';
 
 // The bubble beside the chat button: one line about the page, with "Chat" and "No thanks". `off` while the chat is open or a conversation
 // exists. It waits while a dialog (a game, a form) is open, while the visitor types and while the tab is hidden. An automated browser sees it
