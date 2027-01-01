@@ -51,4 +51,4 @@ In a phone app: `useVisitorChat` (`chat/use-visitor-chat`) holds the whole conve
 
 ## The chat speaks first
 
-`<ChatWidget nudges={(path) => lines} page={path} />`: up to four lines in a visit, each about the page (`nudge.ts` has the waits and the pages where it stays silent). Write lines that stand on their own, such as "Tell me your dates and I check what is free.": the agent sees only what the visitor answers. A site with its own chat box uses `ChatNudge` from `@almash/kit/chat/nudge`.
+`<ChatWidget nudges={(path) => lines} page={path} />`: up to four lines in a visit, each about the page (`nudge-plan.ts` has the waits and the pages where it stays silent). Write lines that stand on their own and promise nothing, such as "Tell us your days and we help you choose.": the agent sees only what the visitor answers. A site with its own chat box uses `ChatNudge` from `@almash/kit/chat/nudge`.
