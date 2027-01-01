@@ -1,0 +1,12 @@
+/* The body of the answer pages (answers/view.tsx). Colours and fonts come from the page around it. */
+.ans { overflow-wrap: break-word; line-height: 1.65; }
+.ans .ans-first { font-size: 1.125rem; margin: 0; }
+.ans .ans-act { margin: 1.5rem 0 0; }
+.ans section { margin-top: 2.25rem; }
+.ans h2 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 .6rem; }
+.ans p { margin: 0 0 .75rem; }
+.ans ul, .ans ol { margin: 0; padding-left: 1.35rem; }
+.ans ul { list-style: disc; }
+.ans ol { list-style: decimal; }
+.ans li { margin: .4rem 0; }
+.ans h2 a, .ans li a { text-decoration: underline; text-underline-offset: .18em; }

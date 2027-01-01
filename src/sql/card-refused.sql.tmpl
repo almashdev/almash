@@ -1,0 +1,114 @@
+-- The card processor refused to open a payment (kit 0.50; reference platform REQ-1290). After platform.sql.tmpl and
+-- alerts.sql.tmpl (and payments.sql.tmpl when the business has it). The site calls app.card_payment_refused from the
+-- card adapter's onRefused (kit payments cardRefusedAlert) when a payment a customer is making could not open: one urgent
+-- alert to the Admins and Finance and one To do, with the reference and the reason, at most once every 30 minutes a
+-- reference. The answer carries the Admins' addresses and the words, so the site sends the email in its own branding.
+-- A bank's decline is not this: the customer sees it and uses another card.
+-- The To do closes by itself when the reference is paid: at once where app.payment is the kit's (payments.sql.tmpl); a
+-- business that records payments elsewhere calls app.card_refused_done(key) when its order or booking is paid or ends.
+
+create table app.card_refused (
+  key        text primary key check (char_length(key) between 1 and 200),
+  title      text not null,
+  reason     text not null,
+  times      integer not null default 1 check (times >= 1),
+  first_at   timestamptz not null default now(),
+  last_at    timestamptz not null default now(),
+  alerted_at timestamptz
+);
+create index card_refused_last on app.card_refused (last_at);
+alter table app.card_refused enable row level security;
+revoke all on app.card_refused from public, anon, authenticated;
+grant select on app.card_refused to service_role;
+
+insert into app.alert_rule (rule, label, grp, who, tier, topic, enabled, fixed, hint) values
+  ('card_payment_refused', 'A customer cannot pay by card', 'money', array['admin', 'finance'], 'urgent', 'payments', true, false,
+   'The card processor refused to open the payment. At most once every 30 minutes for each order or booking.')
+on conflict (rule) do nothing;
+
+-- p: key, reference (or null), what (what was being paid), reason, url. Answers {alerted: false}, or {alerted: true, title,
+-- detail, url, to: [the Admins' addresses]}.
+create function app.card_payment_refused(p jsonb, p_now timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare
+  v_key    text := left(coalesce(nullif(btrim(p ->> 'key'), ''), 'unknown'), 200);
+  v_reason text := left(coalesce(nullif(btrim(p ->> 'reason'), ''), 'no reason given'), 300);
+  v_url    text := case when p ->> 'url' ~ '^/[^/\\]' then left(p ->> 'url', 300) else '/staff' end;
+  v_title  text := left(coalesce(nullif(btrim(p ->> 'reference'), ''), nullif(btrim(p ->> 'what'), ''), 'A payment'), 80) || ': the customer cannot pay by card';
+  v_detail text;
+  v_last   timestamptz;
+  v_todo   uuid;
+  r        app.alert_rule;
+begin
+  delete from app.card_refused where last_at < p_now - interval '30 days';
+  -- the row lock makes two refusals at the same moment one alert
+  insert into app.card_refused as c (key, title, reason, first_at, last_at) values (v_key, v_title, v_reason, p_now, p_now)
+  on conflict (key) do update set title = excluded.title, reason = excluded.reason, times = c.times + 1, last_at = excluded.last_at
+  returning alerted_at into v_last;
+  if v_last > p_now - interval '30 minutes' then return jsonb_build_object('alerted', false); end if;
+  update app.card_refused set alerted_at = p_now where key = v_key;
+
+  v_detail := 'The card processor refused to open the payment: ' || v_reason || '. Nothing was charged. Tell the customer we are on it, offer e-Transfer, and tell an Admin.';
+  if not exists (select 1 from app.todo where source = 'card_refused:' || v_key and done_at is null) then
+    insert into app.todo (title, priority, source) values (left(v_title || ' (' || v_reason || ')', 300), 1, 'card_refused:' || v_key) returning id into v_todo;
+    -- a business whose To dos have an owner role and a link gets them filled
+    if exists (select 1 from pg_attribute where attrelid = 'app.todo'::regclass and attname = 'role' and not attisdropped) then
+      execute 'update app.todo set role = ''finance'' where id = $1' using v_todo; end if;
+    if exists (select 1 from pg_attribute where attrelid = 'app.todo'::regclass and attname = 'url' and not attisdropped) then
+      execute 'update app.todo set url = $2 where id = $1' using v_todo, v_url; end if;
+  end if;
+  select * into r from app.alert_rule where rule = 'card_payment_refused' and enabled;
+  if r.rule is not null then
+    insert into app.alert (staff_id, code, tier, title, body, url, grp)
+    select s.id, r.rule, r.tier, v_title, left(v_detail, 400), v_url, r.grp
+      from app.staff s where s.active and s.email not like '%@agents.invalid' and (s.role = any (r.who) or (s.owner and 'admin' = any (r.who)));
+  end if;
+  return jsonb_build_object('alerted', true, 'title', v_title, 'detail', v_detail, 'url', v_url,
+    'to', coalesce((select jsonb_agg(s.email order by s.email) from app.staff s where s.active and s.email not like '%@agents.invalid' and (s.role = 'admin' or s.owner)), '[]'::jsonb));
+end $$;
+
+-- the reference was paid, or it ended: its To do closes, and a later refusal alerts at once
+create function app.card_refused_done(p_key text) returns integer
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare v_n integer;
+begin
+  update app.todo set done_at = now() where source = 'card_refused:' || p_key and done_at is null;
+  get diagnostics v_n = row_count;
+  delete from app.card_refused where key = p_key;
+  return v_n;
+end $$;
+
+revoke all on function app.card_payment_refused(jsonb, timestamptz), app.card_refused_done(text) from public, anon, authenticated;
+grant execute on function app.card_payment_refused(jsonb, timestamptz), app.card_refused_done(text) to service_role;
+
+-- the kit's payment ledger closes it: only a database whose app.payment has a reference gets the trigger
+do $do$
+begin
+  if exists (select 1 from pg_attribute where attrelid = to_regclass('app.payment') and attname = 'reference' and not attisdropped)
+     and exists (select 1 from pg_attribute where attrelid = to_regclass('app.payment') and attname = 'kind' and not attisdropped) then
+    create function app.card_refused_paid() returns trigger language plpgsql set search_path = app, pg_temp as $$
+    begin
+      if tg_op = 'UPDATE' and old.status = new.status then return null; end if;   -- an old payment recorded again pays nothing new
+      perform app.card_refused_done(new.reference);
+      return null;
+    exception when others then
+      raise warning 'card_refused_paid: the To do of % was not closed: %', new.reference, sqlerrm;   -- a payment is never lost to this
+      return null;
+    end $$;
+    revoke all on function app.card_refused_paid() from public, anon, authenticated;
+    -- money taken, or a hold the customer placed. Not: a card only saved, a charge authorized and not taken yet, a hold
+    -- placed on the saved card, or a hold captured later (it was placed before the refusal)
+    create trigger payment_card_refused_done after insert or update of status on app.payment for each row
+      when ((new.status = 'succeeded' and new.kind in ('charge', 'manual')) or (new.status = 'authorized' and new.kind = 'hold' and not new.off_session))
+      execute function app.card_refused_paid();
+  end if;
+end $do$;
+
+-- where the Admin's inbox is quiet (admin-email-quiet.sql.tmpl), this email goes at once and not in the daily one: send it
+-- with the template code card_payment_refused
+do $do$
+begin
+  if to_regclass('app.admin_email_rule') is not null then
+    insert into app.admin_email_rule (template, mode, label) values ('card_payment_refused', 'now', 'A customer cannot pay by card') on conflict (template) do nothing;
+  end if;
+end $do$;
