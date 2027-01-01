@@ -1,0 +1,64 @@
+-- Every email a customer sends is answered like a form (REQ-142): it becomes a lead, and code, the website's AI, an agent and then a person
+-- answer it. {{LEAD_TABLE}} as in signals.sql.tmpl. Apply after inbound-mail, role-agents and agents-always-answer, with pg_temp.patch_fn (patch-fn.sql.tmpl) in front. Then write
+-- app._mail_lead again with the brand's own lead table. The door (src/mail-in/route.ts) says what they wrote now ("words") and why an email
+-- needs no answer ("why": a newsletter, a receipt, a pitch).
+-- Each email is its own lead: words added to one that an agent is answering would be missed. The answer goes to the address of the lead, so
+-- somebody who pretends to be a customer never reads it. An order named from another address is kept from the answer.
+alter table app.inbound_mail add column if not exists lead_id uuid references {{LEAD_TABLE}} (id) on delete cascade, add column if not exists why text check (length(why) <= 40);
+create index if not exists inbound_mail_lead on app.inbound_mail (lead_id);
+create index inbound_mail_from on app.inbound_mail (from_address, created_at desc);
+
+-- the business writes this again: a new lead that nobody has answered, from an email. note: which order or booking of theirs it names, for the desk
+create function app._mail_lead(p_from text, p_name text, p_words text, p_note text) returns uuid
+language plpgsql security definer set search_path = app, pg_temp as $$ begin raise exception 'write app._mail_lead for this business'; end $$;
+
+-- the lead holds the words and the mailbox the email itself: a copy is not kept longer than half a year, and goes with its lead
+create or replace function app.inbound_mail_clean() returns integer
+language sql security definer set search_path = app, pg_temp as $$
+  with d as (delete from app.inbound_mail where created_at < now() - case status when 'system' then interval '30 days' else interval '180 days' end returning 1) select count(*)::int from d $$;
+
+create function app._mail_desk(p_message text, p jsonb) returns text
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare m app.inbound_mail; v_why text := nullif(btrim(p ->> 'why'), ''); v_today integer; v_note text; v_item text; v_other boolean; v_words text := btrim(coalesce(nullif(btrim(p ->> 'words'), ''), p ->> 'body', ''));
+begin
+  select * into m from app.inbound_mail where message_id = p_message for update;
+  perform app.inbound_mail_clean();
+  -- a customer we know is answered whatever words they use; a machine never is
+  if v_why is not null and (not m.known or v_why in ('automatic', 'code', 'bank')) then
+    update app.inbound_mail set status = case when v_why = 'automatic' then 'system' else 'set aside' end, why = v_why, person = null, item = null, how = null, filed_at = null where id = m.id;
+    return case when v_why = 'automatic' then 'system' else 'set aside' end;
+  end if;
+  select count(*) into v_today from app.inbound_mail where from_address = m.from_address and lead_id is not null and created_at > now() - interval '1 day';
+  -- two machines that answer each other
+  if v_today >= 20 then update app.inbound_mail set status = 'set aside', why = 'too many' where id = m.id; return 'set aside'; end if;
+  -- which of our numbers they name, in the subject or in their words: theirs is opened first, somebody else's is kept from them
+  with t as (select array_agg(q.person) as people from app._mail_people(m.from_address) q),
+  n as (select x.item, x.number, x.person = any (t.people) or exists (select 1 from unnest(t.people) u(person), app._mail_open(u.person) o where o.number = x.number) as theirs
+          from t, unnest(app._mail_numbers(m.subject || ' ' || v_words)) k(number), app._mail_items(k.number, null) x)
+  select concat_ws(' ', case when bool_or(theirs is not true) then 'They name a number of ours, but their address is not the one on it: tell them nothing about it and ask them to write from the address they gave us.' end,
+      'They name ' || string_agg(number, ' and ' order by number) filter (where theirs) || '. Open it first.'), min(item) filter (where theirs), bool_or(theirs is not true)
+    into v_note, v_item, v_other from n;
+  if v_item is null and not coalesce(v_other, false) and m.person is not null then
+    select 'We know this address.' || coalesce(' Theirs: ' || string_agg(x.number, ', ') || '.', '') into v_note from app._mail_open(m.person) x;
+  end if;
+  m.lead_id := app._mail_lead(m.from_address, m.from_name, left(case when m.subject <> '' and m.subject !~* '^\s*(re|aw|fwd?|tr)\s*:' then m.subject || E'\n\n' else '' end || v_words, 4000), concat_ws(' ', 'This came by email. An address is no proof of who wrote: answer, and change nothing that was agreed.', nullif(v_note, '')));
+  update app.inbound_mail set lead_id = m.lead_id, item = v_item, status = 'filed', how = coalesce(how, 'address'), filed_at = coalesce(filed_at, now()) where id = m.id;
+  -- more than eight in one day: a person reads on
+  if v_today >= 8 then insert into app.agent_person_only (conv) values ('lead:' || m.lead_id) on conflict do nothing; end if;
+  return 'filed';
+end $$;
+
+-- the business writes this again: the open orders or bookings of one customer (the keys of app._mail_people), newest first, five at most
+create function app._mail_open(p_person text) returns table (number text)
+language sql stable set search_path = app, pg_temp as $$ select null::text where false $$;
+
+select pg_temp.patch_fn('app.inbound_mail_take(jsonb)'::regprocedure, '  return m.status;', $n$  return app._mail_desk(left(p ->> 'message_id', 300), p);$n$);
+
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('_mail_lead', '_mail_desk', '_mail_open') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
