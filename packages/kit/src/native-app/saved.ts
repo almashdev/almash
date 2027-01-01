@@ -239,7 +239,7 @@ export type Saved = ReturnType<typeof createSaved>;
 export function savedLine(at: number, now = Date.now(), zone?: string, all = false): string {
   const d = new Date(at), o = { timeZone: zone };
   const day = (x: Date) => x.toLocaleDateString('en-CA', o);
-  const time = d.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit' }).replace(/\s?([AP])M$/, (_m, x: string) => ` ${x.toLowerCase()}.m.`); // as the site and the rest of the app write it
+  const time = d.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit' }).replace(/\s?([AP])M$/, (_m, x: string) => `\u00a0${x.toLowerCase()}.m.`); // as the site writes it; the space does not break, so "a.m." never stands alone on a line
   const when = day(d) === day(new Date(now)) ? time : `${d.toLocaleDateString('en-US', { ...o, weekday: 'long', month: 'short', day: 'numeric' })}, ${time}`;
   return all ? `Weak or no signal. You see what was loaded ${when.includes(',') ? 'on' : 'at'} ${when}` : `Weak or no signal. This page is from ${when}`;
 }
