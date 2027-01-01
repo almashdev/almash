@@ -162,7 +162,9 @@ cmd_job() {
       echo "card payments: $(payment_counts "$s")"
       echo "machine: $(nproc) processors, load $(cut -d' ' -f1-3 /proc/loadavg), $(free -m | awk 'NR==2 {print $7 " MB free of " $2}')"
       docker logs --since 15m caddy 2>&1 | app_requests "$dom"
-      docker logs -t --since 6h caddy 2>&1 | app_bad_minutes "$dom" ;;
+      echo "the log of visits starts at $(docker logs -t caddy 2>&1 | head -n 1 | cut -c1-16)Z"
+      docker logs -t --since 6h caddy 2>&1 | app_bad_minutes "$dom"
+      docker logs --since 30h postgres 2>&1 | db_slow_minutes ;;
     hub:hub-check)
       # read only: which businesses are connected to the hub, and how its reads of each are going (no secret is printed)
       hub_link check "$dir" ;;
