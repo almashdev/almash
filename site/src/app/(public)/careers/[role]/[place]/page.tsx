@@ -25,8 +25,8 @@ async function load(p: Props['params']) {
 export async function generateMetadata({ params }: Props) {
   const x = await load(params);
   if (!x) return { robots: { index: false, follow: true } };
-  return meta({ title: fitText(`${x.r.title} in ${x.c.name}`, 20, 51, 'jobs'), path: `/careers/${x.r.slug}/${x.c.slug}`, noindex: !x.g.pass,
-    description: fitText(`Apply for ${x.r.title} at ${x.r.business_name} from ${x.c.name}: the hours on the ${x.c.name} clock, the steps and what the role involves.`, 70, 160, 'Apply online.') });
+  return meta({ title: fitText(`${x.r.title} in ${x.c.the}`, 20, 51, 'jobs'), path: `/careers/${x.r.slug}/${x.c.slug}`, noindex: !x.g.pass,
+    description: fitText(`Apply for ${x.r.title} at ${x.r.business_name} from ${x.c.the}: the hours on your clock, the steps and what the role involves.`, 70, 160, 'Apply online.') });
 }
 
 export default async function RolePlacePage({ params }: Props) {
@@ -42,12 +42,12 @@ export default async function RolePlacePage({ params }: Props) {
       <Crumbs trail={trail} />
       <section className="section section--cream">
         <div className="wrap narrow">
-          <p className="kicker">{r.business_name} · Applicants in {c.name}</p>
-          <h1 className="h-1">{r.title} in {c.name}</h1>
+          <p className="kicker">{r.business_name} · Applicants in {c.the}</p>
+          <h1 className="h-1">{r.title} in {c.the}</h1>
           <Facts role={r} country={c} />
           <CountryBody role={r} country={c} />
           <div className="actions">
-            <Link className="btn-a btn-a--solid" href={`/careers/${r.slug}/apply?from=${c.code}`}>Apply from {c.name}</Link>
+            <Link className="btn-a btn-a--solid" href={`/careers/${r.slug}/apply?from=${c.code}`}>Apply from {c.the}</Link>
             <Link className="btn-a btn-a--line" href="/careers">See every open role</Link>
           </div>
           {others.length ? <><h2 className="h-3" style={{ marginTop: 'var(--s-7)' }}>Also open in</h2><ul className="linklist">{others.map((o) => <li key={o.code}><Link href={`/careers/${r.slug}/${o.slug}`}>{r.title} in {o.name}</Link></li>)}</ul></> : null}

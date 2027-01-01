@@ -26,7 +26,7 @@ export default async function EnquiryPage({ params, searchParams }: { params: Pr
           <tr><th scope="row">Received</th><td>{when(e.created_at)}</td></tr>
           <tr><th scope="row">Email</th><td>{e.email ? <a href={`mailto:${e.email}`}>{e.email}</a> : 'Not given'}</td></tr>
           <tr><th scope="row">Phone</th><td>{e.phone ? <a href={`tel:${e.phone}`}>{e.phone}</a> : 'Not given'}</td></tr>
-          <tr><th scope="row">Company</th><td>{e.company ?? ''}</td></tr>
+          <tr><th scope="row">Company</th><td>{e.company || 'Not given'}</td></tr>
           <tr><th scope="row">Topic</th><td>{label(e.topic)}{e.brand && e.brand !== 'almash' ? `, about ${e.brand}` : ''}</td></tr>
           <tr><th scope="row">Came from</th><td>{e.source}{e.path ? ` (${e.path})` : ''}</td></tr>
           <tr><th scope="row">Almash news</th><td>{e.consent_marketing ? 'Asked for it' : 'Did not ask for it: do not add to any list'}</td></tr>

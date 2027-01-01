@@ -17,7 +17,7 @@ export function RoleBody({ role }: { role: Role }) {
       {places.length ? (
         <>
           <h2>Where you can apply from</h2>
-          <ul className="linklist">{places.map((c) => <li key={c.code}><Link href={`/careers/${role.slug}/${c.slug}`}>{role.title} in {c.name}</Link></li>)}</ul>
+          <ul className="linklist">{places.map((c) => <li key={c.code}><Link href={`/careers/${role.slug}/${c.slug}`}>{role.title} in {c.the}</Link></li>)}</ul>
         </>
       ) : null}
     </div>
