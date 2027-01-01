@@ -83,7 +83,7 @@ export function SavedLine({ at }: { at?: number | null }) {
   const under = useUnderBar(at === undefined && !!t);   // over the page, not in its list
   if (!t) return null;
   return (
-    <View testID="saved-line" accessibilityLiveRegion="polite" style={{ marginTop: under, paddingHorizontal: space.l, paddingVertical: space.s, backgroundColor: c.surface }}>
+    <View testID="saved-line" accessibilityLiveRegion="polite" style={{ marginTop: under, paddingHorizontal: space.l, paddingVertical: space.s, backgroundColor: c.surface, ...(at === undefined ? {} : { marginHorizontal: space.l, marginTop: space.s, borderRadius: look.inner }) /* on a page it is a box: a band would end before the clock of an open iPhone Duo */ }}>
       <Text style={[look.words, { color: c.text, fontSize: type.small }]}>{savedLine(t, undefined, undefined, at === undefined)}</Text>
     </View>
   );
