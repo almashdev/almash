@@ -56,6 +56,12 @@ test('a class name an ad blocker hides is refused; ids, test ids, slugs and othe
   assert.match(r.stderr, /src\/a\.tsx:1 {2}ad-name {2}ad-empty/);
 });
 
+test('a pattern no browser accepts is refused (REQ-149)', async () => {
+  const { deadPatterns } = await import(BIN) as { deadPatterns: (s: string) => Array<{ line: number; text: string }> };
+  assert.deepEqual(deadPatterns(String.raw`<input pattern="/[a-z/_\-]*" />` + '\n' + String.raw`<input pattern={'[0-9 -]{7}'} /><input pattern="/[a-z\/_\-]*" /><input pattern="[0-9]{6}" />`),
+    [{ line: 1, text: String.raw`/[a-z/_\-]*` }, { line: 2, text: '[0-9 -]{7}' }]);
+});
+
 test('no kit class name starts with ad-', async () => {
   const { adNames } = await import(BIN) as { adNames: (s: string, kind: string) => unknown[] };
   const { readFileSync, readdirSync } = await import('node:fs');

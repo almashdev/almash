@@ -28,7 +28,7 @@
 .sd a.sd-btn:not(.sd-quiet) { color: var(--sd-on, #fff); }
 .sd-btn[disabled] { opacity: .6; cursor: not-allowed; }
 .sd-quiet { color: var(--sd-ink, #16181d); background: transparent; border-color: var(--sd-strong, #7d8493); font-weight: 600; }
-.sd-link { min-height: 2.75rem; padding: 0; justify-self: start; font: inherit; font-size: .92rem; font-weight: 600; color: var(--sd-link, var(--sd-accent, #1f4fd8)); background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; text-align: left; cursor: pointer; }
+.sd-link { min-height: 2.75rem; max-width: 100%; overflow-wrap: anywhere; padding: 0; justify-self: start; font: inherit; font-size: .92rem; font-weight: 600; color: var(--sd-link, var(--sd-accent, #1f4fd8)); background: none; border: 0; text-decoration: underline; text-underline-offset: 2px; text-align: left; cursor: pointer; }
 .sd :is(button, a, input, select, summary):focus-visible { outline: 3px solid var(--sd-focus, var(--sd-ink, #16181d)); outline-offset: 2px; }
 .sd-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
 .sd-tabs button { flex: 1 1 10rem; min-height: 2.9rem; padding: .5rem 1rem; font: inherit; font-weight: 600; color: inherit; background: var(--sd-input, #fff); border: 1px solid var(--sd-strong, #7d8493); border-radius: var(--sd-radius-in, 8px); cursor: pointer; }
