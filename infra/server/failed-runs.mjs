@@ -5,7 +5,9 @@
 import { pathToFileURL } from 'node:url';
 
 const BY_HAND = /\/(ci|deploy[\w-]*|release[\w-]*|server-[\w-]+)\.ya?ml$/;
-const counts = (r, main) => r.event === 'schedule' || (r.head_branch === main && (r.event === 'push' || (r.event === 'workflow_dispatch' && BY_HAND.test(r.path))));
+// CarmaCars starts its nightly jobs and its releases by hand-over on the live branch, release/<train>
+const live = (r) => r.event === 'workflow_dispatch' && r.head_branch?.startsWith('release/');
+const counts = (r, main) => live(r) || r.event === 'schedule' || (r.head_branch === main && (r.event === 'push' || (r.event === 'workflow_dispatch' && BY_HAND.test(r.path))));
 const ENDED = new Set(['success', 'failure', 'timed_out', 'startup_failure']);
 
 /** The faults of one repository: runs newest first or not, `main` its default branch. */
@@ -13,7 +15,7 @@ export function faults(repo, runs, main, now = new Date()) {
   const jobs = new Map();
   for (const r of runs.filter((x) => x.status === 'completed' && ENDED.has(x.conclusion) && counts(x, main)).sort((a, b) => b.created_at.localeCompare(a.created_at))) {
     // one server job is not another: its title names the business and the job
-    const key = r.path + (r.event === 'workflow_dispatch' ? ` ${r.display_title}` : '');
+    const key = r.path + (r.event === 'workflow_dispatch' && !live(r) ? ` ${r.display_title}` : '');
     if (!jobs.has(key)) jobs.set(key, []);
     jobs.get(key).push(r);
   }
@@ -21,10 +23,10 @@ export function faults(repo, runs, main, now = new Date()) {
   for (const list of jobs.values()) {
     if (list[0].conclusion === 'success') continue;
     // a job with a schedule stays on the list while it fails; a release or a push is told once, in the next email
-    if (list[0].event !== 'schedule' && now - new Date(list[0].created_at) > 24 * 36e5) continue;
+    if (list[0].event !== 'schedule' && !live(list[0]) && now - new Date(list[0].created_at) > 24 * 36e5) continue;
     const good = list.findIndex((r) => r.conclusion === 'success');
     const failed = good < 0 ? list : list.slice(0, good);
-    const name = list[0].event === 'workflow_dispatch' ? list[0].display_title : list[0].name;
+    const name = list[0].event === 'workflow_dispatch' && !live(list[0]) ? list[0].display_title : list[0].name;
     out.push({ repo, name, times: failed.length, since: failed.at(-1).created_at, url: list[0].html_url });
   }
   return out;
@@ -41,7 +43,7 @@ async function read(repo) {
   const main = (await api(`repos/${repo}`)).default_branch;
   const runs = [];
   // nine days of schedules, so a weekly job that failed stays on the list until it runs well
-  for (const [q, days] of [['event=schedule', 9], [`branch=${encodeURIComponent(main)}`, 2]]) {
+  for (const [q, days] of [['event=schedule', 9], [`branch=${encodeURIComponent(main)}`, 2], ['event=workflow_dispatch', 2]]) {
     const from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 19) + 'Z';
     for (let page = 1; page <= 10; page++) {
       const got = (await api(`repos/${repo}/actions/runs?${q}&created=%3E${from}&per_page=100&page=${page}`)).workflow_runs;

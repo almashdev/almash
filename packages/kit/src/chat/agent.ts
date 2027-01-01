@@ -52,6 +52,7 @@ export interface BrandChat {
 export interface ItemAnswer { reply: string | ((shown: ChatCard[]) => string); cards: ChatCard[]; choices?: string[]; cents?: number[] }
 export interface AgentInput { /** ids of cards the visitor liked and turned down */ liked?: string[]; passed?: string[];
   history: Turn[]; text: string; page?: string | null; item?: string | null; name?: string | null; email?: string | null; phone?: string | null }
+/** `reply` and `handoff` together: one question of the message is answered, the rest is still open and goes on to an agent. */
 export interface AgentResult {
   reply?: string; handoff?: { reason: string; escalation?: Escalation; hold?: string }; model?: string; ok: boolean; error?: string;
   usage: Usage;
