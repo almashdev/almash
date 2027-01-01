@@ -15,6 +15,7 @@ const BUILDS = {
   almash: { repo: '', folder: 'site', ...plain, parts: { all: '.*' } }
 };
 const said = process.env.EVENT === 'push' ? /\[sim:\s*([^\]]*)\]/.exec(process.env.MESSAGE ?? '')?.[1] : ''; const only = new RegExp(`^(${process.env.ONLY || said || '.*'})$`);
-const jobs = Object.entries(BUILDS).filter(([b]) => only.test(b)).flatMap(([build, { parts, ...o }]) => Object.entries(parts).map(([part, people]) => ({ build, part, people, ...o })));
+const ORDER = ['customers', 'all', 'staff', 'admin', 'others', 'visitor']; // a little of every build first
+const jobs = Object.entries(BUILDS).filter(([b]) => only.test(b)).flatMap(([build, { parts, ...o }]) => Object.entries(parts).map(([part, people]) => ({ build, part, people, ...o }))).sort((a, b) => ORDER.indexOf(a.part) - ORDER.indexOf(b.part));
 console.log(`jobs=${JSON.stringify(jobs)}`); const short = /\[minutes:\s*(\d+)\]/.exec(process.env.MESSAGE ?? '')?.[1]; // "[minutes: 2]" in the message: a short run while the tool changes
 console.log(`minutes=${process.env.MINUTES || short || (process.env.EVENT === 'schedule' ? '8' : '25')}`);

@@ -12,7 +12,7 @@ test('simulate', async ({ browser, baseURL }) => {
     const go = page.locator('main form button[type=submit]').first(); if (/verify/.test(page.url()) && await go.isVisible().catch(() => false)) await go.click(); await page.waitForTimeout(1000);
   };
   const buyer = sql(`select c.email from zil.orders o join zil.customers c on c.id = o.customer_id where c.email like '%@example.test' order by o.created_at desc limit 1`);
-  const shop = sql(`select to_address from app.notification_outbox where to_address like '%@example.test' and html like '%/shop%' order by created_at desc limit 1`);
+  const shop = sql(`select to_address from app.notification_outbox where to_address like 'press-%@example.test' order by created_at desc limit 1`);
   await everyone({
     visitor: { within: '^(?!/(account|staff|admin|investor|shop)(/|$)).', pages: 160 },
     customer: { start: '/account/orders', within: '^/(account|order|review|sign)(/|$)', signIn: linkIn(buyer, '/account/orders') }, shop: { start: '/shop', within: '^/shop(/|$)', signIn: linkIn(shop, '/shop') },
