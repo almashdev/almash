@@ -5,8 +5,9 @@ import { errorText } from '../platform/error-text.ts';
 
 /** The two database calls the tick makes, through the business's own door. */
 export interface HealDb {
-  /** app.heal_tick_report(p jsonb): stores the results, answers the job names to run again now. */
-  report(results: TickResult[]): Promise<string[]>;
+  /** app.heal_tick_report(p jsonb): stores the results, answers the job names to run again now. `plan` is every job there is: send it as
+   *  the first row, { plan }, so that a failed job that was taken out of the plan is forgotten (README.md). */
+  report(results: TickResult[], plan: string[]): Promise<string[]>;
   /** app.job_heal(): opens incidents, runs fixes, checks them, escalates. */
   heal(): Promise<unknown>;
 }
@@ -14,16 +15,16 @@ export interface HealDb {
 /** The minute tick with self-healing: the due jobs, the jobs a fix asked to run again (once each), then the engine.
  *  A failing report or engine never stops the tick: its failure is returned as the `heal` result. */
 export async function tickWithHeal(jobs: readonly Job[], db: HealDb, now = new Date(), offsetMinutes = 0, business?: string): Promise<TickResult[]> {
-  const out = await tick(jobs, now, offsetMinutes, business);
+  const out = await tick(jobs, now, offsetMinutes, business), plan = jobs.map((j) => j.name);
   const t0 = Date.now();
   try {
-    const again = await db.report(out);
+    const again = await db.report(out, plan);
     for (const j of jobs.filter((x) => again.includes(x.name))) {
       const t1 = Date.now();
       try { await j.run(now); out.push({ name: j.name, ok: true, ms: Date.now() - t1 }); }
       catch (e) { out.push({ name: j.name, ok: false, error: errorText(e), ms: Date.now() - t1 }); }
     }
-    if (again.length) await db.report(out.filter((r) => again.includes(r.name)));
+    if (again.length) await db.report(out.filter((r) => again.includes(r.name)), plan);
     await db.heal();
     out.push({ name: 'heal', ok: true, ms: Date.now() - t0 });
   } catch (e) {

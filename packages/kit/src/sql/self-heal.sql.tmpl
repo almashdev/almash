@@ -232,11 +232,13 @@ language sql security definer set search_path = app, pg_temp as $$
 $$;
 
 -- the tick reports each job's result; it gets back the jobs a fix asked to run again (claimed, so each runs once)
+-- One row may be {"plan": [every job name]}: a failed job that is no longer in the plan is forgotten, because it never runs again.
 create function app.heal_tick_report(p jsonb, p_now timestamptz default now()) returns jsonb
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare r jsonb; v_out jsonb;
 begin
   for r in select x from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]'::jsonb end) x limit 200 loop
+    if jsonb_typeof(r -> 'plan') = 'array' and r -> 'plan' <> '[]' then delete from app.heal_tick_run t where not t.ok and not (r -> 'plan' ? t.job); end if;
     continue when coalesce(r ->> 'name', '') !~ '^[A-Za-z0-9_.:-]{1,80}$';
     insert into app.heal_tick_run as t (job, ok, error, at, fails_24h)
     values (r ->> 'name', coalesce((r ->> 'ok')::boolean, false), left(r ->> 'error', 300), p_now, case when coalesce((r ->> 'ok')::boolean, false) then 0 else 1 end)
@@ -259,11 +261,11 @@ declare
 begin
   select * into s from app.heal_setting;
   select * into ss from app.heal_server_state;
-  -- the minute tick: a job whose latest run failed in the last 2 hours
+  -- the minute tick: a job whose latest run failed. It stays until that job's next good run, also when that is a day or a week away
   return query
     select 'tick'::text, t.job, 'tick:' || t.job, 'Scheduled job failed: ' || t.job, left(coalesce(t.error, 'error'), 500), 'failed'::text, null::text,
            jsonb_build_object('at', t.at, 'failures_24h', t.fails_24h)
-      from app.heal_tick_run t where not t.ok and t.at > p_now - interval '2 hours' and t.job <> 'heal';
+      from app.heal_tick_run t where not t.ok and t.job <> 'heal';
   -- the email outbox: failures on a passing error, and mail an hour past due
   return query
     select 'queue'::text, q.k, 'queue:' || q.k, q.t, format('%s emails, the oldest since %s', q.n, to_char(q.oldest at time zone 'America/Toronto', 'Mon DD HH24:MI')),
