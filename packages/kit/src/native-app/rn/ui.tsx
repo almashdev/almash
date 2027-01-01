@@ -93,7 +93,7 @@ export function Card({ children, onPress }: { children: ReactNode; onPress?: () 
 }
 export function H1({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h1, fontWeight: '700', color: c.text }}>{children}</Text>; }
 export function H2({ children }: { children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityRole="header" style={[look.strong, { fontSize: type.h2, color: c.text }]}>{children}</Text>; }
-export function P({ children, quiet }: { children: ReactNode; quiet?: boolean }) { const { c, look } = useTheme(); return <Text style={[look.words, { fontSize: type.body, lineHeight: 22, color: quiet ? c.text2 : c.text }]}>{children}</Text>; }
+export function P({ children, quiet, centre }: { children: ReactNode; quiet?: boolean; centre?: boolean }) { const { c, look } = useTheme(); return <Text style={[look.words, { fontSize: type.body, lineHeight: 22, color: quiet ? c.text2 : c.text, ...(centre ? { textAlign: 'center' } : {}) }]}>{children}</Text>; }
 export function Note({ kind, children }: { kind: 'ok' | 'warn' | 'bad'; children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityLiveRegion="polite" style={[look.words, { fontSize: type.body, color: c[kind] }]}>{children}</Text>; }
 export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind?: 'plain' | 'accent' | 'ok' | 'warn' | 'bad' }) {
   const { c, look } = useTheme();
@@ -154,7 +154,7 @@ export function Enter({ index, children }: { index: number; children: ReactNode 
 }
 
 export function Empty({ title, body }: { title: string; body?: string }) {
-  return <View style={{ paddingVertical: space.xxl, gap: space.s, alignItems: 'center' }}><H2>{title}</H2>{body ? <P quiet>{body}</P> : null}</View>;
+  return <View style={{ paddingVertical: space.xxl, gap: space.s, alignItems: 'center' }}><H2>{title}</H2>{body ? <P quiet centre>{body}</P> : null}</View>;
 }
 
 /** A bottom sheet for pickers, filters and confirmations. It scrolls when it is taller than the window (a half open iPhone Duo,

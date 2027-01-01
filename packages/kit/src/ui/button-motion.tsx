@@ -1,6 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { magnet } from './button-motion-math.ts';
+import { installOnePress } from './one-press.ts';
 
 // REQ-075 (CarmaCars REQ-788): the pointer half of button-motion.css. One listener for the whole page: it tells the CSS
 // where the pointer is on a button (--mx, --my) and how far the primary button leans toward it (--mag-x, --mag-y).
@@ -35,5 +36,6 @@ export function installButtonMotion(): () => void {
 /** Mount once in the root layout of a business. Renders nothing. */
 export function ButtonMotion(): null {
   useEffect(() => installButtonMotion(), []);
+  useEffect(() => installOnePress(), []);
   return null;
 }
