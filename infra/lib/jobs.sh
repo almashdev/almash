@@ -219,6 +219,7 @@ cmd_job() {
         rm -rf "$work"; out=$(tail -n 1 <<<"$out")
         if [ "$rc" != 0 ] || ! jq -e 'type == "object"' <<<"$out" > /dev/null 2>&1; then
           job_run sourcing-refresh "$s" failed '{}'
+          echo "$out" # counts only: which area was refused, and why
           alert "sourcing-$s" fault "the import of rental shops for $s failed at $step: nothing is lost, it tries again next week"
           die "sourcing-refresh failed at $step"
         fi
