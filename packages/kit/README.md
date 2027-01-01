@@ -8,6 +8,7 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.121.0 (REQ-150): `inbox` with `sql/inbox.sql.tmpl`: one inbox for staff over the chats, emails, texts and forms a business already keeps, and one history for each customer: docs/changes/kit-0.121.0.md.
 
+0.120.6 (REQ-142, REQ-145): the line of the live chat never lies over a field or a send button; `sql/mail-holder.sql.tmpl`: docs/changes/kit-0.120.6.md.
 0.120.5 (REQ-149, REQ-150): the check for emails that nothing sends also reads a patch written in plain quotes: docs/changes/kit-0.120.5.md.
 0.120.2 (REQ-112): letters stay where they are typed on an iPhone: the app plugin turns off the grey word guess React Native takes for typed text: docs/changes/kit-0.120.2.md.
 
