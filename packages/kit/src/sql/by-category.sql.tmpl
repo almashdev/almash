@@ -2,19 +2,20 @@
 -- After alerts.sql.tmpl. The brand writes app.kinds() first: a jsonb array of {code, label, open, from_cents, per, line, href}
 -- (src/by-category/model.ts). No placeholders.
 
--- One To do for each kind with nothing to sell. It closes by itself when there is something again. One that a person closed stays
--- closed for 30 days, so nobody is asked twice about a kind we leave empty on purpose. Answers how many it opened and closed.
+-- One To do for each kind with nothing to sell. It closes by itself when there is something again, and the next time is a new one, at
+-- most once a day. One that a person closed stays closed for 30 days, so nobody is asked twice about a kind we leave empty on purpose. Answers how many it opened and closed.
 create function app.kind_watch(p_now timestamptz default now()) returns jsonb
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare v_empty jsonb; x jsonb; v_opened integer := 0; v_closed integer;
 begin
   perform pg_advisory_xact_lock(hashtext('kind_watch'));
   select coalesce(jsonb_agg(k), '[]') into v_empty from jsonb_array_elements(app.kinds()) k where not (k ->> 'open')::boolean;
-  update app.todo t set done_at = p_now where t.done_at is null and t.source like 'kind_empty:%'
+  update app.todo t set done_at = p_now, source = t.source || ':back' where t.done_at is null and t.source like 'kind_empty:%'
      and not exists (select 1 from jsonb_array_elements(v_empty) k where t.source = 'kind_empty:' || (k ->> 'code'));
   get diagnostics v_closed = row_count;
   for x in select k from jsonb_array_elements(v_empty) k loop
-    continue when exists (select 1 from app.todo t where t.source = 'kind_empty:' || (x ->> 'code') and (t.done_at is null or t.created_at > p_now - interval '30 days'));
+    continue when exists (select 1 from app.todo t where t.source = 'kind_empty:' || (x ->> 'code') and (t.done_at is null or t.created_at > p_now - interval '30 days')
+      or t.source = 'kind_empty:' || (x ->> 'code') || ':back' and t.done_at > p_now - interval '1 day');
     insert into app.todo (title, priority, source)
       values (left('Nothing to sell under "' || (x ->> 'label') || '". The site says so until something is added.', 200), 2, 'kind_empty:' || (x ->> 'code'));
     v_opened := v_opened + 1;

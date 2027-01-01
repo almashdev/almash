@@ -7,8 +7,11 @@ select test.eq('asked again, nothing more', app.kind_watch(), '{"opened": 0, "cl
 update app.fx_kind set n = 1 where code = 'hat';
 select test.eq('something again: it closes', app.kind_watch(), '{"opened": 0, "closed": 1}'::jsonb);
 update app.fx_kind set n = 0 where code = 'hat';
-select test.eq('empty again soon after: nobody is asked twice', app.kind_watch(), '{"opened": 0, "closed": 0}'::jsonb);
-select test.eq('still empty a month later: asked again', app.kind_watch(now() + interval '31 days'), '{"opened": 1, "closed": 0}'::jsonb);
+select test.eq('empty again within a day: nobody is asked twice', app.kind_watch(), '{"opened": 0, "closed": 0}'::jsonb);
+select test.eq('still empty two days later: asked again', app.kind_watch(now() + interval '2 days'), '{"opened": 1, "closed": 0}'::jsonb);
+update app.todo set done_at = now() where source = 'kind_empty:hat';
+select test.eq('closed by a person: quiet for 30 days', app.kind_watch(now() + interval '20 days'), '{"opened": 0, "closed": 0}'::jsonb);
+select test.eq('then asked again', app.kind_watch(now() + interval '33 days'), '{"opened": 1, "closed": 0}'::jsonb);
 delete from app.fx_kind where code = 'hat';
 select test.eq('a kind that is not sold any more: it closes', app.kind_watch(), '{"opened": 0, "closed": 1}'::jsonb);
 select test.eq('visitors cannot call it', has_function_privilege('anon', 'app.kind_watch(timestamptz)', 'execute'), false);

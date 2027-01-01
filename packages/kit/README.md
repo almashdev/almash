@@ -109,6 +109,8 @@ Next tag: on a phone the chat window grows to the full screen height (`src/chat/
 0.68.1 (REQ-123): faults a review found in `leads`: a sent form is never saved again as unsent, another device never changes the lead of a person, "needed only" also removes the untouched lead, one refused row never stops the job, a freed lead asks the team at once, and the phone box folds into the form. How a brand that already runs 0.63.0 takes it: docs/changes/kit-0.68.1.md.
 
 0.68.0 (REQ-120): `glance` for a brand that has it: ten phones a person, and card sends go ten at a time for at most 20 seconds a tick (docs/changes/kit-0.68.0.md).
+0.117.1 (REQ-120, REQ-049): `bin/sim-hand.mjs`, a finger on the app on the Simulator, also on an opened iPhone Duo; `retiredPlaces` takes a tenth of the memory (docs/changes/kit-0.117.1.md).
+
 0.67.0 (REQ-120): `bin/sim-look.mjs`, the real app on an iPhone or iPad Simulator signed in as every role: a picture of each main screen and a video per role. How a brand turns it on: docs/changes/kit-0.67.0.md.
 
 0.66.1 (REQ-078): the chat inbox and the search box take their grey from the text colour (a brand's `--muted` is a background in some brands; `--akch-muted` and `--aksr-muted` set another), the marker behind the current tab takes the tab's own corners, the inbox's filter buttons are pills whatever the brand's button style, and the Agents page has the small intro.

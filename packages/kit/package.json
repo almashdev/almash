@@ -1158,7 +1158,8 @@
     "almash-native-words": "./bin/native-words-check.mjs",
     "almash-live-map-assets": "./bin/live-map-assets.mjs",
     "almash-notification-map": "./bin/notification-map.mjs",
-    "almash-sim-look": "./bin/sim-look.mjs"
+    "almash-sim-look": "./bin/sim-look.mjs",
+    "almash-sim-hand": "./bin/sim-hand.mjs"
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
