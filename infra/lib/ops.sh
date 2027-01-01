@@ -300,6 +300,17 @@ web_restarts() { # web_restarts <slug> <container>: "<new ones in the last hour>
   if [ -n "$(find "$f" -mmin -60)" ]; then cut -d' ' -f3 "$f"; else echo 0; fi
 }
 
+# The health alerts whose fault is gone are cleared. Until Jan 1 2027 each alert's file ended in an extra "_" (the line end of
+# echo), so none was ever found again and every alert stayed open in the hub: those files get their right name first.
+alerts_clear_gone() { # alerts_clear_gone " <key of a fault now> <key> "
+  local f k
+  for f in "$STATE"/alerts/*_; do [ ! -e "$f" ] || mv -f "$f" "${f%_}"; done
+  for f in "$STATE"/alerts/health-*; do
+    [ -e "$f" ] || continue
+    k=$(basename "$f"); [[ "$1" == *" $k "* ]] || alert "$k" clear "recovered: ${k#health-}"
+  done
+}
+
 cmd_health() {
   local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct x a
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
@@ -398,10 +409,7 @@ cmd_health() {
   local fk k now_keys=" "
   if [ -n "$noalert" ]; then echo "health: $oks ok, ${#faults[@]} faults"; [ "${#faults[@]}" = 0 ]; return; fi
   for fk in "${faults[@]}"; do k="health-${fk%%|*}"; now_keys="$now_keys$k "; alert "$k" fault "${fk#*|}"; done
-  for f in "$STATE"/alerts/health-*; do
-    [ -e "$f" ] || continue
-    k=$(basename "$f"); [[ "$now_keys" == *" $k "* ]] || alert "$k" clear "recovered: ${k#health-}"
-  done
+  alerts_clear_gone "$now_keys"
   echo "health: $oks ok, ${#faults[@]} faults"
   [ "${#faults[@]}" = 0 ]
 }

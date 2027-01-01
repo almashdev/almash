@@ -14,3 +14,8 @@ export function nudgeWait(v: NudgeVisit, now: number): number | null {
   if (v.done || v.n >= NUDGES) return null;
   return Math.max(0, (v.n ? v.last : v.start) + GAPS[v.n]! - now);
 }
+
+/** Would a bubble in this place lie over one of these (a field, the button that sends a form)? A box without a size is not on the page. */
+export type NudgeBox = { left: number; top: number; right: number; bottom: number };
+export const nudgeCovers = (bubble: NudgeBox, others: readonly NudgeBox[]): boolean =>
+  others.some((o) => o.right > o.left && o.bottom > o.top && o.left < bubble.right && o.right > bubble.left && o.top < bubble.bottom && o.bottom > bubble.top);

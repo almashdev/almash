@@ -33,12 +33,12 @@ test('a catalogue code with no registry row fails; the kit investor rows never w
 test('a template nothing sends fails the build (REQ-150)', () => {
   const root = mkdtempSync(join(tmpdir(), 'raised-'));
   for (const d of ['emails', 'docs/notifications', 'db/migrations', 'src/emails']) mkdirSync(join(root, d), { recursive: true });
-  const codes = ['welcome', 'quote_ready', 'quote_lost', 'quote_kept', 'paid', 'offer_gone', 'offer_open', 'named'];
+  const codes = ['welcome', 'quote_ready', 'quote_lost', 'quote_kept', 'quote_late', 'paid', 'offer_gone', 'offer_open', 'named'];
   writeFileSync(join(root, 'emails/catalogue.json'), JSON.stringify(codes.map((code) => ({ code, to: 'client' }))));
   writeFileSync(join(root, 'docs/notifications/registry.md'), codes.map((c) => `| \`${c}\` | client |`).join('\n'));
   writeFileSync(join(root, 'src/emails/templates.ts'), "export const T = {\n  welcome: { subject: 'x' } };\nexport const names = ['welcome'];\n");
   // listed in a table and compared with, never sent: welcome. Written again without its notice: quote_lost. A patch to the
-  // last definition, its first text ending in a comment: quote_kept. A name put together: offer_*.
+  // last definition, its first text ending in a comment: quote_kept; in plain quotes: quote_late. A name put together: offer_*.
   writeFileSync(join(root, 'db/migrations/0001_a.sql'), `insert into app.notice (code) values ('welcome');
 create function app.q(p jsonb) returns void language plpgsql as $$ begin perform app.notify('quote_lost'); end $$;
 create function app.r() returns void language plpgsql as $$ begin perform app.notify('quote_ready'); if x.code = 'welcome' or code not in ('a', 'welcome') then return; end if; end $$;`);
@@ -46,6 +46,7 @@ create function app.r() returns void language plpgsql as $$ begin perform app.no
 select pg_temp.patch_fn('app.r()'::regprocedure, $o$  -- the end
   -- of it$o$, $n$perform app.notify('quote_kept');
   -- the client's side$n$);
+select pg_temp.patch_fn('app.r()'::regprocedure, 'end if;', 'end if; perform app.notify(''quote_late'');');
 create function app.s() returns trigger language plpgsql as $$ begin perform app.notify('offer_' || new.status, new.email); end $$;`);
   writeFileSync(join(root, 'src/pay.ts'), "// sends 'named' one day\nexport const go = () => send('paid');\n");
   const words = (r: { errors: string[] }) => r.errors.map((e) => e.split(':')[0]).sort();

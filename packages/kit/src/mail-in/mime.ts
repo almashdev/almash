@@ -100,10 +100,11 @@ export function readMail(raw: string): Mail | null {
   const html = words.filter((p) => p.type === 'text/html').map((p) => htmlToText(textOf(p))).join('\n').trim();
   const from = oneAddress(headers.from ?? ''), messageId = (headers['message-id'] ?? '').replace(/[<>\s]/g, '').slice(0, 300), d = headers.date ? new Date(headers.date) : null;
   if (!from || !messageId) return null;
+  const subject = decodeWords(headers.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
   return { headers, from, fromName: decodeWords((headers.from ?? '').slice(0, 2000).replace(/<[^>]*>\s*$/, '').replace(/"/g, '')).trim().slice(0, 120), to: oneAddress(headers.to ?? ''),
-    subject: decodeWords(headers.subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 500), messageId, date: d && !Number.isNaN(d.getTime()) ? d : null,
+    subject, messageId, date: d && !Number.isNaN(d.getTime()) ? d : null,
     text: html.length > plain.length * 1.2 ? html : plain || html, // a plain part is often only a short version
     proven: checked((headers['authentication-results'] ?? '').slice(0, 5000)),
     // a machine wrote it: nobody waits for an answer (RFC 3834)
-    automated: /^auto-/i.test(headers['auto-submitted'] ?? '') || /^(bulk|junk|list)$/i.test(headers.precedence ?? '') || 'list-unsubscribe' in headers || /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?|notify)\b/i.test(from) };
+    automated: /^auto-/i.test(headers['auto-submitted'] ?? '') || 'x-autoreply' in headers || 'x-autorespond' in headers || /^\s*(automatic reply|auto(matic)?[- ]?(reply|response)|out of (the )?office|réponse automatique)\b/i.test(subject) || /^(bulk|junk|list)$/i.test(headers.precedence ?? '') || 'list-unsubscribe' in headers || /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?|notify)\b/i.test(from) };
 }

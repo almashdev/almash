@@ -103,6 +103,11 @@ for (const f of fresh) {
   const bad = /^\s*--.*locks-ok: \S/m.test(sql) ? null : slowUnderLock(sql);
   if (bad) problems.push(`${f}: locks ${bad.table} and then runs "${bad.statement}": pages that read ${bad.table} wait until the file ends. Put what locks a table last, or the slow part in the next file (or say why it is quick: -- locks-ok: <reason>)`);
 }
+// A pattern of PostgreSQL repeats at most 255 times: "{4,300}" is refused only when the line runs, so every save with a link failed (hub, Jan 1).
+const REPEAT = /\{\d*,?(\d{3,})\}/g;
+const tooMany = (sql) => [...sql.replace(/--[^\n]*|\$o\$[\s\S]*?\$o\$/g, '').matchAll(/(?:~\*?|regexp_\w+\(|similar to|substring\()[^\n]*/gi)].flatMap((l) => [...l[0].matchAll(REPEAT)].filter((m) => Number(m[1]) > 255).map((m) => m[0]))[0] ?? null;
+for (const f of fresh) { const m = tooMany(readFileSync(join(ROOT, DIR, f), 'utf8')); if (m) problems.push(`${f}: a pattern repeats ${m}; PostgreSQL allows 255 at most and fails when the line runs. Check the length with length() instead`); }
+for (const [sql, want] of [["if v !~ '^https://[^[:space:]]{4,300}$' then", '{4,300}'], ["if v !~ '^[a-z]{4,255}$' then", null], ["select '{296}'", null]]) if (tooMany(sql) !== want) problems.push(`check-migrations: the pattern check read "${sql}" wrong`);
 // the check itself: the case that failed live, the right order, a table made in the file, and a lock word inside a function
 for (const [sql, want] of [
   ["alter table settings add column a int; update vehicles set b = 1;", 'settings'],

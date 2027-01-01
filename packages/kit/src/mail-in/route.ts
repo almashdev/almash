@@ -19,7 +19,7 @@ export interface MailIn {
   payTo?: readonly string[];
   /** app.bank_receipt_take(p), when the business pairs bank payments */
   receipt?: (p: Record<string, unknown>) => Promise<unknown>;
-  /** app.inbound_mail_take(p), when the business files its emails */
+  /** app.inbound_mail_take(p), when the business files its emails; app.inbox_mail_in(p) when it has the inbox (sql/inbox) */
   file?: (p: Record<string, unknown>) => Promise<unknown>;
   /** the words of somebody who wants what this business sells: such an email is never set aside as a newsletter or a pitch */
   customer?: RegExp;
@@ -61,5 +61,7 @@ export async function takeMail(req: Request, o: MailIn): Promise<Response> {
     body: secret ? 'The words are not kept.' : storable(clean(m.text), 20_000), received_at: m.date && m.date.getTime() <= now ? m.date.toISOString() : new Date(now).toISOString(), proven: m.proven, // an email of the bank that is not read as a payment waits for a person
       automated: secret || (m.automated && !bank),
       // for a site that answers its emails (sql/mail-answer): what they wrote now, and why nobody needs an answer
-      words: secret ? null : storable(clean(newWords(m.text)), 4000), why: own ? 'automatic' : sortMail(m, o.customer, secret) }) });
+      words: secret ? null : storable(clean(newWords(m.text)), 4000), why: own ? 'automatic' : sortMail(m, o.customer, secret),
+      // the emails of ours it answers (sql/inbox, app.inbox_mail_in)
+      in_reply_to: storable([m.headers['in-reply-to'], m.headers.references].filter(Boolean).join(' '), 8000) || null }) });
 }

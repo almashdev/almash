@@ -9,6 +9,7 @@ new email to the site of the business it was sent to, signed with that business'
 - Every other email goes to `app.inbound_mail_take` (sql/inbound-mail.sql.tmpl), without card and insurance numbers and codes.
 - Emails to a desk are answered (REQ-142): `sortMail` says what each email is, `sql/mail-answer.sql.tmpl` makes a request of what a person wrote, and
   the worker in infra/cloudflare/mail-in hands them over: docs/changes/kit-0.114.0.md.
+- A business with one inbox (`inbox`) stores them through `app.inbox_mail_in` instead: it ties an answer to the email it answers by `in_reply_to`.
 - Screens: `payments/BankReceipts`, `mail-in/MailList`.
 
 How a brand adds it: docs/changes/kit-0.93.2.md in the almash repository.

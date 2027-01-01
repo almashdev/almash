@@ -23,6 +23,17 @@ try {
   await show('chats by status and last writer', ['app.chat_conversation', 'app.chat_message'], `
     select c.status, m.sender as last_writer, count(*)::int as n, min(m.at)::date as oldest, max(m.at)::date as newest
     from app.chat_conversation c join lateral (select sender, at from app.chat_message where conversation_id = c.id order by id desc limit 1) m on true group by 1, 2 order by 1, 2`);
+  // pages told to Bing (REQ-151): sent = Bing took them; what waits for more than a day was refused or never sent
+  for (const t of ['app.indexnow_queue', 'zil.indexnow_queue']) await show('pages told to Bing', [t], `
+    select count(*) filter (where sent_at is not null)::int as sent, max(sent_at) as newest, count(*) filter (where sent_at is null)::int as waiting, min(queued_at) filter (where sent_at is null) as waiting_since from ${t}`);
+  // the holiday greeting (REQ-132): on or off, whom it may reach, and what the last three holidays did
+  await show('holiday greetings', ['app.greeting_settings', 'app.greeting_run', 'app.greeting_send'], `
+    select s.enabled, s.from_hour, (app.greeting_ready() ->> 'address') is not null as address, (app.greeting_ready() ->> 'room')::int as room,
+      (select count(*)::int from app.greeting_people()) as customers, (select count(*)::int from app.greeting_people() p where app.greeting_may(p.email)) as agreed,
+      (select jsonb_agg(x order by x ->> 'day' desc) from (select jsonb_build_object('day', r.on_date, 'holiday', r.code,
+        'emails', (select jsonb_object_agg(w.status, w.n) from (select status, count(*) as n from app.greeting_send where run_id = r.id group by 1) w)) as x
+        from app.greeting_run r order by r.on_date desc limit 3) y) as last
+    from app.greeting_settings s`);
   // leads nobody answered: what each one is and why an agent skips it. No name, address, place or words
   const why = `m.domain ~ 'example\\.(com|org|net)$|\\.(test|invalid)$|(^|\\.)(almash|cleanguys)\\.ca$' or concat_ws(' ', l.name, l.message) ~* '\\mtest'`;
   await show('leads with no first answer', ['app.lead', 'app.agent_item'], `

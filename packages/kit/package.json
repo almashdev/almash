@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.120.3",
+  "version": "0.121.4",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -88,6 +88,19 @@
       "types": "./src/mail-in/MailList.tsx",
       "default": "./dist/mail-in/MailList.js"
     },
+    "./inbox": {
+      "types": "./src/inbox/index.ts",
+      "default": "./dist/inbox/index.js"
+    },
+    "./inbox/Inbox": {
+      "types": "./src/inbox/Inbox.tsx",
+      "default": "./dist/inbox/Inbox.js"
+    },
+    "./inbox/History": {
+      "types": "./src/inbox/History.tsx",
+      "default": "./dist/inbox/History.js"
+    },
+    "./inbox/inbox.css": "./src/inbox/inbox.css",
     "./payments/owed": {
       "types": "./src/payments/owed.ts",
       "default": "./dist/payments/owed.js"
