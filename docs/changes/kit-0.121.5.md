@@ -1,8 +1,5 @@
-# Kit 0.121.5: the chat's line leaves the page's own button free (REQ-145)
+# Kit 0.121.5: a phone number field opens the number keyboard (REQ-120)
 
-- On a phone the line that the live chat says first could lie over the main button of a page, which is often a link. It now waits while it would cover a link or button that looks like one, and comes when the visitor moved on.
-- SQL templates, for a brand that applies them from now on (the eight brands have the same in their own migrations):
-  - `agents-learn`: an agent also stays silent about a booking, an order or a request when a colleague just wrote to that person. An agent's note about it is allowed. Leave the `_agent_people` line out where one record belongs to two people.
-  - `follow-ups`: nobody is followed up when our last message is more than a week old.
-  - `mail-holder`: a colleague who has an hour to answer an email sees a To do for it; a lead that somebody took meanwhile stays theirs.
-- A brand's steps: take the tag. The line and the chat button take `--brand` and `--on-brand`; a brand with other names sets them on `.akch, .akch-launch, .akch-nudge`.
+- Found in BuyBack's iPhone pictures (Jan 1): "Mobile number" on a form showed the letter keyboard. The form document has no kind for a phone number, so every form drawn from it in every brand did the same. Most fields also did not offer the person's own number or email address above the keyboard.
+- Fix in one place: `src/native-app/typing.ts` reads the label of a field that asks for one known thing (phone, email, your name, postal code) and gives it the right keyboard, capitals and suggestion. `Field` in `rn/ui.tsx` uses it. What a field says itself still wins, and a search such as "Name, company or email" stays as it was.
+- Who needs it: every brand, with the new tag in the app's folder. AdRunners, Boook, PiggyBank and Zillions draw their own `Field`: they spread `typingFor(label)` from `@almash/kit/native-app/typing` before its props.
