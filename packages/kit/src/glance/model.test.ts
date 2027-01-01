@@ -29,6 +29,13 @@ test('safeGlance takes out what may not leave the app and says why without repea
   assert.equal(safeGlance({ ...v, board: { ...board, lead: { ...board.lead, value: '$1,240' } } }, V).view.board, null);
 });
 
+test('inside a phrase a day is written small: "Answer by tomorrow"', () => {
+  const W: Vocab = { phrases: { by: 'Answer by {time}', item: '{item}, by {time}', ref: '{ref}, {time}', start: '{time} at the door' }, items: ['iPhone 13'] }, say = sayer(W);
+  const all = [say('by', { time: 'Tomorrow' }), say('item', { item: 'iPhone 13', time: 'Today' }), say('ref', { ref: 'BB-7K3M', time: 'Tomorrow, 9:30 a.m.' }), say('start', { time: 'Today' }), say('by', { time: 'Thu, Dec 24' })];
+  assert.deepEqual(all, ['Answer by tomorrow', 'iPhone 13, by today', 'BB-7K3M, tomorrow, 9:30 a.m.', 'Today at the door', 'Answer by Thu, Dec 24']);
+  for (const x of all.filter((x) => !x.startsWith('BB'))) assert.equal(textProblem(x, W), null, x);
+});
+
 test('sayer fills a phrase; an item off the list becomes the brand word for it; every result passes the check', () => {
   const say = sayer(V, 'Power washing');
   assert.equal(say('next', { item: '12 Maple Leaf Road', time: '9:30 a.m.' }), 'Power washing at 9:30 a.m.');
