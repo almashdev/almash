@@ -1,9 +1,5 @@
-# Kit 0.121.17: an alert that opens nothing stops the release (REQ-156)
+# Kit 0.121.17: an amount with cents can be typed on an iPhone (REQ-120)
 
-- `bin/alert-links.mjs` (`almash-alert-links`), run by `almash-check-notification-registry`, so every business has it in its checks: it reads the database functions as they run in the end, takes every address they put on an alert, a To do, a phone notice or an email, and looks for its page in `src/app` or a redirect in `next.config`. No page: the check fails and names the address and the line.
-- It also fails on a date or time people read written "Jan 02 14:05", in any migration after the one that put the older ones right.
-- `docs/notifications/links.json` in the business: `under` (a beginning that a helper puts before a path), `ignore` (a path that is no link, with the reason in words) and `datesAfter` (the number of that migration). A reason that is no longer needed fails too.
-- What it found on its first run over the eight businesses, each fixed in `NNNN_alerts_clear.sql`: 6 addresses with no page (Boook 2, AdRunners 2, BuyBack 1, the almash.ca site 1).
-- A business takes the tag and writes its `links.json`. No migration.
-- The almash repo's own checks run it for the hub and the almash.ca site.
-- It reads addresses in SQL only. Whether the person who gets an alert may open the page is not checked here.
+- Found while checking TokenRocket's amount fields (Jan 1): every number field of a page drawn from the server opened the iPhone's number keys without a point. Staff could not type 12.50, and a coin amount such as 0.05 was not possible at all. Android showed the point.
+- Fix in one place: `Form` in `src/native-app/rn/Blocks.tsx` opens the keys with a point for a field of kind `number`. A code (`code`) keeps the plain number keys.
+- Who needs it: every brand, with the new tag in the app's folder. A brand that draws its own form (AdRunners, Boook, PiggyBank and Zillions have their own `Field`) checks that its amount fields say `decimal-pad`, not `number-pad`.
