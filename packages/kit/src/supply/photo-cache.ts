@@ -13,6 +13,9 @@ export interface PhotoCache {
   dir: string; userAgent: string; referer?: string;
   /** turns the bytes of any picture into a JPEG no wider than `width`; null or a throw when they are no picture */
   resize: (body: Uint8Array, width: number) => Promise<Uint8Array | null>;
+  /** told what the website answered each time it was really asked: 'gone' is no picture there, 'refused' is turned away at every try.
+   *  A brand counts these and forgets an address that stays bad, so no card waits for a picture that never comes. Never awaited. */
+  onAnswer?: (url: string, answer: 'ok' | 'gone' | 'refused') => void;
   maxTotalBytes?: number; maxSourceBytes?: number; timeoutMs?: number;
   /** tests only: the wait before each new try */ waitsMs?: readonly number[];
   /** tests only */ allowPrivate?: boolean;
@@ -53,18 +56,21 @@ export function photoCache(o: PhotoCache): (url: string, width: number) => Promi
     } catch (e) { return /^refused|too many redirects/.test((e as Error).message) ? GONE : null; } finally { free(); }
   }
 
+  const tell = (url: string, answer: 'ok' | 'gone' | 'refused') => { try { o.onAnswer?.(url, answer); } catch { /* the picture does not wait for the count */ } };
+
   async function patient(url: string, width: number, file: string, host: string): Promise<Uint8Array | typeof GONE | null> {
     // two pictures in a row were turned away at every try: the rest of the line does not wait through the same
     if ((failed.get(host) ?? 0) > Date.now()) return null;
     for (const wait of waits) {
       const r = await read(url, width, file);
-      if (r) { refusals.delete(host); return r; }
+      if (r) { refusals.delete(host); tell(url, r === GONE ? 'gone' : 'ok'); return r; }
       await new Promise((ok) => setTimeout(ok, wait));
     }
     const last = await read(url, width, file);
     const n = last ? 0 : (refusals.get(host) ?? 0) + 1;
     if (n) refusals.set(host, n); else refusals.delete(host);
     if (n > 1) failed.set(host, Date.now() + 30_000);
+    tell(url, last === GONE ? 'gone' : last ? 'ok' : 'refused');
     return last;
   }
 
