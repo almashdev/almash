@@ -9,6 +9,7 @@ import { BarTitle } from './bar-title';
 import { PageScroll } from './system-bar';
 import { usePullHold } from './hold';
 import { voice } from './voice-slot';
+import { typingFor } from '../typing';
 import { HIT, motion, radius, space, type, useTheme } from './theme';
 
 const ease = Easing.bezier(0.4, 0, 0.2, 1);
@@ -60,7 +61,7 @@ export function Field({ speak = true, ...p }: TextInputProps & { label: string; 
   return (
     <View style={{ gap: space.xs }}>
       <Text style={[s.label, look.strong, { color: c.text2 }]}>{p.label}</Text>
-      <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...p} style={[s.input, look.words, { borderRadius: look.inner, color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
+      <TextInput placeholderTextColor={c.text2} accessibilityLabel={p.label} {...(p.multiline || p.secureTextEntry || p.keyboardType ? {} : typingFor(p.label))} {...p} style={[s.input, look.words, { borderRadius: look.inner, color: c.text, borderColor: p.error ? c.bad : c.line, backgroundColor: c.card }]} />
       {p.error ? <Text accessibilityLiveRegion="polite" style={[look.words, { color: c.bad, fontSize: type.small }]}>{p.error}</Text> : null}
       {Speak ? <Speak value={p.value!} onText={p.onChangeText!} max={p.maxLength} /> : null}
     </View>
