@@ -38,7 +38,7 @@ export interface Vocab { phrases: Readonly<Record<string, string>>; items?: read
 const REF = '[A-Z]{1,5}(?:-[A-Z]{1,5}){0,2}-?\\d{1,8}(?:-\\d{1,3})?';
 const COUNT = '\\d{1,4}';
 const CLOCK = '(?:1[0-2]|[1-9])(?::[0-5]\\d)? ?[ap]\\.?m\\.?';
-const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow)\\.?(?:,? (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.? \\d{1,2})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.? \\d{1,2}';
+const DAY = '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|[Tt]oday|[Tt]omorrow)\\.?(?:,? (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.? \\d{1,2})?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\\.? \\d{1,2}';
 const TIME = `(?:${CLOCK}|(?:${DAY})(?:,? ${CLOCK})?)`;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** the spaces a phone's own formatter writes (narrow, no-break) count as a space */
@@ -79,8 +79,10 @@ export function sayer(v: Vocab, other = '') {
   return (key: string, slots: { ref?: string; n?: number; time?: string; item?: string } = {}): string => {
     const p = v.phrases[key];
     if (p === undefined) throw new Error(`glance: no phrase "${key}"`);
-    return p.replace(/\{(\w+)\}/g, (_, k: string) => {
+    return p.replace(/\{(\w+)\}/g, (_, k: string, at: number) => {
       const x = (slots as Record<string, unknown>)[k];
+      // "Answer by tomorrow", but "Tomorrow" on its own
+      if (k === 'time' && /[\p{L}\d}],? $/u.test(p.slice(0, at))) return String(x ?? '').replace(/^To(?=day|morrow)/, 'to');
       if (k === 'item') return v.items?.includes(String(x)) ? String(x) : other;
       return x === undefined || x === null ? '' : String(x);
     }).replace(/\s+/g, ' ').trim();
