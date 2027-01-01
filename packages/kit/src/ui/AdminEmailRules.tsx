@@ -5,7 +5,7 @@
 type Action = (f: FormData) => void | Promise<void>;
 export interface EmailRuleRow { template: string; label: string | null; default: 'now' | 'digest' | 'off'; mine: 'now' | 'digest' | 'off' | null; locked: boolean }
 const WORD = { now: 'At once', digest: 'Daily email', off: 'Off' } as const;
-const name = (r: EmailRuleRow) => r.label ?? r.template.replace(/^staff_/, '').replace(/_/g, ' ');
+const name = (r: EmailRuleRow) => r.label ?? r.template.replace(/^staff_/, '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 export function AdminEmailRules({ rows, set }: { rows: readonly EmailRuleRow[]; set: Action }) {
   return (
