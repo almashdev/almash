@@ -1,15 +1,5 @@
-# Kit 0.116.1: the line being typed never hides behind the bar (REQ-120)
+# Kit 0.116.1: with large words a tab's name stands whole in the bar (REQ-120)
 
-**Fault.** On an iPhone Duo on its side, a long box was touched in its lower half while its top stood under the bar. The words went into
-the first line, behind the bar, where nobody can read them (PiggyBank's Simulator pictures of Dec 26).
-
-**Cause.** `AlmashTyping` (0.99.13) only ever moved a page up, out from under the keyboard. Nothing brought it back down.
-
-**Fix.** `native-app/bar-plugin`: when the line being typed stands above the lower edge of the bar, the page comes down until it is clear.
-
-**A brand's steps:** raise the kit in the app before its next iPhone build. No migration.
-
-Checked: the plugin test. Not seen on a Simulator yet: PiggyBank's next run types in that box.
-
-**Also:** `BarConfig.clear`. An app that keeps its pages clear of the window's sides itself had that room twice in the drawn bar (Android),
-so its buttons stood short of the page's edge. Such an app passes `clear: true`.
+- Seen on a real iPhone Simulator with large text: three buttons beside the menu left the name room for "Over...", "Payo..." and "In...".
+- `native-app/bar-map` `planAt`: on a phone (under 480 points wide) with words 1.3 times as large or more, a tab keeps one button in sight. The others stand first in the "..." menu, with their counts. A brand's phone line keeps its place. Opened pages and tablets do not change.
+- A brand's steps: raise the kit in the app. No migration.
