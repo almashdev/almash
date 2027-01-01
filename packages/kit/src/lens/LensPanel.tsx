@@ -137,7 +137,7 @@ function OverviewTab({ a, days, onHeat, onRecs }: { a: Api; days: number; onHeat
   return (
     <div className="lens-grid">
       <div className="lens-tiles" data-testid="lens-tiles">
-        <div className="lens-tile"><span>Page views</span><b>{t.views}</b><small>{t.sessions} visits</small></div>
+        <div className="lens-tile"><span>Page views</span><b>{t.views}</b><small>{t.sessions} {t.sessions === 1 ? "visit" : "visits"}</small></div>
         <div className="lens-tile"><span>Rage clicks</span><b>{t.rage}</b></div>
         <div className="lens-tile"><span>Dead clicks</span><b>{t.dead}</b></div>
         <div className="lens-tile"><span>Read on average</span><b>{t.avg_depth}%</b><small>of the page</small></div>
