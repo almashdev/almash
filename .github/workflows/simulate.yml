@@ -37,7 +37,7 @@ jobs:
     if: needs.plan.outputs.jobs != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
-    strategy: { fail-fast: false, max-parallel: "${{ github.event_name == 'schedule' && 4 || 2 }}", matrix: { include: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
+    strategy: { fail-fast: false, max-parallel: "${{ github.event_name == 'schedule' && 4 || 3 }}", matrix: { include: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
     name: ${{ matrix.build }} ${{ matrix.part }}
     services:
       pg:
