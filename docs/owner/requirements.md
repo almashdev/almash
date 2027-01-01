@@ -1466,6 +1466,15 @@ How to use this file:
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
 
+### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take
+- Status: in progress
+- Asked: Jan 1 2027 17:30 to 17:33 UTC (Toronto 12:30 to 12:33)
+- Owner: "Make sure that Bing and Brave are getting every single page that we've ever built and that are all live." "across all businesses" "I disagree with making it only the strong pages, to be honest. It should be all the pages. You should just be improving what's getting indexed and non-indexed." "maybe the sitemaps have to be improved. I don't really know what you have to do here, but you have to do something because the SEO is doing way, way worse across all websites, I think."
+- Rule: all pages, every engine, every business; "strong pages only" is never proposed again. The sitemaps named in robots.txt offer every page. On top of that the hub tells Bing of each open site's pages in sitemap order, the strongest first, at most 10,000 a day for each site, from the day a business opens (new pages keep going out by each site's own queue). No site may turn a search engine's crawler away or close a page that its sitemap offers. When Google reads far fewer pages than before, the business gets an alert.
+- Proof: hub/db/migrations/0054_offer_pages.sql, hub/src/lib/server/offer-pages.ts
+- Test: hub/db/tests/49_offer_pages.sql, hub/src/lib/offer-walk.test.ts, packages/kit/src/sql/tests/20_crawl_watch.sql
+- Done when: each open site has had its first daily send taken by Bing, the numbers are on the Growth page, Brave's crawler gets 200 on all five open sites, and the alert is live in each business.
+
 ### REQ-154 Every error a business reports is fixed at its cause, and an alert that is over goes away
 - Status: in progress
 - Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts

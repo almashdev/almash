@@ -27,6 +27,18 @@ select test.eq('a crawler problem is never money', (select money::text from app.
 set role service_role;
 select test.eq('an app error is reported', (select p ->> 'key' from jsonb_array_elements(app.heal_agent_crawl(format('[{"m":"%s","e":"bing","hits":2,"e5xx":1,"down":0,"app":1,"ms_sum":50,"ms_max":40,"paths":[["/p",500,1]]}]', :'m2')::jsonb) -> 'problems') p where p ->> 'key' = 'crawler_app_error'), 'crawler_app_error');
 select test.eq('slow answers are reported', (select count(*)::int from jsonb_array_elements(app.heal_agent_crawl(format('[{"m":"%s","e":"google","hits":12,"slow":6,"ms_sum":40000,"ms_max":9000}]', :'m3')::jsonb) -> 'problems') p where p ->> 'key' = 'crawler_slow'), 1);
+-- a week of Google that fell under a fifth of an earlier one (REQ-155): told while it lasts, and not for a small site or a normal dip
+reset role;
+update app.crawler_minute set hits = 40 where engine = 'google';
+insert into app.crawler_minute (minute, engine, hits) values (date_trunc('minute', now()) - interval '16 days', 'google', 690);
+create function pg_temp.gone() returns text language sql as $$ select string_agg(p ->> 'detail', '') from jsonb_array_elements(app.heal_agent_crawl('[]'::jsonb) -> 'problems') p where p ->> 'key' = 'crawler_gone' $$;
+select test.ok('a small site is left alone', pg_temp.gone() is null);
+update app.crawler_minute set hits = 9000 where hits = 690;
+select test.ok('a site Google stopped reading is told, with both numbers', pg_temp.gone() like '120 pages in the last 7 days, and 9000 in the best%');
+insert into app.crawler_minute (minute, engine, hits) values (date_trunc('minute', now()) - interval '2 days', 'google', 1700);
+select test.ok('a normal dip is not', pg_temp.gone() is null);
+delete from app.crawler_minute where hits in (1700, 9000);
+set role service_role;
 -- Admin > Self-healing
 select test.ok('the status carries the crawlers', (app.heal_status(:'crawl_admin') -> 'crawlers' -> 'day') is not null);
 select test.ok('with the failing pages', (app.heal_status(:'crawl_admin') -> 'crawlers' -> 'failing') @> '[{"path": "/rentals/x", "status": 502}]'::jsonb);

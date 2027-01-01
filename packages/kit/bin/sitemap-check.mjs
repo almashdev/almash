@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // npx almash-sitemap-check <base-url> [--per-kind=5] [--origin=https://shop.example.test] [--only=/sitemap-grid.xml]
-// Draws random addresses from every kind of sitemap file (REQ-134) and asks for each: it must answer 200 at that address, say index
-// and name itself as canonical. A kind is a file name without its number (core-12.xml is `core`). Exit 1 when one does not.
+// Draws random addresses from every kind of sitemap file (REQ-134) and asks for each: it must answer 200 at that address, say index,
+// name itself as canonical and not be closed by robots.txt (REQ-155). A kind is a file name without its number (core-12.xml is `core`). Exit 1 when one does not.
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const base = args.find((a) => !a.startsWith('--'))?.replace(/\/$/, '');
@@ -18,8 +18,12 @@ const get = async (path, tries = 4) => {
     await new Promise((d) => setTimeout(d, 2000 * i));
   }
 };
+// the group for every crawler; the longest rule wins and Allow wins a tie, as the search engines read it
+const rules = (txt) => { const out = []; let mine = false, head = false; for (const line of txt.split(/\r?\n/)) { const m = /^\s*([a-z-]+)\s*:\s*([^#]*)/i.exec(line); if (!m) continue; const k = m[1].toLowerCase(), v = m[2].trim();
+  if (k === 'user-agent') { if (!head) mine = false; head = true; if (v === '*') mine = true; } else { head = false; if (mine && v && (k === 'allow' || k === 'disallow')) out.push([k === 'allow', v]); } } return out; };
+const shut = (list, path) => { let best = [true, '']; for (const [allow, v] of list) if (new RegExp('^' + v.replace(/[.+?^{}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/(?<!\\)\$(?!$)/g, '\\$')).test(path) && (v.length > best[1].length || (v.length === best[1].length && allow))) best = [allow, v]; return best[0] ? null : best[1]; };
 const bad = []; const fail = (where, what) => bad.push(`FAIL ${where}  ${what}`);
-const robots = await get('/robots.txt');
+const robots = await get('/robots.txt'); const closed = rules(robots.text);
 const origin = opt('origin', null) ?? (/^Sitemap:\s*(https?:\/\/[^/\s]+)/im.exec(robots.text)?.[1] ?? base);
 const only = opt('only', null);
 const maps = only ? only.split(',') : [...robots.text.matchAll(/^Sitemap:\s*(\S+)/gim)].map((m) => pathOf(m[1]));
@@ -43,8 +47,10 @@ for (const [kind, k] of kinds) {
     const l = locs(r.text); if (l.length > 50_000) fail(f, `holds ${l.length} addresses`);
     if (!l.length) fail(f, 'is empty');
     if (new Set(l).size !== l.length) fail(f, 'names an address twice');
-    pages.push(...some(l, Math.ceil(per / pick.length)));
+    (k.seen ??= []).push(...(l.length > 2000 ? some(l.slice(0, 2000), 200) : l)); pages.push(...some(l, Math.ceil(per / pick.length)));
   }
+  // every own address is matched with robots.txt, not only the few that are asked for
+  for (const u of k.seen ?? []) { const r = shut(closed, pathOf(u)); if (r) fail(pathOf(u), `is closed by robots.txt (${r})`); }
   let ok = 0;
   for (const u of pages) {
     const p = pathOf(u), r = await get(p); checked++; const before = bad.length;

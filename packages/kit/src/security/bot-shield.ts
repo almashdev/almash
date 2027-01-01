@@ -26,7 +26,7 @@ export type Shield = { kind: 'pass' } | { kind: 'refuse'; reason: 'blocked' | 'p
 
 /** The AI crawlers a business may keep to its crawl scope on programmatic pages. Applebot here also matches Applebot-Extended. */
 export const AI_SCOPED = /GPTBot|OAI-SearchBot|ClaudeBot|Claude-SearchBot|anthropic-ai|PerplexityBot(?!-User)|Google-Extended|GoogleOther|Applebot|CCBot|Amazonbot|Amzn-SearchBot|meta-externalagent|meta-webindexer|FacebookBot|DuckAssistBot|Bytespider|YouBot|cohere-ai|cohere-training-data-crawler|PhindBot|Diffbot|YandexAdditional/i;
-export const SEARCH_CRAWLER = /Googlebot|Google-InspectionTool|Storebot-Google|AdsBot-Google|Mediapartners-Google|Google-CloudVertexBot|Gemini-Deep-Research|bingbot|BingPreview|msnbot|DuckDuckBot|DuckAssistBot|Applebot(?!-Extended)|OAI-SearchBot|ChatGPT-User|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Meta-ExternalFetcher|Amzn-SearchBot|Amzn-User|MistralAI-User|YandexBot/i;
+export const SEARCH_CRAWLER = /BraveSearchBot|Bravebot|SeznamBot|MojeekBot|Qwantbot|Googlebot|Google-InspectionTool|Storebot-Google|AdsBot-Google|Mediapartners-Google|Google-CloudVertexBot|Gemini-Deep-Research|bingbot|BingPreview|msnbot|DuckDuckBot|DuckAssistBot|Applebot(?!-Extended)|OAI-SearchBot|ChatGPT-User|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Meta-ExternalFetcher|Amzn-SearchBot|Amzn-User|MistralAI-User|YandexBot/i;
 export const isSearchCrawler = (ua: string | null | undefined): boolean => !!ua && SEARCH_CRAWLER.test(ua);
 
 /** Whether a user agent says it is a crawler (custom-worker.ts reads the search scope flag only for one). */

@@ -14,11 +14,3 @@ grep -q '^  from 1 visitors; the busiest made 4, the ten busiest 4$' <<<"$out" |
 if grep -qE '192\.0\.2\.7|guest|one|jane|1555' <<<"$out"; then echo "FAIL: a personal part is printed"; exit 1; fi
 [ "$(app_requests shop.example.test < /dev/null | head -n 1)" = "last 15 minutes: 0 requests, 0 failed, 0 turned away, slowest 0 ms, middle 0 ms" ] || { echo "FAIL: no requests"; exit 1; }
 echo "public-logs: ok"
-
-# which crawlers came, per day (REQ-155): the site and its www, by the name they give; no path, no address
-source <(sed -n '/^crawler_days()/,/^}/p' infra/lib/crawl.sh)
-day() { printf '2027-01-0%s%s %s\n' "$1" T10:00:00.1Z "$(line "$2" "$3" "$4" 0.1 "$5")"; }
-out=$( { day 1 shop.example.test /a Googlebot/2.1 200; day 1 www.shop.example.test /robots.txt Googlebot/2.1 301; day 2 shop.example.test /sitemaps/x-1.xml BraveSearchBot/1.0 403; day 2 shop.example.test /q Mozilla 200; day 2 other.example.test / bingbot 200; echo junk; } | crawler_days shop.example.test)
-want='  brave 2027-01-02: 1 requests, 1 of them sitemaps or robots.txt, answers 4xx 1
-  google 2027-01-01: 2 requests, 1 of them sitemaps or robots.txt, answers 2xx 1, 3xx 1, www 1'
-[ "$out" = "$want" ] || { echo "FAIL: crawler days"; echo "$out"; exit 1; }

@@ -37,20 +37,6 @@ app_requests() {
       (group_by(.p) | sort_by(-(map(.ms) | add)) | .[0:12][] | "  \(.[0].p): \(line)")'
 }
 
-# crawler_days <domain>: which search engines and AI assistants asked this site (and its www) for pages, per day, from docker log
-# lines with their time on stdin: the whole log that is kept (job app-stats, REQ-155). Names a crawler gives itself: not checked.
-crawler_days() {
-  jq -R -c --arg dom "$1" '
-    try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})T.*handled request\\s+(?<j>\\{.*\\})\\s*$") | .d as $d | (.j | fromjson)
-      | ((.request.host // "") | ascii_downcase) as $h | select($h == $dom or $h == "www." + $dom)
-      | ((.request.headers["User-Agent"] // [""])[0]) as $ua
-      | {d: $d, www: ($h != $dom), s: ((.status // 0) / 100 | floor), file: ((.request.uri // "") | test("^/(robots\\.txt|[a-z/-]*sitemap)")),
-         b: (if ($ua | test("googlebot|google-inspection"; "i")) then "google" elif ($ua | test("bingbot|bingpreview"; "i")) then "bing" elif ($ua | test("brave"; "i")) then "brave"
-             elif ($ua | test("gptbot|oai-search|chatgpt"; "i")) then "chatgpt" elif ($ua | test("claude|anthropic"; "i")) then "claude" elif ($ua | test("perplexity"; "i")) then "perplexity"
-             elif ($ua | test("applebot"; "i")) then "apple" elif ($ua | test("yandex"; "i")) then "yandex" elif ($ua | test("duckduck"; "i")) then "duckduckgo" else empty end)}) catch empty' |
-    jq -s -r 'group_by([.b, .d])[] | "  \(.[0].b) \(.[0].d): \(length) requests, \(map(select(.file)) | length) of them sitemaps or robots.txt, answers \(group_by(.s) | map("\(.[0].s)xx \(length)") | join(", "))\(if any(.[]; .www) then ", www " + (map(select(.www)) | length | tostring) else "" end)"'
-}
-
 # crawl_events <domain>: the crawler requests of one site as one JSON object a line, from docker log lines on stdin
 crawl_events() {
   jq -R -c --arg dom "$1" '
