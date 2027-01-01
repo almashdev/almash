@@ -26,11 +26,11 @@ export function AnswerBody({ page, all, button }: { page: AnswerPage; all: reado
   );
 }
 
-/** The list at /answers: every question with the first sentence of its answer. */
+/** The list at /answers: every question with its answer. */
 export function AnswerList({ all }: { all: readonly AnswerPage[] }) {
   return (
     <div className="ans">
-      {all.map((a) => <section key={a.slug}><h2><Link href={answerPath(a)}>{a.question}</Link></h2><p>{/^.*?[.!?](?=\s+[A-Z]|$)/.exec(a.answer)?.[0] ?? a.answer}</p></section>)}
+      {all.map((a) => <section key={a.slug}><h2><Link href={answerPath(a)}>{a.question}</Link></h2><p>{a.answer}</p></section>)}
     </div>
   );
 }
