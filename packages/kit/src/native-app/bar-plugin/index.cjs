@@ -118,8 +118,8 @@ static CGRect almashKeys;
     }
   }
   CGFloat low = page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.size.height;
-  CGFloat y = by < 0 ? fmax(page.contentOffset.y + by, -page.adjustedContentInset.top) : fmin(page.contentOffset.y + by, low);
-  if (fabs(by) > 1 && fabs(y - page.contentOffset.y) > 1) [page setContentOffset:CGPointMake(page.contentOffset.x, y) animated:YES];
+  CGFloat y = by < 0 ? fmax(page.contentOffset.y + by, -page.adjustedContentInset.top) : fmax(page.contentOffset.y, fmin(page.contentOffset.y + by, low));
+  if (fabs(y - page.contentOffset.y) > 1) [page setContentOffset:CGPointMake(page.contentOffset.x, y) animated:YES];
 }
 @end
 `;
