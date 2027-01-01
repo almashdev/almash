@@ -1,0 +1,18 @@
+/* REQ-112: Good to go or Not yet. Uses the brand's tokens; the two colours can be set with --gtg-good and --gtg-wait. */
+.gtg { --gtg-c: var(--gtg-wait, #b45309); border: 1px solid color-mix(in srgb, var(--gtg-c) 45%, transparent); border-left-width: 5px; border-radius: 0.75rem; padding: 1rem; background: color-mix(in srgb, var(--gtg-c) 7%, transparent); }
+.gtg--good { --gtg-c: var(--gtg-good, #15803d); }
+.gtg__head { display: flex; gap: 0.75rem; align-items: center; }
+.gtg__mark { flex: none; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--gtg-c); color: #fff; font-weight: 700; }
+.gtg__title { margin: 0; font-size: 1.15rem; line-height: 1.25; }
+.gtg__sum { margin: 0.1rem 0 0; }
+.gtg__list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.gtg__line { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; justify-content: space-between; margin: 0; padding: 0.65rem 0; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.gtg__words { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.gtg__hint, .gtg__who { display: block; font-size: 0.92em; }
+.gtg__who { font-style: italic; }
+.gtg__act { flex: none; min-height: 2.75rem; }
+.gtg__sub { margin: 0.75rem 0 0; font-weight: 600; }
+.gtg__done { margin-top: 0.75rem; }
+.gtg__done summary { cursor: pointer; padding: 0.35rem 0; }
+.gtg__done ul { list-style: none; margin: 0; padding: 0.25rem 0 0; }
+.gtg__done li { margin: 0; padding: 0.15rem 0; }
