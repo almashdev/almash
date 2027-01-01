@@ -67,6 +67,7 @@ done
 echo "== mail-answer.sql.tmpl on top (it changes what inbound-mail does with an email)"
 cat "$SQL/patch-fn.sql.tmpl" "$SQL/mail-answer.sql.tmpl" | sed 's/{{LEAD_TABLE}}/app.lead/g' | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
 run "$DB_URL" -f "$SQL/tests/after/mail-answer.sql" >/dev/null
+run "$DB_URL" -f "$SQL/tests/after/inbox-leads.sql" >/dev/null
 
 echo "== summary"
 psql -X -q -At "$DB_URL" -c "select format('%s: %s passed, %s failed', suite, count(*) filter (where passed), count(*) filter (where not passed)) from test.results group by suite order by suite" \

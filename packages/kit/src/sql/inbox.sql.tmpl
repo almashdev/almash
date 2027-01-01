@@ -90,7 +90,8 @@ language sql stable set search_path = app, pg_temp as $$ select null::timestampt
 create function app._inbox_text(p_staff uuid, p_conv text, p_body text) returns void language plpgsql set search_path = app, pg_temp as $$ begin raise exception 'Texts are not set up here.' using errcode = 'P0001'; end $$;
 -- somebody who may answer opened these conversations: for a business that marks its texts read
 create function app._inbox_opened(p_staff uuid, p_convs text[]) returns void language sql set search_path = app, pg_temp as $$ select $$;
--- a lead was answered from the inbox by another way than an email to the lead
+-- a lead was answered from the inbox by another way than an email to the lead. Change the lead only: where a trigger on the lead closes its
+-- To do, a second update of app.todo in the same statement fails with "tuple to be updated was already modified"
 create function app._inbox_lead_answered(p_staff uuid, p_lead text) returns void language sql set search_path = app, pg_temp as $$ select $$;
 -- a business with its own chat tables writes these five again
 create function app._inbox_chats_near(p_convs text[]) returns setof text language sql stable set search_path = app, pg_temp as $$ select 'chat:' || c.id from app.chat_conversation c where 'lead:' || c.lead_ref = any (p_convs) $$;
@@ -133,11 +134,13 @@ end $$;
 -- belongs to one lead is never shown with another lead of the same address. Every other email is under its address.
 -- parent: an email to an unproven address was answered from it
 -- sent: the conversation our email was in, whoever answers it. p_convs: those that are in one of these or answer it
+-- A business that makes a lead of every email (mail-answer): an email is in its own lead, but an answer to us is where our email was
 create function app._inbox_mails(p_convs text[] default null) returns table (id uuid, home text, parent text, sent text) language sql stable set search_path = app, pg_temp set jit = off as $$
-  select h.id, case when h.ours and h.sent !~ '^mailx?:' then h.sent else h.conv end, case when h.ours and h.sent ~ '^mailx?:' and h.sent <> h.conv then h.sent end, h.sent
-    from (select m.id, m.conv, m.lead_id is not null or m.proven and lower(btrim(o.to_address)) = m.from_address as ours,
+  select h.id, case when h.ours and h.sent !~ '^mailx?:' then h.sent when h.lead_id is not null and not (h.ours and h.sent is not null) then 'lead:' || h.lead_id else h.conv end,
+      case when h.ours and h.sent ~ '^mailx?:' and h.sent <> h.conv then h.sent end, coalesce(h.sent, 'lead:' || h.lead_id)
+    from (select m.id, m.conv, m.lead_id, m.proven and lower(btrim(o.to_address)) = m.from_address as ours,
         -- an answer to a chat goes by email when the visitor left: kit chat names the chat in dedupe_key (chat_reply:<id>:...)
-        case when m.lead_id is not null then 'lead:' || m.lead_id when o.id is not null then coalesce(
+        case when o.id is not null then coalesce(
           (select app._inbox_sent_conv(s.lead_id) from app.lead_email_sent s where s.outbox_id = o.id and (s.lead_id like 'inbox:%' or exists (select 1 from {{LEAD_TABLE}} l where l.id = case when s.lead_id ~ '^[0-9a-f-]{36}$' then s.lead_id::uuid end)) limit 1),
           case when to_jsonb(o) ->> 'dedupe_key' like 'chat\_reply:%' then 'chat:' || split_part(to_jsonb(o) ->> 'dedupe_key', ':', 2) end) end as sent
       from (select x.* from app.inbound_mail x where p_convs is null
@@ -168,25 +171,33 @@ create function app._inbox_raw(p_convs text[] default null) returns setof app.in
 
 -- every conversation with the key of its thread: the person, or the conversation it belongs to, or itself. p_convs: as above, with what they belong to
 create function app._inbox_all(p_convs text[] default null) returns setof app.inbox_at language sql stable set search_path = app, pg_temp set jit = off as $$
-  with raw as materialized (select * from app._inbox_raw(p_convs)),
-  mails as materialized (select x.home, x.sent, m.from_address from app.inbound_mail m join app._inbox_mails(p_convs) x on x.id = m.id where p_convs is null or x.home = any (p_convs)),
+  with recursive raw as materialized (select * from app._inbox_raw(p_convs)),
+  mails as materialized (select x.home, x.sent, m.from_address, 'lead:' || m.lead_id as made from app.inbound_mail m join app._inbox_mails(p_convs) x on x.id = m.id where p_convs is null or x.home = any (p_convs)),
+  -- the lead an email became belongs to the conversation the email is in
+  made as materialized (select m.made as conv, min(m.home) filter (where m.home <> m.made) as home from mails m where m.made is not null group by 1),
   one as materialized (
-    select c.conv, coalesce(s.apart, false) as apart, s.link_to, s.assigned_to, s.done_at, s.read_at,
+    select c.conv, coalesce(s.apart, false) as apart, s.link_to, s.assigned_to, s.done_at, s.read_at, d.conv is not null as made,
         coalesce(case when app._inbox_is_person(s.link_to) then s.link_to end, case when app._inbox_is_person(c.conv) then c.conv end, case when s.apart is not true and s.link_to is null then c.person end) as person,
-        coalesce(case when s.link_to like 'lead:%' then s.link_to end, case when s.apart is not true then coalesce(c.parent, j.parent) end) as parent
+        coalesce(case when s.link_to like 'lead:%' then s.link_to end, case when s.apart is not true then coalesce(c.parent, d.home, j.parent) end) as parent
       from (select r.conv, max(r.person) as person, max(r.parent) as parent from raw r group by r.conv) c
-      left join app.inbox_state s on s.conv = c.conv left join (select x.conv, max(x.parent) as parent from app._inbox_joined() x group by 1) j on j.conv = c.conv),
+      left join app.inbox_state s on s.conv = c.conv left join made d on d.conv = c.conv left join (select x.conv, max(x.parent) as parent from app._inbox_joined() x group by 1) j on j.conv = c.conv),
+  -- from each conversation up to the person, or to the one that belongs to nobody
+  up as (
+    select o.conv as start, o.conv, o.person, o.parent, o.made, array[o.conv] as way from one o
+    union all select u.start, o.conv, o.person, o.parent, o.made, u.way || o.conv from up u join one o on o.conv = u.parent where u.person is null and o.conv <> all (u.way) and cardinality(u.way) < 50),
+  -- lead: whose it is. A lead an email became and that belongs to an older one has the seller of the older one
   k as materialized (
-    select o.*, coalesce(o.person, p.person, g.person, g.conv, p.conv, o.conv) as key,
-        substr(case when o.conv like 'lead:%' then o.conv when p.conv like 'lead:%' then p.conv when g.conv like 'lead:%' then g.conv end, 6) as lead
-      from one o left join one p on p.conv = o.parent left join one g on g.conv = p.parent and g.conv <> o.conv),
+    select o.*, t.key, t.lead from one o join (select u.start, (array_agg(coalesce(u.person, u.conv) order by cardinality(u.way) desc))[1] as key,
+        substr(coalesce((array_agg(u.conv order by cardinality(u.way)) filter (where u.conv like 'lead:%' and not (u.made and u.parent is not null)))[1], (array_agg(u.conv order by cardinality(u.way)) filter (where u.conv like 'lead:%'))[1]), 6) as lead
+      from up u group by u.start) t on t.start = o.conv),
   answers as (select m.home, min(k.lead) as lead from mails m join k on k.conv = m.sent where m.sent <> m.home and k.lead is not null group by 1 having count(distinct k.lead) = 1),
   -- a form that repeats another is the same lead
-  addresses as (select m.home, min(k.conv) as conv from (select distinct home, from_address from mails where home ~ '^mailx?:') m join {{LEAD_TABLE}} l on lower(btrim(l.email)) = m.from_address join k on k.conv = 'lead:' || l.id
-    group by 1 having count(distinct coalesce(case when k.parent like 'lead:%' then k.parent end, k.conv)) = 1)
+  addresses as (select m.home, min(w.lead) as lead from (select distinct home, from_address from mails where home ~ '^mailx?:') m join {{LEAD_TABLE}} l on lower(btrim(l.email)) = m.from_address join k on k.conv = 'lead:' || l.id
+      cross join lateral (select case when k.parent like 'lead:%' then substr(k.parent, 6) else k.lead end as lead) w
+    group by 1 having count(distinct w.lead) = 1)
   select k.key, k.lead, case when k.link_to is not null then 'person' when k.key <> k.conv then 'sure' end, k.apart, k.assigned_to, k.done_at, r.conv, r.channel, r.name, r.email, r.phone, r.in_at, r.out_at, r.last_at, r.words, r.ours_last,
       greatest(r.seen_at, k.read_at), coalesce(r.aside, false),
-      coalesce(k.lead, n.lead, case when not app._inbox_is_person(k.key) then substr(d.conv, 6) end)
+      coalesce(case when k.made and 'lead:' || k.lead = k.conv then n.lead end, k.lead, n.lead, case when not app._inbox_is_person(k.key) then d.lead end)
     from raw r join k on k.conv = r.conv left join answers n on n.home = r.conv left join addresses d on d.home = r.conv $$;
 
 -- one thread, read without the others: from a conversation to all it may belong to and all that may belong to it, until nothing is added
@@ -195,7 +206,7 @@ create function app._inbox_near(p_convs text[]) returns setof text language sql 
   union select unnest(array[s.conv, s.link_to]) from app.inbox_state s where s.conv = any (p_convs) or s.link_to = any (p_convs)
   union select unnest(array[j.conv, j.parent]) from app._inbox_joined() j where j.conv = any (p_convs) or j.parent = any (p_convs)
   union select * from app._inbox_chats_near(p_convs) union select * from app._inbox_own_near(p_convs)
-  union select unnest(array[x.home, x.sent]) from app.inbound_mail m join app._inbox_mails(p_convs) x on x.id = m.id where x.home = any (p_convs) or x.sent = any (p_convs) or m.person = any (p_convs)
+  union select unnest(array[x.home, x.sent, 'lead:' || m.lead_id]) from app.inbound_mail m join app._inbox_mails(p_convs) x on x.id = m.id where x.home = any (p_convs) or x.sent = any (p_convs) or m.person = any (p_convs) or 'lead:' || m.lead_id = any (p_convs)
   union select 'lead:' || l.id from app.inbound_mail m join {{LEAD_TABLE}} l on lower(btrim(l.email)) = m.from_address where m.conv = any (p_convs) $$;
 create function app._inbox_thread(p_conv text) returns setof app.inbox_at language plpgsql stable set search_path = app, pg_temp set jit = off as $$
 declare v_all text[] := array[p_conv]; v_new text[] := v_all;
@@ -375,9 +386,10 @@ begin
   delete from app.inbox_wait where key = v_key;
   insert into app.inbox_state (conv) select unnest(v_convs) on conflict do nothing;
   if not app._inbox_agent(p_staff) and not exists (select 1 from app.inbox_state s where s.conv = any (v_convs) and s.assigned_to is not null) then update app.inbox_state set assigned_to = p_staff where conv = any (v_convs); end if;
-  for r in select c from unnest(v_convs) c loop
+  -- sees, not the lead itself: a lead an email became has the seller of the lead it answers, and nobody else would answer it
+  for r in select distinct a.conv as c, a.sees from app._inbox_thread(p_conv) a loop
     perform app.reply_out(jsonb_build_object('channel', 'email', 'ref', r.c, 'by', case when app._inbox_agent(p_staff) then 'assistant' else 'person' end));
-    if r.c like 'lead:%' and r.c is distinct from p_skip and app._inbox_sees(p_staff, case when app._inbox_is_person(v_key) then v_key end, substr(r.c, 6)) then perform app._inbox_lead_answered(p_staff, substr(r.c, 6)); end if;
+    if r.c like 'lead:%' and r.c is distinct from p_skip and app._inbox_sees(p_staff, case when app._inbox_is_person(v_key) then v_key end, r.sees) then perform app._inbox_lead_answered(p_staff, substr(r.c, 6)); end if;
   end loop;
   perform app.live_bump(array['messages', 'todos']);
 end $$;
@@ -536,13 +548,16 @@ create function app.inbox_moved(p_from text, p_into text) returns void language 
   update app.inbox_state set link_to = p_into where link_to = p_from;
   update app.inbound_mail set person = p_into where person = p_from;
   update app.lead_email_sent set lead_id = 'inbox:' || p_into where lead_id = 'inbox:' || p_from $$;
--- p_leads: the ids of their leads. Everything in their conversations goes, also what staff linked to them from another address
+-- p_leads: the ids of their leads. Everything in their conversations goes, also what staff linked to them from another address. A lead an
+-- email of theirs became loses who and what, its row stays for the numbers
 create function app.inbox_forget(p_address text, p_person text, p_leads text[] default '{}') returns void language plpgsql security definer set search_path = app, pg_temp as $$
-declare v_mail text := lower(btrim(p_address)); v_convs text[]; v_mails uuid[];
+declare v_mail text := lower(btrim(p_address)); v_convs text[]; v_mails uuid[]; v_made uuid[];
 begin
   select array_agg(distinct c) into v_convs from (select a.conv from app._inbox_all() a where a.key = p_person union select p_person union select 'lead:' || x from unnest(p_leads) x
     union select 'lead:' || l.id from {{LEAD_TABLE}} l where lower(btrim(to_jsonb(l) ->> 'email')) = v_mail union select 'mail:' || md5(v_mail) union select 'mailx:' || md5(v_mail)) q(c) where c is not null;
-  select array_agg(m.id), v_convs || array_agg(distinct x.home) into v_mails, v_convs from app.inbound_mail m join app._inbox_mails() x on x.id = m.id where m.from_address = v_mail or m.person = p_person or x.home = any (v_convs);
+  select array_agg(m.id), array_remove(v_convs || array_agg(distinct x.home) || array_agg('lead:' || m.lead_id), null), array_agg(m.lead_id) into v_mails, v_convs, v_made from app.inbound_mail m join app._inbox_mails() x on x.id = m.id
+    where m.from_address = v_mail or m.person = p_person or x.home = any (v_convs) or 'lead:' || m.lead_id = any (v_convs);
+  update {{LEAD_TABLE}} set name = null, email = null, phone = null, message = null where id = any (v_made);
   delete from app.lead_email_sent s where app._inbox_sent_conv(s.lead_id) = any (v_convs) or s.outbox_id in (select o.id from app.notification_outbox o where lower(btrim(o.to_address)) = v_mail);
   delete from app.inbound_mail where id = any (v_mails);
   delete from app.todo where source = any (select 'reply_unanswered:email:' || c from unnest(v_convs) c);
