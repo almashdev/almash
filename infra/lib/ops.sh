@@ -266,7 +266,7 @@ agents_watch_each() {
     if [ ! -e "$d/$who" ] || [ -n "$(find "$d/$who" -mmin +60)" ]; then stopped[$biz]="${stopped[$biz]:-} ${who#*-}"; fi
   done < <(sed -n 's/^ALMASH_KEY_\([A-Z_]*\)=..*/hub-\1/p; s/^ALMASH_SITEKEY_\([A-Z]*\)__\([A-Z_]*\)=..*/\1-\2/p' "$A/agents/agents.env" | tr 'A-Z' 'a-z')
   for biz in "${!seen[@]}"; do
-    if [ -n "${stopped[$biz]:-}" ]; then fault "agents-stopped-$biz" "these agents of $biz have taken no work for over an hour (site down, switched off or not trained):${stopped[$biz]}"
+    if [ -n "${stopped[$biz]:-}" ]; then fault "agents-stopped-$biz" "these agents of $biz have taken no work for over an hour (site down, errors, switched off or not trained):${stopped[$biz]}"
     else okay "agents of $biz"; fi
   done
   n="$(cat "$d/_model" 2>/dev/null || echo 0)"

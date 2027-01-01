@@ -40,13 +40,17 @@ const ONCE = process.argv.includes('--once');
 const ACADEMY = process.argv.includes('--academy');
 /** The server's health check reads this file (infra/lib/ops.sh): old means the loop stands still. */
 const beat = () => { try { writeFileSync(join(STATE, 'alive'), new Date().toISOString()); } catch (e) { log('no heartbeat:', e.message); } };
-/** REQ-145: one file for each agent, written while it can take work (reached, switched on, trained). The health check names the business whose file
+/** REQ-145: one file for each agent, written while it can take work (reached, switched on, trained, no row of errors). The health check names the business whose file
  *  is old. _model holds how many runs in a row got no answer: a refused key or an empty account stops every agent while the loop goes on. */
 const mark = (who, text = new Date().toISOString(), onlyNew = false) => {
   const f = join(STATE, 'seen', who);
   try { mkdirSync(join(STATE, 'seen'), { recursive: true }); if (!onlyNew || !existsSync(f)) writeFileSync(f, text); } catch (e) { log('no mark:', e.message); }
 };
 let failedRuns = 0;
+/** Turns in a row that ended in an error, for each agent: a site that answers "alive" and refuses the work is no agent at work. */
+const errors = new Map();
+const turn = (who, ok) => errors.set(who, ok ? 0 : (errors.get(who) ?? 0) + 1);
+const works = (who) => (errors.get(who) ?? 0) < 3;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 async function hub(role, op, args = {}) {
@@ -268,8 +272,8 @@ async function trainAll(roles, sites) {
 
 /** Every five minutes, beside the work, so a long round or a used credit is not taken for an agent that stopped (the loop has its own heartbeat). */
 async function presence(roles, sites) {
-  for (const r of roles) { try { const { enabled, ready: p } = await hub(r, 'alive'); if (enabled && !p.missing.length && p.passed >= p.required) mark(`hub-${r}`); } catch { /* its file grows old */ } }
-  for (const a of sites) { try { const v = await siteOp(a, 'alive'); if (v.enabled && v.academy.trained) mark(`${a.biz}-${a.role}`); } catch { /* its file grows old */ } }
+  for (const r of roles) { try { const { enabled, ready: p } = await hub(r, 'alive'); if (enabled && !p.missing.length && p.passed >= p.required && works(`hub-${r}`)) mark(`hub-${r}`); } catch { /* its file grows old */ } }
+  for (const a of sites) { try { const v = await siteOp(a, 'alive'); if (v.enabled && v.academy.trained && works(`${a.biz}-${a.role}`)) mark(`${a.biz}-${a.role}`); } catch { /* its file grows old */ } }
 }
 
 /** Once a minute each business queues what waits for its agents. One agent of the business that is switched on asks for it. */
@@ -307,15 +311,16 @@ async function main() {
     if (Date.now() - trained > DAY_MS) { trained = Date.now(); await trainAll(roles, sites); }
     if (Date.now() - swept > SWEEP_MS) { swept = Date.now(); await sweepSites(sites); }
     busy = false;
-    for (const r of roles) { try { busy = (await work(r, shares.hub)) || busy; } catch (e) { log(r, 'error:', e.message); } }
+    for (const r of roles) { try { busy = (await work(r, shares.hub)) || busy; turn(`hub-${r}`, true); } catch (e) { turn(`hub-${r}`, false); log(r, 'error:', e.message); } }
     for (const a of sites) {
       const step = shareStep(spend(), a.biz, shares[a.biz]);
       if (!step) { await sitePause(a, { log, why: 'the budget of this month is used, they start again by themselves.' }); continue; }
       try { const w = await siteWork(a, { run: claude, parse: parseResult, log, step });
+        turn(`${a.biz}-${a.role}`, true);
         // an agent that must study first, with no budget for lessons now: who waits is told, and a person gets it
         if (w === 'untrained' && noStudy(spend())) await sitePause(a, { log, why: 'they study again when the new month starts.' });
         busy = !['idle', 'untrained'].includes(w) || busy; }
-      catch (e) { if (!/switched off/.test(e.message)) log(`${a.biz} ${a.role}`, 'error:', e.message); }
+      catch (e) { turn(`${a.biz}-${a.role}`, false); if (!/switched off/.test(e.message)) log(`${a.biz} ${a.role}`, 'error:', e.message); }
     }
     if (ONCE) return;
     if (!busy) await new Promise((ok) => setTimeout(ok, POLL_MS));
