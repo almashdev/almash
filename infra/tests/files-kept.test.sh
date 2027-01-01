@@ -27,11 +27,12 @@ FAIL_CP="" FAIL_READ="" REAL="" SICK=""
   compose_dir() { mkdir -p "$W/d"; echo "$W/d"; }
   biz_render() { :; }
   env_set() { :; }
+  in_net() { echo "visit ${*: -1}" >> "$W/log"; }
   compose_project() { echo "$2 ${*: -1}" >> "$W/log"; }
 }
 : > "$W/log"; web_start ajar t1
 [ -f "$A/data/storage/ajar/site/guest/1.jpg.type" ] || { echo "FAIL: the file is not on the server"; exit 1; }
-[ "$(grep -v '^say' "$W/log" | tr '\n' ' ')" = "cp rm web-green up web-green cp stop web-blue rm web-blue " ] || { echo "FAIL order:"; cat "$W/log"; exit 1; }
+[ "$(grep -v '^say' "$W/log" | tr '\n' ' ')" = "cp rm web-green up web-green visit http://ajar-web-green:3000/ cp stop web-blue rm web-blue " ] || { echo "FAIL order:"; cat "$W/log"; exit 1; }
 FAIL_READ=1; : > "$W/log"
 if web_start ajar t2; then echo "FAIL: a release went on although a file did not survive"; exit 1; fi
 if grep -q 'web-blue' <(grep -v '^say' "$W/log"); then echo "FAIL: the old container was touched"; cat "$W/log"; exit 1; fi
