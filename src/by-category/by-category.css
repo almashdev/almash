@@ -1,0 +1,12 @@
+/* Kit kinds ("pick a kind, we pick the exact one"). The brand sets the --knd-* colours; the defaults are readable on white. */
+.knd { display: grid; gap: .75rem; min-width: 0; }
+.knd h2, .knd p, .knd ul { margin: 0; }
+.knd ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .75rem; padding: 0; list-style: none; }
+.knd li { min-width: 0; }
+.knd li > * { display: grid; align-content: start; gap: .25rem; height: 100%; min-height: 72px; padding: .9rem 1rem; overflow-wrap: anywhere; color: var(--knd-text, #17181c); text-decoration: none; background: var(--knd-card, #fff); border: 1px solid var(--knd-line, #d9dce3); border-radius: var(--knd-radius, 12px); }
+.knd a:hover { border-color: var(--knd-accent, #1f4fd8); }
+.knd a:focus-visible { outline: 3px solid var(--knd-accent, #1f4fd8); outline-offset: 2px; }
+.knd span { font-size: .875rem; color: var(--knd-muted, #565c69); }
+.knd a .knd-price { font-weight: 600; color: var(--knd-text, #17181c); }
+.knd li[data-open='false'] > * { background: transparent; border-style: dashed; }
+@media (max-width: 480px) { .knd ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
