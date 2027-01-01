@@ -6,7 +6,7 @@
   background: var(--gm-surface, #fff); color: inherit; border: 1px solid var(--gm-line, rgb(0 0 0 / .14)); border-radius: 999px; white-space: nowrap;
   transition: border-color 150ms ease, color 150ms ease; }
 .gm-btn-base:hover { border-color: currentColor; }
-.gm-btn { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+button.gm-btn { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
 .gm-btn svg { width: 18px; height: 18px; flex: none; }
 .gm-btn.is-on { color: var(--gm-accent, #2563eb); }
 .gm-btn:focus-visible, .gm-act:focus-visible, .gm-flows button:focus-visible, .gm-card__x:focus-visible { outline: 3px solid var(--gm-accent, #2563eb); outline-offset: 2px; }
