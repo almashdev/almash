@@ -5,6 +5,7 @@ import { signRequest, verifySignature, SKEW_S } from './sign.ts';
 import { decodeCursor, encodeCursor, page, parseLimit, plainSentence } from './envelope.ts';
 import { checkShape, CUSTOMER, ORDER } from './schemas.ts';
 import { runConformance, report } from './conformance.ts';
+import { parseStaffSync, staffRoutes } from './staff-routes.ts';
 import { FakeHub } from '../sso/fake-hub.ts';
 import { HubKeys } from '../sso/verify.ts';
 
@@ -64,18 +65,23 @@ test('a handler built on the kit passes the conformance test', async () => {
     const row = { id: '1', created_at: '2026-11-01T10:00:00Z', status: 'new', source: 'form', name: 'A', has_email: true, has_phone: false, assignee_staff_id: null, last_contact_at: null, next_step: null, value_cents: null, currency: 'CAD', customer_id: null, url: null };
     const list = (rows: unknown[]): Route => ({ async handle(ctx) { const from = ctx.cursor ? ctx.limit : 0; const all = rows.slice(from, from + ctx.limit + 1); const keep = all.slice(0, ctx.limit); return { data: keep, next_cursor: all.length > ctx.limit ? 'next' : null }; } });
     const days = [{ day: '2026-11-01', currency: 'CAD', gross_cents: 100, refunds_cents: 0, fees_cents: 3, net_cents: 97, payouts_cents: 0, outstanding_cents: 0, orders_count: 1, average_order_cents: 100, by_method: { card: 100 } }];
+    const staff = new Map<string, string>(), ended: string[] = [];
+    const people: Route = { handle: async () => ({ data: [...staff].map(([staff_id, role]) => ({ staff_id, role, functions: [], last_active_at: null, open_todos: 0, on_shift: false })) }) };
     const internal = createInternalHandler({
       slug: 'zillions', schemaMarker: '0007', keys: { 'hub-to-zillions-2026a': SECRET }, hubKeys: new HubKeys(server.url),
       routes: {
         'GET /health': { handle: async () => ({ data: healthPayload({ slug: 'zillions', version: 'abc', schema: '0007', dbSchema: '0007' }) }) },
-        'GET /meta': { handle: async () => ({ data: { biz: 'zillions', name: 'Zillions', roles: [], order_kinds: ['order'], lead_statuses: ['new'], order_statuses: ['paid'], actions: [], metrics: [] } }) },
+        'GET /meta': { handle: async () => ({ data: { biz: 'zillions', name: 'Zillions', roles: [{ role: 'admin' }, { role: 'sales' }], order_kinds: ['order'], lead_statuses: ['new'], order_statuses: ['paid'], actions: [], metrics: [] } }) },
         'GET /changes': { handle: async () => ({ data: { todos: [], alerts: [], activity: [], counts: { open_todos: 0 } } }) },
-        'GET /todos': list([]), 'GET /alerts': list([]), 'GET /activity': list([]), 'GET /orders': list([]), 'GET /staff': list([]),
+        'GET /todos': list([]), 'GET /alerts': list([]), 'GET /activity': list([]), 'GET /orders': list([]), 'GET /staff': people,
         'GET /leads': list([row, { ...row, id: '2' }]),
         'GET /money/summary': { actor: true, roles: ['finance', 'admin'], handle: async () => ({ data: { ...days[0], day: undefined } }) },
         'GET /money/days': { handle: async () => ({ data: days }) },
         'GET /customers/changes': { handle: async () => ({ data: [] }) },
-        'POST /staff/revoke': { handle: async () => ({ data: { ok: true } }) },
+        ...staffRoutes({
+          save: async (p) => { if (p.status === 'active') staff.set(p.staff_id, p.role!); else staff.delete(p.staff_id); },
+          endPerson: async (id) => { ended.push(id); }, endSession: async (sid) => { ended.push(sid); }
+        }),
         'POST /actions': { actor: true, handle: async (ctx) => { if (!ctx.idempotencyKey) throw new ApiFailure(400, 'idempotency_key_required', 'Idempotency-Key header is required.'); return { data: { ok: true } }; } }
       }
     });
@@ -85,6 +91,16 @@ test('a handler built on the kit passes the conformance test', async () => {
     const r = report(checks);
     assert.equal(r.failed, 0, r.text);
     assert.ok(r.passed > 30);
+    assert.ok(ended.length >= 2, 'the sessions of who left end with them, also when only the sync arrives');
+    // a business that answers 200 and does nothing, or that misses a route, is found out
+    const swap = (path: string, answer: () => Response) => async (req: Request) => (new URL(req.url).pathname.endsWith(path) ? answer() : internal(req));
+    const failing = async (fetcher: (r: Request) => Promise<Response>, staffId?: string) => (await runConformance({ fetcher, key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney }, staffId })).filter((c) => !c.ok).map((c) => c.name);
+    const KNOWN = '11111111-1111-4111-8111-111111111111'; staff.set(KNOWN, 'sales');
+    assert.deepEqual(await failing(internal, KNOWN), []);
+    assert.equal(staff.get(KNOWN), 'sales', 'let back in with the role they had');
+    assert.deepEqual(await failing(swap('/staff/sync', () => Response.json({ data: { ok: true } })), KNOWN), ['a person who left is off GET /staff at once', 'POST /staff/sync refuses a message it cannot read']);
+    assert.ok((await failing(swap('/staff/sync', () => Response.json({ error: { code: 'not_found' } }, { status: 404 })))).includes('POST /staff/sync takes one flat person'));
+    assert.ok((await failing(swap('/staff/revoke', () => Response.json({ error: { code: 'bad_request' } }, { status: 400 })))).includes('POST /staff/sync and /staff/revoke take a person who left, by staff_id'));
     // the live map is optional: missing passes, a wrong shape or an email in it does not
     const withMap = (data: unknown) => async (req: Request) => (new URL(req.url).pathname.endsWith('/live-map') ? Response.json({ data, next_cursor: null, as_of: '2026-11-01T10:00:00Z' }) : internal(req));
     const ran = async (data: unknown) => (await runConformance({ fetcher: withMap(data), key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney } })).filter((c) => !c.ok).map((c) => c.name);
@@ -97,6 +113,13 @@ test('a handler built on the kit passes the conformance test', async () => {
     const res = await internal(new Request('http://x/internal/v1/money/summary', { headers: signRequest({ keyId: 'hub-to-zillions-2026a', secret: SECRET, method: 'GET', pathAndQuery: '/internal/v1/money/summary', actor: wrong }) }));
     assert.equal(res.status, 401);
   } finally { await server.close(); }
+});
+
+test('the staff sync reads one flat person, a list, and { staff: [...] }; one it cannot read refuses the whole call', () => {
+  const p = { staff_id: '11111111-1111-4111-8111-11111111111A', email: 'Robin@Example.test', name: ' Robin ', role: 'sales', functions: ['refunds'], mv: 3, status: 'active' };
+  const read = { ...p, staff_id: p.staff_id.toLowerCase(), email: 'robin@example.test', name: 'Robin' };
+  assert.deepEqual([parseStaffSync(p), parseStaffSync([p]), parseStaffSync({ staff: [p] })], [[read], [read], [read]]);
+  for (const body of [null, {}, [], { ...p, status: undefined }, { ...p, staff_id: 'x' }, [p, { ...p, status: 'gone' }]]) assert.throws(() => parseStaffSync(body), ApiFailure);
 });
 
 test('a rate limit of 600 a minute per key answers 429 with retry-after', async () => {

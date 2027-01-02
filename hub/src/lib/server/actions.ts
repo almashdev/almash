@@ -13,7 +13,7 @@ import { seal } from '../crypto/enc.ts';
 import { env } from './env.ts';
 import { calls } from './meet.ts';
 import { NOTE_MAX } from '../phone/types.ts';
-import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
+import { tellBusinesses } from './push.ts';
 import { quoSendText } from './quo-send.ts';
 import { connectQuo } from './quo.ts';
 import { quoE164 } from '../../../../packages/kit/src/comms/quo.ts';
@@ -116,12 +116,7 @@ async function decideMany(s: Session, items: Array<{ business: string; id: strin
   return out;
 }
 
-async function pushAll(list: unknown) {
-  const items = (Array.isArray(list) ? list : list ? [list] : []) as StaffPayload[];
-  const res = await pushStaff(items);
-  return res.filter((x) => !x.ok).map((x) => x.business);
-}
-const pushNote = (failed: string[]) => (failed.length ? ` Not yet told: ${failed.join(', ')} (they catch up within 5 minutes).` : '');
+const pushNote = (failed: string[]) => (failed.length ? ` Not confirmed yet: ${failed.join(', ')}. The hub keeps trying until it is.` : '');
 
 const H: Record<string, Handler> = {
   ...Object.fromEntries(BIZ_ACTIONS.map((a) => [a, bizAction(a)])),
@@ -177,18 +172,18 @@ const H: Record<string, Handler> = {
   'staff.grant': async (s, raw) => {
     const p = z.object({ staff: uuid, business: slug, role: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/), functions: z.array(z.string().max(40)).max(20).optional() })
       .parse(picked(raw));
-    const payload = await call('membership_grant', s.staff_id, p.staff, p.business, p.role, arr(p.functions ?? []));
-    return ok(null, `Granted.${pushNote(await pushAll(payload))}`);
+    await call('membership_grant', s.staff_id, p.staff, p.business, p.role, arr(p.functions ?? []));
+    return ok(null, `Granted.${pushNote(await tellBusinesses(p.staff))}`);
   },
   'staff.end': async (s, raw) => {
     const p = z.object({ staff: uuid, business: slug }).parse(raw);
-    const payload = await call('membership_end', s.staff_id, p.staff, p.business);
-    return ok(null, `Access ended.${pushNote(await pushAll(payload))}`);
+    await call('membership_end', s.staff_id, p.staff, p.business);
+    return ok(null, `Access ended.${pushNote(await tellBusinesses(p.staff))}`);
   },
   'staff.status': async (s, raw) => {
     const p = z.object({ staff: uuid, status: z.enum(['active', 'suspended', 'ended']) }).parse(raw);
-    const payload = await call('staff_set_status', s.staff_id, p.staff, p.status);
-    return ok(null, `Saved.${pushNote(await pushAll(payload))}`);
+    await call('staff_set_status', s.staff_id, p.staff, p.status);
+    return ok(null, `Saved.${pushNote(await tellBusinesses(p.staff))}`);
   },
   // 0057 (REQ-150): the owner corrects a wrong number, with the reason; the person gets an email
   'staff.phone': async (s, raw) => {
@@ -198,8 +193,8 @@ const H: Record<string, Handler> = {
   },
   'staff.reset2fa': async (s, raw) => {
     const p = z.object({ staff: uuid }).parse(raw);
-    const r = await call<{ email: string; push: StaffPayload[] }>('second_factor_reset', s.staff_id, p.staff);
-    await pushRevoke(r.push.map((x) => x.business), { staff_id: p.staff });
+    const r = await call<{ email: string }>('second_factor_reset', s.staff_id, p.staff);
+    await tellBusinesses(p.staff);
     console.info(`[hub] second factor reset for staff ${p.staff}; notice to send to their email`);
     return ok(null, `Reset. ${r.email} sets up a new authenticator at next sign-in.`);
   },
@@ -232,8 +227,8 @@ const H: Record<string, Handler> = {
   },
   'session.revoke': async (s, raw) => {
     const p = z.object({ session: uuid }).parse(raw);
-    const r = await call<{ businesses: string[] }>('session_revoke', s.staff_id, p.session);
-    await pushRevoke(r.businesses, { sid: p.session });
+    const r = await call<{ staff_id: string }>('session_revoke', s.staff_id, p.session);
+    await tellBusinesses(r.staff_id);
     return ok(null, 'Session ended everywhere.');
   },
 
@@ -292,8 +287,8 @@ const H: Record<string, Handler> = {
   },
   'device.end': async (s, raw) => {
     const p = z.object({ session: uuid }).parse(raw);
-    const r = await call<{ businesses: string[] }>('my_session_end', s.staff_id, p.session);
-    await pushRevoke(r.businesses, { sid: p.session });
+    await call('my_session_end', s.staff_id, p.session);
+    await tellBusinesses(s.staff_id);
     return ok();
   },
   'business.key': async (s, raw) => {
@@ -360,8 +355,8 @@ const H: Record<string, Handler> = {
   'hire.make': async (s, raw) => {
     const p = z.object({ id: uuid }).parse(raw);
     const pw = newSetupPassword();
-    const r = await call<{ staff_id: string; new_account: boolean; push: StaffPayload }>('hire_make_staff', s.staff_id, p.id, await hashPassword(pw));
-    const failed = await pushAll(r.push);
+    const r = await call<{ staff_id: string; new_account: boolean }>('hire_make_staff', s.staff_id, p.id, await hashPassword(pw));
+    const failed = await tellBusinesses(r.staff_id);
     return ok(r, r.new_account ? `Hired. Setup password: ${pw} (shown once).${pushNote(failed)}` : `Hired; their existing account got the role.${pushNote(failed)}`);
   },
 

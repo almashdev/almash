@@ -1,26 +1,32 @@
+import { staffCalls } from '../../../../packages/kit/src/internal/staff-routes.ts';
+import { call } from '../db/repo.ts';
 import { callBusiness } from './bizclient.ts';
 import { env } from './env.ts';
 
-// The hub's pushes to businesses (6.5, 7.4): staff/sync after any membership or status change, staff/revoke on
-// suspend, end, sign-out and second-factor reset. Best effort in parallel; a business that misses a push still ends
-// the session within 5 minutes at its next /sso/check. HUB_PUSH_OFF=1 blocks pushes (the Done-when test flag).
-export interface StaffPayload { business: string; staff_id: string; email: string; name: string; role: string; functions: string[]; mv: number; status: 'active' | 'ended' }
+// What the hub tells the businesses about staff (6.5, 7.4): staff/sync after any change of a role or status, staff/revoke when somebody
+// leaves, signs out or gets a new authenticator. The database writes down what each business has to hear in the same transaction as the
+// change (0061); this sends it, at once after an action and every minute for what is left, until the business confirms.
+// HUB_PUSH_OFF=1 sends nothing (the Done-when test flag).
+export interface StaffPerson { business: string; staff_id: string; email: string; name: string; role: string; functions: string[]; mv: number; status: 'active' | 'ended' }
+export interface Told { business: string; staff_id: string; sid: string | null; ends: boolean; mark: string; person: StaffPerson | null }
+type Answer = { ok: boolean; code?: string };
 
-export async function pushStaff(payloads: StaffPayload[], o: { revokeAll?: boolean } = {}): Promise<Array<{ business: string; ok: boolean }>> {
-  if (env.pushOff()) return payloads.map((p) => ({ business: p.business, ok: false }));
-  return Promise.all(payloads.map(async (p) => {
-    const { business, ...body } = p;
-    const a = await callBusiness(business, 'POST', '/staff/sync', { body });
-    const b = o.revokeAll || p.status === 'ended' ? await callBusiness(business, 'POST', '/staff/revoke', { body: { staff_id: p.staff_id } }) : { ok: true };
-    if (!a.ok || !b.ok) console.warn(`[hub] push to ${business} failed`);
-    return { business, ok: a.ok && b.ok };
-  }));
+/** The calls for one row, in order. The first that is not confirmed stops it: the whole row is sent again later. */
+export async function sendOne(t: Told, post: (path: string, body: unknown) => Promise<Answer>): Promise<string | null> {
+  const calls = t.sid ? [{ path: '/staff/revoke', body: { sid: t.sid } }] : t.person ? staffCalls(t.person, { endSessions: t.ends }) : [];
+  for (const c of calls) { const r = await post(c.path, c.body); if (!r.ok) return `${c.path}: ${r.code ?? 'no answer'}`; }
+  return null;
 }
 
-export async function pushRevoke(businesses: string[], target: { sid: string } | { staff_id: string }): Promise<void> {
-  if (env.pushOff()) return;
-  await Promise.all(businesses.map(async (b) => {
-    const r = await callBusiness(b, 'POST', '/staff/revoke', { body: target });
-    if (!r.ok) console.warn(`[hub] revoke push to ${b} failed: ${r.code}`);
+/** Sends what waits: all of one person's now, or (no person) everything due. Returns the businesses that did not confirm. */
+export async function tellBusinesses(staffId: string | null = null): Promise<string[]> {
+  if (env.pushOff()) return [];
+  const rows = await call<Told[]>('staff_push_take', staffId);
+  const missed = new Set<string>();
+  await Promise.all(rows.map(async (t) => {
+    const error = await sendOne(t, async (path, body) => { const r = await callBusiness(t.business, 'POST', path, { body }); return r.ok ? { ok: true } : { ok: false, code: r.code }; });
+    await call('staff_push_done', t.business, t.staff_id, t.sid, t.mark, error);
+    if (error) { missed.add(t.business); console.warn(`[hub] ${t.business} has not confirmed a staff change: ${error}`); }
   }));
+  return [...missed].sort();
 }

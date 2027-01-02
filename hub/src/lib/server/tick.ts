@@ -1,6 +1,7 @@
 import { call, json } from '../db/repo.ts';
 import { syncOnce, type PlanItem, type SyncDeps } from '../sync/worker.ts';
 import { callBusiness } from './bizclient.ts';
+import { tellBusinesses } from './push.ts';
 import { rotateSigningKeys } from './keys.ts';
 import { env } from './env.ts';
 import { calls } from './meet.ts';
@@ -23,6 +24,7 @@ import { runSteps, type Step } from '../tick-steps.ts';
 //                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
 //                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
 //                     missed calls and voicemails that are due (0037),
+//                     a change to staff access that a business has not confirmed yet (0061),
 //                     the numbers on STOP to every business on the line (0042),
 //                     interview reminders and the candidates who did not come (0057),
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
@@ -78,6 +80,7 @@ const db = (name: string): Step => ({ name, run: () => call(name) });
 const STEPS: readonly Step[] = [
   { name: 'customer_mail', run: () => sendCustomerMail() },   // first: a waiting sign-in code is held up by nothing below
   { name: 'missed_calls', run: runMissedCalls },              // then a missed caller who needs somebody now
+  { name: 'staff_told', run: () => tellBusinesses() },
   { name: 'text_stops', run: pushTextStops },
   db('tick_clean'), db('voice_clean'), db('person_calls_close'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'), { name: 'interview_watch', run: () => call('interview_watch', calls().provider !== 'off') },
   db('reply_watch'), db('reply_late_watch'), db('server_alert_tell'), db('growth_tick'), db('found_tick'),

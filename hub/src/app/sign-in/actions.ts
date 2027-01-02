@@ -9,7 +9,7 @@ import { matchStep, newSecret, otpauthUri } from '@/lib/auth/totp';
 import { hashRecovery, newRecoveryCodes } from '@/lib/auth/recovery';
 import { openTotp, sealTotp } from '@/lib/server/keys';
 import { clearSessionCookie, getAnySession, ipHash, safeNext, setSessionCookie, userAgent } from '@/lib/server/session';
-import { pushRevoke } from '@/lib/server/push';
+import { tellBusinesses } from '@/lib/server/push';
 
 // Sign-in at the hub (6.3): password, then the second factor, always. Messages never say whether an email exists.
 export type FormState = { error?: string; setup?: { secret: string; qr: string }; codes?: string[]; next?: string } | null;
@@ -104,8 +104,8 @@ export async function verifyCodeAction(_: FormState, fd: FormData): Promise<Form
 export async function signOutAction(): Promise<void> {
   const s = await getAnySession();
   if (s) {
-    const r = await call<{ businesses: string[] }>('signout', s.sid);
-    await pushRevoke(r.businesses, { sid: s.sid });
+    await call('signout', s.sid);
+    await tellBusinesses(s.staff_id);
   }
   await clearSessionCookie();
   redirect('/sign-in');
