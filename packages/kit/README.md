@@ -8,6 +8,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.140.0 (REQ-150): `internal` `staffRoutes` with `sql/staff-ok.sql.tmpl`: staff access follows the hub's list, and the contract test sends the hub's own messages: docs/changes/kit-0.140.0.md.
 
+0.140.0 (REQ-150): `sql/inbox.sql.tmpl`: who waits is decided for each part and who may see it, one answer counts in every channel, a lead somebody took is theirs in the inbox, a large inbox is fast. A brand that has the inbox needs a migration: docs/changes/kit-0.140.0.md.
+
 0.135.0 (REQ-132, REQ-112): `sql/greeting-partners.sql.tmpl`: suppliers are greeted on a holiday and two offers to one person lie two days apart; `sql/sign-docs-chase.sql.tmpl` with `chase()`: a document is chased until it is signed: docs/changes/kit-0.135.0.md.
 
 0.134.0 (REQ-150): the migrations check refuses a function with a setting of its own (`set app.x = ''`), which the server's postgres may not make: docs/changes/kit-0.134.0.md.
