@@ -1,0 +1,26 @@
+/* The card for alerts outside the app. Colours come from the page: --brand --on-brand --text --surface --muted --line --focus. */
+.rch { color: var(--text, inherit); background: var(--surface, transparent); max-width: 44rem; }
+.rch * { box-sizing: border-box; }
+.rch-top { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; }
+.rch-say { margin: 0; line-height: 1.5; }
+.rch-on { display: inline-flex; gap: .5rem; align-items: center; min-height: 2.75rem; font-weight: 600; white-space: nowrap; }
+.rch-on input { width: 1.25rem; height: 1.25rem; accent-color: var(--brand, currentColor); }
+.rch-week { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: 1rem 0 0; }
+.rch-week div { display: flex; flex-direction: column-reverse; }
+.rch-week dt { font-size: .875rem; color: var(--muted, inherit); }
+.rch-week dd { margin: 0; font-size: 1.375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rch-small { margin: .25rem 0 0; font-size: .875rem; color: var(--muted, inherit); }
+.rch fieldset { border: 0; margin: 1.25rem 0 0; padding: 0; min-width: 0; }
+.rch legend { font-weight: 600; padding: 0; }
+.rch ul { list-style: none; margin: .25rem 0 0; padding: 0; }
+.rch li { display: flex; gap: .25rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: .5rem 0; border-bottom: 1px solid var(--line, currentColor); }
+.rch li label { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.rch select, .rch input[type='number'] { font: inherit; font-size: 1rem; color: inherit; background: transparent; border: 1px solid var(--line, currentColor); border-radius: .5rem; min-height: 2.75rem; padding: .25rem .625rem; }
+.rch select { flex: 0 1 15rem; min-width: 11rem; }
+.rch summary { cursor: pointer; margin-top: 1rem; min-height: 2.75rem; display: flex; align-items: center; font-weight: 600; }
+.rch-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; align-items: end; }
+.rch-num { display: grid; gap: .25rem; font-size: .875rem; }
+.rch-num input { width: 100%; }
+.rch-foot { display: flex; gap: 1rem; align-items: center; margin-top: 1.25rem; }
+.rch-foot button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.5rem; border: 0; border-radius: .5rem; cursor: pointer; background: var(--brand, CanvasText); color: var(--on-brand, Canvas); }
+.rch :focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
