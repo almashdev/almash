@@ -264,7 +264,8 @@ backup_wal_push() {
   [ -s "$WALG_ENV" ] || return 0
   exec 9> "$STATE/wal-push.lock"; flock -n 9 || return 0
   while IFS= read -r f; do
-    if walg wal-push "/wal-spool/$f" > /dev/null 2> "$STATE/wal-push.err"; then rm -f "$B/wal-spool/$f"; n=$((n + 1))
+    # its own input: "docker run -i" read the rest of this list, so one file left a minute and a busy morning piled up (Jan 2)
+    if walg wal-push "/wal-spool/$f" < /dev/null > /dev/null 2> "$STATE/wal-push.err"; then rm -f "$B/wal-spool/$f"; n=$((n + 1))
     else
       alert wal-push fault "WAL push failed: $(tail -n 2 "$STATE/wal-push.err" | tr '\n' ' ' | cut -c1-200)"
       return 1
