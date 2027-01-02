@@ -1,0 +1,39 @@
+/* What customers owe (kit collect). Brand by CSS variables from ui/tokens.css; no colour is fixed here. */
+.akc{display:flex;flex-direction:column;gap:.75rem;max-width:60rem;font:inherit;color:var(--text,#111)}
+.akc,.akc *,.akc-lines *{box-sizing:border-box}
+.akc p,.akc dl,.akc ul{margin:0}
+.akc ul{list-style:none;padding:0;border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);background:var(--bg,#fff)}
+.akc li+li{border-top:1px solid var(--line,#ddd)}
+.akc-top{display:flex;flex-wrap:wrap;gap:.5rem 2.5rem}
+.akc-top dt,.akc-quiet,.akc-next,.akc small{color:var(--muted,color-mix(in srgb,currentColor 75%,transparent));font-size:.9rem}
+.akc-top dd{margin:0;font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.akc-tabs{display:flex;flex-wrap:wrap;gap:.35rem}
+.akc-tabs button,.akc-b{display:inline-flex;align-items:center;min-height:44px;padding:.35rem .9rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--bg,#fff);color:inherit;font:inherit;font-size:.9rem;font-weight:600;text-decoration:none;cursor:pointer}
+.akc-tabs button{border-radius:999px}
+.akc-tabs button[aria-pressed=true]{background:var(--brand,#111);border-color:var(--brand,#111);color:var(--on-brand,#fff)}
+.akc button:disabled{opacity:.6}
+.akc :is(button,input,a,summary):focus-visible{outline:3px solid var(--focus,#2563eb);outline-offset:2px}
+.akc-row,.akc-held{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15rem 1rem;width:100%;min-height:44px;padding:.75rem 1rem;text-align:left}
+.akc-row{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.akc-name{font-weight:600;overflow-wrap:anywhere}
+.akc-name a{color:inherit}
+.akc :is(.akc-row,.akc-held) strong{font-variant-numeric:tabular-nums}
+.akc-next{grid-column:1/-1}
+li[data-todo] .akc-next{color:var(--text,#111);font-weight:600}
+.akc-held .akc-b{justify-self:start;margin-top:.35rem}
+.akc-more{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem;padding:0 1rem 1rem}
+.akc-more[hidden]{display:none}
+.akc-more form{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;width:100%}
+.akc-more label{flex:1 0 100%;font-size:.9rem;font-weight:600}
+.akc-more input{flex:1 1 14rem;min-width:0;max-width:30rem;min-height:44px;padding:.5rem .75rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--bg,#fff);color:inherit;font:inherit;font-size:max(16px,1rem)}
+.akc-error{font-weight:600}
+.akc-settings summary{padding:.8rem 0;cursor:pointer;font-weight:600}
+.akc-settings label{display:flex;align-items:center;gap:.6rem;min-height:44px}
+.akc-settings input{width:1.25rem;height:1.25rem;flex:none;accent-color:var(--brand,#111)}
+.akc-lines{max-width:36rem;color:var(--text,#111)}
+.akc-lines h2{margin:0 0 .35rem;font-size:1rem}
+.akc-lines dl{margin:0}
+.akc-lines dl div{display:flex;justify-content:space-between;gap:1rem;padding:.4rem 0;border-top:1px solid var(--line,#ddd)}
+.akc-lines dt{overflow-wrap:anywhere}
+.akc-lines dd{margin:0;flex:none;font-variant-numeric:tabular-nums}
+.akc-lines [data-total]{font-weight:700}
