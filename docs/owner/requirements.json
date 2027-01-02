@@ -1764,6 +1764,18 @@
     "test": "hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts"
   },
   {
+    "id": "REQ-158",
+    "title": "Every \"could not be done\" alert is fixed at its cause, in every business",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:05 and 02:35 UTC (Toronto Jan 1, 21:05 and 21:35)",
+    "owner_quote": "\"Have you gone through all of the error alerts and alerts that state that something couldn't get done properly and made sure to fix those issues permanently so that it doesn't happen again?\" \"Make sure all of the changes that have now been done are being applied to everything, and make sure all of the bug reports are completed.\"",
+    "rule": "a repair that switched itself off comes back after seven days, and its To do closes. Failures are counted for 24 hours. A To do about a month ends with the month. An open To do has a cause that is fixed, a thread that owns it, or a step only a person can take.",
+    "done_when": "kit 0.124.0 is live in every business that heals itself, the To dos are counted again by cause, and no bug report is open.",
+    "proof": "packages/kit/src/sql/heal-back-on.sql.tmpl, docs/changes/kit-0.124.0.md, infra/jobs/_shared/errors-check.sql",
+    "test": "packages/kit/src/sql/tests/66_heal_back_on.sql"
+  },
+  {
     "id": "REQ-156",
     "title": "Every alert opens what it is about, reads clearly and comes once",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",

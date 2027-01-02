@@ -1466,6 +1466,16 @@ How to use this file:
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
 
+### REQ-158 Every "could not be done" alert is fixed at its cause, in every business
+- Status: in progress
+- Proof: packages/kit/src/sql/heal-back-on.sql.tmpl, docs/changes/kit-0.124.0.md, infra/jobs/_shared/errors-check.sql
+- Test: packages/kit/src/sql/tests/66_heal_back_on.sql
+- Asked: Jan 2 2027 02:05 and 02:35 UTC (Toronto Jan 1, 21:05 and 21:35)
+- Owner: "Have you gone through all of the error alerts and alerts that state that something couldn't get done properly and made sure to fix those issues permanently so that it doesn't happen again?" "Make sure all of the changes that have now been done are being applied to everything, and make sure all of the bug reports are completed."
+- Found (Jan 2 2027, 02:39 UTC): 47 open To dos in the eight businesses and no open bug report. A repair that switched itself off waited for an Admin for up to 26 days in four businesses. Two businesses showed thousands of failures of jobs that were well, because old failures were never forgotten.
+- Rule: a repair that switched itself off comes back after seven days, and its To do closes. Failures are counted for 24 hours. A To do about a month ends with the month. An open To do has a cause that is fixed, a thread that owns it, or a step only a person can take.
+- Done when: kit 0.124.0 is live in every business that heals itself, the To dos are counted again by cause, and no bug report is open.
+
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
