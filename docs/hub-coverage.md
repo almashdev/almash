@@ -13,15 +13,15 @@ PiggyBank and CarmaCars are out of scope (hub spec section 0).
 
 | Business | Full | Read | Deep-link | Gap | Pages |
 |---|---|---|---|---|---|
-| Almash site | 4 | 6 | 5 | 1 | 16 |
-| Zillions | 8 | 36 | 24 | 2 | 70 |
-| CleanGuys | 10 | 30 | 24 | 6 | 70 |
-| AdRunners | 7 | 19 | 29 | 4 | 59 |
-| TokenRocket | 12 | 24 | 28 | 5 | 69 |
-| EJAR | 10 | 39 | 30 | 6 | 85 |
-| Boook | 11 | 44 | 28 | 2 | 85 |
-| BuyBack Program | 10 | 35 | 20 | 1 | 66 |
-| **All** | **72** | **233** | **188** | **27** | **520** |
+| Almash site | 4 | 7 | 5 | 0 | 16 |
+| Zillions | 9 | 37 | 24 | 0 | 70 |
+| CleanGuys | 10 | 36 | 24 | 0 | 70 |
+| AdRunners | 7 | 23 | 29 | 0 | 59 |
+| TokenRocket | 13 | 28 | 28 | 0 | 69 |
+| EJAR | 10 | 45 | 30 | 0 | 85 |
+| Boook | 11 | 46 | 28 | 0 | 85 |
+| BuyBack Program | 10 | 36 | 20 | 0 | 66 |
+| **All** | **74** | **258** | **188** | **0** | **520** |
 
 Hub-wide (every business at once): one sign-in; Inbox (approvals, To dos and alerts in one list); People waiting; Earnings; Leads; Orders; Visitors; Customers directory; Phone; Hiring and onboarding; Staff and memberships; Reports and The week; Audit; Business admin console; one digest email and one phone alert per person.
 
@@ -32,43 +32,17 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | Business | Kinds |
 |---|---|
 | Almash site | bug report |
-| Zillions | bug report, claim, payout, social post |
+| Zillions | bug report, claim, payout, review, social post |
 | CleanGuys | application, bug report, change, claim, other, payout, refund, social post |
 | AdRunners | change, refund, social post |
-| TokenRocket | bug report, change, refund, social post |
+| TokenRocket | bug report, change, refund, review, social post |
 | EJAR | application, bug report, claim, content, id check, listing, refund, social post |
 | Boook | booking request, listing, other, refund, reimbursement, review reply, social post |
 | BuyBack Program | content, id check, other, payout, review, social post |
 
 ## Gaps
 
-- Almash site `/staff/seo`: Growth holds the listings and links; the search figures are not in the hub. To close it: one migration in almashdev/almash (site) adds staff_read seo to app.hub_door_allow; Business admin then lists it by itself.
-- Zillions `/staff/reports`: Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/zillions adds staff_read reports to app.hub_door_allow; Business admin then lists it by itself.
-- Zillions `/staff/reviews`: a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/zillions adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself.
-- CleanGuys `/staff/check-ins`: a late visit arrives as a To do or an alert where the business makes one. To close it: one migration in almashdev/cleanguys adds staff_read photo_checks, staff_read start_checks to app.hub_door_allow; Business admin then lists it by itself.
-- CleanGuys `/staff/incidents`: each new incident arrives as an alert or a To do; the list of open ones is not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read incidents to app.hub_door_allow; Business admin then lists it by itself.
-- CleanGuys `/staff/kpis`: Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read kpis to app.hub_door_allow; Business admin then lists it by itself.
-- CleanGuys `/staff/live`: who is on the site is on the Visitors map; the rest of this page is not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read live_now to app.hub_door_allow; Business admin then lists it by itself.
-- CleanGuys `/staff/reviews`: a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself.
-- CleanGuys `/staff/seo`: Growth holds the listings and links; the search figures are not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read seo to app.hub_door_allow; Business admin then lists it by itself.
-- AdRunners `/staff/distributors`: a new distributor arrives as a To do; the whole list is not in the hub. To close it: one migration in almashdev/adrunners adds staff_read distributors to app.hub_door_allow; Business admin then lists it by itself.
-- AdRunners `/staff/incidents`: each new incident arrives as an alert or a To do; the list of open ones is not in the hub. To close it: one migration in almashdev/adrunners adds staff_read incidents to app.hub_door_allow; Business admin then lists it by itself.
-- AdRunners `/staff/reviews`: a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/adrunners adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself.
-- AdRunners `/staff/tips`: a tip that waits for a name arrives as a To do; what each person is owed is not in the hub. To close it: one migration in almashdev/adrunners adds staff_read tips to app.hub_door_allow; Business admin then lists it by itself.
-- TokenRocket `/admin/kpis`: Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds admin_read kpis to app.hub_door_allow; Business admin then lists it by itself.
-- TokenRocket `/staff/data-checks`: the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself.
-- TokenRocket `/staff/live`: who is on the site is on the Visitors map; the rest of this page is not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read live to app.hub_door_allow; Business admin then lists it by itself.
-- TokenRocket `/staff/reports`: Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read reports to app.hub_door_allow; Business admin then lists it by itself.
-- TokenRocket `/staff/reviews`: a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself.
-- EJAR `/admin/audit`: Activity shows what people did and Audit what was done from the hub; the whole log of the business is not in the hub. To close it: one migration in almashdev/ajar adds admin_read audit to app.hub_door_allow; Business admin then lists it by itself.
-- EJAR `/admin/health`: Businesses checks that the site is up and its schema is right; the rest of this page is not in the hub. To close it: one migration in almashdev/ajar adds admin_read site_health to app.hub_door_allow; Business admin then lists it by itself.
-- EJAR `/staff/checkins`: a late visit arrives as a To do or an alert where the business makes one. To close it: one migration in almashdev/ajar adds staff_read checkin_queue to app.hub_door_allow; Business admin then lists it by itself.
-- EJAR `/staff/data-checks`: the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/ajar adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself.
-- EJAR `/staff/listings`: a listing to check is in the Inbox; the whole list is not in the hub. To close it: one migration in almashdev/ajar adds staff_read listings to app.hub_door_allow; Business admin then lists it by itself.
-- EJAR `/staff/search-console`: Growth holds the listings and links; the search figures are not in the hub. To close it: one migration in almashdev/ajar adds staff_read search_console to app.hub_door_allow; Business admin then lists it by itself.
-- Boook `/staff/checkins`: a late visit arrives as a To do or an alert where the business makes one. To close it: one migration in almashdev/boook.ca adds staff_read checkin_queue to app.hub_door_allow; Business admin then lists it by itself.
-- Boook `/staff/data-checks`: the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/boook.ca adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself.
-- BuyBack Program `/staff/data-checks`: the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/buybackprogram.ca adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself.
+None.
 
 ## Matrix
 
@@ -87,7 +61,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | Almash site | `/staff/guide` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
 | Almash site | `/staff/health` | Running the business | read | Business admin, Running the business: Health | changes are made in the business, with its own checks |
 | Almash site | `/staff/outbox` | Running the business | read | Business admin, Running the business: Outbox | changes are made in the business, with its own checks |
-| Almash site | `/staff/seo` | Content | gap | Opens the business page with SSO (one click from Business admin) | Growth holds the listings and links; the search figures are not in the hub. To close it: one migration in almashdev/almash (site) adds staff_read seo to app.hub_door_allow; Business admin then lists it by itself |
+| Almash site | `/staff/seo` | Content and marketing | read | Business admin, Content and marketing: SEO | publishing and editing happen in the business, with its own checks |
 | Almash site | `/staff/settings` | Running the business | read | Business admin, Running the business: Settings | changes are made in the business, with its own checks |
 | Almash site | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business |  |
 | Zillions | `/admin/academy` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
@@ -153,8 +127,8 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | Zillions | `/staff/quotes/[id]` | Orders and work | read | Business admin, Orders and work: Quote (Details on its row in the list) | creating and changing one runs the business's own pricing and messages (D7) |
 | Zillions | `/staff/quotes/new` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | a form that makes a new record with the business's own prices and checks (D7) |
 | Zillions | `/staff/replies` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
-| Zillions | `/staff/reports` | Running the business | gap | Opens the business page with SSO (one click from Business admin) | Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/zillions adds staff_read reports to app.hub_door_allow; Business admin then lists it by itself |
-| Zillions | `/staff/reviews` | Content | gap | Opens the business page with SSO (one click from Business admin) | a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/zillions adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself |
+| Zillions | `/staff/reports` | Running the business | read | Business admin, Running the business: Reports | changes are made in the business, with its own checks |
+| Zillions | `/staff/reviews` | Content | full | Inbox, Approvals: reply to or hide a review, publish or hide (where the business moderates) |  |
 | Zillions | `/staff/social` | Approvals | full | Inbox, Approvals: every post of every business, approve or decline with a reason, bulk, keys, swipe |  |
 | Zillions | `/staff/stores` | Orders and work | read | Business admin, Orders and work: Stores | creating and changing one runs the business's own pricing and messages (D7) |
 | Zillions | `/staff/supplier-prices` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
@@ -191,7 +165,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | CleanGuys | `/staff/approvals` | Approvals | full | Inbox, Approvals: one queue; what moves money is listed there and decided in the business (D7) |  |
 | CleanGuys | `/staff/bug-reports` | Running the business | read | Inbox: each new report, as an approval or a To do | the pictures, the browser log and the answer stay with the report in the business |
 | CleanGuys | `/staff/chat` | Messages | read | People waiting: every chat and message nobody answered in time, one tap from its conversation | writing to a customer happens in the business (D7); the shared line and its texts are full in the hub |
-| CleanGuys | `/staff/check-ins` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | a late visit arrives as a To do or an alert where the business makes one. To close it: one migration in almashdev/cleanguys adds staff_read photo_checks, staff_read start_checks to app.hub_door_allow; Business admin then lists it by itself |
+| CleanGuys | `/staff/check-ins` | Orders and work | read | Business admin, Orders and work: Job photo checks, Jobs starting soon | creating and changing one runs the business's own pricing and messages (D7) |
 | CleanGuys | `/staff/company-documents` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
 | CleanGuys | `/staff/data-checks` | Orders and work | read | Business admin, Orders and work: Data issues | creating and changing one runs the business's own pricing and messages (D7) |
 | CleanGuys | `/staff/disputes` | Money | read | Business admin, Money: Disputes | moves money or changes a price: decided in the business (D7) |
@@ -201,14 +175,14 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | CleanGuys | `/staff/games` | Running the business | read | Business admin, Running the business and Orders and work: Game prizes, Game claims | changes are made in the business, with its own checks |
 | CleanGuys | `/staff/gift-cards` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes what is owed: decided in the business (D7); what needs a person arrives in the hub as a To do |
 | CleanGuys | `/staff/guide` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
-| CleanGuys | `/staff/incidents` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | each new incident arrives as an alert or a To do; the list of open ones is not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read incidents to app.hub_door_allow; Business admin then lists it by itself |
+| CleanGuys | `/staff/incidents` | Orders and work | read | Business admin, Orders and work: Problems on jobs | creating and changing one runs the business's own pricing and messages (D7) |
 | CleanGuys | `/staff/jobs` | Orders and work | read | Business admin, Orders and work: Jobs | creating and changing one runs the business's own pricing and messages (D7) |
 | CleanGuys | `/staff/jobs/[id]` | Orders and work | read | Business admin, Orders and work: Job (Details on its row in the list) | creating and changing one runs the business's own pricing and messages (D7) |
-| CleanGuys | `/staff/kpis` | Running the business | gap | Opens the business page with SSO (one click from Business admin) | Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read kpis to app.hub_door_allow; Business admin then lists it by itself |
+| CleanGuys | `/staff/kpis` | Running the business | read | Business admin, Running the business: Numbers | changes are made in the business, with its own checks |
 | CleanGuys | `/staff/leads` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | CleanGuys | `/staff/leads/[id]` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | CleanGuys | `/staff/listings` | Running the business | read | Business admin, Running the business: Listings | changes are made in the business, with its own checks |
-| CleanGuys | `/staff/live` | Visitors | gap | Opens the business page with SSO (one click from Business admin) | who is on the site is on the Visitors map; the rest of this page is not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read live_now to app.hub_door_allow; Business admin then lists it by itself |
+| CleanGuys | `/staff/live` | Running the business | read | Business admin, Running the business: Live now | changes are made in the business, with its own checks |
 | CleanGuys | `/staff/messages` | Messages | read | People waiting: every chat and message nobody answered in time, one tap from its conversation | writing to a customer happens in the business (D7); the shared line and its texts are full in the hub |
 | CleanGuys | `/staff/no-access` | One person | deep-link | Opens the business page with SSO (one click from Business admin) | one person's own page (their settings, their day, their sign-in or a form they send), not admin work |
 | CleanGuys | `/staff/payments` | Money | read | Business admin, Money: Payments | moves money or changes a price: decided in the business (D7) |
@@ -217,10 +191,10 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | CleanGuys | `/staff/quotes` | Orders and work | read | Business admin, Orders and work: Quotes | creating and changing one runs the business's own pricing and messages (D7) |
 | CleanGuys | `/staff/quotes/[id]` | Orders and work | read | Business admin, Orders and work: Quote (Details on its row in the list) | creating and changing one runs the business's own pricing and messages (D7) |
 | CleanGuys | `/staff/referrals` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes what is owed: decided in the business (D7); what needs a person arrives in the hub as a To do |
-| CleanGuys | `/staff/reviews` | Content | gap | Opens the business page with SSO (one click from Business admin) | a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself |
+| CleanGuys | `/staff/reviews` | Content and marketing | read | Business admin, Content and marketing: Reviews | publishing and editing happen in the business, with its own checks |
 | CleanGuys | `/staff/schedule` | Running the business | read | Business admin, Running the business: Sched board | changes are made in the business, with its own checks |
 | CleanGuys | `/staff/search` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | searches inside this one business: the hub's Search covers every business |
-| CleanGuys | `/staff/seo` | Content | gap | Opens the business page with SSO (one click from Business admin) | Growth holds the listings and links; the search figures are not in the hub. To close it: one migration in almashdev/cleanguys adds staff_read seo to app.hub_door_allow; Business admin then lists it by itself |
+| CleanGuys | `/staff/seo` | Content and marketing | read | Business admin, Content and marketing: SEO | publishing and editing happen in the business, with its own checks |
 | CleanGuys | `/staff/social` | Approvals | full | Inbox, Approvals: every post of every business, approve or decline with a reason, bulk, keys, swipe |  |
 | CleanGuys | `/staff/subcontractors` | People | read | Business admin, People: Subs | pay and team records are changed in the business |
 | CleanGuys | `/staff/subcontractors/[id]` | People | read | Business admin, People: Sub (Details on its row in the list) | pay and team records are changed in the business |
@@ -248,14 +222,14 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | AdRunners | `/staff/data-checks` | Running the business | read | Business admin, Running the business: Data checks | changes are made in the business, with its own checks |
 | AdRunners | `/staff/deck` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
 | AdRunners | `/staff/disputes` | Money | read | Business admin, Money: Disputes | moves money or changes a price: decided in the business (D7) |
-| AdRunners | `/staff/distributors` | People | gap | Opens the business page with SSO (one click from Business admin) | a new distributor arrives as a To do; the whole list is not in the hub. To close it: one migration in almashdev/adrunners adds staff_read distributors to app.hub_door_allow; Business admin then lists it by itself |
+| AdRunners | `/staff/distributors` | People | read | Business admin, People: Distributors | pay and team records are changed in the business |
 | AdRunners | `/staff/distributors/[id]` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | AdRunners | `/staff/documents` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
 | AdRunners | `/staff/documents/[id]` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
 | AdRunners | `/staff/evidence` | Money | read | Business admin, Money: Evidence | moves money or changes a price: decided in the business (D7) |
 | AdRunners | `/staff/guide` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
 | AdRunners | `/staff/inbox` | Messages | read | People waiting: every chat and message nobody answered in time, one tap from its conversation | writing to a customer happens in the business (D7); the shared line and its texts are full in the hub |
-| AdRunners | `/staff/incidents` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | each new incident arrives as an alert or a To do; the list of open ones is not in the hub. To close it: one migration in almashdev/adrunners adds staff_read incidents to app.hub_door_allow; Business admin then lists it by itself |
+| AdRunners | `/staff/incidents` | Orders and work | read | Business admin, Orders and work: Incidents | creating and changing one runs the business's own pricing and messages (D7) |
 | AdRunners | `/staff/investors` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | private money records of that company: they never leave it |
 | AdRunners | `/staff/leads` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | AdRunners | `/staff/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | replays and heat maps drawn over that site's own pages, from its own recordings |
@@ -273,7 +247,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | AdRunners | `/staff/referral-partners/[id]` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | AdRunners | `/staff/reply-channels` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | AdRunners | `/staff/results` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | a work board of one trade, used in the business by the people who do that work |
-| AdRunners | `/staff/reviews` | Content | gap | Opens the business page with SSO (one click from Business admin) | a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/adrunners adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself |
+| AdRunners | `/staff/reviews` | Content and marketing | read | Business admin, Content and marketing: Reviews | publishing and editing happen in the business, with its own checks |
 | AdRunners | `/staff/routes` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | a work board of one trade, used in the business by the people who do that work |
 | AdRunners | `/staff/routes/[id]` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | AdRunners | `/staff/runs` | Orders and work | read | Business admin, Orders and work: Runs | creating and changing one runs the business's own pricing and messages (D7) |
@@ -285,7 +259,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | AdRunners | `/staff/staff-pages` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | AdRunners | `/staff/supplier-prices` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | AdRunners | `/staff/terms` | Running the business | read | Business admin, Running the business: Terms, Terms pending | changes are made in the business, with its own checks |
-| AdRunners | `/staff/tips` | Money | gap | Opens the business page with SSO (one click from Business admin) | a tip that waits for a name arrives as a To do; what each person is owed is not in the hub. To close it: one migration in almashdev/adrunners adds staff_read tips to app.hub_door_allow; Business admin then lists it by itself |
+| AdRunners | `/staff/tips` | Money | read | Business admin, Money: Tips | moves money or changes a price: decided in the business (D7) |
 | AdRunners | `/staff/todos` | To dos, alerts, activity | full | To dos: every business, close, take, give, snooze, one or many |  |
 | AdRunners | `/staff/unanswered` | Messages | read | People waiting: everyone who waits for an answer, longest first, from every business | the answer is written in the business, where the whole conversation is |
 | AdRunners | `/staff/visitors` | Visitors | full | Visitors: one live map of every business, coloured and filtered by business |  |
@@ -304,7 +278,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | TokenRocket | `/admin/greetings` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | TokenRocket | `/admin/health` | Running the business | read | Business admin, Running the business: Health | changes are made in the business, with its own checks |
 | TokenRocket | `/admin/investors` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | private money records of that company: they never leave it |
-| TokenRocket | `/admin/kpis` | Running the business | gap | Opens the business page with SSO (one click from Business admin) | Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds admin_read kpis to app.hub_door_allow; Business admin then lists it by itself |
+| TokenRocket | `/admin/kpis` | Running the business | read | Business admin, Running the business: Team numbers | changes are made in the business, with its own checks |
 | TokenRocket | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | replays and heat maps drawn over that site's own pages, from its own recordings |
 | TokenRocket | `/admin/notes` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | TokenRocket | `/admin/pages` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
@@ -319,7 +293,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | TokenRocket | `/admin/stats` | Running the business | read | Business admin, Running the business: Stats | changes are made in the business, with its own checks |
 | TokenRocket | `/admin/team` | People | full | Staff, memberships and onboarding live in the hub (one sign-in, roles per business) |  |
 | TokenRocket | `/admin/wallets` | Money | read | Business admin, Money: Wallets | moves money or changes a price: decided in the business (D7) |
-| TokenRocket | `/staff` | Orders and work | read | Business admin, Orders and work and Running the business: Projects, Today, Todos | creating and changing one runs the business's own pricing and messages (D7) |
+| TokenRocket | `/staff` | Orders and work | read | Business admin, Orders and work and Running the business: Projects, Today, Todos, Live now | creating and changing one runs the business's own pricing and messages (D7) |
 | TokenRocket | `/staff/academy` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
 | TokenRocket | `/staff/academy/[slug]` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
 | TokenRocket | `/staff/accounting` | Money | full | Earnings: revenue, net, payouts, outstanding, per business and combined, any range, trends, drill-down |  |
@@ -333,13 +307,13 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | TokenRocket | `/staff/case-studies/[id]` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | TokenRocket | `/staff/chat` | Messages | read | People waiting: every chat and message nobody answered in time, one tap from its conversation | writing to a customer happens in the business (D7); the shared line and its texts are full in the hub |
 | TokenRocket | `/staff/client-reports` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | a work board of one trade, used in the business by the people who do that work |
-| TokenRocket | `/staff/data-checks` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself |
+| TokenRocket | `/staff/data-checks` | Orders and work | read | Business admin, Orders and work: Data checks | creating and changing one runs the business's own pricing and messages (D7) |
 | TokenRocket | `/staff/enquiries` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | TokenRocket | `/staff/guide` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
 | TokenRocket | `/staff/leads` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | TokenRocket | `/staff/leads/[id]` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | TokenRocket | `/staff/leads/origins` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
-| TokenRocket | `/staff/live` | Visitors | gap | Opens the business page with SSO (one click from Business admin) | who is on the site is on the Visitors map; the rest of this page is not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read live to app.hub_door_allow; Business admin then lists it by itself |
+| TokenRocket | `/staff/live` | Running the business | read | Business admin, Running the business: Live now | changes are made in the business, with its own checks |
 | TokenRocket | `/staff/messages` | Messages | read | People waiting: every chat and message nobody answered in time, one tap from its conversation | writing to a customer happens in the business (D7); the shared line and its texts are full in the hub |
 | TokenRocket | `/staff/money` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes what is owed: decided in the business (D7); what needs a person arrives in the hub as a To do |
 | TokenRocket | `/staff/my-page` | One person | deep-link | Opens the business page with SSO (one click from Business admin) | one person's own page (their settings, their day, their sign-in or a form they send), not admin work |
@@ -350,8 +324,8 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | TokenRocket | `/staff/projects/[id]/reports` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | TokenRocket | `/staff/proposals/[id]` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | TokenRocket | `/staff/referrals` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | moves money or changes what is owed: decided in the business (D7); what needs a person arrives in the hub as a To do |
-| TokenRocket | `/staff/reports` | Running the business | gap | Opens the business page with SSO (one click from Business admin) | Reports and The week hold the counts every business sends; its own targets and sources are not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read reports to app.hub_door_allow; Business admin then lists it by itself |
-| TokenRocket | `/staff/reviews` | Content | gap | Opens the business page with SSO (one click from Business admin) | a review that needs a person arrives as an alert or a To do; the list and the average are not in the hub. To close it: one migration in almashdev/tokenrocket.ca adds staff_read reviews to app.hub_door_allow; Business admin then lists it by itself |
+| TokenRocket | `/staff/reports` | Running the business | read | Business admin, Running the business: Reports | changes are made in the business, with its own checks |
+| TokenRocket | `/staff/reviews` | Content | full | Inbox, Approvals: reply to or hide a review, publish or hide (where the business moderates) |  |
 | TokenRocket | `/staff/social` | Approvals | full | Inbox, Approvals: every post of every business, approve or decline with a reason, bulk, keys, swipe |  |
 | TokenRocket | `/staff/tasks` | To dos, alerts, activity | full | To dos: every business, close, take, give, snooze, one or many |  |
 | TokenRocket | `/staff/to-sign` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
@@ -363,13 +337,13 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | EJAR | `/admin/access` | Running the business | read | Business admin, Running the business: Permissions | changes are made in the business, with its own checks |
 | EJAR | `/admin/agents` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | the business's own role agents, with its rules and answers: the hub's Agents page runs the agents of the shared line |
 | EJAR | `/admin/attributes` | Running the business | read | Business admin, Running the business: Attributes | changes are made in the business, with its own checks |
-| EJAR | `/admin/audit` | Audit | gap | Opens the business page with SSO (one click from Business admin) | Activity shows what people did and Audit what was done from the hub; the whole log of the business is not in the hub. To close it: one migration in almashdev/ajar adds admin_read audit to app.hub_door_allow; Business admin then lists it by itself |
+| EJAR | `/admin/audit` | Running the business | read | Business admin, Running the business: Audit log | changes are made in the business, with its own checks |
 | EJAR | `/admin/categories` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | EJAR | `/admin/checkout-steps` | Running the business | read | Business admin, Running the business: Checkout steps | changes are made in the business, with its own checks |
 | EJAR | `/admin/content` | Content and marketing | read | Business admin, Content and marketing: Content | publishing and editing happen in the business, with its own checks |
 | EJAR | `/admin/deck` | Training | deep-link | Opens the business page with SSO (one click from Business admin) | training for that business's own staff: each person's progress and the guides belong to the pages they explain |
 | EJAR | `/admin/game` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
-| EJAR | `/admin/health` | Running the business | gap | Opens the business page with SSO (one click from Business admin) | Businesses checks that the site is up and its schema is right; the rest of this page is not in the hub. To close it: one migration in almashdev/ajar adds admin_read site_health to app.hub_door_allow; Business admin then lists it by itself |
+| EJAR | `/admin/health` | Running the business | read | Business admin, Running the business: Site health | changes are made in the business, with its own checks |
 | EJAR | `/admin/investors` | Money | deep-link | Opens the business page with SSO (one click from Business admin) | private money records of that company: they never leave it |
 | EJAR | `/admin/lens` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | replays and heat maps drawn over that site's own pages, from its own recordings |
 | EJAR | `/admin/lister-fields` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
@@ -395,7 +369,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | EJAR | `/staff/bug-reports` | Running the business | read | Inbox: each new report, as an approval or a To do | the pictures, the browser log and the answer stay with the report in the business |
 | EJAR | `/staff/catalog` | Running the business | read | Business admin, Running the business: Catalog | changes are made in the business, with its own checks |
 | EJAR | `/staff/chat` | Messages | read | People waiting: every chat and message nobody answered in time, one tap from its conversation | writing to a customer happens in the business (D7); the shared line and its texts are full in the hub |
-| EJAR | `/staff/checkins` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | a late visit arrives as a To do or an alert where the business makes one. To close it: one migration in almashdev/ajar adds staff_read checkin_queue to app.hub_door_allow; Business admin then lists it by itself |
+| EJAR | `/staff/checkins` | Orders and work | read | Business admin, Orders and work: Check-in visits | creating and changing one runs the business's own pricing and messages (D7) |
 | EJAR | `/staff/checkins/[id]` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | EJAR | `/staff/checklists` | Running the business | read | Business admin, Running the business: Checklists | changes are made in the business, with its own checks |
 | EJAR | `/staff/claims` | Orders and work | read | Business admin, Orders and work: Claims | creating and changing one runs the business's own pricing and messages (D7) |
@@ -403,7 +377,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | EJAR | `/staff/collections` | Running the business | read | Business admin, Running the business: Collections | changes are made in the business, with its own checks |
 | EJAR | `/staff/companies` | Customers | read | Business admin, Customers: Companies | edits to a record stay in the business (its own forms and rules) |
 | EJAR | `/staff/currencies` | Running the business | read | Business admin, Running the business: Currencies | changes are made in the business, with its own checks |
-| EJAR | `/staff/data-checks` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/ajar adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself |
+| EJAR | `/staff/data-checks` | Orders and work | read | Business admin, Orders and work: Data checks | creating and changing one runs the business's own pricing and messages (D7) |
 | EJAR | `/staff/deposits` | Money | read | Business admin, Money: Deposits | moves money or changes a price: decided in the business (D7) |
 | EJAR | `/staff/documents` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
 | EJAR | `/staff/documents/[id]` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
@@ -415,7 +389,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | EJAR | `/staff/leads` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | EJAR | `/staff/leads/[id]` | Leads | full | Leads: every business, assign, status, note (live, 30 s cache) |  |
 | EJAR | `/staff/listers` | Customers | read | Customers: the directory across businesses, consent shown read only | edits to a record stay in the business (its own forms and rules) |
-| EJAR | `/staff/listings` | Content | gap | Opens the business page with SSO (one click from Business admin) | a listing to check is in the Inbox; the whole list is not in the hub. To close it: one migration in almashdev/ajar adds staff_read listings to app.hub_door_allow; Business admin then lists it by itself |
+| EJAR | `/staff/listings` | Content and marketing | read | Business admin, Content and marketing: Listings | publishing and editing happen in the business, with its own checks |
 | EJAR | `/staff/listings/renders` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | EJAR | `/staff/live` | Running the business | read | Business admin, Running the business: Live | changes are made in the business, with its own checks |
 | EJAR | `/staff/money` | Money | read | Business admin, Money: Money | moves money or changes a price: decided in the business (D7) |
@@ -434,7 +408,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | EJAR | `/staff/sales` | Orders and work | read | Business admin, Orders and work: Sales | creating and changing one runs the business's own pricing and messages (D7) |
 | EJAR | `/staff/scripts` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | a form with the business's own checks and wording, changed now and then, not daily work across businesses |
 | EJAR | `/staff/search` | Running the business | deep-link | Opens the business page with SSO (one click from Business admin) | searches inside this one business: the hub's Search covers every business |
-| EJAR | `/staff/search-console` | Content | gap | Opens the business page with SSO (one click from Business admin) | Growth holds the listings and links; the search figures are not in the hub. To close it: one migration in almashdev/ajar adds staff_read search_console to app.hub_door_allow; Business admin then lists it by itself |
+| EJAR | `/staff/search-console` | Content and marketing | read | Business admin, Content and marketing: Search Console | publishing and editing happen in the business, with its own checks |
 | EJAR | `/staff/social` | Approvals | full | Inbox, Approvals: every post of every business, approve or decline with a reason, bulk, keys, swipe |  |
 | EJAR | `/staff/sourcing` | Orders and work | read | Business admin, Orders and work: Rental businesses | creating and changing one runs the business's own pricing and messages (D7) |
 | EJAR | `/staff/sponsored` | Running the business | read | Business admin, Running the business: Sponsored | changes are made in the business, with its own checks |
@@ -475,13 +449,13 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | Boook | `/staff/bug` | One person | deep-link | Opens the business page with SSO (one click from Business admin) | one person's own page (their settings, their day, their sign-in or a form they send), not admin work |
 | Boook | `/staff/bug-reports` | Running the business | read | Inbox: each new report, as an approval or a To do | the pictures, the browser log and the answer stay with the report in the business |
 | Boook | `/staff/calendar` | Orders and work | read | Business admin, Orders and work: Calendar | creating and changing one runs the business's own pricing and messages (D7) |
-| Boook | `/staff/checkins` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | a late visit arrives as a To do or an alert where the business makes one. To close it: one migration in almashdev/boook.ca adds staff_read checkin_queue to app.hub_door_allow; Business admin then lists it by itself |
+| Boook | `/staff/checkins` | Orders and work | read | Business admin, Orders and work: Check-ins | creating and changing one runs the business's own pricing and messages (D7) |
 | Boook | `/staff/checkins/[id]` | One record | deep-link | Opens the business page with SSO (one click from Business admin) | the page of one record, with its own buttons: a row, To do or alert about it in the hub opens it there |
 | Boook | `/staff/commissions` | Money | read | Business admin, Money: Commissions | moves money or changes a price: decided in the business (D7) |
 | Boook | `/staff/company` | Customers | read | Business admin, Customers: Company | edits to a record stay in the business (its own forms and rules) |
 | Boook | `/staff/crew-plan` | Orders and work | deep-link | Opens the business page with SSO (one click from Business admin) | a work board of one trade, used in the business by the people who do that work |
 | Boook | `/staff/daily` | One person | deep-link | Opens the business page with SSO (one click from Business admin) | one person's own page (their settings, their day, their sign-in or a form they send), not admin work |
-| Boook | `/staff/data-checks` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/boook.ca adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself |
+| Boook | `/staff/data-checks` | Orders and work | read | Business admin, Orders and work: Data checks | creating and changing one runs the business's own pricing and messages (D7) |
 | Boook | `/staff/deposits` | Money | read | Business admin, Money: Deposits | moves money or changes a price: decided in the business (D7) |
 | Boook | `/staff/documents` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
 | Boook | `/staff/documents/[id]` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
@@ -565,7 +539,7 @@ What each business puts in the Inbox for a decision. Anything else that needs a 
 | BuyBack Program | `/staff/commissions` | Money | read | Business admin, Money: Commissions view | moves money or changes a price: decided in the business (D7) |
 | BuyBack Program | `/staff/connect` | One person | deep-link | Opens the business page with SSO (one click from Business admin) | one person's own page (their settings, their day, their sign-in or a form they send), not admin work |
 | BuyBack Program | `/staff/dashboard` | Orders and work | read | Business admin, Orders and work: Sales dashboard | creating and changing one runs the business's own pricing and messages (D7) |
-| BuyBack Program | `/staff/data-checks` | Orders and work | gap | Opens the business page with SSO (one click from Business admin) | the site asks the customers by itself; who still owes an answer is not in the hub. To close it: one migration in almashdev/buybackprogram.ca adds staff_read data_checks to app.hub_door_allow; Business admin then lists it by itself |
+| BuyBack Program | `/staff/data-checks` | Orders and work | read | Business admin, Orders and work: Data checks | creating and changing one runs the business's own pricing and messages (D7) |
 | BuyBack Program | `/staff/disputes` | Money | read | Business admin, Money: Disputes | moves money or changes a price: decided in the business (D7) |
 | BuyBack Program | `/staff/disputes/[id]` | Money | read | Business admin, Money: Dispute pack (Details on its row in the list) | moves money or changes a price: decided in the business (D7) |
 | BuyBack Program | `/staff/documents` | People | deep-link | Opens the business page with SSO (one click from Business admin) | papers are opened, signed and kept in the business: one that waits for a signature opens a To do, and To dos are in the hub |
