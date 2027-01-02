@@ -25,6 +25,14 @@ export function typingFor(label: string): Typing {
   return {};
 }
 
+/** Spread after a field's own props. A form that passes "default" (or an empty keyboard) for every plain field has not chosen one: a
+ *  phone number or an email address still gets its own keys. A keyboard the field does name, a long box and a password keep theirs. */
+export function labelKeys(p: { label: string; keyboardType?: string; multiline?: boolean; secureTextEntry?: boolean }): Omit<Typing, 'autoComplete' | 'textContentType'> {
+  if (p.multiline || p.secureTextEntry || (p.keyboardType && p.keyboardType !== 'default')) return {};
+  const t = typingFor(p.label);
+  return t.keyboardType === 'email-address' ? { keyboardType: t.keyboardType, autoCapitalize: 'none', autoCorrect: false } : t.keyboardType ? { keyboardType: t.keyboardType } : {};
+}
+
 /** An amount as a person wrote it, ready for Number(): "$1,250.00" and "1,250" are 1250, "12,50" is 12.50, "0,005" is 0.005. A comma with
  *  three digits after it parts the thousands; any other single comma is the point of a keyboard that writes 12,50. In place of
  *  replace(/[$,\s]/g, ''), on the phone and on the server. */
