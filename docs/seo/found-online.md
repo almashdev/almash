@@ -1,6 +1,6 @@
 # Found online: search engines and AI answers, per business
 
-REQ-151, REQ-152, REQ-153. The weekly check adds a row to "Results"; the questions never change, so weeks compare.
+REQ-151, REQ-152, REQ-153. The weekly check adds a row to "Results"; the questions never change, so weeks compare. The target is 100% on every engine: `every-search-plan.md` (REQ-163).
 
 ## Before, January 1 2027
 
