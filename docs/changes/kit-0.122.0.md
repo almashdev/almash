@@ -11,3 +11,13 @@ Found in a business that has both `inbox` and `mail-answer` (every email becomes
 Test: `src/sql/tests/after/inbox-leads.sql`.
 
 A brand's steps: a brand without the inbox takes it from this tag. One that has it from 0.121.0 writes `_inbox_mails`, `_inbox_all`, `_inbox_near`, `_inbox_after` and `inbox_forget` again from this template in its next migration, and looks at its own `_inbox_lead_answered`.
+
+Found by a review of the first business that installed it, and repaired here:
+
+- "Take from" a colleague takes the chat too, and "Give back" gives it back, so the next answer is accepted.
+- An answer by email goes where they wrote last, also when that was a form or a chat.
+- `app._inbox_sees_aside(staff)`: a business can keep sign-in codes, bank notices and advertising from some roles. True by default.
+- `app.inbound_mail_clean` reads the mail once, not once for each old mail.
+- On a phone the two buttons of "Is this ...?" stand on one line.
+
+Released together with 0.123.0: there is no tag of its own.

@@ -11,10 +11,10 @@ begin
 end $$;
 revoke all on function app.todo_admin_role() from public, anon, authenticated, service_role;
 create trigger todo_admin_role before insert on app.todo for each row
-  when (new.role is null and split_part(new.source, ':', 1) in ('bug', 'crash', 'heal', 'heal_breaker', 'ai_spend_alert', 'ai_spend_stop', 'social'))
+  when (new.role is null and split_part(new.source, ':', 1) in ('bug', 'crash', 'heal', 'heal_breaker', 'ai_spend_alert', 'ai_spend_stop', 'social', 'slow_pages'))
   execute function app.todo_admin_role();
 update app.todo set role = 'admin'
-  where role is null and split_part(source, ':', 1) in ('bug', 'crash', 'heal', 'heal_breaker', 'ai_spend_alert', 'ai_spend_stop', 'social');
+  where role is null and split_part(source, ':', 1) in ('bug', 'crash', 'heal', 'heal_breaker', 'ai_spend_alert', 'ai_spend_stop', 'social', 'slow_pages');
 
 -- An Admin To do shows to Admins and to the person one of them gave it to. With no signed-in person it stays hidden.
 create function app.todo_seen(p_role text, p_person uuid) returns boolean

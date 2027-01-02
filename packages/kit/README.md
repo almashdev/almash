@@ -12,6 +12,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.121.22 (REQ-156): `almash-check-notification-registry` also fails on an alert, To do or email link that opens no page, and on a date written "Jan 02 14:05" (`bin/alert-links.mjs`, `docs/notifications/links.json`): docs/changes/kit-0.121.22.md.
 
+0.123.0 (REQ-150): a failed job stays visible until its next good run (`heal`, src/heal/README.md); `mail-in/MailAside` with `sql/mail-aside.sql.tmpl`: emails that were set aside, with "This is a customer"; `page-time` with `sql/slow-pages.sql.tmpl`: which staff pages open slowly, one To do a day: docs/changes/kit-0.123.0.md.
+
 0.121.0 (REQ-150): `inbox` with `sql/inbox.sql.tmpl`: one inbox for staff over the chats, emails, texts and forms a business already keeps, and one history for each customer: docs/changes/kit-0.121.0.md.
 
 0.120.6 (REQ-142, REQ-145): the line of the live chat never lies over a field or a send button; `sql/mail-holder.sql.tmpl`: docs/changes/kit-0.120.6.md.
