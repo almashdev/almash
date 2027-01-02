@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readWhatsapp, sendWhatsapp, verifyWhatsapp } from './whatsapp.ts';
-import { sendStaffMessage, staffAnswerRoute } from './hub-staff.ts';
+import { sendStaffMessage, staffAnswerRoute, staffMessageFates } from './hub-staff.ts';
 import { composeText } from './messages.ts';
 import { plainSigns, smsSegments } from './sms.ts';
 import { runReach } from '../reach/server.ts';
@@ -43,6 +43,14 @@ test('a template carries its words as variables; with no key nothing is sent', a
   assert.equal(sent.length, 1);
 });
 
+test('only a clear no means that it did not go; the reports of one message go to their own address', async () => {
+  const got: string[] = [], answer = (r: () => Response) => (async (_u: string, i: RequestInit) => { got.push(String(i.body)); return r(); }) as unknown as typeof fetch;
+  const refused = async (r: () => Response) => { const s = await sendWhatsapp({ key: 'k', from: US, to: HIM, text: 'x', reports: 'https://hub.example.test/w?m=1' }, answer(r)); return s.ok ? 'ok' : s.refused; };
+  const st = (status: number) => () => Response.json({ errors: [{ title: 'x' }] }, { status });
+  assert.deepEqual([await refused(st(400)), await refused(st(422)), await refused(st(429)), await refused(st(408)), await refused(st(500)), await refused(st(503)), await refused(() => { throw new Error('timeout'); })], [true, true, true, false, false, false, false]);
+  assert.equal((JSON.parse(got[0]!) as { webhook_url: string }).webhook_url, 'https://hub.example.test/w?m=1');
+});
+
 test('one curly sign costs as much as a second text, so it becomes plain', () => {
   const c = (n: number) => String.fromCharCode(n), odd = `It${c(8217)}s ${c(8220)}late${c(8221)} ${c(8212)} call${c(8230)}${c(8203)}`;
   assert.equal(plainSigns(odd), 'It\'s "late" - call...');
@@ -72,6 +80,13 @@ test('the minute job reports every message and calls off what was opened since',
     assert.deepEqual(await runReach(rpc, hub, h.f), { sent: 1, failed: 1 });
     assert.deepEqual(calls.filter((c) => c[0] === 'reach_done').map((c) => (c[1] as { ok: boolean }).ok), [true, false]);
     assert.deepEqual(h.seen[2]!.body, { called_off: ['reach-9'] });
+    // what the hub took before: its end comes back, and a hub that says nothing is no answer
+    const f = answers([200, { data: { results: [{ key: 'reach-7', state: 'failed', channel: 'text', error: 'No.' }] } }]), told: unknown[] = [];
+    const later = async <T,>(name: string, args?: Record<string, unknown>): Promise<T> => { if (name === 'reach_settle') told.push(args!.p); return (name === 'reach_waiting' ? ['7'] : name === 'reach_due' ? [] : null) as T; };
+    await runReach(later, hub, f.f); await runReach(later, hub, answers([503, {}]).f);
+    assert.deepEqual(f.seen[0]!.body, { results: ['reach-7'] });
+    assert.deepEqual(told, [[{ id: '7', state: 'failed', channel: 'text', error: 'No.' }], []]);
+    assert.equal(await staffMessageFates(hub, ['7'], answers([503, {}]).f), null);
     calls.length = 0; await runReach(rpc, null);
     assert.deepEqual(calls.filter((c) => c[0] === 'reach_done').map((c) => (c[1] as { final: boolean }).final), [true, true], 'no hub: not tried for ever');
   } finally { console.warn = warn; }

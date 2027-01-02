@@ -26,17 +26,15 @@ export async function waAnswer(c: Came): Promise<void> {
     reply = r.ok && typeof r.data?.reply === 'string' && r.data.reply ? r.data.reply.slice(0, 900) : 'That could not be answered here. Open it in the app, please.';
   }
   if (!reply) return;
-  const s = await sendWa(c.from, c.to, reply);
+  const s = await sendWa({ from: c.from, to: c.to, text: reply });
   if (!s.ok) console.error('[hub] a word back on WhatsApp was not sent', s.error);
 }
-/** Delivered, read or failed. The provider can be faster than our own note of the send: one more look after three seconds. */
-export async function waStatus(s: WhatsappStatus): Promise<void> {
-  const look = () => call<{ found: boolean; send?: Out | null }>('comms_wa_status', json(s));
-  let r = await look();
-  if (!r.found) { await new Promise((done) => setTimeout(done, 3000)); r = await look(); }
-  if (r.send) await sendAsText(r.send);
-}
-/** Every minute: a WhatsApp nobody received goes as a text. */
+/** Delivered, read or failed: written down before the provider has its 200, also when our own note of the send is not there yet. failed: a text goes
+ *  now (whatsappMinute). out: our own id, from the address we gave with the message. */
+export const waStatus = (s: WhatsappStatus, out: string | null): Promise<{ found: boolean; failed?: boolean }> => call('comms_wa_status', json({ ...s, out }));
+/** Every minute, and at once after a failure: what WhatsApp did not deliver goes as a text. One that fails never stops the others. */
 export async function whatsappMinute(): Promise<void> {
-  for (const m of await call<Out[]>('comms_wa_due')) await sendAsText(m);
+  for (const m of await call<Out[]>('comms_wa_due')) {
+    try { await sendAsText(m); } catch (e) { console.error('[hub] a text after WhatsApp was not sent', m.id, (e as Error).message); }
+  }
 }

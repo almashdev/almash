@@ -6,12 +6,13 @@ Everything starts off. `staff_reach_set.is_on` is false, `staff_reach_kind` is e
 | Rule | Value |
 |---|---|
 | Wait before the next way | 5 minutes urgent, 10 normal, 60 for what can wait (settings). No wait for a person with no device |
-| WhatsApp not delivered | the hub sends the text after 5 more minutes, or at once when WhatsApp says it failed |
+| WhatsApp not delivered | the hub sends the text after 5 more minutes, or at once when WhatsApp says it failed or clearly refuses it. No answer from WhatsApp is no refusal: the hub waits for the report |
+| What it says | the brand, one neutral line for that alert (`staff_reach_kind.line`) and the link. The alert's own title can name a customer, so it stays behind the link: a phone shows these on its lock screen |
 | Quiet hours and focus | it waits for their end. Urgent goes at once |
 | Dropped | opened, put off, done, the person left, older than 3 hours, or over 10 that day (urgent ones not counted) |
-| The same alert about the same page | one message in 30 minutes |
+| Another alert with the same code about the same page | the waiting message becomes about the newest, and urgent when that one is. Went already: the next message waits until 30 minutes are over, an urgent one does not. None is lost |
 | A question of an agent | app and WhatsApp only, with numbered answers. Never a text, never an email from here |
-| The hub cannot send | an email through your hook, else it is written down as failed |
+| The hub cannot send, or what it took never arrived | an email through your hook, unless they opened it since, else it is written down as failed. The minute job asks the hub (`reach_waiting`, `reach_settle`). A WhatsApp nobody can account for after 30 minutes counts as failed |
 
 ## Who it fits
 Read from each repository's `main` on January 2. No business texts its staff today: every text queue goes to customers. Every business except PiggyBank has `app.alert`, `app.alert_prefs` and `app.alert_rule`.
@@ -32,7 +33,7 @@ PiggyBank stands alone: nothing there calls or names the hub. Its rules send the
 
 ## Wire a business (on the shared line)
 1. **SQL.** One migration: `alerts.sql.tmpl` is there already; fill `staff-reach.sql.tmpl` (`{{STAFF_TABLE}}`, `{{STAFF_ACTIVE}}`, `{{STAFF_ADMIN}}` as for chat, `{{TIMEZONE}}`). `app.staff.id` must be the hub's staff id, which it is for every business on the hub sign-in. The change record also needs `app.audit_log (actor, action, subject, detail)`.
-2. **Names.** `update app.staff_reach_set set brand = 'Ajar', site = 'https://ajar.rent';`
+2. **Names and lines.** `update app.staff_reach_set set brand = 'Ajar', site = 'https://ajar.rent';` Then one neutral line for each alert an Admin may choose, off: `insert into app.staff_reach_kind (code, line, is_on) values ('lead_new', 'A new lead waits.', false), ...`. No name, amount, address or number in it. Without a line it says "Something new needs you."
 3. **Hooks**, in the same migration, same signatures:
 
 | Hook | Say |
@@ -60,15 +61,15 @@ To connect it, the owner needs: a number on WhatsApp through Telnyx, `TELNYX_API
 
 | Template | Words |
 |---|---|
-| for staff | `Message from your team: {{1}} Reply here if you need us.` |
+| for staff | `Message from your team: {{1}} Open the app to answer.` |
 | for a first message to a customer | `Hello, a message from our team: {{1}} You can reply to this message.` |
 
-Then Phone > WhatsApp in the hub: number, template names, On. Without the staff template, staff get WhatsApp only within 24 hours of writing there, and a text otherwise. Without the first-message template we answer on WhatsApp and never write first.
+Then Phone > WhatsApp in the hub: number, template names, On. Without the staff template, staff get WhatsApp only within 24 hours of writing there, and a text otherwise. Nobody reads what staff write back there, except the number of an answer: they are told once in 12 hours to write in the app, and it opens no customer conversation. Without the first-message template we answer on WhatsApp and never write first.
 
 ## Calls for the engine
 | Call | Arguments | Answer |
 |---|---|---|
-| `app.reach_ask` | `p_staff uuid, p_ref uuid` (the question), `p_title text, p_url text` (starts with `/`), `p_ask jsonb {body, options: [{label, note}] at most 8, allow_text}`, `p_urgent boolean` | the id of the message, or null when it is off or `agent_question` is not on the list. Once for each person and question. Money out: no options and `allow_text: false`, so it only links |
+| `app.reach_ask` | `p_staff uuid, p_ref uuid` (the question), `p_title text, p_url text` (starts with `/`), `p_ask jsonb {body, options: [{label, note}] at most 8, allow_text}`, `p_urgent boolean` | the id of the message, or null when it is off or `agent_question` is not on the list. Once for each person and question. The message brings the title and the answers, never `body`: what was found stays behind the link. So the title names no customer. Money out: no options and `allow_text: false`, so it only links |
 | `app.reach_put` | `p_staff, p_ref, p_code, p_title, p_url, p_urgent` | the same, for an alert that is not in `app.alert` |
 | `POST /internal/v1/comms/answer` on the business (`staffAnswerRoute`) | `{question_id, staff_id, option: 0.. or null, words: text or null}` | `{data: {reply}}`: the sentence that goes back on WhatsApp |
 | `POST hub /internal/v1/comms/text` | as today, with `by: 'whatsapp'` when the agent or the person picks WhatsApp | `channel: 'whatsapp'` or `'text'`. 409 `held` with the reason in plain words when WhatsApp is not possible. Without `by`, an answer goes where the customer wrote last |

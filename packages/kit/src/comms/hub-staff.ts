@@ -10,7 +10,7 @@ export interface StaffAsk { id: string; title: string; body?: string | null; url
 export interface StaffMessage { id: string; staff_id: string; body: string; urgent: boolean; ask?: StaffAsk | null }
 export type StaffSent = { ok: true; channel: 'whatsapp' | 'text' } | { ok: false; error: string; final: boolean };
 
-async function post(c: HubCallConfig, body: unknown, key: string | null, fetcher: typeof fetch): Promise<{ status: number; j: { data?: { channel?: string }; error?: { message?: string } } | null }> {
+async function post(c: HubCallConfig, body: unknown, key: string | null, fetcher: typeof fetch): Promise<{ status: number; j: { data?: { channel?: string; results?: unknown }; error?: { message?: string } } | null }> {
   const raw = JSON.stringify(body);
   const r = await fetcher(c.base.replace(/\/$/, '') + HUB_STAFF_PATH, { method: 'POST', body: raw, cache: 'no-store', signal: AbortSignal.timeout(20_000),
     headers: { 'content-type': 'application/json', ...(key ? { 'idempotency-key': key } : {}), ...signRequest({ keyId: c.keyId, secret: c.secret, method: 'POST', pathAndQuery: HUB_STAFF_PATH, body: raw }) } });
@@ -23,6 +23,13 @@ export async function sendStaffMessage(c: HubCallConfig, m: StaffMessage, fetche
     if (status === 200 && j?.data) return { ok: true, channel: j.data.channel === 'whatsapp' ? 'whatsapp' : 'text' };
     return { ok: false, error: (j?.error?.message ?? `The hub answered ${status}.`).slice(0, 300), final: status === 403 || status === 409 || status === 422 };
   } catch { return { ok: false, error: 'The hub did not answer.', final: false }; }
+}
+/** What became of messages the hub took: waiting, arrived, or failed on WhatsApp and as a text. Null: the hub did not say. */
+export interface StaffFate { id: string; state: 'waiting' | 'arrived' | 'failed'; channel: 'whatsapp' | 'text'; error: string | null }
+export async function staffMessageFates(c: HubCallConfig, ids: readonly string[], fetcher: typeof fetch = fetch): Promise<StaffFate[] | null> {
+  const r = await post(c, { results: ids.map((id) => `reach-${id}`) }, null, fetcher).catch(() => null), rows = r?.status === 200 ? r.j?.data?.results : null;
+  if (!Array.isArray(rows)) return null;
+  return (rows as Array<Omit<StaffFate, 'id'> & { key: string }>).map(({ key, state, channel, error }) => ({ id: String(key).replace(/^reach-/, ''), state, channel, error }));
 }
 /** They opened it after the WhatsApp went: no text follows. */
 export async function callOffStaffMessages(c: HubCallConfig, ids: readonly string[], fetcher: typeof fetch = fetch): Promise<void> {

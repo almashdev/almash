@@ -1,11 +1,13 @@
 -- 0060_whatsapp: WhatsApp on the shared line, and a message to one of our own people (REQ-161). See docs/changes/hub-0060.md.
 -- Tests: hub/db/tests/50_whatsapp.sql. A WhatsApp message is a text that came another way: the same thread, so STOP, the waiting list, who answers and the
 -- limits are the ones of texts. Only the door a text leaves by is new:
---   1. Their last message came by WhatsApp in the last 24 hours: ours goes there. Refused or failed: it goes as a text at once.
+--   1. Their last message came by WhatsApp in the last 24 hours: ours goes there. Refused or failed: it goes as a text at once. No answer from the
+--      provider: nobody knows whether it went, so it waits for the delivery report, and goes as a text after 5 minutes without one.
 --   2. Whoever writes one can choose WhatsApp (by: whatsapp). Later than 24 hours after their last WhatsApp, Meta takes only a template it approved.
 --      Only to somebody we know or who wrote to us, never after STOP. Not delivered in 15 minutes: it goes as a text. Marketing never goes by WhatsApp.
 --   3. A business's alert to its staff (app.comms_staff_request) names the person, never a number: WhatsApp first, a text when it is not delivered in 5
---      minutes. It is not a customer conversation: the phone inbox does not show it.
+--      minutes. It is not a customer conversation: the phone inbox does not show it, nor what they write back. The business asks what became of it
+--      (app.comms_staff_state) and sends its email when nothing arrived.
 --   4. A question of an agent has numbered answers. No two questions on one phone have the same numbers, whatever business asks. It is never a text.
 -- Off until the owner sets the number, the templates and the switch (comms.whatsapp) and the keys are on the server: every text goes as before.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
@@ -24,14 +26,18 @@ alter table hub.comms_text_out add column via text not null default 'sms' check 
   add column written boolean not null default false,             -- a person or an agent wrote it, not a fixed notice
   add column by_template boolean not null default false,
   add column delivered_at timestamptz, add column wa_failed_at timestamptz,
+  add column try_at timestamptz not null default now(),         -- when it was last given out to be sent
   add column to_staff uuid references hub.staff on delete cascade,
   alter column thread_id drop not null,
   add constraint comms_text_out_to_whom check (thread_id is not null or to_staff is not null);
 create index on hub.comms_text_out (to_staff, created_at desc);
 create index comms_text_out_whatsapp on hub.comms_text_out (sent_at) where via = 'whatsapp' and status = 'sent' and delivered_at is null;
+create index comms_text_out_staff_open on hub.comms_text_out (try_at) where to_staff is not null and status = 'approved';
+create index comms_text_out_ext on hub.comms_text_out (ext_id) where ext_id is not null;
 -- when a number last wrote on WhatsApp: Meta's 24 hours count from it. Staff who only answer questions have no thread, so it stands here
 create table hub.comms_wa_window (e164 text primary key check (e164 ~ '^\+[1-9][0-9]{6,14}$'), in_at timestamptz not null);
-create table hub.comms_wa_seen (ext_id text primary key check (length(ext_id) between 1 and 128), at timestamptz not null default now());
+-- each message of a delivery once; and, as 'st:<id>', what WhatsApp said about one of ours (fate), which can be here before our own note of the send
+create table hub.comms_wa_seen (ext_id text primary key check (length(ext_id) between 1 and 128), at timestamptz not null default now(), fate text check (fate in ('delivered', 'read', 'failed')));
 create table hub.comms_ask (
   id          uuid primary key default gen_random_uuid(),
   text_out_id uuid not null unique references hub.comms_text_out on delete cascade,
@@ -106,52 +112,68 @@ begin
     'params', jsonb_build_array(left(btrim(regexp_replace(regexp_replace(o.body, '\s*\n\s*', case when v_ask then ' / ' else ' ' end, 'g'), '\s+', ' ', 'g')), 900))) end;
 end $$;
 
--- WhatsApp took it. This says nothing about Quo, so it ends no alert about texts
+-- What WhatsApp said about one of ours, by its id or by ours. 'wa-out:<our id>' stands where its id is not known: it did not answer, or gave none
+create function app._wa_fate(p_id uuid, p_ext_id text) returns text language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select f.fate from hub.comms_wa_seen f where f.ext_id in ('st:' || p_ext_id, 'st:wa-out:' || p_id) and f.fate is not null order by f.fate = 'failed' limit 1 $$;
+-- WhatsApp took it, or did not answer. This says nothing about Quo, so it ends no alert about texts
 create function app.comms_wa_done(p_id uuid, p_ext_id text, p_template boolean) returns void language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare o hub.comms_text_out;
 begin
-  update hub.comms_text_out set status = 'sent', via = 'whatsapp', ext_id = left(p_ext_id, 128), by_template = coalesce(p_template, false), sent_at = now(), error = null
+  update hub.comms_text_out set status = 'sent', via = 'whatsapp', ext_id = left(p_ext_id, 128), by_template = coalesce(p_template, false), sent_at = now(), error = null,
+         delivered_at = case when app._wa_fate(p_id, left(p_ext_id, 128)) in ('delivered', 'read') then now() end
    where id = p_id and status = 'approved' and p_ext_id is not null returning * into o;
   -- null: WhatsApp refused it, and it goes as a text
   if p_ext_id is null then update hub.comms_text_out set wa_failed_at = now() where id = p_id and status = 'approved'; return; end if;
   if o.id is null or o.to_staff is not null then return; end if;
   update hub.phone_thread set last_at = now() where id = o.thread_id;
-  insert into hub.comms_event (thread_id, ext_id, channel, direction, at, status, text_length, body, via) values (o.thread_id, o.ext_id, 'text', 'out', now(), 'sent', o.text_length, o.body, 'whatsapp')
+  insert into hub.comms_event (thread_id, ext_id, channel, direction, at, status, text_length, body, via) values (o.thread_id, o.ext_id, 'text', 'out', now(), case when o.delivered_at is null then 'sent' else 'delivered' end, o.text_length, o.body, 'whatsapp')
   on conflict (ext_id) do nothing;
 end $$;
 -- one that WhatsApp did not deliver, as a text: {id, from, to, body} to send, or null. Never a question, never after STOP, once
 create function app._wa_to_text(p_id uuid) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare o hub.comms_text_out; v_to text; v_why text;
 begin
-  select * into o from hub.comms_text_out where id = p_id and via = 'whatsapp' and status = 'sent' and wa_failed_at is null for update;
+  select * into o from hub.comms_text_out where id = p_id and via = 'whatsapp' and status = 'sent' and wa_failed_at is null and delivered_at is null for update;
   if not found then return null; end if;
   v_to := coalesce((select phone_e164 from hub.staff where id = o.to_staff and status = 'active'), (select e164 from hub.phone_thread where id = o.thread_id));
   v_why := case when o.about_kind = 'agent_question' then 'WhatsApp did not deliver it. The question is in the app.' when v_to is null then 'No phone number on file.'
     when exists (select 1 from hub.phone_thread t where t.e164 = v_to and t.marketing_opt_out_at is not null) then 'WhatsApp did not deliver it, and they asked for no more messages.'
     when o.sent_at < now() - interval '1 day' then 'WhatsApp did not deliver it, and it is too old for a text.' end;
   update hub.comms_event set status = 'failed' where ext_id = o.ext_id and via = 'whatsapp';
-  update hub.comms_text_out set wa_failed_at = now(), via = 'sms', ext_id = null, sent_at = null, status = case when v_why is null then 'approved' else 'failed' end, error = v_why where id = o.id;
+  update hub.comms_text_out set wa_failed_at = now(), try_at = now(), via = 'sms', ext_id = null, sent_at = null, status = case when v_why is null then 'approved' else 'failed' end, error = v_why where id = o.id;
   return case when v_why is null then jsonb_build_object('id', o.id, 'from', (select e164 from hub.comms_line where id = o.line_id), 'to', v_to, 'body', o.body) end;
 end $$;
--- what WhatsApp says about one of ours. {found, send}: send is the text that goes now
+-- What WhatsApp says about one of ours: {id, status, out}. out is our own id, from the address we gave with the message. It is written down whatever we
+-- know of the message yet. failed: a text has to go now (app.comms_wa_due gives it, and gives it in the next minute when this process stops here)
 create function app.comms_wa_status(p jsonb) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare o hub.comms_text_out; v text := p ->> 'status';
+declare o hub.comms_text_out; v text := p ->> 'status'; v_ext text := left(p ->> 'id', 120); v_out uuid := case when p ->> 'out' ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then (p ->> 'out')::uuid end; k text;
 begin
-  select * into o from hub.comms_text_out where ext_id = p ->> 'id' and via = 'whatsapp';
+  if v_ext is null or v is null or v not in ('delivered', 'read', 'failed') then return '{"found": false}'; end if;
+  foreach k in array array_remove(array['st:' || v_ext, 'st:wa-out:' || v_out], null) loop
+    insert into hub.comms_wa_seen (ext_id, fate) values (k, v) on conflict (ext_id) do update set fate = excluded.fate, at = now() where hub.comms_wa_seen.fate = 'failed';
+  end loop;
+  select * into o from hub.comms_text_out where via = 'whatsapp' and ext_id in (v_ext, 'wa-out:' || v_out) for update;
   if o.id is null then return '{"found": false}'; end if;
-  if v in ('delivered', 'read') then
-    update hub.comms_text_out set delivered_at = coalesce(delivered_at, now()) where id = o.id;
-    update hub.comms_event set status = 'delivered' where ext_id = o.ext_id and status = 'sent';
-    return '{"found": true}';
+  if o.ext_id <> v_ext then
+    update hub.comms_event set ext_id = v_ext where ext_id = o.ext_id;
+    update hub.comms_text_out set ext_id = v_ext where id = o.id;
   end if;
-  return jsonb_build_object('found', true, 'send', case when v = 'failed' and o.delivered_at is null then app._wa_to_text(o.id) end);
+  if v <> 'failed' then
+    update hub.comms_text_out set delivered_at = coalesce(delivered_at, now()) where id = o.id;
+    update hub.comms_event set status = 'delivered' where ext_id = v_ext and status = 'sent';
+  end if;
+  return jsonb_build_object('found', true, 'failed', v = 'failed' and o.delivered_at is null);
 end $$;
--- every minute: to our own people after 5 minutes, a first message to anybody after 15
+-- Every minute, and at once after a failure: what goes as a text now. WhatsApp said it failed; or nobody received it, to our own people and when
+-- WhatsApp did not answer after 5 minutes, a first message to anybody after 15
 create function app.comms_wa_due() returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare r record; v jsonb; v_out jsonb := '[]';
 begin
-  for r in select o.id from hub.comms_text_out o where o.via = 'whatsapp' and o.status = 'sent' and o.delivered_at is null and o.wa_failed_at is null and o.sent_at > now() - interval '2 hours'
-              and case when o.to_staff is not null then o.sent_at < now() - interval '5 minutes' else o.by_template and o.sent_at < now() - interval '15 minutes' end order by o.sent_at limit 50 loop
+  -- the send to one of our people stopped before its end: it is not sent late, the business sends its email
+  update hub.comms_text_out set status = 'failed', error = 'It stopped before it was sent.' where to_staff is not null and status = 'approved' and try_at < now() - interval '5 minutes';
+  for r in select o.id from hub.comms_text_out o where o.via = 'whatsapp' and o.status = 'sent' and o.delivered_at is null and o.wa_failed_at is null and o.sent_at > now() - interval '3 days'
+              and (app._wa_fate(o.id, o.ext_id) = 'failed' or o.sent_at > now() - interval '2 hours'
+                and case when o.to_staff is not null or o.ext_id like 'wa-out:%' then o.sent_at < now() - interval '5 minutes' else o.by_template and o.sent_at < now() - interval '15 minutes' end) order by o.sent_at limit 50 loop
     v := app._wa_to_text(r.id);
     if v is not null then v_out := v_out || v; end if;
   end loop;
@@ -171,10 +193,11 @@ begin
   if not found or not (s.is_owner or exists (select 1 from hub.membership m where m.staff_id = s.id and m.business = p_business and m.status = 'active')) then
     raise exception 'That person does not work for this business.' using errcode = '42501'; end if;
   if s.phone_e164 is null then raise exception 'No phone number on file for this person.' using errcode = '23P01'; end if;
-  select * into o from hub.comms_text_out where business = p_business and idem_key = p_key;
+  select * into o from hub.comms_text_out where business = p_business and idem_key = p_key for update;
   if found then
+    if o.status = 'approved' and o.try_at < now() - interval '5 minutes' then raise exception 'It stopped before it was sent.' using errcode = '23P01'; end if;
     if o.status = 'failed' and o.created_at > now() - interval '30 minutes' and coalesce(o.error, '') ~* 'out of credits|slow down|key is not set|refused our key' then
-      update hub.comms_text_out set status = 'approved', error = null where id = o.id;
+      update hub.comms_text_out set status = 'approved', error = null, try_at = now() where id = o.id;
       return jsonb_build_object('send', true, 'id', o.id, 'from', (select e164 from hub.comms_line where id = o.line_id), 'to', s.phone_e164, 'body', o.body);
     end if;
     if o.status = 'failed' then raise exception '%', coalesce(o.error, 'It was not sent.') using errcode = '23P01'; end if;
@@ -215,6 +238,11 @@ begin
     values (o.id, p_business, s.id, (a ->> 'id')::uuid, s.phone_e164, left(coalesce(a ->> 'title', v_body), 300), jsonb_array_length(v_options), v_text, v_first, v_slots); end if;
   return jsonb_build_object('send', true, 'id', o.id, 'from', v_line.e164, 'to', s.phone_e164, 'body', v_body);
 end $$;
+-- What became of them, for the business that asks: [{key, state: waiting | arrived | failed, channel, error}]. failed: its email goes now
+create function app.comms_staff_state(p_business text, p_keys text[]) returns jsonb language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object('key', o.idem_key, 'state', case when o.status = 'failed' then 'failed' when o.delivered_at is not null then 'arrived' else 'waiting' end,
+      'channel', case when o.via = 'whatsapp' then 'whatsapp' else 'text' end, 'error', case when o.status = 'failed' then o.error end) order by o.created_at), '[]')
+    from hub.comms_text_out o where o.business = p_business and o.idem_key = any (p_keys[1:200]) and o.to_staff is not null $$;
 -- opened in the app since: no text follows, and its numbers can be used again
 create function app.comms_staff_off(p_business text, p_keys text[]) returns int language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare n int;
@@ -262,7 +290,7 @@ create function app.comms_ask_done(p_id uuid) returns void language sql security
 -- One message of a verified delivery. p: ours, ext_id, direction, number, text, at, keyword, no_reply. {ignored}, {seen}, {recorded}, {reply, to}
 -- or {ask, to}. A delivery that comes again does nothing twice; one that fails is rolled back whole, so the provider's next try works.
 create function app.comms_wa_in(p jsonb) returns jsonb language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
-declare v_ours text := app._setting('comms.whatsapp') ->> 'number'; v_number text := p ->> 'number'; v_in boolean := p ->> 'direction' = 'in'; v_line text; v jsonb; v_at timestamptz := least(coalesce((p ->> 'at')::timestamptz, now()), now());
+declare v_ours text := app._setting('comms.whatsapp') ->> 'number'; v_number text := p ->> 'number'; v_in boolean := p ->> 'direction' = 'in'; v_line text; v jsonb; v_at timestamptz := least(coalesce((p ->> 'at')::timestamptz, now()), now()); v_staff uuid;
 begin
   if v_ours is null or p ->> 'ours' is distinct from v_ours then return '{"ignored": "not our number"}'; end if;
   insert into hub.comms_wa_seen (ext_id) values (p ->> 'ext_id') on conflict do nothing;
@@ -277,6 +305,14 @@ begin
       v := app._wa_answer(v_number, p ->> 'text');
       if v is not null then return v || jsonb_build_object('to', v_number, 'from', v_ours); end if;
     end if;
+  end if;
+  -- one of our own people is no customer: no conversation, no reply watch, no agent. They are told where to write, once in 12 hours. STOP and START count
+  select s.id into v_staff from hub.staff s where s.phone_e164 = v_number and s.status = 'active' and not s.is_demo limit 1;
+  if v_staff is not null and p ->> 'keyword' is null then
+    if v_in and app._wa_ready() and app.rate_check('wa-staff-back:' || v_staff, 1, interval '12 hours') then
+      return jsonb_build_object('reply', 'Nobody reads this chat: it only brings your alerts and takes the numbers that answer a question. Write to the team in the app, please.', 'to', v_number, 'from', v_ours);
+    end if;
+    return '{"ignored": "staff message"}';
   end if;
   select e164 into v_line from hub.comms_line order by created_at, id limit 1;
   return jsonb_build_object('recorded', app.comms_record(v_line, jsonb_build_object('ext_id', p ->> 'ext_id', 'channel', 'text', 'direction', p ->> 'direction', 'number', v_number, 'at', v_at,
@@ -298,7 +334,12 @@ end $$;
 
 -- ---- the functions of texts
 select pg_temp.patch_fn('app.comms_record(text,jsonb)'::regprocedure, $o$  select k.person_id into v_person from$o$,
-  $n$  -- 0060: what Quo says about a message to our own people is no customer conversation
+  $n$  -- 0060: what Quo says about a message to our own people is no customer conversation. Whether it arrived is kept for the business that asks
+  if p ->> 'channel' = 'text' and p ->> 'direction' = 'out' and v_status in ('delivered', 'failed') then
+    update hub.comms_text_out o set delivered_at = case when v_status = 'delivered' then now() end, status = case when v_status = 'failed' then 'failed' else o.status end,
+           error = case when v_status = 'failed' then 'The phone company did not deliver the text.' end
+     where o.ext_id = p ->> 'ext_id' and o.to_staff is not null and o.via = 'sms' and o.status = 'sent' and o.delivered_at is null;
+  end if;
   if p ->> 'channel' = 'text' and p ->> 'direction' = 'out' and exists (select 1 from hub.comms_text_out o join hub.staff s on s.id = o.to_staff
        where o.ext_id = p ->> 'ext_id' or (s.phone_e164 = v_e164 and o.body = p ->> 'body' and o.created_at > now() - interval '1 hour')) then return '{"ignored": "staff message"}'; end if;
   select k.person_id into v_person from$n$);
@@ -332,8 +373,8 @@ select pg_temp.patch_fn('app.comms_history(text,text,text)'::regprocedure, $o$e.
 select app._lock_tables();
 select app.attach_audit();
 -- _grant_server() would also open what 0028 closed: only the new ones
-revoke all on function app._wa_ready(), app._wa_open(text), app._wa_way(uuid, boolean, boolean, text), app._wa_must(uuid, text, text), app._wa_to_text(uuid), app._wa_answer(text, text), app.comms_door(uuid),
-  app.comms_wa_done(uuid, text, boolean), app.comms_wa_status(jsonb), app.comms_wa_due(), app.comms_staff_request(text, text, jsonb), app.comms_staff_off(text, text[]), app.comms_ask_done(uuid), app.comms_wa_in(jsonb),
+revoke all on function app._wa_ready(), app._wa_open(text), app._wa_way(uuid, boolean, boolean, text), app._wa_must(uuid, text, text), app._wa_to_text(uuid), app._wa_fate(uuid, text), app._wa_answer(text, text), app.comms_door(uuid),
+  app.comms_wa_done(uuid, text, boolean), app.comms_wa_status(jsonb), app.comms_wa_due(), app.comms_staff_request(text, text, jsonb), app.comms_staff_off(text, text[]), app.comms_staff_state(text, text[]), app.comms_ask_done(uuid), app.comms_wa_in(jsonb),
   app.whatsapp_get(uuid), app.whatsapp_set(uuid, jsonb) from public;
-grant execute on function app.comms_door(uuid), app.comms_wa_done(uuid, text, boolean), app.comms_wa_status(jsonb), app.comms_wa_due(), app.comms_staff_request(text, text, jsonb), app.comms_staff_off(text, text[]),
+grant execute on function app.comms_door(uuid), app.comms_wa_done(uuid, text, boolean), app.comms_wa_status(jsonb), app.comms_wa_due(), app.comms_staff_request(text, text, jsonb), app.comms_staff_off(text, text[]), app.comms_staff_state(text, text[]),
   app.comms_ask_done(uuid), app.comms_wa_in(jsonb), app.whatsapp_get(uuid), app.whatsapp_set(uuid, jsonb) to hub_app;

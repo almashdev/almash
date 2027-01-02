@@ -2,7 +2,7 @@
 export type ReachWait = 'urgent' | 'normal' | 'slow';
 export interface ReachSettingsData {
   is_on: boolean; after_app: 'phone' | 'email'; urgent_min: number; normal_min: number; slow_min: number; per_day: number; stale_hours: number;
-  kinds: Array<{ code: string; wait: ReachWait }>;
+  kinds: Array<{ code: string; wait: ReachWait; /** what the message says; the alert's own title never leaves the app */ line: string }>;
   week: { app: number; whatsapp: number; text: number; email: number; failed: number };
 }
 export const minutes = (n: number): string => (n === 0 ? 'at once' : n === 60 ? 'after an hour' : `after ${n} ${n === 1 ? 'minute' : 'minutes'}`);

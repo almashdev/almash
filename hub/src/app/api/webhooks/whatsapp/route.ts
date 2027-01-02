@@ -1,10 +1,11 @@
 import { after, NextResponse } from 'next/server';
 import { readWhatsapp, verifyWhatsapp } from '../../../../../../packages/kit/src/comms/whatsapp.ts';
 import { waPublicKey } from '@/lib/server/send-text';
-import { waAnswer, waMessage, waStatus } from '@/lib/server/whatsapp';
+import { waAnswer, waMessage, waStatus, whatsappMinute } from '@/lib/server/whatsapp';
 
 // WhatsApp on the shared line (0060): what people write there, what one of us answers on the phone, and what became of ours. Verified on the raw
-// body before anything is read; no key on the server: refused. A database failure answers 500 and the provider delivers it again.
+// body before anything is read; no key on the server: refused. Everything is stored before the 200: a database failure answers 500 and the provider
+// delivers it again.
 export const dynamic = 'force-dynamic';
 const no = (status: number, code: string, message: string) => NextResponse.json({ error: { code, message } }, { status });
 const later = (what: Promise<void>) => what.catch((e) => console.error('[hub] WhatsApp follow-up failed', (e as Error).message));
@@ -18,7 +19,7 @@ export async function POST(req: Request) {
   try { d = readWhatsapp(JSON.parse(raw)); } catch { return no(400, 'bad_json', 'Not JSON.'); }
   try {
     if (d?.message) { const c = await waMessage(d.ours, d.message); if (c.ask || c.reply) after(() => later(waAnswer(c))); }
-    else if (d?.status) { const s = d.status; after(() => later(waStatus(s))); }
+    else if (d?.status) { const s = await waStatus(d.status, new URL(req.url).searchParams.get('m')); if (s.failed) after(() => later(whatsappMinute())); }
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error('[hub] WhatsApp webhook failed', (e as Error).message);

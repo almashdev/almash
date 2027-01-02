@@ -44,12 +44,31 @@ select app.comms_wa_done(test.wa_text('wa-key-04', '+15550176001'), 'tx-1', fals
 select test.eq('it stands in the thread as WhatsApp', (select via || ':' || status from hub.comms_event where ext_id = 'tx-1'), 'whatsapp:sent');
 update hub.comms_text_out set kind = 'marketing' where idem_key = 'wa-key-03';
 select test.eq('a marketing text has one door', app.comms_door((select id from hub.comms_text_out where idem_key = 'wa-key-03')), '{"via": "sms"}');
-select test.eq('not delivered: one text, at once', app.comms_wa_status('{"id": "tx-1", "status": "failed"}') #>> '{send,to}', '+15550176001');
-select test.eq('once: said again it sends nothing', app.comms_wa_status('{"id": "tx-1", "status": "failed"}'), '{"found": false}');
+select test.eq('not yet: nothing to send as a text', app.comms_wa_due(), '[]');
+select test.eq('not delivered: a text has to go', app.comms_wa_status('{"id": "tx-1", "status": "failed"}'), '{"found": true, "failed": true}');
+select test.eq('at once, or in the next minute when the server stopped there', app.comms_wa_due() #>> '{0,to}', '+15550176001');
+select test.eq('once: said again it sends nothing', app.comms_wa_status('{"id": "tx-1", "status": "failed"}')::text || app.comms_wa_due(), '{"found": false}[]');
 select test.eq('that one is a text now', app.comms_door((select id from hub.comms_text_out where idem_key = 'wa-key-04')), '{"via": "sms"}');
 select app.comms_wa_done(test.wa_text('wa-key-05', '+15550176001'), 'tx-2', false);
 select app.comms_wa_status('{"id": "tx-2", "status": "delivered"}');
-select test.eq('delivered: a late failure sends nothing', app.comms_wa_status('{"id": "tx-2", "status": "failed"}') -> 'send', 'null'::jsonb);
+select test.eq('delivered: a late failure sends nothing', app.comms_wa_status('{"id": "tx-2", "status": "failed"}')::text || app.comms_wa_due(), '{"found": true, "failed": false}[]');
+-- the report is here before our own note of the send
+select app.comms_wa_status('{"id": "tx-20", "status": "delivered"}'), app.comms_wa_status('{"id": "tx-21", "status": "failed"}');
+select app.comms_wa_done(test.wa_text('wa-key-20', '+15550176001'), 'tx-20', false), app.comms_wa_done(test.wa_text('wa-key-21', '+15550176001'), 'tx-21', false);
+select test.eq('a report before our own note is kept: delivered', (select status from hub.comms_event where ext_id = 'tx-20') || (select (delivered_at is not null)::text from hub.comms_text_out where ext_id = 'tx-20'), 'deliveredtrue');
+select test.eq('and failed: that one goes as a text, the other does not', (select string_agg(x ->> 'id', ',') from jsonb_array_elements(app.comms_wa_due()) x), (select id::text from hub.comms_text_out where idem_key = 'wa-key-21'));
+-- WhatsApp did not answer: nobody knows whether it went
+select test.wa_text('wa-key-22', '+15550176001') as u1, test.wa_text('wa-key-23', '+15550176001') as u2 \gset
+select app.comms_wa_done(:'u1', 'wa-out:' || :'u1', false), app.comms_wa_done(:'u2', 'wa-out:' || :'u2', false);
+select test.eq('no answer: no text at once', app.comms_wa_due(), '[]');
+select test.eq('the report finds it by our own id', app.comms_wa_status(jsonb_build_object('id', 'tx-22', 'status', 'delivered', 'out', :'u1')), '{"found": true, "failed": false}');
+select test.eq('and its own id is known from then', (select ext_id from hub.comms_text_out where id = :'u1') || ' ' || (select status from hub.comms_event where ext_id = 'tx-22'), 'tx-22 delivered');
+update hub.comms_text_out set sent_at = now() - interval '6 minutes' where id in (:'u1', :'u2');
+select test.eq('no report in 5 minutes: a text, only for that one', (select string_agg(x ->> 'id', ',') from jsonb_array_elements(app.comms_wa_due()) x), :'u2');
+-- delivered in the moment the minute job takes it
+select app.comms_wa_done(test.wa_text('wa-key-24', '+15550176001'), 'tx-24', false);
+update hub.comms_text_out set delivered_at = now() where ext_id = 'tx-24';
+select test.eq('delivered meanwhile: no second message', app._wa_to_text((select id from hub.comms_text_out where ext_id = 'tx-24')), null::jsonb);
 -- refused by WhatsApp on the spot
 select app.comms_wa_done(test.wa_text('wa-key-06', '+15550176001'), null, false);
 select test.eq('refused on the spot: a text', app.comms_door((select id from hub.comms_text_out where idem_key = 'wa-key-06')), '{"via": "sms"}');
@@ -72,7 +91,9 @@ select app.comms_wa_done(test.wa_text('wa-key-10', '+15550176001'), 'tx-4', true
 select test.wa_in('wa:2', '+15550176001', 'STOP', 'stop');
 select test.ok('STOP on WhatsApp is STOP for texts', exists (select 1 from hub.phone_thread where e164 = '+15550176001' and marketing_opt_out_at is not null));
 select test.eq('after STOP nothing goes there', app._wa_way((select id from hub.phone_thread where e164 = '+15550176001'), true, true, 'Hello'), null);
-select test.eq('after STOP a failed one is not sent as a text', app.comms_wa_status('{"id": "tx-4", "status": "failed"}') -> 'send', 'null'::jsonb);
+select app.comms_wa_status('{"id": "tx-4", "status": "failed"}');
+select app.comms_wa_due() as due \gset
+select test.eq('after STOP a failed one is not sent as a text', :'due' || (select status from hub.comms_text_out where idem_key = 'wa-key-10'), '[]failed');
 -- a hidden number
 select test.eq('a hidden number is told to the owner', app.comms_wa_in('{"ours": "+15550179999", "ext_id": "wa:3", "direction": "in", "number": null, "text": "Hi"}') ->> 'ignored', 'no number');
 select test.ok('as one alert', exists (select 1 from hub.alert where ext_id = 'hub:whatsapp-hidden'));
@@ -89,13 +110,25 @@ select test.ok('it is no customer conversation', not exists (select 1 from hub.p
 update hub.comms_text_out set sent_at = now() - interval '6 minutes' where ext_id = 'tx-5';
 select test.eq('nobody received it in 5 minutes: a text', app.comms_wa_due() #>> '{0,to}', '+15550175001');
 select app.comms_text_done((select id from hub.comms_text_out where idem_key = 'wa-staff-04'), 'AC-wa-1', null);
+select test.eq('the business asks: it went as a text and nobody knows more yet', app.comms_staff_state('wapcl', array['wa-staff-04']), '[{"key": "wa-staff-04", "state": "waiting", "channel": "text", "error": null}]');
+select test.eq('another business hears nothing', app.comms_staff_state('wapzi', array['wa-staff-04']), '[]');
+select app.comms_record('+15550170000', '{"ext_id": "AC-wa-1", "channel": "text", "direction": "out", "number": "+15550175001", "status": "failed", "body": "x", "text_length": 1}');
+select test.eq('the text did not arrive either: the business hears it', app.comms_staff_state('wapcl', array['wa-staff-04']) #>> '{0,error}', 'The phone company did not deliver the text.');
 select test.eq('what Quo says about it opens no conversation', app.comms_record('+15550170000', '{"ext_id": "AC-wa-1", "channel": "text", "direction": "out", "number": "+15550175001", "status": "delivered", "body": "x", "text_length": 1}') ->> 'ignored', 'staff message');
+-- a send that stopped between the approval and the sending
+select test.wa_staff('wa-staff-06', 'wap_sam');
+select test.eq('asked again at once: still being sent, not sent', test.wa_staff('wa-staff-06', 'wap_sam') ->> 'status', 'approved');
+update hub.comms_text_out set try_at = now() - interval '6 minutes' where idem_key = 'wa-staff-06';
+select test.throws('after 5 minutes it is refused, so the email goes', $$select test.wa_staff('wa-staff-06', 'wap_sam')$$, 'stopped before it was sent');
+select app.comms_wa_due();
+select test.eq('and written down as failed, asked or not', app.comms_staff_state('wapcl', array['wa-staff-06']) #>> '{0,state}', 'failed');
 select test.wa_staff('wa-staff-05', 'wap_sam');
 select app.comms_wa_done((select id from hub.comms_text_out where idem_key = 'wa-staff-05'), 'tx-6', true);
 select test.eq('opened in the app', app.comms_staff_off('wapcl', array['wa-staff-05']), 1);
 select test.eq('another business calls off nothing', app.comms_staff_off('wapzi', array['wa-staff-05']), 0);
 update hub.comms_text_out set sent_at = now() - interval '6 minutes' where ext_id = 'tx-6';
 select test.eq('then no text follows', app.comms_wa_due(), '[]');
+select test.eq('and the business hears that it is settled', app.comms_staff_state('wapcl', array['wa-staff-05']) #>> '{0,state}', 'arrived');
 
 -- a question
 create temp table wa_q as select test.wa_staff('wa-ask-01', 'wap_sam', test.wa_ask(2, true)) as q;
@@ -104,22 +137,30 @@ select test.ok('the message lists them', (select q ->> 'body' from wa_q) like E'
 select test.wa_staff('wa-ask-02', 'wap_sam', test.wa_ask(2), 'wapzi');
 select test.eq('another business asks with other numbers', (select first_no from hub.comms_ask a join hub.comms_text_out o on o.id = a.text_out_id where o.idem_key = 'wa-ask-02'), 6);
 select app.comms_wa_done((select id from hub.comms_text_out where idem_key = 'wa-ask-01'), 'tx-7', true);
-select test.eq('a question is never a text', app.comms_wa_status('{"id": "tx-7", "status": "failed"}') -> 'send', 'null'::jsonb);
+select app.comms_wa_status('{"id": "tx-7", "status": "failed"}');
+select test.eq('a question is never a text', app.comms_wa_due(), '[]');
+select test.eq('the business hears that it did not arrive', app.comms_staff_state('wapcl', array['wa-ask-01']) #>> '{0,state}', 'failed');
 select test.eq('a number answers the question it belongs to', test.wa_in('wa:10', '+15550175001', '7') #>> '{ask,business}', 'wapzi');
 select test.eq('with the answer it stands for', test.wa_in('wa:11', '+15550175001', ' 4. ') #>> '{ask,option}', '1');
 select test.eq('their own words after the last number', test.wa_in('wa:12', '+15550175001', '5: call them first') #>> '{ask,words}', 'call them first');
 select test.ok('words after another number decide nothing', test.wa_in('wa:13', '+15550175001', '3, maybe, let me call first') ->> 'reply' like 'Nothing is decided yet.%');
 select test.ok('two numbers decide nothing', test.wa_in('wa:14', '+15550175001', '3, 4') ->> 'reply' like 'One number%');
 select test.ok('a plain yes decides nothing', test.wa_in('wa:15', '+15550175001', 'yes') ->> 'reply' like 'Nothing is decided yet.%');
-select test.ok('a time is a sentence', test.wa_in('wa:16', '+15550175001', '10:30 works') ? 'recorded');
-select test.ok('the number of another phone is a message', test.wa_in('wa:17', '+15550175002', '7') ? 'recorded');
+select test.ok('a time is a sentence: one of ours is told where to write', test.wa_in('wa:16', '+15550175001', '10:30 works') ->> 'reply' like 'Nobody reads this chat%');
+select test.eq('once in 12 hours', test.wa_in('wa:16b', '+15550175001', 'Is somebody there?'), '{"ignored": "staff message"}');
+select test.ok('the number of another phone answers nothing', test.wa_in('wa:17', '+15550175002', '7') ->> 'reply' like 'Nobody reads this chat%');
+select test.eq('our own people are no customer conversation: no thread, no event, no reply watch', (select count(*) from hub.phone_thread where e164 in ('+15550175001', '+15550175002')), 0::bigint);
 update hub.membership set status = 'ended' where staff_id = test.id('staff:wap_sam') and business = 'wapzi';
-select test.ok('who left that business answers nothing there', test.wa_in('wa:18', '+15550175001', '7') ? 'recorded');
+select test.eq('who left that business answers nothing there', test.wa_in('wa:18', '+15550175001', '7'), '{"ignored": "staff message"}');
 select app.comms_ask_done((select a.id from hub.comms_ask a join hub.comms_text_out o on o.id = a.text_out_id where o.idem_key = 'wa-ask-01'));
-select test.ok('answered: a number in a sentence is a message', test.wa_in('wa:19', '+15550175001', '4 vans are here') ? 'recorded');
+select test.eq('answered: a number in a sentence decides nothing', test.wa_in('wa:19', '+15550175001', '4 vans are here'), '{"ignored": "staff message"}');
 select test.eq('answered: the number alone still goes to the business, which says who answered', test.wa_in('wa:20', '+15550175001', '4') #>> '{ask,option}', '1');
 -- the daily limit of one person
 update hub.setting set value = '1' where key = 'comms.staff_messages_per_day';
 select test.throws('a daily limit per person', $$select test.wa_staff('wa-staff-09', 'wap_sam')$$, 'number of messages');
 -- the thread says where a message can go
-select test.ok('the phone page knows the way', app.comms_thread(test.id('staff:wap_owner'), (select id from hub.phone_thread where e164 = '+15550175002')) ->> 'whatsapp' = 'open');
+select test.wa_in('wa:21', '+15550176003', 'Hello');
+select test.ok('the phone page knows the way', app.comms_thread(test.id('staff:wap_owner'), (select id from hub.phone_thread where e164 = '+15550176003')) ->> 'whatsapp' = 'open');
+-- STOP of one of ours still counts
+select test.wa_in('wa:22', '+15550175002', 'STOP', 'stop');
+select test.throws('STOP from one of ours: no more messages', $$select test.wa_staff('wa-staff-10', 'wap_other', '{}', 'wapzi')$$, 'opted out');

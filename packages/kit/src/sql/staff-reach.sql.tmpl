@@ -7,8 +7,12 @@
 --   3. When it is due it is dropped if they opened it, if the matter is over (hook app._reach_over), if it is old, or after the day's limit.
 --   4. after_app 'phone': the site's minute job gives it to the hub, which owns the one number and tries WhatsApp, then a text. Nobody's number
 --      is kept or sent here: the hub knows its own staff. after_app 'email': for a business with no phone line: app, then email.
---   5. What the hub cannot send goes by email (hook app._reach_email), never silently nowhere.
--- A question of an agent (app.reach_ask) has numbered answers on WhatsApp. It is never a text: the app and WhatsApp are its two ways.
+--   5. What the hub cannot send goes by email (hook app._reach_email), never silently nowhere. That counts for what it took and could not bring
+--      either: app.reach_waiting lists those, app.reach_settle writes down their end.
+--   6. A phone shows a message on its lock screen, so it holds one neutral line (app.staff_reach_kind.line) and the link. The title of the alert can
+--      name a customer or an amount: it stays behind the link.
+-- A question of an agent (app.reach_ask) has numbered answers on WhatsApp. It is never a text: the app and WhatsApp are its two ways. It brings its
+-- title and its answers, so the title names no customer; what the agent found stays behind the link.
 create table app.staff_reach_set (
   one         boolean primary key default true check (one),
   is_on       boolean not null default false,
@@ -25,7 +29,8 @@ insert into app.staff_reach_set default values;
 create table app.staff_reach_kind (
   code   text primary key check (code ~ '^[a-z0-9_]{2,60}$'),        -- the code of the alert
   wait   text not null default 'normal' check (wait in ('urgent', 'normal', 'slow')),
-  is_on  boolean not null default true
+  is_on  boolean not null default true,
+  line   text not null default 'Something new needs you.' check (length(btrim(line)) between 1 and 120)   -- what the message says: no name, no amount, no address
 );
 create table app.staff_reach (
   id         uuid primary key default gen_random_uuid(),            -- also the key the hub sends it once by
@@ -44,9 +49,11 @@ create table app.staff_reach (
   claimed_at timestamptz,
   created_at timestamptz not null default now(),
   sent_at    timestamptz,
-  called_off boolean not null default false
+  called_off boolean not null default false,
+  settled    boolean not null default false                          -- its end is known: it arrived, they opened it, or the email went
 );
 create index staff_reach_due on app.staff_reach (send_after) where status in ('queued', 'sending');
+create index staff_reach_open on app.staff_reach (sent_at) where status = 'sent' and not settled;
 create index staff_reach_staff on app.staff_reach (staff_id, created_at desc);
 create unique index staff_reach_question on app.staff_reach (staff_id, ref) where ask is not null;
 
@@ -78,22 +85,35 @@ end $$;
 -- ---- putting one in
 create function app._reach_put(p_staff uuid, p_ref uuid, p_code text, p_title text, p_url text, p_urgent boolean, p_ask jsonb, p_now timestamptz) returns uuid
 language plpgsql security definer set search_path = app, pg_temp as $$
-declare c app.staff_reach_set; k app.staff_reach_kind; v_urgent boolean; v_id uuid; v_from timestamptz;
+declare c app.staff_reach_set; k app.staff_reach_kind; r app.staff_reach; v_urgent boolean; v_id uuid; v_at timestamptz;
 begin
   select * into c from app.staff_reach_set;
   select * into k from app.staff_reach_kind where code = p_code and is_on;
   if not c.is_on or k.code is null then return null; end if;
   -- a role agent is a staff account too: it reads its work itself
   if not exists (select 1 from {{STAFF_TABLE}} s where s.id = p_staff and {{STAFF_ACTIVE}} and coalesce(to_jsonb(s) ->> 'email', '') not like '%agents.invalid') then return null; end if;
-  -- the same alert about the same page again: one message
-  select id into v_id from app.staff_reach where staff_id = p_staff and code = p_code and url = p_url and (ask is null) = (p_ask is null) and ref is not distinct from case when p_ask is null then ref else p_ref end
-     and (status in ('queued', 'sending') or (status = 'sent' and sent_at > p_now - interval '30 minutes')) limit 1;
-  if v_id is not null then return v_id; end if;
+  if p_ask is not null then
+    select id into v_id from app.staff_reach where staff_id = p_staff and ref = p_ref and ask is not null and (status in ('queued', 'sending') or (status = 'sent' and sent_at > p_now - interval '30 minutes')) limit 1;
+    if v_id is not null then return v_id; end if;
+  end if;
   v_urgent := coalesce(p_urgent, false) or k.wait = 'urgent';
-  v_from := case when v_urgent then p_now else app._reach_quiet_end(p_staff, p_now) end;
+  v_at := case when v_urgent then p_now else app._reach_quiet_end(p_staff, p_now) end
+    + case when app._reach_device(p_staff, p_code) then make_interval(mins => case when v_urgent then c.urgent_min when k.wait = 'slow' then c.slow_min else c.normal_min end) else interval '0' end;
+  if p_ask is null then
+    -- another alert with this code about this page: one message, about the newest one. Never lost behind the older: that one may be opened already
+    select * into r from app.staff_reach where staff_id = p_staff and code = p_code and url = p_url and ask is null and status = 'queued' order by created_at desc limit 1 for update;
+    if r.id is not null and not app._reach_seen(p_staff, r.ref) then
+      update app.staff_reach set ref = coalesce(p_ref, ref), title = left(btrim(p_title), 300), urgent = urgent or v_urgent, send_after = least(send_after, v_at) where id = r.id;
+      return r.id;
+    end if;
+    -- a message about this page went a moment ago: the next one waits until 30 minutes are over. An urgent one does not
+    if not v_urgent then
+      select greatest(v_at, max(coalesce(x.sent_at, x.claimed_at)) + interval '30 minutes') into v_at from app.staff_reach x
+       where x.staff_id = p_staff and x.code = p_code and x.url = p_url and x.ask is null and x.status in ('sent', 'sending') and coalesce(x.sent_at, x.claimed_at) > p_now - interval '30 minutes';
+    end if;
+  end if;
   insert into app.staff_reach (staff_id, ref, code, urgent, title, url, ask, created_at, send_after)
-  values (p_staff, p_ref, p_code, v_urgent, left(btrim(p_title), 300), p_url, p_ask, p_now,
-    v_from + case when app._reach_device(p_staff, p_code) then make_interval(mins => case when v_urgent then c.urgent_min when k.wait = 'slow' then c.slow_min else c.normal_min end) else interval '0' end)
+  values (p_staff, p_ref, p_code, v_urgent, left(btrim(p_title), 300), p_url, p_ask, p_now, v_at)
   on conflict do nothing returning id into v_id;
   return v_id;
 end $$;
@@ -143,7 +163,7 @@ declare r app.staff_reach; v boolean := false;
 begin
   select * into r from app.staff_reach where id = p_id;
   begin v := coalesce(app._reach_email(r.staff_id, r.code, r.title, r.url), false); exception when others then raise warning 'staff reach email: %', sqlerrm; end;
-  update app.staff_reach set status = case when v then 'sent' else 'failed' end, channel = case when v then 'email' end, sent_at = case when v then p_now end, why = left(p_why, 300) where id = p_id;
+  update app.staff_reach set status = case when v then 'sent' else 'failed' end, settled = true, channel = case when v then 'email' end, sent_at = case when v then p_now end, why = left(p_why, 300) where id = p_id;
 end $$;
 
 -- The minute job takes what is due: [{id, staff_id, body, urgent, ask}] to give to the hub (kit reach/server). With after_app 'email' the emails are
@@ -163,8 +183,8 @@ begin
     if s.after_app = 'email' then perform app._reach_fail(r.id, 'This business has no phone line.', p_now); continue; end if;
     update app.staff_reach set status = 'sending', claimed_at = p_now where id = r.id;
     v_out := v_out || jsonb_build_object('id', r.id, 'staff_id', r.staff_id, 'urgent', r.urgent,
-      'body', case when r.ask is null then concat_ws(' ', nullif(s.brand, '') || ':', r.title, s.site || r.url) else r.title end,
-      'ask', case when r.ask is not null then r.ask || jsonb_build_object('id', r.ref, 'title', r.title, 'url', s.site || r.url, 'brand', s.brand) end);
+      'body', case when r.ask is null then concat_ws(' ', nullif(s.brand, '') || ':', coalesce((select k.line from app.staff_reach_kind k where k.code = r.code), 'Something new needs you.'), s.site || r.url) else r.title end,
+      'ask', case when r.ask is not null then (r.ask - 'body') || jsonb_build_object('id', r.ref, 'title', r.title, 'url', s.site || r.url, 'brand', s.brand) end);
   end loop;
   return v_out;
 end $$;
@@ -188,11 +208,33 @@ create function app.reach_called_off(p_now timestamptz default now()) returns uu
 language plpgsql security definer set search_path = app, pg_temp as $$
 declare v uuid[];
 begin
-  with x as (update app.staff_reach r set called_off = true where r.status = 'sent' and r.channel = 'whatsapp' and not r.called_off and r.sent_at > p_now - interval '30 minutes'
+  with x as (update app.staff_reach r set called_off = true, settled = true where r.status = 'sent' and r.channel = 'whatsapp' and not r.called_off and not r.settled and r.sent_at > p_now - interval '30 minutes'
                and (app._reach_seen(r.staff_id, r.ref) or app._reach_over(r.code, r.ref, r.url)) returning r.id)
   select array_agg(id) into v from x;
   delete from app.staff_reach where created_at < p_now - interval '60 days';
   return coalesce(v, '{}');
+end $$;
+
+-- What the hub took and nobody knows the end of yet: the minute job asks the hub, and gives what it says to app.reach_settle
+create function app.reach_waiting(p_now timestamptz default now()) returns uuid[] language sql stable security definer set search_path = app, pg_temp as $$
+  select coalesce(array_agg(id), '{}') from (select id from app.staff_reach where status = 'sent' and not settled and channel in ('whatsapp', 'text') and sent_at > p_now - interval '1 day' order by sent_at limit 200) x $$;
+-- p: [{id, state: waiting | arrived | failed, channel, error}], [] when the hub did not answer. What failed goes by email, unless they opened it since; a
+-- question stays in the app. After 30 minutes a WhatsApp nobody can account for is failed, and a text the phone company took counts as arrived.
+create function app.reach_settle(p jsonb, p_now timestamptz default now()) returns void language plpgsql security definer set search_path = app, pg_temp as $$
+declare r app.staff_reach; x jsonb; v_state text;
+begin
+  for r in select * from app.staff_reach where status = 'sent' and not settled and channel in ('whatsapp', 'text') order by sent_at limit 200 for update skip locked loop
+    select e into x from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]' end) e where e ->> 'id' = r.id::text limit 1;
+    if x ->> 'channel' in ('whatsapp', 'text') then r.channel := x ->> 'channel'; end if;
+    v_state := coalesce(x ->> 'state', 'waiting');
+    if v_state = 'waiting' and r.sent_at < p_now - interval '30 minutes' then v_state := case when r.channel = 'text' then 'arrived' else 'failed' end; end if;
+    if v_state = 'failed' and not app._reach_seen(r.staff_id, r.ref) and not app._reach_over(r.code, r.ref, r.url) then
+      if r.ask is null then perform app._reach_fail(r.id, coalesce(x ->> 'error', 'Nobody knows whether it arrived.'), p_now);
+      else update app.staff_reach set status = 'failed', settled = true, why = left(coalesce(x ->> 'error', 'Nobody knows whether it arrived.'), 300) where id = r.id; end if;
+    elsif v_state = 'waiting' then update app.staff_reach set channel = r.channel where id = r.id and channel <> r.channel;
+    else update app.staff_reach set channel = r.channel, settled = true where id = r.id;
+    end if;
+  end loop;
 end $$;
 
 -- ---- the settings card (kit reach/ReachSettings), for an Admin
@@ -200,20 +242,20 @@ create function app.reach_settings(p_staff uuid) returns jsonb language plpgsql 
 begin
   if not exists (select 1 from {{STAFF_TABLE}} s where s.id = p_staff and {{STAFF_ACTIVE}} and {{STAFF_ADMIN}}) then raise exception 'Only an Admin can see this.' using errcode = '42501'; end if;
   return (select to_jsonb(s) - 'one' - 'brand' - 'site' from app.staff_reach_set s) || jsonb_build_object(
-    'kinds', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'wait', wait) order by code), '[]') from app.staff_reach_kind where is_on),
+    'kinds', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'wait', wait, 'line', line) order by code), '[]') from app.staff_reach_kind where is_on),
     'week', (select jsonb_build_object('app', count(*) filter (where why in ('They opened it in the app or on the website.', 'It is done.')), 'whatsapp', count(*) filter (where channel = 'whatsapp'), 'text', count(*) filter (where channel = 'text'),
                'email', count(*) filter (where channel = 'email'), 'failed', count(*) filter (where status = 'failed')) from app.staff_reach where created_at > now() - interval '7 days'));
 end $$;
--- {is_on, urgent_min, normal_min, slow_min, per_day, kinds: [{code, wait}]}: what is given is saved; kinds replaces the list
+-- {is_on, urgent_min, normal_min, slow_min, per_day, kinds: [{code, wait, line}]}: what is given is saved; kinds replaces the list, and a line that is not given stays
 create function app.reach_set(p_staff uuid, p jsonb) returns void language plpgsql security definer set search_path = app, pg_temp as $$
 begin
   if not exists (select 1 from {{STAFF_TABLE}} s where s.id = p_staff and {{STAFF_ACTIVE}} and {{STAFF_ADMIN}}) then raise exception 'Only an Admin can change this.' using errcode = '42501'; end if;
   update app.staff_reach_set set is_on = coalesce((p ->> 'is_on')::boolean, is_on), urgent_min = coalesce((p ->> 'urgent_min')::integer, urgent_min), normal_min = coalesce((p ->> 'normal_min')::integer, normal_min),
     slow_min = coalesce((p ->> 'slow_min')::integer, slow_min), per_day = coalesce((p ->> 'per_day')::integer, per_day) where one;
   if jsonb_typeof(p -> 'kinds') = 'array' then
-    delete from app.staff_reach_kind k where not exists (select 1 from jsonb_array_elements(p -> 'kinds') x where x ->> 'code' = k.code);
-    insert into app.staff_reach_kind (code, wait) select distinct on (x ->> 'code') x ->> 'code', coalesce(x ->> 'wait', 'normal') from jsonb_array_elements(p -> 'kinds') x
-    on conflict (code) do update set wait = excluded.wait, is_on = true;
+    update app.staff_reach_kind k set is_on = false where not exists (select 1 from jsonb_array_elements(p -> 'kinds') x where x ->> 'code' = k.code);
+    insert into app.staff_reach_kind as k (code, wait, line) select distinct on (x ->> 'code') x ->> 'code', coalesce(x ->> 'wait', 'normal'), coalesce(nullif(btrim(x ->> 'line'), ''), (select o.line from app.staff_reach_kind o where o.code = x ->> 'code'), 'Something new needs you.') from jsonb_array_elements(p -> 'kinds') x
+    on conflict (code) do update set wait = excluded.wait, line = excluded.line, is_on = true;
   end if;
   insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'reach_set', 'staff alerts', p);
 end $$;

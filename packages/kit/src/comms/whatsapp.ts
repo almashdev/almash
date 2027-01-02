@@ -51,19 +51,22 @@ export function readWhatsapp(raw: unknown): WhatsappDelivery | null {
     at: Number.isFinite(s) && s > 0 ? new Date(s * 1000).toISOString() : str(p.received_at) ?? str(d.occurred_at) } };
 }
 
-export interface WhatsappSend { key: string | null | undefined; from: string | null | undefined; to: string; text: string; template?: string | null; params?: string[] | null }
+export interface WhatsappSend { key: string | null | undefined; from: string | null | undefined; to: string; text: string; template?: string | null; params?: string[] | null; /** where the reports about this one message go (webhook_url) */ reports?: string | null }
+/** refused: it surely did not go (a clear no, 4xx, or nothing was tried), so another way is safe at once. false: no answer or a fault on their side,
+ *  so nobody knows whether it went. */
+export type WhatsappSent = { ok: true; id: string | null } | { ok: false; error: string; refused: boolean };
 /** One message from our number. To somebody who did not write there in the last 24 hours it must be a template Meta approved. */
-export async function sendWhatsapp(o: WhatsappSend, f: typeof fetch = fetch): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+export async function sendWhatsapp(o: WhatsappSend, f: typeof fetch = fetch): Promise<WhatsappSent> {
   const from = waNumber(o.from), to = e164(o.to);
-  if (!o.key || !from) return { ok: false, error: 'WhatsApp is not connected' };
-  if (!to) return { ok: false, error: 'not a phone number' };
+  if (!o.key || !from) return { ok: false, error: 'WhatsApp is not connected', refused: true };
+  if (!to) return { ok: false, error: 'not a phone number', refused: true };
   const whatsapp_message = o.template
     ? { type: 'template', template: { name: o.template, language: { policy: 'deterministic', code: 'en' }, components: [{ type: 'body', parameters: (o.params ?? []).map((text) => ({ type: 'text', text })) }] } }
     : { type: 'text', text: { body: o.text.slice(0, 4096), preview_url: false } };
-  const r = await f(`${API}/messages/whatsapp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${o.key}` }, body: JSON.stringify({ from, to, whatsapp_message }), signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  if (!r) return { ok: false, error: 'WhatsApp did not answer' };
+  const r = await f(`${API}/messages/whatsapp`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${o.key}` }, body: JSON.stringify({ from, to, whatsapp_message, ...(o.reports ? { webhook_url: o.reports } : {}) }), signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!r) return { ok: false, error: 'WhatsApp did not answer', refused: false };
   const d = obj(await r.json().catch(() => null));
   if (r.ok) return { ok: true, id: str(obj(d.data).id) };
   const e = obj(arr(d.errors)[0]);
-  return { ok: false, error: `WhatsApp ${r.status}: ${str(e.detail) ?? str(e.title) ?? ''}`.slice(0, 200) };
+  return { ok: false, error: `WhatsApp ${r.status}: ${str(e.detail) ?? str(e.title) ?? ''}`.slice(0, 200), refused: r.status >= 400 && r.status < 500 && r.status !== 408 };
 }
