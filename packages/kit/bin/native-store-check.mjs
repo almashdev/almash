@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Store pack check (REQ-073, same list for every Almash brand). Run in a brand repo root: node node_modules/@almash/kit/bin/native-store-check.mjs
 // Reads files only. The pack lives in apps/<brand>-native/store (fastlane layout): ios/<locale>/*.txt, android/<locale>/*.txt,
-// android/play-icon-512.png, android/feature-graphic.png, ios/app-icon-1024.png, review_notes.txt, screenshots.json.
+// android/play-icon-512.png, android/feature-graphic.png, ios/app-icon-1024.png, review_notes.txt, screenshots.json,
+// screenshots/<device>/01.png ... (made by native-store-frame.mjs).
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const root = process.cwd();
 const fails = [];
@@ -52,14 +54,24 @@ try { shots = JSON.parse(readFileSync(join(base, 'screenshots.json'), 'utf8')); 
 if (shots) {
   if (!Array.isArray(shots.shots) || shots.shots.length < 3 || shots.shots.length > 8) bad('store/screenshots.json: list 3 to 8 shots');
   for (const s of shots.shots ?? []) { if (!s.screen || !s.caption || [...s.caption].length > 60) bad(`store/screenshots.json: each shot needs a screen and a caption of at most 60 characters (${s.screen})`); }
-  for (const dev of ['iphone-6.9', 'android-phone']) { const dir = join(base, 'screenshots', dev); const n = existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith('.png')).length : 0; if (n && n < 3) bad(`${rel(dir)} has ${n} screenshots, the stores need at least 3`); }
+  // one picture per shot in every set, at a size the store takes (Apple, screenshot specifications, Jan 2027; the open iPhone Duo may be wide)
+  const SETS = { 'iphone-6.9': [1320, 2868], 'ipad-13': [2064, 2752], 'iphone-duo-outer': [1398, 2034], 'iphone-duo-inner': [2853, 2007], 'android-phone': [1080, 1920], 'android-tablet': [1600, 2560] };
+  for (const [dev, [w, h]] of Object.entries(SETS)) {
+    const dir = join(base, 'screenshots', dev), n = existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith('.png')) : [];
+    if (n.length !== (shots.shots ?? []).length) bad(`${rel(dir)} has ${n.length} pictures, screenshots.json lists ${(shots.shots ?? []).length}`);
+    for (const x of n) { const s = png(join(dir, x)); if (!s || !((s[0] === w && s[1] === h) || (s[0] === h && s[1] === w))) bad(`${rel(join(dir, x))} is ${s?.join('x') ?? 'not a PNG'}, must be ${w}x${h}`); }
+  }
 }
 // the same address pages the stores will open
 const all = Object.values(text).join('\n');
 if (/capacitor|carmacars/i.test(all)) bad('store text names another brand or the old shell');
 
+// a rule such as "ios/" in .gitignore hides the whole pack: it stays on one computer and no check in CI sees it
+for (const d of ['ios/en-CA/name.txt', 'android/en-CA/title.txt', 'screenshots/iphone-6.9/01.png']) if (spawnSync('git', ['check-ignore', '-q', '--no-index', rel(join(base, d))], { cwd: root }).status === 0) bad(`${rel(join(base, d))} is hidden by .gitignore`);
+
 const sub = existsSync(join(root, 'apps', nativeDir, 'eas.json')) ? JSON.parse(readFileSync(join(root, 'apps', nativeDir, 'eas.json'), 'utf8')) : {};
 const p = sub.submit?.production ?? {};
+for (const b of ['preview', 'production']) if (!/xcode-(2[7-9]|[3-9]\d)/.test(sub.build?.[b]?.ios?.image ?? '')) bad(`eas.json: build.${b}.ios.image must name an image with Xcode 27 or newer, or the open iPhone Duo shows black sides`);
 if (!p.ios || !p.android) bad('eas.json: submit.production needs ios and android');
 if (p.android && !/^\.\/play-service-account\.json$/.test(p.android.serviceAccountKeyPath ?? '')) bad('eas.json: android.serviceAccountKeyPath must be ./play-service-account.json (written from a secret in the workflow, never committed)');
 if (p.ios && !p.ios.ascApiKeyPath) bad('eas.json: ios needs ascApiKeyPath (written from a secret in the workflow, never committed)');
