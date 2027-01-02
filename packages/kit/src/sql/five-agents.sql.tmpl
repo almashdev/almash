@@ -268,7 +268,7 @@ select pg_temp.patch_fn('app._agent_call(app.agent_role, app.agent_item, text, j
     end if;
     if t.name || ' ' || t.tool ~ 'todo' and exists (select 1 from app.todo x, lateral (select to_jsonb(x) as j) q where x.id::text in (select z.value from app._agent_leaves(a) z)
          and ((app.todo_rule_of(q.j)).src in ('staff', 'manual') or q.j ->> 'source' is null and (app.todo_rule_of(q.j)).src is null)
-         and concat_ws(' ', q.j ->> 'title', q.j ->> 'detail') ~* '\m(money|refund\w*|pay|paid|pays|payouts?|payments?|deposits?|e-?transfers?|wire|bank\w*|chargebacks?|disputes?|credits?|discounts?|waive\w*|invoices?|approv\w*)\M') then
+         and concat_ws(' ', q.j ->> 'title', q.j ->> 'detail') ~* '\m(money|refund\w*|pay|paid|pays|payouts?|paying|payments?|payroll|repay\w*|reimburs\w*|deposits?|e-?transfers?|wire|bank\w*|cash|cheques?|chargebacks?|charg\w*|disput\w*|credit\w*|discount\w*|waiv\w*|fees?|ow(e|es|ed|ing)|salar\w*|wages?|invoic\w*|prices?|approv\w*|authori[sz]\w*|sign(ed)?[ -]?off)\M|[$€£] ?\d') then
       v_err := coalesce(v_err, 'This To do is about money or an approval, and a person wrote it. A person settles it. Hand back.');
     end if;$n$);
 
@@ -303,8 +303,8 @@ select pg_temp.patch_fn('app.todo_rules()'::regprocedure, $o$  if new.role is nu
 do $do$ declare d text; f record; begin
   d := pg_get_functiondef('app._agent_handback(app.agent_item)'::regprocedure);
   if position('else p_item.role end' in d) > 0 then execute replace(d, 'else p_item.role end', 'else app._agent_staff_role(p_item.role) end'); end if;
-  -- follow-ups (where the business has them): one sent by either of a split pair is sent
-  for f in select p.oid from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = '_agent_follow_due' loop
+  -- follow-ups (where the business has them): one sent by either of a split pair is sent, and one not sent by the evening waits for the morning
+  for f in select p.oid from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('_agent_follow_due', '_agent_follow_watch') loop
     execute regexp_replace(pg_get_functiondef(f.oid), 'i\.role = (''[a-z_]+'') and i\.source = ''routine''', 'i.role = any (app._agent_pair(\1)) and i.source = ''routine''', 'g');
   end loop;
   -- lessons (agents-learn): the cases of every desk, and each rule to the desk it came from
