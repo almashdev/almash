@@ -8,7 +8,7 @@ import { HubKeySet, verifyAssertion as hubVerifiesStaff } from '../sso/verify.ts
 import { HubKeys, MemoryJtiStore, verifyAssertion } from '../../../../packages/kit/src/sso/verify.ts';
 import { verifyCustomerAssertion } from '../../../../packages/kit/src/customer-login/verify.ts';
 import { COOKIE, readSid } from './cookie.ts';
-import { authorizePath, codeHash, customerCookies, customerNext, deviceName, newCode, readAuthorize, returnUrl } from './customer.ts';
+import { SESSION_SECONDS, authorizePath, codeHash, customerCookies, customerNext, deviceName, newCode, readAuthorize, returnUrl } from './customer.ts';
 
 // The customer login (0033): what the server decides before the database is asked. The rules are in db/tests/33_customer_login.sql.
 const S = 's'.repeat(22), N = 'n'.repeat(22), C = 'C'.repeat(43);
@@ -43,6 +43,12 @@ test('the customer and staff cookies are apart, and a customer token is no staff
   assert.ok(live.session.startsWith('__Host-') && live.browser.startsWith('__Host-'));
   assert.equal(new Set([COOKIE, live.session, live.browser]).size, 3);
   assert.equal(readSid('secret', C), null);
+});
+
+test('the cookie is as old as the session in the database: 24 hours', () => {
+  const sql = readFileSync(new URL('../../../db/migrations/0060_customer_login_more.sql', import.meta.url), 'utf8');
+  assert.equal(SESSION_SECONDS, 24 * 3600);
+  assert.match(sql, /now\(\) \+ interval '24 hours'/);
 });
 
 test('the customer pages use no staff session, and no staff page uses the customer session', () => {

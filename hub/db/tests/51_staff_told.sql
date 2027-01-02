@@ -1,4 +1,4 @@
--- 51: what a business has to hear about staff waits until it confirmed it (0061, REQ-150); phone alerts go to active staff.
+-- 51: what a business has to hear about staff waits until it confirmed it (0063, REQ-150); phone alerts go to active staff.
 select test.suite('51 staff told');
 select test.mk_business('tella'); select test.mk_business('tellb'); select test.mk_staff('tell_own', true); select test.mk_staff('tell_ann'); select test.mk_staff('tell_bob');
 create function pg_temp.ann() returns uuid language sql as $$ select test.id('staff:tell_ann') $$;
@@ -57,7 +57,24 @@ select test.eq('a session is over by itself after a day', pg_temp.take()::text |
 update hub.session set revoked_at = now(), revoke_reason = 'expired' where id = (select sid from s where n = 2);
 select test.eq('one that ran out is not sent', pg_temp.waits(), '');
 select test.mk_session(pg_temp.ann()); select app.second_factor_reset(pg_temp.own(), pg_temp.ann());
-select test.eq('a new authenticator: still staff, and every session ends', (select string_agg(distinct (x ->> 'ends') || ':' || (x -> 'person' ->> 'status'), ',') from jsonb_array_elements(pg_temp.take()) x), 'true:active');
+create function pg_temp.reset_at() returns timestamptz language sql as $$ select max(revoked_at) from hub.session where staff_id = pg_temp.ann() and revoke_reason = 'second_factor_reset' $$;
+create function pg_temp.before(t jsonb) returns text language sql as $$ select string_agg(distinct ((x ->> 'before')::timestamptz = pg_temp.reset_at()) || ':' || (x -> 'person' ->> 'status'), ',') from jsonb_array_elements(t) x where x ->> 'sid' is null $$;
+select test.eq('a new authenticator: still staff, and the message has the time of the change', pg_temp.before(pg_temp.take()), 'true:active');
+select test.mk_session(pg_temp.ann()); update hub.membership set version = version + 1 where staff_id = pg_temp.ann();
+select test.eq('a later change does not move that time, so a newer session is left alone', pg_temp.before(pg_temp.take()), 'true:active');
+select test.eq('and each of those sessions is named as well', (select count(distinct x ->> 'sid') from jsonb_array_elements(pg_temp.take()) x where x ->> 'sid' is not null), 1::bigint);
+
+-- the owner: Admin in every business, on its list or not
+create function pg_temp.own_take() returns jsonb language sql as $$ select app.staff_push_take(pg_temp.own()) $$;
+insert into hub.service_key (key_id, business, direction, secret_enc) select 'hub-to-' || b || '-test', b, 'hub_to_biz', '\x01' from unnest(array['tella', 'tellb']) b where not exists (select 1 from hub.service_key where business = b and direction = 'hub_to_biz');
+create temp table o as select test.mk_session(pg_temp.own()) sid, n from generate_series(1, 2) n;
+select app.my_session_end(pg_temp.own(), (select sid from o where n = 1));
+select test.eq('a device the owner ends is told to every business', (select string_agg(x ->> 'business', ',' order by x ->> 'business') from jsonb_array_elements(pg_temp.own_take()) x where x ->> 'business' like 'tell%' and x ->> 'sid' = (select sid::text from o where n = 1)), 'tella,tellb');
+select app.second_factor_reset(pg_temp.own(), pg_temp.own());
+select test.eq('so is a new authenticator of the owner', (select string_agg(x ->> 'business', ',' order by x ->> 'business') from jsonb_array_elements(pg_temp.own_take()) x where x ->> 'business' like 'tell%' and x ->> 'before' is not null and x -> 'person' = 'null'), 'tella,tellb');
+select app.membership_grant(pg_temp.own(), pg_temp.own(), 'tella', 'support'); select app.membership_end(pg_temp.own(), pg_temp.own(), 'tella');
+select test.eq('the owner stays Admin when their place on a list ends', (select (x -> 'person' ->> 'status') || ':' || (x -> 'person' ->> 'role') from jsonb_array_elements(pg_temp.own_take()) x where x ->> 'business' = 'tella' and x ->> 'sid' is null), 'active:admin');
+delete from hub.staff_push where staff_id = pg_temp.own();
 select test.mk_business('tellc', 'paused'); insert into hub.membership (staff_id, business, role) values (pg_temp.ann(), 'tellc', 'support');
 select test.ok('a paused business is not called', not exists (select 1 from jsonb_array_elements(pg_temp.take()) x where x ->> 'business' = 'tellc'));
 

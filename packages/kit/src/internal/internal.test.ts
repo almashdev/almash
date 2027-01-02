@@ -5,7 +5,7 @@ import { signRequest, verifySignature, SKEW_S } from './sign.ts';
 import { decodeCursor, encodeCursor, page, parseLimit, plainSentence } from './envelope.ts';
 import { checkShape, CUSTOMER, ORDER } from './schemas.ts';
 import { runConformance, report } from './conformance.ts';
-import { parseStaffSync, staffRoutes } from './staff-routes.ts';
+import { parseStaffSync, staffCalls, staffRoutes } from './staff-routes.ts';
 import { FakeHub } from '../sso/fake-hub.ts';
 import { HubKeys } from '../sso/verify.ts';
 
@@ -65,7 +65,7 @@ test('a handler built on the kit passes the conformance test', async () => {
     const row = { id: '1', created_at: '2026-11-01T10:00:00Z', status: 'new', source: 'form', name: 'A', has_email: true, has_phone: false, assignee_staff_id: null, last_contact_at: null, next_step: null, value_cents: null, currency: 'CAD', customer_id: null, url: null };
     const list = (rows: unknown[]): Route => ({ async handle(ctx) { const from = ctx.cursor ? ctx.limit : 0; const all = rows.slice(from, from + ctx.limit + 1); const keep = all.slice(0, ctx.limit); return { data: keep, next_cursor: all.length > ctx.limit ? 'next' : null }; } });
     const days = [{ day: '2026-11-01', currency: 'CAD', gross_cents: 100, refunds_cents: 0, fees_cents: 3, net_cents: 97, payouts_cents: 0, outstanding_cents: 0, orders_count: 1, average_order_cents: 100, by_method: { card: 100 } }];
-    const staff = new Map<string, string>(), ended: string[] = [];
+    const staff = new Map<string, string>(), mv = new Map<string, number>(), ended: string[] = [];
     const people: Route = { handle: async () => ({ data: [...staff].map(([staff_id, role]) => ({ staff_id, role, functions: [], last_active_at: null, open_todos: 0, on_shift: false })) }) };
     const internal = createInternalHandler({
       slug: 'zillions', schemaMarker: '0007', keys: { 'hub-to-zillions-2026a': SECRET }, hubKeys: new HubKeys(server.url),
@@ -79,8 +79,9 @@ test('a handler built on the kit passes the conformance test', async () => {
         'GET /money/days': { handle: async () => ({ data: days }) },
         'GET /customers/changes': { handle: async () => ({ data: [] }) },
         ...staffRoutes({
-          save: async (p) => { if (p.status === 'active') staff.set(p.staff_id, p.role!); else staff.delete(p.staff_id); },
-          endPerson: async (id) => { ended.push(id); }, endSession: async (sid) => { ended.push(sid); }
+          mv: async (id) => mv.get(id) ?? null,
+          save: async (p) => { mv.set(p.staff_id, p.mv!); if (p.status === 'active') staff.set(p.staff_id, p.role!); else staff.delete(p.staff_id); },
+          endPerson: async (id, before) => { ended.push(before ? `${id} before ${before.toISOString()}` : id); }, endSession: async (sid) => { ended.push(sid); }
         }),
         'POST /actions': { actor: true, handle: async (ctx) => { if (!ctx.idempotencyKey) throw new ApiFailure(400, 'idempotency_key_required', 'Idempotency-Key header is required.'); return { data: { ok: true } }; } }
       }
@@ -92,18 +93,28 @@ test('a handler built on the kit passes the conformance test', async () => {
     assert.equal(r.failed, 0, r.text);
     assert.ok(r.passed > 30);
     assert.ok(ended.length >= 2, 'the sessions of who left end with them, also when only the sync arrives');
+    const say = async (c: { path: string; body: unknown }) => { const path = `/internal/v1${c.path}`, text = JSON.stringify(c.body); return (await internal(new Request(`http://x${path}`, { method: 'POST', body: text, headers: { 'content-type': 'application/json', ...signRequest({ keyId: 'hub-to-zillions-2026a', secret: SECRET, method: 'POST', pathAndQuery: path, body: text }) } }))).status; };
+    const robin = { staff_id: '22222222-2222-4222-8222-222222222222', email: 'r@example.test', name: 'Robin', role: 'sales', mv: 9, status: 'active' as const };
+    const calls = staffCalls(robin, { before: '2026-11-01T10:00:00.5Z' });
+    assert.deepEqual(calls.map((c) => c.path), ['/staff/revoke', '/staff/sync']);
+    for (const c of calls) assert.equal(await say(c), 200);
+    assert.equal(ended.at(-1), `${robin.staff_id} before 2026-11-01T10:00:00.500Z`, 'a new authenticator ends what is from before it');
+    const n = ended.length;
+    for (const c of staffCalls({ ...robin, mv: 8, status: 'ended' }).slice(0, 1)) assert.equal(await say(c), 200);
+    assert.ok(staff.has(robin.staff_id) && ended.length === n, 'an older message changes nothing');
+    staff.delete(robin.staff_id);
     // a business that answers 200 and does nothing, or that misses a route, is found out
     const swap = (path: string, answer: () => Response) => async (req: Request) => (new URL(req.url).pathname.endsWith(path) ? answer() : internal(req));
-    const failing = async (fetcher: (r: Request) => Promise<Response>, staffId?: string) => (await runConformance({ fetcher, key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney }, staffId })).filter((c) => !c.ok).map((c) => c.name);
+    const failing = async (fetcher: (r: Request) => Promise<Response>, staffId?: string) => (mv.clear(), await runConformance({ fetcher, key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney }, staffId })).filter((c) => !c.ok).map((c) => c.name);
     const KNOWN = '11111111-1111-4111-8111-111111111111'; staff.set(KNOWN, 'sales');
     assert.deepEqual(await failing(internal, KNOWN), []);
     assert.equal(staff.get(KNOWN), 'sales', 'let back in with the role they had');
-    assert.deepEqual(await failing(swap('/staff/sync', () => Response.json({ data: { ok: true } })), KNOWN), ['a person who left is off GET /staff at once', 'POST /staff/sync refuses a message it cannot read']);
+    assert.deepEqual(await failing(swap('/staff/sync', () => Response.json({ data: { ok: true } })), KNOWN), ['a person who left is off GET /staff at once', 'an older message (a lower mv) does not bring them back', 'POST /staff/sync refuses a message it cannot read']);
     assert.ok((await failing(swap('/staff/sync', () => Response.json({ error: { code: 'not_found' } }, { status: 404 })))).includes('POST /staff/sync takes one flat person'));
     assert.ok((await failing(swap('/staff/revoke', () => Response.json({ error: { code: 'bad_request' } }, { status: 400 })))).includes('POST /staff/sync and /staff/revoke take a person who left, by staff_id'));
     // the live map is optional: missing passes, a wrong shape or an email in it does not
     const withMap = (data: unknown) => async (req: Request) => (new URL(req.url).pathname.endsWith('/live-map') ? Response.json({ data, next_cursor: null, as_of: '2026-11-01T10:00:00Z' }) : internal(req));
-    const ran = async (data: unknown) => (await runConformance({ fetcher: withMap(data), key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney } })).filter((c) => !c.ok).map((c) => c.name);
+    const ran = async (data: unknown) => (mv.clear(), await runConformance({ fetcher: withMap(data), key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney } })).filter((c) => !c.ok).map((c) => c.name);
     const map = { at: '2026-11-01T10:00:00Z', stale: false, live_now: 0, today: 0, days: [], pins: [] as unknown[], unplaced: 0 };
     assert.deepEqual(await ran(map), []);
     assert.deepEqual(await ran({ ...map, pins: [{ title: 'a@example.test' }] }), ['live-map carries no email address']);

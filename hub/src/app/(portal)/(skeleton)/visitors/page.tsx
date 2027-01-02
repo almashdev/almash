@@ -38,7 +38,7 @@ export default async function Visitors({ searchParams }: { searchParams: Promise
       {off.length > 0 && <p className="small muted h-mapoff">{(['none', 'closed', 'down'] as const).filter((k) => off.some((m) => m.state === k)).map((k) => `${SAYS[k]}: ${off.filter((m) => m.state === k).map((m) => m.brand.name).join(', ')}.`).join(' ')}</p>}
       <div className="stack">
         {parts.map(({ b, cat, got }) => (
-          <Card key={b.slug} id={`v-${b.slug}`} title={<Biz slug={b.slug} name={b.name} />} aside={<a className="small" href={`${b.public_url}/staff/visitors`} target="_blank" rel="noreferrer">Open in {b.name}</a>}>
+          <Card key={b.slug} id={`v-${b.slug}`} title={<Biz slug={b.slug} name={b.name} />} aside={<a className="btn btn--ghost btn--sm" href={`${b.public_url}/staff/visitors`} target="_blank" rel="noreferrer">Open in {b.name}</a>}>
             {!cat.rows ? <p className="small muted">{cat.message} Open it in {b.name}.</p>
               : !got.length ? <p className="small muted">{b.name} has no visitor view.</p>
               : got.map(({ c, r }) => (

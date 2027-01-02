@@ -1,5 +1,5 @@
--- 0061_staff_told: staff access follows the hub's list (REQ-150). Every change to a person's access waits here until the business it is
--- for has confirmed it, and a phone alert goes to active staff only. See docs/changes/hub-0061.md. Tests: hub/db/tests/51_staff_told.sql.
+-- 0063_staff_told: staff access follows the hub's list (REQ-150). Every change to a person's access waits here until the business it is
+-- for has confirmed it, and a phone alert goes to active staff only. See docs/changes/hub-0063.md. Tests: hub/db/tests/51_staff_told.sql.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void
 language plpgsql as $$
 declare
@@ -16,7 +16,7 @@ create table hub.staff_push (
   business  text not null references hub.business on delete cascade,
   staff_id  uuid not null references hub.staff on delete cascade,
   sid       text not null default '',               -- one hub session to end; empty: the person's place on the list
-  ends      boolean not null default false,         -- their sessions end too, though they stay staff (a new authenticator)
+  ends_at   timestamptz,                            -- a new authenticator: sessions from before this moment end, though they stay staff
   made_at   timestamptz not null default clock_timestamp(),
   next_at   timestamptz not null default now(),
   tries     int not null default 0,
@@ -28,11 +28,17 @@ create index on hub.staff_push (next_at);
 insert into app.audit_exempt (table_name, why) values ('staff_push', 'what each business has still to hear about staff; the change itself is audited where it is made');
 
 -- The change and the row are one transaction. The action that made it sends at once; the minute job takes what is left.
-create function app._staff_push_add(p_business text, p_staff uuid, p_sid text default '', p_ends boolean default false) returns void
+create function app._staff_push_add(p_business text, p_staff uuid, p_sid text default '', p_ends_at timestamptz default null) returns void
 language sql security definer set search_path = pg_catalog, public, pg_temp as $$
-  insert into hub.staff_push as p (business, staff_id, sid, ends, next_at) values (p_business, p_staff, p_sid, p_ends, now() + interval '20 seconds')
-  on conflict (business, staff_id, sid) do update set ends = p.ends or excluded.ends, made_at = excluded.made_at, next_at = excluded.next_at, tries = 0, error = null;
+  insert into hub.staff_push as p (business, staff_id, sid, ends_at, next_at) values (p_business, p_staff, p_sid, p_ends_at, now() + interval '20 seconds')
+  on conflict (business, staff_id, sid) do update set ends_at = greatest(p.ends_at, excluded.ends_at), made_at = excluded.made_at, next_at = excluded.next_at, tries = 0, error = null;
 $$;
+-- The owner is Admin in every business, with a place on its list or without one.
+select pg_temp.patch_fn('app._push_payload(uuid)'::regprocedure, $o$join hub.staff s on s.id = m.staff_id where$o$,
+  $n$join hub.staff s on s.id = m.staff_id left join lateral (select app._role_in(s.id, m.business) x where s.is_owner) r on true where$n$);
+select pg_temp.patch_fn('app._push_payload(uuid)'::regprocedure, $o$'role', m.role, 'functions', m.functions,$o$,
+  $n$'role', coalesce(r.x ->> 'role', m.role), 'functions', coalesce(r.x -> 'functions', to_jsonb(m.functions)),$n$);
+select pg_temp.patch_fn('app._push_payload(uuid)'::regprocedure, $o$case when m.status = 'active' and s.status$o$, $n$case when (m.status = 'active' or s.is_owner) and s.status$n$);
 create function app._membership_told() returns trigger language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
   perform app._staff_push_add(new.business, new.staff_id);
@@ -41,11 +47,15 @@ end $$;
 create trigger staff_push_new after insert on hub.membership for each row execute function app._membership_told();
 create trigger staff_push_changed after update of version, status on hub.membership for each row
   when (old.version is distinct from new.version or old.status is distinct from new.status) execute function app._membership_told();
--- A session somebody ended. One that ran out needs no message, and for a person who is suspended or ended their place on the list says it.
+-- A session somebody ended, for every business that person can open. A new authenticator ends all from before it. One that ran out
+-- needs no message, and for a person who is suspended or ended their place on the list says it.
 create function app._session_told() returns trigger language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 begin
-  perform app._staff_push_add(m.business, m.staff_id, case when new.revoke_reason = 'second_factor_reset' then '' else new.id::text end, new.revoke_reason = 'second_factor_reset')
-     from hub.membership m where m.staff_id = new.staff_id and m.status = 'active';
+  perform app._staff_push_add(b.slug, new.staff_id, x.sid, x.ends_at)
+     from hub.business b, lateral (select new.id::text, null::timestamptz union all select '', new.revoked_at where new.revoke_reason = 'second_factor_reset') x (sid, ends_at)
+    where exists (select 1 from hub.membership m where m.business = b.slug and m.staff_id = new.staff_id and m.status = 'active')
+       or b.status <> 'paused' and exists (select 1 from hub.staff s where s.id = new.staff_id and s.is_owner)
+          and exists (select 1 from hub.service_key k where k.business = b.slug and k.direction = 'hub_to_biz' and k.retired_at is null);
   return null;
 end $$;
 create trigger staff_push_session after update of revoked_at on hub.session for each row
@@ -66,7 +76,7 @@ begin
     update hub.staff_push p set tries = p.tries + 1, next_at = now() + least(interval '1 minute' * power(2, least(p.tries, 5)), interval '30 minutes')
       from due d where p.business = d.business and p.staff_id = d.staff_id and p.sid = d.sid
     returning p.*)
-  select jsonb_agg(jsonb_build_object('business', t.business, 'staff_id', t.staff_id, 'sid', nullif(t.sid, ''), 'ends', t.ends, 'mark', t.made_at::text,
+  select jsonb_agg(jsonb_build_object('business', t.business, 'staff_id', t.staff_id, 'sid', nullif(t.sid, ''), 'before', t.ends_at, 'mark', t.made_at::text,
            'person', case when t.sid = '' then (select x from jsonb_array_elements(app._push_payload(t.staff_id)) x where x ->> 'business' = t.business) end) order by t.made_at)
     into v from took t;
   return coalesce(v, '[]');
@@ -92,7 +102,7 @@ begin
   end if;
 end $$;
 
--- everybody who is not active is told once more to every business they had a place in
+-- the first fill: who is not active
 insert into hub.staff_push (business, staff_id)
 select m.business, m.staff_id from hub.membership m join hub.staff s on s.id = m.staff_id where m.status <> 'active' or s.status not in ('active', 'invited');
 
@@ -105,5 +115,5 @@ select pg_temp.patch_fn('app.push_due(integer)'::regprocedure, $o$where status =
 
 select app._lock_tables();
 select app.attach_audit();
-revoke all on function app._staff_push_add(text, uuid, text, boolean), app._membership_told(), app._session_told(), app.staff_push_take(uuid), app.staff_push_done(text, uuid, text, text, text) from public;
+revoke all on function app._staff_push_add(text, uuid, text, timestamptz), app._membership_told(), app._session_told(), app.staff_push_take(uuid), app.staff_push_done(text, uuid, text, text, text) from public;
 grant execute on function app.staff_push_take(uuid), app.staff_push_done(text, uuid, text, text, text) to hub_app;

@@ -146,12 +146,14 @@ export async function runConformance(o: ConformanceOptions): Promise<Check[]> {
   const plain = roles.map((r) => (typeof r === 'string' ? r : r.role ?? '')).filter(Boolean);
   const staffId = o.staffId ?? '00000000-0000-4000-8000-0000000c0de5';
   const was = o.staffId ? await listed(staffId) : null;
-  const person: HubPerson = { staff_id: staffId, email: 'contract-person@example.test', name: 'Contract Person', role: was?.role ?? plain.find((r) => r !== 'admin') ?? plain[0] ?? 'admin', functions: [], mv: 1, status: 'active' };
+  const person: HubPerson = { staff_id: staffId, email: 'contract-person@example.test', name: 'Contract Person', role: was?.role ?? plain.find((r) => r !== 'admin') ?? plain[0] ?? 'admin', functions: [], mv: Math.floor((o.now?.() ?? Date.now()) / 1000), status: 'active' };   // mv: higher than in an earlier run
   check('POST /staff/sync takes one flat person', await tell(person));
   check('GET /staff lists an active person (a business that adds them at the first sign-in gives staffId)', !!(await listed(staffId)));
-  check('POST /staff/sync and /staff/revoke take a person who left, by staff_id', await tell({ ...person, mv: 2, status: 'ended' }));
+  check('POST /staff/sync and /staff/revoke take a person who left, by staff_id', await tell({ ...person, mv: person.mv! + 1, status: 'ended' }));
   check('a person who left is off GET /staff at once', !(await listed(staffId)));
-  if (o.staffId) { await tell({ ...person, mv: 3 }); check('a person who is let back in is listed again', !!(await listed(staffId))); }
+  await tell(person);
+  check('an older message (a lower mv) does not bring them back', !(await listed(staffId)));
+  if (o.staffId) { await tell({ ...person, mv: person.mv! + 2 }); check('a person who is let back in is listed again', !!(await listed(staffId))); }
   const unread = await call(`${P}/staff/sync`, { method: 'POST', body: { staff_id: staffId } });
   check('POST /staff/sync refuses a message it cannot read', unread.res.status === 400, `got ${unread.res.status}`);
   const rev = await call(`${P}/staff/revoke`, { method: 'POST', body: { sid: '00000000-0000-0000-0000-000000000000' } });

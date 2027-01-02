@@ -2,11 +2,13 @@ import 'server-only';
 import { call, json } from '../db/repo.ts';
 import { open, seal } from '../crypto/enc.ts';
 import { env } from './env.ts';
-import { quoFake, quoOptions } from './quo-send.ts';
+import { forgetQuoKey, lineCheck, quoFake, quoOptions, quoOptionsFor } from './quo-send.ts';
 import { parseQuo, quoE164, verifyQuo, QUO_EVENTS, type HeaderGet } from '../../../../packages/kit/src/comms/quo.ts';
 import { isMilestoneText, lineFor, permanentDbError, recordPayload } from '../phone/quo-event.ts';
 import { checkWebhook } from '../phone/webhook-check.ts';
-import { ensureWebhook, listContactsPage, listNumbers, listWebhooks, throttle, upsertContact, QuoError } from '../../../../packages/kit/src/comms/quo-api.ts';
+import { LINE_WORDS } from '../phone/line-check.ts';
+import { keepQuoKey, QUO_KEY_AAD } from '../phone/quo-key.ts';
+import { ensureWebhook, listContactsPage, listWebhooks, throttle, upsertContact, QuoError, type QuoOptions } from '../../../../packages/kit/src/comms/quo-api.ts';
 import { syncContacts, type ContactsBook, type Due, type SyncDb } from '../../../../packages/kit/src/comms/quo-contacts.ts';
 
 // Quo on the shared line (0018; from CarmaCars src/server/phone.ts and src/integrations/phone): the webhook (verified on
@@ -59,19 +61,29 @@ export async function handleQuoWebhook(raw: string, get: HeaderGet): Promise<Web
   return { status: 200, body: { ok: true, id: r.id, new: r.new }, call: e.kind === 'call' };
 }
 
+/** Why no text can go from the shared line now, or null (0061). 403: it is not connected, so a business stops and its email stands
+ *  in. 503: a later try may work. Asked before a text is recorded, so an unconnected line leaves no failed text behind. */
+export async function lineClosed(): Promise<{ status: 403 | 503; message: string } | null> {
+  if (quoFake()) return null;
+  const [o, { lines }] = await Promise.all([quoOptions(), quoState()]);
+  if (!o || !lines.length) return { status: 403, message: 'The shared line is not connected yet.' };
+  const { state } = await lineCheck(o, lines);
+  return state === 'held' ? null : { status: state === 'other_account' ? 403 : 503, message: 'The shared line cannot send now.' };
+}
+
 /** Registers (or keeps current) the hub's one Quo webhook for the shared line's number: every event the hub reads. A new
  *  signing key is sealed into the database at once; it is never shown or logged. Safe to run again. */
 export async function connectQuo(actor: string | null): Promise<{ ok: true; action: string } | { ok: false; message: string }> {
-  const o = quoOptions();
-  if (!o) return { ok: false, message: 'QUO_API_KEY is not set on the hub server.' };
+  const o = await quoOptions();
+  if (!o) return { ok: false, message: 'There is no Quo key yet. Press Add the Quo key and paste it.' };
   const s = await quoState(true);
   if (!s.lines.length) return { ok: false, message: 'Set up the line first (its number).' };
   try {
-    const nums = await listNumbers(o);
-    const ids = nums.filter((n) => s.lines.includes(quoE164(n.number) ?? '')).map((n) => n.id);
-    if (!ids.length) return { ok: false, message: 'The line\'s number is not in this Quo workspace. Check the number on Phone, or the key.' };
+    const line = await lineCheck(o, s.lines, !!actor);
+    if (line.state !== 'no_answer') await call('quo_line_checked', line.state);
+    if (line.state !== 'held') return { ok: false, message: LINE_WORDS[line.state] };
     const haveKey = !!storedKey(s) || envSecrets().length > 0;
-    const w = await ensureWebhook(o, { url: `${env.publicUrl()}/api/webhooks/quo`, events: [...QUO_EVENTS], resourceIds: ids, label: 'Almash hub', haveKey });
+    const w = await ensureWebhook(o, { url: `${env.publicUrl()}/api/webhooks/quo`, events: [...QUO_EVENTS], resourceIds: line.ids, label: 'Almash hub', haveKey });
     await call('quo_webhook_save', actor, w.id, w.key ? seal(env.keyEnc(), w.key, KEY_AAD) : null);
     stateCache = null;
     if (actor) await call('quo_webhook_checked', 'on', null);      // pressed by a person: the alert about it clears
@@ -81,17 +93,30 @@ export async function connectQuo(actor: string | null): Promise<{ ok: true; acti
   }
 }
 
+/** The owner's key from Phone: checked, sealed and kept only when it is ours, then the webhook is registered at once. */
+export async function saveQuoKey(actor: string, key: string): Promise<{ ok: boolean; message: string }> {
+  return keepQuoKey({
+    check: async () => { const { lines } = await quoState(true); return lines.length ? (await lineCheck(quoOptionsFor(key), lines, true)).state : 'no_line'; },
+    save: async () => { await call('quo_api_key_save', actor, seal(env.keyEnc(), key, QUO_KEY_AAD)); forgetQuoKey(); },
+    connect: () => connectQuo(actor)
+  });
+}
+export async function removeQuoKey(actor: string): Promise<void> {
+  await call('quo_api_key_save', actor, null);
+  forgetQuoKey();
+  if (!(await quoOptions())) await call('quo_line_checked', 'no_key');
+}
+
 // Quo contacts (from CarmaCars src/integrations/phone/contacts.ts): Quo allows 10 calls a second per key; 150 ms apart.
-function quoBook(): ContactsBook {
-  const o = quoOptions();
-  const q = o ? { ...o, fetch: throttle(fetch, 150) } : null;
+function quoBook(o: QuoOptions): ContactsBook {
+  const q = { ...o, fetch: throttle(fetch, 150) };
   return {
-    name: 'quo', ready: !!q, missing: q ? null : 'QUO_API_KEY is not set',
+    name: 'quo', ready: true, missing: null,
     async listPage(token) {
-      const p = await listContactsPage(q!, token);
+      const p = await listContactsPage(q, token);
       return { contacts: p.contacts.map((c) => ({ id: c.id, phones: c.phones.map((x) => quoE164(x.value)).filter((x): x is string => !!x) })), next: p.next };
     },
-    upsert: (p, quoId, externalId) => upsertContact(q!, p, quoId, externalId)
+    upsert: (p, quoId, externalId) => upsertContact(q, p, quoId, externalId)
   };
 }
 const contactsDb: SyncDb = {
@@ -101,25 +126,34 @@ const contactsDb: SyncDb = {
   run: (p) => call('comms_contacts_run', json(p))
 };
 
-let lastConnect = 0, lastCheck = 0;
-/** The minute tick's Quo work: the webhook registration once a key is set (and again if its key is lost) (retried every 10 minutes until it works),
+let lastConnect = 0, lastCheck = 0, lastLine = 0;
+/** The minute tick's Quo work: whose account the key is (0061; nothing else runs until it is ours), the webhook registration once a key is set (and again if its key is lost) (retried every 10 minutes until it works),
  *  then a look every 30 minutes that it is still on (0057),
  *  then every caller saved as a Quo contact. A failure is recorded and never stops the tick. */
 export async function quoMinute(): Promise<void> {
-  if (quoFake() || !quoOptions()) return;
+  if (quoFake()) return;
+  const o = await quoOptions();
+  if (!o) {
+    if (Date.now() - lastLine > 30 * 60_000) { lastLine = Date.now(); await call('quo_line_checked', 'no_key'); }
+    return;
+  }
   const s = await quoState();
+  if (!s.lines.length) return;
+  const line = await lineCheck(o, s.lines);
+  if (line.state === 'no_answer') return;      // nothing is known, so nothing changes
+  if (line.at !== lastLine) { lastLine = line.at; await call('quo_line_checked', line.state); }
+  if (line.state !== 'held') return;
   // not registered yet, or the key it holds can no longer be opened (HUB_KEY_ENC changed): register again (Quo rotates the key)
   const missing = !s.webhook_id || (!storedKey(s) && !envSecrets().length);
-  if (missing && s.lines.length && Date.now() - lastConnect > 10 * 60_000) {
+  if (missing && Date.now() - lastConnect > 10 * 60_000) {
     lastConnect = Date.now();
     const r = await connectQuo(null);
     if (!r.ok) console.error('[hub] Quo webhook not registered:', r.message);
   }
-  if (!missing && s.lines.length && Date.now() - lastCheck > 30 * 60_000) {
+  if (!missing && Date.now() - lastCheck > 30 * 60_000) {
     lastCheck = Date.now();
-    const o = quoOptions()!;
     const r = await checkWebhook({ url: `${env.publicUrl()}/api/webhooks/quo`, list: () => listWebhooks(o), connect: () => connectQuo(null) });
     if (r) await call('quo_webhook_checked', r.state, r.note ?? null);
   }
-  await syncContacts(contactsDb, quoBook(), { limit: 30, budgetMs: 40_000 });
+  await syncContacts(contactsDb, quoBook(o), { limit: 30, budgetMs: 40_000 });
 }
