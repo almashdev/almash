@@ -36,6 +36,14 @@ delete from app.reply_event where channel = 'email';
 select pg_temp.mail('<i1>', 'one@example.com');
 select test.eq('an address anybody can type is a suggestion, not the customer', pg_temp.list(1, 'waiting'), 'Writer|waits|Customer One');
 select test.eq('and counted as one to link', app.inbox_read(pg_temp.st(1), '{}') -> 'counts', '{"link": 1, "mine": 0, "waiting": 1}'::jsonb);
+-- an address is not read out by a search, letter by letter
+create or replace function app._inbox_seeks(p_staff uuid) returns boolean language sql stable set search_path = app, pg_temp as $$ select exists (select 1 from app.staff s where s.id = p_staff and s.role = 'admin') $$;
+select test.eq('a part of an address finds nobody for sales', pg_temp.list(2, 'all', 'one@ex'), '');
+select test.eq('an Admin finds them by it', pg_temp.list(1, 'all', 'one@ex'), 'Writer|waits|Customer One');
+select test.eq('and who knows the whole address', pg_temp.list(2, 'all', 'One@example.com'), 'Writer|waits|Customer One');
+select pg_temp.mail('<i1c>', 'code@example.com', '{"why": "code", "words": "Your code is 123456"}');
+select test.eq('the words of a sign-in code are not kept', (select coalesce(words, 'none') from app.inbound_mail where message_id = '<i1c>'), 'none');
+delete from app.inbound_mail where message_id = '<i1c>';
 select test.eq('finance does not see what belongs to nobody', pg_temp.list(3), '');
 select test.eq('nor opens it', pg_temp.say(format('select app.inbox_read(%L, %L)', pg_temp.st(3), jsonb_build_object('what', 'thread', 'c', pg_temp.conv('one@example.com')))), 'That conversation was not found.');
 select app.inbox_read(pg_temp.st(1), jsonb_build_object('what', 'thread', 'c', pg_temp.conv('one@example.com')));
@@ -177,6 +185,16 @@ select test.eq('an out of office answer of a customer waits for nobody', (select
 -- 11: the nightly clean
 update app.inbound_mail set received_at = now() - interval '200 days', status = 'waiting' where message_id in ('<r1a>', '<r5a>', '<i4>');
 select app.inbound_mail_clean();
+select test.eq('an email with an old date in it is not thrown away when it comes in', (select count(*) from app.inbound_mail where message_id = '<i4>'), 1);
+update app.inbound_mail set created_at = now() - interval '200 days' where message_id in ('<r1a>', '<r5a>', '<i4>');
+select app.inbound_mail_clean();
+-- a chat of somebody signed in, answered by email from an address of somebody else
+do $$ begin
+  create or replace function app._inbox_raw(p_convs text[] default null) returns setof app.inbox_conv language sql stable set search_path = app, pg_temp as $f$
+    select ('chat:x', 'chat', 'Signed In', null, null, 'p1', null, now(), null, now(), 'Hi', false, null, false)::app.inbox_conv union all select ('chat:x', 'email', 'Other', 'twin@example.com', null, 'p3', null, now(), null, now(), 'Yes', false, null, false)::app.inbox_conv $f$;
+  perform test.eq('the chat stays with who signed in', (select string_agg(distinct key, ' ') from app._inbox_all()), 'p1');
+  raise exception 'put back';
+exception when others then if sqlerrm <> 'put back' then raise; end if; end $$;
 select test.eq('what staff linked and what answers us is kept, the rest goes', (select string_agg(message_id, ' ' order by message_id) from app.inbound_mail where message_id in ('<r1a>', '<r5a>', '<i4>')), '<r1a> <r5a>');
 -- 13: a merge leaves what was linked to a lead with the lead
 select app.inbox_do(pg_temp.st(1), '{"do": "link", "c": "lead:64000000-0000-4000-8000-0000000000b1", "to": "p2"}');

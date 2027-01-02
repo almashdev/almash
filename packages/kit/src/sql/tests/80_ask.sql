@@ -290,7 +290,7 @@ select pg_temp.msg('a30', 'AskAdmin', 'num7');
 select app.ask_do(test.id('staff:AskAdmin'), 'answer', jsonb_build_object('id', (pg_temp.q('a30')).id, 'text', 'Yes, tell Zoe Maple')) is not null;
 create temp table gone as select (pg_temp.q('a30')).id, (pg_temp.q('a25')).id as open_id;
 select test.eq('every word about a person goes, by their conversation and by their record', app.ask_forget('{chat:a30}', 'order', '{a25}'), 2);
-select test.eq('from the question, its alerts, its numbers and the agent''s work', ((select count(*) from app.ask_question q, gone g where q.id in (g.id, g.open_id) and to_jsonb(q)::text ~* 'zoe|maple|a30|a25'), (select count(*) from app.alert a, gone g where a.url like '%' || g.id or a.url like '%' || g.open_id),
+select test.eq('from the question, its alerts, its numbers and the agent''s work', ((select count(*) from app.ask_question q, gone g where q.id in (g.id, g.open_id) and regexp_replace(to_jsonb(q)::text, '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', '', 'g') ~* 'zoe|maple|a30|a25'), (select count(*) from app.alert a, gone g where a.url like '%' || g.id or a.url like '%' || g.open_id),
   (select count(*) from app.ask_number n, gone g where n.question_id = g.id), (select count(*) from app.agent_item i, gone g where (i.answer_of = g.id or i.question_id = g.id) and (i.ask is not null or coalesce(i.detail, '') ~ 'Maple')))::text, '(0,0,0,0)');
 select test.eq('that it was asked and who answered stays; an open one is over', (select (q.status, q.answered_by = test.id('staff:AskAdmin'), (select o.status from app.ask_question o where o.id = g.open_id))::text from app.ask_question q, gone g where q.id = g.id), '(answered,t,ended)');
 
