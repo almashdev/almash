@@ -8,6 +8,10 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.138.0 (REQ-150): `sql/inbox.sql.tmpl`: who waits is decided for each part and who may see it, one answer counts in every channel, a lead somebody took is theirs in the inbox, a large inbox is fast. A brand that has the inbox needs a migration: docs/changes/kit-0.138.0.md.
 
+0.135.0 (REQ-132, REQ-112): `sql/greeting-partners.sql.tmpl`: suppliers are greeted on a holiday and two offers to one person lie two days apart; `sql/sign-docs-chase.sql.tmpl` with `chase()`: a document is chased until it is signed: docs/changes/kit-0.135.0.md.
+
+0.134.0 (REQ-150): the migrations check refuses a function with a setting of its own (`set app.x = ''`), which the server's postgres may not make: docs/changes/kit-0.134.0.md.
+
 0.132.0 (REQ-154): `client-error`: a page that only a browser extension or another outside script changed before React ran (React #418) is filed as `foreign`; a difference of ours stays a `crash`, and its report now says where. It is in `DOM_GUARD_SCRIPT`, so a brand takes the tag and changes nothing: docs/changes/kit-0.132.0.md.
 
 0.131.0 (REQ-162, REQ-150): what the role agents need, all off: `ask` with `sql/ask.sql.tmpl` (one question to the right person, over the whole screen, and the answer back to the agent), `outreach` with `sql/outreach.sql.tmpl` and `sql/review-asks.sql.tmpl` (letters to the press and to businesses, a review ask for everybody), `collect` with `sql/collect.sql.tmpl` (asks for what customers owe), `reach` with `sql/staff-reach.sql.tmpl` (app, WhatsApp, text; hub 0068), `sql/ask-reach.sql.tmpl` and `sql/agent-calls.sql.tmpl` (what the engine calls: src/agents/PARTS.md). The chat never gives the same answer twice in a row (`chat/same.ts`), `fitText` with `sql/text-fit.sql.tmpl`, `sql/follow-watch-tick.sql.tmpl`: docs/changes/kit-0.131.0.md.

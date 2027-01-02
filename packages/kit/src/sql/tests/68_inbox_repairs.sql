@@ -133,6 +133,7 @@ select pg_temp.eq('the same words to a new question are a new answer', pg_temp.o
 
 -- 6. an email linked to the wrong customer, who was answered in the chat: taken off them, it waits again, with what follows it
 select pg_temp.visitor('d1', 'Where is it', now() - interval '1 hour'), pg_temp.mail('<j1>', 'j1@example.test', '50 minutes'), pg_temp.belongs('chat:' || pg_temp.id('d1'), 'p6'), pg_temp.belongs(pg_temp.conv('j1@example.test'), 'p6');
+select app.inbox_wait_fill();
 select pg_temp.says('chat:' || pg_temp.id('d1'), 1, 'On its way');
 select pg_temp.eq('6 one answer, nobody waits', pg_temp.who('p6'), '- - - -');
 select pg_temp.does(1, 'unlink', 'p6', jsonb_build_object('conv', pg_temp.conv('j1@example.test')));
@@ -140,6 +141,7 @@ select pg_temp.eq('6 not them: the stranger was never answered and waits, the cu
 select pg_temp.visitor('d2', 'Hello', now() - interval '1 hour'), pg_temp.lead('d3', 'j3@example.test', 2, '2 hours'), pg_temp.visitor('d4', 'About my form', now() - interval '1 hour');
 update app.chat_conversation set lead_ref = pg_temp.id('d3')::text where id = pg_temp.id('d4');
 select pg_temp.belongs('chat:' || pg_temp.id('d2'), 'p7'), pg_temp.belongs('lead:' || pg_temp.id('d3'), 'p7');
+select app.inbox_wait_fill();
 select pg_temp.says('chat:' || pg_temp.id('d2'), 1, 'Hello');
 select pg_temp.eq('6 the chat of a lead follows the lead', pg_temp.who('p7'), '- - - -');
 select pg_temp.does(1, 'unlink', 'p7', jsonb_build_object('conv', 'lead:' || pg_temp.id('d3')));
@@ -147,6 +149,7 @@ select pg_temp.eq('6 and waits with it', pg_temp.who('lead:' || pg_temp.id('d3')
 
 -- 7. answered on another page than the inbox: the page Chat, and the page where staff text
 create temp table text68 (id uuid, in_at timestamptz, out_at timestamptz);
+grant all on text68 to public;
 alter function app._inbox_own(text[]) rename to _inbox_own68;
 create function app._inbox_own(p_convs text[] default null) returns setof app.inbox_conv language sql stable set search_path = app, pg_temp as $$
   select * from app._inbox_own68(p_convs) union all select 'text:' || t.id, 'text', null, null, null, null, null, t.in_at, t.out_at, greatest(t.in_at, t.out_at), 'Text', t.out_at is not null, null, false from text68 t where p_convs is null or 'text:' || t.id = any (p_convs) $$;
