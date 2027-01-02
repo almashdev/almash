@@ -82,6 +82,8 @@ jobs:
           "$RUNNER_TEMP/actionlint" -color -ignore 'shellcheck reported issue in this script: SC[0-9]+:info:'
       - name: Database smoke test (roles, pg_hba, migrations, drift, isolation, backups)
         run: sudo PG_BIN=/usr/lib/postgresql/16/bin RCLONE="$RUNNER_TEMP/rclone" bash infra/tests/smoke-pg.sh
+      - name: Update of the shared images (rehearsal, live, the way back)
+        run: sudo PG_BIN=/usr/lib/postgresql/16/bin bash infra/tests/server-update.test.sh
       - name: bootstrap.sh twice on this throwaway VM (the second run changes nothing)
         run: |
           key=$(ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/k" && cat "$RUNNER_TEMP/k.pub")
