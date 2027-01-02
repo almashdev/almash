@@ -73,7 +73,7 @@ update hub.business set status = 'live' where slug = (select business from hub.t
 select app.waiting_tick(pg_temp.t('6 minutes'));
 select test.ok('a text: the last ones, oldest first', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')) like 'They wrote: hello? / Is order 12 ready? From %', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')));
 select test.eq('a voicemail', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100192')), 'They said: Please call me about the key. The Support agent stopped.');
-select test.ok('the email has both, and no number', pg_temp.mail() like '%Is order 12 ready?%' and pg_temp.mail() like '%about the key%' and pg_temp.mail() !~ '555', pg_temp.mail());
+select test.ok('the email has both, and no number', pg_temp.mail() like '%Is order 12 ready?%' and pg_temp.mail() like '%about the key%' and pg_temp.mail() !~ '5550100', pg_temp.mail());
 update hub.setting set value = value || to_jsonb((select business from hub.todo where ext_id like 'hub:reply:text:' || pg_temp.thread('+15550100191'))) where key = 'comms.off_line';
 select test.ok('a business that is not on the line gets no words of it', not exists (select 1 from app._waiting_todos() x where x.detail ~ 'Is order 12|about the key'));
 

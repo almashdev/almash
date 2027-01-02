@@ -129,7 +129,11 @@ insert into app.fv_wait values ('ops', 'inbox', 'chat:o2@1', 'chat', 2);
 select test.eq('an untrained desk gets no work, the others do', pg_temp.sweep() || (pg_temp.op('ops', 'next') ->> 'role'), '1ops');
 select test.eq('the page says so', pg_temp.op('ops', 'alive') #>> '{academy,trained}', 'false');
 select test.eq('and the card says on, with the desk in training', (select (x #>> '{academy,trained}') || (select string_agg(d ->> 'role', '') from jsonb_array_elements(x -> 'desks') d where not (d #>> '{academy,trained}')::boolean) from jsonb_array_elements(app.agent_overview(test.id('staff:FvAdmin')) -> 'roles') x where x ->> 'role' = 'ops'), 'truecrew');
-select test.eq('the one key trains the desk''s account', pg_temp.study('ops'), 'fvcrew true');
+delete from app.academy_attempt where staff_id = (select staff_id from app.agent_role where role = 'admin');
+select test.eq('one quiz it cannot pass holds up no other desk', concat_ws(' ', pg_temp.op('ops', 'academy') #>> '{section,slug}', pg_temp.op('ops', 'academy', '{"skip": ["fvadmin"]}') #>> '{section,slug}', pg_temp.op('ops', 'academy_submit', '{"section": "fvcrew", "answers": [0,0,0,0,0]}') #>> '{result,passed}'), 'fvadmin fvcrew true');
+select test.eq('with every open one skipped there is nothing to study, and it is not trained', pg_temp.op('ops', 'academy', '{"skip": ["fvadmin"]}') - 'ok' #- '{academy,sections}' #- '{academy,passed}', '{"section": null, "academy": {"trained": false}}');
+select test.eq('the desk that passed is trained, the other is not', (select string_agg(r || ':' || app._agent_trained(r), ' ') from unnest(array['admin', 'crew']) r), 'admin:false crew:true');
+select test.eq('the one key trains the desk''s account', pg_temp.study('ops'), 'fvadmin true');
 select test.eq('then it works again', pg_temp.sweep(), '1');
 select pg_temp.fin('ops', id::text, 'hand_back') from app.agent_item where status = 'running';
 

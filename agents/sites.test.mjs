@@ -116,6 +116,12 @@ test('sites: the academy is the staff quiz: a wrong try is explained, three trie
   right = false; tries = 0;
   assert.equal(await go([0, 0, 0, 1]), false);
   assert.equal(tries, 3);
+  // REQ-162: a quiz one desk cannot pass now is left for the next day, and the other desks go on
+  const open = new Set(['s1', 's2']), sub = [];
+  site(t, { academy: (x) => { const slug = [...open].find((k) => !(x.skip ?? []).includes(k)); return { ok: true, academy: { trained: false, passed: 0, sections: 2 }, section: slug ? { ...section, slug } : null }; },
+    academy_submit: (x) => { sub.push(x.section); if (x.section === 's2') open.delete('s2'); return { ok: true, result: { passed: x.section === 's2', correct: 0, total: 1, results: [] } }; } });
+  assert.equal(await go([0, 0, 0, 1]), false);
+  assert.equal(sub.join(), 's1,s1,s1,s2');
   assert.equal(await siteAcademy(A, { paused: () => true, log: () => {} , answersOf: parseAnswers, run: async () => assert.fail('no run while paused') }), false);
   assert.equal(lessonText(section.lessons[0]), '### L\nSay hello.. First. Second');
 });

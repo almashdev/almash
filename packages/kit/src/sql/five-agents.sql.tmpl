@@ -77,7 +77,7 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
                   and (t.needs[1] = split_part(p_item.source_ref, ':', 1) or t.tool = (select h.tool from app._agent_hold_call(p_item) h limit 1))) $$;
 
 -- The desk for one step of the agent: the one the item belongs to, for "next" the one with the most urgent item it may take, for the
--- academy the first one with an open section. A desk whose account was suspended, or that is not trained, is passed over.
+-- academy the first one with an open section ("skip": the sections it could not pass now, so one quiz never holds up the other desks). A desk whose account was suspended, or that is not trained, is passed over.
 create function app._agent_desk(p_agent app.agent_role, p_op text, a jsonb) returns app.agent_role
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare d app.agent_role; g app.agent_role; v_team text[] := app._agent_team(p_agent.role);
@@ -96,7 +96,8 @@ begin
      order by q.priority nulls last, q.created_at, r.gone_to nulls first, r.role limit 1;
   elsif p_op in ('academy', 'academy_submit') then
     for g in select r.* from app.agent_role r where r.role = any (v_team) and r.staff_id is not null and not app._agent_trained(r.role) order by r.gone_to nulls first, r.role loop
-      if exists (select 1 from app.learn_status(g.staff_id) st join app.academy_path p on p.code = st.path_code where app._agent_staff_role(g.role) = any (p.roles) and st.status = 'open') then d := g; exit; end if;
+      if exists (select 1 from app.learn_status(g.staff_id) st join app.academy_path p on p.code = st.path_code join app.academy_section c on c.id = st.section_id
+                 where app._agent_staff_role(g.role) = any (p.roles) and st.status = 'open' and case p_op when 'academy' then not coalesce(a -> 'skip' ? c.slug, false) else c.slug = a ->> 'section' end) then d := g; exit; end if;
     end loop;
   end if;
   return case when d.role is null then p_agent else d end;
@@ -233,7 +234,7 @@ select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$  se
 select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$  if p_op = 'alive' then$o$, $n$  r := app._agent_desk(r, p_op, a);
   if p_op = 'alive' then$n$);
 select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$app._agent_ready(r.role)$o$, $n$app._agent_ready_all(coalesce(r.gone_to, r.role))$n$);
-select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$where r.role = any (p.roles)$o$, $n$where app._agent_staff_role(r.role) = any (p.roles)$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$where r.role = any (p.roles)$o$, $n$where not coalesce(a -> 'skip' ? s.slug, false) and app._agent_staff_role(r.role) = any (p.roles)$n$);
 select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$'tools', (select count(*) from app.agent_tool t where t.role = r.role)$o$, $n$'tools', (select count(*) from app.agent_tool t where t.role = any (app._agent_team(r.role)))$n$);
 select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$where role = r.role and source = 'inbox' and priority >$o$, $n$where role = any (app._agent_team(r.role)) and source = 'inbox' and priority >$n$);
 select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$where role = r.role and status = 'running' and claimed_at <$o$, $n$where role = any (app._agent_team(coalesce(r.gone_to, r.role))) and status = 'running' and claimed_at <$n$);

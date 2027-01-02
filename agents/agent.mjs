@@ -41,7 +41,7 @@ const ACADEMY = process.argv.includes('--academy');
 /** The server's health check reads this file (infra/lib/ops.sh): old means the loop stands still. */
 const beat = () => { try { writeFileSync(join(STATE, 'alive'), new Date().toISOString()); } catch (e) { log('no heartbeat:', e.message); } };
 /** REQ-145: one file for each agent, written while it can take work (reached, switched on, trained, no row of errors). The health check names the business whose file
- *  is old. _model holds how many runs in a row got no answer: a refused key or an empty account stops every agent while the loop goes on. */
+ *  is old. The first mark comes when an agent is switched on for the first time: before that its silence is no fault. _model holds how many runs in a row got no answer: a refused key or an empty account stops every agent while the loop goes on. */
 const mark = (who, text = new Date().toISOString(), onlyNew = false) => {
   const f = join(STATE, 'seen', who);
   try { mkdirSync(join(STATE, 'seen'), { recursive: true }); if (!onlyNew || !existsSync(f)) writeFileSync(f, text); } catch (e) { log('no mark:', e.message); }
@@ -274,8 +274,8 @@ async function trainAll(roles, sites) {
 
 /** Every five minutes, beside the work, so a long round or a used credit is not taken for an agent that stopped (the loop has its own heartbeat). */
 async function presence(roles, sites) {
-  for (const r of roles) { try { const { enabled, ready: p } = await hub(r, 'alive'); if (enabled && !p.missing.length && p.passed >= p.required && works(`hub-${r}`)) mark(`hub-${r}`); } catch { /* its file grows old */ } }
-  for (const a of sites) { try { const v = await siteOp(a, 'alive'); if (v.enabled && v.academy.trained && works(`${a.biz}-${a.role}`)) mark(`${a.biz}-${a.role}`); } catch { /* its file grows old */ } }
+  for (const r of roles) { try { const { enabled, ready: p } = await hub(r, 'alive'); if (enabled) mark(`hub-${r}`, undefined, true); if (enabled && !p.missing.length && p.passed >= p.required && works(`hub-${r}`)) mark(`hub-${r}`); } catch { /* its file grows old */ } }
+  for (const a of sites) { try { const v = await siteOp(a, 'alive'); if (v.enabled) mark(`${a.biz}-${a.role}`, undefined, true); if (v.enabled && v.academy.trained && works(`${a.biz}-${a.role}`)) mark(`${a.biz}-${a.role}`); } catch { /* its file grows old */ } }
 }
 
 /** Once a minute each business queues what waits for its agents. One agent of the business that is switched on asks for it. */
@@ -300,7 +300,6 @@ async function main() {
   const shares = dayShares(LEDGER.creditUsd, [...new Set(sites.map((a) => a.biz))]);
   log('a day for each:', Object.entries(shares).map(([b, x]) => `${b} $${x.toFixed(3)}`).join(', '));
   if (!ACADEMY && !ONCE) {
-    for (const who of [...roles.map((r) => `hub-${r}`), ...sites.map((a) => `${a.biz}-${a.role}`)]) mark(who, undefined, true); // from here on its silence counts
     mark('_model', '0');
     void presence(roles, sites);
     setInterval(() => void presence(roles, sites), 5 * 60_000).unref();

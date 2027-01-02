@@ -6,7 +6,7 @@ select test.eq('the functions hub_app may execute, exactly',
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and has_function_privilege('hub_app', p.oid, 'execute')),
     'academy_progress,actor_claims,agent_ask,agent_cancel,agent_key_make,agent_op,agent_overview,agent_set_role,agreement_sign,agreement_terms,alert_mark_seen,application_decide,approval_after_action,approval_check,'
-    'audit_chain_ok,bootstrap_owner,brand_health,bug_report_create,bug_report_shot_add,bug_report_shot_get,bug_report_update,bug_reports_read,business_save,business_script_save,call_follow_up,call_popup,card_key,card_list,'
+    'audit_chain_ok,bootstrap_owner,brand_health,bug_report_create,bug_report_shot_add,bug_report_shot_get,bug_report_update,bug_reports_read,business_save,business_script_save,call_follow_up,call_popup,call_step_done,call_step_due,card_key,card_list,'
     'card_save,careers_apply,careers_feed,comms_assign,comms_brand,comms_contact_done,comms_contact_name,comms_contacts_due,comms_contacts_found,comms_contacts_run,comms_counts,comms_history,comms_inbox,comms_line_businesses,'
     'comms_line_number,comms_line_save,comms_lines,comms_match_save,comms_note_add,comms_note_tag,comms_record,comms_reply_request,comms_ringing,comms_scripts,comms_text_done,comms_text_request,comms_text_sent,comms_thread,customer_authorize,'
     'customer_brand,customer_close,customer_code_request,customer_code_state,customer_code_use,customer_exchange,customer_home,customer_mail_take,customer_session_get,customer_signout,customer_switch,db_schema,'
@@ -35,8 +35,8 @@ select test.eq('the internal helpers (_*) are not callable by the server',
 select test.eq('the tables without the audit trigger are exactly the listed logs and copies',
   (select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'hub' and c.relkind = 'r' and not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit_row')),
-  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,customer_stop,email_outbox,found_answer,found_check,growth_check,growth_log,growth_week,job_runs,meet_attendance,milestone_count,milestone_hit,missed_call,money_day,page_offer,payment_page,person_call,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,text_stop_push,tick_step,todo,voice_call,voice_presence,waiting');
-select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 47::bigint);
+  'activity,alert,alert_seen,approval,audit_log,biz_health,bug_report_shot,calendar_invite,call_step,comms_event,comms_quo_contact,comms_quo_state,comms_text_out,count_day,count_now,customer_brand,customer_code,customer_identity,customer_session,customer_sso_code,customer_stop,email_outbox,found_answer,found_check,growth_check,growth_log,growth_week,job_runs,meet_attendance,milestone_count,milestone_hit,missed_call,money_day,page_offer,payment_page,person_call,phone_no_auto,phone_thread_match,push_outbox,sso_code,sync_state,text_stop_push,tick_step,todo,voice_call,voice_presence,waiting');
+select test.eq('the exempt list names no table that is not a log or copy', (select count(*) from app.audit_exempt), 48::bigint);
 
 
 -- secrets never reach the log

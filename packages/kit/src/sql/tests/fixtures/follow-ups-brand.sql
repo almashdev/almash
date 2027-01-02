@@ -1,5 +1,4 @@
--- What a business has before follow-ups: a lead with the day we last wrote to it, and its own rules for who is followed up.
-create table app.fx_chat (id text primary key, email text);
+-- What a business has before follow-ups, after agents-learn-brand.sql: the day we last wrote to a lead, and its own rules for who is followed up.
 alter table app.lead add column if not exists last_contact_at timestamptz;
 create function app._agent_follow_ok(l app.lead) returns boolean language sql stable set search_path = pg_catalog, pg_temp as $$ select l.email like '%@follow.test' $$;
 create function app._agent_follow_about(p_lead uuid) returns text language sql stable set search_path = pg_catalog, pg_temp as $$ select null::text $$;

@@ -199,12 +199,13 @@ const words = (v) => typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(
 /** A lesson as text: every caption, point and picture text (never the picture's kind or icon). */
 export const lessonText = (l) => `### ${l.title}\n${(l.scenes ?? []).map((s) => words(s).join('. ')).join('\n')}`;
 
-/** The same quizzes a person in the role takes, three tries a section. True when every section is passed. */
+/** The same quizzes a person in the role takes, three tries a section. A section it cannot pass now waits for the next day and the others
+ *  go on: one desk of an agent never holds up the rest. True when every section is passed. */
 export async function siteAcademy(a, { run, answersOf, log, paused }) {
-  const who = `${a.biz} ${a.role}`;
-  for (let guard = 0; guard < 40; guard++) {
-    const { academy, section: s } = await op(a, 'academy');
-    if (!s) { log(who, `academy: ${academy.passed} of ${academy.sections} sections passed`); return academy.trained === true; }
+  const who = `${a.biz} ${a.role}`, skip = [];
+  for (let guard = 0; guard < 80; guard++) {
+    const { academy, section: s } = await op(a, 'academy', skip.length ? { skip } : {}); // a site from before "skip" gives the same section again: it ends there
+    if (!s || skip.includes(s.slug)) { log(who, `academy: ${academy.passed} of ${academy.sections} sections passed`); return academy.trained === true; }
     const qs = s.questions.map((q, i) => `${i + 1}. ${q.prompt}\n${q.options.map((o, j) => `   ${j}: ${o}`).join('\n')}`).join('\n');
     let feedback = '', passed = false;
     for (let t = 1; t <= 3 && !passed; t++) {
@@ -219,7 +220,7 @@ export async function siteAcademy(a, { run, answersOf, log, paused }) {
       const wrong = (g.results ?? []).map((x, i) => (x.right ? '' : `- question ${i + 1}: ${x.explain ?? ''}`)).filter(Boolean).join('\n');
       feedback = `\nYour last try scored ${g.correct} of ${g.total}. Read each lesson again. These were wrong:\n${wrong}\n`;
     }
-    if (!passed) { log(who, `academy: ${s.slug} not passed after three tries`); return false; }
+    if (!passed) { log(who, `academy: ${s.slug} not passed after three tries`); skip.push(s.slug); }
   }
   return false;
 }

@@ -25,7 +25,9 @@ const ymd = (n) => new Date(Date.parse(`${isoDay(Date.now())}T12:00:00Z`) - n * 
 function build(slug, kind, b) {
   const leads = Array.from({ length: 18 }, (_, i) => ({ id: `L${b}${i}`, created_at: ago(35 + i * i * 47 + b * 13), status: ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost'][i % 6],
     source: ['Google', 'Instagram', 'Referral', 'Phone', null][i % 5], name: i === 3 ? 'A person with a very long full name that goes on, and a company name after it Limited' : person(i + b * 3), has_email: true, has_phone: i % 2 === 0,
-    assignee_staff_id: null, last_contact_at: i % 3 ? ago(20 + i * 400) : null, next_step: i % 4 === 1 ? 'Call back with the price' : null, message: i % 4 ? null : 'Can you do it on Tuesday, and what does it cost?', value_cents: i % 5 === 4 ? null : 12500 + i * 7300, currency: 'CAD', customer_id: null, url: `/staff/leads/L${b}${i}` }));
+    assignee_staff_id: null, last_contact_at: i % 3 ? ago(20 + i * 400) : null, next_step: i % 4 === 1 ? 'Call back with the price' : null, message: i % 4 ? null : 'Can you do it on Tuesday, and what does it cost?', value_cents: i % 5 === 4 ? null : 12500 + i * 7300, currency: 'CAD', customer_id: null,
+    // every brand scores on its own scale, and one sends no score yet
+    ...(slug === 'adrunners' ? {} : { heat: ((i * 37 + b) % 100) * (b % 2 ? 2 : 1) }), url: `/staff/leads/L${b}${i}` }));
   const orders = Array.from({ length: 16 }, (_, i) => ({ id: `O${b}${i}`, kind, number: `${slug.slice(0, 2).toUpperCase()}-${1000 + i}`, status: ['new', 'in_progress', 'waiting_for_customer', 'completed', 'cancelled'][i % 5],
     status_group: ['new', 'active', 'waiting', 'done', 'cancelled'][i % 5], placed_at: ago(90 + i * 700), starts_at: ahead(i * 600), ends_at: null, customer_id: `C${b}${i % 6}`, customer_name: person(i + b), total_cents: 9900 + i * 4100,
     paid_cents: i % 2 ? 9900 + i * 4100 : 0, balance_cents: i % 2 ? 0 : 9900 + i * 4100, currency: 'CAD', assignee_staff_id: null, url: `/staff/orders/O${b}${i}` }));
@@ -118,6 +120,8 @@ export async function startFakes({ keys, first = FIRST_PORT }) {
         if (path === '/door') { if (need()) return; if (body.call.startsWith('admin_') && actor.role !== 'admin') return fail(403, 'forbidden', 'That role may not do this.');
           if (body.name === 'visitors_live') return ok({ result: { on_site_now: 3 + b, visitors: s.mode === 'empty' ? [] : d.customers.slice(0, 3).map((c, i) => ({ id: `V${i}`, page: ['/', '/pricing', '/contact'][i], city: ['Toronto', 'Ottawa', 'Montreal'][i], came_from: 'Google', minutes_on_site: 2 + i, url: '/staff/visitors' })) }, audit_id: null });
           return ok({ result: { rows: d.orders.slice(0, 5).map((o) => ({ id: o.id, number: o.number, status: o.status, total_cents: o.total_cents, placed_at: o.placed_at, url: o.url })), updated_at: new Date().toISOString() }, audit_id: null }); }
+        // what was agreed in a call (0064): one business takes it, the others do not have the route yet
+        if (path === '/calls/steps' && slug === 'cleanguys') { log.push({ slug, path, body }); return ok({ taken: true, item: 'AG-1' }); }
         if (path === '/staff/sync' || path === '/staff/revoke') { log.push({ slug, path, body }); return ok({ ok: true }); }
         if (path === '/actions') {
           if (need()) return;

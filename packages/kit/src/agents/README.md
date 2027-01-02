@@ -44,10 +44,10 @@ The website first (kit 0.111.0, REQ-142): apply `sql/answer-order.sql.tmpl` and 
 agent starts on a request, an email or a message, the runner asks the site. The site opens the same records as the agent, answers with its
 code or its AI when the facts answer it, and sends that through the agent's own message tool, so every check holds. Otherwise the agent runs.
 
-Five agents (REQ-162): `sql/five-agents.sql.tmpl` last, `patch-fn.sql.tmpl` in front, then `app._agent_five({...})`. Each agent has one key, one
+Five agents (REQ-162): `sql/five-agents.sql.tmpl` after `agents-learn` and follow-ups and before `agents-words`, `patch-fn.sql.tmpl` in front, then `app._agent_five({...})`. Each agent has one key, one
 switch and a name for the staff; a role whose agent went is a desk of it, with its own account, tools and limits. Agents pass work to each other
 with `pass_to`, twice at most. A tool of a preview-only desk may carry `"preview": false`, never one that decides, publishes or prepares money.
-`FIVE.md` has the whole example and the order on the server.
+`FIVE.md` takes a brand through all of it, from the first template to the switch on the server.
 
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.
 
