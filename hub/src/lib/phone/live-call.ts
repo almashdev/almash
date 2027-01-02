@@ -1,6 +1,6 @@
 import { routeCaller, type Brand, type BusinessRecord, type Match, type OpenItem } from '../../../../packages/kit/src/comms/brand.ts';
 import type { LiveCall, PersonNote } from '../../../../packages/kit/src/comms/calls.ts';
-import type { RecentEvent } from './types.ts';
+import type { FollowUp, RecentEvent } from './types.ts';
 
 // The hub's side of the kit's call pop-up (packages/kit/src/comms, inventory 10b): the hub's own rows (app.call_popup)
 // plus each business's live answer to GET /customers/lookup?phone= become one kit LiveCall. Pure, so it is unit tested.
@@ -29,12 +29,13 @@ export function toRecord(business: string, answer: LookupAnswer | LookupAnswer[]
 }
 
 export interface PopupRow {
-  event: { id: string; thread_id: string; channel: string; at: string; answered_at: string | null; ended_at: string | null; status: string };
+  event: { id: string; thread_id: string; channel: string; direction?: string; at: string; answered_at: string | null; ended_at: string | null; status: string };
   thread: { id: string; number: string; name: string | null; marketing_opt_out: boolean };
   past: { calls: number; texts: number; last_at: string | null };
   matches: Array<{ business: string; customer_id: string | null; company?: string | null; source: 'directory' | 'lookup' | 'staff' }>;
   line_businesses: string[];
   recent: RecentEvent[];
+  follow_up?: FollowUp | null;
   notes: Array<{ id: number; business: string | null; at: string; text: string; author: string; from_call: boolean }>;
 }
 

@@ -11,6 +11,8 @@ import { actorFor } from './actor.ts';
 import { newServiceKey } from './keys.ts';
 import { seal } from '../crypto/enc.ts';
 import { env } from './env.ts';
+import { calls } from './meet.ts';
+import { NOTE_MAX } from '../phone/types.ts';
 import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
 import { quoSendText } from './quo-send.ts';
 import { connectQuo } from './quo.ts';
@@ -188,6 +190,12 @@ const H: Record<string, Handler> = {
     const payload = await call('staff_set_status', s.staff_id, p.staff, p.status);
     return ok(null, `Saved.${pushNote(await pushAll(payload))}`);
   },
+  // 0057 (REQ-150): the owner corrects a wrong number, with the reason; the person gets an email
+  'staff.phone': async (s, raw) => {
+    const p = z.object({ staff: uuid, phone: z.string().trim().max(30), reason: z.string().trim().max(200) }).parse(raw);
+    await call('staff_phone_set', s.staff_id, p.staff, p.phone, p.reason);
+    return ok(null, 'Saved. They get an email about it.');
+  },
   'staff.reset2fa': async (s, raw) => {
     const p = z.object({ staff: uuid }).parse(raw);
     const r = await call<{ email: string; push: StaffPayload[] }>('second_factor_reset', s.staff_id, p.staff);
@@ -339,6 +347,11 @@ const H: Record<string, Handler> = {
     await call('hire_move', s.staff_id, p.id, p.stage ?? null, p.note ?? null, p.score ?? null, p.next_step ?? null, p.next_at ?? null);
     return ok();
   },
+  'hire.noshow': async (s, raw) => {
+    const p = z.object({ id: uuid }).parse(raw);
+    await call('hire_no_show', s.staff_id, p.id, calls().provider !== 'off');
+    return ok(null, 'Closed. They get an email about it.');
+  },
   'hire.refer': async (s, raw) => {
     const p = z.object({ id: uuid }).parse(raw);
     await call('hire_refer', s.staff_id, p.id);
@@ -373,6 +386,12 @@ const H: Record<string, Handler> = {
   'call.note': async (s, raw) => {
     const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: text(4000) }).parse(raw);
     return ok(await call('comms_note_add', s.staff_id, p.thread, p.event ?? null, p.business ?? null, p.text));
+  },
+  // 0057: what came of the call, in one save: the note, and one To do when there is a next step or a call-back time
+  'call.follow': async (s, raw) => {
+    const p = z.object({ thread: uuid, event: uuid.optional().nullable(), business: slug.optional().nullable(), text: z.string().trim().max(NOTE_MAX).optional().nullable(), result: z.string().max(30).optional().nullable(),
+      next_step: z.string().trim().max(200).optional().nullable(), callback_at: z.string().datetime({ offset: true }).optional().nullable() }).parse(raw);
+    return ok(await call('call_follow_up', s.staff_id, json(p)));
   },
   'note.tag': async (s, raw) => {
     const p = z.object({ note: z.coerce.number().int().positive(), business: slug.optional().nullable() }).parse(raw);
