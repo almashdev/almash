@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amountShown, amountText, typingFor } from './typing.ts';
+import { amountShown, amountText, labelKeys, typingFor } from './typing.ts';
 
 test('a field that asks for one known thing gets its keyboard, every other field stays plain', () => {
   const of = (l: string) => typingFor(l).autoComplete;
@@ -37,4 +37,16 @@ test('an amount typed key by key: the field shows the keys, the page holds the n
 test('an amount is never a hundred or a thousand times wrong', () => {
   const cases: Record<string, string> = { '12,50': '12.50', '12,5': '12.5', '$1,250': '1250', '1,250.00': '1250.00', '1 250,00': '1250.00', '1.250,50': '1250.50', '1.234.567,89': '1234567.89', '-5,25': '-5.25', '-1,250': '-1250', '1,234,567': '1234567', '0,005': '0.005', '1,2345': '1.2345', '12\u066b5': '12.5', '12.50': '12.50', '': '' };
   for (const [typed, want] of Object.entries(cases)) assert.equal(amountText(typed), want, typed);
+});
+
+test('a form that says "default" for every plain field still gets digits for a phone number', () => {
+  const phone = 'Mobile number (optional, with +1)';
+  for (const keyboardType of ['default', undefined]) {
+    assert.deepEqual(labelKeys({ label: phone, keyboardType }), { keyboardType: 'phone-pad' });
+    assert.deepEqual(labelKeys({ label: 'Email address', keyboardType }), { keyboardType: 'email-address', autoCapitalize: 'none', autoCorrect: false });
+    assert.deepEqual(labelKeys({ label: "Seller's full name", keyboardType }), {});
+  }
+  assert.deepEqual(labelKeys({ label: phone, keyboardType: 'number-pad' }), {});
+  assert.deepEqual(labelKeys({ label: 'Email', multiline: true }), {});
+  assert.match(readFileSync(new URL('./rn/ui.tsx', import.meta.url), 'utf8'), /\{\.\.\.p\} \{\.\.\.amount\} \{\.\.\.labelKeys\(p\)\}/);
 });

@@ -1476,6 +1476,15 @@ How to use this file:
 - Rule: a repair that switched itself off comes back after seven days, and its To do closes. Failures are counted for 24 hours. A To do about a month ends with the month. An open To do has a cause that is fixed, a thread that owns it, or a step only a person can take.
 - Done when: kit 0.124.0 is live in every business that heals itself, the To dos are counted again by cause, and no bug report is open.
 
+### REQ-159 Every Almash website, portal and app looks and moves as well as CarmaCars
+- Status: in progress
+- Proof: none yet
+- Test: GAP
+- Asked: Jan 2 2027 02:40 UTC (Toronto Jan 1 21:40)
+- Owner: "The Karma Cars app and website just looks way better than the rest. It seems like they haven't gone through the same level of testing."
+- Rule: shared parts go in the kit, each brand keeps its own name, colours and voice. Never a CarmaCars copy. The first business (Boook) is shown to the owner before and after, then the rest follow.
+- Done when: every Almash site, portal and app has been put beside CarmaCars on a phone and a computer, each difference is fixed or has a written reason, and the owner has seen the pictures.
+
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
