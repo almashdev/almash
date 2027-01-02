@@ -1499,11 +1499,12 @@ How to use this file:
 
 ### REQ-157 Every lead in every business can be served
 - Status: in progress
-- Proof: infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it)
+- Proof: infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it), Ajar PR 249 (mig 0281) and Boook PR 233 (mig 0273): a request emails the business
 - Test: GAP
 - Asked: Jan 2 2027 02:37 UTC (Toronto Jan 1 21:37)
 - Owner: "It seems like a lot of the Almash stuff, leads cannot be actually serviced, which is not good. You have to work on being able to service all of the" (the message stops there)
 - Rule (reading of the cut-off message): every lead, request or order a business takes has someone or something that can deliver it: a supplier or crew, a price, a way to pay and a step that moves it on. Where that is missing, it is built, or put to the owner with a recommendation.
+- Owner, Jan 2 2027 03:05 UTC (card "Email a business when a real renter asks for its item?"): "Email now, hire a caller later". Ajar and Boook email that business, with no renter details, to say yes or no. No email on file: a To do, and a caller is hired once requests come. The bulk invitations stay off.
 - Done when: for each business, no real lead sits without a next step that can be carried out, and the counts show it.
 
 ### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take
