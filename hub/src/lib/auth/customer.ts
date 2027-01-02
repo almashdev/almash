@@ -7,7 +7,8 @@ import { hmacHex } from '../crypto/enc.ts';
 /** The customer session and the browser that asked for a code. `dev`: local http only, where browsers refuse __Host-. */
 export const customerCookies = (dev: boolean) => (dev ? { session: 'almash_id_dev', browser: 'almash_id_code_dev' } : { session: '__Host-almash_id', browser: '__Host-almash_id_code' });
 export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
-export const SESSION_SECONDS = 30 * 86400;
+/** 24 hours, the same as app.customer_code_use (0060): one press opens every brand, so it must not stay open on a shared computer. */
+export const SESSION_SECONDS = 86400;
 export const CODE_SECONDS = 600;
 
 /** 8 digits: with 5 tries a code, guessing over many addresses at once stays hopeless (0037). */
