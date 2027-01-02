@@ -1,0 +1,296 @@
+-- What the engine of the agents calls (REQ-162): one thin function for each thing a role agent does with the parts ask, outreach, collect and reach.
+-- The table with every payload, answer and refusal: packages/kit/src/agents/PARTS.md. Apply last, with patch-fn.sql.tmpl in front; a part that is not
+-- applied refuses in plain words. Placeholders: none.
+--   1. Each takes one jsonb with role (app.agent_role.role) and item (the app.agent_item it works on), and answers {ok: true, ...} or
+--      {ok: false, refused: true, message}. Only an agent that is on, with that item running, gets further.
+--   2. No rule is written here that a part has already: these call app._agent_finished, app.outreach_tool and app.collect_agent.
+--   3. From app._agent_own use app.agent_part(staff, name, args): role and item come from the run itself, never from what the model wrote.
+--   4. With five-agents.sql.tmpl (apply it before the parts): a role that became a desk counts as its agent, for who may do what, for one question a
+--      matter and for the name people read. The work stays with the row that has the tools. 'cs' and 'ops' of the parts are customer_service and operations.
+--   5. reach_send is new: a message to a customer by the best way. Its two hooks are empty, so it refuses until a business writes them.
+
+-- ------------------------------------------------------------------------------------------------ the business writes these again (same signatures)
+-- How this customer can be written to now, after stops, bounces and consent for this kind: some of app, whatsapp, text. Empty: nobody writes.
+create function app._reach_ways(p_customer text, p_kind text) returns text[] language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select '{}'::text[] $$;
+-- Send it that way as any message of staff is sent, and answer its id. Raise when it cannot: nothing may be sent or kept then.
+create function app._reach_send_as(p_staff uuid, p_customer text, p_way text, p_words text, p_kind text) returns text language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin raise exception 'This business sends nothing here yet.' using errcode = 'P0001'; end $$;
+
+-- who was written to in which item: once each
+create table app.agent_reach (
+  item_id  uuid not null references app.agent_item (id) on delete cascade,
+  customer text not null check (length(customer) between 1 and 200),
+  kind     text not null check (kind in ('reply', 'notice', 'marketing')),
+  way      text not null check (way in ('app', 'whatsapp', 'text')),
+  ref      text check (length(ref) <= 200),
+  at       timestamptz not null default now(),
+  primary key (item_id, customer)
+);
+alter table app.agent_reach enable row level security;
+revoke all on app.agent_reach from public, anon, authenticated, service_role;
+grant select on app.agent_reach to service_role;
+
+-- ------------------------------------------------------------------------------------------------ one role, one person, one kind of message
+-- the row of app.agent_role that a part means: that role, else the agent of that team
+create function app._part_role(p_key text) returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select r.role from app.agent_role r where r.role = p_key),
+    (select r.role from app.agent_role r where to_jsonb(r) ->> 'team' = case p_key when 'cs' then 'customer_service' when 'ops' then 'operations' else p_key end), p_key) $$;
+-- the agent it counts as: of a desk, the one it went to
+create function app._part_agent(p_key text) returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select to_jsonb(r) ->> 'gone_to' from app.agent_role r where r.role = app._part_role(p_key)), app._part_role(p_key)) $$;
+-- only previews. The engine lets one tool of such a desk through with "preview": false
+create function app._part_previews(r app.agent_role, p_name text) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select r.preview_only and not exists (select 1 from app.agent_tool t where t.role = r.role and t.name = p_name and to_jsonb(t) -> 'preview' = 'false'::jsonb) $$;
+-- One key for one person, however it is written: "chat:C-7", "C-7" and "c-7"
+create function app._part_key(p text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$ select app._agent_norm(regexp_replace(btrim(p), '^[a-z_]+:', '', 'i')) $$;
+-- the same person under other ids: the business's own people of a record, and the keys of who owes
+create function app._part_keys(p text) returns text[] language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare v text[] := array[app._part_key(p)];
+begin
+  v := v || array(select app._part_key(x) from unnest(app._agent_people(p) || app._agent_people(app._part_key(p))) x where x is not null);
+  if to_regprocedure('app._collect_keys(text)') is not null then v := v || array(select app._part_key(x) from unnest(app._collect_keys(regexp_replace(btrim(p), '^[a-z_]+:', '', 'i'))) x where x is not null); end if;
+  return v;
+end $$;
+-- Words that sell. The business may write it again with its own
+create function app._reach_sells(p_words text) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce(p_words, '') ~* '\m(discount\w*|promo\w*|coupons?|vouchers?|special (offer|price)s?|on sale|(flash |winter |summer |spring |big )sale|sale (ends|starts|now|price)|deals?(?! with)|limited time|last chance|don.t miss|save (up to )?[$0-9]\S*|[0-9]+ ?(%|percent) off|off (your|the) (next|first)|(book|order|rent|sell|buy|sign up|subscribe) (again|now|today|with us|from us)|your next (order|booking|stay|visit|rental)|try (our|us)|check out our|new (from us|arrivals?|collection|service)|we (also|now) (offer|have|do|sell|rent)|refer (a|your) friends?|upgrade|come back to us|we miss(ed)? you|you (may|might) (also )?(like|love|want)|interested in)\M' $$;
+-- an item that came from a phone call (about_ref), or that brings the answer to a question which such an item asked, however often it was asked again:
+-- they spoke with us, they did not write
+create function app._part_of_call(e app.agent_item) returns boolean language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if to_jsonb(e) ->> 'about_ref' is not null then return true; end if;
+  if to_regclass('app.ask_question') is null then return false; end if;
+  return exists (with recursive w(q) as (select (to_jsonb(e) ->> 'answer_of')::uuid
+      union select i.answer_of from w join app.ask_question x on x.id = w.q join app.agent_item i on i.id = x.item_id or i.question_id = x.id)
+    select 1 from w join app.ask_question x on x.id = w.q join app.agent_item i on i.id = x.item_id or i.question_id = x.id where to_jsonb(i) ->> 'about_ref' is not null);
+end $$;
+-- What a message is, by rule and not by what the agent calls it. An answer is an answer only in a conversation with that person. What we begin is
+-- marketing when it sells, or when it goes to somebody who has nothing with us but a request; the rest is news about what they have with us.
+create function app._reach_kind(e app.agent_item, p_kind text, p_words text) returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select case when e.source = 'inbox' and p_kind = 'reply' and not (app._reach_sells(p_words) and app._part_of_call(e)) then 'reply'
+    when p_kind = 'marketing' or app._reach_sells(p_words) or concat_ws(' ', e.kind, e.source_ref) ~* '(^lead:| lead:|@follow-|follow_?up|outreach|win_?back)' then 'marketing' else 'notice' end $$;
+
+-- ------------------------------------------------------------------------------------------------ one call each
+create function app._part_ask_person(r app.agent_role, e app.agent_item, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare q record; v_on boolean; v_for text; v_todo uuid; v_n integer;
+begin
+  if to_regprocedure('app._ask_or_todo(app.agent_item)') is null then raise exception 'This business has no questions to people yet: hand back as usual.'; end if;
+  if app._part_previews(r, 'ask_person') then raise exception 'This agent can only preview. Hand back with what you would ask.' using errcode = '42501'; end if;
+  select enabled into v_on from app.ask_setting;
+  if not v_on then raise exception 'Questions are switched off: hand back as usual.'; end if;
+  if btrim(coalesce(p ->> 'question', '')) = '' then raise exception 'Write one question.'; end if;
+  if btrim(coalesce(p ->> 'advice', '')) = '' then raise exception 'Give your advice: what would you do?'; end if;
+  if jsonb_typeof(p -> 'options') = 'array' then select count(distinct lower(btrim(o ->> 'label'))) into v_n from jsonb_array_elements(p -> 'options') o where jsonb_typeof(o) = 'object' and btrim(coalesce(o ->> 'label', '')) <> ''; end if;
+  if v_n is null or v_n not between 2 and 3 or v_n <> jsonb_array_length(p -> 'options') then raise exception 'Give two or three different answers to tap, each with a label.'; end if;
+  if length(p::text) > 6000 then raise exception 'That is too long: one question, what happened in two or three sentences, your advice.'; end if;
+  -- the hand-back itself, with its question: who is asked, one for each matter and "a To do in place of a question" are decided where every hand-back is
+  update app.agent_item set status = 'handed_back', finished_at = now(), ask = p - '{role,item}'::text[], outcome = left(coalesce(nullif(btrim(p ->> 'about'), ''), p ->> 'question'), 4000) where id = e.id returning * into e;
+  perform app._agent_finished(e, null);
+  select x.*, a.label as aud into q from app.agent_item i join app.ask_question x on x.id = i.question_id left join app.ask_audience a on a.key = x.audience where i.id = e.id;
+  v_for := case when q.id is null or q.audience = 'admin' then 'Admin' else coalesce(q.aud, q.audience) end;
+  if q.id is not null and q.todo_id is null then
+    return jsonb_strip_nulls(jsonb_build_object('id', q.id, 'kind', 'question', 'for', v_for, 'asked_of', case when q.asked_of is not null then app._ask_first(q.asked_of) end, 'message', 'Asked. This item is over: the answer comes back as your next item. Do not finish it again.'));
+  end if;
+  select t.id, coalesce(nullif(initcap(t.role), ''), 'Admin') into v_todo, v_for from app.todo t where t.done_at is null and (t.id = q.todo_id or t.source = app._ask_todo_src(e) or t.merged::text like '%' || to_json(app._ask_todo_src(e))::text || '%' or e.source = 'todo' and t.id::text = split_part(e.source_ref, '@', 1)) order by t.id = q.todo_id desc nulls last, t.created_at desc limit 1;
+  return jsonb_strip_nulls(jsonb_build_object('id', v_todo, 'kind', 'todo', 'for', coalesce(v_for, 'Admin'), 'message', 'A person does this one: it is in a To do, and no answer comes back by itself. This item is over. Do not finish it again.'));
+end $$;
+
+-- the question of this item and its answer, read where they are: the part ask can forget the words of a customer and nothing is left here
+create function app._part_ask_answer(r app.agent_role, e app.agent_item) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare q record;
+begin
+  if to_regclass('app.ask_question') is null then raise exception 'This business has no questions to people yet.'; end if;
+  select x.* into q from app.agent_item i join app.ask_question x on x.id = coalesce(i.answer_of, i.question_id) where i.id = e.id;
+  if q.id is null then raise exception 'This item asked nobody.'; end if;
+  return jsonb_strip_nulls(jsonb_build_object('id', q.id, 'question', q.title, 'status', case when q.todo_id is not null then 'todo' else q.status end, 'answer', case when q.status = 'answered' then q.answer_text end, 'key', q.answer_key,
+    'by', case when q.status = 'answered' then case when app.learn_is_admin(q.answered_by) then 'An Admin' else 'A person of our team' end end, 'why', case when q.status = 'ended' then q.ended_why end,
+    'next_item', (select i.id from app.agent_item i where i.answer_of = q.id order by i.created_at desc limit 1)));
+end $$;
+
+create function app._part_outreach(r app.agent_role, p_name text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v jsonb; v_want jsonb;
+begin
+  if to_regprocedure('app.outreach_tool(uuid)') is null then raise exception 'This business writes no letters yet.'; end if;
+  if p_name = 'outreach_sent' then
+    if not app._outreach_may(r.staff_id, null, false) then raise exception 'Not yours to read' using errcode = '42501'; end if;
+    -- the site writes, sends and records each letter: what an agent says was sent counts for nothing, so it only reads
+    return jsonb_build_object('today', (select count(*) from app.outreach_message m where m.state = 'sent' and m.sent_at > now() - interval '1 day'), 'letters', (select coalesce(jsonb_agg(x.j order by x.at desc), '[]') from (
+      select coalesce(m.sent_at, m.created_at) as at, jsonb_strip_nulls(jsonb_build_object('contact', c.id, 'kind', c.kind, 'organization', c.organization, 'letter', m.step, 'state', m.state, 'sent_at', m.sent_at, 'they', c.status)) as j
+        from app.outreach_message m join app.outreach_contact c on c.id = m.contact_id where app._outreach_may(r.staff_id, c.kind, false) and coalesce(m.sent_at, m.created_at) > now() - interval '30 days' order by 1 desc limit 50) x));
+  end if;
+  if p_name = 'outreach_add' then
+    if coalesce(p ->> 'id', '') <> '' then raise exception 'outreach_add takes a new business. For one we know use outreach_record.' using errcode = '22023'; end if;
+    return app.outreach_save(r.staff_id, p - '{role,item,role_title}'::text[] || jsonb_build_object('role', p ->> 'role_title'));   -- what that person does there; "role" here is the agent's own
+  elsif p_name = 'outreach_record' then
+    if coalesce(p ->> 'id', '') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then raise exception 'id: the contact from outreach_next' using errcode = '22023'; end if;
+    return app.outreach_save(r.staff_id, p - '{role,item}'::text[]);
+  end if;
+  v := app.outreach_tool(r.staff_id);
+  select jsonb_agg(k) into v_want from jsonb_array_elements(v -> 'kinds') k where (k ->> 'wanted')::integer > 0;
+  if v_want is null or not app.outreach_open(now()) then raise exception 'Nobody new is wanted now. Add nobody and finish.'; end if;
+  return v || jsonb_build_object('kinds', v_want);
+end $$;
+
+create function app._part_collect(r app.agent_role, e app.agent_item, p_name text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v_person text := case when e.source_ref like 'collect:%' then substr(split_part(e.source_ref, '@', 1), 9) else nullif(btrim(p ->> 'person'), '') end; v_mine uuid;
+begin
+  if to_regprocedure('app.collect_agent(uuid,text,jsonb,timestamptz)') is null then raise exception 'This business asks for no money here yet.'; end if;
+  if p_name = 'collect_pay_link' then select x.person into v_person from app.collect_owed(now()) x where x.item = p ->> 'owed' or x.number = upper(btrim(p ->> 'owed')) limit 1;
+    if v_person is null then raise exception 'Nothing is due there now: make no pay link and ask for nothing.'; end if;
+  end if;
+  if v_person is null then raise exception 'person: whose money is it about? The record of the order shows it.' using errcode = '22023'; end if;
+  -- an agent can have more than one item running: this one is about them, not only another
+  if not exists (select 1 from unnest(app._collect_keys(v_person) || v_person) k where split_part(e.source_ref, '@', 1) in (k, 'collect:' || k)) then
+    v_mine := (app._collect_mine(r.role, v_person, now())).id;
+    if v_mine is distinct from e.id then raise exception 'The item you work on is not about this customer.' using errcode = '42501'; end if;
+  end if;
+  return case p_name
+    when 'collect_next' then app.collect_agent(r.staff_id, 'owes', jsonb_build_object('person', v_person))
+    when 'collect_ask' then app.collect_agent(r.staff_id, 'ask', jsonb_build_object('person', v_person, 'body', p ->> 'words'))
+    when 'collect_pay_link' then app.collect_agent(r.staff_id, 'link', jsonb_strip_nulls(jsonb_build_object('item', p ->> 'owed', 'cents', p -> 'cents'))) end;
+end $$;
+
+-- the conversation an item is about: its own ref, or for an item of a phone call (agents-calls) the one in about_ref
+create function app._part_conv(e app.agent_item) returns text language sql stable set search_path = pg_catalog, pg_temp as $$ select split_part(coalesce(to_jsonb(e) ->> 'about_ref', e.source_ref), '@', 1) $$;
+
+create function app._part_reach_send(r app.agent_role, e app.agent_item, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v_who text := btrim(coalesce(p ->> 'customer', '')); v_words text := btrim(coalesce(p ->> 'words', '')); v_kind text := coalesce(p ->> 'kind', ''); v_key text; v_keys text[]; v_ways text[]; v_way text; v_ref text; v_err text; 
+  -- a conversation, or a phone call: one person. What they wrote or said stands in title and detail, and names nobody else we may write to
+  v_one boolean := e.source = 'inbox' or to_jsonb(e) ->> 'about_ref' is not null;
+  v_named text := case when v_one then replace(app._part_conv(e), ':', ' ') else concat_ws(' ', e.source_ref, replace(app._part_conv(e), ':', ' '), e.title, e.detail) end;
+begin
+  if app._part_previews(r, 'reach_send') then raise exception 'This agent can only preview. Hand back with what you would write.' using errcode = '42501'; end if;
+  if v_kind not in ('reply', 'notice', 'marketing') then raise exception 'kind: reply, notice or marketing.' using errcode = '22023'; end if;
+  if v_who = '' or length(v_who) > 200 then raise exception 'customer: the id of their record or conversation.' using errcode = '22023'; end if;
+  if v_words = '' or length(v_words) > 2000 then raise exception 'Write the message, at most 2000 letters.' using errcode = '22023'; end if;
+  v_key := app._part_key(v_who); v_keys := app._part_keys(v_who);
+  -- only to somebody this item is about. An answer to a customer stays with them: what was opened must have been opened from what the item names
+  if not app._agent_names(v_named, v_who) and not app._agent_names(v_named, v_key) and not exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and v_key = any (c.opens)
+       and (not v_one or exists (select 1 from app._agent_leaves(c.args) x where app._agent_names(v_named, x.value)) and not exists (select 1 from app._agent_leaves(c.args) x where app._agent_is_id(x.key) and not app._agent_names(v_named, x.value)))) then
+    raise exception 'This item is not about "%", or you have not opened that record in this run.', left(v_who, 80) using errcode = '42501'; end if;
+  -- a conversation that a person took holds for that person, under every id we know them by: also one that this run read together with it
+  if exists (select 1 from app.agent_person_only x where x.conv = app._part_conv(e) or app._part_keys(x.conv) && v_keys
+       or exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and v_key = any (c.opens) and app._part_key(x.conv) = any (c.opens))) then raise exception 'Only a person writes to them. Hand back.' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('app.agent_reach:' || e.id, 0));
+  if exists (select 1 from app.agent_reach x where x.item_id = e.id and (x.customer = v_key or app._part_keys(x.customer) && v_keys)) then raise exception 'You wrote to this person in this item already. Finish now.'; end if;
+  if (select count(*) from app.agent_reach x where x.item_id = e.id) >= (case when v_one then 1 else 3 end) then raise exception 'That is enough people for one item. Hand back the rest.'; end if;
+  v_kind := app._reach_kind(e, v_kind, v_words);
+  v_err := app._agent_text_error(e.id, v_words);
+  if v_err is null and to_regprocedure('app.collect_text_error(text,text,boolean,timestamptz)') is not null then
+    if v_kind <> 'reply' and app.collect_asks(v_words) then v_err := 'This asks for money: use collect_ask. It knows what is owed and when they were asked.';
+    else v_err := app.collect_text_error(v_who, v_words, false); end if;
+  end if;
+  if v_err is not null then raise exception '%', v_err; end if;
+  v_ways := app._reach_ways(v_who, v_kind);
+  if v_kind = 'marketing' then v_ways := array_remove(v_ways, 'whatsapp'); end if;   -- WhatsApp takes no advertising from us
+  foreach v_way in array array['app', 'whatsapp', 'text'] loop
+    continue when v_way <> all (coalesce(v_ways, '{}'));
+    begin v_ref := app._reach_send_as(r.staff_id, v_who, v_way, v_words, v_kind); v_err := null; exit;
+    exception when raise_exception or insufficient_privilege or exclusion_violation or invalid_parameter_value then v_err := sqlerrm; end;
+  end loop;
+  if v_ways is null or cardinality(v_ways) = 0 then raise exception 'We have no way to write to them that they allow. Hand back.'; end if;
+  if v_err is not null then raise exception 'It did not go out: % Hand back.', regexp_replace(v_err, '[.]?\s*$', '.'); end if;
+  insert into app.agent_reach (item_id, customer, kind, way, ref) values (e.id, v_key, v_kind, v_way, left(v_ref, 200));
+  insert into app.audit_log (actor, action, subject, detail) values (r.staff_id::text, 'agent_reach', left(v_who, 200), jsonb_build_object('way', v_way, 'kind', v_kind, 'item', e.number));
+  return jsonb_strip_nulls(jsonb_build_object('sent', true, 'way', v_way, 'id', v_ref, 'counted_as', case when v_kind <> p ->> 'kind' then v_kind end));
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the door of all of them
+create function app._agent_part(p_name text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r app.agent_role; e app.agent_item; v jsonb; k_id constant text := '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$';
+begin
+  p := case when jsonb_typeof(p) = 'object' then p else '{}'::jsonb end;
+  select * into r from app.agent_role where role = p ->> 'role' and enabled;
+  if r.role is null then raise exception 'This agent is switched off, or there is none with that role.' using errcode = '42501'; end if;
+  if lower(p ->> 'item') ~ k_id then select * into e from app.agent_item where id = lower(p ->> 'item')::uuid and (role = r.role or exists (select 1 from app.agent_role d where d.role = app.agent_item.role and d.enabled and to_jsonb(d) ->> 'gone_to' = r.role)) for update; end if;
+  -- an item of one of its desks: that desk does it, with its own account and limits
+  if e.role <> r.role then select * into r from app.agent_role where role = e.role; end if;
+  if e.id is null or (e.status <> 'running' and p_name <> 'ask_answer') then raise exception 'That item is not running for this agent.' using errcode = '42501'; end if;
+  v := case when p_name = 'ask_person' then app._part_ask_person(r, e, p) when p_name = 'ask_answer' then app._part_ask_answer(r, e) when p_name like 'outreach\_%' then app._part_outreach(r, p_name, p)
+         when p_name like 'collect\_%' then app._part_collect(r, e, p_name, p) when p_name = 'reach_send' then app._part_reach_send(r, e, p) end;
+  return coalesce(v, '{}'::jsonb) || '{"ok": true}';
+-- what the parts say no with. A fault is no refusal: it goes up, and the engine tries again or hands back
+exception when raise_exception or insufficient_privilege or invalid_parameter_value or no_data_found or invalid_text_representation or numeric_value_out_of_range or exclusion_violation then
+  return jsonb_build_object('ok', false, 'refused', true, 'message', sqlerrm);
+end $$;
+create function app.ask_person(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('ask_person', p) $$;
+create function app.ask_answer(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('ask_answer', p) $$;
+create function app.outreach_next(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('outreach_next', p) $$;
+create function app.outreach_add(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('outreach_add', p) $$;
+create function app.outreach_record(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('outreach_record', p) $$;
+create function app.outreach_sent(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('outreach_sent', p) $$;
+create function app.collect_next(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('collect_next', p) $$;
+create function app.collect_ask(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('collect_ask', p) $$;
+create function app.collect_pay_link(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('collect_pay_link', p) $$;
+create function app.reach_send(p jsonb) returns jsonb language sql security definer set search_path = pg_catalog, pg_temp as $$ select app._agent_part('reach_send', p) $$;
+
+-- For app._agent_own of a business: a call of a tool. The run says who and which item. A refusal is raised, so the step is written down as refused.
+create function app.agent_part(p_staff uuid, p_name text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v jsonb;
+begin
+  if p_name is null or p_name not in ('ask_person', 'ask_answer', 'outreach_next', 'outreach_add', 'outreach_record', 'outreach_sent', 'collect_next', 'collect_ask', 'collect_pay_link', 'reach_send') then raise exception 'That action is not available.' using errcode = '42883'; end if;
+  v := app._agent_part(p_name, coalesce(p, '{}'::jsonb) || jsonb_build_object('role', (select a.role from app.agent_role a where a.staff_id = p_staff), 'item', current_setting('app.agent_item', true)));
+  if (v ->> 'refused')::boolean then raise exception '%', v ->> 'message' using errcode = 'P0001'; end if;
+  return v;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ where the parts meet
+do $do$ begin
+  if to_regclass('app.ask_question') is not null then
+    -- asked a person: the item is over. A runner that still sends finish gets its state, not an error
+    perform pg_temp.patch_fn('app.agent_op(text,text,jsonb)'::regprocedure, $o$  if e.id is null then return jsonb_build_object('ok', false, 'status', 404, 'error', 'That item is not running for this agent.'); end if;$o$,
+      $n$  if e.id is null and p_op = 'finish' then
+    select * into e from app.agent_item where id::text = lower(coalesce(a ->> 'id', '')) and role = r.role and status = 'handed_back' and ask is not null and finished_at > now() - interval '1 hour';
+    if e.id is not null then return jsonb_strip_nulls(jsonb_build_object('ok', true, 'number', e.number, 'status', e.status, 'question', e.question_id)); end if;
+  end if;
+  if e.id is null then return jsonb_build_object('ok', false, 'status', 404, 'error', 'That item is not running for this agent.'); end if;$n$);
+    if to_regprocedure('app.collect_rows(timestamptz,uuid)') is not null then
+      -- a question about this customer waits for a person, or a person took it: nobody asks them for money until it is settled
+      perform pg_temp.patch_fn('app.collect_rows(timestamptz,uuid)'::regprocedure, ' as with_person,', $n$
+             or exists (select 1 from app.ask_question q left join app.agent_item e on e.id = q.item_id
+                         where (q.conv = any (f.keys) or split_part(e.source_ref, '@', 1) = any (f.keys || f.refs))
+                           and (q.status = 'open' or exists (select 1 from app.todo t where t.source = 'ask_own:' || q.id and t.done_at is null)
+                             or exists (select 1 from app.agent_item w where w.answer_of = q.id and w.id is distinct from p_mine and w.status in ('queued', 'running')))) as with_person,$n$);
+    end if;
+    -- a question about a phone call belongs to the caller's conversation, and its answer goes on there: still one agent a person
+    create or replace function app._ask_conv(p_item app.agent_item) returns text language sql stable set search_path = pg_catalog, pg_temp as $f$
+      select case when p_item.source = 'inbox' or to_jsonb(p_item) ->> 'about_ref' is not null then app._part_conv(p_item) end $f$;
+    -- a desk and its agent ask as one
+    perform pg_temp.patch_fn('app._ask_name(text)'::regprocedure, '(select r.label from app.agent_role r where r.role = p_agent)', $n$(select coalesce(to_jsonb(r) ->> 'name', r.label) from app.agent_role r where r.role = app._part_agent(p_agent))$n$);
+    perform pg_temp.patch_fn('app._ask_make(app.agent_item,jsonb,uuid)'::regprocedure, $o$else e.role || ':' || coalesce(v_conv,$o$, $n$else app._part_agent(e.role) || ':' || coalesce(v_conv,$n$);
+    perform pg_temp.patch_fn('app._ask_take(app.agent_item)'::regprocedure, 'x.agent = e.role', 'app._part_agent(x.agent) = app._part_agent(e.role)');
+    perform pg_temp.patch_fn('app._ask_point(app.agent_item)'::regprocedure, 'x.agent = e.role', 'app._part_agent(x.agent) = app._part_agent(e.role)');
+    perform pg_temp.patch_fn('app._ask_check(app.agent_item,jsonb)'::regprocedure, 'q.agent = e.role', 'app._part_agent(q.agent) = app._part_agent(e.role)');
+    -- exact words in an answer: with agents-words the agent sends those and no others
+    if to_regprocedure('app._agent_given(uuid)') is not null then
+      perform pg_temp.patch_fn('app._ask_answer(uuid,uuid,text,text,text)'::regprocedure, 'Never quote this note, never name who wrote it.', 'Never quote this note, never name who wrote it. When it says exactly and gives words in quotes, send those words and no others.');
+    end if;
+  end if;
+  if to_regprocedure('app.outreach_tool(uuid)') is not null then
+    perform pg_temp.patch_fn('app._outreach_may(uuid,text,boolean)'::regprocedure, $o$a.r = 'growth' or$o$, $n$app._part_agent(a.r) = app._part_agent('growth') or$n$);
+    perform pg_temp.patch_fn('app._outreach_may(uuid,text,boolean)'::regprocedure, 'k.agent_role = a.r', 'app._part_agent(k.agent_role) = app._part_agent(a.r)');
+    perform pg_temp.patch_fn('app.outreach_work(text,timestamptz)'::regprocedure, $o$where p_role = 'growth' and$o$, $n$where p_role = app._part_role('growth') and$n$);
+    perform pg_temp.patch_fn('app.outreach_answer(text,text,text)'::regprocedure, $o$'role', k.agent_role,$o$, $n$'role', app._part_role(k.agent_role),$n$);
+  end if;
+  if to_regprocedure('app.collect_agent(uuid,text,jsonb,timestamptz)') is not null then
+    perform pg_temp.patch_fn('app.collect_agent(uuid,text,jsonb,timestamptz)'::regprocedure, $o$if v_role <> s.agent and not (p_name in ('owes', 'check', 'link', 'promised') and v_role = any (s.link_roles)) then$o$,
+      $n$if app._part_agent(v_role) <> app._part_agent(s.agent) and not (p_name in ('owes', 'check', 'link', 'promised') and app._part_agent(v_role) in (select app._part_agent(x) from unnest(s.link_roles) x)) then$n$);
+  end if;
+end $do$;
+
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'app'::regnamespace and (p.proname like '\_part\_%' or p.proname in ('_reach_sells', '_reach_kind', '_agent_part', 'agent_part', '_reach_ways', '_reach_send_as', 'ask_person', 'ask_answer', 'outreach_next', 'outreach_add', 'outreach_record', 'outreach_sent',
+      'collect_next', 'collect_ask', 'collect_pay_link', 'reach_send')) loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
