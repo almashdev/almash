@@ -29,7 +29,7 @@ export const HISTORY_KINDS = [['', 'All'], ['message', 'Messages'], ['work', 'Wo
 export const waitFor = (since: string | null, now = Date.now()): string => (since ? waitWords(Math.max(0, Math.floor((now - Date.parse(since)) / 60_000))) : '');
 /** The words of an update: the business's own for its code, else the code in plain words. */
 export const updateTitle = (code: string | undefined, titles?: Readonly<Record<string, string>>): string => {
-  const w = (code && titles?.[code]) || (code ?? 'Update').replace(/_/g, ' ');
+  const w = (code && titles?.[code]) || (code || 'Update').replace(/_/g, ' ');
   return w[0]!.toUpperCase() + w.slice(1);
 };
 export const at = (t: string | null | undefined): string => (t ? dayClockTo(t) : '');

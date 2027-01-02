@@ -243,12 +243,12 @@
     "id": "REQ-021",
     "title": "Apps for every business",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 28 21:33",
     "owner_quote": "\"Don't forget that we want to launch apps for everything.\"",
     "rule": "every Almash business that has a portal (and CarmaCars, its REQ-084) ships an iOS and Android app in the stores, built from its website the way CarmaCars' native shell is, under that business's own store listing and branding.",
     "done_when": "each business's app is live on the App Store and Google Play and opens its portal.",
-    "proof": "none yet",
+    "proof": "Jan 2 2027: all 8 brand apps exist and run on the iPhone Simulator (REQ-094 and REQ-120 hold the detail). No store build: the Almash Apple and Google accounts do not exist. Left: the accounts (owner step), then a store build of each app.",
     "test": "GAP"
   },
   {
@@ -471,12 +471,12 @@
     "id": "REQ-040",
     "title": "App Store seller: the numbered company for CarmaCars, Almash Corp for Almash builds",
     "area": "1. All businesses",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Nov 1 (CarmaCars chat turns 2844, 2846; date inferred)",
     "owner_quote": "\"Also the App Store cannot publically display our corp number. That's insane. We need a workaround for that\" | \"Cannot rename corp. either have to launch it from Almash Corp or from a separate corp or just do the numbered corp\"",
     "rule": "the CarmaCars app's App Store seller is the numbered company; every Almash build publishes under Almash Corp. Store listings, privacy policy and terms name the publisher and the operating company. A publishing agreement between Almash Corp and the numbered company is no longer needed for the Almash builds; flag for the lawyer only if the CarmaCars listing needs one. Related: REQ-003 and CarmaCars REQ-291.",
     "done_when": "each store listing shows its seller (the numbered company for CarmaCars, Almash Corp for Almash builds); the privacy policy and terms name it.",
-    "proof": "none yet",
+    "proof": "Jan 2 2027: CarmaCars is set up with its numbered company as the seller. The Almash seller waits for the company that will hold the accounts (owner step). Left: the accounts, then the seller named in each listing, privacy policy and terms.",
     "test": "GAP"
   },
   {
@@ -519,12 +519,12 @@
     "id": "REQ-044",
     "title": "Every business launches its app on the App Store and Google Play, ranking high",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
-    "status": "not started",
+    "status": "in progress",
     "asked": "Dec 4",
     "owner_quote": "\"make sure we rank high on the app store when we launch.\" / \"Yeah, you're supposed to launch that ... And you're supposed to be launching it for each Almash business.\"",
     "rule": "each Almash business's app is actually submitted and launched (not only built), under Almash Corp as seller (PiggyBank under its own accounts), with a full store listing (keywords, screenshots, review plan) built to rank high at launch.",
     "done_when": "each business's app is live on both stores with a full listing.",
-    "proof": "none yet (REQ-003, REQ-021, REQ-040 set the accounts and seller)",
+    "proof": "Jan 2 2027: no app is submitted. It waits for the Almash Apple and Google accounts (owner step; REQ-003, REQ-021, REQ-040). Left: accounts, a store build, the full listing, and the submission of each app.",
     "test": "GAP"
   },
   {
@@ -1712,8 +1712,8 @@
     "owner_quote": "\"And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP.\" And at 12:47 pm: \"Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type.\"",
     "rule": "emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.",
     "done_when": "the ledger has no open line for a business that is live, every claim in it passes against code and live version, and a daily check fails and says what is missing as soon as CarmaCars gets a feature the ledger does not know.",
-    "proof": "docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)",
-    "test": "scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts"
+    "proof": "Jan 2 2027 00:40 UTC: one inbox live on Zillions (7ce023ee, schema 0227, zillions PR 228, docs/changes/0226-one-inbox.md), not seen signed in on the live site; incoming texts and calls reach the hub, so they are not in that inbox. Earlier: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)",
+    "test": "scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts; zillions db/tests inbox file (36 checks), tests/e2e/inbox.spec.ts, tests/unit/mobile/inbox-desk.test.ts"
   },
   {
     "id": "REQ-148",
@@ -1764,6 +1764,18 @@
     "test": "hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts"
   },
   {
+    "id": "REQ-158",
+    "title": "Every \"could not be done\" alert is fixed at its cause, in every business",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:05 and 02:35 UTC (Toronto Jan 1, 21:05 and 21:35)",
+    "owner_quote": "\"Have you gone through all of the error alerts and alerts that state that something couldn't get done properly and made sure to fix those issues permanently so that it doesn't happen again?\" \"Make sure all of the changes that have now been done are being applied to everything, and make sure all of the bug reports are completed.\"",
+    "rule": "a repair that switched itself off comes back after seven days, and its To do closes. Failures are counted for 24 hours. A To do about a month ends with the month. An open To do has a cause that is fixed, a thread that owns it, or a step only a person can take.",
+    "done_when": "kit 0.124.0 is live in every business that heals itself, the To dos are counted again by cause, and no bug report is open.",
+    "proof": "packages/kit/src/sql/heal-back-on.sql.tmpl, docs/changes/kit-0.124.0.md, infra/jobs/_shared/errors-check.sql",
+    "test": "packages/kit/src/sql/tests/66_heal_back_on.sql"
+  },
+  {
     "id": "REQ-156",
     "title": "Every alert opens what it is about, reads clearly and comes once",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
@@ -1774,6 +1786,18 @@
     "done_when": "NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator.",
     "proof": "packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, packages/kit/src/email/say-one.ts, packages/kit/src/sql/plain-words.sql, packages/kit/bin/check-text.sh (a time before a full stop), hub/db/migrations/0055_alerts_clear.sql, hub/db/migrations/0056_alert_words.sql, site/db/migrations/0039_alerts_clear.sql",
     "test": "packages/kit/src/ci/alert-links.test.ts, packages/kit/src/email/say-one.test.ts, packages/kit/src/time/clock.test.ts, hub/db/tests/01_schema.sql"
+  },
+  {
+    "id": "REQ-157",
+    "title": "Every lead in every business can be served",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:37 UTC (Toronto Jan 1 21:37)",
+    "owner_quote": "\"It seems like a lot of the Almash stuff, leads cannot be actually serviced, which is not good. You have to work on being able to service all of the\" (the message stops there)",
+    "rule": null,
+    "done_when": "for each business, no real lead sits without a next step that can be carried out, and the counts show it.",
+    "proof": "infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it)",
+    "test": "GAP"
   },
   {
     "id": "REQ-155",

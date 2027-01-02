@@ -5,6 +5,7 @@ import XCTest
 //   wait SECONDS
 //   see WORDS                    waits until the page says these words (a part of them is enough)
 //   tap LABEL, press LABEL       a button, a row, a tab or a switch that stands still, or one further down the page
+//   tap LABEL WORDS, press LABEL WORDS   the same, and the page says WORDS after it. A busy Mac can lose a touch: then once more, three times at most
 //   type FIELD WORDS NAME        words in a field: a picture with the keyboard up and one with the words; the keyboard must not cover it
 //   enter                        the return key
 //   stroke NAME X Y X2 Y2        a line in the signature box, in parts of the box; the page must stand still
@@ -59,6 +60,11 @@ import XCTest
     if !e.exists { shot("missing"); XCTFail("the field \"\(label)\" is not on the page") }
     return e
   }
+  private func says(_ words: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+  /// Apple's tool calls a layer of a photo, or a button of a busy app, "not hittable" with nothing over it: then its middle is touched, when that is on the screen
+  private func touch(_ e: XCUIElement) {
+    if !e.isHittable && app.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { e.tap() }
+  }
   /// Down the page until a finger can reach it.
   private func reach(_ e: XCUIElement) {
     let h = app.frame.height
@@ -92,8 +98,7 @@ import XCTest
     var was = -1; for _ in 0..<15 { wait(2); let n = all.count; if n > 0 && n == was { break }; was = n }
     shot("\(name)-picker"); XCTAssertTrue(there, "the photo library shows no photo")
     let h = app.frame.height; let it = (0..<min(all.count, 30)).map { all.element(boundBy: $0) }.first { $0.exists && $0.frame.minY > h * 0.2 && $0.frame.maxY < h * 0.9 } ?? all.firstMatch, one = it.frame
-    // newer pickers name a layer of the photo, and Apple's tool calls that "not hittable" with nothing over it: then its middle is touched
-    if it.isHittable { it.tap() } else { it.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    touch(it)
     wait(2); shot("\(name)-chosen") // the photo itself, not its place on the screen: on an opened Duo that place is another one
     let add = app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Done' OR label BEGINSWITH 'Add ('"))
     _ = add.firstMatch.waitForExistence(timeout: 5)
@@ -111,10 +116,14 @@ import XCTest
       case "shot": shot(s[1])
       case "wait": wait(Double(s[1]) ?? 1)
       case "see":
-        let e = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s[1])).firstMatch
-        if !e.waitForExistence(timeout: 60) { shot("missing"); XCTFail("the page does not say \"\(s[1])\"") }
-      case "tap": button(s[1]).tap(); wait(1.5)
-      case "press": let b = button(s[1]); reach(b); b.tap(); wait(1.5)
+        if !says(s[1]).waitForExistence(timeout: 60) { shot("missing"); XCTFail("the page does not say \"\(s[1])\"") }
+      case "tap", "press":
+        for turn in 1...3 {
+          let b = button(s[1]); if s[0] == "press" { reach(b) }
+          touch(b); wait(1.5)
+          if s.count < 3 || says(s[2]).waitForExistence(timeout: 15) { break }
+          if turn == 3 { shot("missing"); XCTFail("after \"\(s[1])\" the page does not say \"\(s[2])\"") }
+        }
       case "type": write(s[1], s[2], s[3])
       case "enter": app.typeText("\n"); wait(1.5)
       case "stroke": stroke(s[1], s[2...].map { CGFloat(Double($0) ?? 0) })

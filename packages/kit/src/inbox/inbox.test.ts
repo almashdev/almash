@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answerSubject, inboxInAddress, newestShown, waitFor, wayFirst, wayNow, type InboxLine } from './model.ts';
+import { answerSubject, inboxInAddress, newestShown, updateTitle, waitFor, wayFirst, wayNow, type InboxLine } from './model.ts';
 import { inboxAction, type InboxDeps } from './server.ts';
 import type { StaffDb } from '../chat/server.ts';
 
@@ -70,3 +70,5 @@ test('a fault of the database is not shown to staff', async () => {
   const was = console.error; console.error = () => undefined;
   try { assert.equal((await inboxAction(d, { action: 'read' })).error, 'That did not work. Try again.'); } finally { console.error = was; }
 });
+
+test('an update without a code still has a title', () => { assert.equal(updateTitle(''), 'Update'); assert.equal(updateTitle(undefined), 'Update'); });

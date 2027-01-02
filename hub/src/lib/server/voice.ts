@@ -1,13 +1,14 @@
 import 'server-only';
 import { call, json } from '../db/repo.ts';
 import { env } from './env.ts';
+import { acceptTwiml, LEG_SECONDS, nextStep, phoneLegTwiml, screenTwiml } from '../phone/person-call.ts';
 import { TWILIO_API, bridgeTwiml, callToken, dialOutcome, hangupTwiml, identityUser, noAnswerTwiml, ringBrowsersTwiml, signedUrlCandidates, staffIdentity, toE164,
   twilioReady, verifyCallToken, verifyTwilioSignature, voiceAccessToken } from '../../../../packages/kit/src/voice/twilio.ts';
 
 // Calls in the browser on the shared line (0011; ported from the reference platform's src/server/twilio-call.ts, release 44,
 // through kit voice 0.1.4). Staff place and take calls in the hub portal with the shared line's number as caller ID. The
-// database decides who may call and keeps every call on the number's one thread. Never a staff member's own number: the
-// reference's "ring my own mobile" way and its recordings are not ported (no call-recording notice either way).
+// database decides who may call and keeps every call on the number's one thread. A call to one person (0057) rings their
+// portal, then the phone on their account; every other call never rings a staff member's own number. Nothing is recorded.
 
 function cfg() {
   const t = (v: string | undefined) => v?.trim() || undefined;
@@ -143,6 +144,8 @@ async function logIncoming(line: string | null, params: Record<string, string>, 
 export async function incomingWebhook(req: Request): Promise<Response> {
   const params = await formOf(req);
   if (!params || !(await signed(req, params))) return xmlResponse(hangupTwiml(), 403);
+  const person = new URL(req.url).searchParams.get('person');
+  if (person) return personStart(params, person);
   const c = cfg();
   const ring = await call<{ enabled?: boolean; ring?: Array<{ identity: string; who: string }>; seconds?: number; forward_to?: string | null; message?: string | null; caller_id?: string | null } | null>(
     'voice_ring', toE164(params.From) ?? params.From ?? null).catch(() => null);
@@ -169,3 +172,58 @@ export async function ringEndWebhook(req: Request): Promise<Response> {
   await logIncoming(v.caller_id, params, 'missed', { ended_at: now });
   return xmlResponse(noAnswerTwiml({ forwardTo: toE164(v.forward_to), callerId: ourCallerId(cfg(), v.caller_id), message: v.message, timeoutSeconds: v.seconds }));
 }
+
+// ---------------------------------------------------------------- a call to one person (0057)
+interface PersonCall { ok: boolean; outcome?: string; staff_id?: string; accepted?: boolean; phone?: string | null; who?: string; seconds?: number; forward_to?: string | null; message?: string | null; caller_id?: string | null }
+const personCall = (p: Record<string, unknown>) => call<PersonCall>('person_call', json(p)).catch((): PersonCall => ({ ok: false }));
+const personUrl = (c: Cfg, leg: string, q: Record<string, string>) => `${c.base}/api/webhooks/twilio/${leg}?${new URLSearchParams(q)}`;
+const noAnswer = (c: Cfg, r: VoiceSettings | PersonCall) => xmlResponse(noAnswerTwiml({ forwardTo: toE164(r.forward_to), callerId: ourCallerId(c, r.caller_id), message: r.message, timeoutSeconds: r.seconds }));
+
+/** /incoming?person=<staff id>: the owner points a number, or one choice of a phone menu, at this address (Staff shows it). */
+async function personStart(params: Record<string, string>, staff: string): Promise<Response> {
+  const c = cfg();
+  const r = await personCall({ kind: 'start', call_sid: params.CallSid, staff, from: toE164(params.From) });
+  if (!r.ok || !r.staff_id) {
+    const v = await voiceSettings();
+    await logIncoming(v.caller_id, params, 'missed', { ended_at: new Date().toISOString() });
+    return noAnswer(c, v);
+  }
+  if (r.outcome !== 'ringing') return xmlResponse(hangupTwiml());
+  await logIncoming(r.caller_id ?? null, params, 'ringing');
+  return xmlResponse(ringBrowsersTwiml({ ring: [{ identity: staffIdentity(r.staff_id), who: r.who ?? 'A caller' }], callerId: ourCallerId(c, r.caller_id), actionUrl: personUrl(c, 'person-end', { leg: 'portal' }), timeoutSeconds: LEG_SECONDS }));
+}
+
+/** One of the two rings ended: their phone next, or the call is logged answered or missed. */
+export async function personEndWebhook(req: Request): Promise<Response> {
+  const params = await formOf(req);
+  if (!params || !(await signed(req, params))) return xmlResponse(hangupTwiml(), 403);
+  const c = cfg();
+  const leg = new URL(req.url).searchParams.get('leg') === 'phone' ? 'phone' as const : 'portal' as const;
+  const sid = params.CallSid ?? '', from = toE164(params.From), now = new Date().toISOString();
+  const r = await personCall({ kind: 'ring_end', call_sid: sid, leg, from, declined: params.DialCallStatus === 'busy' });
+  const callerId = ourCallerId(c, r.caller_id);
+  const next = nextStep({ outcome: r.outcome, leg, dialStatus: params.DialCallStatus, callStatus: params.CallStatus, accepted: r.accepted === true, phone: callerId ? r.phone ?? null : null });
+  if (next === 'over') return xmlResponse(hangupTwiml());
+  if (next === 'phone') return xmlResponse(phoneLegTwiml({ phone: r.phone!, callerId: callerId!, actionUrl: personUrl(c, 'person-end', { leg: 'phone' }), screenUrl: personUrl(c, 'person-screen', { sid }), ringingUrl: personUrl(c, 'person-ringing', { sid }) }));
+  await personCall({ kind: 'end', call_sid: sid, leg, outcome: next });
+  if (next === 'answered') {
+    await logIncoming(r.caller_id ?? null, params, 'ended', { answered_at: new Date(Date.now() - 1000 * (Number(params.DialCallDuration ?? '0') || 0)).toISOString(), ended_at: now, answered_by: r.staff_id });
+    return xmlResponse(hangupTwiml());
+  }
+  await logIncoming(r.caller_id ?? null, params, 'missed', { ended_at: now });
+  return next === 'hung_up' ? xmlResponse(hangupTwiml()) : noAnswer(c, r);
+}
+
+/** The three callbacks of their phone. The caller's own call is `sid` in our address, which the signature covers. */
+async function phoneLeg(req: Request, run: (sid: string, params: Record<string, string>) => Promise<string>): Promise<Response> {
+  const params = await formOf(req);
+  if (!params || !(await signed(req, params))) return xmlResponse(hangupTwiml(), 403);
+  return xmlResponse(await run(new URL(req.url).searchParams.get('sid') ?? '', params));
+}
+export const personRingingWebhook = (req: Request) => phoneLeg(req, async (sid) => { await personCall({ kind: 'ringing', call_sid: sid, leg: 'phone' }); return acceptTwiml(); });
+export const personScreenWebhook = (req: Request) => phoneLeg(req, async (sid) => screenTwiml(personUrl(cfg(), 'person-accept', { sid })));
+export const personAcceptWebhook = (req: Request) => phoneLeg(req, async (sid, params) => {
+  if (params.Digits !== '1') return hangupTwiml();
+  const r = await personCall({ kind: 'accepted', call_sid: sid, leg: 'phone' });
+  return r.accepted ? acceptTwiml() : hangupTwiml('The caller has hung up.');
+});

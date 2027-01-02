@@ -1,10 +1,10 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Share, View, type FlatList } from 'react-native';
+import { Linking, Platform, Pressable, Share, View, type FlatList } from 'react-native';
 import { PullActionsList } from './PullActions';
 import type { Act, ActResult, Block, ViewDoc } from '../view';
 import { Blocks, confirmAct, type AskPath, type CustomBlocks, type Run } from './Blocks';
 import { Button, Field, Note, Sheet, Skeleton } from './ui';
-import { space, useTheme } from './theme';
+import { radius, space, useTheme } from './theme';
 import { query } from '../api-core';
 import type { Answer, createClient } from '../api-core';
 import { hasFile } from '../files-logic';
@@ -57,7 +57,11 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
   const [busy, setBusy] = useState(false);
   const [find, setFind] = useState(false);
   const [term, setTerm] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; over: boolean } | null>(null);
+  // the answer to a button low on a long page stood at the top, out of sight: there it stands over the page instead
+  const deep = useRef(false);
+  const say = (ok: boolean, text: string) => setMsg({ ok, text, over: deep.current });
+  useEffect(() => { if (!msg?.over || !msg.ok) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
   const qs = useRef(new URLSearchParams(q0));
   const list = useRef<FlatList<unknown>>(null);
   // a tab with the bar on says a short page name once, as its large title; else the page starts with it
@@ -91,14 +95,15 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
   const run: Run = async (a: Act, values = {}) => {
     if (!(await confirmAct(a))) return { ok: false };
     setBusy(true);
+    setMsg((m) => (m?.over ? null : m));
     const url = `/v${p}${query({ ...Object.fromEntries(qs.current), act: a.act })}`, body = { ...a.params, ...values };
     // a form with a picked file goes as multipart; a file answer is saved and shared; a hand-off opens the phone's browser
     const r = upload && hasFile(body) ? await upload(url, body) : await views.post<ActResult>(url, body);
     const side = r.ok && r.data.file ? await saveAndShare(r.data.file) : r.ok && r.data.handoff ? await (startHandoff?.(r.data.handoff) ?? Promise.resolve({ ok: false, message: 'This app build cannot open that. Update the app.' })) : null;
     setBusy(false);
-    if (!r.ok) { setMsg({ ok: false, text: r.error }); return { ok: false, message: r.error }; }
-    if (side) { if (!side.ok) setMsg({ ok: false, text: side.message ?? 'That did not work. Try again.' }); return { ok: side.ok, message: side.message }; }
-    if (r.data.message) setMsg({ ok: true, text: r.data.message });
+    if (!r.ok) { say(false, r.error); return { ok: false, message: r.error }; }
+    if (side) { if (!side.ok) say(false, side.message ?? 'That did not work. Try again.'); return { ok: side.ok, message: side.message }; }
+    if (r.data.message) say(true, r.data.message);
     let read = false;
     if (r.data.to) go(r.data.to); else if (r.data.reload !== false) read = await load();
     return { ok: true, message: r.data.message, read };
@@ -114,7 +119,8 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
   useBarSearch(doc?.search ? { placeholder: 'Search', value: typed.current, onChange: (v) => { typed.current = v; }, onSubmit: () => search(typed.current) } : null);
   useBarActs(!doc ? [] : doc.bar ? doc.bar.map((b) => ({ key: b.key, item: { label: b.label, badge: b.badge, danger: b.act?.kind === 'danger', onPress: () => { if (b.act) void run(b.act); else if (b.to) openFromBar(b.to, go); } } }))
     : (doc.pull ?? []).map((a) => ({ key: 'page', item: { label: a.label, onPress: () => onAction(a.id) } })));
-  const note = msg ? <View style={{ padding: space.l }}>{msg.ok ? <Done key={msg.text}>{msg.text}</Done> : <Note kind="bad">{msg.text}</Note>}</View> : null;
+  const said = msg ? msg.ok ? <Done key={msg.text}>{msg.text}</Done> : <Note kind="bad">{msg.text}</Note> : null;
+  const note = said && !msg?.over ? <View style={{ padding: space.l }}>{said}</View> : null;
   if (!doc) return (
     <View style={{ flex: 1, backgroundColor: c.bg, padding: space.l, gap: space.m }}>
       {head ? <View style={{ margin: -space.l, marginBottom: 0 }}><BarTitle /></View> : null}
@@ -127,6 +133,8 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
       <Frame wide={doc.wide}>
       <PullActionsList
         listRef={list as never}
+        deep={deep}
+        over={said && msg?.over ? <Pressable accessible={false} onPress={() => setMsg(null)} style={{ padding: space.m, borderRadius: radius.inner, borderWidth: 1, borderColor: c.line, backgroundColor: c.card, boxShadow: '0 4px 16px rgba(0,0,0,0.18)' }}>{said}</Pressable> : null}
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
         data={data}
         keyExtractor={(_, i) => keys[i] ?? String(i)}

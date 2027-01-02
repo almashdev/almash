@@ -35,6 +35,15 @@ select app.heal_tick_report('[{"name": "job_payouts", "ok": true}]');
 select app.job_heal(now() + interval '2 minutes');
 reset role;
 select test.eq('cleared by itself closes its To do', (select count(*)::int from app.todo where source like 'heal:%' and done_at is null), 0);
+-- a weekly job that failed stays a problem until it runs well, also days later; one taken out of the plan is forgotten
+insert into app.heal_tick_run (job, ok, error, at) values ('job_weekly', false, 'boom', now() - interval '6 days'), ('job_gone', false, 'boom', now() - interval '6 days'), ('job_fine', true, null, now() - interval '6 days');
+select test.eq('a failed job stays visible for days', (select string_agg(key, ',' order by key) from app.heal_signals() where source = 'tick'), 'job_gone,job_weekly');
+select test.eq('an empty plan forgets nothing', app.heal_tick_report('[{"plan": []}]')::text || (select count(*) from app.heal_signals() where source = 'tick'), '[]2');
+select app.heal_tick_report('[{"plan": ["job_weekly", "job_payouts"]}, {"name": "job_payouts", "ok": true}]');
+select test.eq('a job no longer in the plan is forgotten, the others stay', (select string_agg(key, ',') from app.heal_signals() where source = 'tick'), 'job_weekly');
+select test.eq('only failures are forgotten', (select count(*)::int from app.heal_tick_run where job = 'job_fine'), 1);
+select app.heal_tick_report('[{"name": "job_weekly", "ok": true}]');
+select test.eq('its next good run clears it', (select count(*)::int from app.heal_signals() where source = 'tick'), 0);
 -- a server action is queued for the agent, claimed and answered
 update app.heal_server_state set reported_at = now(), problems = '[{"key": "disk_full", "title": "Disk 92% full"}]';
 set role service_role;

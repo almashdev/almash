@@ -228,8 +228,8 @@ How to use this file:
 - Done when: a search for openclaw in every Almash repo finds only this entry; the OPENCLAW_API_KEY secret is listed for removal wherever it is set.
 
 ### REQ-021 Apps for every business
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: Jan 2 2027: all 8 brand apps exist and run on the iPhone Simulator (REQ-094 and REQ-120 hold the detail). No store build: the Almash Apple and Google accounts do not exist. Left: the accounts (owner step), then a store build of each app.
 - Test: GAP
 - Asked: Nov 28 21:33
 - Owner: "Don't forget that we want to launch apps for everything."
@@ -421,8 +421,8 @@ How to use this file:
 - Done when: each service and each build above works, checked by a live health check per build.
 
 ### REQ-040 App Store seller: the numbered company for CarmaCars, Almash Corp for Almash builds
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: Jan 2 2027: CarmaCars is set up with its numbered company as the seller. The Almash seller waits for the company that will hold the accounts (owner step). Left: the accounts, then the seller named in each listing, privacy policy and terms.
 - Test: GAP
 - Asked: Nov 1 (CarmaCars chat turns 2844, 2846; date inferred)
 - Owner: "Also the App Store cannot publically display our corp number. That's insane. We need a workaround for that" | "Cannot rename corp. either have to launch it from Almash Corp or from a separate corp or just do the numbered corp"
@@ -464,8 +464,8 @@ How to use this file:
 - Added Done when (Dec 4 audit): each repo lists its multipliers and page sections, pages exist, and a notification registry exists.
 
 ### REQ-044 Every business launches its app on the App Store and Google Play, ranking high
-- Status: not started
-- Proof: none yet (REQ-003, REQ-021, REQ-040 set the accounts and seller)
+- Status: in progress
+- Proof: Jan 2 2027: no app is submitted. It waits for the Almash Apple and Google accounts (owner step; REQ-003, REQ-021, REQ-040). Left: accounts, a store build, the full listing, and the submission of each app.
 - Test: GAP
 - Asked: Dec 4
 - Owner: "make sure we rank high on the app store when we launch." / "Yeah, you're supposed to launch that ... And you're supposed to be launching it for each Almash business."
@@ -1423,8 +1423,8 @@ How to use this file:
 - Owner: "And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP." And at 12:47 pm: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
 - Owner (Jan 1 2027): "make sure that all the changes are being applied to the rest of the builds."
 - Rule: emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.
-- Proof: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)
-- Test: scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts
+- Proof: Jan 2 2027 00:40 UTC: one inbox live on Zillions (7ce023ee, schema 0227, zillions PR 228, docs/changes/0226-one-inbox.md), not seen signed in on the live site; incoming texts and calls reach the hub, so they are not in that inbox. Earlier: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)
+- Test: scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts; zillions db/tests inbox file (36 checks), tests/e2e/inbox.spec.ts, tests/unit/mobile/inbox-desk.test.ts
 - Done when: the ledger has no open line for a business that is live, every claim in it passes against code and live version, and a daily check fails and says what is missing as soon as CarmaCars gets a feature the ledger does not know.
 
 ### REQ-148 Book or buy by category: the customer picks the kind, we pick the item
@@ -1466,6 +1466,16 @@ How to use this file:
 - Test: hub/db/tests/46_found_online.sql, hub/src/lib/found-check.test.ts
 - Done when: live, the first two weeks are on the Growth page, and a drop made on a test copy sent its To do and its email.
 
+### REQ-158 Every "could not be done" alert is fixed at its cause, in every business
+- Status: in progress
+- Proof: packages/kit/src/sql/heal-back-on.sql.tmpl, docs/changes/kit-0.124.0.md, infra/jobs/_shared/errors-check.sql
+- Test: packages/kit/src/sql/tests/66_heal_back_on.sql
+- Asked: Jan 2 2027 02:05 and 02:35 UTC (Toronto Jan 1, 21:05 and 21:35)
+- Owner: "Have you gone through all of the error alerts and alerts that state that something couldn't get done properly and made sure to fix those issues permanently so that it doesn't happen again?" "Make sure all of the changes that have now been done are being applied to everything, and make sure all of the bug reports are completed."
+- Found (Jan 2 2027, 02:39 UTC): 47 open To dos in the eight businesses and no open bug report. A repair that switched itself off waited for an Admin for up to 26 days in four businesses. Two businesses showed thousands of failures of jobs that were well, because old failures were never forgotten.
+- Rule: a repair that switched itself off comes back after seven days, and its To do closes. Failures are counted for 24 hours. A To do about a month ends with the month. An open To do has a cause that is fixed, a thread that owns it, or a step only a person can take.
+- Done when: kit 0.124.0 is live in every business that heals itself, the To dos are counted again by cause, and no bug report is open.
+
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
@@ -1474,6 +1484,15 @@ How to use this file:
 - Proof: packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, packages/kit/src/email/say-one.ts, packages/kit/src/sql/plain-words.sql, packages/kit/bin/check-text.sh (a time before a full stop), hub/db/migrations/0055_alerts_clear.sql, hub/db/migrations/0056_alert_words.sql, site/db/migrations/0039_alerts_clear.sql
 - Test: packages/kit/src/ci/alert-links.test.ts, packages/kit/src/email/say-one.test.ts, packages/kit/src/time/clock.test.ts, hub/db/tests/01_schema.sql
 - Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator.
+
+### REQ-157 Every lead in every business can be served
+- Status: in progress
+- Proof: infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it)
+- Test: GAP
+- Asked: Jan 2 2027 02:37 UTC (Toronto Jan 1 21:37)
+- Owner: "It seems like a lot of the Almash stuff, leads cannot be actually serviced, which is not good. You have to work on being able to service all of the" (the message stops there)
+- Rule (reading of the cut-off message): every lead, request or order a business takes has someone or something that can deliver it: a supplier or crew, a price, a way to pay and a step that moves it on. Where that is missing, it is built, or put to the owner with a recommendation.
+- Done when: for each business, no real lead sits without a next step that can be carried out, and the counts show it.
 
 ### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take
 - Status: done
