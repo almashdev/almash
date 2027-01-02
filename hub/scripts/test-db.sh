@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MIGRATIONS="$ROOT/db/migrations"
 TESTS="$ROOT/db/tests"
-DB=hub_test
+DB="${HUB_TEST_DB:-hub_test}"
 
 find_bin() {
   local b

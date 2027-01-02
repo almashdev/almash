@@ -14,6 +14,8 @@ Next (REQ-161): `ask`, `ask/AskScreen`, `ask/AskPage`, `ask/ask.css`, `native-ap
 
 Next (REQ-161): `outreach` with `sql/outreach.sql.tmpl`: letters to the press and to businesses, found by the Growth agent, proven and sent by the site; `sql/review-asks.sql.tmpl`: every customer is asked for a review: src/outreach/README.md, docs/changes/kit-outreach-draft.md.
 
+Next (REQ-161): `reach` with `sql/staff-reach.sql.tmpl`: a staff alert nobody opened in the app goes on to WhatsApp, then a text (or an email where there is no phone line), and WhatsApp on the shared line (`comms/whatsapp.ts`, `comms/hub-staff.ts`; hub 0060). All off: docs/changes/kit-reach-draft.md.
+
 0.122.0 (REQ-150): `sql/inbox.sql.tmpl` where every email also becomes a lead: an answer to us and its lead are in the conversation we wrote in, for those who may see it: docs/changes/kit-0.122.0.md.
 
 0.121.24 (REQ-156): emails say "1 day" and "$2,000.00" by themselves (`email` `tidyEmail`), and `sql/plain-words.sql` fails the database tests on odd wording: docs/changes/kit-0.121.24.md.

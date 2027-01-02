@@ -14,8 +14,8 @@ import { env } from './env.ts';
 import { calls } from './meet.ts';
 import { NOTE_MAX } from '../phone/types.ts';
 import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
-import { quoSendText } from './quo-send.ts';
 import { connectQuo, removeQuoKey, saveQuoKey } from './quo.ts';
+import { sendOut, whatsappKeys } from './send-text.ts';
 import { quoE164 } from '../../../../packages/kit/src/comms/quo.ts';
 import { composeText } from '../../../../packages/kit/src/comms/messages.ts';
 import { picked, plainIssue } from '../ui/choices.ts';
@@ -425,7 +425,7 @@ const H: Record<string, Handler> = {
   },
   'phone.reply': async (s, raw) => {
     // signed with the staff member's first name and, when a business is picked, that business's name (its own branding)
-    const p = z.object({ thread: uuid, key: z.string().min(8).max(128), text: text(1200), business: slug.optional().nullable().or(z.literal('')) }).parse(raw);
+    const p = z.object({ thread: uuid, key: z.string().min(8).max(128), text: text(1200), business: slug.optional().nullable().or(z.literal('')), by: z.literal('whatsapp').optional() }).parse(raw);
     const signer = (s.name.trim().split(/\s+/)[0] ?? s.name).slice(0, 40);
     let brand: string | null = null;
     if (p.business) {
@@ -434,11 +434,10 @@ const H: Record<string, Handler> = {
     }
     const content = composeText(p.text, signer, 'transactional', brand);
     const d = await call<{ send: boolean; id: string; from?: string; to?: string; status: string }>('comms_reply_request', s.staff_id, p.thread, p.key,
-      json({ body: content, signed_by: signer, business: p.business || null }));
+      json({ body: content, signed_by: signer, business: p.business || null, by: p.by ?? null }));
     if (!d.send) return d.status === 'failed' ? { ok: false, message: 'That text was not sent. Write it again to send it.' } : ok(null, 'Already sent.');
-    const sent = await quoSendText(d.from!, d.to!, content);
-    await call('comms_text_done', d.id, sent.ok ? sent.id : null, sent.ok ? null : sent.error);
-    return sent.ok ? ok(null, 'Sent.') : { ok: false, message: sent.error };
+    const sent = await sendOut({ id: d.id, from: d.from!, to: d.to!, body: content });
+    return sent.ok ? ok(null, p.by === 'whatsapp' && sent.channel === 'text' ? 'Sent as a text: WhatsApp did not take it.' : 'Sent.') : { ok: false, message: sent.error };
   },
   // 0037: the two switches for missed calls (the owner), and the numbers that never get an automatic text (anyone on the line)
   'missed.set': async (s, raw) => {
@@ -467,6 +466,14 @@ const H: Record<string, Handler> = {
   'quo.key_remove': async (s) => {
     if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
     await removeQuoKey(s.staff_id);
+    return ok();
+  },
+  // 0065: WhatsApp on the shared line (the owner). On needs the keys on the server; the database wants the number
+  'whatsapp.set': async (s, raw) => {
+    const name = z.string().trim().max(100).optional();
+    const p = z.object({ on: z.boolean(), number: z.string().regex(/^\+[1-9]\d{6,14}$/).optional().or(z.literal('')), staff_template: name, open_template: name }).parse(raw);
+    if (p.on && !whatsappKeys()) return { ok: false, message: 'The WhatsApp keys are not on the server yet, so it stays off.' };
+    await call('whatsapp_set', s.staff_id, json(p));
     return ok();
   },
   'line.save': async (s, raw) => {
