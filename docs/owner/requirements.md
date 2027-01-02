@@ -1494,6 +1494,15 @@ How to use this file:
 - Rule: Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).
 - Done when: an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.
 
+### REQ-163 Every business shows up in every search that matters to it, on every engine
+- Status: in progress
+- Asked: Jan 2 2027 11:11 UTC (Toronto 6:11 am)
+- Owner: "we should be at 100% of search results across all search engines. Not a small percent. And across all businesses"
+- Rule: the target is 100 of 100: for each business, every search on its list finds us in Google, Bing, Brave, ChatGPT, Gemini and Claude. Found means on the first page of a search engine, or named or linked in an AI answer. The list starts as the ten questions of docs/seo/found-online.md and never gets easier. The share is measured every week, for each business and each engine, and an engine that was not measured says so and is never counted as zero or as found. Every live page stays offered to every engine (REQ-155). No one can promise a place in an engine, so a report gives the measured share, never a promise.
+- Proof: Jan 2 2027: the plan and the start figures are in docs/seo/every-search-plan.md (ChatGPT and Gemini 0 of 40 each, the rest not measured yet). Open: everything in the plan.
+- Test: GAP
+- Done when: the Growth page shows each business's share for each of the six engines every week, and each open business stands at 100% on each engine for four weeks in a row.
+
 ### REQ-162 Five agents run each business, and every task of an agent that goes has a new owner
 - Status: in progress
 - Asked: Jan 2 2027 02:35 UTC (Toronto Jan 1, 9:35 pm)

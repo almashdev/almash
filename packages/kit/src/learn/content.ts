@@ -193,8 +193,7 @@ export function uiLabels(source: string): string[] {
 }
 /** Bold words that are emphasis, not labels. */
 const NOT_LABELS = [/^(not|only|before|after|never|always|once|today|tomorrow|now|first|last|and|or|both|one|each|every|no|yes)\b/, /^\$/, /^\d/, /^[^a-z]+$/];
-/** The labels of a guide that no screen shows. A known label matches exactly, or as the start of a longer one; of a label with values in it
- *  (`Extra instructions, ${desk}`), what stands before a comma or a colon is a label too. */
+/** The labels of a guide that no screen shows. A known label matches exactly, or as the start of a longer one. */
 export function missingLabels(md: string, known: Iterable<string>, ignore: readonly string[] = []): string[] {
   const set = new Set<string>();
   const patterns: RegExp[] = [];
@@ -202,7 +201,6 @@ export function missingLabels(md: string, known: Iterable<string>, ignore: reado
     if (k.startsWith('~')) {
       const p = normLabel(k.slice(1));
       // a pattern needs at least three letters of fixed text, so a bare `${x}` matches nothing
-      const head = normLabel(/^([^*]*[a-z])[,:] \*/.exec(p)?.[1] ?? ''); if (head.length >= 3) set.add(head);
       if (p.replace(/[^a-z]/g, '').length >= 3) patterns.push(new RegExp(`^${p.split('*').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+')}$`));
       continue;
     }
