@@ -376,6 +376,12 @@ const H: Record<string, Handler> = {
     await call('person_unlink', s.staff_id, p.business, p.customer_id);
     return ok();
   },
+  // 0060 (REQ-114): the Almash login of one address, on every brand at once; the database checks who may
+  'person.login': async (s, raw) => {
+    const p = z.object({ person: uuid, email: z.string().email().max(200), stop: z.boolean(), reason: z.string().trim().min(3).max(500) }).parse(raw);
+    await call('person_login_set', s.staff_id, p.person, p.email, p.stop, p.reason);
+    return ok();
+  },
   'person.merge': async (s, raw) => {
     const p = z.object({ from: uuid, into: uuid }).parse(raw);
     await call('person_merge', s.staff_id, p.from, p.into);

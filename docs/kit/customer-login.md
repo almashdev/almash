@@ -36,10 +36,12 @@ export const GET = (req: Request) => almash.callback(req);
 6. **Button** on the customer sign-in page, next to the brand's own way in: `<AlmashSignInButton next={next} />` from `@almash/kit/customer-login/button`, with `button.css` or the brand's own button class. Never put it on a white-label page.
 7. **Words.** Show `customerSignInNotice(searchParams.almash)` above the form (`role="status"`). It answers null for anything it does not know.
 8. **Test** against the fake hub (`@almash/kit/src/sso/fake-hub.ts`, `customer` and `customerRedirects`): signed in, no account, closed account, an unconfirmed account made by someone else, a white-label host.
-9. **Deploy, then switch on** in the hub under Businesses. In the other order customers reach a page that does not exist.
+9. **Try it for real** before the switch: the built hub against the brand's build, `hub/scripts/e2e/login-brands.mjs`.
+10. **Deploy, then switch on** in the hub under Businesses. In the other order customers reach a page that does not exist.
 
 ### Rules for `openCustomerSession`
 
+- An admin can stop one person's Almash login in the hub (0060): the hub then gives the brand no code. A session the brand already opened is the brand's own; suspend the account there to end it.
 - Match on `email`. It is proven, lower case and plain ASCII. Do not match on `sub` alone: a person who closes the Almash login and starts again has a new one.
 - **Somebody else's password.** Where a form can make an account for an address nobody proved, an attacker can make one for the victim's address first and keep the password. So when the account found was never confirmed: remove its password, end all its sessions, delete its open links, then confirm the address, all in one transaction, before the new session. A confirmed account keeps its password.
 - Closed or suspended: `{ ok: false, reason: 'closed' }`. No account where the brand does not make them: `no_account`. The brand's own setting is off: `switched_off`.
@@ -52,7 +54,7 @@ export const GET = (req: Request) => almash.callback(req);
 |---|---|---|---|---|---|
 | zillions | `zillions` | `/account/login` | `src/proxy.ts:30`: add `almash` to `(login\|verify)` | new SQL function | made |
 | cleanguys | `cleanguys` | `/account/login` | `src/proxy.ts:82` | Supabase one-time link, used on the server | made |
-| boook.ca | `boook` | `/account/sign-in` | `src/proxy.ts:37` | new SQL function | `no_account` |
+| boook.ca | `boook` | `/account/sign-in` | `src/proxy.ts`, the guest gate | new SQL function | `no_account` |
 | ajar | `ajar` | `/sign-in` | `src/proxy.ts:24` | new SQL function, then `startSession` | brand's choice: `no_account` to start |
 | adrunners | `adrunners` | `/sign-in` | none for `/account` | auth service one-time link, then `startAccountSession` | made |
 | buybackprogram.ca | `buyback` | `/account/sign-in` | none for `/account` | new SQL function, then `openSellerSession` | as its Google sign-in |
@@ -68,7 +70,7 @@ New `app.almash_signin(p_email text, p_session_hash text)`, a copy of `app.signi
 - Proxy: the gate at line 82 compares `path !== login`; add `&& !path.startsWith('/account/almash/')`. Partner hosts are rewritten above it; `hosts` refuses them as well.
 
 ### boook.ca
-New `app.account_almash(p_email text)`, a copy of `app.account_link_use` (`db/migrations/0020_r2_stays.sql:648`) that finds `app.customer` by email with `deleted_at is null` instead of by link; null when there is none, answered as `no_account` (a guest account starts with a request, so there is no sign-up). It returns the raw session: `setCookies: [guestCookie(session)]` (`src/server/guest.ts`). No passwords.
+Built Jan 2 2027: `app.account_almash(p_email text)`, a copy of `app.account_link_use` that finds `app.customer` by email with `deleted_at is null`; none is answered as `no_account` (a guest account starts with a request, so there is no sign-up). It returns the raw session: `setCookies: [guestCookie(session)]` (`src/server/guest.ts`). No passwords. An owner with payout details on file is refused (`own_way_in`, the site's own notice) and keeps the emailed link. The button follows the hub's switch (`src/lib/customer-login-local/on.ts`).
 
 ### ajar
 - `app.account_register` (`db/migrations/0008_accounts.sql:73`) stores a password for an address nobody proved, so the clean-up is **required**. New function: find by email; suspended or deleted: closed; `email_verified_at is null`: clear `password_hash`, delete its rows in `app.account_session` and its unused `app.account_token`, set `email_verified_at`. Then `startSession(id)` (`src/server/account.ts:50`) and `setCookies: []`.

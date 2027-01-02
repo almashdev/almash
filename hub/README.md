@@ -45,6 +45,7 @@ node --experimental-strip-types scripts/e2e/crawl.mjs <pictures> [role,role]   #
 node --experimental-strip-types scripts/e2e/access.mjs                   # what each role may do, asked directly
 node --experimental-strip-types scripts/e2e/modes.mjs                    # businesses down, slow, wrong, empty, full
 node --experimental-strip-types scripts/e2e/buttons.mjs                  # presses the buttons; needs a fresh rig, it changes the data
+node --experimental-strip-types scripts/e2e/login-brands.mjs zillions=<checkout> ajar=<checkout>   # one customer login, against real brand builds (see its header)
 ```
 
 They need Playwright and axe-core, which are not dependencies of the hub: set `HUB_E2E_MODULES` to a folder that has them.
