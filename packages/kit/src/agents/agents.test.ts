@@ -72,7 +72,7 @@ test('five agents: a card for each, with its desks; the names are for the staff 
   assert.equal(html.match(/data-testid="agent-/g)!.length, 2);
   assert.equal(html.match(/data-testid="desk-/g)!.length, 3, 'an agent with one desk shows no list');
   assert.equal(html.match(/value="switch"/g)!.length, 2, 'one switch for an agent, none for a desk');
-  for (const w of ['<h2>Gordon</h2>', 'Gordon, Crew desk', 'Gordon (Operations)', 'In training: 1 of 2', 'Switch off Gordon', 'Switch off the Sales agent', 'Extra instructions, Admin']) assert.ok(html.includes(w), w);
+  for (const w of ['<h2>Gordon</h2>', 'Gordon, Crew desk', 'Gordon (Operations)', 'In training: 1 of 2', 'Switch off Gordon', 'Switch off the Sales agent', '<span>Extra instructions</span>, Admin']) assert.ok(html.includes(w), w);
 });
 
 test('a change in plain lines, and its undo', () => {
