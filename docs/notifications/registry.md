@@ -32,6 +32,7 @@ Source: this repo's email catalogue plus the kit investor emails. Reference: the
 | `staff_digest_morning_admin` | staff | staff | Morning digest, one per person across every business | yes (hub/db/migrations/0015_admin_inbox.sql) |
 | `staff_digest_eod_admin` | staff | staff | End-of-day digest | yes (hub/db/migrations/0015_admin_inbox.sql) |
 | `staff_missed_call_urgent` | staff | staff | A missed caller needs somebody now (accident, locked out, stranded, no show, a third call in two hours): everyone on shift, else the owner, by email and phone alert | yes (hub/db/migrations/0037_missed_calls.sql) |
+| `staff_server_alert` | staff | staff | The server reports a fault: a site near its limit at once, any other fault after 4 minutes; to the owner, by email and phone alert, one message for each business in two hours, and once more when it gets worse | yes (hub/db/migrations/0059_server_alert_told.sql) |
 | `applicant_offer` | applicant | account | Staff move a candidate to offer (hub app.hire_move, 0021) | yes (hub/db/migrations/0021_hiring_decision_emails.sql) |
 | `applicant_referred` | applicant | account | An Admin refers a candidate to Sales (app.hire_refer, 0036); its button opens /careers/yes | yes (hub/db/migrations/0036_hire_refer.sql) |
 | `applicant_declined` | applicant | account | Staff move a candidate to declined, or decline at screening (0021) | yes (0021) |
