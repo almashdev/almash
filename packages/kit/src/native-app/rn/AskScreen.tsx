@@ -7,7 +7,7 @@ import { pullHeld } from './hold';
 import { Button, Field, H1, Note, P } from './ui';
 import { space, type, useTheme } from './theme';
 
-/** Put it in a screen that holds the person (a signature, a handover): no question shows until it is done. `on`: this screen is the one in front. */
+/** Put it in a screen that holds the person (a signature, a handover, a payment): no question shows until it is done. `on`: this screen is the one in front. */
 export function useAskHolds(on = true): void { useEffect(() => (on ? holdAsk() : undefined), [on]); }
 type Said = { ok: boolean; error?: string; data?: unknown };
 
@@ -19,7 +19,7 @@ export function AskScreen({ call, open, onPage = false, every = 15_000, version 
   const [shown, setShown] = useState<string | null>(null), [note, setNote] = useState(''), [typing, setTyping] = useState(false), [text, setText] = useState(''), [sending, setSending] = useState<string | null>(null), [error, setError] = useState('');
   const since = useRef(0), cur = useRef<Ask | null>(null), words = useRef(''), up = useRef(false), last = useRef(''), onCall = useRef(call);
   onCall.current = call; words.current = text;
-  const look = useCallback(() => { setBusy(up.current ? askBusy({ typing: false, sheet: false }) : askBusy({ typing: Keyboard.isVisible(), sheet: pullHeld() })); setNow(Date.now()); }, []);
+  const look = useCallback(() => { setBusy(up.current ? askBusy({ typing: false, sheet: false, open: true }) : askBusy({ typing: Keyboard.isVisible(), sheet: pullHeld() })); setNow(Date.now()); }, []);
   const load = useCallback(async () => {
     if (AppState.currentState !== 'active') return;
     const r = await onCall.current({ action: 'read', what: 'list' }).catch((): Said => ({ ok: false }));

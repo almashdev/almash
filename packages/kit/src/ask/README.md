@@ -28,7 +28,7 @@ Work that started from a To do keeps that To do: it gets a line that says somebo
    update app.ask_setting set admin_url = '/admin/ask', staff_url = '/staff/ask';
    ```
 3. **Hooks**, each a `create or replace` with the same arguments:
-   - `_ask_about(item, ask)`: what the work is about, from `item.source_ref`: `{entity, ref, name, what, at, test}`. `name` is the customer (cut to the first name for staff), `at` is when it starts (the answer is needed an hour before), `test` marks a test record (rings nobody).
+   - `_ask_about(item, ask)`: what the work is about, from `item.source_ref`: `{entity, ref, name, what, at, test}`. `name` is the customer (staff see the first name only; with no `name` the question goes to the Admins unless the audience has `sees_contact`, so give it whenever you know it, and for work about nobody the name of your business), `at` is when it starts (the answer is needed an hour before), `test` marks a test record (rings nobody).
    - `_ask_open(staff, admin, entity, ref)`: `{url, label}` of that record for this person.
    - `_ask_over(question)`: why nobody has to answer any more ("The order was cancelled"), else null.
    - `_ask_person(audience, item, about)`: one person in place of the whole audience, else null.
@@ -44,12 +44,13 @@ Work that started from a To do keeps that To do: it gets a line that says somebo
      return Response.json(await askAction({ read: (what, p) => door(me, 'ask_read', what, p), act: (what, p) => door(me, 'ask_do', what, p) }, await req.json()), { headers: { 'cache-control': 'no-store' } });
    }
    ```
-6. **Full screen.** In the Admin and the staff layout, once: `<AskScreen quiet={viewingAs} version={live.ask} onCall={onCall} />` from `@almash/kit/ask/AskScreen`, and `@import '@almash/kit/ask/ask.css'`. `onCall` is a function of the module: `() => voiceState().phase !== 'idle'`. Leave it out where there is no phone. `version` changes with the live topic `ask`. Put `data-ask-hold` on a page that holds the person: a handover, a signature of your own.
+6. **Full screen.** In the Admin and the staff layout, once: `<AskScreen quiet={viewingAs} version={live.ask} onCall={onCall} />` from `@almash/kit/ask/AskScreen`, and `@import '@almash/kit/ask/ask.css'`. `onCall` is a function of the module: `() => voiceState().phase !== 'idle'`. Leave it out where there is no phone. `version` changes with the live topic `ask`. Put `data-ask-hold` on a page that holds the person: a handover, a signature of your own. A payment: the card window of the kit and Stripe's fields are known; put `data-pay-hold` around any other card form while it is open. An error pill, a running save (`aria-busy` on its button or form, or `data-ask-busy`) and a frame with the cursor in it keep the question in one line.
 7. **Pages** `/admin/ask` (`<AskPage home="/admin" count />`) and `/staff/ask` (`<AskPage home="/staff" />`), and a menu line "Questions of the agents" in both. An alert opens `?q=<id>` there.
-8. **Phone app.** In the signed-in staff portal: `<AskScreen call={(b) => api.post('/api/staff/ask', b)} open={openPath} onPage={path === '/staff/ask'} version={alerts} />` from `@almash/kit/native-app/AskScreen`. Same model and answers as the website. `useAskHolds(focused)` in a signature or handover screen, `setAskCall(on)` from the phone part, `setAskQuiet(on)` while a customer holds the device. An alert tap opens the page of step 7 (`native-app/alert-taps`). An app with no update yet opens that page too.
+8. **Phone app.** In the signed-in staff portal: `<AskScreen call={(b) => api.post('/api/staff/ask', b)} open={openPath} onPage={path === '/staff/ask'} version={alerts} />` from `@almash/kit/native-app/AskScreen`. Same model and answers as the website. `useAskHolds(focused)` in a signature or handover screen, `setAskCall(on)` from the phone part, `setAskPay(on)` while a card form or a wallet is open, `setAskQuiet(on)` while a customer holds the device. An alert tap opens the page of step 7 (`native-app/alert-taps`). An app with no update yet opens that page too.
 9. **Switch on**, as an Admin: `ask_do(staff, 'settings', {"enabled": true})`, or the same through the route: `{action: 'do', do: 'settings', set: {enabled: true}}`. Do this after the runner sends `ask` (below). Without it nothing changes: every hand-back stays a To do.
-10. **Tests.** The role crawl opens both pages. One DB test with your hooks: a question for staff shows no price and no last name; a cancelled record ends its question.
-11. **Guide line.** "When an agent needs you, its question covers your screen. Tap an answer, type one, or choose when it asks again. Close leaves one line at the bottom."
+10. **Deleting a person.** `app.ask_forget(convs, entity, refs)`: every conversation (`lead:<id>`, `chat:<id>`) and every record of theirs. Call it where you delete the rest. To dos of your own with their words in it are yours to clear.
+11. **Tests.** The role crawl opens both pages. One DB test with your hooks: a question for staff shows no price and no last name; a cancelled record ends its question.
+12. **Guide line.** "When an agent needs you, its question covers your screen. Tap an answer, type one, or choose when it asks again. Close leaves one line at the bottom."
 
 ## Rules to keep
 
@@ -57,7 +58,11 @@ Work that started from a To do keeps that To do: it gets a line that says somebo
 - Money out is never approved with an answer.
 - The first answer counts. The second person reads who answered and what.
 - Close, or opening the record, puts every waiting question in the line at the bottom. A new one covers the screen again.
-- A question of staff that waits three hours (`pass_up_minutes`) goes to the Admins too.
+- A question of staff that waits three hours (`pass_up_minutes`) goes to the Admins too. That time is ours (`pass_up_by`): "Needed by" and "At 8 am" know only the time the work itself needs it.
+- An Admin's answer with money, a contact or a last name in it is shown to staff without that right as "answered by X".
+- A question ends when a To do is made for the same matter, when a person takes the conversation, and, when it points to a To do, as soon as somebody takes that To do. A conversation closed to the agents with nobody's name on it goes to the Admins.
+- A daily check is one matter, whatever its date.
+- "I'll handle it" gives a person the To do it came from only when that To do is for their role; else they get one of their own.
 
 ## Calls for the engine
 
@@ -70,6 +75,7 @@ Work that started from a To do keeps that To do: it gets a line that says somebo
 | `app.ask_read(staff, 'count', {days})` | Admin | `{on, today, open, days: [{day, asked, unread}], agents: [{agent, name, asked, answer_minutes}]}`; `unread` were asked before the agent read anything |
 | `app.ask_do(staff, 'answer', …)` | `{id, key}` or `{id, text}`, `via` | `{ok, status, answered_by, answer_text}`; a refusal says who was first |
 | `app.ask_do(staff, 'later', …)` | `{id, in}`: minutes of the setting, or `morning` | `{ok, until}` |
+| `app.ask_forget(convs, entity, refs)` | `text[], text, text[]` | how many questions lost their words |
 | `app.ask_sweep(now)` | runs each minute in `app.reply_watch` | how many changed |
 
 The brief of each agent needs one rule: look on the site and at what the others asked first (`ask_check`), then ask one short question with your advice and two or three answers, and put `for` when staff can answer it.

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { askInAddress, askOutcome, askView, countWords, isAskPage, laterChoices, type Ask } from './model.ts';
+import { ASK_OUT_MS, askInAddress, askOutcome, askReads, askView, countWords, isAskPage, laterChoices, type Ask } from './model.ts';
+import { ASK_HOLDS, ASK_WAITS, busyNow } from './busy.ts';
 import { askAction, type AskDeps } from './server.ts';
-import { askBusy, holdAsk, setAskCall, setAskQuiet } from '../native-app/ask-open.ts';
+import { askBusy, askError, askSaving, holdAsk, setAskCall, setAskPay, setAskQuiet } from '../native-app/ask-open.ts';
 
 const q = (id: string, o: Partial<Ask> = {}): Ask => ({ id, title: id, options: [], status: 'open', opens: true, ...o });
 const at = Date.parse('2026-03-02T15:00:00Z'), idle = { busy: false, aside: [], onPage: false } as const;
@@ -58,4 +59,30 @@ test('in the app: a call or the keyboard is one line; a signature or a customer 
   const go = holdAsk(); assert.equal(askBusy(free), 'hold'); go(); go(); setAskCall(false); assert.equal(askBusy(free), false);
   setAskQuiet(true); assert.equal(askBusy(free), 'hold'); setAskQuiet(false);
 });
+test('on the website: a frame, an error, a save or a window is one line; a payment or a signature is nothing', () => {
+  const page = (o: { at?: object | null; has?: string[]; windows?: object[] } = {}) => ({ activeElement: o.at ?? null, querySelector: (s: string) => (o.has?.some((x) => s.split(', ').includes(x)) ? {} : null), querySelectorAll: () => o.windows ?? [] });
+  const s = { typed: false, holds: ASK_HOLDS, onCall: false }, self = { open: false, contains: () => false }, on = { open: true, contains: () => false };
+  assert.equal(busyNow(page({ at: { tagName: 'BODY' } }), self, s), false);
+  assert.equal(busyNow(page({ at: { tagName: 'IFRAME' } }), self, s), true);
+  assert.equal(busyNow(page({ at: { tagName: 'INPUT', type: 'checkbox' } }), self, s), false);
+  for (const x of ASK_WAITS.split(', ')) { assert.equal(busyNow(page({ has: [x] }), self, s), true, x); assert.equal(busyNow(page({ has: [x] }), on, s), false, x); }
+  for (const x of ['[data-testid="airwallex-dialog"]', '.StripeElement', '[data-pay-hold]', '.sd-pad']) assert.equal(busyNow(page({ has: [x] }), self, s), 'hold', x);
+  assert.equal(busyNow(page({ has: ['.sd-pad'] }), on, { ...s, typed: true }), false);
+  assert.equal(busyNow(page({ windows: [{}] }), self, s), true);
+  const ui = readFileSync(new URL('../ui/pill.ts', import.meta.url), 'utf8');
+  assert.ok(ui.includes('root.dataset.tone = tone') && ui.includes("className = 'pill'") && ui.includes("'is-out'"), 'the pill still says what it is the way ASK_WAITS reads it');
+  assert.match(readFileSync(new URL('../payments/airwallex-browser.ts', import.meta.url), 'utf8'), /testid = 'airwallex-dialog'/);
+});
+test('signed out it asks now and then, and at once when the person comes back', () => {
+  assert.ok(askReads(0, at, false));
+  assert.ok(!askReads(at, at + 15_000, false));
+  assert.ok(askReads(at, at + 15_000, true) && askReads(at, at + ASK_OUT_MS, false));
+});
+test('in the app: a payment is nothing, a save or a fresh error is one line, and neither takes an open question away', () => {
+  const free = { typing: false, sheet: false };
+  setAskPay(true); assert.equal(askBusy(free), 'hold'); setAskPay(false); assert.equal(askBusy(free), false);
+  const done = askSaving(); assert.equal(askBusy(free), true); assert.equal(askBusy({ ...free, open: true }), false); done(); done(); assert.equal(askBusy(free), false);
+  askError(at); assert.equal(askBusy(free, at + 5000), true); assert.equal(askBusy({ ...free, open: true }, at + 5000), false); assert.equal(askBusy(free, at + 6001), false);
+});
+test('the answer of an Admin that staff may not read: only who answered', () => assert.equal(askOutcome([q('a', { status: 'answered', answered_by: 'Zoe', answer_text: null })], 'a', at), 'Zoe answered this first.'));
 test('the agents may use the step ask_check', () => assert.match(readFileSync(new URL('../agents/route.ts', import.meta.url), 'utf8'), /'ask_check'/));

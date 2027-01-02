@@ -4,25 +4,16 @@ import { usePathname } from 'next/navigation';
 import { poller } from '../live/poll.ts';
 import { showPill } from '../ui/pill.ts';
 import { AskCard, sendAsk } from './AskCard.tsx';
-import { ASK_GUARD_MS, ASK_LOOK_MS, askHead, askOutcome, askView, isAskPage, NO_ASK, type Ask, type AskBusy, type AskList } from './model.ts';
+import { ASK_HOLDS, busyNow } from './busy.ts';
+import { ASK_GUARD_MS, ASK_LOOK_MS, askHead, askOutcome, askReads, askView, isAskPage, NO_ASK, type Ask, type AskBusy, type AskList } from './model.ts';
 
 // A question an agent asks a person opens over the whole screen, on every page of the Admin and staff portals (REQ-161). Mount it once in each
 // portal layout. Drawn as a modal <dialog>: the page below keeps everything typed in it. Styles: @almash/kit/ask/ask.css.
-/** A signature box, the signing steps or a handover on the page. A business adds its own with `holds`. */
-export const ASK_HOLDS = '.sd-pad, [data-testid="sign-pad"], [data-testid="esign-flow"], [data-ask-hold]';
 /** An answer being typed on the question's own page: it is never taken away. */
 const typed = (self: HTMLDialogElement | null): boolean => [...(self?.querySelectorAll('textarea') ?? [])].some((t) => t.value.trim() !== '');
-/** Something typed but not sent, a window of the page that is open, or a call: the question waits in one line. `hold`: out of sight. */
-function busyNow(self: HTMLDialogElement | null, holds: string, onCall: () => boolean): AskBusy {
-  if (!typed(self) && document.querySelector(holds)) return 'hold';
-  if (onCall()) return true;
-  if ([...document.querySelectorAll('dialog[open]')].some((d) => d !== self)) return true;
-  const a = document.activeElement;
-  if (!a || self?.contains(a)) return false;
-  return a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement || (a instanceof HTMLElement && a.isContentEditable)
-    || (a instanceof HTMLInputElement && !['button', 'submit', 'checkbox', 'radio'].includes(a.type));
-}
 const noCall = () => false;
+
+export { ASK_HOLDS } from './busy.ts';
 
 export function AskScreen({ endpoint = '/api/staff/ask', quiet = false, version, every = 15_000, holds = ASK_HOLDS, onCall = noCall }: {
   endpoint?: string; /** an Admin looks at somebody else's portal, or a customer holds the device */ quiet?: boolean;
@@ -37,18 +28,19 @@ export function AskScreen({ endpoint = '/api/staff/ask', quiet = false, version,
   const [shown, setShown] = useState<Ask | null>(null);  // the one on screen, kept while it is open
   const [late, setLate] = useState<Ask | null>(null);    // settled elsewhere while an answer was typed here
   const [note, setNote] = useState<string | null>(null);
-  const dlg = useRef<HTMLDialogElement>(null), cur = useRef<Ask | null>(null), since = useRef(0), call = useRef(false), stopped = useRef(false), asked = useRef(0);
+  const dlg = useRef<HTMLDialogElement>(null), cur = useRef<Ask | null>(null), since = useRef(0), call = useRef(false), out = useRef(0), asked = useRef(0);
   const onPage = isAskPage(usePathname() ?? '');
   const look = useCallback(() => {
     const c = onCall();
     if (c && !call.current) setWant(null); // a new call: the page steps back to one line
     call.current = c;
-    setBusy(busyNow(dlg.current, holds, onCall)); setNow(Date.now());
+    setBusy(busyNow(document, dlg.current, { typed: typed(dlg.current), holds, onCall: c })); setNow(Date.now());
   }, [holds, onCall]);
-  const load = useCallback(async () => {
-    if (stopped.current) return;
+  const load = useCallback(async (woke = true) => {
+    if (!askReads(out.current, Date.now(), woke)) return;
     const n = ++asked.current, r = await sendAsk(endpoint, { action: 'read', what: 'list' });
-    if (r.status === 401 || r.status === 403) { stopped.current = true; return; }
+    if (r.status === 401 || r.status === 403) { out.current = Date.now(); return; } // signed out: it goes on once the person signed in again
+    out.current = 0;
     if (!r.ok || n !== asked.current) return; // busy or offline: the next look reads it. An older answer never replaces a newer one
     const got = r.data as AskList, at = Date.now(), was = cur.current, said = was ? askOutcome(got.questions, was.id, at) : null;
     if (was && said) {
@@ -64,10 +56,11 @@ export function AskScreen({ endpoint = '/api/staff/ask', quiet = false, version,
   useEffect(() => { if (!quiet) void load(); }, [load, quiet, version]);
   useEffect(() => {
     if (quiet) return;
-    const due = poller(every), t = setInterval(() => { if (due()) void load(); }, every);
+    const due = poller(every), t = setInterval(() => { if (due()) void load(false); }, every);
     const back = () => { if (document.visibilityState === 'visible') void load(); };
     document.addEventListener('visibilitychange', back);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); };
+    window.addEventListener('focus', back);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
   }, [load, quiet, every]);
   const any = list.questions.length > 0;
   useEffect(() => {

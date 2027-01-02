@@ -231,6 +231,69 @@ update app.staff set active = false where id = test.id('staff:AskAdmin2');
 select test.eq('who left answers nothing', (pg_temp.says('num3', '1'), (pg_temp.q('a21')).status)::text, '("not handled",open)');
 update app.staff set active = true where id = test.id('staff:AskAdmin2');
 
+-- what the review of Jan 2 found
+create or replace function app._ask_person(p_audience text, p_item app.agent_item, p_about jsonb) returns uuid language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::uuid $$;
+create function pg_temp.new(p_chat text, p_n integer) returns void language sql volatile as $$ insert into app.agent_item (role, source, source_ref, title) values ('sales', 'inbox', 'chat:' || p_chat || '@' || p_n, 'Chat ' || p_chat || ' waits') $$;
+-- an Admin's answer with money or a contact in it, to a question of staff
+select pg_temp.back(x, pg_temp.ask('operations')) from unnest(array['a22', 'a23', 'a24']) x;
+select app.ask_do(test.id('staff:AskAdmin'), 'answer', jsonb_build_object('id', (pg_temp.q('a22')).id, 'text', 'Yes, and take $40 off'));
+select app.ask_do(test.id('staff:AskAdmin'), 'answer', jsonb_build_object('id', (pg_temp.q('a23')).id, 'text', 'Call Ms Maple first'));
+select app.ask_do(test.id('staff:AskAdmin'), 'answer', jsonb_build_object('id', (pg_temp.q('a24')).id, 'text', 'Yes, 3 pm, tell them'));
+select test.eq('staff without that right read only who answered', (pg_temp.sees('AskOps', 'a22') ->> 'answered_by', pg_temp.sees('AskOps', 'a22') ->> 'answer_text', pg_temp.sees('AskOps', 'a23') ->> 'answer_text', pg_temp.sees('AskOps', 'a24') ->> 'answer_text')::text, '(AskAdmin,,,"Yes, 3 pm, tell them")');
+select test.eq('another Admin reads all of it', pg_temp.sees('AskAdmin2', 'a22') ->> 'answer_text', 'Yes, and take $40 off');
+select test.throws('nor does the refusal say it', format('select app.ask_do(%L, ''answer'', %L)', test.id('staff:AskOps'), jsonb_build_object('id', (pg_temp.q('a22')).id, 'key', 'o1')), 'AskAdmin answered this first');
+select test.ok('a number or an email counts too', app._ask_has_contact('Use zoe@example.test') and app._ask_has_contact('It is +44 20 7946 0958') and not app._ask_has_contact('Yes ,  3 pm, on 02-03-2026 14:00'));
+-- names and numbers
+select test.eq('each part of the name after the first is gone, alone too', app._ask_first_only('Mr Maple and Ana Lucia Maple-Jones: is jones home? Ana''s bag, the van de luxe', 'Ana Lucia van Maple-Jones'), 'Mr and Ana: is home? Ana''s bag, the de luxe');
+select test.eq('foreign numbers are gone, dates and prices stay', app._ask_first_only('a +44 20 7946 0958 b 0049 30 1234567 c 07700 900123 d 06 12 34 56 78 e 02-03-2026 14:00 f 2026-03-02 g 1200', 'Zoe Maple'), 'a b c d e 02-03-2026 14:00 f 2026-03-02 g 1200');
+update app.ak_order set name = null where ref = 'a25';
+select pg_temp.back('a25', pg_temp.ask('operations', 'Can Zoe Maple come later?'));
+select test.eq('nobody knows the name: the Admins', ((pg_temp.q('a25')).audience, pg_temp.rang('a25', 'AskOps'))::text, '(admin,0)');
+-- a To do for the same matter, or a person who takes the chat
+select pg_temp.back(x, pg_temp.ask('operations')) from unnest(array['a26', 'a27', 'a28', 'a29']) x;
+update app.ask_question set asked_at = now() - interval '10 minutes' where conv in ('chat:a26', 'chat:a27', 'chat:a28', 'chat:a29');
+select pg_temp.new('a26', 950);
+select pg_temp.back('a26', null, 'They want $50 back of it.');
+select test.eq('news that staff may not read is a To do', pg_temp.todos('a26'), 1::bigint);
+insert into app.agent_person_only (conv, set_by) values ('chat:a27', test.id('staff:AskOps')), ('chat:a28', null);
+select app.ask_sweep();
+select test.eq('then the question ends, and the To do says what was asked', ((pg_temp.q('a26')).ended_why, (select detail like '%The agent had asked: Can they come an hour later?' from app.todo where source = 'agent_handback:sales:chat:a26' and done_at is null))::text, '("It is in a To do now",t)');
+select test.eq('a person took the chat: over. Nobody by name: the Admins hear of it', ((pg_temp.q('a27')).ended_why, (pg_temp.q('a28')).status, (pg_temp.q('a28')).passed_up_at is not null, pg_temp.rang('a28', 'AskAdmin'), (pg_temp.q('a29')).passed_up_at is null)::text, '("A person writes to them now",open,t,1,t)');
+-- a daily check, whatever its date
+insert into app.agent_item (role, source, source_ref, title, status, claimed_at, attempts) values ('sales', 'routine', 'check-2026-03-01', 'Daily check', 'running', now(), 1), ('sales', 'routine', 'check-2026-03-02', 'Daily check', 'running', now(), 1);
+select pg_temp.op('finish', jsonb_build_object('id', i.id, 'result', 'hand_back', 'summary', 'Looked.', 'ask', pg_temp.ask(null, 'Which list do I use?'))) from app.agent_item i where i.source_ref like 'check-2026-%' order by i.source_ref;
+select test.eq('a daily check asks once, not once a day', (select count(*) from app.ask_question where title = 'Which list do I use?'), 1::bigint);
+-- a question that points to a To do ends when somebody has it
+select test.eq('safety waits for somebody', (pg_temp.q('a12')).status, 'open');
+update app.todo set assignee = test.id('staff:AskAdmin2') where id = (pg_temp.q('a12')).todo_id;
+select app.ask_sweep();
+select test.eq('somebody took it: the others are left alone', (pg_temp.q('a12')).ended_why, 'Somebody took the To do');
+-- until the morning is not the time it goes to the Admins
+select test.eq('staff see no "needed by" that is only ours, and "morning" stays the morning', (pg_temp.sees('AskOps', 'a29') ->> 'needed_by', (pg_temp.q('a29')).pass_up_by is not null,
+  (app.ask_do(test.id('staff:AskOps'), 'later', jsonb_build_object('id', (pg_temp.q('a29')).id, 'in', 'morning')) ->> 'until')::timestamptz > now())::text, '(,t,t)');
+update app.ask_later set until = now() + interval '9 hours' where question_id = (pg_temp.q('a29')).id;
+select test.ok('put off for nine hours is nine hours', (pg_temp.sees('AskOps', 'a29') ->> 'off_until')::timestamptz > now() + interval '8 hours 59 minutes');
+select app.ask_sweep(now() + interval '3 hours 1 minute');
+select test.ok('and the Admins still get it in time', (pg_temp.q('a29')).passed_up_at is not null and pg_temp.rang('a29', 'AskAdmin') = 1);
+-- "I'll handle it", for work that came from a To do
+insert into app.todo (title, source, role) values ('Order paper', 'manual', 'finance'), ('Water the plants', 'manual', 'operations');
+insert into app.agent_item (role, source, source_ref, title, status, claimed_at, attempts) select 'sales', 'todo', t.id::text, t.title, 'running', now(), 1 from app.todo t where t.title in ('Order paper', 'Water the plants');
+create or replace function app._ask_about(p_item app.agent_item, p_ask jsonb) returns jsonb language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select jsonb_build_object('entity', 'order', 'ref', o.ref, 'name', o.name, 'what', 'order ' || o.ref) from app.ak_order o where o.ref = split_part(split_part(p_item.source_ref, '@', 1), ':', 2)), '{"name": "Zoe"}'::jsonb) $$;
+select pg_temp.op('finish', jsonb_build_object('id', i.id, 'result', 'hand_back', 'summary', 'Looked.', 'ask', pg_temp.ask('operations', 'Which one: ' || i.title || '?'))) from app.agent_item i where i.source = 'todo' and i.title in ('Order paper', 'Water the plants');
+select app.ask_do(test.id('staff:AskOps'), 'answer', jsonb_build_object('id', q.id, 'key', 'own')) from app.ask_question q where q.title like 'Which one: %';
+select test.eq('a To do of another role is not given to them: they get their own. One of their role is theirs', (select string_agg(t.title || '=' || coalesce(t.assignee = test.id('staff:AskOps'), false), ', ' order by t.title) from app.todo t where t.title in ('Order paper', 'Water the plants') or t.title like 'You took this: Which one%'),
+  'Order paper=false, Water the plants=true, You took this: Which one: Order paper?=true');
+-- somebody asks to be deleted
+select pg_temp.back('a30', pg_temp.ask(null, 'Can Zoe Maple come later?', 'Zoe Maple, zoe@example.test, asks.'));
+select pg_temp.msg('a30', 'AskAdmin', 'num7');
+select app.ask_do(test.id('staff:AskAdmin'), 'answer', jsonb_build_object('id', (pg_temp.q('a30')).id, 'text', 'Yes, tell Zoe Maple')) is not null;
+create temp table gone as select (pg_temp.q('a30')).id, (pg_temp.q('a25')).id as open_id;
+select test.eq('every word about a person goes, by their conversation and by their record', app.ask_forget('{chat:a30}', 'order', '{a25}'), 2);
+select test.eq('from the question, its alerts, its numbers and the agent''s work', ((select count(*) from app.ask_question q, gone g where q.id in (g.id, g.open_id) and to_jsonb(q)::text ~* 'zoe|maple|a30|a25'), (select count(*) from app.alert a, gone g where a.url like '%' || g.id or a.url like '%' || g.open_id),
+  (select count(*) from app.ask_number n, gone g where n.question_id = g.id), (select count(*) from app.agent_item i, gone g where (i.answer_of = g.id or i.question_id = g.id) and (i.ask is not null or coalesce(i.detail, '') ~ 'Maple')))::text, '(0,0,0,0)');
+select test.eq('that it was asked and who answered stays; an open one is over', (select (q.status, q.answered_by = test.id('staff:AskAdmin'), (select o.status from app.ask_question o where o.id = g.open_id))::text from app.ask_question q, gone g where q.id = g.id), '(answered,t,ended)');
+
 -- paused and switched off
 select test.eq('paused is no question', (select count(*) from app.ask_question where title like 'Agents are paused%'), 0::bigint);
 select app.reply_watch(now());

@@ -18,6 +18,10 @@ export const NO_ASK: AskList = { on: false, questions: [] };
 
 /** A tap already on its way to the page below, or a second tap on the last answer, answers nothing. */
 export const ASK_GUARD_MS = 700;
+/** Signed out: how often it tries again by itself. Coming back to the page, or news, tries at once. */
+export const ASK_OUT_MS = 60_000;
+/** May it read now? `out`: when the server last said "sign in" (0: it did not). `woke`: the person came back to the page, or something changed. */
+export const askReads = (out: number, now: number, woke: boolean): boolean => !out || woke || now - out >= ASK_OUT_MS;
 /** How often a screen looks whether the person became free. */
 export const ASK_LOOK_MS = 1500;
 

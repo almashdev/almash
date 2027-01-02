@@ -74,7 +74,8 @@ create table app.ask_question (
   looked      boolean not null default false,                                                 -- it had read a record before it asked
   test        boolean not null default false,                                                 -- a test record: shown, rings nobody
   asked_at    timestamptz not null default now(),
-  needed_by   timestamptz,
+  needed_by   timestamptz,                                                                    -- the work itself needs the answer by then
+  pass_up_by  timestamptz,                                                                    -- staff have not answered by then: the Admins get it too
   passed_up_at timestamptz,
   status      text not null default 'open' check (status in ('open', 'answered', 'ended')),
   answered_by uuid references {{STAFF_TABLE}} (id) on delete set null,
@@ -178,11 +179,24 @@ end $$;
 create function app._ask_plain(p text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
   select regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(p, '(\d)\s*[' || chr(8211) || chr(8212) || ']\s*(\d)', '\1-\2', 'g'), '\s*[' || chr(8211) || chr(8212) || ']\s*', ', ', 'g'),
     '\m(for free|free of charge)\M', 'at no charge', 'gi'), '\mfeel free\M', 'feel welcome', 'gi'), '(?<![[:alnum:]][- ]?-)\mFree\M', 'Available'), '(?<![[:alnum:]]-)\mfree\M', 'available', 'gi') $$;
--- for an audience without sees_contact: the first name only, no phone number and no email
-create function app._ask_first_only(p_text text, p_name text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
-  select btrim(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
-    case when btrim(p_name) ~ '\s' then regexp_replace(p_text, '\m' || regexp_replace(regexp_replace(btrim(p_name), '^\S+\s+', ''), '([][\\.^$*+?(){}|])', '\\\1', 'g') || '\M', '', 'gi') else p_text end,
-    '[^\s@]+@[^\s@]+\.[a-z]{2,}', '', 'gi'), '(\+?1[ .-]?)?\(?[0-9]{3}\)?[ .-]?[0-9]{3}[ .-]?[0-9]{4}\M', '', 'g'), ' *,( *,)+ *| +, *', ', ', 'g'), ' {2,}', ' ', 'g')) $$;
+-- for an audience without sees_contact: the first name only, no phone number (ours or foreign) and no email. Each part of the name after the first
+-- goes, alone too ("Mr Maple", "Jones" of "Smith-Jones"); a small word of a name (van, de) only as the name writes it
+create function app._ask_first_only(p_text text, p_name text) returns text language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
+declare v text := p_text; x text; k_esc constant text := '([][\\.^$*+?(){}|])'; k_phone constant text := '[ ().-]{0,2}[0-9]';
+begin
+  v := regexp_replace(v, '[^\s@]+@[^\s@]+\.[a-z]{2,}', '', 'gi');
+  for x in select p from (select regexp_replace(btrim(p_name), '^\S+\s*', '') as p, 0 as n
+      union all select t, 1 from regexp_split_to_table(regexp_replace(btrim(p_name), '^\S+\s*', ''), '[\s,]+') t
+      union all select t, 2 from regexp_split_to_table(regexp_replace(btrim(p_name), '^\S+\s*', ''), '[\s,-]+') t) y where length(btrim(p, '.')) >= 2 order by n, length(p) desc loop
+    v := regexp_replace(v, '\s*(?<![[:alnum:]])' || regexp_replace(x, k_esc, '\\\1', 'g') || '(?![[:alnum:]])', '', case when lower(x) in ('van', 'von', 'der', 'den', 'de', 'del', 'da', 'di', 'du', 'la', 'le', 'al', 'el', 'bin', 'and') then 'g' else 'gi' end);
+  end loop;
+  v := regexp_replace(v, '(?<![[:alnum:]])(\+|00)[1-9](' || k_phone || '){6,14}(?![0-9])', '', 'g');                                            -- with its country
+  v := regexp_replace(v, '(\+?1[ .-]?)?\(?[0-9]{3}\)?[ .-]?[0-9]{3}[ .-]?[0-9]{4}\M', '', 'g');
+  v := regexp_replace(v, '(?<![[:alnum:]])(?![0-9]{2}[-./ ][0-9]{2}[-./ ][0-9]{4}(?![0-9]))\(?0[1-9](' || k_phone || '){7,11}(?![0-9])', '', 'g');  -- as it is dialled there; a date is none
+  return btrim(regexp_replace(regexp_replace(v, ' *,( *,)+ *| +, *', ', ', 'g'), ' {2,}', ' ', 'g'));
+end $$;
+create function app._ask_has_contact(p text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$   -- a phone number or an email
+  select length(regexp_replace(app._ask_first_only(p, null), '\s', '', 'g')) < length(regexp_replace(regexp_replace(p, ' *,( *,)+ *', ',', 'g'), '\s', '', 'g')) $$;
 create function app._ask_first(p_staff uuid) returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select coalesce((select nullif(split_part(btrim(s.name), ' ', 1), '') from {{STAFF_TABLE}} s where s.id = p_staff), 'Somebody') $$;
 create function app._ask_safety(p text) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
@@ -243,6 +257,7 @@ create function app._ask_conv(p_item app.agent_item) returns text language sql i
 create function app._ask_todo_src(p_item app.agent_item) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$   -- the source app._agent_handback gives its To do
   select left('agent_handback:' || p_item.role || ':' || split_part(coalesce(p_item.source_ref, p_item.number), '@', 1), 200) $$;
 
+create function app._ask_undated(p_key text, p_source text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$ select case when p_source = 'routine' then regexp_replace(p_key, '\d{4}-\d\d-\d\d$', '') else p_key end $$;
 -- opens it, or adds to the open one of the same matter. p_todo: it only points to that To do
 create function app._ask_make(e app.agent_item, a jsonb, p_todo uuid) returns uuid
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
@@ -259,7 +274,8 @@ begin
   if v_who = '' then v_who := left(e.title, 160); end if;
   if p_todo is null and not v_safety then select * into d from app.ask_audience where key = a ->> 'for'; end if;
   -- staff get what they may see; the rest is for the Admins
-  if d.key is not null and (d.sees_money or not app._ask_private(concat_ws(' ', v_title, v_body, v_advice, v_who, v_opts::text))) then
+  -- nobody knows the customer's name: it may stand in the words, so only an audience that sees contacts, or the Admins
+  if d.key is not null and (d.sees_contact or v_name is not null) and (d.sees_money or not app._ask_private(concat_ws(' ', v_title, v_body, v_advice, v_who, v_opts::text))) then
     v_of := app._ask_person(d.key, e, v_about);
     if v_of is not null and (app._ask_is_agent(v_of) or not app._ask_in_audience(v_of, d.key, v_of)) then v_of := null; end if;
     if exists (select 1 from {{STAFF_TABLE}} s where s.role = any (d.roles) and {{STAFF_ACTIVE}} and not app._ask_is_agent(s.id)) then v_aud := d.key; else v_of := null; end if;
@@ -272,12 +288,12 @@ begin
   begin v_at := (v_about ->> 'at')::timestamptz; exception when others then v_at := null; end;
   if v_at between now() and now() + interval '1 day' then v_by := greatest(v_at - make_interval(mins => w.lead_minutes), now() + interval '10 minutes'); end if;
   v_urgent := v_safety or coalesce(v_by <= now() + make_interval(mins => w.urgent_minutes), false);   -- before the pass-up time: that alone wakes nobody
-  if v_aud <> 'admin' then v_by := least(v_by, now() + make_interval(mins => w.pass_up_minutes)); end if;
-  v_matter := left(case when p_todo is not null then 'todo:' || p_todo else e.role || ':' || coalesce(v_conv, e.source || ':' || split_part(e.source_ref, '@', 1), (v_about ->> 'entity') || ':' || (v_about ->> 'ref'), e.id::text) || ':' || v_aud end, 400);
+  -- a daily check is one matter, whatever its date
+  v_matter := left(case when p_todo is not null then 'todo:' || p_todo else e.role || ':' || coalesce(v_conv, e.source || ':' || app._ask_undated(split_part(e.source_ref, '@', 1), e.source), (v_about ->> 'entity') || ':' || (v_about ->> 'ref'), e.id::text) || ':' || v_aud end, 400);
   for i in 1..3 loop
-    insert into app.ask_question (item_id, agent, audience, asked_of, matter, conv, entity, entity_ref, who, title, body, advice, options, allow_text, urgent, looked, test, needed_by, todo_id)
+    insert into app.ask_question (item_id, agent, audience, asked_of, matter, conv, entity, entity_ref, who, title, body, advice, options, allow_text, urgent, looked, test, needed_by, pass_up_by, todo_id)
     values (e.id, e.role, v_aud, v_of, v_matter, v_conv, v_about ->> 'entity', v_about ->> 'ref', nullif(v_who, ''), v_title, v_body, v_advice, v_opts, p_todo is null, v_urgent,
-            exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read'), coalesce(v_about -> 'test' = 'true'::jsonb, false), v_by, p_todo)
+            exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read'), coalesce(v_about -> 'test' = 'true'::jsonb, false), v_by, case when v_aud <> 'admin' then least(v_by, now() + make_interval(mins => w.pass_up_minutes)) end, p_todo)
     on conflict (matter) where status = 'open' do nothing returning * into q;
     exit when q.id is not null;
     -- asked already: what is new is added and nobody is rung again
@@ -306,7 +322,10 @@ begin
     v_new := app._ask_plain(left(e.outcome, 500));
     if q.audience <> 'admin' then
       if app._ask_private(v_new) and not (select d.sees_money from app.ask_audience d where d.key = q.audience) then return false; end if;
-      if not (select d.sees_contact from app.ask_audience d where d.key = q.audience) then v_new := app._ask_first_only(v_new, app._ask_about(e, a) ->> 'name'); end if;
+      if not (select d.sees_contact from app.ask_audience d where d.key = q.audience) then
+        if btrim(coalesce(app._ask_about(e, a) ->> 'name', '')) = '' then return false; end if;
+        v_new := app._ask_first_only(v_new, app._ask_about(e, a) ->> 'name');
+      end if;
     end if;
     update app.ask_question set body = left(concat_ws(E'\n', body, 'Since then: ' || v_new), 1900) where id = q.id;
     update app.agent_item set question_id = q.id where id = e.id;
@@ -317,7 +336,7 @@ begin
   if exists (select 1 from app.ask_question x where x.status = 'answered' and x.agent = e.role and x.answered_at > now() - interval '2 days' and lower(x.title) = lower(left(regexp_replace(btrim(app._ask_plain(a ->> 'question')), '\s+', ' ', 'g'), 140))
               and (x.conv = v_conv or x.item_id = e.id or x.id = e.answer_of)) then return false; end if;
   -- a To do that is open for the same matter: one of the two. Nobody took it: the question takes its place, with what it said
-  select * into t from app.todo x where x.source = app._ask_todo_src(e) and x.done_at is null order by x.created_at desc limit 1;
+  select * into t from app.todo x where app._ask_undated(x.source, e.source) = app._ask_undated(app._ask_todo_src(e), e.source) and x.done_at is null order by x.created_at desc limit 1;
   if t.id is not null then
     if t.{{TODO_PERSON}} is not null or exists (select 1 from app.ask_question x where x.todo_id = t.id and x.status = 'open') then return false; end if;
     a := a || jsonb_build_object('for', null, 'about', left(concat_ws(E'\n', coalesce(nullif(btrim(a ->> 'about'), ''), e.outcome), 'Earlier: ' || left(coalesce(t.detail, t.title), 300)), 880));
@@ -400,6 +419,24 @@ begin
 end $$;
 
 -- ------------------------------------------------------------------------------------------------ the person answers
+-- may this person have that To do: an Admin, or it is for their role or for nobody in particular. Never one that is somebody else's
+create function app._ask_todo_fits(p_staff uuid, t app.todo) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select (t.{{TODO_PERSON}} is null or t.{{TODO_PERSON}} = p_staff) and (t.role is null or app.learn_is_admin(p_staff) or exists (select 1 from {{STAFF_TABLE}} s where s.id = p_staff and s.role = t.role)) $$;
+-- the words of an answer for this person. An Admin's answer with money, a contact or a last name in it is not for an audience that may not see
+-- those: they read only who answered
+create function app._ask_answer_for(p_staff uuid, q app.ask_question) returns text language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare d app.ask_audience; e app.agent_item; v_name text;
+begin
+  if q.answer_text is null or q.answered_by = p_staff or app.learn_is_admin(p_staff) or not app.learn_is_admin(q.answered_by) then return q.answer_text; end if;
+  select * into d from app.ask_audience where key = q.audience;
+  if not coalesce(d.sees_money, false) and app._ask_private(q.answer_text) then return null; end if;
+  if not coalesce(d.sees_contact, false) then
+    select * into e from app.agent_item where id = q.item_id;
+    v_name := app._ask_about(e, '{}'::jsonb) ->> 'name';
+    if app._ask_first_only(q.answer_text, v_name) is distinct from app._ask_first_only(q.answer_text, null) or app._ask_has_contact(q.answer_text) then return null; end if;
+  end if;
+  return q.answer_text;
+end $$;
 create function app._ask_answer(p_staff uuid, p_id uuid, p_key text, p_text text, p_via text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare q app.ask_question; e app.agent_item; v_opt jsonb; v_text text := left(nullif(btrim(p_text), ''), 1000); v_admin boolean := app.learn_is_admin(p_staff); v_run uuid; v_todo uuid; v_ref text; v_source text := 'staff'; v_detail text;
@@ -407,7 +444,7 @@ begin
   select * into q from app.ask_question where id = p_id for update;
   if q.id is null or not app._ask_may(p_staff, q) then raise exception 'This question is not yours to answer.' using errcode = '42501'; end if;
   if q.status <> 'open' then
-    return jsonb_build_object('ok', true, 'already', true, 'status', q.status, 'answered_by', case when q.answered_by is not null then app._ask_first(q.answered_by) end, 'answer_text', coalesce(q.answer_text, q.ended_why));
+    return jsonb_build_object('ok', true, 'already', true, 'status', q.status, 'answered_by', case when q.answered_by is not null then app._ask_first(q.answered_by) end, 'answer_text', case when q.status = 'answered' then app._ask_answer_for(p_staff, q) else q.ended_why end);
   end if;
   if q.todo_id is not null then raise exception 'Open the To do: this is decided there, not with an answer.' using errcode = 'P0001'; end if;
   if coalesce(p_via, '') !~ '^[a-z][a-z_]{1,20}$' then raise exception 'Unknown way to answer.' using errcode = 'P0001'; end if;
@@ -433,7 +470,7 @@ begin
   end if;
   if v_run is null then   -- they take it, or that agent is off or may not write there: it stays on a list until it is done
     if e.source = 'todo' then
-      update app.todo x set {{TODO_PERSON}} = p_staff, detail = left(concat_ws(E'\n', x.detail, 'Answer: ' || v_text), 1900) where x.id::text = split_part(e.source_ref, '@', 1) and x.done_at is null returning x.id into v_todo;
+      update app.todo x set {{TODO_PERSON}} = p_staff, detail = left(concat_ws(E'\n', x.detail, 'Answer: ' || v_text), 1900) where x.id::text = split_part(e.source_ref, '@', 1) and x.done_at is null and app._ask_todo_fits(p_staff, x) returning x.id into v_todo;
     end if;
     if v_todo is null then
       insert into app.todo (title, detail, priority, source, url, role, {{TODO_PERSON}}) values (left(case when p_key = 'own' then 'You took this: ' else 'Answered, and the agent does not do it: ' end || q.title, 200),
@@ -460,11 +497,11 @@ begin
       return jsonb_build_object('on', true, 'later', to_jsonb(w.later_minutes), 'morning', to_char(w.morning, 'HH24:MI'), 'questions', coalesce((
         select jsonb_agg(jsonb_build_object('id', q.id, 'agent', q.agent, 'agent_name', app._ask_name(q.agent), 'for', case when q.audience = 'admin' then 'Admin' else coalesce(d.label, q.audience) end, 'who', q.who, 'title', q.title, 'body', q.body, 'advice', q.advice,
               'options', q.options, 'allow_text', q.allow_text, 'urgent', q.urgent, 'asked_at', q.asked_at, 'needed_by', q.needed_by, 'status', q.status, 'todo', q.todo_id is not null,
-              'url', l.o ->> 'url', 'url_label', l.o ->> 'label', 'answered_by', case when q.answered_by is not null then app._ask_first(q.answered_by) end, 'answer_text', q.answer_text, 'ended_why', q.ended_why, 'own', q.answer_key = 'own', 'mine', q.answered_by = p_staff,
+              'url', l.o ->> 'url', 'url_label', l.o ->> 'label', 'answered_by', case when q.answered_by is not null then app._ask_first(q.answered_by) end, 'answer_text', app._ask_answer_for(p_staff, q), 'ended_why', q.ended_why, 'own', q.answer_key = 'own', 'mine', q.answered_by = p_staff,
               -- a question for staff covers their screen, not the Admin's, until it is passed up; the Admin's page lists it
               'opens', q.audience = 'admin' or q.passed_up_at is not null and v_admin or app._ask_in_audience(p_staff, q.audience, q.asked_of),
               'off_until', case when s.at > now() then s.at end)
-            order by q.status <> 'open', q.urgent desc, q.needed_by nulls last, q.asked_at)
+            order by q.status <> 'open', q.urgent desc, least(q.needed_by, q.pass_up_by) nulls last, q.asked_at)
           from app.ask_question q left join app.ask_audience d on d.key = q.audience
           cross join lateral (select case when q.todo_id is not null then jsonb_build_object('url', coalesce((select t.url from app.todo t where t.id = q.todo_id), app._ask_open(p_staff, v_admin, 'todo', q.todo_id::text) ->> 'url'), 'label', 'Open the To do') else app._ask_open(p_staff, v_admin, q.entity, q.entity_ref) end as o) l
           left join lateral (select case when s.put_off_at < q.needed_by then least(s.until, q.needed_by) else s.until end as at from app.ask_later s where s.question_id = q.id and s.staff_id = p_staff) s on true
@@ -528,7 +565,7 @@ end $$;
 -- every minute, from app.reply_watch: what nobody needs any more goes away; what staff leave too long goes to the Admins as well; switched off, every question becomes the To do it stood for
 create function app.ask_sweep(p_now timestamptz default now()) returns integer
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare q app.ask_question; e app.agent_item; v_why text; v_old uuid[]; v_on boolean := (select enabled from app.ask_setting); n integer := 0;
+declare q app.ask_question; e app.agent_item; v_why text; v_old uuid[]; v_on boolean := (select enabled from app.ask_setting); n integer := 0; dup app.todo; v_kept boolean;
 begin
   for q in select * from app.ask_question where status = 'open' order by asked_at for update skip locked loop
    begin   -- one that fails never holds up the others
@@ -537,14 +574,28 @@ begin
       if q.todo_id is null and e.id is not null then e.outcome := left(concat_ws(E'\n', q.title, q.body), 4000); perform app._agent_handback(e); end if;
       perform app._ask_end(q.id, 'It is in a To do now'); n := n + 1; continue;
     end if;
+    -- a To do that was made for the same matter after it was asked: one of the two
+    dup := null;
+    if q.todo_id is null and e.id is not null and e.source <> 'todo' then
+      select x.* into dup from app.todo x where x.created_at > q.asked_at and app._ask_undated(x.source, e.source) = app._ask_undated(app._ask_todo_src(e), e.source)
+        or x.done_at is null and exists (select 1 from jsonb_array_elements(x.merged) m where app._ask_undated(m ->> 'source', e.source) = app._ask_undated(app._ask_todo_src(e), e.source) and (m ->> 'created_at')::timestamptz > q.asked_at) order by x.created_at desc limit 1;
+    end if;
+    -- a conversation the agents may not write in any more. With a name: that person has it. Without: nobody has, so the Admins hear of it
+    v_kept := q.conv is not null and exists (select 1 from app.agent_person_only x where x.conv = q.conv);
     v_why := case
-      when q.todo_id is not null then case when not exists (select 1 from app.todo t where t.id = q.todo_id and t.done_at is null) then 'The To do is closed' end
+      when q.todo_id is not null then case when not exists (select 1 from app.todo t where t.id = q.todo_id and t.done_at is null) then 'The To do is closed' when exists (select 1 from app.todo t where t.id = q.todo_id and t.{{TODO_PERSON}} is not null) then 'Somebody took the To do' end
+      when dup.id is not null then 'It is in a To do now'
+      when v_kept and exists (select 1 from app.agent_person_only x where x.conv = q.conv and x.set_by is not null) then 'A person writes to them now'
       when e.source = 'todo' and not exists (select 1 from app.todo t where t.id::text = split_part(e.source_ref, '@', 1) and t.done_at is null) then 'The To do is closed'
       when q.conv is not null and app._agent_person_wrote(q.conv, q.asked_at) then 'A person answered them'
       when q.conv is not null and exists (select 1 from app.agent_item x where x.source = 'inbox' and x.role = q.agent and split_part(x.source_ref, '@', 1) = q.conv and x.source_ref like '%@decided-%' and x.answer_of is null and x.created_at > q.asked_at) then 'A person decided it on the Agents page'
       else app._ask_over(q) end;
-    if v_why is not null then perform app._ask_end(q.id, v_why); n := n + 1; continue; end if;
-    if q.audience <> 'admin' and q.passed_up_at is null and (q.needed_by <= p_now or not exists (select 1 from unnest(app._ask_people(q)))) then
+    if v_why is not null then
+      -- what was asked of staff goes with the To do; a question of the Admins may hold what its role does not see
+      if dup.id is not null and q.audience <> 'admin' then update app.todo x set detail = left(concat_ws(E'\n', x.detail, 'The agent had asked: ' || q.title), 1900) where x.id = dup.id and x.done_at is null; end if;
+      perform app._ask_end(q.id, v_why); n := n + 1; continue;
+    end if;
+    if q.audience <> 'admin' and q.passed_up_at is null and (q.pass_up_by <= p_now or v_kept or not exists (select 1 from unnest(app._ask_people(q)))) then
       v_old := app._ask_people(q);
       update app.ask_question set passed_up_at = p_now where id = q.id returning * into q;
       perform app._ask_ring(q, array(select unnest(app._ask_people(q)) except select unnest(v_old)));
@@ -553,6 +604,29 @@ begin
    exception when others then raise warning 'question %: %', q.id, sqlerrm;
    end;
   end loop;
+  return n;
+end $$;
+
+-- a person asked to be deleted: every word about them goes from the questions, their alerts, the answers by number and the work of the agents that came
+-- from them. What stays: that an agent asked, when, and who answered. p_convs: their conversations (lead:<id>, chat:<id>); p_refs: their records
+-- of p_entity. Gives how many questions. A To do of the business that carries the words is the business's own to clear.
+create function app.ask_forget(p_convs text[] default '{}', p_entity text default null, p_refs text[] default '{}') returns integer
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare q app.ask_question; n integer := 0;
+begin
+  for q in select * from app.ask_question x where x.conv = any (p_convs) or x.entity = p_entity and x.entity_ref = any (p_refs) for update loop
+    perform app._ask_end(q.id, 'The person was deleted');
+    perform app._ask_unsend(q.id);
+    delete from app.alert a where a.code = 'ask' and a.url like '%?q=' || q.id;
+    delete from app.ask_number x where x.question_id = q.id;
+    delete from app.ask_later x where x.question_id = q.id;
+    update app.todo t set title = 'Deleted', detail = null, url = null, done_at = coalesce(t.done_at, now()) where t.source = 'ask_own:' || q.id;
+    update app.agent_item i set title = 'Deleted', detail = null, outcome = null, status = case when i.status = 'queued' then 'cancelled' else i.status end, finished_at = coalesce(i.finished_at, now()) where i.answer_of = q.id;
+    update app.agent_item i set ask = null where i.id = q.item_id or i.question_id = q.id or i.answer_of = q.id;
+    update app.ask_question x set matter = 'deleted:' || x.id, conv = null, entity = null, entity_ref = null, who = null, title = 'Deleted', body = null, advice = null, options = '[]', answer_text = case when x.answer_text is not null then 'Deleted' end where x.id = q.id;
+    n := n + 1;
+  end loop;
+  update app.agent_item i set ask = null where i.ask is not null and i.source = 'inbox' and split_part(i.source_ref, '@', 1) = any (p_convs);   -- handed back with a question that became a To do
   return n;
 end $$;
 
@@ -636,7 +710,7 @@ begin
   begin r := app._ask_answer(w.staff_id, q.id, v_key, nullif(v_rest, ''), p_channel);
   exception when insufficient_privilege or raise_exception then return jsonb_build_object('handled', true, 'reply', 'That could not be answered here. Open it in the app, please.'); end;
   return jsonb_build_object('handled', true, 'reply', case
-    when (r ->> 'already')::boolean and r ->> 'status' = 'answered' then format('"%s" was answered already, by %s: %s', q.title, r ->> 'answered_by', r ->> 'answer_text')
+    when (r ->> 'already')::boolean and r ->> 'status' = 'answered' then format('"%s" was answered already, by %s%s', q.title, r ->> 'answered_by', coalesce(': ' || (r ->> 'answer_text'), '.'))
     when (r ->> 'already')::boolean then format('"%s" needs no answer any more.', q.title)
     when v_key = 'own' then format('It is yours: "%s" is in your To do list.', q.title)
     else format('%s has your answer to "%s": %s', app._ask_name(q.agent), q.title, r ->> 'answer_text') end);
@@ -663,7 +737,7 @@ select pg_temp.patch_fn('app.reply_watch(timestamp with time zone)'::regprocedur
 do $$
 declare f regprocedure;
 begin
-  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and (p.proname ~ '^_ask_' or p.proname in ('ask_read', 'ask_do', 'ask_count', 'ask_sweep', 'ask_due', 'ask_message', 'ask_reply', 'ask_regex_ok', 'ask_minutes_ok')) loop
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and (p.proname ~ '^_ask_' or p.proname in ('ask_read', 'ask_do', 'ask_count', 'ask_sweep', 'ask_forget', 'ask_due', 'ask_message', 'ask_reply', 'ask_regex_ok', 'ask_minutes_ok')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;
