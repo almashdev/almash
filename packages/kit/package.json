@@ -305,6 +305,31 @@
       "default": "./dist/list/ListTools.js"
     },
     "./list/list.css": "./src/list/list.css",
+    "./ask": {
+      "types": "./src/ask/index.ts",
+      "default": "./dist/ask/index.js"
+    },
+    "./ask/AskScreen": {
+      "types": "./src/ask/AskScreen.tsx",
+      "default": "./dist/ask/AskScreen.js"
+    },
+    "./ask/AskPage": {
+      "types": "./src/ask/AskPage.tsx",
+      "default": "./dist/ask/AskPage.js"
+    },
+    "./ask/AskCard": {
+      "types": "./src/ask/AskCard.tsx",
+      "default": "./dist/ask/AskCard.js"
+    },
+    "./ask/ask.css": "./src/ask/ask.css",
+    "./native-app/AskScreen": {
+      "types": "./src/native-app/rn/AskScreen.tsx",
+      "default": "./dist/native-app/rn/AskScreen.js"
+    },
+    "./native-app/ask-open": {
+      "types": "./src/native-app/ask-open.ts",
+      "default": "./dist/native-app/ask-open.js"
+    },
     "./native-app/Browse": {
       "types": "./src/native-app/rn/Browse.tsx",
       "default": "./dist/native-app/rn/Browse.js"
