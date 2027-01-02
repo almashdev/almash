@@ -29,12 +29,12 @@ function AgentChanges({ rows, act }: { rows: ChangeRow[]; act: (fd: FormData) =>
 
 /** What an Admin writes for one desk, and what it learned. */
 function DeskSettings({ r, many, act, timeZone }: { r: AgentRole; many: boolean; act: (fd: FormData) => Promise<void>; timeZone: string }) {
-  const of = many ? `, ${r.label}` : '';
+  const of = many ? `, ${r.label}` : '';   // behind the words in a span: the guides check reads each label of a screen whole
   return <>
-    <details><summary>Extra instructions{of}</summary>
+    <details><summary><span>Extra instructions</span>{of}</summary>
       <form action={act}><input type="hidden" name="action" value="note" /><input type="hidden" name="role" value={r.role} />
         <label>For the {r.label} {many ? 'desk' : 'agent'}<textarea name="note" rows={4} maxLength={2000} defaultValue={r.note ?? ''} /></label><button type="submit">Save</button></form></details>
-    {r.lessons && r.lessons.length > 0 && <details><summary>Learned from your team{of}: {r.lessons.length}</summary>
+    {r.lessons && r.lessons.length > 0 && <details><summary><span>Learned from your team</span>{of}: {r.lessons.length}</summary>
       <ul className="akag-calls">{/* order: newest first, the database's */}{r.lessons.map((l) => <li key={l.id}>{l.lesson} <span className="akag-small">{day(l.at, timeZone)}</span>
         <form action={act}><input type="hidden" name="action" value="forget" /><input type="hidden" name="id" value={l.id} /><button type="submit" aria-label={`Remove: ${l.lesson}`}>Remove</button></form></li>)}</ul></details>}
   </>;

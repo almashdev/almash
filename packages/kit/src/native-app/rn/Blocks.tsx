@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
-import { Alert, Clipboard, Image, Linking, Text, View } from 'react-native';
+import { Alert, Clipboard, Image, Linking, Text, useWindowDimensions, View } from 'react-native';
 import type { Act, Block, Field as F, Tone } from '../view';
 import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row, Sheet, Toggle } from './ui';
 import { radius, space, type, useTheme } from './theme';
@@ -17,6 +17,8 @@ import { blockKeys, onlyList } from '../block-keys';
 import { foldRows } from '../form-rows';
 import { fit } from '../../select/match';
 import { linkParts } from '../../links/parts';
+import { buttonRows, iconFor, LARGE_TEXT } from '../look';
+import { isIcon, TabIcon } from './TabIcon';
 
 /** Copies a value exactly (an amount, an address). React Native's own Clipboard, so no extra package. */
 function CopyButton({ value }: { value: string }) {
@@ -126,9 +128,26 @@ function FormBlock({ b, run, busy }: { b: Extract<Block, { t: 'form' }>; run: Ru
 /** Draws a list of view blocks with the app's own components. `go` opens a route, `run` sends a write. */
 /** `ask` reads a path of the app's API for a block that keeps itself new (the Live map). */
 export type AskPath = (path: string) => Promise<{ status: number; body: unknown }>;
-export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks }: { blocks: Block[]; /** every block of the page, when `blocks` is one part of it */ page?: Block[]; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks; ask?: AskPath }) {
+export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks, next }: { blocks: Block[]; /** every block of the page, when `blocks` is one part of it */ page?: Block[]; /** what an empty page offers to do (look.ts nextAction) */ next?: { label: string; onPress: () => void }; go: (to: string) => void; run: Run; busy: boolean; custom?: CustomBlocks; ask?: AskPath }) {
   const { c } = useTheme();
   const alone = onlyList(page);   // a page that is one empty list says so in the middle; one empty part of a page is a quiet line
+  const oneUp = useWindowDimensions().fontScale > LARGE_TEXT;
+  // two short buttons that follow each other share one line
+  const drawAll = (list: Block[]) => buttonRows(list, oneUp).map((row) => {
+    const i = list.indexOf(row[0]!);
+    return row.length === 1 ? draw(row[0]!, i) : <View key={i} style={{ flexDirection: 'row', gap: space.s }}>{row.map((x, j) => <View key={j} style={{ flex: 1 }}>{draw(x, i + j)}</View>)}</View>;
+  });
+  const emptyList = (b: Extract<Block, { t: 'list' }>) => {
+    const line = b.empty ?? 'Nothing here yet', icon = iconFor(`${b.title ?? ''} ${line}`, 'folder');
+    const action = b.action ? { label: b.action.label, onPress: () => go(b.action!.to) } : undefined;
+    if (alone) return <Empty title={line} icon={icon} action={action ?? next} />;
+    if (!line) return null;
+    return (
+      <View style={{ gap: space.s }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}><TabIcon name={icon} color={c.text2} size={18} /><View style={{ flex: 1 }}><P quiet>{line}</P></View></View>
+        {action ? <Button kind="quiet" title={action.label} onPress={action.onPress} /> : null}
+      </View>);
+  };
   const draw = (b: Block, i: number): React.ReactNode => {
     switch (b.t) {
       case 'h1': case 'h2': case 'h3': {
@@ -140,20 +159,31 @@ export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks }: { 
       case 'note': return <Note key={i} kind={b.tone === 'accent' ? 'ok' : b.tone}>{b.text}</Note>;
       case 'badges': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{b.items.map((x, j) => <Badge key={j} kind={tone(x.tone)}>{x.text}</Badge>)}</View>;
       case 'kv': return <View key={i} style={{ gap: space.xs }}>{b.rows.map(([k, v], j) => <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.m }}><Text style={{ color: c.text2, fontSize: type.small, flexShrink: 0, maxWidth: '60%' }}>{k}</Text><Text style={{ color: c.text, fontSize: type.body, flexShrink: 1, minWidth: 0, textAlign: 'right' }}>{v}</Text></View>)}</View>;
-      case 'list': return (
-        <View key={i}>{b.title ? <H2>{b.title}</H2> : null}
-          {b.items.length ? b.items.map((x) => (
-            <Row key={x.id} title={x.title} detail={x.detail} trailing={x.badge ? x.badge.text : x.trailing} tone={rowTone(x.badge?.tone)} onPress={x.to ? () => go(x.to!) : undefined} />)) : alone ? <Empty title={b.empty ?? 'Nothing here yet'} /> : <P quiet>{b.empty ?? 'Nothing here yet'}</P>}
-        </View>);
+      case 'list': {
+        const pictured = b.items.some((x) => x.image);   // one picture in a list: every row keeps its place, so the words line up
+        return (
+          <View key={i}>{b.title ? <H2>{b.title}</H2> : null}
+            {b.items.length ? b.items.map((x) => (
+              <Row key={x.id} title={x.title} detail={x.detail} image={pictured ? x.image ?? '' : undefined} trailing={x.badge ? x.badge.text : x.trailing} tone={rowTone(x.badge?.tone)} onPress={x.to ? () => go(x.to!) : undefined} />)) : emptyList(b)}
+          </View>);
+      }
       case 'image': return b.fit === 'contain'
         ? <View key={i} style={{ aspectRatio: b.ratio ?? 4 / 3, backgroundColor: c.surface, borderRadius: radius.inner, overflow: 'hidden' }}><Image source={{ uri: b.src }} accessibilityLabel={b.alt} style={{ flex: 1 }} resizeMode="contain" /></View>
         : <Photo key={i} uri={b.src} alt={b.alt} ratio={b.ratio} />;
       case 'button': return <Button key={i} title={b.label} kind={b.kind === 'quiet' ? 'quiet' : 'primary'} onPress={() => (b.act ? run(b.act) : b.to ? go(b.to) : undefined)} busy={busy && !!b.act} />;
       case 'form': return <FormBlock key={i} b={b} run={run} busy={busy} />;
-      case 'card': return <Reveal key={i} i={i}><Card onPress={b.to ? () => go(b.to!) : undefined}>{b.icon ? <Text accessible={false} style={{ fontSize: type.h2 }}>{b.icon}</Text> : null}{b.number ? <Text style={{ color: c.ink, fontSize: type.small, fontWeight: '700' }}>{b.number}</Text> : null}{b.blocks.map(draw)}</Card></Reveal>;
+      case 'card': return <Reveal key={i} i={i}><Card onPress={b.to ? () => go(b.to!) : undefined}>{b.icon ? <Text accessible={false} style={{ fontSize: type.h2 }}>{b.icon}</Text> : null}{b.number ? <Text style={{ color: c.ink, fontSize: type.small, fontWeight: '700' }}>{b.number}</Text> : null}{drawAll(b.blocks)}</Card></Reveal>;
       case 'chips': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{b.items.map((x) => <Button key={x.to} kind={x.on ? 'primary' : 'quiet'} title={x.label} onPress={() => go(x.to)} />)}</View>;
       case 'steps': return <View key={i} style={{ gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: c.ink, fontSize: type.small, fontWeight: '700' }}>{String(j + 1).padStart(2, '0')}</Text><Text style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{x.title}</Text>{x.text ? <P quiet>{x.text}</P> : null}</Card>)}</View>;
-      case 'stats': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: x.tone ? c[x.tone === 'accent' ? 'ink' : x.tone] : c.text, fontSize: type.h2, fontWeight: '700' }}>{x.value}{x.unit ? <Text style={{ fontSize: type.small, fontWeight: '500', color: c.text2 }}> {x.unit}</Text> : null}</Text><Text style={{ color: c.text2, fontSize: type.small }}>{x.label}</Text></Card>)}</View>;
+      // two tiles a row, a lone one fills it
+      case 'stats': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>{b.items.map((x, j) => (
+        <View key={j} style={{ flexGrow: 1, flexBasis: oneUp ? '100%' : '40%' }}>
+          <Card onPress={x.to ? () => go(x.to!) : undefined} label={x.to ? `${x.label}, ${x.value}${x.unit ? ` ${x.unit}` : ''}. Opens.` : undefined}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><TabIcon name={isIcon(x.icon) ? x.icon : iconFor(`${String(x.value).startsWith('$') ? '$ ' : ''}${x.label}`, 'chart')} color={c.ink} />{x.to ? <TabIcon name="next" color={c.text2} size={18} /> : null}</View>
+            <Text style={{ color: x.tone ? c[x.tone === 'accent' ? 'ink' : x.tone] : c.text, fontSize: type.h2, fontWeight: '700' }}>{x.value}{x.unit ? <Text style={{ fontSize: type.small, fontWeight: '500', color: c.text2 }}> {x.unit}</Text> : null}</Text>
+            <Text style={{ color: c.text2, fontSize: type.small }}>{x.label}</Text>
+          </Card>
+        </View>))}</View>;
       case 'faq': return <View key={i} style={{ gap: space.m }}>{b.items.map((x, j) => <Card key={j}><Text style={{ color: c.text, fontSize: type.body, fontWeight: '600' }}>{x.q}</Text><P quiet>{x.a}</P></Card>)}</View>;
       case 'code': return <Card key={i}><Text selectable style={{ color: c.text, fontFamily: 'Courier', fontSize: type.small }}>{b.text}</Text>{b.copy ? <CopyButton value={b.text} /> : null}</Card>;
       case 'map': return b.live ? <LiveMap key={i} {...b.live} ask={ask && b.live.ask ? (q) => ask(b.live!.ask! + q) : undefined} b={b} onOpen={go} /> : <VisitorMap key={i} b={b} />;
@@ -177,13 +207,13 @@ export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks }: { 
         ? <Text key={j} accessibilityRole="link" onPress={() => (/^https?:|^mailto:|^tel:/.test(x.to!) ? Linking.openURL(x.to!) : go(x.to!))} style={{ color: c.ink, textDecorationLine: 'underline', fontWeight: x.bold ? '700' : '400' }}>{x.text}</Text>
         : <Text key={j} style={{ fontWeight: x.bold ? '700' : '400' }}>{x.text}</Text>)}</Text>;
       case 'section': return <View key={i} style={{ gap: space.xs, paddingTop: space.m }}>{b.eyebrow ? eyebrowOf(b.eyebrow, c.ink) : null}<H2>{b.title}</H2>{b.accent ? <View accessible={false} style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: c.ink }} /> : null}{b.lead ? <P quiet>{b.lead}</P> : null}</View>;
-      case 'panel': return <View key={i} style={{ gap: space.m, padding: space.m, borderRadius: radius.inner, borderWidth: 1, borderColor: b.tone && b.tone !== 'accent' ? c[b.tone] : c.line, backgroundColor: c.surface }}>{b.title ? <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{b.title}</Text> : null}{b.blocks.map(draw)}</View>;
+      case 'panel': return <View key={i} style={{ gap: space.m, padding: space.m, borderRadius: radius.inner, borderWidth: 1, borderColor: b.tone && b.tone !== 'accent' ? c[b.tone] : c.line, backgroundColor: c.surface }}>{b.title ? <Text accessibilityRole="header" style={{ color: c.text, fontSize: type.h3, fontWeight: '600' }}>{b.title}</Text> : null}{drawAll(b.blocks)}</View>;
       case 'bullets': return <View key={i} style={{ gap: space.xs }}>{b.items.map((x, j) => <View key={j} style={{ flexDirection: 'row', gap: space.s }}><Text accessible={false} style={{ color: c.ink, fontSize: type.body, width: 18 }}>{b.style === 'checks' ? '✓' : '•'}</Text><Text style={{ flex: 1, color: c.text, fontSize: type.body, lineHeight: 22 }}>{x}</Text></View>)}</View>;
       case 'custom': { const f = custom?.[b.key]; return f ? <View key={i}>{f(b.props ?? {}, { go, run, busy })}</View> : <Note key={i} kind="warn">This part is not in this version of the app. Update the app.</Note>; }
       case 'qr': return <QrBlock key={i} rows={b.rows} alt={b.alt} />;
     }
   };
-  const keys = blockKeys(blocks);
-  return <View style={{ gap: space.m }}>{blocks.map((b, i) => <Fragment key={keys[i]}>{draw(b, i)}</Fragment>)}</View>;
+  const keys = blockKeys(buttonRows(blocks, oneUp).map((row) => row[0]!));
+  return <View style={{ gap: space.m }}>{drawAll(blocks).map((x, j) => <Fragment key={keys[j]}>{x}</Fragment>)}</View>;
 }
 export const confirmAct = (a: Act): Promise<boolean> => (a.confirm ? new Promise((res) => Alert.alert(a.label, a.confirm, [{ text: 'Cancel', style: 'cancel', onPress: () => res(false) }, { text: a.label, style: a.kind === 'danger' ? 'destructive' : 'default', onPress: () => res(true) }])) : Promise.resolve(true));
