@@ -73,5 +73,24 @@ try {
       console.log(' ', r.part, r.n, r.first.toISOString().slice(0, 16), r.last.toISOString().slice(0, 16), shape(r.message));
     }
   }
+  // Can we serve what came in? Every table of leads, requests, orders and applications: rows by state, our own tests apart. Then who
+  // can do the work: listed businesses that joined, and staff by role. Counts, codes and dates only.
+  const asks = await sql`select c.table_schema as s, c.table_name as t, array_agg(c.column_name::text) as cols from information_schema.columns c
+    join information_schema.tables b using (table_schema, table_name) where b.table_type = 'BASE TABLE' and c.table_schema in ('app', 'public', 'bb', 'tr', 'zil')
+    and c.table_name ~ '(^|_)(lead|quote|request|ask|enquiry|enquiries|order|booking|application|offer|intake)s?$' group by 1, 2 order by 1, 2`;
+  const ours = `'@([a-z0-9-]+[.])*(example[.](com|org|net|test)|almash[.]ca|ajar[.]rent|boook[.]ca|cleanguys[.]ca|zillions[.]ink|tokenrocket[.]ca|buybackprogram[.]ca|adrunners[.]ca)$|[.](test|invalid)$'`;
+  for (const { s, t, cols } of asks) {
+    const state = ['status', 'state', 'stage'].find((c) => cols.includes(c));
+    const email = ['email', 'contact_email', 'guest_email', 'customer_email'].find((c) => cols.includes(c));
+    const day = cols.includes('created_at') ? 'min(created_at)::date as oldest, max(created_at)::date as newest' : 'null as oldest, null as newest';
+    try {
+      const rows = await sql.unsafe(`select ${state ? `case when ${state}::text ~ '^[a-z_]{1,30}$' then ${state}::text else 'other' end` : "'all'"} as state,
+        ${email ? `coalesce(${email}::text ~* ${ours}, false)` : 'false'} as our_test, count(*)::int as n, ${day} from ${s}.${t} group by 1, 2 order by 1, 2`);
+      if (rows.length) console.log('asked', `${s}.${t}`, JSON.stringify(rows));
+    } catch (e) { console.log('asked', `${s}.${t}`, 'ERROR', e.code ?? 'unknown'); }
+  }
+  await show('rental shops listed and joined', ['app.source_business'], `select count(*) filter (where listed)::int as listed, count(*) filter (where claimed_at is not null)::int as joined from app.source_business`);
+  await show('local businesses listed and joined', ['app.supply_business'], `select count(*) filter (where status = 'listed')::int as listed, count(*) filter (where status = 'listed' and customer_id is not null)::int as joined from app.supply_business`);
+  await show('staff by role', ['app.staff'], `select coalesce(to_jsonb(x) ->> 'role', 'unknown') as role, count(*)::int as n from app.staff x where coalesce((to_jsonb(x) ->> 'active')::boolean, true) group by 1 order by 1`);
 } catch (e) { console.log('ERROR', String(e.message).slice(0, 200)); }
 await sql.end();
