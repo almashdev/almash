@@ -56,3 +56,24 @@ export function maySend(thread: Pick<Thread, 'marketingOptOut'> | null, kind: 't
 
 export const inbox = (threads: readonly Thread[]): Thread[] => [...threads].sort((a, b) => b.lastAt - a.lastAt);
 export const unreadTotal = (threads: readonly Thread[]): number => threads.reduce((n, t) => n + t.unread, 0);
+
+/** The longest text nobody typed (REQ-150): two parts of an SMS, read at a glance. */
+export const TEXT_MAX = 300;
+// the end of a sentence: a capital, a figure or a link follows, and the point is not the one of "St." or "Mr."
+const SENTENCE_END = /(?<=[.!?])(?<!\b(?:St|Mr|Mrs|Ms|Dr|No|Ave|Rd|Blvd|vs|approx)\.)[ \t]+(?=[\p{Lu}\d]|https?:)/gu;
+const LIST_ITEM = /^\s*(?:[-*\u2022]|\d{1,2}[.)])\s+/;
+/** An automatic text that fits, in whole sentences, never cut in the middle: a text within `max` stays as it is; of a list only the
+ *  first item stays; then the first sentence, every sentence with a link and the STOP line, and the others in their order while
+ *  there is room. '' when the first sentence and the link do not fit: that text is not sent. SQL twin: app.text_fit (sql/text-fit.sql.tmpl). */
+export function fitText(body: string, max = TEXT_MAX): string {
+  const t = body.trim();
+  if (t.length <= max) return t;
+  let items = 0;
+  const lines = t.split('\n').filter((l) => !LIST_ITEM.test(l) || ++items === 1).join('\n');
+  const parts = lines.replace(SENTENCE_END, ' \u0001').replace(/\n+/g, '\n\u0001').split('\u0001').filter((x) => x.trim());
+  const keep = parts.map((x, i) => i === 0 || /https?:\/\/|\bwww\./i.test(x) || /\breply stop\b/i.test(x));
+  const join = () => parts.filter((_, i) => keep[i]).join('').trim();
+  if (join().length > max) return '';
+  for (let i = 1; i < parts.length; i++) if (!keep[i]) { keep[i] = true; if (join().length > max) keep[i] = false; }
+  return join();
+}

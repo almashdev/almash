@@ -197,3 +197,13 @@ test('the open question: the visitor reads the answer, then that the rest comes;
   assert.match((await say('My name is Sam Lee, sam@example.test. Do you send a proof?'))[0]!, /proof is sent[^]*reference R-1/);
   for (const t of ['Any update', 'Still there', 'Not yet']) assert.deepEqual(await say(t, { email: 'sam@example.test' }), [], t);
 });
+test('REQ-150: a question asked again goes to the AI, and the same answer of the AI goes to an agent', async () => {
+  const q = { sender: 'visitor' as const, body: 'what are your hours' }, history = [q, { sender: 'ai' as const, body: 'We are open 9 to 5.' }];
+  const a = ai({ sure: true, facts: [1], answer: 'A visit is from $120.00.' });
+  await codeThenAi(b, a, { history, text: 'what are your hours please', email: 'v@example.test' });
+  assert.ok(a.seen.length > 0);
+  const r = await codeThenAi(b, ai(good), { history: [{ sender: 'ai', body: `Good question. ${good.answer}` }], text: ask, email: 'v@example.test' });
+  assert.equal(r.reply, undefined); assert.equal(r.meta.site_ai, 'only the same answer again');
+  assert.equal(await siteAnswer(b, null, { text: 'what are your hours', history }), null);
+  assert.equal(await siteAnswer(b, ai(good), { text: ask, history: [{ sender: 'ai', body: good.answer }] }), null);
+});

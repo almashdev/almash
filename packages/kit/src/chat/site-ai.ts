@@ -7,6 +7,7 @@ import { amountsIn, checkReply, escalationFor, isOwnCase, percentsIn } from './g
 import { faqReply, replyContext, runAgent, withContactAsk, type AgentInput, type AgentResult, type BrandChat, type Turn } from './agent.ts';
 import { asksForIt, isLooseQuestion, rulesAgent } from './rules.ts';
 import { questionsIn, toldBeside } from './parts.ts';
+import { NO_RULE, saidAlready } from './same.ts';
 import { asksShown } from './cards.ts';
 import type { ChatOut } from './model.ts';
 
@@ -20,8 +21,7 @@ export interface SiteAi {
 }
 export interface SiteAnswer { by: 'code' | 'ai'; reply: string; topic: string }
 
-/** What rules.ts says when no rule of the code has an answer. */
-export const NO_RULE = 'no rule matched the question';
+export { NO_RULE } from './same.ts';
 const MAX_FACTS = 24_000;
 
 const plain = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}$%'.]+/gu, ' ').replace(/\.(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -173,7 +173,7 @@ export async function codeThenAi(b: BrandChat, ai: SiteAi | null | undefined, in
     if (!ai) return { ok: false, why: 'no AI' };
     const a = await askSiteAi(b, { ...ai, timeoutMs: Math.max(1, end - Date.now()) }, { ...input, text, whole: input.text });
     if (a.ok) { usage.inputTokens += a.usage.inputTokens; usage.outputTokens += a.usage.outputTokens; }
-    return a;
+    return a.ok && saidAlready(input.history, a.reply) ? { ok: false, why: 'only the same answer again' } : a;
   };
   if (!r.reply && questions.length < 2) {
     if (!ai) return r;
@@ -207,9 +207,9 @@ export async function siteAnswer(b: BrandChat, ai: SiteAi | null | undefined, in
   // an answer to one question of two is an answer only while somebody still reads the message
   const asked = questionsIn(text), each = asked.length > 1 ? asked.map((q) => faqReply(b, q)) : [faqReply(b, text)], found = each.filter((x) => x !== null);
   const c = found.length && (input.waits || found.length === each.length) ? checkReply([...new Set(found.map((x) => x.reply))].join('\n\n'), replyContext(b, [], history)) : null;
-  if (c?.ok) return { by: 'code', reply: c.text, topic: found[0]!.topic };
+  if (c?.ok && !saidAlready(history, c.text)) return { by: 'code', reply: c.text, topic: found[0]!.topic };
   const a = ai ? await askSiteAi(b, ai, { ...input, text, history }) : null;
-  return a?.ok ? { by: 'ai', reply: a.reply, topic: 'site_ai' } : null;
+  return a?.ok && !saidAlready(history, a.reply) ? { by: 'ai', reply: a.reply, topic: 'site_ai' } : null;
 }
 
 const OURS = /^(staff|agent|ai|bot|system|out|outbound|us|we|admin|site|(the )?office|.*assistant|.*team)$/i;

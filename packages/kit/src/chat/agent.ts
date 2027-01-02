@@ -4,6 +4,7 @@
 // repeat amounts those tools returned (guardrails.ts). Dependencies are passed in, so tests run it with a stub model.
 import { centsIn, checkReply, escalationFor, ESCALATION_HOLD, ESCALATION_WORDS, isOwnCase, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
 
+import { CONTACT_ASK, EMAIL_ASK, NO_RULE, lastAnswer, saidAlready } from './same.ts';
 import { ALL_PASSED, asksShown, cardsFor, isAskAbout, type ChatCard, type ChatUi } from './cards.ts';
 
 export interface Usage { inputTokens: number; outputTokens: number }
@@ -69,8 +70,6 @@ export const STEP_SCHEMA = {
   required: ['action']
 } as const;
 
-export const CONTACT_ASK = 'In case we get cut off, what is the best phone number or email to reach you?';
-export const EMAIL_ASK = 'In case we get cut off, what is the best email to reach you?';
 const asksContact = (s: string) => /\b(phone|number|email|e-mail)\b/i.test(s);
 /** A reply with the contact question added, when it is the first answer and nothing asks it already. */
 export function withContactAsk(reply: string, input: Pick<AgentInput, 'email' | 'phone' | 'history'>, emailOnly = false): string {
@@ -118,7 +117,7 @@ export function knownAnswer(b: BrandChat, input: Pick<AgentInput, 'text' | 'hist
   if (escalationFor(input.text, b.escalate) || isOwnCase(input.text)) return null;
   const faq = faqReply(b, input.text);
   const c = faq && checkReply(faq.reply, replyContext(b, [], input.history));
-  return faq && c && c.ok ? { topic: faq.topic, reply: c.text } : null;
+  return faq && c && c.ok && !saidAlready(input.history, c.text) ? { topic: faq.topic, reply: c.text } : null;
 }
 
 /** An email or a number answers our own question; a quote, a booking or a call back is the planner's: it asks who and how to reach them. */
@@ -131,6 +130,7 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
   const why = tapped ? null : escalationFor(input.text, b.escalate);
   if (why) { const hold = b.hold?.[why] ?? ESCALATION_HOLD[why]; return { ok: true, usage, handoff: { reason: ESCALATION_WORDS[why], escalation: why, ...(hold ? { hold } : {}) }, meta }; }
 
+  let again = false;   // our rules had only the answer we gave last
   const answers = [...input.history].reverse().find((t) => t.sender === 'ai');
   if (b.items && !NOT_ITEMS.test(input.text) && !isAskAbout(input.text) && !isOwnCase(input.text) && !/\bfull name\b/i.test(answers?.body ?? '')) {
     const liked = input.liked ?? [], passed = input.passed ?? [];
@@ -141,13 +141,17 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
       const c = checkReply(!cards.length && found.cards.some((x) => passed.includes(x.id)) ? ALL_PASSED : typeof found.reply === 'function' ? found.reply(cards) : found.reply, replyContext(b, [cents.map((n) => ({ amount_cents: n }))], input.history));
       const ui: ChatUi = { ...(cards.length ? { cards } : {}), ...(found.choices?.length ? { choices: found.choices.slice(0, 6).map((x) => x.slice(0, 60)) } : {}) };
       // short above cards: the window is small and has its own box for a phone number or an email
-      if (c.ok) return { ok: true, usage, model: 'items', reply: ui.cards ? c.text : withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, ...(cents.length ? { cents } : {}), ...(ui.cards || ui.choices ? { ui } : {}) } };
+      // the same words over the same cards are the same answer: the next step answers
+      const before = (lastAnswer(input.history)?.meta as { ui?: ChatUi } | undefined)?.ui, shownIds = (u?: ChatUi) => [...(u?.cards ?? []).map((x) => x.id), ...(u?.choices ?? [])].join('|');
+      if (c.ok) again = saidAlready(input.history, c.text) && shownIds(before) === shownIds(ui);
+      if (c.ok && !again) return { ok: true, usage, model: 'items', reply: ui.cards ? c.text : withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, ...(cents.length ? { cents } : {}), ...(ui.cards || ui.choices ? { ui } : {}) } };
     }
   }
   const faq = tapped ? null : faqReply(b, input.text);
   if (faq) {
     const c = checkReply(faq.reply, replyContext(b, [], input.history));
-    if (c.ok) return { ok: true, usage, model: 'faq', reply: withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, faq: faq.topic } };
+    if (c.ok && saidAlready(input.history, c.text)) again = true;
+    else if (c.ok) return { ok: true, usage, model: 'faq', reply: withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, faq: faq.topic } };
   }
   const notes: string[] = [];
   const toolValues: unknown[] = [];
@@ -165,6 +169,8 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
     if (!r.ok) return { ok: false, usage, model: modelName, error: `${r.reason}: ${r.message}`, handoff: { reason: 'the assistant is not available' }, meta };
     modelName = r.model;
     const s = r.data;
+    // asked again: the planner's question for a name is no answer either
+    if (again && modelName === 'rules' && s.action === 'reply') return { ok: true, usage, model: modelName, handoff: { reason: NO_RULE }, meta };
     if (s.action === 'handoff') return { ok: true, usage, model: modelName, handoff: { reason: (s.reason || 'the assistant handed over').slice(0, 200) }, meta };
     if (s.action === 'tool') {
       const tool = s.tool ? b.tools[s.tool] : undefined;
@@ -183,6 +189,8 @@ export async function runAgent(b: BrandChat, model: ModelCall, input: AgentInput
       return { ok: true, usage, model: modelName, meta, reply: tidy(b.leadThanks?.(first || undefined, res.reference ?? '') ?? `Thanks${first ? `, ${first}` : ''}. Your request is with our team (reference ${res.reference}). A team member will contact you.`, b.brand) };
     }
     const c = checkReply(s.reply ?? '', replyContext(b, toolValues, input.history));
+    // planStep (model 'rules') looks at its own lines: a question for a name may come twice in other words
+    if (c.ok && modelName !== 'rules' && saidAlready(input.history, c.text)) return { ok: true, usage, model: modelName, meta, handoff: { reason: 'the assistant had only the same answer again' } };
     if (c.ok) {
       const cents = [...centsIn(toolValues)];
       return { ok: true, usage, model: modelName, reply: withContactAsk(c.text, input, b.emailOnly), meta: { ...meta, ...(cents.length ? { cents } : {}) } };

@@ -8,6 +8,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.126.3 (REQ-150): `sql/inbox.sql.tmpl`: take, give back and "No answer needed" reach the lead and the chat, only who may answer may press them, and an inbox of more than 2,000 rows is kept in a table: docs/changes/kit-0.126.3.md.
 
+Next tag (REQ-150): the chat never gives the same answer twice in a row (`chat/same.ts`); `comms` `fitText` with `sql/text-fit.sql.tmpl`: automatic texts of at most 300 letters in whole sentences; `sql/follow-watch-tick.sql.tmpl`: docs/changes/2027-01-02-six-changes.md.
+
 0.122.0 (REQ-150): `sql/inbox.sql.tmpl` where every email also becomes a lead: an answer to us and its lead are in the conversation we wrote in, for those who may see it: docs/changes/kit-0.122.0.md.
 
 0.121.24 (REQ-156): emails say "1 day" and "$2,000.00" by themselves (`email` `tidyEmail`), and `sql/plain-words.sql` fails the database tests on odd wording: docs/changes/kit-0.121.24.md.
