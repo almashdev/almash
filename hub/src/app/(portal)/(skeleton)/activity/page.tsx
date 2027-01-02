@@ -28,7 +28,7 @@ export default async function Activity({ searchParams }: { searchParams: Promise
       <PageHead title="Activity" purpose="What happened in each business, newest first." />
       <Filters base="/activity" name="business" value={sp.business ?? ''} sp={sp} options={[['', 'All'], ...me.businesses.map((b) => [b.slug, b.name] as [string, string])]} />
       <Table cols={cols} rows={rows} sort={false} empty={before ? 'Nothing older.' : 'Nothing happened yet. Orders, leads and changes show here as they come.'} testId="activity" />
-      {rows.length === 100 && last && <p><Link href={`/activity?${new URLSearchParams({ ...(sp.business ? { business: sp.business } : {}), ...(person ? { person } : {}), before: String(last.id) })}`}>Older</Link></p>}
+      {rows.length === 100 && last && <p><Link className="btn btn--ghost btn--sm" href={`/activity?${new URLSearchParams({ ...(sp.business ? { business: sp.business } : {}), ...(person ? { person } : {}), before: String(last.id) })}`}>Older</Link></p>}
     </>
   );
 }

@@ -13,7 +13,7 @@ export default async function CallIntent({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const s = await requireStaff(`/phone/call/${id}`);
   const x = /^[0-9a-f-]{36}$/.test(id) ? await call<Intent | null>('voice_intent_get', s.staff_id, id) : null;
-  if (!x) return <><PageHead title="Call" purpose="This call is not yours or does not exist." /><p><Link href="/phone">Open Phone</Link></p></>;
+  if (!x) return <><PageHead title="Call" purpose="This call is not yours or does not exist." /><p><Link className="btn" href="/phone">Open Phone</Link></p></>;
   const who = x.name ?? x.number;
   return (
     <>

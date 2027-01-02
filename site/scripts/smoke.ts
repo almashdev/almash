@@ -144,6 +144,8 @@ try {
   const feedBody = await feed.json() as { roles: Array<Record<string, string>>; updated_at: string };
   check('the careers feed for business sites has exactly the agreed shape', feed.status === 200 && feedBody.roles.length === 1 && Object.keys(feedBody.roles[0]!).join(',') === 'id,title,business,type,location,summary,apply_url'
     && feedBody.roles[0]!.apply_url === `${BASE}/careers/field-crew/apply` && !Number.isNaN(Date.parse(feedBody.updated_at)) && feed.headers.get('access-control-allow-origin') === '*', JSON.stringify(feedBody).slice(0, 300));
+  const line = await get('/api/line?business=boook');
+  check('the shared line answers in E.164', line.status === 200 && (await line.json() as { phone_e164: string }).phone_e164 === '+16475753377');
   const all = (await (await get('/api/careers/roles')).json()) as { roles: Array<Record<string, string>> };
   check('the feed without a business lists every open hub role and nothing outside it', all.roles.length === 2 && !/piggy/i.test(JSON.stringify(all)), JSON.stringify(all).slice(0, 300));
   check('/careers never names PiggyBank', !/piggy/i.test(careersHtml));

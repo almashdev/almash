@@ -34,6 +34,13 @@ export function needsNow(work: Work[], approvals: Approve[], now: number, max = 
   return out.sort((x, y) => y.score - x.score).slice(0, max);
 }
 
+/** The line under the greeting on Today: what waits for this person, and which business has old figures. */
+export function todayLead({ waiting, approvals, more, stale }: { waiting: number; approvals: number; more: boolean; stale: string[] }): string {
+  const parts = [waiting > 0 ? `${waiting} ${waiting === 1 ? 'person is' : 'people are'} waiting for a reply` : null, approvals > 0 ? `${approvals} to approve` : null].filter(Boolean);
+  const first = parts.length ? `${parts.join(', ')}.` : more ? 'Some work below needs you.' : 'Nothing is waiting for you.';
+  return stale.length ? `${first} ${stale.length === 1 ? `${stale[0]} is` : `${stale.length} businesses are`} not updating.` : first;
+}
+
 /** An open lead nobody spoke to for `hours` (since the last contact, or since it came in). */
 export function isCold(l: { status: string; created_at: string; last_contact_at: string | null }, hours: number, now: number): boolean {
   if (['won', 'lost', 'spam'].includes(l.status)) return false;

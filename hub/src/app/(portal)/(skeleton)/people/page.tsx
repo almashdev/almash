@@ -13,9 +13,12 @@ type Call = { at: string; channel: string; direction: string; status: string; th
 type Event = { at: string; business: string | null; text: string; sum: string; href: string; out: boolean };
 type Key = { kind: string; value: string; verified: boolean };
 type Link_ = { business: string; customer_id: string; kind: string; linked_by?: string };
-type Person = { id: string; name: string | null; keys: Key[]; links: Link_[]; suggestions?: Array<{ id: number; business: string; customer_id: string; reason: string }> };
+type Login = { email: string; stopped_at: string | null; reason: string | null; by: string | null };
+type Person = { id: string; name: string | null; keys: Key[]; links: Link_[]; login_admin?: boolean; logins?: Login[]; suggestions?: Array<{ id: number; business: string; customer_id: string; reason: string }> };
 type Lookup = { name: string; since: string; orders_count: number; lifetime_cents: number; currency: string; last_order_at: string | null; open_orders: number;
   consent: { email: string; text: string }; flags: string[]; url: string };
+
+const REASON = [{ name: 'reason', label: 'Reason', type: 'textarea' as const, required: true, hint: 'Only staff see this.' }];
 
 // People (6.7): one person linked to their customer id in each business. The hub holds only keys and links; the rest is
 // read live from each business. No export, no bulk list (at most 25 people and 50 keys per search), no consent here:
@@ -29,7 +32,7 @@ export default async function People({ searchParams }: { searchParams: Promise<R
   const id = /^[0-9a-f-]{36}$/.test(sp.id ?? '') ? sp.id! : null;
   if (id) {
     const p = await call<Person | null>('person_get', s.staff_id, id);
-    if (!p) return <><PageHead title="Not found" /><Link href="/people">Back</Link></>;
+    if (!p) return <><PageHead title="Not found" /><Link className="btn" href="/people">Back</Link></>;
     const [live, orders, calls] = await Promise.all([
       Promise.all(p.links.map((l) => liveOne<Lookup>(s.sid, l.business, `/customers/lookup?id=${encodeURIComponent(l.customer_id)}`))),
       Promise.all(p.links.map((l) => liveOne<Order[]>(s.sid, l.business, `/orders?customer_id=${encodeURIComponent(l.customer_id)}&limit=20`))),
@@ -55,6 +58,16 @@ export default async function People({ searchParams }: { searchParams: Promise<R
               </Card>);
           })}
         </div>
+        {!!p.logins?.length && (
+          <Card title="Almash login" testId="almash-login">
+            <p className="small muted">The one sign-in for every website that offers it. Stopping it ends their Almash sign-ins and sends no new code. It does not close their account at a business, and a website they already opened stays open until they sign out there: close or suspend the account there too.</p>
+            <ul className="h-list">{p.logins.map((g) => <li key={g.email}><span>{g.email}
+              <span className="small muted"><br />{g.stopped_at ? `Stopped ${when(g.stopped_at)}${g.by ? ` by ${g.by}` : ''}: ${g.reason}` : 'Allowed'}</span></span>
+              {p.login_admin && (g.stopped_at
+                ? <Act key="allow" action="person.login" payload={{ person: p.id, email: g.email, stop: false }} label="Allow it again" confirm="They can sign in with a new code." fields={REASON} done="Allowed again." />
+                : <Act key="stop" action="person.login" payload={{ person: p.id, email: g.email, stop: true }} label="Stop this Almash login" variant="danger" confirm="They are signed out of the Almash login and get no new code, on every website." fields={REASON} done="Stopped." />)}</li>)}</ul>
+          </Card>
+        )}
         {story.length > 0 && (
           <Card title="What happened, newest first" testId="person-story">
             <ul className="h-list">{story.map((e, i) => <li key={i}><span>{e.out ? <a href={e.href} target="_blank" rel="noreferrer">{e.text}</a> : <Link href={e.href}>{e.text}</Link>}

@@ -1,4 +1,4 @@
-# Kit 0.126.5: taken and finished in the inbox means the same everywhere, and a large inbox is fast (REQ-150)
+# Kit 0.127.2: taken and finished in the inbox means the same everywhere, and a large inbox is fast (REQ-150)
 
 `sql/inbox.sql.tmpl`, and two buttons of `inbox/Inbox`:
 
@@ -30,3 +30,5 @@ And two found by the review in Boook:
 
 7. **A chat stays with who signed in to it.** A guest who typed another person's address in the chat moved the whole chat to that person when the answer came by email. The account of the chat wins now.
 8. **The daily clean.** It counted from the date an email names, so an email with an old date was thrown away on arrival. It counts from the day the email came in. A business with `mail-answer` keeps the rule it already had (every email goes after its days).
+
+Also: a lead lost on its dates says "Not available on their dates", and a lead nobody reached is "available again". A business with its own copy of `leads` or `checkins` changes the same words in its next migration.
