@@ -211,9 +211,12 @@ cmd_migrate() {
 }
 
 # ---------------------------------------------------------------- drift check
-# Strips what differs between two dumps of the same shape: comments, SET lines, psql restrict keys, blank lines.
+# Strips what differs between two dumps of the same shape: comments, SET lines, psql restrict keys, blank lines. A moment
+# with a fraction of a second is a clock reading: a migration wrote now() into a function or a default, and a second run
+# writes another one (zillions 0237, Jan 2: every later deploy stopped). A moment a person typed has no fraction and counts.
 drift_normalise() { grep -vE '^(--|SET |SELECT pg_catalog\.set_config|\\(un)?restrict |[[:space:]]*$)|^GRANT USAGE ON SCHEMA .* TO [a-z0-9_]+_backup;$|^GRANT SELECT ON TABLE app\.schema_migrations TO (service_role|[a-z0-9_]+_internal_ro);$|^(GRANT .*|ALTER DEFAULT PRIVILEGES .* GRANT .*) TO [a-z0-9_]+_internal_ro;$|^GRANT (USAGE ON SCHEMA auth|EXECUTE ON FUNCTION auth\..*) TO [a-z0-9_]+_owner;$' |
-  perl -pe 'if (/^CREATE POLICY /) { s/ TO ((?:[a-z_][a-z0-9_]*)(?:, [a-z_][a-z0-9_]*)+)(?= (?:USING|WITH CHECK)|;)/" TO " . join(", ", sort split(m{, }, $1))/e }'; }
+  perl -pe 'if (/^CREATE POLICY /) { s/ TO ((?:[a-z_][a-z0-9_]*)(?:, [a-z_][a-z0-9_]*)+)(?= (?:USING|WITH CHECK)|;)/" TO " . join(", ", sort split(m{, }, $1))/e }
+    s/\x27\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{1,6}[+-]\d\d(?::\d\d)?\x27::(?=timestamp)/\x27<clock>\x27::/g'; }
 DRIFT_EXCLUDE=(-N auth -N storage -N extensions -N realtime -N _realtime -N graphql -N graphql_public -N vault
   -N pgsodium -N pgsodium_masks -N supabase_functions -N supabase_migrations -N net -N cron -N pgbouncer)
 
@@ -259,9 +262,11 @@ SQL
     say "drift: none ($s matches its migrations)"; job_run drift "$s" ok '{}'; scratch_stop; return 0
   fi
   local objs
-  objs=$(grep -E '^[-+](CREATE|ALTER|GRANT|REVOKE|COMMENT)' "$w/diff" | sed -E 's/^([-+])/\1 /' | cut -c1-160 | head -n 20)
+  objs=$(grep -E '^[-+](CREATE|ALTER|GRANT|REVOKE|COMMENT)' "$w/diff" | sed -E 's/^([-+])/\1 /' | cut -c1-160 | head -n 20 || true)
   echo "[almash] drift in $db (- expected from migrations, + live):" >&2
   echo "$objs" >&2
+  # inside a function only its name is told: its text stays on the server
+  { diff -U0 -F '^CREATE' "$w/expected.sql" "$w/live.sql" || true; } | sed -nE 's/^@@ .* @@ (CREATE [A-Z ]*[^ (]*).*/~ inside \1/p' | sort -u | head -n 20 >&2
   job_run drift "$s" failed '{}'
   scratch_stop
   return 1

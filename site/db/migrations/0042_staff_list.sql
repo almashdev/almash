@@ -9,6 +9,7 @@ declare v_id uuid := (p->>'staff_id')::uuid; v_mv integer := (p->>'mv')::integer
   v_role text := case when p->>'role' in ('admin', 'almash_admin', 'owner') then 'admin' when p->>'role' = 'staff' then 'staff' end;
   v_on boolean := p->>'status' = 'active' and v_role is not null;
 begin
+  perform pg_advisory_xact_lock(hashtextextended('staff ' || v_id, 0));   -- a sign-in and an end at the same moment take turns, also when there is no row yet
   select hub_mv into v_kept from app.staff where id = v_id for update;
   if v_mv < v_kept then return jsonb_build_object('ok', true, 'old', true); end if;
   if v_on and v_email is not null then
@@ -34,6 +35,7 @@ create or replace function app.staff_sign_in(p jsonb) returns jsonb language plp
 declare v_owner boolean := coalesce((p->>'owner')::boolean, false); v_mv integer := (p->>'mv')::integer; k app.staff;
   v_role text := case when v_owner or p->>'role' in ('admin', 'almash_admin') then 'admin' else 'staff' end;
 begin
+  perform pg_advisory_xact_lock(hashtextextended('staff ' || (p->>'id')::uuid, 0));   -- a sign-in and an end at the same moment take turns, also when there is no row yet
   select * into k from app.staff where id = (p->>'id')::uuid for update;
   if not v_owner and (v_mv < k.hub_mv or (v_mv = k.hub_mv and not k.active)) then return jsonb_build_object('refused', true); end if;
   insert into app.staff as s (id, email, name, role, owner, active, last_sign_in_at)
@@ -48,7 +50,7 @@ create function app.internal_staff_mv(p_staff uuid) returns integer language sql
 
 -- Ends the sessions of one person: every one, or those from before a moment. Sent again later, it never touches a newer one.
 create function app.staff_sessions_end(p_staff uuid, p_before timestamptz default null) returns void language sql security definer set search_path = app, pg_temp as $$
-  update app.staff set sessions_from = greatest(sessions_from, least(coalesce(p_before, now()), now())) where id = p_staff $$;
+  update app.staff set sessions_from = greatest(sessions_from, least(coalesce(p_before, clock_timestamp()), clock_timestamp())) where id = p_staff $$;
 
 -- Asked on every request: one session the hub ended, or one that began before the person's sessions were ended.
 create function app.staff_session_ended(p_sid text, p_staff uuid, p_started timestamptz) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
