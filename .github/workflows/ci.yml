@@ -46,6 +46,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
       - name: Owner requirements file
         run: node scripts/check-requirements.mjs
+      - name: Every admin page the hub does not do has its reason (REQ-038)
+        run: node scripts/hub-coverage.mjs --doc
       - name: The list of CarmaCars features carried over (REQ-150)
         run: node scripts/check-carry-over.mjs && node --test scripts/carry-over.test.mjs
       - name: Kit
