@@ -55,4 +55,4 @@ select test.eq('recording the result keeps the count', app.notes_write_claim(), 
 select test.eq('the failure is on the job', (select last_error from app.job_state where name = 'notes_write'), 'the model did not answer');
 update app.job_state set tries_day = tries_day - 1 where name = 'notes_write';
 select test.eq('a new day has tries again', app.notes_write_claim(), true);
-select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 39);
+select test.eq('the schema marker equals the newest migration', (select version from app.schema_marker), 41);

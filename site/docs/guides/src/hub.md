@@ -104,6 +104,8 @@ The Almash businesses share one phone number. A call rings everyone with a porta
 
 To call someone, open **Phone**, open their thread and press **Call**. Your own number is never used or shown.
 
+> Note: The owner connects the line once: **Phone**, **Add the Quo key**. Until then no text leaves. If the key belongs to another Quo account, the page says so.
+
 ### Texts and new callers
 
 1. Open the thread and write under **Reply by text**.
@@ -127,12 +129,13 @@ To call someone, open **Phone**, open their thread and press **Call**. Your own 
 ## Help a customer with the Almash login {#customer-login}
 > blurb: One sign-in for customers, on the websites that offer it.
 
-A customer signs in once with their email address and a 6-digit code. They can then open their account on any Almash website that offers it. Each website keeps its own accounts and its own way to sign in.
+A customer signs in once with their email address and an 8-digit code. They can then open their account on any Almash website that offers it. Each website keeps its own accounts and its own way to sign in.
 
 - On the website's sign-in page they choose the button to continue with an Almash account.
 - The code works for 10 minutes, once, in the browser that asked for it. A new code is the answer to most problems.
 - At `hub.almash.ca/id` they see the websites they opened and where they are signed in. They can sign out there, or close the login.
 - Closing the login keeps their accounts at each business.
+- To stop a login that someone else may be using, the Admin opens the customer and presses **Stop this Almash login**, with a reason. **Allow it again** undoes it. The customer's accounts at each business stay as they are.
 
 > Watch out: Never ask a customer for their code. Staff never need it.
 
