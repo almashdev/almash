@@ -11,6 +11,7 @@
 --     whose number this is (+15550100001), at most one row: the role that serves them now (an order, a booking or a job in work before
 --     a lead), their conversation as app._agent_person_wrote and app.agent_person_only name it, and how the agent opens it, with the id:
 --     'Open their order with order_get, id 1042.' No row: nobody here has that number.
+--     Name the new agent of a team also before it is on: until then the one it was split from does the steps.
 
 -- the conversation an item is about when its own ref does not name it: one agent a person (agents-waiting) looks here
 alter table app.agent_item add column about_ref text;
@@ -36,6 +37,9 @@ begin
   select * into w from app._agent_call_who(p ->> 'phone') limit 1;
   if w.conv is null then return jsonb_build_object('taken', false, 'why', 'unknown'); end if;
   if exists (select 1 from app.agent_person_only x where x.conv = w.conv) then return jsonb_build_object('taken', false, 'why', 'person_only'); end if;
+  if to_regprocedure('app._agent_holder(text,text)') is not null then -- a new agent that is off or in training: the one it was split from
+    w.role := coalesce((select app._agent_holder(x.split_from, x.split_kinds[1]) from app.agent_role x where x.role = w.role and x.split_from is not null), w.role);
+  end if;
   select * into r from app.agent_role x where x.role = w.role and x.enabled and x.staff_id is not null and not x.preview_only;
   if r.role is null or not app._agent_trained(r.role) then return jsonb_build_object('taken', false, 'why', 'agents_off'); end if;
   if v_ended < p_now - interval '6 hours' and app._agent_person_wrote(w.conv, v_ended) then return jsonb_build_object('taken', false, 'why', 'answered_since'); end if;
@@ -60,6 +64,8 @@ begin
   update app.agent_item i set about_ref = w.conv where i.id = v_id returning i.number into v_item;
   return case when v_item is null then jsonb_build_object('taken', false, 'why', 'later') else jsonb_build_object('taken', true, 'item', v_item) end;
 end $$;
-revoke all on function app._agent_call_who(text), app._agent_call_steps(jsonb, timestamptz) from public, anon, authenticated;
--- the route calls it as the server; a business that pins the list of functions the server may call adds this one to it
-grant execute on function app._agent_call_steps(jsonb, timestamptz) to service_role;
+revoke all on function app._agent_call_who(text), app._agent_call_steps(jsonb, timestamptz) from public, anon, authenticated, service_role;
+-- the route calls it, where the server calls functions as service_role; a business that pins the list of functions the server may call adds this one to it
+do $do$ begin
+  if has_function_privilege('service_role', 'app.agent_op(text, text, jsonb)', 'execute') then grant execute on function app._agent_call_steps(jsonb, timestamptz) to service_role; end if;
+end $do$;

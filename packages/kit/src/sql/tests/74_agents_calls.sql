@@ -48,6 +48,18 @@ select test.eq('while the call is open no second agent writes to them', coalesce
 select test.eq('and the call goes first', (select string_agg((source_ref like 'call:%' and priority = 1)::text, ',') from (select source_ref, priority from app.agent_item) i(source_ref, priority)), 'true');
 select test.ok('another person is not held', app._agent_enqueue('sales', 'inbox', pg_temp.conv(2) || '@2', 'x', 'x', null, 1) is not null);
 select test.ok('passed on, it keeps the conversation', position('about_ref = e.about_ref' in pg_get_functiondef('app._agent_pass(app.agent_role,app.agent_item,jsonb)'::regprocedure)) > 0);
+-- a new agent that is not on yet: the one it was split from does the steps
+delete from app.agent_item;
+insert into app.agent_role (role, label, brief, split_from, split_kinds, staff_role) select 'callers', 'Callers', brief, 'sales', array['chat'], 'sales' from app.agent_role where role = 'sales';
+create function pg_temp.to_new() returns void language plpgsql as $$ begin execute replace(pg_get_functiondef('app._agent_call_who(text)'::regprocedure), '''sales''', '''callers'''); end $$;
+select pg_temp.to_new();
+select test.eq('the new one is off: the old one takes it', pg_temp.steps(1, now(), '5 minutes', 8) || (select ' ' || role from app._agent_call_who('+15550170001')), 'taken callers');
+select test.eq('with its own tools', (select string_agg(role, ' ') from app.agent_item), 'sales');
+select test.mk_staff('CaNew', 'sales'); delete from app.agent_item; update app.agent_role set enabled = true, staff_id = test.id('staff:CaNew') where role = 'callers';
+select test.eq('it is on: it takes it', pg_temp.steps(1, now(), '5 minutes', 8), 'taken');
+select test.eq('itself', (select string_agg(role, ' ') from app.agent_item), 'callers');
+do $$ begin execute replace(pg_get_functiondef('app._agent_call_who(text)'::regprocedure), '''callers''', '''sales'''); end $$;
+delete from app.agent_item; delete from app.agent_role where role = 'callers';
 select test.throws('a call with nothing said is refused', $$select app._agent_call_steps('{"event_id": "00000000-0000-4000-8000-000000000001", "phone": "+15550170001", "ended_at": "2027-01-02T10:00:00Z", "steps": []}')$$, 'what was said');
 select test.ok('only the server may send one', has_function_privilege('service_role', 'app._agent_call_steps(jsonb,timestamptz)', 'execute') and not has_function_privilege('anon', 'app._agent_call_steps(jsonb,timestamptz)', 'execute')
   and not has_function_privilege('authenticated', 'app._agent_call_steps(jsonb,timestamptz)', 'execute') and not has_function_privilege('anon', 'app._agent_call_who(text)', 'execute'));

@@ -219,14 +219,19 @@ select pg_temp.op('finance', 'finish', jsonb_build_object('id', pg_temp.op('fina
 
 -- a To do that only an Admin may settle stays theirs, also for a desk whose tool is set free
 select pg_temp.fseed(p_admin => '[{"tool": "todo_read", "call": "own_read", "name": "read", "about": "Reads a To do", "params": {"id": {}}, "tag": "todo"}, {"tool": "todo_close", "call": "own_do", "name": "todo_close", "about": "Closes a To do", "params": {"id": {}}, "required": ["id"], "needs": ["todo"], "preview": false}]');
-insert into app.todo (title, source) values ('A bug', 'bug:1'), ('Two answers', 'knowledge_clash:1'), ('Call the crew', 'plainwork:1');
+insert into app.todo (title, source) values ('A bug', 'bug:1'), ('Two answers', 'knowledge_clash:1'), ('Call the crew', 'plainwork:1'), ('Call the crew about Friday', 'manual:1'), ('Order new gloves', 'staff:1'), ('Look at the shelf', null);
+insert into app.todo (title, detail, source) select w, null, 'manual:m' || n from unnest(array['Refund the guest', 'Send the payouts', 'Approve the new prices', 'Ask about the money', 'Release the deposit']) with ordinality x(w, n) union all values ('Look at this', 'The e-transfer came in', 'staff:m6'), ('Pay the crew', null, null);
+update app.todo_rule set admin_only = 'A person chose an Admin for it.' where src in ('staff', 'manual');
 insert into app.fv_wait values ('admin', 'routine', 'day:1', 'daily', 1);
 select pg_temp.sweep(); update p set id = pg_temp.op('ops', 'next') #>> '{item,id}';
-insert into app.agent_call (item_id, tool, args, state, tag, opens, hash) select p.id::uuid, 'todo_read', '{}', 'read', 'todo', array_agg(t.id::text), 'x' from p, app.todo t where t.source in ('bug:1', 'knowledge_clash:1', 'plainwork:1') group by 1;
-create function pg_temp.close(p_src text) returns text language sql as $$ select coalesce(pg_temp.tool('ops', p.id, 'todo_close', jsonb_build_object('id', t.id)) ->> 'message', '-') from p, app.todo t where t.source = p_src $$;
+insert into app.agent_call (item_id, tool, args, state, tag, opens, hash) select p.id::uuid, 'todo_read', '{}', 'read', 'todo', array_agg(t.id::text), 'x' from p, app.todo t where t.done_at is null group by 1;
+create function pg_temp.close(p_src text) returns text language sql as $$ select coalesce(pg_temp.tool('ops', p.id, 'todo_close', jsonb_build_object('id', t.id)) ->> 'message', '-') from p, app.todo t where t.done_at is null and (t.source = p_src or t.title = p_src) $$;
 select test.ok('an agent does not settle it: ' || s, pg_temp.close(s) like '%Only an Admin settles this To do%') from unnest(array['bug:1', 'knowledge_clash:1']) s;
-select test.ok('another one it may close', pg_temp.close('plainwork:1') like 'Nothing changed yet. This is what it would answer.%');
-select pg_temp.fin('ops', id) from p; delete from app.todo where source in ('bug:1', 'knowledge_clash:1', 'plainwork:1'); delete from app.fv_wait;
+select test.ok('another one it may close, a colleague''s too: ' || s, pg_temp.close(s) like 'Nothing changed yet. This is what it would answer.%') from unnest(array['plainwork:1', 'manual:1', 'staff:1', 'Look at the shelf']) s;
+select test.ok('but not about money or an approval: ' || s, pg_temp.close(s) like 'This To do is about money or an approval%') from unnest(array['manual:m1', 'manual:m2', 'manual:m3', 'manual:m4', 'manual:m5', 'staff:m6', 'Pay the crew']) s;
+update app.todo_rule set admin_only = null where src in ('staff', 'manual');
+select test.ok('nor where the rule of it has no such words', pg_temp.close('manual:m1') like 'This To do is about money or an approval%');
+select pg_temp.fin('ops', id) from p; delete from app.todo where source in ('bug:1', 'knowledge_clash:1', 'plainwork:1') or source ~ '^(manual|staff):m?\d$' or source is null and title in ('Look at the shelf', 'Pay the crew'); delete from app.fv_wait;
 select pg_temp.fseed();
 
 -- 10. a pause covers every desk, and 13. a later seed

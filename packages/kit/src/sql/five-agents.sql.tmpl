@@ -256,13 +256,20 @@ select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$    
   $n$    if a ->> 'tool' = 'pass_to' then return jsonb_build_object('ok', true) || app._agent_pass(r, e, case when jsonb_typeof(a -> 'args') = 'object' then a -> 'args' else '{}'::jsonb end); end if;
     if (select count(*) from app.agent_call where item_id = e.id) >= 120$n$);
 
--- a To do that only an Admin may settle is not closed, moved or given away by an agent, whatever its tools allow (app.todo_rule, admin_only)
+-- a To do that only an Admin may settle is not closed, moved or given away by an agent, whatever its tools allow (app.todo_rule, admin_only).
+-- What a person wrote (staff, manual) has such words too, only to say why it may sit with an Admin: an agent works on it like on any other, but
+-- not when it is about money or an approval. Nothing but its own words tells that.
 select pg_temp.patch_fn('app._agent_call(app.agent_role, app.agent_item, text, jsonb, boolean)'::regprocedure, $o$      v_err := coalesce(v_err, 'An agent handed this To do to a person. Only a person closes or moves it.');
     end if;$o$,
   $n$      v_err := coalesce(v_err, 'An agent handed this To do to a person. Only a person closes or moves it.');
     end if;
-    if t.name || ' ' || t.tool ~ 'todo' and exists (select 1 from app.todo x where (app.todo_rule_of(to_jsonb(x))).admin_only is not null and x.id::text in (select z.value from app._agent_leaves(a) z)) then
+    if t.name || ' ' || t.tool ~ 'todo' and exists (select 1 from app.todo x where (app.todo_rule_of(to_jsonb(x))).admin_only is not null and (app.todo_rule_of(to_jsonb(x))).src not in ('staff', 'manual') and x.id::text in (select z.value from app._agent_leaves(a) z)) then
       v_err := coalesce(v_err, 'Only an Admin settles this To do. Hand back.');
+    end if;
+    if t.name || ' ' || t.tool ~ 'todo' and exists (select 1 from app.todo x, lateral (select to_jsonb(x) as j) q where x.id::text in (select z.value from app._agent_leaves(a) z)
+         and ((app.todo_rule_of(q.j)).src in ('staff', 'manual') or q.j ->> 'source' is null and (app.todo_rule_of(q.j)).src is null)
+         and concat_ws(' ', q.j ->> 'title', q.j ->> 'detail') ~* '\m(money|refund\w*|pay|paid|pays|payouts?|payments?|deposits?|e-?transfers?|wire|bank\w*|chargebacks?|disputes?|credits?|discounts?|waive\w*|invoices?|approv\w*)\M') then
+      v_err := coalesce(v_err, 'This To do is about money or an approval, and a person wrote it. A person settles it. Hand back.');
     end if;$n$);
 
 -- the preview rule, per tool
@@ -316,9 +323,9 @@ select pg_temp.patch_fn('app._agent_seed(jsonb)'::regprocedure, $o$sample, undo)
 select pg_temp.patch_fn('app._agent_seed(jsonb)'::regprocedure, $o$nullif(t -> 'undo', 'null'))$o$, $n$nullif(t -> 'undo', 'null'), (t ->> 'preview')::boolean)$n$);
 
 -- the page and its actions
-do $do$ declare d text := pg_get_functiondef('app.agent_overview(uuid)'::regprocedure); k_from constant text := $o$  return jsonb_build_object('admin', v_admin,$o$; k_to constant text := $o$limit 80) q));$o$; begin
+do $do$ declare d text := pg_get_functiondef('app.agent_overview(uuid)'::regprocedure); k_from constant text := $o$jsonb_build_object('admin', v_admin,$o$; k_to constant text := $o$limit 80) q))$o$; begin
   if position(k_from in d) = 0 or position(k_to in d) = 0 then raise exception 'the text to change was not found in app.agent_overview'; end if;
-  execute replace(replace(d, k_from, $n$  return app._agent_cards(jsonb_build_object('admin', v_admin,$n$), k_to, $n$limit 80) q)));$n$); -- one step: half of it does not compile
+  execute replace(replace(d, k_from, $n$app._agent_cards(jsonb_build_object('admin', v_admin,$n$), k_to, $n$limit 80) q)))$n$); -- one step: half of it does not compile. A business may have its own function around the answer
 end $do$;
 select pg_temp.patch_fn('app.agent_overview(uuid)'::regprocedure, $o$where v_admin or r.role = app.learn_role(p_staff)$o$, $n$where v_admin or app._agent_staff_role(r.role) = app.learn_role(p_staff)$n$);
 select pg_temp.patch_fn('app.agent_overview(uuid)'::regprocedure, $o$(i.role = app.learn_role(p_staff) and$o$, $n$(app._agent_seen_by(i, app.learn_role(p_staff)) and$n$);

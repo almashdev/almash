@@ -57,6 +57,10 @@ test('upkeep: every bold label of a guide is on a screen, matched loosely', () =
   assert.deepEqual(missingLabels('**Enter**', [], ['Enter']), []);
   const tpl = uiLabels('<Act label={`Mark ${STATUS[s]?.toLowerCase()}`} /> const z = `${a}`;');
   assert.deepEqual(missingLabels('Press **Mark shipped**, then **Mark**, then **Ship**.', tpl), ['Mark', 'Ship']);
+  const panel = uiLabels(readFileSync(new URL('../agents/AgentsPanel.tsx', import.meta.url), 'utf8'));
+  assert.deepEqual(missingLabels('**Extra instructions**, **Extra instructions, Crew**, **Learned from your team**, **Extra**', panel), []);
+  assert.deepEqual(missingLabels('**Notes**, **Team**, **No**', uiLabels('const a = `Notes, ${x}`, b = `Team: ${n}`, c = `Team ${n}`;')), []);
+  assert.deepEqual(missingLabels('**Team**', uiLabels('const c = `Team ${n}`;')), ['Team']);
 });
 
 test('upkeep: one-letter literals and apostrophes do not hide the labels after them', () => {

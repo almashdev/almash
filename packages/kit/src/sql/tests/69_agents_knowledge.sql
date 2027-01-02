@@ -202,5 +202,7 @@ select test.eq('the runner''s steps', concat_ws(' ', jsonb_typeof(pg_temp.op('le
 
 create or replace function app._agent_tokens() returns table (token text, about text, value text) language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text, null::text, null::text where false $$;
 create or replace function app._agent_site_said(p_from timestamptz) returns table (ref text, at timestamptz, body text) language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text, null::timestamptz, null::text where false $$;
+select test.eq('the server reads no table of it and calls only what the website asks', (select string_agg(x, ' ') from (select c.relname as x from pg_class c where c.relnamespace = 'app'::regnamespace and c.relname in ('agent_knowledge', 'agent_review') and has_table_privilege('service_role', c.oid, 'select')
+  union all select p.proname from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname ~ '^(site_knowledge|_agent_(tokens|site_said|plain|stems|line|known.*|said|names_of|day|learn_cases|learn_save|mark|quiz.*))$' and has_function_privilege('service_role', p.oid, 'execute')) q), 'site_knowledge');
 delete from app.agent_item; delete from app.fx_talk; delete from app.agent_knowledge; delete from app.agent_review; delete from app.todo where source like 'knowledge\_%';
 drop table app.fx_site;
