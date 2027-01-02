@@ -201,7 +201,7 @@ export async function simulate(o) {
         if (!own) continue;
         // the look at every width, and the scroll
         for (const f of await page.evaluate(scrollAll).catch(() => [])) await add(res.faults, f);
-        for (const [w, h] of [[S.w, S.h], ...S.also]) { if (w !== S.w) { await page.setViewportSize({ width: w, height: h }); await wait(220); } const l = [...await page.evaluate(look, w === S.w).catch(() => []), ...(w === S.w ? await page.evaluate(bottom).catch(() => []) : []), ...(S.touch && w === S.w ? await page.evaluate(zoomers).catch(() => []) : [])]; for (const f of l) { const k = lk(f); if (layout.has(k)) continue; layout.add(k); await add(res.faults, { ...f, t: w === S.w ? f.t : `${f.t} (at ${w} wide)` }); } }
+        for (const [w, h] of [[S.w, S.h], ...S.also]) { if (w !== S.w) { await page.setViewportSize({ width: w, height: h }); await wait(500); /* a tab's marker slides for 0.4 s when the letters grow with the window */ } const l = [...await page.evaluate(look, w === S.w).catch(() => []), ...(w === S.w ? await page.evaluate(bottom).catch(() => []) : []), ...(S.touch && w === S.w ? await page.evaluate(zoomers).catch(() => []) : [])]; for (const f of l) { const k = lk(f); if (layout.has(k)) continue; layout.add(k); await add(res.faults, { ...f, t: w === S.w ? f.t : `${f.t} (at ${w} wide)` }); } }
         await page.setViewportSize({ width: S.w, height: S.h }); if (o.pictures && type && (first || (soft.get(path) === 'a record of this person' && res.types[type] <= 3))) await picture(type, res.types[type]); if (live) continue;
         if (first) await hands(path); if (o.pressed?.has(type)) continue;
         // links under something else can never be pressed

@@ -1,3 +1,5 @@
 {
- "/staff/inbox/# | no title | * | *": "on a phone the open conversation takes the place of the list, and the person's name is its title"
+ "/staff/inbox/# | no title | * | *": "on a phone the open conversation takes the place of the list, and the person's name is its title",
+ "/staff/bug-reports* | broken picture | *": "the sample report names a picture that the test copy does not hold",
+ "* | console error | swipe, long press or Tab | Ignored attempt to cancel a touchmove*": "the browser's own note when a finger is already scrolling: nothing a person sees"
 }
