@@ -1,0 +1,739 @@
+-- Letters to the press and to businesses (REQ-161). The Growth agent finds a business and the page where it shows its address; the site
+-- reads that page itself and keeps the proof; the letter is a row an Admin has read; the site sends it and follows up once.
+-- Apply after platform and alerts; role-agents and inbound-mail are used when they are there. Placeholders: {{STAFF_TABLE}},
+-- {{STAFF_ACTIVE}}, {{STAFF_ADMIN}} (alias s), {{TIMEZONE}}. How a business takes it: src/outreach/README.md.
+-- The rules of Canada's and the United States' laws on business email are here, in the database, not in an agent's words:
+--   - only an address the business shows on its own website, with no note against such email, read in the last 60 days;
+--   - never somebody we know, nobody who just had another letter of ours, one letter for each business;
+--   - our name, mailing address, the reason and a one-click unsubscribe in every letter, and the stop list obeyed;
+--   - one letter and one follow-up, none after an answer; a low daily number, on working days in office hours;
+--   - one complaint, or more than 3 in 100 returned (at least 2), stops that kind until an Admin starts it again.
+-- Everything ships off. A kind can be switched on only by an Admin who has read its sample, and only where the site knows its address.
+set local check_function_bodies = off;
+
+create table app.outreach_setting (
+  one         boolean primary key default true check (one),
+  total_max   integer not null default 20 check (total_max between 1 and 50),  -- first letters and follow-ups of all kinds together, a day
+  opens       time not null default '10:00',
+  closes      time not null default '16:00' check (closes > opens),
+  closed_days date[] not null default '{2027-03-26,2028-04-14,2029-03-30,2030-04-19,2031-04-11}',  -- besides the fixed holidays: Good Friday
+  refuse      text,  -- a regular expression on name and website: whom this business never writes to
+  updated_at  timestamptz not null default now());
+insert into app.outreach_setting default values;
+
+create table app.outreach_kind (
+  kind           text primary key check (kind ~ '^[a-z_]{3,30}$'),
+  label          text not null check (length(label) between 2 and 60),
+  sort           integer not null default 0,
+  enabled        boolean not null default false,
+  enabled_at     timestamptz,
+  stopped_reason text,
+  daily_max      integer not null default 5 check (daily_max between 1 and 20),
+  follow_up_days integer not null default 7 check (follow_up_days between 4 and 30),
+  agent_role     text not null check (agent_role in ('cs', 'sales', 'ops', 'finance', 'growth')),  -- who takes the answers
+  needs_story    boolean not null default false,
+  who            text not null check (length(who) between 20 and 800),
+  openings       text[] not null check (cardinality(openings) between 1 and 9),  -- our own first lines: an agent picks one, it never writes one
+  reply_steps    text not null check (length(reply_steps) between 20 and 1000),
+  subject        text not null check (length(subject) between 5 and 150),
+  letter         text not null check (length(letter) between 50 and 3000),
+  follow_up      text not null check (length(follow_up) between 30 and 1500),
+  facts          jsonb not null check (jsonb_typeof(facts) = 'array'),  -- [{"say": words of the letter, "page": where the site says it}]
+  seen_by        uuid references {{STAFF_TABLE}} (id) on delete set null,
+  seen_at        timestamptz,
+  updated_by     uuid references {{STAFF_TABLE}} (id) on delete set null,
+  updated_at     timestamptz not null default now(),
+  constraint outreach_kind_seen check (not enabled or seen_at is not null));
+create index outreach_kind_seen_by on app.outreach_kind (seen_by);
+create index outreach_kind_updated_by on app.outreach_kind (updated_by);
+
+create table app.outreach_story (
+  slug       text primary key check (slug ~ '^[a-z0-9-]{3,60}$'),
+  title      text not null check (length(title) between 10 and 120),
+  pitch      text not null check (length(pitch) between 20 and 400),
+  article    text not null check (length(article) between 200 and 6000),
+  sources    text[] not null check (cardinality(sources) >= 1),
+  good_until date not null,  -- rules and fees change: after this day somebody reads the sources again
+  is_active  boolean not null default false,
+  updated_by uuid references {{STAFF_TABLE}} (id) on delete set null,
+  updated_at timestamptz not null default now());
+create index outreach_story_updated_by on app.outreach_story (updated_by);
+
+create table app.outreach_contact (
+  id            uuid primary key default gen_random_uuid(),
+  kind          text not null references app.outreach_kind (kind),
+  organization  text not null check (length(organization) between 2 and 80),
+  person        text check (length(person) <= 60),
+  role          text check (length(role) <= 120),
+  city          text check (length(city) <= 80),
+  country       text not null check (country in ('CA', 'US')),
+  email         text not null unique check (email = lower(btrim(email)) and email ~ '^[^@\s]+@[^@\s]+\.[a-z]{2,}$' and length(email) <= 200),
+  page_url      text not null check (page_url ~ '^https?://[^\s]+$' and length(page_url) <= 500),
+  story         text references app.outreach_story (slug),
+  opening       text not null,
+  status        text not null default 'checking' check (status in ('checking', 'ready', 'held', 'sent', 'replied', 'declined', 'published', 'bounced', 'closed')),
+  reason        text,
+  proof         jsonb,
+  proof_at      timestamptz,
+  checks        integer not null default 0,
+  next_check_at timestamptz not null default now(),
+  replied_at    timestamptz,
+  reply_from    text,
+  published_url text check (published_url ~ '^https?://[^\s]+$' and length(published_url) <= 500),
+  published_at  timestamptz,
+  note          text check (length(note) <= 500),
+  added_by      uuid references {{STAFF_TABLE}} (id) on delete set null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now());
+create index outreach_contact_status on app.outreach_contact (status, kind, created_at);
+create index outreach_contact_kind on app.outreach_contact (kind);
+create index outreach_contact_story on app.outreach_contact (story);
+create index outreach_contact_added_by on app.outreach_contact (added_by);
+
+create table app.outreach_message (
+  id         uuid primary key default gen_random_uuid(),
+  contact_id uuid not null references app.outreach_contact (id) on delete cascade,
+  step       integer not null check (step in (1, 2)),
+  subject    text not null,
+  body       text not null,
+  -- made: written, not in the outbox yet. pulled: taken back before it left, it may go later
+  state      text not null default 'made' check (state in ('made', 'queued', 'sent', 'failed', 'pulled')),
+  mail_id    text,
+  error      text,
+  sent_at    timestamptz,
+  pulled_at  timestamptz,
+  created_at timestamptz not null default now(),
+  unique (contact_id, step));
+create index outreach_message_open on app.outreach_message (state) where state in ('made', 'queued', 'pulled');
+create index outreach_message_sent on app.outreach_message (sent_at) where state = 'sent';
+
+do $$ declare t text; begin
+  foreach t in array array['outreach_setting', 'outreach_kind', 'outreach_story', 'outreach_contact', 'outreach_message'] loop
+    execute format('alter table app.%I enable row level security', t);
+    execute format('revoke all on app.%I from public, anon, authenticated, service_role', t);
+    execute format('grant select on app.%I to service_role', t);
+  end loop;
+end $$;
+
+-- ================================================================ hooks: a business writes these again (create or replace)
+-- Who we are: {"name", "legal_name", "site" (https origin), "address" (mailing address)}. Without an address nothing is sent.
+create function app._outreach_brand() returns jsonb language sql stable security definer set search_path = app, pg_temp as $$ select '{}'::jsonb $$;
+-- Do we know them already (customer, supplier, partner, lead, applicant)? The reason in plain words, or null. Called for the domain of the
+-- address and for the domain of the page; domain is null for gmail and the like. Until a business writes it, nobody may be written to.
+create function app._outreach_known(p_email text, p_domain text) returns text language sql stable security definer set search_path = app, pg_temp as $$ select 'This site has not said yet whom it knows'::text $$;
+-- The same by the name of the business, as app.outreach_name writes it.
+create function app._outreach_known_name(p_name text) returns text language sql stable security definer set search_path = app, pg_temp as $$ select null::text $$;
+-- Did another letter of ours (an invitation, a request passed on) go to them lately? The reason, or null.
+create function app._outreach_elsewhere(p_email text, p_domain text) returns text language sql stable security definer set search_path = app, pg_temp as $$ select null::text $$;
+-- On the stop list: bounce, complaint, unsubscribe, or null.
+create function app._outreach_stopped(p_email text) returns text language sql stable security definer set search_path = app, pg_temp as $$
+  select s.reason from app.email_suppression s where s.address = lower(btrim(p_email)) $$;
+create function app._outreach_stop_list(p_email text) returns void language sql security definer set search_path = app, pg_temp as $$ select app.email_suppress(p_email, 'unsubscribe') $$;
+-- The outbox: put one in (p: to, subject, html, text, unsubscribe_url), what became of some, take one back while it still waits.
+create function app._outreach_put(p jsonb) returns text language sql security definer set search_path = app, pg_temp as $$
+  insert into app.notification_outbox (to_address, subject, html, body_text, category, template, unsubscribe_url)
+  values (p ->> 'to', p ->> 'subject', p ->> 'html', p ->> 'text', 'marketing', 'outreach_letter', p ->> 'unsubscribe_url') returning id::text $$;
+create function app._outreach_mail(p_ids text[]) returns table (id text, status text, sent_at timestamptz, error text) language sql stable security definer set search_path = app, pg_temp as $$
+  select o.id::text, o.status, o.sent_at, o.last_error from app.notification_outbox o where o.id = any (p_ids::uuid[]) $$;
+create function app._outreach_pull(p_id text, p_why text) returns void language sql security definer set search_path = app, pg_temp as $$
+  update app.notification_outbox set status = 'suppressed', last_error = left('outreach: ' || p_why, 300) where id = p_id::uuid and status = 'queued' $$;
+-- A kind was stopped: an Admin must look.
+create function app._outreach_tell(p_kind text, p_title text, p_why text) returns void language sql security definer set search_path = app, pg_temp as $$
+  insert into app.todo (title, priority, source) select left(p_title || ': ' || p_why, 200), 1, 'outreach_stopped:' || p_kind
+   where not exists (select 1 from app.todo t where t.source = 'outreach_stopped:' || p_kind and t.done_at is null) $$;
+do $$ begin
+  if to_regclass('app.todo_rule') is not null then
+    insert into app.todo_rule (src, role, admin_only) values ('outreach_stopped', 'admin', 'Only an Admin starts letters to businesses again.') on conflict do nothing;
+  end if;
+end $$;
+
+-- ================================================================ who asks
+create function app._outreach_agent(p_staff uuid) returns text language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare v text;
+begin
+  if to_regclass('app.agent_role') is not null then execute 'select role from app.agent_role where staff_id = $1' into v using p_staff; end if;
+  return v;
+end $$;
+-- an Admin who is a person: an agent's account never is one
+create function app._outreach_admin(p_staff uuid) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select exists (select 1 from {{STAFF_TABLE}} s where s.id = p_staff and {{STAFF_ACTIVE}} and {{STAFF_ADMIN}}) and app._outreach_agent(p_staff) is null $$;
+-- an Admin, the Growth agent, and (p_add false) the agent who takes the answers of this kind
+create function app._outreach_may(p_staff uuid, p_kind text, p_add boolean) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select app._outreach_admin(p_staff) or coalesce(a.r = 'growth' or not p_add and exists (select 1 from app.outreach_kind k where k.agent_role = a.r and (p_kind is null or k.kind = p_kind)), false)
+    from (select app._outreach_agent(p_staff) r) a $$;
+
+-- ================================================================ who may be written to
+create function app.outreach_host(p_url text) returns text language sql immutable set search_path = pg_catalog, pg_temp as
+$$ select substring(lower(btrim(p_url)) from '^https?://(?:[^/@]*@)?(?:www\.)?([^/:?#]+)') $$;
+
+create function app.outreach_shared_mail(p_host text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as
+$$ select coalesce(p_host ~ '^((gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|pm|gmx|mail|zoho|rogers|bell|sympatico|cogeco|telus|telusplanet|shaw|videotron|eastlink|sasktel|comcast|verizon|att|sbcglobal|cox|charter|bellsouth|earthlink)\.(com|ca|net|me|qc\.ca)|hotmail\.co\.uk|yahoo\.co\.uk|bellnet\.ca|proton\.me)$', false) $$;
+
+-- a page of somebody else that lists businesses: an address there was not published by the business itself
+create function app.outreach_listing_site(p_host text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as
+$$ select coalesce(p_host ~ '(^|\.)(facebook|instagram|linkedin|twitter|x|threads|tiktok|youtube|reddit|discord|telegram|t|medium|patreon|yelp|yellowpages|canpages|411|bbb|google|bing|kijiji|craigslist|autotrader|cargurus|carfax|turo|airbnb|vrbo|booking|expedia|zillow|realtor|etsy|amazon|ebay|eventbrite|meetup|tripadvisor|trustpilot|foursquare|mapquest|cylex|hotfrog|manta|zoominfo|rocketreach|apollo|hunter|crunchbase|clutch|indeed|glassdoor|wikipedia|linktr)\.[a-z.]{2,6}$', false) $$;
+
+-- the part of a host one business registers: news.smith.ca and www.smith.ca are both smith.ca. A page on a site builder keeps its whole host.
+create function app.outreach_domain(p_host text) returns text language sql immutable set search_path = pg_catalog, pg_temp as
+$$ select case when lower(p_host) ~ '\.(wixsite|wordpress|squarespace|blogspot|weebly|webflow|myshopify|godaddysites|business|square|substack|beehiiv|ghost|netlify|vercel|github|pages)\.[a-z]{2,4}$' then lower(p_host)
+     else substring(lower(p_host) from '([^.]+(?:\.(?:on|qc|bc|ab|mb|sk|ns|nb|co|com|org|net))?\.[^.]+)$') end $$;
+create function app.outreach_mail_domain(p_email text) returns text language sql immutable set search_path = app, pg_temp as
+$$ select case when not app.outreach_shared_mail(split_part(lower(btrim(p_email)), '@', 2)) then app.outreach_domain(split_part(lower(btrim(p_email)), '@', 2)) end $$;
+create function app._outreach_plain(p text) returns text language sql immutable set search_path = pg_catalog, pg_temp as
+$$ select translate(lower(coalesce(p, '')), 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿ''’', 'aaaaaaceeeeiiiinooooouuuuyy') $$;
+-- a business's name to compare: "The Smith Motors Inc." is smithmotors. Too short a name says nothing
+create function app.outreach_name(p text) returns text language sql immutable set search_path = app, pg_temp as
+$$ select case when length(x) >= 4 then x end from (select regexp_replace(regexp_replace(replace(app._outreach_plain(p), '&', ' and '), '\m(inc|incorporated|ltd|limited|corp|corporation|co|company|llc|the)\M', ' ', 'g'), '[^a-z0-9]+', '', 'g') x) q $$;
+
+-- does this domain carry the name of the business? A directory has the shop's name in its page, never in its domain. A word that any shop
+-- or any town could have says nothing. p_strict (a gmail address): the domain is the name, or its first part
+create function app.outreach_own_site(p_name text, p_host text, p_strict boolean) returns boolean
+language sql immutable set search_path = app, pg_temp as $$
+  with d as (select regexp_replace(split_part(app.outreach_domain(p_host), '.', 1), '[^a-z0-9]', '', 'g') l, app.outreach_name(p_name) n),
+  w as (select exists (select 1 from regexp_split_to_table(app._outreach_plain(p_name), '[^a-z0-9]+') x, d
+     where length(x) >= 3 and position(x in d.l) > 0
+       and x !~ ('^(shops?|stores?|rentals?|rent|leas(e|ing)|cent(er|re)|services?|solutions?|systems?|group|company|business|inc|ltd|llc|auto\w*|cars?|motors?|limo\w*|repairs?|body|collision|dealers?|sales|boats?|marinas?|hotels?|motels?|inns?|lodge|resorts?|cottages?|travel|tours?|stays?'
+         || '|events?|party|tools?|equipment|print\w*|signs?|embroidery|apparel|shirts?|design|media|marketing|agency|digital|advertising|clean\w*|maintenance|landscap\w*|snow|windows?|property|properties|management|realty|condos?|plaza|restaurants?|cafe|pizza|dental|clinics?|health|pharmacy|salon|fitness|gym|schools?|college|academy|club|league|sports?|hockey|soccer|church|charity|foundation'
+         || '|phones?|mobile|computers?|tech\w*|electronics|recycl\w*|crypto|bitcoin|coin|token|blockchain|web3|defi|nft|news|newspaper|magazine|blog|podcast|press|post|times|daily|weekly|journal|herald|local|community|sample'
+         || '|toronto|greater|area|ontario|canada|canadian|american|usa|markham|vaughan|brampton|mississauga|scarborough|etobicoke|york|north|east|west|south|downtown|oshawa|ajax|pickering|whitby|durham|peel|halton|oakville|burlington|milton|hamilton|richmond|hill|newmarket|aurora|ottawa|montreal|vancouver|calgary|edmonton|london|kingston|from|with|your|best|city|town|the|and|for|our|new|all|one|gta)$')) own)
+  select coalesce(d.l = d.n or d.l = regexp_replace(replace(lower(p_name), '&', 'and'), '[^a-z0-9]+', '', 'g') or (w.own and (not p_strict or (length(d.l) >= 6 and position(d.l in d.n) = 1))), false) from d, w $$;
+
+-- they wrote to us already (kit inbound-mail, when it is there)
+create function app._outreach_wrote(p_email text, p_domains text[]) returns boolean language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare v boolean := false;
+begin
+  if to_regclass('app.inbound_mail') is not null then
+    execute 'select exists (select 1 from app.inbound_mail i where i.status <> ''system'' and (i.from_address = $1 or app.outreach_mail_domain(i.from_address) = any ($2)))' into v using p_email, p_domains;
+  end if;
+  return v;
+end $$;
+
+-- null: may be written to. Else the reason not to, in plain words. p_id: the contact itself, left out of "already on the list".
+create function app.outreach_block(p_email text, p_page text, p_name text, p_id uuid default null) returns text
+language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare
+  e text := lower(btrim(coalesce(p_email, ''))); h text := split_part(e, '@', 2); page text := app.outreach_host(p_page);
+  own text[] := array(select distinct x from unnest(array[app.outreach_mail_domain(e), app.outreach_domain(page)]) x where x is not null);
+  nm text := app.outreach_name(p_name); v text; x text; b jsonb := app._outreach_brand(); st app.outreach_setting;
+begin
+  select * into st from app.outreach_setting;
+  if e !~ '^[^@\s]+@[^@\s]+\.[a-z]{2,}$' then return 'Not an email address'; end if;
+  if page is null or app.outreach_listing_site(page) then return 'The page is a directory or a social page: give the page on the business''s own website'; end if;
+  if split_part(e, '@', 1) ~ '(^|[._-])(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?|notifications?|automated)([._+-]|$)' or h ~ '\.invalid$' then return 'A machine''s mailbox'; end if;
+  if app.outreach_domain(app.outreach_host(b ->> 'site')) = any (own) then return 'Our own company'; end if;
+  if split_part(e, '@', 1) ~ '^(careers?|jobs?|hr|recruit\w*|resumes?|privacy|legal|abuse|webmaster|billing|accounts?|accounting|payables?|invoices?|complaints?|security)$' then
+    return 'That mailbox is for something else: use the one for news, partners or general questions';
+  end if;
+  if concat_ws(' ', h, page) ~ '(^|[. ])(gc\.ca|gov|mil|gov\.[a-z.]+|ontario\.ca|toronto\.ca|gouv\.qc\.ca)( |$)' then return 'A government address'; end if;
+  -- only the laws of Canada and the United States are built in here: a country's own ending elsewhere is refused
+  if exists (select 1 from unnest(array[h, page]) z where substring(z from '\.([a-z]{2})$') not in ('ca', 'us', 'co', 'io', 'ai', 'tv', 'me', 'cc', 'fm', 'gg', 'so', 'to', 'ly', 'vc', 'sh')) then return 'Outside Canada and the United States'; end if;
+  if st.refuse is not null and concat_ws(' ', p_name, h, page) ~* st.refuse then return 'This business does not write to companies of that kind'; end if;
+  if app._outreach_stopped(e) is not null then return 'On the stop list: unsubscribed, returned or complained'; end if;
+  if exists (select 1 from {{STAFF_TABLE}} s where lower(s.email) = e or app.outreach_mail_domain(s.email) = any (own)) then return 'Our own staff'; end if;
+  foreach x in array (case when cardinality(own) = 0 then array[null::text] else own end) loop
+    v := coalesce(v, app._outreach_known(e, x), app._outreach_elsewhere(e, x));
+  end loop;
+  v := coalesce(v, case when nm is not null then app._outreach_known_name(nm) end);
+  if v is not null then return v; end if;
+  if app._outreach_wrote(e, own) then return 'They already write to us'; end if;
+  if exists (select 1 from app.outreach_contact c where c.id is distinct from p_id and (c.email = e or app.outreach_mail_domain(c.email) = any (own) or app.outreach_domain(app.outreach_host(c.page_url)) = any (own) or app.outreach_name(c.organization) = nm)) then
+    return 'This business is already on the list';
+  end if;
+  return null;
+end $$;
+
+-- ================================================================ the words
+-- refused in words we write to a stranger: the word for costing nothing, long dashes, a placeholder nobody fills
+create function app._outreach_bad_words(p text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select case when p ~* '\mfree\M' then 'Write "available" or "at no charge" in place of that word for costing nothing'
+    when p ~ '[\u2013\u2014]' then 'Use a comma or a full stop in place of a long dash'
+    when regexp_replace(p, '\{\{(hello|organization|opening|brand|site|story_title|story_pitch|article)\}\}', '', 'g') ~ '\{\{|\}\}' then 'A placeholder is not one we fill: hello, organization, opening, brand, site, story_title, story_pitch, article' end $$;
+create function app._outreach_flat(p text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$ select lower(regexp_replace(coalesce(p, ''), '\s+', ' ', 'g')) $$;
+
+create function app.outreach_kind_check() returns trigger language plpgsql set search_path = app, pg_temp as $$
+declare v_all text := concat_ws(E'\n', new.subject, new.letter, new.follow_up, array_to_string(new.openings, E'\n')); v_bare text; v text;
+begin
+  v := app._outreach_bad_words(concat_ws(E'\n', v_all, new.label, new.who, new.reply_steps));
+  if v is not null then raise exception '%', v using errcode = '22023'; end if;
+  if new.letter !~ '\{\{opening\}\}' or new.needs_story and new.letter !~ '\{\{article\}\}' then
+    raise exception 'Keep {{opening}}%in the letter', case when new.needs_story then ' and {{article}} ' else ' ' end using errcode = '22023';
+  end if;
+  -- every fact has the page of ours that says it, and every figure is in one of the facts
+  if jsonb_array_length(new.facts) < 1 or exists (select 1 from jsonb_array_elements(new.facts) f where length(coalesce(f ->> 'say', '')) < 5 or coalesce(f ->> 'page', '') !~ '^(/|https?://)[^\s]*$') then
+    raise exception 'facts: for each statement of the letter its words and the page that says it' using errcode = '22023';
+  end if;
+  select f ->> 'say' into v from jsonb_array_elements(new.facts) f where position(app._outreach_flat(f ->> 'say') in app._outreach_flat(v_all)) = 0 limit 1;
+  if v is not null then raise exception 'This fact is not in the letter any more: %', left(v, 120) using errcode = '22023'; end if;
+  v_bare := regexp_replace(v_all, '(\{\{site\}\}|https?://)[^\s]*', ' ', 'g');
+  select m[1] into v from regexp_matches(v_bare, '\m(\d[\d.,]*\d|\d)', 'g') m where not exists (select 1 from jsonb_array_elements(new.facts) f where position(m[1] in f ->> 'say') > 0) limit 1;
+  if v is not null then raise exception 'The figure % has no fact with its page', v using errcode = '22023'; end if;
+  -- other words: off until an Admin has read the new sample
+  if tg_op = 'UPDATE' and (old.subject, old.letter, old.follow_up, old.openings) is distinct from (new.subject, new.letter, new.follow_up, new.openings) then
+    new.enabled := false; new.seen_at := null; new.seen_by := null;
+  end if;
+  return new;
+end $$;
+create trigger outreach_kind_check before insert or update of subject, letter, follow_up, openings, facts, label, who, reply_steps, needs_story on app.outreach_kind for each row execute function app.outreach_kind_check();
+create function app.outreach_story_check() returns trigger language plpgsql set search_path = app, pg_temp as $$
+declare v text := app._outreach_bad_words(concat_ws(E'\n', new.title, new.pitch, new.article));
+begin
+  if v is not null then raise exception '%', v using errcode = '22023'; end if;
+  if exists (select 1 from unnest(new.sources) s where s !~ '^https?://[^\s]+$') then raise exception 'sources: the addresses of the pages that say it' using errcode = '22023'; end if;
+  return new;
+end $$;
+create trigger outreach_story_check before insert or update of title, pitch, article, sources on app.outreach_story for each row execute function app.outreach_story_check();
+
+create function app._outreach_address() returns text language sql stable security definer set search_path = app, pg_temp as $$
+  select a from (select btrim(app._outreach_brand() ->> 'address') a) q where length(a) >= 15 and a ~ '\d' $$;
+-- who we are, complete enough for a letter: name, website and mailing address
+create function app._outreach_brand_ok() returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select app._outreach_address() is not null and length(btrim(coalesce(b ->> 'name', ''))) >= 2 and coalesce(b ->> 'site', '') ~ '^https?://' from (select app._outreach_brand() b) q $$;
+
+create function app.outreach_render(c app.outreach_contact, p_step integer) returns jsonb
+language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare k app.outreach_kind; s app.outreach_story; b jsonb := app._outreach_brand(); v_subject text; v_body text; v_pairs jsonb; x record;
+begin
+  select * into k from app.outreach_kind where kind = c.kind;
+  select * into s from app.outreach_story where slug = c.story;
+  -- the opening is ours and may name the organization, so it goes in first
+  v_pairs := jsonb_build_object('hello', 'Hello' || coalesce(' ' || nullif(btrim(c.person), ''), '') || ',', 'organization', c.organization,
+    'brand', coalesce(nullif(btrim(b ->> 'name'), ''), 'Us'), 'site', regexp_replace(coalesce(b ->> 'site', ''), '/+$', ''),
+    'story_title', coalesce(s.title, ''), 'story_pitch', coalesce(s.pitch, ''), 'article', coalesce(s.article || E'\n\nSources:\n' || array_to_string(s.sources, E'\n'), ''));
+  v_subject := case when p_step = 2 then 'Following up: ' else '' end || k.subject;
+  v_body := replace(case p_step when 1 then k.letter else k.follow_up end, '{{opening}}', btrim(c.opening));
+  for x in select key, value from jsonb_each_text(v_pairs) loop
+    v_subject := replace(v_subject, '{{' || x.key || '}}', x.value);
+    v_body := replace(v_body, '{{' || x.key || '}}', x.value);
+  end loop;
+  return jsonb_build_object('subject', left(regexp_replace(v_subject, '\s+', ' ', 'g'), 200), 'body', v_body);
+end $$;
+-- the sample an Admin reads before the first letter: a made-up business, the first line, the first story
+create function app.outreach_sample(p_kind text) returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare k app.outreach_kind; c app.outreach_contact;
+begin
+  select * into k from app.outreach_kind where kind = p_kind;
+  c := jsonb_populate_record(null::app.outreach_contact, jsonb_build_object('kind', k.kind, 'organization', 'Sample Business', 'opening', k.openings[1],
+    'story', case when k.needs_story then (select slug from app.outreach_story order by is_active desc, slug limit 1) end));
+  return jsonb_build_object('organization', c.organization, 'letter', app.outreach_render(c, 1), 'follow_up', app.outreach_render(c, 2),
+    'footer', jsonb_build_object('name', app._outreach_brand() ->> 'name', 'legal_name', app._outreach_brand() ->> 'legal_name', 'address', app._outreach_address(), 'reason', c.organization || ' shows this address on its website'));
+end $$;
+create function app._outreach_words(k app.outreach_kind) returns text language sql stable set search_path = app, pg_temp as $$
+  select md5(concat_ws(E'\x01', k.subject, k.letter, k.follow_up, array_to_string(k.openings, E'\x02'))) $$;
+
+-- ================================================================ the page check (src/outreach/server.ts reads the page)
+-- taking one counts as a try, so a page that stops the job is not read for ever
+create function app.outreach_checks_due(p_limit integer default 3) returns jsonb
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare v jsonb;
+begin
+  update app.outreach_contact set status = 'held', reason = 'The page could not be read', updated_at = now() where status = 'checking' and checks >= 3 and next_check_at <= now();
+  with due as (select id from app.outreach_contact where status = 'checking' and next_check_at <= now() and kind in (select k.kind from app.outreach_kind k where k.enabled) order by next_check_at limit least(p_limit, 20) for update skip locked),
+  took as (update app.outreach_contact c set checks = checks + 1, next_check_at = now() + interval '3 hours' from due where c.id = due.id returning c.*)
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'url', page_url, 'email', email, 'organization', organization, 'person', person)), '[]'::jsonb) into v from took;
+  return v;
+end $$;
+
+-- p: {id, read, url (after redirects), shown, named (the page names the business), person (it names the person), refuses: text}
+create function app.outreach_checked(p jsonb) returns text
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare c app.outreach_contact; v_why text; v_page text; v_mail text;
+begin
+  select * into c from app.outreach_contact where id = (p ->> 'id')::uuid and status = 'checking' for update;
+  if c.id is null then return null; end if;
+  if not coalesce((p ->> 'read')::boolean, false) then
+    if c.checks < 3 then return 'checking'; end if;  -- read again in 3 hours
+    v_why := 'The page could not be read';
+  else
+    v_page := app.outreach_host(coalesce(p ->> 'url', c.page_url));
+    v_mail := split_part(c.email, '@', 2);
+    v_why := case
+      when app.outreach_listing_site(v_page) then 'The page is a directory or a social page'
+      when not coalesce((p ->> 'shown')::boolean, false) then 'The page does not show this address'
+      when nullif(btrim(p ->> 'refuses'), '') is not null then 'The page asks not to be written to: ' || left(p ->> 'refuses', 160)
+      when not coalesce((p ->> 'named')::boolean, false) then 'The page does not name this business'
+      -- published by the business itself: on a site whose address carries its name, and an address of that site or a shared mailbox (gmail)
+      when not (((v_page = v_mail or v_page like '%.' || v_mail or v_mail like '%.' || v_page) and app.outreach_own_site(c.organization, v_page, false))
+                or (app.outreach_shared_mail(v_mail) and app.outreach_own_site(c.organization, v_page, true))) then 'The page is not this business''s own website'
+      else coalesce(app.outreach_block(c.email, c.page_url, c.organization, c.id), app.outreach_block(c.email, coalesce(p ->> 'url', c.page_url), c.organization, c.id)) end;
+  end if;
+  update app.outreach_contact set status = case when v_why is null then 'ready' else 'held' end, reason = v_why, proof_at = now(),
+         person = case when (p ->> 'person')::boolean then person end,  -- a name their page does not show is not used
+         proof = jsonb_build_object('url', coalesce(p ->> 'url', c.page_url), 'email', c.email, 'read_at', now()), updated_at = now() where id = c.id;
+  return case when v_why is null then 'ready' else 'held' end;
+end $$;
+
+-- ================================================================ sending
+create function app._outreach_lock() returns void language sql security definer set search_path = pg_catalog, pg_temp as $$ select pg_advisory_xact_lock(hashtext('app.outreach')) $$;
+create function app._outreach_take_back(p_id uuid, p_why text, p_now timestamptz) returns void language plpgsql security definer set search_path = app, pg_temp as $$
+declare m app.outreach_message;
+begin
+  update app.outreach_message set state = 'pulled', error = left(p_why, 200), pulled_at = p_now where id = p_id and state in ('made', 'queued') returning * into m;
+  if m.mail_id is not null then perform app._outreach_pull(m.mail_id, p_why); end if;
+  -- a first letter that never left can go later
+  if m.step = 1 then update app.outreach_contact set status = 'ready', updated_at = now() where id = m.contact_id and status = 'sent'; end if;
+end $$;
+
+create function app.outreach_stop(p_kind text, p_why text) returns void language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  perform app._outreach_lock();  -- a run in progress ends first
+  update app.outreach_kind set enabled = false, stopped_reason = p_why, updated_at = now() where kind = p_kind;
+  perform app._outreach_take_back(m.id, 'outreach is off', now()) from app.outreach_message m join app.outreach_contact c on c.id = m.contact_id where c.kind = p_kind and m.state in ('made', 'queued');
+end $$;
+
+-- what became of the letters in the outbox. One taken back while the sender already had it counts as sent, so nobody gets it twice
+create function app._outreach_sync() returns void language plpgsql security definer set search_path = app, pg_temp as $$
+declare v text[];
+begin
+  select array_agg(mail_id) into v from app.outreach_message where mail_id is not null and (state = 'queued' or state = 'pulled' and pulled_at > now() - interval '60 days');
+  if v is not null then
+    update app.outreach_message m set state = case o.status when 'sent' then 'sent' else 'failed' end, sent_at = case when o.status = 'sent' then coalesce(o.sent_at, now()) end, error = case when o.status <> 'sent' then left(coalesce(o.error, o.status), 200) end
+      from app._outreach_mail(v) o where m.mail_id = o.id and (o.status = 'sent' and m.state in ('queued', 'pulled') or o.status in ('failed', 'suppressed') and m.state = 'queued');
+    update app.outreach_contact c set status = 'sent', reason = null, updated_at = now() from app.outreach_message m where m.contact_id = c.id and m.step = 1 and m.state = 'sent' and c.status in ('ready', 'checking');
+  end if;
+  update app.outreach_contact x set status = case s.r when 'bounce' then 'bounced' else 'declined' end, reason = case s.r when 'bounce' then 'The email came back' else 'Asked us to stop' end, updated_at = now()
+    from (select c.id, app._outreach_stopped(c.email) r from app.outreach_contact c where c.status in ('sent', 'replied')) s where s.id = x.id and s.r is not null;
+  update app.outreach_contact x set status = 'held', reason = 'The letter was not sent: ' || coalesce(m.error, 'refused'), updated_at = now()
+    from app.outreach_message m where x.status = 'sent' and m.contact_id = x.id and m.step = 1 and m.state = 'failed';
+end $$;
+
+-- how the letters made since the kind was switched on were taken
+create function app.outreach_health(p_kind text) returns table (sent bigint, bounced bigint, complained bigint)
+language sql stable security definer set search_path = app, pg_temp as $$
+  select count(distinct m.id) filter (where m.state = 'sent'), count(distinct c.id) filter (where app._outreach_stopped(c.email) = 'bounce'), count(distinct c.id) filter (where app._outreach_stopped(c.email) = 'complaint')
+    from app.outreach_kind k join app.outreach_contact c on c.kind = k.kind join app.outreach_message m on m.contact_id = c.id
+   where k.kind = p_kind and m.created_at >= coalesce(k.enabled_at, '-infinity') $$;
+
+-- two days of letters; nothing is looked for while the kind is off
+create function app.outreach_wanted(p_kind text) returns integer language sql stable security definer set search_path = app, pg_temp as $$
+  select greatest(0, 2 * k.daily_max - (select count(*) from app.outreach_contact c where c.kind = k.kind and c.status in ('checking', 'ready')))::integer from app.outreach_kind k where k.kind = p_kind and k.enabled $$;
+
+-- what counts for today: sent since midnight and, for p_waiting, what was made and has not left yet
+create function app.outreach_today(p_kind text, p_now timestamptz, p_waiting boolean) returns integer language sql stable security definer set search_path = app, pg_temp as $$
+  select count(*)::integer from app.outreach_message m join app.outreach_contact c on c.id = m.contact_id
+   where (p_kind is null or c.kind = p_kind) and (m.state = 'sent' and m.sent_at >= date_trunc('day', p_now at time zone '{{TIMEZONE}}') at time zone '{{TIMEZONE}}' or p_waiting and m.state in ('made', 'queued')) $$;
+
+-- a working day in Canada and the United States: no weekend, no holiday of either
+create function app._outreach_day(p date) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select extract(isodow from p) < 6 and to_char(p, 'MM-DD') not in ('01-01', '01-02', '06-19', '07-01', '07-04', '09-30', '11-11', '12-24', '12-25', '12-26', '12-31')
+     and not (extract(isodow from p) = 1 and (to_char(p, 'MM') in ('01', '02') and extract(day from p) between 15 and 21      -- King Day, Family Day and Presidents' Day
+       or to_char(p, 'MM') = '05' and extract(day from p) between 18 and 31                                                    -- Victoria Day, Memorial Day
+       or to_char(p, 'MM') in ('08', '09') and extract(day from p) <= 7                                                        -- Civic Holiday, Labour Day
+       or to_char(p, 'MM') = '10' and extract(day from p) between 8 and 14                                                     -- Thanksgiving in Canada
+       or to_char(p - 1, 'MM-DD') in ('01-01', '07-01', '07-04', '11-11', '12-25', '12-26')))                                   -- a holiday that fell on a Sunday
+     and not (to_char(p, 'MM') = '11' and extract(isodow from p) in (4, 5) and extract(day from p) - extract(isodow from p) + 4 between 22 and 28)  -- Thanksgiving in the United States
+     and not p = any (coalesce((select closed_days from app.outreach_setting), '{}')) $$;
+create function app.outreach_open(p_now timestamptz) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select app._outreach_day((p_now at time zone '{{TIMEZONE}}')::date) and (p_now at time zone '{{TIMEZONE}}')::time >= s.opens and (p_now at time zone '{{TIMEZONE}}')::time < s.closes from app.outreach_setting s $$;
+
+-- the same rules again for what waits in the outbox: a letter held on Friday does not leave on Saturday, the day's number holds, and one to
+-- a business we know by now is not sent. What is taken back goes another day
+create function app._outreach_waiting(p_now timestamptz) returns void language plpgsql security definer set search_path = app, pg_temp as $$
+declare st app.outreach_setting; v_why text; x record; v_kind jsonb := '{}'; v_all integer;
+begin
+  if not exists (select 1 from app.outreach_message where state in ('made', 'queued')) then return; end if;
+  select * into st from app.outreach_setting;
+  v_all := app.outreach_today(null, p_now, false);
+  for x in select m.id, m.step, c.id contact, c.email, c.page_url, c.organization, c.status, k.kind, k.enabled, k.daily_max from app.outreach_message m join app.outreach_contact c on c.id = m.contact_id join app.outreach_kind k on k.kind = c.kind
+            where m.state in ('made', 'queued') order by m.created_at, m.id loop
+    if not v_kind ? x.kind then v_kind := v_kind || jsonb_build_object(x.kind, app.outreach_today(x.kind, p_now, false)); end if;
+    if not x.enabled or not app._outreach_brand_ok() then perform app._outreach_take_back(x.id, 'outreach is off', p_now); continue; end if;
+    if x.status <> 'sent' then perform app._outreach_take_back(x.id, 'they answered or it was closed', p_now); continue; end if;
+    if not app.outreach_open(p_now) or v_all >= st.total_max or (v_kind ->> x.kind)::integer >= x.daily_max then perform app._outreach_take_back(x.id, 'next working day', p_now); continue; end if;
+    v_why := app.outreach_block(x.email, x.page_url, x.organization, x.contact);
+    if v_why is not null then
+      perform app._outreach_take_back(x.id, v_why, p_now);
+      update app.outreach_contact set status = 'held', reason = v_why, updated_at = now() where id = x.contact;
+      continue;
+    end if;
+    v_all := v_all + 1;
+    v_kind := v_kind || jsonb_build_object(x.kind, (v_kind ->> x.kind)::integer + 1);
+  end loop;
+end $$;
+
+-- One tick, right before the email sender. It decides and writes the letters; the site draws them (the look of the brand) and hands each one
+-- to app.outreach_queue. A letter that was not handed over is given again the next time, never written twice.
+create function app.outreach_run(p_now timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare k app.outreach_kind; c app.outreach_contact; st app.outreach_setting; h record; v jsonb; v_why text; v_step integer;
+begin
+  perform app._outreach_lock();
+  select * into st from app.outreach_setting;
+  perform app._outreach_sync();
+  for k in select * from app.outreach_kind where enabled loop
+    select * into h from app.outreach_health(k.kind);
+    if h.complained > 0 or (h.bounced >= 2 and h.bounced * 100 > 3 * h.sent) then
+      v_why := case when h.complained > 0 then 'Somebody marked a letter as spam' else format('%s of %s letters came back', h.bounced, h.sent) end;
+      perform app.outreach_stop(k.kind, v_why);
+      perform app._outreach_tell(k.kind, 'Outreach stopped: ' || k.label, v_why);
+    end if;
+  end loop;
+  perform app._outreach_waiting(p_now);
+  if not app.outreach_open(p_now) or not app._outreach_brand_ok() then return '{"letters": []}'::jsonb; end if;  -- no mailing address, no letter: the law asks for it
+
+  for k in select * from app.outreach_kind where enabled order by sort, kind loop
+    exit when app.outreach_today(null, p_now, true) >= st.total_max;
+    continue when app.outreach_today(k.kind, p_now, true) >= k.daily_max;
+    -- one a run: a follow-up first, then the oldest ready one
+    c := null; v_step := 2;
+    select x.* into c from app.outreach_contact x join app.outreach_message m on m.contact_id = x.id and m.step = 1
+     where x.kind = k.kind and x.status = 'sent' and m.state = 'sent' and m.sent_at <= p_now - make_interval(days => k.follow_up_days)
+       and m.sent_at > p_now - interval '45 days'  -- switched off for long: an old letter gets no late follow-up
+       and not exists (select 1 from app.outreach_message m2 where m2.contact_id = x.id and m2.step = 2 and not (m2.state = 'pulled' and (m2.mail_id is null or m2.pulled_at < p_now - interval '1 hour')))
+     order by m.sent_at limit 1 for update of x;
+    if c.id is null then
+      v_step := 1;
+      select x.* into c from app.outreach_contact x where x.kind = k.kind and x.status = 'ready'
+        and not exists (select 1 from app.outreach_message m where m.contact_id = x.id and m.step = 1 and not (m.state = 'pulled' and (m.mail_id is null or m.pulled_at < p_now - interval '1 hour')))
+       order by x.created_at limit 1 for update;
+    end if;
+    continue when c.id is null;
+    if v_step = 1 and c.proof_at < p_now - interval '60 days' then
+      update app.outreach_contact set status = 'checking', checks = 0, next_check_at = now(), updated_at = now() where id = c.id;
+      continue;
+    end if;
+    v_why := app.outreach_block(c.email, c.page_url, c.organization, c.id);  -- again before each letter: they may be a customer or a lead by now
+    if k.needs_story and not exists (select 1 from app.outreach_story s where s.slug = c.story and s.is_active and s.good_until >= p_now::date) then v_why := coalesce(v_why, 'Its story is switched off or its sources must be read again'); end if;
+    if v_why is not null then
+      update app.outreach_contact set status = 'held', reason = v_why, updated_at = now() where id = c.id;
+      continue;
+    end if;
+    v := app.outreach_render(c, v_step);
+    insert into app.outreach_message (contact_id, step, subject, body, created_at) values (c.id, v_step, v ->> 'subject', v ->> 'body', p_now)
+    on conflict (contact_id, step) do update set subject = excluded.subject, body = excluded.body, state = 'made', mail_id = null, error = null, pulled_at = null, created_at = excluded.created_at where outreach_message.state = 'pulled';
+    update app.outreach_contact set status = 'sent', reason = null, updated_at = now() where id = c.id;
+  end loop;
+  return jsonb_build_object('letters', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'to', x.email, 'organization', x.organization, 'subject', m.subject, 'body', m.body,
+      'reason', x.organization || ' shows this address on its website') order by m.created_at, m.id), '[]'::jsonb) from app.outreach_message m join app.outreach_contact x on x.id = m.contact_id where m.state = 'made'),
+    'brand', app._outreach_brand() || jsonb_build_object('address', app._outreach_address()));
+end $$;
+
+-- p: {id, html, text, unsubscribe_url}. Refuses a letter that lacks what the law asks for, whatever the site drew
+create function app.outreach_queue(p jsonb) returns boolean language plpgsql security definer set search_path = app, pg_temp as $$
+declare m app.outreach_message; c app.outreach_contact; k app.outreach_kind; b jsonb := app._outreach_brand(); v_url text := p ->> 'unsubscribe_url'; v_html text; x text; v_id text;
+begin
+  perform app._outreach_lock();
+  select * into m from app.outreach_message where id = (p ->> 'id')::uuid and state = 'made' for update;
+  select * into c from app.outreach_contact where id = m.contact_id;
+  select * into k from app.outreach_kind where kind = c.kind;
+  if m.id is null or c.status <> 'sent' or not k.enabled or not app._outreach_brand_ok() then return false; end if;
+  if coalesce(v_url, '') !~ '^https://[^\s]+$' then raise exception 'outreach: every letter needs its own unsubscribe link' using errcode = '22023'; end if;
+  v_html := replace(replace(replace(replace(p ->> 'html', '&amp;', '&'), '&#39;', ''''), '&quot;', '"'), '<br>', ' ');
+  foreach x in array array[app._outreach_address(), b ->> 'name', c.organization || ' shows this address on its website'] loop
+    if position(app._outreach_flat(x) in app._outreach_flat(v_html)) = 0 or position(app._outreach_flat(x) in app._outreach_flat(p ->> 'text')) = 0 then raise exception 'outreach: the letter does not show %', left(x, 80) using errcode = '22023'; end if;
+  end loop;
+  if position(v_url in v_html) = 0 or position(v_url in p ->> 'text') = 0 then raise exception 'outreach: the letter does not show its unsubscribe link' using errcode = '22023'; end if;
+  v_id := app._outreach_put(jsonb_build_object('to', c.email, 'subject', m.subject, 'html', p ->> 'html', 'text', p ->> 'text', 'unsubscribe_url', v_url));
+  if v_id is null then update app.outreach_message set state = 'failed', error = 'the outbox refused it' where id = m.id; return false; end if;
+  update app.outreach_message set state = 'queued', mail_id = v_id where id = m.id;
+  return true;
+end $$;
+
+-- ================================================================ the answers
+-- the contact an address belongs to, once we have written to it, for 90 days: the address itself, or a colleague who quotes our subject
+-- (then kept as reply_from). Another person at a big company who writes about something else stays a customer.
+create function app.outreach_of(p_email text, p_subject text default null) returns app.outreach_contact
+language sql stable security definer set search_path = app, pg_temp as $$
+  select c.* from app.outreach_contact c
+   where (c.email = lower(btrim(p_email)) or c.reply_from = lower(btrim(p_email))
+          or (split_part(c.email, '@', 2) = split_part(lower(btrim(p_email)), '@', 2) and not app.outreach_shared_mail(split_part(c.email, '@', 2))
+              and exists (select 1 from app.outreach_message m where m.contact_id = c.id and position(lower(m.subject) in lower(coalesce(p_subject, ''))) > 0)))
+     -- a letter the sender has just sent may still stand as queued here
+     and exists (select 1 from app.outreach_message m where m.contact_id = c.id and (m.state = 'sent' or m.state in ('queued', 'pulled') and m.mail_id is not null and exists (select 1 from app._outreach_mail(array[m.mail_id]) o where o.status = 'sent')))
+     and c.updated_at > now() - interval '90 days'
+   order by (c.email = lower(btrim(p_email))) desc, c.updated_at desc limit 1 $$;
+create function app.outreach_is_answer(p_email text, p_subject text) returns boolean language sql stable security definer set search_path = app, pg_temp as $$ select (app.outreach_of(p_email, p_subject)).id is not null $$;
+
+-- the sender's own words, without the email they answer (Outlook's line and "From:" too)
+create function app._outreach_own_words(p text) returns text language sql immutable set search_path = pg_catalog, pg_temp as
+$_$ select btrim(regexp_replace(replace(coalesce(p, ''), E'\r', ''), E'(^|\n)\\s*(>|On [^\n]{0,160}\n?[^\n]{0,80}wrote:|-{2,} ?(Original|Forwarded) |_{5,}|\\*?(From|De)\\*?: [^\n]+\n\\s*\\*?(Sent|Date|To|Subject|Envoy[^ :]*|Objet)\\*?: |You are receiving this because ).*$', '')) $_$;
+
+create function app.outreach_reply(p_from text, p_subject text, p_body text) returns boolean
+language plpgsql security definer set search_path = app, pg_temp as $_$
+declare
+  c app.outreach_contact; v_from text := lower(btrim(p_from)); v_stop boolean; x text;
+  v_top text := app._outreach_own_words(p_body);  -- our letter, quoted below their words, holds "Unsubscribe"
+begin
+  if not app.outreach_is_answer(p_from, p_subject) then return false; end if;  -- other mail never waits for a run
+  perform app._outreach_lock();
+  c := app.outreach_of(p_from, p_subject);
+  if c.id is null then return false; end if;
+  v_stop := v_top ~* '\m(unsubscribe|remove (me|us)|take (me|us) off|(do not|don.?t|stop) (e-?mail|contact|writ|send)\w*|not interested|no thank|d[eé]sabonn\w*|pas int[eé]ress\w*)' or v_top ~* '^\s*(stop|arr[eê]t)\M';
+  if v_stop then
+    for x in select distinct a from unnest(array[c.email, v_from]) a loop perform app._outreach_stop_list(x); end loop;
+  end if;
+  update app.outreach_contact set status = case when v_stop then 'declined' when status = 'published' then status else 'replied' end,
+         reason = case when v_stop then 'Asked us to stop, or said no' end, replied_at = coalesce(replied_at, now()), reply_from = v_from, updated_at = now() where id = c.id;
+  perform app._outreach_take_back(m.id, 'they answered', now()) from app.outreach_message m where m.contact_id = c.id and m.state in ('made', 'queued');
+  return true;
+end $_$;
+
+create function app.outreach_inbound() returns trigger language plpgsql set search_path = app, pg_temp as $$
+begin
+  if new.status <> 'system' and coalesce(new.subject, '') !~* '(out of (the )?office|automatic reply|auto-?reply|undeliver|delivery status|absence du bureau|r[eé]ponse automatique)' then
+    perform app.outreach_reply(new.from_address, new.subject, new.body);
+  end if;
+  return new;
+exception when others then
+  raise warning 'outreach answer not read: %', sqlerrm;  -- an email is always kept
+  return new;
+end $$;
+do $$ begin
+  if to_regclass('app.inbound_mail') is not null then
+    create trigger inbound_mail_outreach after insert on app.inbound_mail for each row execute function app.outreach_inbound();
+  end if;
+end $$;
+
+-- ================================================================ calls for the engine
+-- rows in the shape of app._agent_work(role): Growth looks for more once a working day, only while a kind wants some
+create function app.outreach_work(p_role text, p_now timestamptz default now()) returns table (source text, ref text, kind text, title text, detail text, priority integer)
+language sql stable security definer set search_path = app, pg_temp as $$
+  select 'routine', 'outreach:' || (p_now at time zone '{{TIMEZONE}}')::date, 'outreach', 'Outreach: find who to write to',
+         'Do the Outreach section of your instructions now and nothing else. Call outreach first. Still wanted: ' || w.need || '. At most 6 in this run.', 4
+    from (select string_agg(format('%s: %s', k.kind, app.outreach_wanted(k.kind)), ', ' order by k.sort, k.kind) need from app.outreach_kind k where app.outreach_wanted(k.kind) > 0) w
+   where p_role = 'growth' and w.need is not null and app.outreach_open(p_now) and app._outreach_brand_ok() $$;
+
+-- an email that arrived: is it an answer to a letter, whose is it, what did we write, what to do. Null for every other email
+create function app.outreach_answer(p_from text, p_subject text) returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
+declare c app.outreach_contact := app.outreach_of(p_from, p_subject); k app.outreach_kind;
+begin
+  if c.id is null then return null; end if;
+  select * into k from app.outreach_kind where kind = c.kind;
+  return jsonb_build_object('role', k.agent_role, 'contact', c.id, 'kind', k.kind, 'organization', c.organization, 'status', c.status,
+    'answer', c.status <> 'declined',  -- asked to stop: no answer goes out
+    'wrote', (select jsonb_build_object('subject', m.subject, 'body', m.body) from app.outreach_message m where m.contact_id = c.id and m.step = 1),
+    'steps', format('This is not a customer unless they ask for what we sell: it answers our letter (%s) to %s. %s', k.label, c.organization, k.reply_steps));
+end $$;
+
+-- ================================================================ the page and the calls of an agent
+create function app.outreach_read(p_by uuid) returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
+begin
+  if not app._outreach_admin(p_by) then raise exception 'Admin only' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'ready', app._outreach_brand_ok(),
+    'settings', (select to_jsonb(s) - 'one' - 'updated_at' from app.outreach_setting s),
+    'kinds', (select coalesce(jsonb_agg(jsonb_build_object('kind', k.kind, 'label', k.label, 'enabled', k.enabled, 'stopped_reason', k.stopped_reason, 'daily_max', k.daily_max, 'agent', k.agent_role, 'who', k.who, 'openings', k.openings,
+        'needs_story', k.needs_story, 'subject', k.subject, 'letter', k.letter, 'follow_up', k.follow_up, 'facts', k.facts, 'seen', k.seen_at is not null, 'seen_at', k.seen_at, 'words', app._outreach_words(k), 'sample', app.outreach_sample(k.kind),
+        'ready', (select count(*) from app.outreach_contact c where c.kind = k.kind and c.status = 'ready'),
+        'sent', (select count(*) from app.outreach_message m join app.outreach_contact c on c.id = m.contact_id where c.kind = k.kind and m.step = 1 and m.state = 'sent'),
+        'replied', (select count(*) from app.outreach_contact c where c.kind = k.kind and c.replied_at is not null),
+        'published', (select count(*) from app.outreach_contact c where c.kind = k.kind and c.published_at is not null)) order by k.sort, k.kind), '[]'::jsonb) from app.outreach_kind k),
+    'stories', (select coalesce(jsonb_agg(to_jsonb(s) - 'updated_by' order by s.slug), '[]'::jsonb) from app.outreach_story s),
+    'contacts', (select coalesce(jsonb_agg(x.j), '[]'::jsonb) from (
+        select jsonb_build_object('id', c.id, 'kind', c.kind, 'organization', c.organization, 'person', c.person, 'city', c.city, 'email', c.email, 'page_url', c.page_url, 'status', c.status, 'reason', c.reason,
+                 'sent_at', (select min(m.sent_at) from app.outreach_message m where m.contact_id = c.id), 'replied_at', c.replied_at, 'published_url', c.published_url, 'note', c.note) j
+          from app.outreach_contact c order by c.updated_at desc, c.id limit 200) x));
+end $$;
+
+-- the agent's view: short, without the letters and without addresses
+create function app.outreach_tool(p_by uuid) returns jsonb language plpgsql stable security definer set search_path = app, pg_temp as $$
+begin
+  if not app._outreach_may(p_by, null, false) then raise exception 'Not yours to read' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'kinds', (select coalesce(jsonb_agg(jsonb_build_object('kind', k.kind, 'label', k.label, 'enabled', k.enabled, 'who', k.who, 'openings', k.openings, 'needs_story', k.needs_story, 'wanted', coalesce(app.outreach_wanted(k.kind), 0)) order by k.sort, k.kind), '[]'::jsonb) from app.outreach_kind k),
+    'stories', (select coalesce(jsonb_agg(jsonb_build_object('slug', s.slug, 'title', s.title, 'pitch', s.pitch) order by s.slug), '[]'::jsonb) from app.outreach_story s where s.is_active and s.good_until >= current_date),
+    'contacts', (select coalesce(jsonb_agg(x.j), '[]'::jsonb) from (select jsonb_build_object('id', c.id, 'kind', c.kind, 'organization', c.organization, 'site', app.outreach_host(c.page_url), 'status', c.status, 'reason', c.reason) j from app.outreach_contact c order by c.updated_at desc, c.id limit 200) x));
+end $$;
+
+-- no id: add one {kind, organization, email, page_url, country, opening (1 to 9), person, role, city, story}. With id: {outcome: published | declined | close | note, published_url, note}
+create function app.outreach_save(p_by uuid, p jsonb) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare c app.outreach_contact; k app.outreach_kind; v_why text; v_out text := nullif(p ->> 'outcome', ''); v_url text := nullif(btrim(coalesce(p ->> 'published_url', '')), ''); v_to text;
+begin
+  if nullif(p ->> 'id', '') is null then
+    if not app._outreach_may(p_by, null, true) then raise exception 'Only an Admin or the Growth agent adds a business' using errcode = '42501'; end if;
+    select * into k from app.outreach_kind where kind = p ->> 'kind';
+    if k.kind is null then raise exception 'kind: one of %', (select string_agg(kind, ', ' order by sort, kind) from app.outreach_kind) using errcode = '22023'; end if;
+    if k.needs_story and not exists (select 1 from app.outreach_story s where s.slug = p ->> 'story' and s.is_active and s.good_until >= current_date) then raise exception 'story: choose one of the stories' using errcode = '22023'; end if;
+    if length(btrim(coalesce(p ->> 'organization', ''))) < 2 then raise exception 'organization: the name on their website' using errcode = '22023'; end if;
+    if length(p ->> 'organization') > 80 or p ->> 'organization' ~ '[/:@]' or (p ->> 'organization' ~* '\.[a-z]{2,}' and lower(btrim(p ->> 'organization')) is distinct from app.outreach_host(p ->> 'page_url')) then
+      raise exception 'organization: only its name' using errcode = '22023';
+    end if;
+    if concat(p ->> 'organization', p ->> 'person') ~ '[^A-Za-zÀ-ÖØ-öø-ÿ0-9 &''’.,()+!-]' then raise exception 'organization, person: letters, digits and plain signs only' using errcode = '22023'; end if;
+    if coalesce(p ->> 'page_url', '') !~ '^https?://[^\s]+$' then raise exception 'page_url: the page of their website that shows the address' using errcode = '22023'; end if;
+    if coalesce(p ->> 'country', '') not in ('CA', 'US') then raise exception 'country: CA or US, the only countries whose rules for such letters are built in' using errcode = '22023'; end if;
+    if coalesce(p ->> 'person', '') ~ '[0-9@{}<>/:\n]|\.[a-z]{2,}' or length(coalesce(p ->> 'person', '')) > 60 then raise exception 'person: a name as their page shows it, or leave it out' using errcode = '22023'; end if;
+    if coalesce(p ->> 'opening', '') !~ '^[1-9]$' or (p ->> 'opening')::integer > cardinality(k.openings) then raise exception 'opening: the number of one of the openings of this kind, 1 to %', cardinality(k.openings) using errcode = '22023'; end if;
+    perform app._outreach_lock();
+    v_why := app.outreach_block(p ->> 'email', p ->> 'page_url', p ->> 'organization');
+    if v_why is not null then raise exception '%', v_why using errcode = '22023'; end if;
+    insert into app.outreach_contact (kind, organization, person, role, city, country, email, page_url, story, opening, added_by)
+    values (k.kind, regexp_replace(btrim(p ->> 'organization'), '\s+', ' ', 'g'), nullif(btrim(coalesce(p ->> 'person', '')), ''), nullif(left(btrim(coalesce(p ->> 'role', '')), 120), ''), nullif(left(btrim(coalesce(p ->> 'city', '')), 80), ''), p ->> 'country',
+            lower(btrim(p ->> 'email')), btrim(p ->> 'page_url'), case when k.needs_story then p ->> 'story' end, k.openings[(p ->> 'opening')::integer], p_by) returning * into c;
+    return jsonb_build_object('ok', true, 'id', c.id, 'status', c.status, 'next', 'The site reads the page itself. Nothing is sent before that.');
+  end if;
+  perform app._outreach_lock();
+  select * into c from app.outreach_contact where id = (p ->> 'id')::uuid for update;
+  if c.id is null then raise exception 'Not found' using errcode = 'P0002'; end if;
+  if not app._outreach_may(p_by, c.kind, false) then raise exception 'Not yours to change' using errcode = '42501'; end if;
+  if v_out = 'published' then
+    if v_url is null or v_url !~ '^https?://[^\s]+$' then raise exception 'published_url: the address of the article' using errcode = '22023'; end if;
+    v_to := 'published';
+  elsif v_out in ('declined', 'close') then v_to := case v_out when 'close' then 'closed' else 'declined' end;
+  elsif v_out = 'note' then v_to := c.status;
+  else raise exception 'outcome: published, declined, close or note' using errcode = '22023'; end if;
+  update app.outreach_contact set status = v_to, published_url = case when v_out = 'published' then v_url else published_url end, published_at = case when v_out = 'published' then coalesce(published_at, now()) else published_at end,
+         note = case when v_out = 'note' then nullif(left(p ->> 'note', 500), '') else coalesce(nullif(left(p ->> 'note', 500), ''), note) end, updated_at = now() where id = c.id;
+  if v_out <> 'note' then perform app._outreach_take_back(m.id, 'outreach closed', now()) from app.outreach_message m where m.contact_id = c.id and m.state in ('made', 'queued'); end if;
+  insert into app.audit_log (actor, action, subject, detail) values (p_by::text, 'outreach_' || v_out, 'outreach:' || c.id, jsonb_build_object('before', c.status, 'after', v_to, 'published_url', v_url));
+  return jsonb_build_object('ok', true, 'id', c.id);
+end $$;
+
+-- the switch, the sample and the words: an Admin on the page, never an agent. p: {kind, seen: words} | {kind, enabled, daily_max} |
+-- {kind, subject, letter, follow_up, facts} | {story, title, pitch, article, good_until, is_active} | {settings: {total_max, opens, closes, closed_days}}
+create function app.outreach_settings_save(p_by uuid, p jsonb) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare k app.outreach_kind; n app.outreach_kind; v_on boolean; v_total integer; q jsonb := p -> 'settings';
+begin
+  if not app._outreach_admin(p_by) then raise exception 'An Admin does this on the page' using errcode = '42501'; end if;
+  perform app._outreach_lock();
+  if q is not null then
+    update app.outreach_setting set total_max = coalesce((q ->> 'total_max')::integer, total_max), opens = coalesce((q ->> 'opens')::time, opens), closes = coalesce((q ->> 'closes')::time, closes),
+      closed_days = case when q ? 'closed_days' then array(select x::date from jsonb_array_elements_text(q -> 'closed_days') x) else closed_days end, updated_at = now() where one;
+    insert into app.audit_log (actor, action, subject, detail) values (p_by::text, 'outreach_settings', 'outreach', q);
+    return jsonb_build_object('ok', true);
+  end if;
+  if nullif(p ->> 'story', '') is not null then
+    update app.outreach_story set title = coalesce(nullif(btrim(p ->> 'title'), ''), title), pitch = coalesce(nullif(btrim(p ->> 'pitch'), ''), pitch), article = coalesce(nullif(btrim(p ->> 'article'), ''), article),
+           good_until = coalesce(nullif(p ->> 'good_until', '')::date, good_until), is_active = coalesce((p ->> 'is_active')::boolean, is_active), updated_by = p_by, updated_at = now() where slug = p ->> 'story';
+    if not found then raise exception 'Not found' using errcode = 'P0002'; end if;
+    insert into app.audit_log (actor, action, subject, detail) values (p_by::text, 'outreach_story', 'outreach_story:' || (p ->> 'story'), p - 'article');
+    return jsonb_build_object('ok', true);
+  end if;
+  select * into k from app.outreach_kind where kind = p ->> 'kind' for update;
+  if k.kind is null then raise exception 'Not found' using errcode = 'P0002'; end if;
+  if p ? 'seen' then
+    if p ->> 'seen' is distinct from app._outreach_words(k) then raise exception 'The words changed while you read: open the sample again' using errcode = '22023'; end if;
+    if not app._outreach_brand_ok() then raise exception 'Set our name, website and mailing address in the site settings first: every letter must show them' using errcode = '22023'; end if;
+    update app.outreach_kind set seen_at = now(), seen_by = p_by where kind = k.kind returning * into k;
+    insert into app.audit_log (actor, action, subject, detail) values (p_by::text, 'outreach_seen', 'outreach_kind:' || k.kind, jsonb_build_object('words', p ->> 'seen'));
+    return jsonb_build_object('ok', true, 'seen', true);
+  end if;
+  v_on := coalesce((p ->> 'enabled')::boolean, k.enabled);
+  if v_on and not k.enabled then
+    if not app._outreach_brand_ok() then raise exception 'Set our name, website and mailing address in the site settings first: every letter must show them' using errcode = '22023'; end if;
+    if k.seen_at is null then raise exception 'Read the sample letter first' using errcode = '22023'; end if;
+    if k.needs_story and not exists (select 1 from app.outreach_story where is_active and good_until >= current_date) then raise exception 'Switch on a story first: this letter carries one' using errcode = '22023'; end if;
+  end if;
+  select total_max into v_total from app.outreach_setting;
+  if v_on and coalesce(nullif(p ->> 'daily_max', '')::integer, k.daily_max) + (select coalesce(sum(x.daily_max), 0) from app.outreach_kind x where x.enabled and x.kind <> k.kind) > v_total then
+    raise exception 'All kinds together send at most % letters a day: lower this number or another kind''s', v_total using errcode = '22023';
+  end if;
+  if k.enabled and not v_on then perform app.outreach_stop(k.kind, null); end if;
+  update app.outreach_kind set enabled = v_on, enabled_at = case when v_on and not k.enabled then now() else enabled_at end, stopped_reason = case when v_on then null else stopped_reason end,
+         daily_max = coalesce(nullif(p ->> 'daily_max', '')::integer, daily_max), subject = coalesce(nullif(btrim(p ->> 'subject'), ''), subject), letter = coalesce(nullif(btrim(p ->> 'letter'), ''), letter),
+         follow_up = coalesce(nullif(btrim(p ->> 'follow_up'), ''), follow_up), facts = coalesce(p -> 'facts', facts), updated_by = p_by, updated_at = now() where kind = k.kind returning * into n;
+  -- other words switched it off: what waits has the old words
+  if k.enabled and v_on and not n.enabled then perform app.outreach_stop(k.kind, 'The words changed: read the new sample'); end if;
+  insert into app.audit_log (actor, action, subject, detail) values (p_by::text, 'outreach_settings', 'outreach_kind:' || k.kind, jsonb_build_object('before', to_jsonb(k), 'after', to_jsonb(n)));
+  return jsonb_build_object('ok', true, 'enabled', n.enabled);
+end $$;
+
+-- one person asked to be deleted: what we kept of them goes, the stop list stays
+create function app.outreach_forget(p_email text) returns integer language sql security definer set search_path = app, pg_temp as $$
+  with d as (delete from app.outreach_contact where email = lower(btrim(p_email)) or reply_from = lower(btrim(p_email)) returning 1) select count(*)::integer from d $$;
+
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure s, p.prorettype t from pg_proc p where p.pronamespace = 'app'::regnamespace and (p.proname like 'outreach\_%' or p.proname like '\_outreach\_%') loop
+    execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
+    -- a business that pins what the server may call keeps only the calls listed in src/outreach/README.md
+    if f.t <> 'trigger'::regtype then execute format('grant execute on function %s to service_role', f.s); end if;
+  end loop;
+end $$;
