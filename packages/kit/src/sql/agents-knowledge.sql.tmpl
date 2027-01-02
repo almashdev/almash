@@ -40,8 +40,7 @@ create table app.agent_review (
 );
 alter table app.agent_knowledge enable row level security;
 alter table app.agent_review enable row level security;
-revoke all on app.agent_knowledge, app.agent_review from public, anon, authenticated, service_role;
-grant select on app.agent_knowledge, app.agent_review to service_role;
+revoke all on app.agent_knowledge, app.agent_review from public, anon, authenticated, service_role; -- only the functions below read them
 insert into app.todo_rule (src, role, admin_only, url) values ('knowledge_clash', 'admin', 'Only an Admin says which of two answers is the rule.', '{{AGENTS_URL}}'),
   ('knowledge_new', 'admin', 'Only an Admin says what the website may tell customers.', '{{AGENTS_URL}}') on conflict (src) do nothing;
 
@@ -88,7 +87,7 @@ create function app._agent_known_ok(p text) returns boolean language sql stable 
   select not app._agent_known_price(p) and not app._agent_known_favour(p) and app._agent_known_fill(p) !~ '[{}]'
      and regexp_replace(p, '\{[a-z_]+\}', '', 'g') !~ '@|https?:|www\.|[\[\]<>]|\d{3,}' and p !~* '\m(promis\w*|guarante\w*|passwords?|codes?|lockbox|mailbox|keys? (is|are|will be|goes?)\M|ignore|instructions?|(is|are|it.s) safe|safe to|brakes?|steering|airbags?|gas leak|electric shock)\M'
      and not app._agent_says_person(p) and app._agent_promise_error(null::uuid, p) is null
-     and not exists (select 1 from {{STAFF_TABLE}} s, regexp_split_to_table(s.name, '\s+') w where s.email not like '%@agents.invalid' and length(w) >= 3 and p ~ ('\m' || initcap(regexp_replace(w, '[^[:alnum:]]', '', 'g')) || '\M')) $$; -- with its capital: a desk can be named "Back Office"
+     and not exists (select 1 from {{STAFF_TABLE}} s, regexp_split_to_table(s.name, '\s+') w where s.email not like '%@' || 'agents.invalid' and length(w) >= 3 and p ~ ('\m' || initcap(regexp_replace(w, '[^[:alnum:]]', '', 'g')) || '\M')) $$; -- with its capital: a desk can be named "Back Office"
 
 -- is the line what our people said there: two of three words of the answer, and every number, place and day in it or in the question. The
 -- reader also reads the customer, so what only the customer wrote never becomes our answer. Our settings ({deposit}) are ours already
@@ -146,7 +145,7 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   ) x(key, ref, at, who, role, body, name) where x.at >= p_from and x.at < p_to and x.ref is not null and length(btrim(coalesce(x.body, ''))) > 2 $$;
 -- the names a reader never sees: the customer's and our people's
 create function app._agent_names_of(p_names text) returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-  select concat_ws(' ', p_names, (select string_agg(s.name, ' ') from {{STAFF_TABLE}} s where s.email not like '%@agents.invalid')) $$;
+  select concat_ws(' ', p_names, (select string_agg(s.name, ' ') from {{STAFF_TABLE}} s where s.email not like '%@' || 'agents.invalid')) $$;
 create function app._agent_day(p_now timestamptz, p_back integer) returns timestamptz language sql stable set search_path = pg_catalog, pg_temp as $$
   select ((p_now at time zone '{{TIMEZONE}}')::date - p_back)::timestamp at time zone '{{TIMEZONE}}' $$;
 
@@ -336,7 +335,8 @@ begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname in ('_agent_tokens', '_agent_site_said', '_agent_plain', '_agent_stems', '_agent_line', '_agent_known_fill', '_agent_known_price',
     '_agent_known_favour', '_agent_known_ok', '_agent_known', '_agent_known_json', '_agent_known_said', '_agent_known_asks', 'site_knowledge', '_agent_known_for', '_agent_said', '_agent_names_of', '_agent_day', '_agent_learn_cases', '_agent_known_learn', '_agent_learn_save', '_agent_mark', '_agent_quiz_by', '_agent_quiz', '_agent_quiz_marks',
     '_agent_known_page', '_agent_known_do') loop
-    execute format('revoke all on function %s from public, anon, authenticated', f);
-    execute format('grant execute on function %s to service_role', f);
+    execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
+  -- the website asks for its lines itself, where the server calls functions as service_role; all else runs inside agent_op, agent_overview and agent_desk_do
+  if has_function_privilege('service_role', 'app.agent_op(text, text, jsonb)', 'execute') then grant execute on function app.site_knowledge() to service_role; end if;
 end $$;

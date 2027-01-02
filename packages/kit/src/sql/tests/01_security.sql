@@ -33,18 +33,19 @@ select test.eq('a trigger function is never SECURITY DEFINER here',
 
 -- The server role can run what the kit calls. Without these the kit's calls fail on a database with no default privileges.
 select test.ok('service_role may use schema app', has_schema_privilege('service_role', 'app', 'usage'));
--- The inner checks of the agents (agents-words, agents-waiting) are called by app.agent_op only, so nobody gets them.
+-- The inner steps of the agents (agents-words, agents-waiting, agents-knowledge, agents-calls) are called by app.agent_op only, so nobody gets them.
 select test.eq('service_role may execute every app function that is not a trigger function',
   (select coalesce(string_agg(p.oid::regprocedure::text, ', ' order by p.proname), 'none')
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prorettype <> 'trigger'::regtype and not has_function_privilege('service_role', p.oid, 'execute')
-      and p.proname not in ('_agent_from_person', '_agent_given', '_agent_given_error', '_agent_given_plain', '_agent_word_bag', '_agent_said_before', '_agent_included_error', '_agent_words_error', '_agent_promises', '_agent_busy', '_agent_unanswered')),
+      and p.proname not in ('_agent_from_person', '_agent_given', '_agent_given_error', '_agent_given_plain', '_agent_word_bag', '_agent_said_before', '_agent_included_error', '_agent_words_error', '_agent_promises', '_agent_busy', '_agent_unanswered', '_agent_call_who')
+      and p.proname !~ '^_agent_(tokens|site_said|plain|stems|line|known(_.*)?|said|names_of|day|learn_cases|learn_save|mark|quiz(_.*)?)$'),
   'none');
-select test.eq('service_role may read every app table',
+select test.eq('service_role may read every app table but the two that only the agents'' functions read',
   (select coalesce(string_agg(c.relname, ', ' order by c.relname), 'none')
      from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and c.relkind = 'r' and not has_table_privilege('service_role', c.oid, 'select')),
-  'none');
+  'agent_knowledge, agent_review');
 select test.eq('service_role holds no TRUNCATE, REFERENCES or TRIGGER on an app table',
   (select coalesce(string_agg(c.relname, ', ' order by c.relname), 'none')
      from pg_class c join pg_namespace n on n.oid = c.relnamespace

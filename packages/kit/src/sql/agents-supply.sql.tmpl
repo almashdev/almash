@@ -12,10 +12,10 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select coalesce((select r.role from app.agent_role r where r.role = '{{SUPPLY_ROLE}}' and r.enabled and app._agent_trained(r.role)
                       and exists (select 1 from app.agent_tool t where t.role = r.role and t.tool = '{{SUPPLY_OPEN}}')
                       and exists (select 1 from app.agent_tool t where t.role = r.role and t.needs[1] = 'lead' and t.body_key is not null)), '{{ROLE}}') $$;
--- what the person of an item 'lead:<id>@...' is, or null
+-- what the person of an item 'lead:<id>@...' (or '<id>@...') is, or null
 create function app._agent_supply_of(p_ref text) returns text
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-  select app._agent_supply(l) from app.lead l where l.id = case when p_ref ~ '^lead:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(@|$)' then substring(p_ref from 6 for 36)::uuid end $$;
+  select app._agent_supply(l) from app.lead l where l.id = substring(p_ref from '^(?:lead:)?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:@|$)')::uuid $$;
 -- the work of a role, with those leads where they belong
 create function app._agent_work_of(p_role text) returns table (source text, ref text, kind text, title text, detail text, priority integer)
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$

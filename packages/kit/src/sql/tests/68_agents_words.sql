@@ -12,7 +12,7 @@ begin
   end case;
 end $$;
 create or replace function app._agent_work(p_role text) returns table (source text, ref text, kind text, title text, detail text, priority integer) language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text, null::text, null::text, null::text, null::text, null::integer where false $$;
-create or replace function app._agent_people(p_ref text) returns text[] language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text[] $$;
+create or replace function app._agent_people(p_ref text) returns text[] language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select case when p_ref = 'w9' then array['w9@example.test'] end $$;
 create or replace function app._agent_trained(p_role text) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select true $$;
 select app._agent_seed(jsonb_build_object('business', 'Kit', 'rules', 'Be kind.', 'roles', jsonb_build_array(jsonb_build_object('role', 'sales', 'label', 'Sales', 'brief', repeat('Answer the lead. ', 5), 'tools', '[
   {"tool": "read", "call": "own_read", "name": "read", "about": "Reads the chat", "params": {"id": {}}, "required": ["id"], "tag": "chat"},
@@ -84,6 +84,8 @@ insert into app.agent_call (item_id, tool, args, hash, target, state, at) select
 create temp table ay as select pg_temp.item('routine', 'lead:w9@follow-2', 'x') as again, pg_temp.item('staff', null, 'Chat w9', 'Ask again', test.id('staff:AwSales')) as asked;
 select pg_temp.call(again, 'read', '{"id": "w9"}'), pg_temp.call(asked, 'read', '{"id": "w9"}') from ay;
 select test.ok('nearly the same words again are refused', pg_temp.says(again, 'w9', 'Hello, did you get a chance to look at the quote we sent on Monday?') like 'We already sent them nearly these words%') from ay;
+insert into app.agent_call (item_id, tool, args, hash, target, state, at) select pg_temp.item('routine', 'week:' || t, 'x')::uuid, 'write', jsonb_build_object('id', t, 'text', 'Our crew at work on a big order this spring, with the new press.'), 'x', t, 'done', now() - interval '2 days' from unnest(array['caption9', '15550100009', 'a@example.test']) t;
+select test.eq('the same caption again goes to nobody, so it may; a phone number and an email are somebody', (select string_agg(coalesce(left(app._agent_said_before(again::uuid, t, 'Our crew at work on a big order this spring, with the new press.', null), 15), 'passes'), ', ' order by n) from ay, unnest(array['caption9', '15550100009', 'a@example.test']) with ordinality x(t, n)), 'passes, We already sent, We already sent');
 select test.eq('another day is news', pg_temp.says(again, 'w9', 'Hello, did you get a chance to look at the quote we sent on Friday?'), 'passes') from ay;
 select test.eq('a person who asks is not stopped', pg_temp.says(asked, 'w9', 'Hello, did you get a chance to look at the quote we sent on Monday?'), 'passes') from ay;
 insert into app.fx_talk values ('k', 'w9', null, now() - interval '1 day', false, 'Which quote?', 'Dana');
