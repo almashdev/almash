@@ -1,1 +1,11 @@
-{ "datesAfter": "0055", "ignore": { "/careers": "a page of almash.ca, not of the hub: the full address is put before it" } }
+{
+  "datesAfter": "0055",
+  "ignore": {
+    "/careers": "a page of almash.ca, not of the hub: the full address is put before it"
+  },
+  "pages": {
+    "/inbox app.digest_queue": "the morning and end of day summary: it is about everything that waits in the inbox",
+    "/businesses app.customer_code_request": "it is about the customer login of every business: its switch is at the top of this page",
+    "/businesses app.customer_code_use": "it is about the customer login of every business: its switch is at the top of this page"
+  }
+}
