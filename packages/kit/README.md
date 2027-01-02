@@ -20,6 +20,8 @@ Next (REQ-161): `outreach` with `sql/outreach.sql.tmpl`: letters to the press an
 
 0.121.22 (REQ-156): `almash-check-notification-registry` also fails on an alert, To do or email link that opens no page, and on a date written "Jan 02 14:05" (`bin/alert-links.mjs`, `docs/notifications/links.json`): docs/changes/kit-0.121.22.md.
 
+Next (REQ-161): `collect` with `sql/collect.sql.tmpl`: the finance agent asks for what customers owe, from one amount and with one owner of reminders; off until an Admin switches it on: docs/changes/kit-collect-draft.md.
+
 0.124.0 (REQ-158): `sql/heal-back-on.sql.tmpl`: a repair that switched itself off comes back after seven days, job failures are counted for 24 hours, and a plan's To do ends with its month: docs/changes/kit-0.124.0.md.
 
 0.123.0 (REQ-150): a failed job stays visible until its next good run (`heal`, src/heal/README.md); `mail-in/MailAside` with `sql/mail-aside.sql.tmpl`: emails that were set aside, with "This is a customer"; `page-time` with `sql/slow-pages.sql.tmpl`: which staff pages open slowly, one To do a day: docs/changes/kit-0.123.0.md.

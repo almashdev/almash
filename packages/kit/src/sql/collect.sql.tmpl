@@ -1,0 +1,728 @@
+-- The finance agent asks for what customers owe (REQ-161; reference platform REQ-1539, 1476, 1486). Apply after bank-receipts, payments,
+-- role-agents, agents-always-answer and todo-rules, then write the hooks below with the business's own tables.
+--
+-- MONEY RULE. An agent asks. It never records, moves, takes, gives back or promises money, and never says that money arrived.
+-- ONE AMOUNT. What somebody owes comes from app._collect_owed_rows and from nowhere else: write it over app._bank_owed(), which the business
+--   filled already. Every function here reads app.collect_owed, which adds the reasons why somebody is NOT asked.
+-- ONE OWNER OF REMINDERS. app.collect_owner() says who reminds: 'site' (the business's own jobs, and always while this part is off) or 'agent'.
+--   The jobs ask app.collect_site_may_remind(item) before each reminder. What the jobs wrote counts as a request (app._collect_reminded), so
+--   nobody is asked twice after a switch in either direction.
+-- BEING CHECKED IS NOT OWED. A bank transfer that waits for a person, a payment under way and cash that somebody only mentioned stop every
+--   request, and nobody is told that the order is paid.
+-- Everything starts off. Placeholders: {{TIMEZONE}}, {{STAFF_TABLE}}.
+
+create table app.collect_setting (
+  only_one       boolean primary key default true check (only_one),
+  is_on          boolean not null default false,                       -- the agent asks; off: the business's own reminders go on
+  cash_on        boolean not null default false,                       -- cash that was only mentioned becomes a To do
+  disputes_on    boolean not null default false,                       -- the agent answers a card dispute with a complete file
+  started_at     timestamptz,                                          -- when it was switched on: nobody is late before that
+  agent          text not null default 'finance' check (agent ~ '^[a-z][a-z_]{1,30}$'),
+  link_roles     text[] not null default '{finance,cs}',               -- the agents that may make a pay link
+  see_roles      text[] not null default '{finance}',                  -- the staff roles that see the page and stop a request (an Admin always does)
+  gap_hours      integer[] not null default '{20,44,68,92,116,164}' check (cardinality(gap_hours) between 1 and 12 and 20 <= all (gap_hours)), -- the wait after each request; as many requests as there are waits
+  hour_from      integer not null default 9 check (hour_from between 8 and 12),
+  hour_to        integer not null default 20 check (hour_to between 13 and 21),
+  min_cents      bigint not null default 500 check (min_cents >= 100), -- less is left alone
+  at_once        integer not null default 4 check (at_once between 1 and 20),
+  per_day        integer not null default 20 check (per_day between 1 and 200),
+  promise_days   integer not null default 14 check (promise_days between 1 and 31),
+  window_days    integer not null default 30 check (window_days between 7 and 90),
+  window_max     integer not null default 8 check (window_max between 1 and 30), -- requests in any window_days, also when they answer in between or a new debt falls due
+  call_after     integer not null default 3 check (call_after between 1 and 12), -- requests with no answer before a person calls
+  max_sentences  integer not null default 4 check (max_sentences between 2 and 8),
+  ways           text[] not null default '{text,email}' check (ways <@ '{text,email,chat}' and cardinality(ways) > 0), -- the first is used first
+  page_url       text not null default '/staff/collect' check (page_url ~ '^/'),
+  changed_by     uuid references {{STAFF_TABLE}} (id) on delete set null,
+  changed_at     timestamptz
+);
+create index collect_setting_changed_by on app.collect_setting (changed_by);
+insert into app.collect_setting default values;
+
+-- every request that went out: one a person a day
+create table app.collect_ask (
+  id      bigint generated always as identity primary key,
+  person  text not null check (length(person) between 1 and 120),
+  day     date not null,
+  items   text[] not null,
+  cents   bigint not null check (cents > 0), -- what was owed then
+  way     text not null check (way in ('text', 'email', 'chat')),
+  body    text not null check (length(body) between 1 and 2000),
+  item_id uuid references app.agent_item (id) on delete set null,
+  ref     text check (length(ref) <= 200),
+  at      timestamptz not null default now(),
+  unique (person, day)
+);
+create index collect_ask_item on app.collect_ask (item_id);
+create table app.collect_promise (
+  id     bigint generated always as identity primary key,
+  person text not null check (length(person) between 1 and 120),
+  day    date not null,
+  by_id  uuid references {{STAFF_TABLE}} (id) on delete set null,
+  at     timestamptz not null default now()
+);
+create index collect_promise_person on app.collect_promise (person, at desc);
+create index collect_promise_by on app.collect_promise (by_id);
+-- "do not chase": a person, or one item of theirs. It stops the agent and the business's own reminders.
+create table app.collect_stop (
+  id       bigint generated always as identity primary key,
+  person   text check (length(person) between 1 and 120),
+  item     text check (length(item) between 1 and 200),
+  why      text not null check (length(btrim(why)) between 3 and 300),
+  by_id    uuid references {{STAFF_TABLE}} (id) on delete set null,
+  at       timestamptz not null default now(),
+  ended_at timestamptz,
+  ended_by uuid references {{STAFF_TABLE}} (id) on delete set null,
+  check (num_nonnulls(person, item) = 1)
+);
+create unique index collect_stop_open on app.collect_stop (coalesce(person, ''), coalesce(item, '')) where ended_at is null;
+create index collect_stop_by on app.collect_stop (by_id);
+create index collect_stop_ended_by on app.collect_stop (ended_by);
+-- the pay links an agent made: a message may hold one only while it asks for no more than is owed
+create table app.collect_link (
+  id     bigint generated always as identity primary key,
+  url    text not null unique check (length(url) between 1 and 600),
+  item   text not null,
+  person text not null,
+  cents  bigint not null check (cents > 0),
+  by_id  uuid references {{STAFF_TABLE}} (id) on delete set null,
+  at     timestamptz not null default now()
+);
+create index collect_link_person on app.collect_link (person, at desc);
+create index collect_link_by on app.collect_link (by_id);
+-- "we gave money back, and the rest is still owed": a person looked at this item with exactly this sum given back
+create table app.collect_checked (
+  item           text not null check (length(item) between 1 and 200),
+  refunded_cents bigint not null check (refunded_cents > 0),
+  by_id          uuid references {{STAFF_TABLE}} (id) on delete set null,
+  at             timestamptz not null default now(),
+  primary key (item, refunded_cents)
+);
+create index collect_checked_by on app.collect_checked (by_id);
+-- The answers to card disputes: one each time the card company asks. Claimed and not reported for 15 minutes, or reported as unknown: nobody knows
+-- whether it went out, and only a person clears it. It is never sent again by itself.
+create table app.collect_dispute (
+  dispute_id  text primary key check (length(dispute_id) <= 200),
+  claimed_at  timestamptz,
+  unknown_at  timestamptz,
+  claimed_by  uuid references {{STAFF_TABLE}} (id) on delete set null,
+  sent_at     timestamptz,
+  sent_ref    text check (length(sent_ref) <= 200),
+  reopened_at timestamptz
+);
+create index collect_dispute_claimed_by on app.collect_dispute (claimed_by);
+do $$
+declare t text;
+begin
+  foreach t in array array['collect_setting', 'collect_ask', 'collect_promise', 'collect_stop', 'collect_link', 'collect_checked', 'collect_dispute'] loop
+    execute format('alter table app.%I enable row level security', t);
+    execute format('revoke all on app.%I from public, anon, authenticated, service_role', t);
+    execute format('grant select on app.%I to service_role', t);
+  end loop;
+end $$;
+insert into app.todo_rule (src, role, admin_only, url) values
+  ('collect_no_answer', 'finance', null, '/staff/collect'), ('collect_check', 'finance', null, '/staff/collect'), ('cash_not_recorded', 'finance', null, '/staff/collect'),
+  ('collect_unanswered', 'finance', null, '/staff/collect'), ('collect_dispute', 'finance', null, '/staff/collect'),
+  ('collect_late', 'admin', 'Only an Admin switches the agents on and changes their limits.', '/staff/collect')
+on conflict (src) do nothing;
+
+-- ------------------------------------------------------------------------------------------------ the business writes these again (same signatures)
+-- THE ONE AMOUNT: one row for each open item of each customer. open_cents: all that is left of it. due_cents: what is due by now (a payment plan:
+-- only the payments that are due; else the same). person: the customer's own key in letters, digits, _ : . - (never an email address). since: when it
+-- became due. url: the customer's own page to pay it. hold: why nobody asks for it, in the business's words (a transfer they told us about starts
+-- with "being checked"; an insurer pays; not accepted yet; a test record is not listed at all). What was never accepted or ordered is no debt.
+create function app._collect_owed_rows(p_now timestamptz) returns table (item text, number text, person text, names text[], what text, open_cents bigint, due_cents bigint, since timestamptz, url text, hold text)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ /* not written yet */
+  select null::text, null::text, null::text, null::text[], null::text, null::bigint, null::bigint, null::timestamptz, null::text, null::text where false $$;
+-- What the sum is made of: every charge, and what was paid or taken from a deposit with a minus. The lines add up to open_cents, or nothing is shown.
+create function app._collect_lines(p_item text) returns table (label text, cents bigint)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text, null::bigint where false $$;
+-- Every key of this human: other accounts with the same email or phone, and their conversations as the agents name them ('chat:<id>').
+create function app._collect_keys(p_person text) returns text[]
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select array[p_person] $$;
+-- The same rows for the customer of ONE item: that item and all else they owe, also on their other accounts. The reminders of the site ask for it once
+-- for each reminder. Left as it is, it reads everybody each time: write it with the item in the where.
+create function app._collect_owed_near(p_item text, p_now timestamptz) returns table (item text, number text, person text, names text[], what text, open_cents bigint, due_cents bigint, since timestamptz, url text, hold text)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  with r as materialized (select * from app._collect_owed_rows(p_now)), k as (select array_agg(x) as keys from r cross join lateral unnest(app._collect_keys(r.person) || r.person) x where r.item = p_item)
+  select r.* from r cross join k where r.item = p_item or app._collect_keys(r.person) || r.person && k.keys $$;
+-- What was written and said with them since a moment. who: customer, staff, agent, site (our automatic mail) or note (a note of staff, not sent).
+create function app._collect_words(p_person text, p_from timestamptz) returns table (at timestamptz, who text, way text, item text, body text)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ /* not written yet */ select null::timestamptz, null::text, null::text, null::text, null::text where false $$;
+-- When the business's own reminders about money owed went to them since a moment. Each counts as a request.
+create function app._collect_reminded(p_person text, p_from timestamptz) returns setof timestamptz
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ /* not written yet */ select null::timestamptz where false $$;
+-- How they can be reached now, after stops, bounces and consent: some of text, email, chat.
+create function app._collect_ways(p_person text) returns text[]
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ /* not written yet */ select '{}'::text[] $$;
+-- Send one request the way any message of staff is sent, and answer its id. It raises when it cannot: then nothing is written down.
+create function app._collect_send(p_staff uuid, p_person text, p_way text, p_body text) returns text
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$ begin raise exception 'This business does not send requests here yet.' using errcode = 'P0001'; end $$;
+-- The business's own page where the customer pays this much of this item. It charges nothing: the customer pays there.
+create function app._collect_link(p_staff uuid, p_item text, p_cents bigint) returns text
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$ begin raise exception 'This business makes no pay links here yet. Use the page of the item.' using errcode = 'P0001'; end $$;
+-- Cash for this item was recorded since a moment.
+create function app._collect_cash_recorded(p_item text, p_number text, p_since timestamptz) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select exists (select 1 from app.payment p where p.reference in (p_item, p_number) and p.kind = 'manual' and p.method = 'cash' and p.status = 'succeeded' and p.created_at > p_since) $$;
+-- The file of a card dispute, part by part. No part at all means that there is no file.
+create function app._collect_dispute_file(p_dispute text) returns table (part text, done boolean)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text, null::boolean where false $$;
+
+-- ------------------------------------------------------------------------------------------------ reading words
+create function app._collect_money(p_cents bigint) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select case when p_cents < 0 then '-' else '' end || '$' || to_char(abs(p_cents) / 100.0, 'FM999,999,990.00') $$;
+-- every amount in a text, in cents: $700, 700 $, CAD 700, 700 dollars, 1,200.50 and 700,50 $
+create function app._collect_amounts(p_body text) returns bigint[] language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(array_agg(distinct round(replace(regexp_replace(m[1], ',(\d{1,2})$', '.\1'), ',', '')::numeric * 100)::bigint), '{}') from (
+    select regexp_matches(coalesce(p_body, ''), '\$\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,9}(?:[.,]\d{1,2}(?!\d))?)', 'g') union all
+    select regexp_matches(coalesce(p_body, ''), '(?<!\d\s?\$?\s?)\m(?:cad|usd)\s?:?\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,9}(?:[.,]\d{1,2}(?!\d))?)', 'gi') union all
+    select regexp_matches(coalesce(p_body, ''), '(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,9}(?:[.,]\d{1,2})?)\s?(?:\$|(?:dollars?|bucks|cad|usd)\M)', 'gi')) q(m) $$;
+-- The amounts that stand beside "owe", "pay" or "due" in one sentence, with no other amount between them: a word before it, or "is due" behind it
+create function app._collect_beside(p_body text) returns bigint[] language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with s as (select x as s, regexp_split_to_array(x, k.amount, 'i') as words, k.amount from regexp_split_to_table(coalesce(p_body, ''), '[.!?]+(?=\s|$)|\n+') x
+    cross join (select '(?:\$\s?|\m(?:cad|usd)\s?:?\s?\$?)(?:\d{1,3}(?:,\d{3})+|\d{1,9})(?:[.,]\d{1,2}(?!\d))?(?:\s?(?:\$|(?:cad|usd|dollars?)\M))?|(?<![\d.,])(?:\d{1,3}(?:,\d{3})+|\d{1,9})(?:[.,]\d{1,2}(?!\d))?\s?(?:\$|(?:dollars?|bucks|cad|usd)\M)'::text as amount) k)
+  select coalesce(array_agg(distinct a), '{}') from s cross join lateral regexp_matches(s.s, '(' || s.amount || ')', 'gi') with ordinality m(m, i) cross join lateral unnest(app._collect_amounts(m.m[1])) a
+   where s.words[i] ~* '\m(owes?|owed|owing|pay|payable|due|unpaid|outstanding|balance|doi[st]|devez|payer|solde|impay\w*)\M'
+      or s.words[i + 1] ~* case when i + 1 = cardinality(s.words) then '^[^,;:]{0,40}\m(owes?|owed|owing|pay|payable|due|unpaid|outstanding|balance|payer|impay\w*)\M' else '^[^,;:]{0,40}\m(owed|owing|payable|due|unpaid|outstanding|impay\w*)\M' end $$;
+-- The amounts a customer offers to pay from now on: "I can send $120 on Friday". What they paid, were told, or ask about is no offer.
+create function app._collect_offers(p_body text) returns bigint[] language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(array_agg(distinct a), '{}') from regexp_split_to_table(regexp_replace(translate(lower(coalesce(p_body, '')), chr(8216) || chr(8217), ''''''), '(\d)[.,](\d{1,2})(?!\d)', '\1_\2', 'g'), '[.!?;\n]+|,\s|\m(?:and|but|et|mais)\M') s
+   cross join lateral unnest(app._collect_amounts(replace(s, '_', '.'))) a
+   where s ~ '(\m(can|could|will|may|might|want to|would like to|going to|gonna|able to|let me|plan to|planning to|offer to|peux|vais|pourrais|veux)|''(ll|d))\M.{0,30}\m(pay|send|do|give|transfer|e-?transfer|make|manage|afford|put|drop|bring|payer|envoyer|verser|donner|faire)\M|\m(i am|i''m|we are|we''re) (paying|sending|transferring)\M|\mi (pay|send) you\M'
+     and s !~ '\m(paid|sent|gave|already|yesterday|ago|refund\w*|back|cannot|not|never|no)\M|n''t\M|\m(can|could|will|would) you\M|\mwill (i|we)\M|\m(pay|send|give) me\M|\mne\M.*\mpas\M' $$;
+-- a message of ours that asks for money (an answer about a price, and a receipt, are no request)
+create function app.collect_asks(p_body text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select cardinality(app._collect_amounts(p_body)) > 0 and p_body ~* '\m(pay|unpaid|owed?|owes|owing|still due|is due|still open|outstanding|balance|payer|impay\w*)\M'
+         and p_body !~* '(paid in full|payment received|(we|have) (got|received) your)' $$;
+-- "thanks" is no answer
+create function app._collect_closer(p_body text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(p_body, '') ~* '^\W*((ok(ay)?|k|thanks?|thank you|thx|ty|merci|d''accord|great|perfect|good|cool|noted|got it|sounds good|you too|so much|very much|again|have a (good|great|nice) (day|one|night|weekend|evening))\W*)+$' $$;
+-- The part of a sentence that tells that cash was paid. A question, and a wish, a condition or a "not" before the verb, tell nothing; cash for
+-- fuel, a ticket or a tip is not ours.
+create function app.collect_says_cash(p_body text) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select btrim(s) from regexp_split_to_table(regexp_replace(left(coalesce(p_body, ''), 6000), '([.!?])(\s|$)', E'\\1\n', 'g'), '\n+') l cross join lateral regexp_split_to_table(l, '[,;]\s|\mbut\M') s
+   where s ~* '\m(paid|gave|given|handed|took|taken|received|collected|got)\M.{0,60}\mcash\M|\m(pay|donn|remis)\S* .{0,60}(comptant|en esp.ces)|\mcash\M.{0,40}\m(paid|given|received|collected|taken|handed)\M'
+     and l !~ '\?\s*$'
+     and s !~* '(\m(no|not|never|nobody|pas|can|could|cannot|will|would|should|might|if|whether|want|wants|wanted|asked|prefer|unless|until)|n[''’]t|[''’](ll|d))\M(\W+\w+){0,4}?\W+(paid|gave|given|handed|took|taken|received|receive|collected|got|cash|comptant)\M'
+     and s !~* '\m(gas|fuel|parking|tickets?|tolls?|tow\w*|tips?|food|uber|taxi)\M'
+   limit 1 $$;
+
+-- ------------------------------------------------------------------------------------------------ who owes, and why somebody is not asked
+-- p_item: only the customer of this item, small and early items too (for the reminders of the site).
+create function app._collect_back(p_item text, p_number text) returns bigint -- what was given back of the payments on this item
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce(sum(p.refunded_cents), 0)::bigint from app.payment p where p.reference in (p_item, p_number) and p.kind in ('charge', 'manual') and p.status = 'succeeded' $$;
+create function app.collect_owed(p_now timestamptz default now(), p_person text default null, p_item text default null)
+returns table (item text, number text, person text, names text[], what text, open_cents bigint, due_cents bigint, since timestamptz, url text, hold text)
+language sql stable security definer set search_path = pg_catalog, pg_temp set jit = off as $$
+  with o as materialized (
+    select r.*, app._collect_keys(r.person) as keys from (select * from app._collect_owed_rows(p_now) where p_item is null union all select * from app._collect_owed_near(p_item, p_now) where p_item is not null) r cross join app.collect_setting s
+     where r.item is not null and r.person is not null and (p_item is not null or r.due_cents >= s.min_cents and r.since <= p_now)
+  ), pay as materialized (  -- what the kit's own payment tables know about these items
+    select o.item,
+      -- a card that is being charged now, or a transfer, cheque or bank payment that nobody confirmed
+      bool_or(p.status = 'pending' and p.kind in ('charge', 'manual') and p.created_at > p_now - case when p.method = 'card' then interval '1 hour' else interval '14 days' end) as pending,
+      bool_or(p.kind = 'refund' and p.status = 'pending') as refunding,
+      bool_or(exists (select 1 from app.payment_dispute d where d.payment_id = p.id and d.status not in ('won', 'lost', 'closed', 'warning_closed', 'prevented'))) as disputed
+      from o join app.payment p on p.reference in (o.item, o.number) group by o.item
+  ), bank as materialized (  -- an e-Transfer that waits for a person and may be theirs: its number, the full name, or exactly the amount in the last days
+    select distinct o.item from o join app.bank_receipt b on b.status = 'new' and (
+        regexp_replace(upper(o.number), '[^A-Z0-9]', '', 'g') = any (app._mail_numbers(b.memo))
+        or exists (select 1 from unnest(o.names) n where app._bank_name(n) = app._bank_name(b.sender_name))
+        or b.amount_cents in (o.due_cents, o.open_cents) and b.sent_at > p_now - interval '5 days')
+  ), one as (
+    select o.*, case
+        when o.person !~ '^[A-Za-z0-9_:.-]{1,120}$' then 'the key of this customer has a character that is not allowed'
+        when exists (select 1 from app.collect_stop x where x.ended_at is null and (x.item = o.item or x.person = any (o.keys || o.person))) then 'a note says: do not chase'
+        when exists (select 1 from app.agent_person_only x where x.conv = any (o.keys || o.person)) then 'only a person writes to this customer'
+        else nullif(btrim(o.hold), '') end as own,
+      case when o.hold like 'being checked%' then o.hold
+        when exists (select 1 from bank where bank.item = o.item) then 'being checked: a bank transfer waits for a person'
+        when coalesce(pay.pending, false) then 'being checked: a payment is under way'
+        when exists (select 1 from app.todo t where t.source = 'cash_not_recorded:' || o.item and t.done_at is null) then 'being checked: somebody says that cash was paid'
+        when coalesce(pay.refunding, false) then 'a refund is open'
+        when coalesce(pay.disputed, false) then 'a card dispute is open' end as whole,
+      -- money that we gave back counts as owed again, and is often no debt: a person lowers the total, or marks that it is owed
+      case when b.cents > 0 and not exists (select 1 from app.collect_checked c where c.item = o.item and c.refunded_cents = b.cents) then 'we gave money back: the total may be too high' end as back
+      from o left join pay on pay.item = o.item cross join lateral (select app._collect_back(o.item, o.number) as cents) b
+  )
+  select a.item, a.number, a.person, a.names, a.what, a.open_cents, least(a.due_cents, a.open_cents), a.since, a.url,
+         -- a transfer, a refund or a dispute on one item stops the questions about all of them
+         coalesce(a.own, a.whole, (select min(z.whole) from one z where z.whole is not null and (z.person = a.person or z.keys && a.keys)), a.back)
+    from one a where p_person is null or a.person = p_person or p_person = any (a.keys) $$;
+
+-- The lines a sum is made of, for the customer's pay page and for the agents. Null when it cannot be shown truthfully: the lines do not add up,
+-- more is asked than is open, or somebody checks it now.
+create function app.collect_lines(p_item text, p_ask bigint default null, p_now timestamptz default now()) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare o record; v_rows jsonb; v_sum bigint;
+begin
+  select * into o from app.collect_owed(p_now) x where x.item = p_item limit 1;
+  if o.item is null or (o.hold is not null and o.hold <> 'a note says: do not chase') or p_ask > o.open_cents or p_ask <= 0 then return null; end if;
+  select jsonb_agg(jsonb_build_object('label', left(l.label, 120), 'cents', l.cents)), sum(l.cents) into v_rows, v_sum from app._collect_lines(p_item) l where l.cents <> 0;
+  if v_rows is null or v_sum is distinct from o.open_cents then return null; end if;
+  return v_rows || jsonb_build_array(jsonb_build_object('label', 'Still open', 'cents', o.open_cents, 'total', true))
+    || case when coalesce(p_ask, o.due_cents) < o.open_cents then jsonb_build_array(jsonb_build_object('label', case when p_ask is null then 'Due now' else 'This payment' end, 'cents', coalesce(p_ask, o.due_cents), 'total', true)) else '[]'::jsonb end;
+end $$;
+create function app._collect_line_words(p_item text, p_now timestamptz) returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select string_agg((x ->> 'label') || ' ' || app._collect_money((x ->> 'cents')::bigint), '; ' order by i) from jsonb_array_elements(app.collect_lines(p_item, null, p_now)) with ordinality q(x, i) $$;
+
+-- The last day they named, and until when it holds. It stands for what was due when they named it: what falls due later is asked for by itself.
+create function app._collect_promised(p_keys text[], p_now timestamptz) returns table (at timestamptz, day date, until timestamptz)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select q.at, q.day, ((q.day + 1) + time '10:00') at time zone '{{TIMEZONE}}' from (
+    select p.at, least(p.day, (p.at at time zone '{{TIMEZONE}}')::date + s.promise_days) as day from app.collect_promise p cross join app.collect_setting s where p.person = any (p_keys) and p.at <= p_now order by p.at desc limit 1) q $$;
+
+-- ------------------------------------------------------------------------------------------------ one line a person
+-- cents and numbers: all they owe. ask_cents and ask_items: what a request is about now, without what they named a day for. asked_us: their question
+-- that nobody answered yet.
+-- p_mine: the item an agent works on now, which does not stand in its own way.
+create function app.collect_rows(p_now timestamptz default now(), p_mine uuid default null)
+returns table (person text, names text, cents bigint, numbers text, asks integer, last_ask timestamptz, state text, due_at timestamptz, via text, promised date, ask_cents bigint, ask_items text[], asked_us timestamptz)
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp set jit = off as $$
+#variable_conflict use_column
+declare s app.collect_setting; v_today date := (p_now at time zone '{{TIMEZONE}}')::date;
+begin
+  select * into s from app.collect_setting;
+  return query
+  with item as materialized (select o.* from app.collect_owed(p_now) o where o.hold is null
+  ), who as materialized (
+    select w.*, q.at as promised_at, q.day as promised, q.until from (select i.person, array(select distinct k from unnest(app._collect_keys(i.person) || i.person) k where k is not null) as keys from item i group by i.person) w
+      left join lateral app._collect_promised(w.keys, p_now) q on true
+  ), split as materialized (  -- now: nobody named a day for it, or that day is over. Nothing is left then: all of it waits for that day
+    select i.*, w.keys, w.promised_at, w.promised, w.until, i.now or not bool_or(i.now) over (partition by i.person) as asks
+      from (select i.*, not coalesce(i.since <= w.promised_at and p_now < w.until, false) as now from item i join who w on w.person = i.person) i join who w on w.person = i.person
+  ), keyed as materialized (
+    select o.person, o.keys, max(o.names[1]) as names, sum(o.due_cents)::bigint as cents, string_agg(o.number, ', ' order by o.since, o.number) as numbers, array_agg(o.number) as nums, max(o.since) filter (where o.asks) as since,
+           sum(o.due_cents) filter (where o.asks)::bigint as ask_cents, array_agg(o.item order by o.since) filter (where o.asks) as ask_items,
+           max(o.promised) filter (where o.asks and o.since <= o.promised_at) as promised, max(o.until) filter (where o.asks and o.since <= o.promised_at) as until
+      from split o group by o.person, o.keys
+  ), one as materialized (  -- two accounts of one person: the larger debt first
+    select k.* from keyed k where not exists (select 1 from keyed x where x.person <> k.person and x.keys && k.keys and (x.cents, x.person) > (k.cents, k.person))
+  ), said as materialized (
+    select o.*, h.*, r.reminded from one o
+      cross join lateral (
+        select max(w.at) filter (where w.who = 'customer' and not app._collect_closer(w.body)) as last_in, max(w.at) filter (where w.who in ('staff', 'agent')) as last_out,
+               coalesce(array_agg(w.at) filter (where w.who in ('staff', 'agent') and w.way is distinct from 'call' and app.collect_asks(w.body)), '{}') as wrote,
+               (array_agg(w.way order by w.at desc) filter (where w.who in ('staff', 'agent') and app.collect_asks(w.body)))[1] as wrote_by
+          from app._collect_words(o.person, p_now - interval '1 year') w where w.at <= p_now) h
+      cross join lateral (select coalesce(array_agg(x), '{}') as reminded from app._collect_reminded(o.person, p_now - interval '1 year') x where x <= p_now) r
+  ), asked as materialized (
+    select d.*, greatest(d.last_in, d.since) as round_at,
+           d.wrote || d.reminded || array(select a.at from app.collect_ask a where a.person = any (d.keys) and a.at <= p_now) as times,
+           coalesce((select a.way from app.collect_ask a where a.person = any (d.keys) and a.at <= p_now order by a.at desc limit 1), d.wrote_by) as ask_by
+      from said d
+  ), facts as materialized (
+    select a.*, (select count(distinct (t at time zone '{{TIMEZONE}}')::date) from unnest(a.times) t where t > a.round_at)::integer as n, (select max(t) from unnest(a.times) t) as last_ask,
+           -- the limit for any window: the day of the request that has to leave it first
+           (select x.t + make_interval(days => s.window_days) from (select max(t) as t from unnest(a.times) t where t > p_now - make_interval(days => s.window_days) group by (t at time zone '{{TIMEZONE}}')::date order by 1 desc offset s.window_max - 1 limit 1) x) as room_at,
+           array(select w from unnest(s.ways) with ordinality u(w, i) where w = any (app._collect_ways(a.person)) order by i) as can,
+           array(select 'collect:' || k from unnest(a.keys) k) as refs
+      from asked a
+  ), flags as (
+    select f.*,
+           exists (select 1 from app.agent_item e where e.source = 'inbox' and e.status = 'done' and split_part(e.source_ref, '@', 1) = any (f.keys) and e.created_at >= f.last_in) as read_it,
+           exists (select 1 from app.agent_item e where e.id is distinct from p_mine and e.status in ('queued', 'running')
+                     and (split_part(e.source_ref, '@', 1) = any (f.keys || f.refs) or e.source in ('staff', 'todo', 'inbox') and exists (select 1 from unnest(f.nums) x where position(lower(x) in lower(concat_ws(' ', e.title, e.detail))) > 0))) as busy,
+           exists (select 1 from app.todo t where t.done_at is null and t.source like 'agent\_handback:%' and split_part(t.source, ':', 2) is not null
+                     and substr(t.source, length('agent_handback:' || split_part(t.source, ':', 2) || ':') + 1) = any (f.keys || f.refs)) as with_person,
+           exists (select 1 from app.agent_item e where e.id is distinct from p_mine and e.source = 'routine' and e.status <> 'cancelled' and e.source_ref = any (select r || '@' || v_today from unnest(f.refs) r)) as ran_today,
+           -- runs that ended with nothing sent since we last asked
+           (select count(*) from app.agent_item e where e.source = 'routine' and split_part(e.source_ref, '@', 1) = any (f.refs) and e.status in ('done', 'handed_back', 'failed') and e.created_at > greatest(f.round_at, f.last_ask)
+               and not exists (select 1 from app.collect_ask a where a.item_id = e.id)) as blank
+      from facts f
+  ), timed as (
+    select f.*, greatest(f.since + interval '3 hours', s.started_at, f.last_in + interval '1 hour', f.last_out + interval '3 hours',
+                         f.last_ask + make_interval(hours => s.gap_hours[greatest(1, least(f.n, cardinality(s.gap_hours)))]),
+                         f.until, f.room_at) as due from flags f
+  )
+  select t.person, t.names, t.cents, t.numbers, t.n, t.last_ask,
+         case when cardinality(t.can) = 0 then 'no way to write'
+              when t.last_in > coalesce(t.last_out, '-infinity') and not t.read_it then 'waits for our answer'
+              when t.ran_today or (t.last_ask at time zone '{{TIMEZONE}}')::date = v_today then 'done today'
+              when t.busy then 'with an agent'
+              when t.with_person then 'a person looks at it'
+              when t.n >= cardinality(s.gap_hours) then 'no answer'
+              when t.blank >= 3 then 'not sent'
+              when t.due > p_now then case when t.promised >= v_today then 'promised' else 'resting' end
+              else 'due' end,
+         t.due, case when cardinality(t.can) > 1 and t.n >= 2 and t.ask_by = t.can[1] then t.can[2] else t.can[1] end, t.promised, t.ask_cents, t.ask_items,
+         case when t.last_in > coalesce(t.last_out, '-infinity') and not t.read_it then t.last_in end
+    from timed t;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ who reminds
+-- The agent only while the switch is on AND its agent runs. Switch either off and the business's own reminders go on by themselves.
+create function app.collect_owner() returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select case when s.is_on and exists (select 1 from app.agent_role r where r.role = s.agent and r.enabled and not r.preview_only) then 'agent' else 'site' end from app.collect_setting s $$;
+-- Asked by the business's own reminder jobs before each reminder. Never while the agent owns them; never to somebody who is on hold, who named a day
+-- for this item, or whom the agent asked in the last three days. It reads the customer of this one item (app._collect_owed_near), nobody else.
+create function app.collect_site_may_remind(p_item text, p_now timestamptz default now()) returns boolean
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare o record; v_keys text[];
+begin
+  if app.collect_owner() <> 'site' or exists (select 1 from app.collect_stop x where x.ended_at is null and x.item = p_item) then return false; end if;
+  select * into o from app.collect_owed(p_now, null, p_item) x where x.item = p_item limit 1;
+  if o.item is null then return true; end if;
+  if o.hold is not null then return false; end if;
+  v_keys := app._collect_keys(o.person) || o.person;
+  return not exists (select 1 from app.collect_ask a where a.person = any (v_keys) and a.at > p_now - interval '72 hours')
+     and not exists (select 1 from app._collect_promised(v_keys, p_now) q where o.since <= q.at and p_now < q.until);
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ what an agent may write
+-- Null when it may go out. p_ask: this is a request, so it names the amount and is short. The engine also runs it on any other message about money to somebody who owes.
+create function app.collect_text_error(p_person text, p_body text, p_ask boolean default true, p_now timestamptz default now()) returns text
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  t text := translate(coalesce(p_body, ''), chr(8216) || chr(8217) || chr(700), ''''''''); w text; s app.collect_setting; v_said bigint[] := app._collect_amounts(p_body); v_open bigint[]; v_parts bigint[] := '{}'; v_offered bigint[]; v_all bigint; v_hold text; u text; x text; c bigint; v_quiet date;
+begin
+  select * into s from app.collect_setting;
+  -- the words alone: no links, and no point inside an amount that would end a sentence
+  w := regexp_replace(regexp_replace(t, 'https?://\S+', ' ', 'gi'), '(\d)[.,](\d)', '\1\2', 'g');
+  -- a request leaves out what they named a day for
+  select array_agg(o.due_cents) filter (where o.hold is null and not o.quiet), sum(o.due_cents) filter (where o.hold is null and not o.quiet), min(o.hold), max(o.day) filter (where o.hold is null and o.quiet) into v_open, v_all, v_hold, v_quiet
+    from (select z.*, q.day, p_ask and coalesce(z.since <= q.at and p_now < q.until, false) as quiet from app.collect_owed(p_now, p_person) z left join lateral app._collect_promised(app._collect_keys(z.person) || z.person, p_now) q on true) o;
+  if btrim(t) = '' then return 'Write the message.'; end if;
+  if t ~ ('[' || chr(8211) || chr(8212) || ']') then return 'Write it without a long dash.'; end if;
+  if v_open is null then
+    if p_ask and v_quiet is not null then return 'They named a day: ' || to_char(v_quiet, 'FMMonth FMDD') || '. Ask for nothing until then.'; end if;
+    if p_ask then return case when v_hold is null then 'Nothing is owed now. Ask for nothing.' else 'Nobody asks this customer for money now: ' || v_hold || '. Ask for nothing.' end; end if;
+    if w ~* '\m(you (still )?owe|owing|outstanding|unpaid|overdue|past due|still (due|open|to pay)|remaining balance|impay\w*)\M' then return 'The record says that nobody asks this person for money now. Leave the money out.'; end if;
+  end if;
+  if w ~* '\m(police|court|lawyers?|attorney|legal (action|steps?|notice)|lawsuit|sue|sued|small claims|bailiff|collections?( agency)?|debt collector|final (notice|warning|reminder)|last (warning|chance|notice)|late fees?|penalt\w+|interest|credit (bureau|score|report|rating|file)|repossess\w*|lien|seiz\w+|garnish\w*|consequences|further action|huissier|tribunal|avocat|poursuites?|dernier (avis|rappel)|pénalité\w*|intérêts)\M'
+     or w ~* '\m(we|i)(''ll| will| may| must| have to| are going to)\M[^.!?]{0,40}\m(suspend|cut off|cancel|block|report|escalate|stop your|lock)' then
+    return 'No threat, fee or last warning. Say what it is for, the amount and where to pay.'; end if;
+  if w ~* '\m(discount\w*|waiv\w+|\d+ ?% off|payment plans?|instal?lments?|pay (half|part|some)|(in|into) (two|three|four|2|3|4) (parts|payments)|split (it|the|this)|whatever you can|what you can|settle for|knock\w* off|rabais|plan de paiement|versements)\M' then
+    return 'No discount and no plan. Hand back what they ask for.'; end if;
+  if w ~* '\m(pay\w*|settle|send|transfer|owe|owed|due)\M[^.!?]{0,40}(?<!\mno )(?<!\mnot )\m(later|whenever|any ?time|next (week|month)|when (you can|it suits|you are ready|you''re ready)|at your (own )?(pace|convenience)|plus tard|quand vous (pouvez|voulez))\M|\m(later|whenever|any ?time)\M[^.!?]{0,20}\m(pay|settle)\M|\m(more|extra) time\M|\mgrace period\M|\m(pay\w*|balance|money|it|that|this|we) (can|could|will) wait\M|\mno deadline\M'
+     or (p_ask or cardinality(v_said) > 0 or w ~* '\m(pay\w*|owe|balance|money)\M') and w ~* '\mno (rush|hurry|pressure)\M|\mtake your time\M|\mprenez votre temps\M|\mpas (de |d'')?(presse|urgence)\M' then
+    return 'Give no time: say when they can pay only with the day they named.'; end if;
+  if w ~* '\m(we|i)(''ll|''ve| will| have| can| could| would| are going to|''re going to)?( just| also)? (charg|bill|debit|run|us|tak)(e|ed|ing)?\M[^.!?]{0,25}\m(card|deposit|account)\M|\mcard (we have )?on file\M' then
+    return 'Nobody charges a card or a deposit here. The customer pays on the page.'; end if;
+  if w ~* '\m(free|gratuit\w*)\M' then return 'Do not use the word "free".'; end if;
+  if w ~* '(paid in full|payment (was |is |has been |went )?(received|confirmed|through|complete)|(we|i)(''ve| have)? (got|received|confirmed|recorded) (your|the) (\w+ )?(payment|transfer|money|cash)|\m(is|are|was|been|now) (now |already |fully )?paid\M|all (paid|settled))' then
+    return 'Never say that it is paid or received: a person confirms money.'; end if;
+  if w ~* '(\m(not|never|no)|n''t)\M[^.!?]{0,30}\m(received?|arrived?|got|get|reached|see|seen|find|come|came)\M[^.!?]{0,30}(payment|transfer|money|cash|it\M)|(payment|transfer|money|cash)[^.!?]{0,25}(\m(not|never)|n''t)\M[^.!?]{0,20}\m(received|arrived?|come|came|reach\w*|here|in)\M' then
+    return 'Never write that a payment did not reach us. Ask once for the day and the name it was sent under.'; end if;
+  if w ~* '\myou(''ve| have)?( still)? (fail\w*|ignor\w+|refus\w+|forg[eo]t\w*|promised)\M|\myou(''ve| have)? not (replied|answered|responded|paid)\M|\myou (did not|didn''t|haven''t|never) (repl\w+|answer\w*|respond\w*|pa(y|id))\M|\m(disappoint\w*|unacceptable|again and again)\M' then
+    return 'No reproach. Say what it is for, the amount and where to pay.'; end if;
+  for x in select btrim(q) from regexp_split_to_table(lower(w), '(?<=[.!?])\s+|\n+') q loop
+    if app._agent_gives(x, lower(w)) is not null then return 'Only a person gives money, time or a credit: "' || left(x, 120) || '".'; end if;
+  end loop;
+  -- amounts: what is owed now, or the part they offered. What the sum is made of is said only beside that sum: a total or a paid part is never the debt
+  if v_open is not null then
+    v_open := v_open || v_all;
+    select coalesce(array_agg(abs((l ->> 'cents')::bigint)), '{}') into v_parts from app.collect_owed(p_now, p_person) o cross join lateral jsonb_array_elements(coalesce(app.collect_lines(o.item, null, p_now), '[]'::jsonb)) l where o.hold is null;
+  end if;
+  select coalesce(array_agg(distinct a), '{}') into v_offered from app._collect_words(p_person, p_now - interval '14 days') z cross join lateral unnest(app._collect_offers(z.body)) a
+   where z.who = 'customer' and z.at <= p_now and a between s.min_cents and coalesce(v_all, 0);
+  if v_open is not null or v_hold is not null then
+    select max(a) into c from unnest(app._collect_beside(t)) a where a > coalesce(v_all, 0);
+    if c is not null then return format('%s is more than is due: do not write it beside "owe", "pay" or "due". Due now: %s.', app._collect_money(c), app._collect_money(coalesce(v_all, 0))); end if;
+  end if;
+  foreach c in array v_said loop
+    continue when c = any (coalesce(v_open, '{}')) or c = any (v_offered) or c = any (v_parts) and v_said && v_open;
+    -- not a request and nothing is asked: a price is not ours to judge here
+    continue when not p_ask and v_open is null;
+    return format('%s is not what they owe. They owe %s now.', app._collect_money(c), app._collect_money(v_all));
+  end loop;
+  if p_ask and not (v_said && (v_open || v_offered)) then return format('Name the amount: %s.', app._collect_money(v_all)); end if;
+  if p_ask and (select count(*) from regexp_split_to_table(btrim(t), '(?<=[.!?])\s+|\n+') q where btrim(q) <> '') > s.max_sentences then return format('Keep it to %s short sentences.', s.max_sentences); end if;
+  if p_ask and exists (select 1 from app.collect_ask a where a.person = any (app._collect_keys(p_person) || p_person) and lower(regexp_replace(a.body, '\W+', ' ', 'g')) = lower(regexp_replace(p_body, '\W+', ' ', 'g'))) then return 'They got these same words already. Say something new.'; end if;
+  -- a link, a web address without https, or an email address: the page of what they owe, or one that was made for it and asks no more than is owed today
+  for u in select regexp_replace(rtrim(m[1], '.,;:!?)'), '^https?://', '', 'i') from regexp_matches(t, '((?:https?://[^\s<>"]+)|[^\s<>"(]+@[^\s<>")]+|(?<![[:alnum:]@.-])(?:[[:alnum:]-]+\.)+[[:alpha:]]{2,24}(?![[:alnum:]])(?:[/?#:][^\s<>"]*)?)', 'gi') m loop
+    continue when exists (select 1 from app.collect_owed(p_now, p_person) o where o.hold is null and regexp_replace(o.url, '^https?://', '', 'i') = u);
+    if exists (select 1 from app.collect_link k join app.collect_owed(p_now, p_person) o on o.item = k.item and o.hold is null where regexp_replace(k.url, '^https?://', '', 'i') = u and k.cents <= o.due_cents) then continue; end if;
+    if p_ask or exists (select 1 from app.collect_link k where regexp_replace(k.url, '^https?://', '', 'i') = u) then
+      return 'This link is not for what they owe today: ' || left(u, 80) || '. Read what they owe and make the link again. A request names no other web or email address, and has a space after each full stop.'; end if;
+  end loop;
+  return null;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the work of the agent
+create function app._collect_open_hours(p_now timestamptz) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select extract(hour from p_now at time zone '{{TIMEZONE}}') >= s.hour_from and extract(hour from p_now at time zone '{{TIMEZONE}}') < s.hour_to from app.collect_setting s $$;
+
+-- The card disputes that wait for our answer, the earliest deadline first. state: open, sending, unknown (it may have gone out: a person looks) or answered.
+create function app.collect_disputes(p_now timestamptz default now()) returns table (dispute_id text, number text, cents bigint, reason text, due_at timestamptz, missing text[], answered boolean, state text)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select d.dispute_id, p.reference, d.amount_cents, d.reason, d.evidence_due_at, case when f.n = 0 then array['the file'] else f.missing end,
+         coalesce(c.sent_at > coalesce(c.reopened_at, '-infinity'), false),
+         case when c.sent_at > coalesce(c.reopened_at, '-infinity') then 'answered' when c.unknown_at is not null or c.claimed_at < p_now - interval '15 minutes' then 'unknown' when c.claimed_at is not null then 'sending' else 'open' end
+    from app.payment_dispute d left join app.payment p on p.id = d.payment_id left join app.collect_dispute c on c.dispute_id = d.dispute_id
+    cross join lateral (select count(*) as n, coalesce(array_agg(x.part) filter (where not coalesce(x.done, false)), '{}') as missing from app._collect_dispute_file(d.dispute_id) x) f
+   where d.status in ('needs_response', 'warning_needs_response') order by d.evidence_due_at nulls last, d.dispute_id $$;
+
+-- For the business's app._agent_work: what waits for this agent now. Read only. The largest debt first, few at a time, none outside the hours.
+create function app.collect_work(p_role text, p_now timestamptz default now()) returns table (source text, ref text, kind text, title text, detail text, priority integer)
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+#variable_conflict use_column
+declare s app.collect_setting; v_day date := (p_now at time zone '{{TIMEZONE}}')::date; v_room integer;
+begin
+  select * into s from app.collect_setting;
+  if p_role is distinct from s.agent then return; end if;
+  if s.disputes_on then
+    return query select 'routine'::text, 'dispute:' || d.dispute_id || '@' || v_day, 'dispute'::text, left('Answer the card dispute on ' || coalesce(d.number, d.dispute_id), 200),
+        format('The file is complete. The deadline is %s. Read it, then send it once. Dispute: %s.', coalesce(to_char(d.due_at at time zone '{{TIMEZONE}}', 'FMMonth FMDD, HH24:MI'), 'not known'), d.dispute_id), 1
+      from app.collect_disputes(p_now) d where d.state = 'open' and cardinality(d.missing) = 0 and (d.due_at is null or d.due_at > p_now);
+  end if;
+  if app.collect_owner() <> 'agent' or not app._collect_open_hours(p_now) then return; end if;
+  select least(s.at_once - count(*) filter (where e.status in ('queued', 'running')), s.per_day - count(*) filter (where e.source_ref like '%@' || v_day and e.status <> 'cancelled')) into v_room
+    from app.agent_item e where e.role = p_role and e.source = 'routine' and e.source_ref like 'collect:%';
+  if v_room <= 0 then return; end if;
+  return query select 'routine'::text, 'collect:' || r.person || '@' || v_day, 'collect'::text, left('Ask for what is owed: ' || (select string_agg(o.number, ', ' order by o.since, o.number) from app.collect_owed(p_now, r.person) o where o.item = any (r.ask_items)), 200),
+      left(format(E'Do this as your brief says under COLLECT. Customer: %s. Write by %s. This is request %s of %s.%s%s\nWhat they owe (read it again before you write):\n%s', r.person, r.via, r.asks + 1, cardinality(s.gap_hours),
+        coalesce(' We last asked on ' || to_char(r.last_ask at time zone '{{TIMEZONE}}', 'FMMonth FMDD') || '.', ''),
+        case when r.promised is not null then ' They said they would pay by ' || to_char(r.promised, 'FMMonth FMDD') || '. Do not remind them of that.' else '' end,
+        (select string_agg(format('- %s: %s%s', o.number, app._collect_money(o.due_cents), coalesce(' (' || o.what || ')', '')), E'\n' order by o.since) from app.collect_owed(p_now, r.person) o where o.item = any (r.ask_items))), 4000), 2
+    from app.collect_rows(p_now) r where r.state = 'due' order by r.ask_cents desc, r.person limit v_room;
+end $$;
+
+-- the item this agent works on, when it is about this person
+create function app._collect_mine(p_role text, p_person text, p_now timestamptz) returns app.agent_item
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select e from app.agent_item e cross join lateral (select app._collect_keys(p_person) || p_person as keys) k
+   where e.role = p_role and e.status = 'running' and (split_part(e.source_ref, '@', 1) = any (k.keys) or split_part(e.source_ref, '@', 1) = any (select 'collect:' || x from unnest(k.keys) x)
+      or e.source in ('staff', 'todo') and exists (select 1 from app.collect_owed(p_now, p_person) o where concat_ws(' ', e.title, e.detail) ~* ('\m' || regexp_replace(o.number, '([^A-Za-z0-9])', '\\\1', 'g') || '\M')))
+   order by e.source_ref like 'collect:%' desc nulls last, e.claimed_at desc limit 1 $$;
+
+-- Every call of an agent: owes, check, link, ask, promised, disputes, dispute_claim, dispute_sent, dispute_failed, dispute_unknown.
+create function app.collect_agent(p_staff uuid, p_name text, p jsonb, p_now timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  s app.collect_setting; v_role text; v_person text := nullif(btrim(p ->> 'person'), ''); v_item app.agent_item; o record; r record; d record; v_cents bigint; v_url text; v_err text; v_day date; v_today date := (p_now at time zone '{{TIMEZONE}}')::date; v_id text := p ->> 'dispute';
+begin
+  select * into s from app.collect_setting;
+  select a.role into v_role from app.agent_role a where a.staff_id = p_staff and a.enabled and not a.preview_only;
+  if v_role is null then raise exception 'Only an agent that is switched on does this.' using errcode = '42501'; end if;
+  if v_role <> s.agent and not (p_name in ('owes', 'check', 'link', 'promised') and v_role = any (s.link_roles)) then raise exception 'Only the % agent does this.', s.agent using errcode = '42501'; end if;
+
+  if p_name in ('owes', 'check', 'link', 'promised', 'ask') then
+    if p_name = 'link' then select x.person into v_person from app.collect_owed(p_now) x where x.item = p ->> 'item' or x.number = upper(btrim(p ->> 'item')) limit 1; end if;
+    if v_person is null then raise exception 'Nothing is due there now: make no pay link and ask for nothing.' using errcode = 'P0001'; end if;
+    v_item := app._collect_mine(v_role, v_person, p_now);
+    if v_item.id is null then raise exception 'The item you work on is not about this customer.' using errcode = '42501'; end if;
+  elsif not s.disputes_on then raise exception 'Answering card disputes is switched off.' using errcode = 'P0001';
+  end if;
+
+  if p_name = 'owes' then
+    -- somebody on hold is named without an amount, so that nobody asks for it
+    return jsonb_build_object('person', v_person, 'owes', coalesce((select jsonb_agg(case when x.hold is not null then jsonb_build_object('number', x.number, 'do_not_ask', x.hold) else
+        jsonb_strip_nulls(jsonb_build_object('number', x.number, 'item', x.item, 'what', x.what, 'owed', app._collect_money(x.due_cents), 'one_link_at_most_cents', x.due_cents, 'made_of', app._collect_line_words(x.item, p_now), 'page', x.url,
+          'they_pay_by', (select q.day from app._collect_promised(app._collect_keys(x.person) || x.person, p_now) q where x.since <= q.at and p_now < q.until))) end order by x.since)
+      from app.collect_owed(p_now, v_person) x), '[]'::jsonb),
+      'asked_on', coalesce((select jsonb_agg(a.day order by a.day) from app.collect_ask a where a.person = any (app._collect_keys(v_person) || v_person)), '[]'::jsonb));
+  elsif p_name = 'check' then
+    return jsonb_build_object('error', app.collect_text_error(v_person, p ->> 'body', coalesce((p ->> 'ask')::boolean, false), p_now));
+  elsif p_name = 'link' then
+    if app.collect_owner() <> 'agent' then raise exception 'Asking for money is switched off.' using errcode = 'P0001'; end if;
+    select * into o from app.collect_owed(p_now, v_person) x where x.item = p ->> 'item' or x.number = upper(btrim(p ->> 'item')) limit 1;
+    if o.hold is not null then raise exception 'No pay link for %: %. Ask for nothing.', o.number, o.hold using errcode = 'P0001'; end if;
+    v_cents := coalesce((p ->> 'cents')::bigint, o.due_cents);
+    if v_cents < least(s.min_cents, o.due_cents) or v_cents > o.due_cents then raise exception 'One pay link for % is from % to % now.', o.number, app._collect_money(least(s.min_cents, o.due_cents)), app._collect_money(o.due_cents) using errcode = 'P0001'; end if;
+    v_url := app._collect_link(p_staff, o.item, v_cents);
+    insert into app.collect_link (url, item, person, cents, by_id, at) values (v_url, o.item, v_person, v_cents, p_staff, p_now)
+      on conflict (url) do update set cents = excluded.cents, at = excluded.at, by_id = excluded.by_id where app.collect_link.item = excluded.item;
+    insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'collect_link', o.item, jsonb_build_object('cents', v_cents));
+    return jsonb_build_object('url', v_url, 'cents', v_cents, 'for', o.number);
+  elsif p_name = 'promised' then
+    if p ->> 'day' !~ '^20\d\d-\d\d-\d\d$' or p ->> 'day' is null then raise exception 'Give the day as 2027-01-31.' using errcode = '22023'; end if;
+    v_day := (p ->> 'day')::date;
+    if v_day < v_today then raise exception 'That day is over.' using errcode = '22023'; end if;
+    v_day := least(v_day, v_today + s.promise_days);
+    insert into app.collect_promise (person, day, by_id, at) values (v_person, v_day, p_staff, p_now);
+    return jsonb_build_object('quiet_until', v_day);
+  elsif p_name = 'ask' then
+    if app.collect_owner() <> 'agent' then raise exception 'Asking for money is switched off. The reminders of the site go on.' using errcode = 'P0001'; end if;
+    if v_item.source_ref is distinct from 'collect:' || v_person || '@' || v_today then raise exception 'A request goes out from its own item of today only.' using errcode = '42501'; end if;
+    if not app._collect_open_hours(p_now) then raise exception 'It is too late or too early today: requests go out between %:00 and %:00.', s.hour_from, s.hour_to using errcode = 'P0001'; end if;
+    perform pg_advisory_xact_lock(hashtextextended('app.collect_ask', 0));
+    -- read again now: they may have paid, answered or been asked since this item was made
+    select * into r from app.collect_rows(p_now, v_item.id) x where x.person = v_person;
+    if r.person is null then
+      select x.hold into v_err from app.collect_owed(p_now, v_person) x where x.hold is not null limit 1;
+      raise exception '%', coalesce('Ask for nothing: ' || v_err || '.', 'Nothing is owed any more. Ask for nothing.') using errcode = 'P0001';
+    end if;
+    if r.state <> 'due' then raise exception 'No request now: %.', r.state using errcode = 'P0001'; end if;
+    v_err := app.collect_text_error(v_person, p ->> 'body', true, p_now);
+    if v_err is not null then raise exception '%', v_err using errcode = 'P0001'; end if;
+    insert into app.collect_ask (person, day, items, cents, way, body, item_id, at)
+      select v_person, v_today, r.ask_items, r.ask_cents, r.via, left(p ->> 'body', 2000), v_item.id, p_now returning id into v_cents;
+    v_url := app._collect_send(p_staff, v_person, r.via, p ->> 'body');
+    update app.collect_ask set ref = left(v_url, 200) where id = v_cents;
+    insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'collect_ask', v_person, jsonb_build_object('cents', r.ask_cents, 'way', r.via, 'request', r.asks + 1));
+    return jsonb_build_object('sent', true, 'way', r.via, 'request', r.asks + 1);
+
+  elsif p_name = 'disputes' then
+    return coalesce((select jsonb_agg(to_jsonb(x)) from app.collect_disputes(p_now) x), '[]'::jsonb);
+  elsif p_name = 'dispute_claim' then
+    perform pg_advisory_xact_lock(hashtextextended('app.collect_dispute:' || coalesce(v_id, ''), 0));
+    select * into d from app.collect_disputes(p_now) x where x.dispute_id = v_id;
+    if d.dispute_id is null then raise exception 'This dispute does not wait for an answer.' using errcode = 'P0001'; end if;
+    if d.answered then raise exception 'The evidence of this dispute was already sent: a dispute takes one answer.' using errcode = 'P0001'; end if;
+    if d.due_at < p_now then raise exception 'The deadline of this dispute has passed. Hand this back.' using errcode = 'P0001'; end if;
+    if cardinality(d.missing) > 0 then raise exception 'The file of % is not complete: %. An agent sends only a complete file. Hand this back with the deadline and what is missing.', coalesce(d.number, v_id), array_to_string(d.missing, ', ') using errcode = 'P0001'; end if;
+    if d.state = 'unknown' then raise exception 'Nobody knows whether the evidence of % went out. A person looks at it at the card company first. Hand this back.', coalesce(d.number, v_id) using errcode = 'P0001'; end if;
+    if d.state = 'sending' then raise exception 'It is being sent now.' using errcode = 'P0001'; end if;
+    insert into app.collect_dispute (dispute_id, claimed_at, claimed_by) values (v_id, p_now, p_staff)
+      on conflict (dispute_id) do update set claimed_at = p_now, claimed_by = p_staff, unknown_at = null;
+    return jsonb_build_object('dispute', v_id, 'number', d.number, 'due_at', d.due_at);
+  elsif p_name in ('dispute_sent', 'dispute_failed', 'dispute_unknown') then
+    if p_name = 'dispute_sent' then update app.collect_dispute set sent_at = p_now, sent_ref = left(p ->> 'ref', 200) where dispute_id = v_id and claimed_by = p_staff and claimed_at is not null and unknown_at is null;
+    elsif p_name = 'dispute_unknown' then update app.collect_dispute set unknown_at = coalesce(unknown_at, p_now), sent_ref = coalesce(left(p ->> 'ref', 200), sent_ref) where dispute_id = v_id and claimed_by = p_staff and claimed_at > coalesce(sent_at, '-infinity');
+    else update app.collect_dispute set claimed_at = null where dispute_id = v_id and claimed_by = p_staff and claimed_at > coalesce(sent_at, '-infinity') and unknown_at is null; end if;
+    if not found then raise exception 'Claim the dispute first.' using errcode = 'P0001'; end if;
+    insert into app.audit_log (actor, action, subject) values (p_staff::text, 'collect_' || p_name, v_id);
+    return '{"ok": true}';
+  end if;
+  raise exception 'That action is not available.' using errcode = '42883';
+end $$;
+
+-- the card company asks again: one more answer
+create function app.collect_dispute_reopened() returns trigger language plpgsql set search_path = pg_catalog, pg_temp as $$
+begin
+  update app.collect_dispute set reopened_at = now(), claimed_at = null, unknown_at = null where dispute_id = new.dispute_id and (sent_at is not null or claimed_at is not null);
+  return null;
+end $$;
+create trigger collect_dispute_reopened after update of status on app.payment_dispute for each row
+  when (old.status not in ('needs_response', 'warning_needs_response') and new.status in ('needs_response', 'warning_needs_response')) execute function app.collect_dispute_reopened();
+
+-- ------------------------------------------------------------------------------------------------ what a person has to do
+-- one To do that says what is true now, and closes by itself
+create function app._collect_todo(p_source text, p_title text, p_detail text, p_priority integer) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if p_detail is null then update app.todo set done_at = now() where source = p_source and done_at is null; return; end if;
+  update app.todo set title = left(p_title, 200), detail = left(p_detail, 1900) where source = p_source and done_at is null;
+  if not found then insert into app.todo (title, detail, priority, source, url) select left(p_title, 200), left(p_detail, 1900), p_priority, p_source, s.page_url from app.collect_setting s; end if;
+end $$;
+
+-- From the minute tick, every 20 minutes or so.
+create function app.collect_watch(p_now timestamptz default now()) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare s app.collect_setting; n_silent integer := 0; v_silent text; n_check integer := 0; v_check text; n_late integer := 0; v_late text; v_cents bigint; n_open integer := 0; v_open text; n_doubt integer := 0; v_doubt text;
+begin
+  select * into s from app.collect_setting;
+  -- also while the agent is off: it stops the reminders of the site, and nobody would see why
+  select count(*), string_agg(o.number || ': ' || app._collect_money(o.due_cents), E'\n' order by o.number) into n_check, v_check from app.collect_owed(p_now) o where o.hold like 'we gave money back%';
+  select count(*), string_agg(format('%s: %s, deadline %s%s', coalesce(d.number, d.dispute_id), app._collect_money(d.cents), coalesce(to_char(d.due_at at time zone '{{TIMEZONE}}', 'FMMonth FMDD, HH24:MI'), 'not known'), coalesce(', reference ' || c.sent_ref, '')), E'\n' order by d.due_at)
+    into n_doubt, v_doubt from app.collect_disputes(p_now) d join app.collect_dispute c on c.dispute_id = d.dispute_id where d.state = 'unknown';
+  if s.is_on then
+    -- what nobody took by the evening is not sent tonight: tomorrow makes its own
+    if extract(hour from p_now at time zone '{{TIMEZONE}}') >= s.hour_to then
+      update app.agent_item set status = 'cancelled', outcome = 'Too late today', finished_at = now() where status = 'queued' and role = s.agent and source = 'routine' and source_ref like 'collect:%';
+    end if;
+    select count(*), string_agg(format('%s: they wrote on %s', r.numbers, to_char(r.asked_us at time zone '{{TIMEZONE}}', 'FMMonth FMDD')), E'\n' order by r.asked_us) into n_open, v_open from app.collect_rows(p_now) r where r.state = 'waits for our answer' and r.asked_us < p_now - interval '3 days';
+    select count(*), string_agg(format('%s: %s, asked %s %s%s%s', r.numbers, app._collect_money(r.cents), r.asks, case when r.asks = 1 then 'time' else 'times' end, coalesce(', last on ' || to_char(r.last_ask at time zone '{{TIMEZONE}}', 'Mon FMDD'), ''),
+             case r.state when 'no way to write' then ' (no phone or email that works)' when 'not sent' then ' (the agent could not send it: see its items on the Agents page)' else '' end), E'\n' order by r.cents desc)
+      into n_silent, v_silent from app.collect_rows(p_now) r where r.asks >= s.call_after and r.state not in ('promised', 'waits for our answer') or r.state in ('no way to write', 'not sent');
+    -- due for more than a day: nobody at all was asked in that time, or these wait for three days
+    select count(*), sum(r.cents) into n_late, v_cents from app.collect_rows(p_now) r where r.state = 'due' and r.due_at < p_now - interval '24 hours'
+       and (r.due_at < p_now - interval '72 hours' or not exists (select 1 from app.collect_ask a where a.at > p_now - interval '24 hours'));
+    if n_late > 0 then v_late := format('%s %s %s and %s due for a request more than a day ago. %s', n_late, case when n_late = 1 then 'customer owes' else 'customers owe' end, app._collect_money(v_cents), case when n_late = 1 then 'was' else 'were' end,
+      case when app.collect_owner() = 'site' then 'The agent is switched off, so only the reminders of the site go out.' else 'Look at the Agents page: does the agent run, and is its limit of the day reached?' end); end if;
+  end if;
+  perform app._collect_todo('collect_check:all', 'Is this money really owed?', E'We gave money back on these and the total stayed, so the site says that it is owed again. Lower the total when it is no debt. When it is owed, open Money owed, Not asked, and press "It is owed". Nobody asks the customer until then, the reminders of the site neither.\n' || v_check, 2);
+  perform app._collect_todo('collect_unanswered:all', format('Answer a question about money: %s %s', n_open, case when n_open = 1 then 'customer' else 'customers' end), E'They asked us something more than 3 days ago and nobody answered. They are not asked for money until somebody does.\n' || v_open, 1);
+  perform app._collect_todo('collect_dispute:all', 'Did the evidence of a card dispute go out?', E'The sending broke off, so nobody knows. Look at the dispute at the card company, then press "It went out" or "It did not go out" on Money owed. It is not sent again by itself.\n' || v_doubt, 1);
+  perform app._collect_todo('collect_no_answer:all', format('Call about money owed: %s %s', n_silent, case when n_silent = 1 then 'customer' else 'customers' end), v_silent, 1);
+  perform app._collect_todo('collect_late:all', 'Nobody asks for money owed', v_late, 1);
+  return jsonb_build_object('owner', app.collect_owner(), 'silent', n_silent, 'unanswered', n_open, 'check', n_check, 'disputes', n_doubt, 'late', n_late, 'cash', app.collect_cash_watch(p_now));
+end $$;
+
+-- Somebody says that cash was paid and nothing is recorded: one To do for each item. Nobody asks the customer for money until it is closed.
+create function app.collect_cash_watch(p_now timestamptz default now()) returns integer
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r record; n integer := 0;
+begin
+  if (select cash_on from app.collect_setting) then
+    for r in
+      with owed as materialized (select * from app._collect_owed_rows(p_now) o where o.item is not null and o.person is not null),
+      said as (select p.person, w.at, w.who, w.item, w.body, app.collect_says_cash(w.body) as words from (select distinct person from owed) p cross join lateral app._collect_words(p.person, p_now - interval '3 days') w
+                where w.who in ('customer', 'staff', 'note') and w.at <= p_now and w.body ~* '\mcash\M|comptant|en esp.ces')
+      select distinct on (x.item) x.item, x.number, s.at, s.who, left(s.words, 300) as words from said s
+        cross join lateral (  -- the number it names, else the item it hangs on, else what they owe since last
+          select o.item, o.number from owed o where o.person = s.person
+           order by position(lower(o.number) in lower(s.body)) > 0 desc, (o.item = s.item) desc nulls last, o.since desc limit 1) x
+       where s.words is not null and not app._collect_cash_recorded(x.item, x.number, s.at - interval '3 days')
+       order by x.item, s.who = 'note', s.at desc
+    loop
+      -- open already, or a person closed it after these words. A note is asked about once
+      continue when exists (select 1 from app.todo t where t.source = 'cash_not_recorded:' || r.item and (t.done_at is null or t.done_at >= r.at or r.who = 'note'));
+      perform app._collect_todo('cash_not_recorded:' || r.item, r.number || ': cash was paid and is not recorded',
+        format(E'Said on %s: "%s"\nAsk the person of our team who took it for the amount and the day, then record it with the name of who took it. No cash was paid: close this. Nobody asks the customer for money until then.', to_char(r.at at time zone '{{TIMEZONE}}', 'FMMonth FMDD, HH24:MI'), r.words), 1);
+      n := n + 1;
+    end loop;
+  end if;
+  -- recorded since, or nothing is owed any more
+  update app.todo t set done_at = now() where t.done_at is null and t.source like 'cash\_not\_recorded:%'
+     and not exists (select 1 from app._collect_owed_rows(p_now) o where 'cash_not_recorded:' || o.item = t.source and not app._collect_cash_recorded(o.item, o.number, t.created_at - interval '3 days'));
+  return n;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the page of staff
+create function app._collect_staff(p_staff uuid) returns boolean -- is an Admin; refuses who may not see it
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare v_role text := app.learn_role(p_staff); v_admin boolean := app.learn_is_admin(p_staff);
+begin
+  if exists (select 1 from app.agent_role r where r.staff_id = p_staff) or not (v_admin or v_role = any ((select see_roles from app.collect_setting)::text[])) then raise exception 'Only an Admin and Finance see what customers owe.' using errcode = '42501'; end if;
+  return v_admin;
+end $$;
+create function app.collect_page(p_staff uuid, p_now timestamptz default now()) returns jsonb
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare v_admin boolean := app._collect_staff(p_staff); s app.collect_setting;
+begin
+  select * into s from app.collect_setting;
+  return jsonb_build_object('admin', v_admin, 'on', s.is_on, 'owner', app.collect_owner(), 'cash_on', s.cash_on, 'disputes_on', s.disputes_on, 'max_asks', cardinality(s.gap_hours),
+    'asked', coalesce((select jsonb_agg(jsonb_build_object('person', r.person, 'name', r.names, 'numbers', r.numbers, 'cents', r.cents, 'asks', r.asks, 'last_ask', r.last_ask, 'state', r.state, 'due_at', r.due_at, 'via', r.via, 'promised', r.promised) order by r.cents desc, r.person) from app.collect_rows(p_now) r), '[]'::jsonb),
+    'held', coalesce((select jsonb_agg(jsonb_build_object('item', o.item, 'person', o.person, 'name', o.names[1], 'number', o.number, 'cents', o.due_cents, 'why', o.hold, 'gave_back', case when o.hold like 'we gave money back%' then app._collect_back(o.item, o.number) end,
+        'stop', (select jsonb_build_object('id', x.id, 'why', x.why) from app.collect_stop x where x.ended_at is null and (x.item = o.item or x.person = any (app._collect_keys(o.person) || o.person)) order by x.id limit 1)) order by o.due_cents desc, o.item) from app.collect_owed(p_now) o where o.hold is not null), '[]'::jsonb),
+    'disputes', coalesce((select jsonb_agg(jsonb_build_object('id', d.dispute_id, 'number', d.number, 'cents', d.cents, 'due_at', d.due_at) order by d.due_at, d.dispute_id) from app.collect_disputes(p_now) d where d.state = 'unknown'), '[]'::jsonb));
+end $$;
+-- do: stop {item | person, why}, resume {id}, owed {item, gave_back: the sum the person saw}, dispute {dispute, sent}, switch {what, on}
+create function app.collect_do(p_staff uuid, p jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v_admin boolean := app._collect_staff(p_staff); v_do text := p ->> 'do'; v_on boolean; v_what text; v_id bigint;
+begin
+  if v_do = 'stop' then
+    if length(btrim(coalesce(p ->> 'why', ''))) < 3 then raise exception 'Write why nobody should ask.' using errcode = '22023'; end if;
+    if not exists (select 1 from app._collect_owed_rows(now()) o where o.item = p ->> 'item' or o.person = p ->> 'person') then raise exception 'Nothing is owed there any more.' using errcode = 'P0001'; end if;
+    insert into app.collect_stop (person, item, why, by_id) values (case when p ->> 'item' is null then p ->> 'person' end, p ->> 'item', left(btrim(p ->> 'why'), 300), p_staff) on conflict do nothing;
+  elsif v_do = 'resume' then
+    update app.collect_stop set ended_at = now(), ended_by = p_staff where id = (p ->> 'id')::bigint and ended_at is null returning id into v_id;
+    if v_id is null then raise exception 'That note is gone already.' using errcode = 'P0001'; end if;
+  elsif v_do = 'owed' then
+    if not exists (select 1 from app._collect_owed_near(p ->> 'item', now()) o where o.item = p ->> 'item' and app._collect_back(o.item, o.number) = (p ->> 'gave_back')::bigint and (p ->> 'gave_back')::bigint > 0) then raise exception 'This changed since you opened it. Look at it again.' using errcode = 'P0001'; end if;
+    insert into app.collect_checked (item, refunded_cents, by_id) values (p ->> 'item', (p ->> 'gave_back')::bigint, p_staff) on conflict do nothing;
+  elsif v_do = 'dispute' then
+    v_on := (p ->> 'sent')::boolean;
+    if v_on is null then raise exception 'Say whether it went out.' using errcode = '22023'; end if;
+    update app.collect_dispute c set sent_at = case when v_on then now() else c.sent_at end, sent_ref = case when v_on then coalesce(c.sent_ref, 'a person looked') end, claimed_at = case when v_on then c.claimed_at end, unknown_at = null
+      where c.dispute_id = p ->> 'dispute' and exists (select 1 from app.collect_disputes(now()) d where d.dispute_id = c.dispute_id and d.state = 'unknown');
+    if not found then raise exception 'That is settled already.' using errcode = 'P0001'; end if;
+  elsif v_do = 'switch' then
+    if not v_admin then raise exception 'Only an Admin switches this.' using errcode = '42501'; end if;
+    v_on := (p ->> 'on')::boolean; v_what := coalesce(p ->> 'what', 'ask');
+    if v_on is null or v_what not in ('ask', 'cash', 'disputes') then raise exception 'Choose what to switch.' using errcode = '22023'; end if;
+    -- an agent that cannot see the answers or the reminders of the site would ask people who answered
+    if v_on and v_what <> 'disputes' and exists (select 1 from pg_proc f join pg_namespace n on n.oid = f.pronamespace where n.nspname = 'app' and f.proname like '\_collect\_%' and f.prosrc like '%/* not written yet */%') then
+      raise exception 'This is not connected to the data of this business yet.' using errcode = 'P0001'; end if;
+    update app.collect_setting set is_on = case when v_what = 'ask' then v_on else is_on end, cash_on = case when v_what = 'cash' then v_on else cash_on end, disputes_on = case when v_what = 'disputes' then v_on else disputes_on end,
+      started_at = case when v_what = 'ask' and v_on and not is_on then now() else started_at end, changed_by = p_staff, changed_at = now() where only_one;
+  else raise exception 'That action is not available.' using errcode = '22023';
+  end if;
+  insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'collect_' || v_do, coalesce(p ->> 'item', p ->> 'person', p ->> 'id', p ->> 'dispute', v_what), jsonb_strip_nulls(jsonb_build_object('on', case when v_do = 'switch' then v_on end, 'sent', case when v_do = 'dispute' then v_on end, 'gave_back', p -> 'gave_back', 'why', p ->> 'why')));
+  return '{"ok": true}';
+end $$;
+
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and (p.proname like 'collect\_%' or p.proname like '\_collect\_%') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+  for f in select p.oid::regprocedure from pg_proc p where p.proname = 'collect_dispute_reopened' loop execute format('revoke all on function %s from service_role', f); end loop;
+end $$;

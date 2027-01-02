@@ -122,6 +122,19 @@
       "default": "./dist/inbox/History.js"
     },
     "./inbox/inbox.css": "./src/inbox/inbox.css",
+    "./collect": {
+      "types": "./src/collect/index.ts",
+      "default": "./dist/collect/index.js"
+    },
+    "./collect/CollectList": {
+      "types": "./src/collect/CollectList.tsx",
+      "default": "./dist/collect/CollectList.js"
+    },
+    "./collect/OwedLines": {
+      "types": "./src/collect/OwedLines.tsx",
+      "default": "./dist/collect/OwedLines.js"
+    },
+    "./collect/collect.css": "./src/collect/collect.css",
     "./payments/owed": {
       "types": "./src/payments/owed.ts",
       "default": "./dist/payments/owed.js"
