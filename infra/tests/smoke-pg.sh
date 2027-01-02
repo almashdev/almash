@@ -133,6 +133,16 @@ su_psql -d zillions -c 'create table public.by_hand (id int)'
 "$AL" db drift zillions "$M" > "$W/out" 2>&1 && fail "a hand-made table was not found"
 grep -q 'by_hand' "$W/out" && ok "drift names the hand-made table"
 su_psql -d zillions -c 'drop table public.by_hand'
+# a migration that wrote the time of its own run into a function: the same again from the files, but for that time
+# shellcheck disable=SC2016 # $$ and $f$ are SQL dollar quoting
+printf '%s\n' 'do $$ begin execute format($f$create function public.zil_since() returns timestamptz language sql stable as %L$f$, format($f$select %L::timestamptz$f$, clock_timestamp())); end $$;' > "$M/migrations/0004_since.sql"
+"$AL" migrate zillions "$M" 2> /dev/null || fail "the migration with the time in it"
+"$AL" db drift zillions "$M" 2> /dev/null && ok "the time a migration ran at is no drift"
+su_psql -d zillions -c "create or replace function public.zil_one() returns int language plpgsql as 'begin return 2; end;'"
+"$AL" db drift zillions "$M" > "$W/out" 2>&1 && fail "a function changed by hand was not found"
+grep -q 'inside CREATE FUNCTION public.zil_one' "$W/out" || { cat "$W/out"; fail "drift does not name the function that was changed by hand"; }
+ok "drift names the function that was changed by hand"
+su_psql -d zillions -c "create or replace function public.zil_one() returns int language plpgsql as E'\\nbegin\\n  return 1;\\nend;\\n'"
 
 step "health"
 ( . "$ROOT/lib/common.sh"; . "$ROOT/lib/ops.sh"; host_is_live api.boook.ca && host_is_live hub.almash.ca && host_is_live elsewhere.test && ! host_is_live www.adrunners.ca ) ||
