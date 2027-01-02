@@ -18,7 +18,7 @@ From CarmaCars REQ-542 and REQ-1302 (`web/src/lib/client-error/noise.ts` and `do
 
 Tests: `client-error/dom-guard.test.ts` and `client-error.test.ts`. Also tried with the real React in Chromium: 7 kinds of outside change, each alone and with four kinds of difference of ours, on a page that starts with a header and one that starts with a div.
 
-A brand's steps: take the tag, nothing else. `DomGuard` already renders `DOM_GUARD_SCRIPT` in `<head>` in every brand. The script adds about 2 KB to a page (gzip).
+A brand's steps: take the tag, nothing else. A brand that uses `inbox` and comes from before 0.127.2 needs the steps of that version first: without `can_take` and `can_done` from its database the inbox hides Take it and No answer needed. `DomGuard` already renders `DOM_GUARD_SCRIPT` in `<head>` in every brand. The script adds about 2 KB to a page (gzip).
 
 An open To do about error 418 stays open until the sweep closes it: new reports carry the place, so they have a group of their own.
 

@@ -36,6 +36,14 @@ delete from app.reply_event where channel = 'email';
 select pg_temp.mail('<i1>', 'one@example.com');
 select test.eq('an address anybody can type is a suggestion, not the customer', pg_temp.list(1, 'waiting'), 'Writer|waits|Customer One');
 select test.eq('and counted as one to link', app.inbox_read(pg_temp.st(1), '{}') -> 'counts', '{"link": 1, "mine": 0, "waiting": 1}'::jsonb);
+-- an address is not read out by a search, letter by letter
+create or replace function app._inbox_seeks(p_staff uuid) returns boolean language sql stable set search_path = app, pg_temp as $$ select exists (select 1 from app.staff s where s.id = p_staff and s.role = 'admin') $$;
+select test.eq('a part of an address finds nobody for sales', pg_temp.list(2, 'all', 'one@ex'), '');
+select test.eq('an Admin finds them by it', pg_temp.list(1, 'all', 'one@ex'), 'Writer|waits|Customer One');
+select test.eq('and who knows the whole address', pg_temp.list(2, 'all', 'One@example.com'), 'Writer|waits|Customer One');
+select pg_temp.mail('<i1c>', 'code@example.com', '{"why": "code", "words": "Your code is 123456"}');
+select test.eq('the words of a sign-in code are not kept', (select coalesce(words, 'none') from app.inbound_mail where message_id = '<i1c>'), 'none');
+delete from app.inbound_mail where message_id = '<i1c>';
 select test.eq('finance does not see what belongs to nobody', pg_temp.list(3), '');
 select test.eq('nor opens it', pg_temp.say(format('select app.inbox_read(%L, %L)', pg_temp.st(3), jsonb_build_object('what', 'thread', 'c', pg_temp.conv('one@example.com')))), 'That conversation was not found.');
 select app.inbox_read(pg_temp.st(1), jsonb_build_object('what', 'thread', 'c', pg_temp.conv('one@example.com')));
@@ -177,6 +185,16 @@ select test.eq('an out of office answer of a customer waits for nobody', (select
 -- 11: the nightly clean
 update app.inbound_mail set received_at = now() - interval '200 days', status = 'waiting' where message_id in ('<r1a>', '<r5a>', '<i4>');
 select app.inbound_mail_clean();
+select test.eq('an email with an old date in it is not thrown away when it comes in', (select count(*) from app.inbound_mail where message_id = '<i4>'), 1);
+update app.inbound_mail set created_at = now() - interval '200 days' where message_id in ('<r1a>', '<r5a>', '<i4>');
+select app.inbound_mail_clean();
+-- a chat of somebody signed in, answered by email from an address of somebody else
+do $$ begin
+  create or replace function app._inbox_raw(p_convs text[] default null) returns setof app.inbox_conv language sql stable set search_path = app, pg_temp as $f$
+    select ('chat:x', 'chat', 'Signed In', null, null, 'p1', null, now(), null, now(), 'Hi', false, null, false)::app.inbox_conv union all select ('chat:x', 'email', 'Other', 'twin@example.com', null, 'p3', null, now(), null, now(), 'Yes', false, null, false)::app.inbox_conv $f$;
+  perform test.eq('the chat stays with who signed in', (select string_agg(distinct key, ' ') from app._inbox_all()), 'p1');
+  raise exception 'put back';
+exception when others then if sqlerrm <> 'put back' then raise; end if; end $$;
 select test.eq('what staff linked and what answers us is kept, the rest goes', (select string_agg(message_id, ' ' order by message_id) from app.inbound_mail where message_id in ('<r1a>', '<r5a>', '<i4>')), '<r1a> <r5a>');
 -- 13: a merge leaves what was linked to a lead with the lead
 select app.inbox_do(pg_temp.st(1), '{"do": "link", "c": "lead:64000000-0000-4000-8000-0000000000b1", "to": "p2"}');
@@ -189,5 +207,60 @@ select app.inbox_forget('One@example.com', 'p1');
 select test.eq('forgotten: no email to or from them is left', (select count(*) from app.inbound_mail where from_address = 'one@example.com') + (select count(*) from app.lead_email_sent s join app.notification_outbox o on o.id = s.outbox_id where o.to_address = 'one@example.com') + (select count(*) from app._inbox_all() where key = 'p1'), 0::bigint);
 select test.eq('nor from the other address they wrote from, nor to their leads', (select count(*) from app.inbound_mail where from_address in ('r1b@example.test')) + (select count(*) from app.lead_email_sent where lead_id = '64000000-0000-4000-8000-0000000000b1') + (select count(*) from app.inbound_mail where message_id = '<r5a>'), 0::bigint);
 select test.ok('the emails of somebody else stay', exists (select 1 from app.inbound_mail where message_id = '<r5b>'));
+-- ---- what two reviewers found. d<n>@example.test
+create trigger chat64 after insert on app.chat_message for each row execute function app.reply_watch_row('chat', 'conversation_id', 'sender', 'visitor', '', 'ai', 'staff', '', 'at');
+insert into app.reply_channel (channel, label, window_minutes, enabled) values ('chat', 'Chat', 10, true) on conflict (channel) do update set enabled = true;
+-- take and give back set the owner of the lead, a lead of a colleague is refused; done is a mark of the business
+create or replace function app._inbox_lead_do(p_staff uuid, p_lead text, p_do text) returns void language plpgsql set search_path = app, pg_temp as $$
+begin
+  if p_do = 'take' and exists (select 1 from app.lead where id::text = p_lead and owner_id <> p_staff) then raise exception 'A colleague has this lead.' using errcode = 'P0001'; end if;
+  update app.lead set owner_id = case p_do when 'take' then p_staff when 'release' then null else owner_id end, status = case when p_do = 'done' and status = 'new' then 'contacted' when p_do = 'undone' and status = 'contacted' then 'new' else status end where id::text = p_lead;
+end $$;
+create function pg_temp.does(n int, p_do text, p_c text, p_at timestamptz default clock_timestamp()) returns text language sql as $$ select pg_temp.say(format('select app.inbox_do(%L, %L) ->> ''ok''', pg_temp.st(n), jsonb_build_object('do', p_do, 'c', p_c, 'at', p_at))) $$;
+create function pg_temp.ld(n text) returns text language sql as $$ select concat_ws(' ', l.status, right(l.owner_id::text, 1)) from app.lead l where l.id::text = '64000000-0000-4000-8000-0000000000' || n $$;
+insert into app.lead (id, name, email, phone, message, source, status, created_at) values
+  ('64000000-0000-4000-8000-0000000000d1', 'Dee One', 'd1@example.test', null, 'Dee first', 'inbox test', 'new', now() - interval '2 hours'), ('64000000-0000-4000-8000-0000000000d2', 'Dee Two', null, '+1 555 010 0199', 'Dee second', 'inbox test', 'new', now() - interval '1 hour');
+select test.eq('take it: the lead has an owner', pg_temp.does(2, 'take', 'lead:64000000-0000-4000-8000-0000000000d1') || ' ' || pg_temp.ld('d1'), 'true new 2');
+select test.eq('a lead a colleague holds is refused in the words of the business, and nothing changed', pg_temp.does(1, 'take', 'lead:64000000-0000-4000-8000-0000000000d1') || ' ' || pg_temp.ld('d1') || ' ' || (select right(assigned_to::text, 1) from app.inbox_state where conv = 'lead:64000000-0000-4000-8000-0000000000d1'), 'A colleague has this lead. new 2 2');
+select test.eq('give it back: nobody has it', pg_temp.does(2, 'release', 'lead:64000000-0000-4000-8000-0000000000d1') || ' ' || pg_temp.ld('d1'), 'true new');
+select test.eq('no answer needed: the lead is not new', pg_temp.does(2, 'done', 'lead:64000000-0000-4000-8000-0000000000d1') || ' ' || pg_temp.ld('d1'), 'true contacted');
+select test.eq('and back', pg_temp.does(2, 'undone', 'lead:64000000-0000-4000-8000-0000000000d1') || ' ' || pg_temp.ld('d1'), 'true new');
+select test.eq('a lead that came in after what they read is left alone', pg_temp.does(2, 'done', 'lead:64000000-0000-4000-8000-0000000000d1', now() - interval '3 hours') || ' ' || pg_temp.ld('d1'), 'true new');
+-- who may say so: who may answer. An email of theirs, and a form with a number only
+select test.eq('with no address at all: who could write to them', pg_temp.does(2, 'done', 'lead:64000000-0000-4000-8000-0000000000d2') || ' ' || pg_temp.ld('d2'), 'true contacted');
+create or replace function app._inbox_can(p_staff uuid, p_what text, p_person text, p_lead text) returns boolean language sql stable set search_path = app, pg_temp as $$
+  select app._inbox_sees(p_staff, p_person, p_lead) and exists (select 1 from app.staff s where s.id = p_staff and (s.role <> 'finance' and p_staff <> pg_temp.st(4) or p_what = 'link')) $$;
+select test.eq('who may link, and not answer, does none of it', (select string_agg(pg_temp.does(4, x, 'lead:64000000-0000-4000-8000-0000000000' || y), ' ' order by y, x) from unnest(array['take', 'release', 'done', 'undone']) x, unnest(array['d1', 'd2']) y), (select string_agg('You can read this conversation, not answer it.', ' ') from generate_series(1, 8)));
+select test.eq('and the screen knows', (select string_agg(concat_ws(' ', t ->> 'can_link', t ->> 'can_take', t ->> 'can_done'), ', ' order by n) from unnest(array[2, 4]) n, lateral (select app.inbox_read(pg_temp.st(n), '{"what": "thread", "c": "lead:64000000-0000-4000-8000-0000000000d1"}') as t) x), 'true true true, true false false');
+-- a chat: it waits no longer anywhere, a message they did not see and a later one wait
+create function pg_temp.chat(n text) returns text language sql as $$ select concat_ws(' ', c.status, c.closed_reason, case when exists (select 1 from app.reply_event e where e.channel = 'chat' and e.ref = c.id::text and e.replied_at is null) then 'reminder' end,
+  case when exists (select 1 from app.todo t where t.source = 'reply_unanswered:chat:' || c.id and t.done_at is null) then 'to do' end, case when exists (select 1 from app.inbox_wait w where w.key = 'chat:' || c.id) then 'menu' end) from app.chat_conversation c where c.id::text = '64000000-0000-4000-8000-0000000000' || n $$;
+insert into app.chat_conversation (id, name, token, status, human_requested_at, last_visitor_at) values ('64000000-0000-4000-8000-0000000000d3', 'Dee Chat', repeat('d', 64), 'waiting', now() - interval '1 hour', now() - interval '1 hour'), ('64000000-0000-4000-8000-0000000000d4', 'Dee Robot', repeat('e', 64), 'ai', null, now() - interval '1 hour');
+insert into app.chat_message (conversation_id, sender, body, at) values ('64000000-0000-4000-8000-0000000000d3', 'visitor', 'Is anybody there', now() - interval '1 hour'), ('64000000-0000-4000-8000-0000000000d4', 'visitor', 'Hello robot', now() - interval '1 hour');
+select app.reply_watch();
+select test.eq('a chat waits, with its reminder', pg_temp.chat('d3'), 'waiting reminder to do menu');
+select test.eq('finished with an older message on the screen: it still waits', pg_temp.does(2, 'done', 'chat:64000000-0000-4000-8000-0000000000d3', now() - interval '2 hours') || ' ' || pg_temp.chat('d3'), 'true waiting reminder to do menu');
+select test.eq('no answer needed: nothing waits', pg_temp.does(2, 'done', 'chat:64000000-0000-4000-8000-0000000000d3') || ' ' || pg_temp.chat('d3'), 'true closed staff');
+select test.eq('nor in the list of the live chat', (select count(*) from jsonb_array_elements(app.chat_inbox(pg_temp.st(1), '{"status": "waiting"}') -> 'chats') c where c ->> 'name' = 'Dee Chat'), 0);
+select test.eq('and back, with the reminder', pg_temp.does(2, 'undone', 'chat:64000000-0000-4000-8000-0000000000d3') || ' ' || pg_temp.chat('d3'), 'true waiting reminder menu');
+select pg_temp.does(2, 'done', 'chat:64000000-0000-4000-8000-0000000000d3');
+select test.eq('thanks opens it for the assistant', app.chat_visitor_message(repeat('d', 64), 'ok thanks') ->> 'status', 'ai');
+update app.chat_conversation set status = 'waiting' where token = repeat('d', 64);
+insert into app.chat_message (conversation_id, sender, body) values ('64000000-0000-4000-8000-0000000000d3', 'visitor', 'Well');
+select pg_temp.does(2, 'done', 'chat:64000000-0000-4000-8000-0000000000d3');
+select pg_sleep(0.01);
+select test.eq('a question waits for a person again', app.chat_visitor_message(repeat('d', 64), 'And what about Sunday') ->> 'status', 'waiting');
+select app.reply_watch();
+select test.eq('in the inbox and with its reminder', pg_temp.chat('d3') || ' ' || pg_temp.waits('chat:64000000-0000-4000-8000-0000000000d3'), 'waiting reminder menu true');
+select pg_temp.does(2, 'done', 'chat:64000000-0000-4000-8000-0000000000d4');
+select test.eq('a chat with the assistant goes on', pg_temp.chat('d4'), 'ai');
+-- two emails, one unseen: the reminder of both stays
+select pg_temp.mail('<d5a>', 'd5@example.test', jsonb_build_object('received_at', now() - interval '3 hours')), pg_temp.mail('<d5b>', 'd5@example.test', jsonb_build_object('received_at', now() - interval '1 hour', 'words', 'One more'));
+select pg_temp.does(2, 'done', pg_temp.conv('d5@example.test'), now() - interval '2 hours');
+select test.ok('an email they did not see keeps the reminder', (select replied_at is null from app.reply_event where channel = 'email' and ref = pg_temp.conv('d5@example.test')));
+create or replace function app._inbox_lead_do(p_staff uuid, p_lead text, p_do text) returns void language sql set search_path = app, pg_temp as $$ select $$;
+drop trigger chat64 on app.chat_message;
+delete from app.chat_conversation where token in (repeat('d', 64), repeat('e', 64));
+update app.reply_channel set enabled = false where channel = 'chat';
 delete from app.lead where source = 'inbox test';
 update app.reply_channel set enabled = false where channel = 'email';

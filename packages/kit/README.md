@@ -8,6 +8,8 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.129.0 (REQ-154): `client-error`: a page that only a browser extension or another outside script changed before React ran (React #418) is filed as `foreign`; a difference of ours stays a `crash`, and its report now says where. It is in `DOM_GUARD_SCRIPT`, so a brand takes the tag and changes nothing: docs/changes/kit-0.129.0.md.
 
+0.127.2 (REQ-150): `sql/inbox.sql.tmpl`: take, give back and "No answer needed" reach the lead and the chat, only who may answer may press them, and an inbox of more than 2,000 rows is kept in a table: docs/changes/kit-0.127.2.md.
+
 0.122.0 (REQ-150): `sql/inbox.sql.tmpl` where every email also becomes a lead: an answer to us and its lead are in the conversation we wrote in, for those who may see it: docs/changes/kit-0.122.0.md.
 
 0.121.24 (REQ-156): emails say "1 day" and "$2,000.00" by themselves (`email` `tidyEmail`), and `sql/plain-words.sql` fails the database tests on odd wording: docs/changes/kit-0.121.24.md.
