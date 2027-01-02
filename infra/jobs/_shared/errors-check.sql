@@ -96,3 +96,9 @@ select c.status, count(*), to_char(min(c.last_visitor_at), 'Mon DD HH24:MI') as 
 \echo == staff agents, 7 days
 select role, status, count(*) from app.agent_item where created_at > now() - interval '7 days' group by 1, 2 order by 1, 2;
 select count(*) filter (where state = 'refused') as refused, count(*) as calls from app.agent_call where at > now() - interval '7 days';
+\echo == hub emails about people who wait, 30 days: accepted by Amazon SES, then delivered or came back (needs the SES topic with the event DELIVERY)
+select to_regclass('hub.email_outbox') is not null as has_hub_mail \gset
+\if :has_hub_mail
+select template, status, count(*), to_char(max(sent_at), 'Mon DD HH24:MI') as last_sent, count(delivered_at) as delivered, to_char(max(delivered_at), 'Mon DD HH24:MI') as last_delivered, count(returned_at) as came_back
+  from hub.email_outbox where template in ('waiting_new', 'waiting_day') and created_at > now() - interval '30 days' group by 1, 2 order by 1, 2;
+\endif
