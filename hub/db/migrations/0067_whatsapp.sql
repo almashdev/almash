@@ -1,4 +1,4 @@
--- 0065_whatsapp: WhatsApp on the shared line, and a message to one of our own people (REQ-161). See docs/changes/hub-0065.md.
+-- 0067_whatsapp: WhatsApp on the shared line, and a message to one of our own people (REQ-161). See docs/changes/hub-0067.md.
 -- Tests: hub/db/tests/53_whatsapp.sql. A WhatsApp message is a text that came another way: the same thread, so STOP, the waiting list, who answers and the
 -- limits are the ones of texts. Only the door a text leaves by is new:
 --   1. Their last message came by WhatsApp in the last 24 hours: ours goes there. Refused or failed: it goes as a text at once. No answer from the
@@ -334,7 +334,7 @@ end $$;
 
 -- ---- the functions of texts
 select pg_temp.patch_fn('app.comms_record(text,jsonb)'::regprocedure, $o$  select k.person_id into v_person from$o$,
-  $n$  -- 0065: what Quo says about a message to our own people is no customer conversation. Whether it arrived is kept for the business that asks
+  $n$  -- 0067: what Quo says about a message to our own people is no customer conversation. Whether it arrived is kept for the business that asks
   if p ->> 'channel' = 'text' and p ->> 'direction' = 'out' and v_status in ('delivered', 'failed') then
     update hub.comms_text_out o set delivered_at = case when v_status = 'delivered' then now() end, status = case when v_status = 'failed' then 'failed' else o.status end,
            error = case when v_status = 'failed' then 'The phone company did not deliver the text.' end
@@ -347,21 +347,21 @@ select pg_temp.patch_fn('app.comms_record(text,jsonb)'::regprocedure, $o$voicema
 select pg_temp.patch_fn('app.comms_record(text,jsonb)'::regprocedure, $o$('stop', 'start', 'code', 'auto') then p ->> 'no_reply' end)$o$, $n$('stop', 'start', 'code', 'auto') then p ->> 'no_reply' end, case when p ->> 'via' = 'whatsapp' then 'whatsapp' else 'sms' end)$n$);
 
 select pg_temp.patch_fn('app.comms_text_request(text,text,jsonb)'::regprocedure, $o$  insert into hub.comms_text_out (business, idem_key, thread_id, line_id, kind, text_length, signed_by, about_kind, about_id, body)$o$,
-  $n$  if p ->> 'by' = 'whatsapp' then perform app._wa_must(v_thread.id, p ->> 'body', v_kind); end if;      -- 0065
+  $n$  if p ->> 'by' = 'whatsapp' then perform app._wa_must(v_thread.id, p ->> 'body', v_kind); end if;      -- 0067
   insert into hub.comms_text_out (want_whatsapp, written, business, idem_key, thread_id, line_id, kind, text_length, signed_by, about_kind, about_id, body)$n$);
 select pg_temp.patch_fn('app.comms_text_request(text,text,jsonb)'::regprocedure, $o$  values (p_business, p_key, v_thread.id,$o$,
   $n$  values (coalesce(p ->> 'by' = 'whatsapp', false), not coalesce((p ->> 'auto')::boolean, false), p_business, p_key, v_thread.id,$n$);
 select pg_temp.patch_fn('app.comms_reply_request(uuid,uuid,text,jsonb)'::regprocedure, $o$  insert into hub.comms_text_out (business,$o$,
-  $n$  if p ->> 'by' = 'whatsapp' then perform app._wa_must(t.id, v_body, 'transactional'); end if;      -- 0065
+  $n$  if p ->> 'by' = 'whatsapp' then perform app._wa_must(t.id, v_body, 'transactional'); end if;      -- 0067
   insert into hub.comms_text_out (want_whatsapp, written, business,$n$);
 select pg_temp.patch_fn('app.comms_reply_request(uuid,uuid,text,jsonb)'::regprocedure, $o$  values (v_biz, p_key,$o$, $n$  values (coalesce(p ->> 'by' = 'whatsapp', false), true, v_biz, p_key,$n$);
 select pg_temp.patch_fn('app.comms_text_done(uuid,text,text)'::regprocedure, $o$  update hub.phone_thread set last_at = now() where id = o.thread_id;$o$,
-  $n$  if o.to_staff is not null then return; end if;      -- 0065: not a customer conversation
+  $n$  if o.to_staff is not null then return; end if;      -- 0067: not a customer conversation
   update hub.phone_thread set last_at = now() where id = o.thread_id;$n$);
 
 -- WhatsApp says nothing about texts or about a phone number
 select pg_temp.patch_fn('app._text_fate()'::regprocedure, $o$  select * into t from hub.phone_thread where id = new.thread_id;$o$,
-  $n$  if new.via = 'whatsapp' and new.direction = 'out' then return null; end if;      -- 0065
+  $n$  if new.via = 'whatsapp' and new.direction = 'out' then return null; end if;      -- 0067
   select * into t from hub.phone_thread where id = new.thread_id;$n$);
 select pg_temp.patch_fn('app._text_fate()'::regprocedure, $o$e.channel = 'text' and e.direction = 'out'$o$, $n$e.channel = 'text' and e.via = 'sms' and e.direction = 'out'$n$);
 select pg_temp.patch_fn('app._staff_phone_check(uuid)'::regprocedure, $o$e.channel = 'text' and e.direction = 'out'$o$, $n$e.channel = 'text' and e.via = 'sms' and e.direction = 'out'$n$);

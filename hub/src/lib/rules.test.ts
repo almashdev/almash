@@ -41,7 +41,7 @@ test('the phone webhook checks the signature on the raw body before it reads any
   assert.match(q, /if \(!v\.ok\) return \{ status: 401/);
 });
 
-test('the WhatsApp webhook is refused without its key and checks the signature on the raw body before it reads anything (0065)', () => {
+test('the WhatsApp webhook is refused without its key and checks the signature on the raw body before it reads anything (0067)', () => {
   const r = all.find((f) => f.p === 'app/api/webhooks/whatsapp/route.ts')!.s;
   const at = (x: string) => r.indexOf(x);
   assert.ok(at('if (!key)') > 0 && at('if (!key)') < at('verifyWhatsapp(raw'), 'no key comes first');

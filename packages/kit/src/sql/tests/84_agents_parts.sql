@@ -88,6 +88,17 @@ select test.ok('safety is a To do, and no answer comes back by itself', :'r6'::j
 select test.ok('the phone only links to it', (select jsonb_agg(x #> '{ask,options}') = '[[]]' from jsonb_array_elements(:'due'::jsonb) x where x #>> '{ask,id}' = (select question_id::text from app.agent_item where id = :'i6')));
 select test.ok('and cannot decide it', app.ask_from_phone((select question_id from app.agent_item where id = :'i6'), test.id('staff:PaAdmin'), null, 'Yes') like 'That could not be answered here%');
 
+-- what may stand on a lock screen
+select test.eq('these words may', (select string_agg(x, '|') from unnest(array['Can Zoe come an hour later?', 'Yes, 3 pm', 'Yes, 10:30 am on Monday', 'Zoe asks for the 15th. Yes?', 'Will Zoe get 2 more days?', 'Move it to Friday, May 21', 'Is 20km too far for 10 people?']) x where not app._ask_lock_ok(x, 'Zoe')), null);
+select test.eq('a street, a code, a figure of three digits or a second name may not', (select string_agg(x, '|') from unnest(array['Is 12 Example Street right?', 'Go to 45 king st w', 'Meet on Bloor Street?', 'Unit 4 is the one?', 'Come to 8 Maple at noon', 'Send it to M5V 2T6?', 'The code is 48?', 'Use A7F3?', 'Is KT-P2 hers?', 'The PIN stays?', 'It is 482 now', '4 8 2 1 opens it', 'Did 12 34 work?',
+  'Can Zoe swap with Raj Patel?', 'Ask Raj Patel', 'Will Smith wants it', 'May Wong said yes', 'Is Mr. Patel there?', 'Zoe Patel comes too', 'RAJ PATEL']) x where app._ask_lock_ok(x, 'Zoe')), null);
+select pg_temp.item('chat:p8@1'), pg_temp.item('chat:p9@1'), pg_temp.item('chat:p10@1');
+create function pg_temp.q(p_ref text, p jsonb) returns uuid language sql as $$ select (app.ask_person(pg_temp.p((select id from app.agent_item where source_ref = p_ref), pg_temp.ask(null) || p)) ->> 'id')::uuid $$;
+select pg_temp.q('chat:p8@1', '{"options": [{"label": "Tell Zoe Maple yes"}, {"label": "No"}]}') as q8, pg_temp.q('chat:p9@1', '{"options": [{"label": "Use the code 4821"}, {"label": "No"}]}') as q9, pg_temp.q('chat:p10@1', '{"question": "Can Zoe swap with Raj Patel?"}') as q10 \gset
+select test.eq('a code in an answer, or a second name in the question: one neutral line and the link', (select string_agg(r.title || (r.ask ->> 'options') || (r.ask ->> 'allow_text'), '|' order by r.created_at) from app.staff_reach r where r.ref in (:'q9', :'q10') and r.staff_id = test.id('staff:PaAdmin')), 'Sales agent has a question for you.[]false|Sales agent has a question for you.[]false');
+select test.eq('the words that confirm an answer have no last name', app.ask_from_phone(:'q8', test.id('staff:PaAdmin'), 0, null), 'Thank you. Your answer: Tell Zoe yes');
+select test.eq('and not what the phone did not show', app.ask_from_phone(:'q9', test.id('staff:PaAdmin'), 0, null) || app.ask_from_phone(:'q10', test.id('staff:PaAdmin'), null, 'Yes, at 12 Example Street'), 'Thank you. Your answer is in.Thank you. Your answer is in.');
+
 -- 4. what ask_person refuses
 select pg_temp.item('chat:p7@1') as i7 \gset
 select test.eq('no advice, one answer, four, two the same, no question', (select string_agg(app.ask_person(pg_temp.p(:'i7', pg_temp.ask() || x)) ->> 'message', '|') from unnest(array['{"advice": " "}', '{"options": [{"label": "Yes"}]}', '{"options": [{"label": "1"}, {"label": "2"}, {"label": "3"}, {"label": "4"}]}', '{"options": [{"label": "Yes"}, {"label": "yes "}]}', '{"question": ""}']::jsonb[]) x),
@@ -97,6 +108,12 @@ select test.eq('another role, an item that is not running, and no id', (select s
 update app.agent_role set enabled = false where role = 'sales';
 select test.ok('an agent that is off does nothing', app.reach_send(pg_temp.p(:'i7', '{"customer": "p7", "words": "Hello", "kind": "reply"}')) ->> 'message' like 'This agent is switched off%');
 update app.agent_role set enabled = true where role = 'sales';
+
+update app.agent_role set preview_only = true where role = 'sales';
+select test.eq('an agent that only previews asks nobody', (app.ask_person(pg_temp.p(:'i7', pg_temp.ask())) ->> 'message') || (select status from app.agent_item where id = :'i7'), 'This agent can only preview. Hand back with what you would ask.running');
+insert into app.agent_tool (role, tool, call, name, about, preview) values ('sales', 'ask_person', 'own_do', 'ask_person', 'Asks the right person', false);
+select test.ok('but for a tool the engine set free', app.ask_person(pg_temp.p(:'i7', pg_temp.ask() || '{"advice": ""}')) ->> 'message' like 'Give your advice%');
+delete from app.agent_tool where role = 'sales'; update app.agent_role set preview_only = false where role = 'sales';
 
 -- 5. finance: a question holds the request, a dispute waits for its answer
 select test.ok('money that is asked for starts off', app.collect_next(pg_temp.p(:'i7', '{"person": "zoe"}')) ->> 'message' is not null);
@@ -115,6 +132,15 @@ select app.ask_do(test.id('staff:PaAdmin'), 'answer', jsonb_build_object('id', (
 select test.eq('nor while the person who took it has it', (select state from app.collect_rows(now() + interval '1 day') where person = 'zoe'), 'a person looks at it');
 update app.todo set done_at = now() where source = 'ask_own:' || (select question_id from app.agent_item where id = :'f1');
 select test.ok('settled: her turn comes again', (select state not in ('a person looks at it', 'with an agent') from app.collect_rows(now() + interval '1 day') where person = 'zoe'));
+-- answered: her requests wait until that answer is worked off
+select pg_temp.item('collect:ben@' || :'today', 'finance', 'routine') as f2 \gset
+select app.ask_person(pg_temp.p(:'f2', '{"question": "He says the chairs came late. Do we still ask?", "advice": "Ask.", "options": [{"label": "Ask"}, {"label": "Wait"}]}', 'finance')) ->> 'id' as qb \gset
+select app.ask_do(test.id('staff:PaAdmin'), 'answer', jsonb_build_object('id', :'qb', 'key', 'o2'));
+select test.eq('the answer waits for the agent: nobody asks him for money', (select count(*) from app.agent_item where answer_of = :'qb' and status = 'queued') || (select state from app.collect_rows(now() + interval '1 day') where person = 'ben'), '1a person looks at it');
+update app.agent_item set status = 'running' where answer_of = :'qb';
+select test.eq('nor while it runs', (select state from app.collect_rows(now() + interval '1 day') where person = 'ben'), 'a person looks at it');
+update app.agent_item set status = 'done', finished_at = now() where answer_of = :'qb';
+select test.ok('worked off: his turn comes again', (select state <> 'a person looks at it' from app.collect_rows(now() + interval '1 day') where person = 'ben'));
 select pg_temp.item('dispute:pa_dp@' || :'today', 'finance', 'routine') as d1 \gset
 select app.ask_person(pg_temp.p(:'d1', '{"question": "Dispute KT-P2: do we send the evidence without the signed form?", "advice": "Send it, the photos show it.", "for": "operations", "options": [{"label": "Send it"}, {"label": "Wait for the form"}]}', 'finance')) as rd \gset
 select test.eq('a question about a dispute goes to the Admins', (:'rd'::jsonb ->> 'kind', :'rd'::jsonb ->> 'for')::text, '(question,Admin)');
@@ -143,6 +169,24 @@ select test.eq('WhatsApp refuses: the text', pg_temp.send('c2') ->> 'way', 'text
 select test.eq('so it went once', (select string_agg(way, ',') from test.pa_out where who = 'c2'), 'text');
 select test.ok('no advertising by WhatsApp', pg_temp.send('c3', '{"kind": "marketing"}') ->> 'message' like 'We have no way%');
 
+-- what a message is, by rule
+insert into test.pa_way values ('r5', '{text,whatsapp}'), ('r6', '{text}'), ('l7', '{text,whatsapp}'), ('C-8', '{app}');
+select pg_temp.item('order:r5', 'sales', 'todo') as t5, pg_temp.item('order:r6', 'sales', 'todo') as t6, pg_temp.item('lead:l7@follow-2', 'sales', 'routine') as t7, pg_temp.item('chat:C-8@1') as t8 \gset
+select test.eq('reply where nobody wrote: news when it is news', app.reach_send(pg_temp.p(:'t5', '{"customer": "r5", "words": "Hello Zoe, the tent is ready at 3 pm today.", "kind": "reply"}')) - 'id', '{"ok": true, "sent": true, "way": "whatsapp", "counted_as": "notice"}'::jsonb);
+select test.eq('a follow-up to a lead is marketing, whatever it is called', app.reach_send(pg_temp.p(:'t7', '{"customer": "l7", "words": "Hello Zoe, do you still need the tent?", "kind": "reply"}')) - 'id', '{"ok": true, "sent": true, "way": "text", "counted_as": "marketing"}'::jsonb);
+select test.eq('words that sell are marketing, and stay an answer to who asked', (select string_agg(app._reach_kind(i, k, w), ',') from app.agent_item i, (values (1, 'notice', 'Our spring sale ends Friday.'), (2, 'notice', 'Book again with us this month.'), (3, 'notice', 'Your sale is complete.')) x (n, k, w) where i.id = :'t5') || ',' || (select app._reach_kind(i, 'reply', 'Yes, our spring sale ends Friday.') from app.agent_item i where i.id = :'t8'), 'marketing,marketing,notice,reply');
+-- one person, however the id is written, and under each id
+select test.eq('another spelling is the same person', (app.reach_send(pg_temp.p(:'t8', '{"customer": "c-8", "words": "Hello Zoe, it is ready.", "kind": "reply"}')) ->> 'message') || '|' || (app.reach_send(pg_temp.p(:'t8', '{"customer": "C-8", "words": "Hello Zoe, it is ready.", "kind": "reply"}')) ->> 'sent') || '|' || (app.reach_send(pg_temp.p(:'t8', '{"customer": "c-8", "words": "And more.", "kind": "reply"}')) ->> 'message'),
+  'We have no way to write to them that they allow. Hand back.|true|You wrote to this person in this item already. Finish now.');
+insert into app.agent_person_only (conv) values ('chat:c6');
+insert into app.agent_call (item_id, tool, hash, state, opens) values (:'t6', 'order', 'x', 'read', '{r6,c6}');
+select test.eq('a person took their chat, and this run read it with the record: no message to the record either', app.reach_send(pg_temp.p(:'t6', '{"customer": "r6", "words": "Hello Zoe, it is ready.", "kind": "notice"}')) ->> 'message', 'Only a person writes to them. Hand back.');
+delete from app.agent_call where item_id = :'t6';
+create or replace function app._agent_people(p_ref text) returns text[] language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select case when p_ref ~ '(c6|r6)' then array['six@example.test'] end $$;
+select test.eq('nor when the business knows that the two are one person', app.reach_send(pg_temp.p(:'t6', '{"customer": "r6", "words": "Hello Zoe, it is ready.", "kind": "notice"}')) ->> 'message', 'Only a person writes to them. Hand back.');
+delete from app.agent_person_only where conv = 'chat:c6';
+select test.ok('the chat is with the agents again: it goes', app.reach_send(pg_temp.p(:'t6', '{"customer": "r6", "words": "Hello Zoe, it is ready.", "kind": "notice"}')) ->> 'sent' = 'true');
+
 -- 7. outreach, and the tool of a business
 select test.eq('nothing is wanted: a plain no', app.outreach_next(pg_temp.p(pg_temp.item('outreach:1', 'growth', 'routine'), '{}', 'growth')) ->> 'message', 'Nobody new is wanted now. Add nobody and finish.');
 select test.ok('outreach_sent reads, for the agent of the letters only', app.outreach_sent(pg_temp.p(pg_temp.item('outreach:2', 'growth', 'routine'), '{}', 'growth')) -> 'letters' = '[]' and app.outreach_sent(pg_temp.p(:'i7')) ->> 'refused' = 'true');
@@ -161,6 +205,28 @@ select test.throws('a name that is no call of these', $$select app.agent_part(te
 select test.eq('a browser role calls none of it', (select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and (p.proname ~ '^_part_|^_?agent_part$|^_reach_(ways|send_as)$' or p.proname in ('ask_person', 'ask_answer', 'outreach_next', 'outreach_add', 'outreach_record', 'outreach_sent', 'collect_next', 'collect_ask', 'collect_pay_link', 'reach_send', 'ask_from_phone'))
   and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or not has_function_privilege('service_role', p.oid, 'execute')))::text || (select relrowsecurity and not has_table_privilege('authenticated', oid, 'select') from pg_class where oid = 'app.agent_reach'::regclass)::text, '0true');
 
+-- 8. with five agents: a desk counts as its agent
+select test.mk_staff('PaCrew', 'operations');
+insert into app.agent_role (role, label, brief, staff_id, enabled, gone_to) values ('crew', 'Crew desk', repeat('Helps the crew. ', 4), test.id('staff:PaCrew'), true, 'sales');
+update app.agent_role set team = 'operations', name = 'Gordon' where role = 'sales'; delete from app.agent_item where role = 'growth'; update app.agent_role set role = 'press', team = 'growth', name = 'Skye' where role = 'growth';
+select test.eq('people read one name', app._ask_name('crew') || app._ask_name('sales'), 'GordonGordon');
+select pg_temp.item('chat:d1@1', 'crew') as d1 \gset
+select app.ask_person(pg_temp.p(:'d1', pg_temp.ask())) ->> 'id' as qd \gset
+select test.eq('the agent works on an item of its desk, and the question is the desk''s', (select agent || status from app.ask_question where id = :'qd'), 'crewopen');
+select pg_temp.item('chat:d1@2') as d2 \gset
+select test.eq('the agent asks about the same conversation: added to that question', app.ask_person(pg_temp.p(:'d2', pg_temp.ask('operations', 'May they bring a dog?'))) ->> 'id', :'qd');
+select test.ok('a desk is not the agent of another team', app.ask_person(pg_temp.p(:'d2', pg_temp.ask(), 'finance')) ->> 'refused' = 'true');
+select test.eq('the parts find their agent by its team', app._part_role('growth') || ',' || app._part_role('ops') || ',' || app._part_role('finance') || ',' || app._part_role('cs'), 'press,sales,finance,cs');
+select test.ok('the letters belong to the agent of growth, whatever its role is called', app.outreach_sent(pg_temp.p(pg_temp.item('outreach:3', 'press', 'routine'), '{}', 'press')) ->> 'ok' = 'true');
+update app.collect_setting set link_roles = '{ops}' where only_one;
+select pg_temp.item('chat:zoe@1', 'crew');
+update app.agent_item set source_ref = 'zoe@1' where source_ref = 'chat:zoe@1';
+select test.ok('the desk of an agent that may make a pay link may read and make one', app.collect_agent(test.id('staff:PaCrew'), 'check', '{"person": "zoe", "body": "Hello"}') ? 'error');
+update app.collect_setting set link_roles = '{finance}' where only_one;
+select test.throws('and the desk of another agent not', $$select app.collect_agent(test.id('staff:PaCrew'), 'check', '{"person": "zoe", "body": "Hello"}')$$, 'Only the finance agent');
+update app.collect_setting set link_roles = default where only_one;
+select test.ok('exact words of a person in an answer go out word for word', pg_get_functiondef('app._ask_answer(uuid,uuid,text,text,text)'::regprocedure) like '%send those words and no others%');
+
 -- leave nothing behind
 update app.ask_setting set enabled = false where one; update app.staff_reach_set set is_on = false where one; update app.collect_setting set is_on = false, started_at = null, disputes_on = false where only_one;
 delete from app.agent_person_only where conv = 'chat:c4'; delete from app.agent_item where true; delete from app.agent_role where true; delete from app.todo where source ~ '^(agent_handback|ask_own):';
@@ -170,6 +236,6 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
 create or replace function app._reach_device(p_staff uuid, p_code text) returns boolean language sql stable set search_path = app, pg_temp as $$ select false $$;
 create or replace function app._reach_ways(p_customer text, p_kind text) returns text[] language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select '{}'::text[] $$;
 create or replace function app._reach_send_as(p_staff uuid, p_customer text, p_way text, p_words text, p_kind text) returns text language plpgsql security definer set search_path = pg_catalog, pg_temp as $$ begin raise exception 'This business sends nothing here yet.' using errcode = 'P0001'; end $$;
-update app.staff set active = false where id in (test.id('staff:PaAdmin'), test.id('staff:PaOps'), test.id('staff:PaSales'), test.id('staff:PaFin'), test.id('staff:PaGrow'));
+update app.staff set active = false where id in (test.id('staff:PaAdmin'), test.id('staff:PaOps'), test.id('staff:PaSales'), test.id('staff:PaFin'), test.id('staff:PaGrow'), test.id('staff:PaCrew'));
 update app.staff set active = true where id in (select id from test.pa_off);
 drop table test.pa_off, test.pa_owed, test.pa_out, test.pa_way;

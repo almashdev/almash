@@ -1,0 +1,316 @@
+-- Five agents for every business, each with a name (kit agents, REQ-162). Apply after role-agents, agent-undo, agents-always-answer,
+-- todo-rules, answer-order and six-misses (and after agents-learn and follow-ups where the business has them), with patch-fn.sql.tmpl
+-- on top. src/agents/FIVE.md says what a business writes after it, and the order on the server.
+--
+-- The five: customer_service, sales, operations, finance, growth. Each is one row of app.agent_role with one key and one switch.
+-- A role whose agent goes is a DESK of the agent that takes its work (gone_to): it keeps its own account, tools, brief, limits, training
+-- and history, so the door, the records and every check stay what they were. The agent serves its desks one item at a time.
+-- A new agent that takes part of another one's work (split_from, split_kinds) gets it only while it is switched on and trained.
+-- The names are for the staff. Customers do not see them (name_shown stays false).
+alter table app.agent_role
+  add column gone_to     text references app.agent_role (role),
+  add column team        text check (team in ('customer_service', 'sales', 'operations', 'finance', 'growth')),
+  add column name        text check (length(name) between 2 and 30),
+  add column name_shown  boolean not null default false,
+  add column staff_role  text check (staff_role ~ '^[a-z][a-z_]{1,30}$'), -- the staff role at the door, when it is not the row's own name
+  add column split_from  text references app.agent_role (role),
+  add column split_kinds text[] not null default '{}',
+  add constraint agent_role_desk check (gone_to is null or (gone_to <> role and team is null and split_from is null));
+create unique index agent_role_team on app.agent_role (team);
+create index agent_role_gone_to on app.agent_role (gone_to);
+create index agent_role_split_from on app.agent_role (split_from);
+
+-- A preview-only desk may complete the tools its seed marks "preview": false. Never an approval, a decision, a publish or money.
+alter table app.agent_tool add column preview boolean; -- null: as the desk
+alter table app.agent_tool add constraint agent_tool_preview check (preview is distinct from false or call like '%\_read'
+  or (not prepares and (tool || ' ' || name || ' ' || fixed::text) !~* '(approv|review|decide|decision|publish|catalog|listing|refund|payout|payment|invoice|charge|deposit|credit|discount|price|amount|cents|statement|contract|agreement)'));
+
+-- an item that one agent passed to another
+alter table app.agent_item add column passed_to text, add column passes integer not null default 0;
+create index agent_item_passed on app.agent_item (split_part(source_ref, '@', 1)) where passed_to is not null;
+
+-- ------------------------------------------------------------------------------------------------ who serves what
+-- the agent and its desks
+create function app._agent_team(p_role text) returns text[]
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select array_agg(r.role order by r.gone_to nulls first, r.role) from app.agent_role r where r.role = p_role or r.gone_to = p_role $$;
+
+-- the staff role a row works as, and the one that gets what it hands to a person
+create function app._agent_staff_role(p_role text) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select r.staff_role from app.agent_role r where r.role = p_role), p_role) $$;
+
+-- who takes this kind of work of a desk now: the new agent it was split to while that one is on and trained, else the desk
+create function app._agent_holder(p_desk text, p_kind text) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select n.role from app.agent_role n where n.split_from = p_desk and p_kind = any (n.split_kinds) and n.enabled and n.staff_id is not null and app._agent_trained(n.role) order by n.role limit 1), p_desk) $$;
+
+-- a desk and the agents split from it, either way round: what one of them did, the other does not do again
+create function app._agent_pair(p_role text) returns text[]
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select array_agg(r.role) || case when count(*) = 0 then array[p_role] else '{}' end
+    from app.agent_role r, (select coalesce((select x.split_from from app.agent_role x where x.role = p_role), p_role) as top) t where r.role = t.top or r.split_from = t.top $$;
+
+-- the work of a row now: its own, and what it took over
+create function app._agent_work_for(p_role text) returns table (source text, ref text, kind text, title text, detail text, priority integer)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select w.source, w.ref, w.kind, w.title, w.detail, w.priority from app._agent_work(p_role) w where app._agent_holder(p_role, w.kind) = p_role
+  union all
+  select w.source, w.ref, w.kind, w.title, w.detail, w.priority from app.agent_role me, app._agent_work(me.split_from) w
+   where me.role = p_role and me.split_from is not null and w.kind = any (me.split_kinds) and app._agent_holder(me.split_from, w.kind) = p_role $$;
+
+-- the training of an agent with its desks
+create function app._agent_ready_all(p_role text) returns jsonb
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select jsonb_build_object('sections', sum((a ->> 'sections')::integer), 'passed', sum((a ->> 'passed')::integer), 'trained', bool_and((a ->> 'trained')::boolean))
+    from unnest(app._agent_team(p_role)) t, app._agent_ready(t) a $$;
+
+-- a row that can only preview: no tool of it is set free
+create function app._agent_previews(p_role text) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select r.preview_only and not exists (select 1 from app.agent_tool t where t.role = r.role and t.call like '%\_do' and not t.preview) from app.agent_role r where r.role = p_role $$;
+
+-- a row can answer in this conversation itself
+create function app._agent_can_answer(p_role text, p_item app.agent_item) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select exists (select 1 from app.agent_tool t join app.agent_role r on r.role = t.role where t.role = p_role and t.body_key is not null and not coalesce(t.preview, r.preview_only)
+                  and (t.needs[1] = split_part(p_item.source_ref, ':', 1) or t.tool = (select h.tool from app._agent_hold_call(p_item) h limit 1))) $$;
+
+-- The desk for one step of the agent: the one the item belongs to, for "next" the one with the most urgent item it may take, for the
+-- academy the first one with an open section ("skip": the sections it could not pass now, so one quiz never holds up the other desks). A desk whose account was suspended, or that is not trained, is passed over.
+create function app._agent_desk(p_agent app.agent_role, p_op text, a jsonb) returns app.agent_role
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare d app.agent_role; g app.agent_role; v_team text[] := app._agent_team(p_agent.role);
+begin
+  if p_op in ('call', 'finish', 'site_call', 'tools') then
+    select r.* into d from app.agent_item i join app.agent_role r on r.role = i.role
+     where i.role = any (v_team) and (i.id::text = lower(a ->> 'id') or p_op = 'tools' and a ->> 'id' is null and i.status = 'running')
+     order by i.claimed_at desc nulls last limit 1;
+  elsif p_op = 'next' then
+    -- with nothing to take, the first one that could work
+    select r.* into d from app.agent_role r join app.staff s on s.id = r.staff_id
+      left join lateral (select i.priority, i.created_at from app.agent_item i where i.role = r.role and i.status = 'queued'
+        and (i.source = 'inbox' or i.priority <= case when a ->> 'max_priority' ~ '^[1-5]$' then (a ->> 'max_priority')::integer else 5 end and a -> 'waiting' is distinct from 'true'::jsonb)
+        order by i.priority, i.created_at limit 1) q on (select count(*) from app.agent_item i where i.role = r.role and i.claimed_at > now() - interval '1 hour') < r.max_per_hour
+     where r.role = any (v_team) and r.enabled and s.active and to_jsonb(s) ->> 'suspended_at' is null and app._agent_trained(r.role)
+     order by q.priority nulls last, q.created_at, r.gone_to nulls first, r.role limit 1;
+  elsif p_op in ('academy', 'academy_submit') then
+    for g in select r.* from app.agent_role r where r.role = any (v_team) and r.staff_id is not null and not app._agent_trained(r.role) order by r.gone_to nulls first, r.role loop
+      if exists (select 1 from app.learn_status(g.staff_id) st join app.academy_path p on p.code = st.path_code join app.academy_section c on c.id = st.section_id
+                 where app._agent_staff_role(g.role) = any (p.roles) and st.status = 'open' and case p_op when 'academy' then not coalesce(a -> 'skip' ? c.slug, false) else c.slug = a ->> 'section' end) then d := g; exit; end if;
+    end loop;
+  end if;
+  return case when d.role is null then p_agent else d end;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ passing work on
+-- One item to the agent it belongs to, with one line why. Twice at most, then a person takes it. The same conversation is never in two
+-- hands: this item ends as the next one starts, and if nobody answers, it goes to a person as always.
+create function app._agent_pass_tool(p_role text) returns jsonb
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object('name', 'pass_to', 'write', false, 'required', jsonb_build_array('to', 'why'),
+      'about', 'Gives this whole item to another of our agents, when the next step is theirs and not yours. It goes at once and ends your item: then finish. Not for work that a person must decide: hand that back.',
+      'params', jsonb_build_object('to', jsonb_build_object('type', 'string', 'enum', q.teams), 'why', jsonb_build_object('type', 'string', 'description', 'One line: what they still have to do. No names, numbers or links.')))) filter (where q.teams is not null), '[]'::jsonb)
+    from (select jsonb_agg(r.team order by r.team) as teams from app.agent_role r where r.team is not null and r.enabled and r.role is distinct from (select coalesce(x.gone_to, x.role) from app.agent_role x where x.role = p_role)) q $$;
+
+create function app._agent_pass(r app.agent_role, e app.agent_item, a jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare v_why text := btrim(regexp_replace(coalesce(a ->> 'why', ''), '\s+', ' ', 'g')); v_to text; v uuid; v_err text; v_detail text; v_ref text := split_part(e.source_ref, '@', 1) || '@pass-' || extract(epoch from clock_timestamp())::bigint;
+begin
+  if length(v_why) not between 5 and 300 then v_err := 'Say in one line what they still have to do.';
+  -- the next agent may write to whom its item names: nothing that could name a record goes in here
+  elsif v_why ~* '[@<>{}]|\d{3}|[0-9a-f]{8}-|https?:|www\.' then v_err := 'Say why in plain words: no numbers, ids, addresses or links. They see the item itself.';
+  elsif e.passes >= 2 then v_err := 'This item was passed on twice already. Hand back, so a person takes it.';
+  elsif e.source_ref like '%@decided-%' then v_err := 'A person decided this one and gave it to you. Answer it, or hand back.';
+  elsif e.source = 'inbox' and exists (select 1 from app.agent_person_only x where x.conv = split_part(e.source_ref, '@', 1)) then v_err := 'Only a person writes to them. Hand back.';
+  else
+    select g.role into v_to from app.agent_role g join app.agent_role t on t.role = coalesce(g.gone_to, g.role)
+     where t.team = a ->> 'to' and t.role <> coalesce(r.gone_to, r.role) and t.enabled and g.enabled and g.staff_id is not null and app._agent_trained(g.role) and (e.source <> 'inbox' or app._agent_can_answer(g.role, e))
+     order by g.gone_to nulls first, g.role limit 1;
+    if v_to is null then v_err := 'They cannot take this one now. Do your part, or hand back.'; end if;
+  end if;
+  if v_err is not null then return jsonb_build_object('refused', true, 'message', v_err); end if;
+  v_detail := left(concat_ws(E'\n', 'Another agent of ours passed this on to you: ' || v_why, regexp_replace(e.detail, '^Another agent of ours passed this on to you: [^\n]*\n', '')), 4000);
+  if e.source <> 'inbox' then v := app._agent_enqueue(v_to, e.source, e.source_ref, e.kind, e.title, v_detail, e.priority, e.asked_by); end if;
+  v := coalesce(v, app._agent_enqueue(v_to, e.source, v_ref, e.kind, e.title, v_detail, e.priority, e.asked_by));
+  if v is null then return jsonb_build_object('refused', true, 'message', 'It could not be passed on. Hand back.'); end if;
+  update app.agent_item set passes = e.passes + 1 where id = v;
+  update app.agent_item set status = 'done', finished_at = now(), passed_to = v_to, outcome = 'Passed to ' || replace(a ->> 'to', '_', ' ') || ': ' || v_why where id = e.id;
+  insert into app.agent_call (item_id, tool, args, hash, state, answer) values (e.id, 'pass_to', jsonb_build_object('to', a ->> 'to', 'why', v_why), md5(v_ref), 'read', 'Passed on.');
+  return jsonb_build_object('passed', true, 'message', 'They have it now. Finish with done. Write to nobody.');
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ one agent, its switch and its key
+create or replace function app._agent_switch(p_role text, p_on boolean, p_by uuid default null) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r app.agent_role;
+begin
+  select * into r from app.agent_role where role = p_role;
+  if r.role is null then raise exception 'Unknown agent %', p_role using errcode = 'P0001'; end if;
+  if r.gone_to is not null then raise exception 'The % desk works with its agent: switch that one.', r.label using errcode = 'P0001'; end if;
+  if p_on and (r.staff_id is null or r.key_hash is null) then raise exception 'This agent has no account or key yet.' using errcode = 'P0001'; end if;
+  if p_on and not app._agent_trained(p_role) then raise exception 'This agent has not passed its academy yet.' using errcode = 'P0001'; end if;
+  update app.agent_role set enabled = p_on and staff_id is not null, updated_at = now(), updated_by = p_by where role = p_role or gone_to = p_role;
+end $$;
+
+-- A key for each agent. A desk gets its account here and never a key of its own; the key it had as an agent stops now.
+create or replace function app._agent_setup_make(p_hashes jsonb) returns jsonb
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r app.agent_role; v_done text[] := '{}';
+begin
+  for r in select * from app.agent_role where gone_to is null order by role loop
+    if coalesce(p_hashes ->> r.role, '') ~ '^[0-9a-f]{64}$' then
+      update app.agent_role set staff_id = coalesce(r.staff_id, app._agent_account(r.role, r.label)), key_hash = p_hashes ->> r.role, updated_at = now() where role = r.role returning * into r;
+      v_done := v_done || r.role;
+    end if;
+    update app.agent_role d set key_hash = null, staff_id = coalesce(d.staff_id, case when r.key_hash is not null then app._agent_account(d.role, d.label) end), updated_at = now()
+     where d.gone_to = r.role and (d.key_hash is not null or d.staff_id is null);
+    update app.agent_role d set enabled = true where d.gone_to = r.role and r.enabled and d.staff_id is not null and not d.enabled;
+  end loop;
+  return jsonb_build_object('ok', true, 'roles', to_jsonb(v_done));
+end $$;
+
+-- The five of this business. p: {"<team>": {"role": "...", "desks": ["..."], "name": "...", "staff_role": "...", "split_from": "...", "split_kinds": ["..."]}}
+-- for all five teams. Every row is named once, as an agent or as a desk. It may run again: it says how things are from then on.
+create function app._agent_five(p jsonb) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare t record; x text; v text;
+begin
+  select string_agg(k, ', ') into v from unnest(array['customer_service', 'sales', 'operations', 'finance', 'growth']) k where p -> k ->> 'role' is null;
+  if v is not null or (select count(*) from jsonb_object_keys(p)) <> 5 then raise exception 'Name the agent of all five teams, and no other. Missing: %', coalesce(v, 'none') using errcode = 'P0001'; end if;
+  select string_agg(q.role, ', ') into v from (select y.role from (select e.value ->> 'role' as role from jsonb_each(p) e union all select d from jsonb_each(p) e, jsonb_array_elements_text(coalesce(e.value -> 'desks', '[]')) d) y group by 1 having count(*) > 1 or not exists (select 1 from app.agent_role r where r.role = y.role)) q;
+  if v is not null then raise exception 'Named twice, or no such agent in the seed: %', v using errcode = 'P0001'; end if;
+  update app.agent_role set gone_to = null, team = null, staff_role = null, split_from = null, split_kinds = '{}' where true;
+  for t in select e.key as team, e.value as v, e.value ->> 'role' as role from jsonb_each(p) e loop
+    foreach x in array array(select z from unnest(array[t.v ->> 'staff_role', t.v ->> 'split_from']) z where z is not null) loop
+      if not exists (select 1 from app.agent_role r where r.role = x) or exists (select 1 from jsonb_each(p) e where e.value ->> 'role' = x and e.value ?| array['staff_role', 'split_from']) then
+        raise exception 'The % agent needs a role of this business that was there before it, not %', t.team, x using errcode = 'P0001';
+      end if;
+    end loop;
+    update app.agent_role r set team = t.team, staff_role = t.v ->> 'staff_role', split_from = t.v ->> 'split_from',
+           split_kinds = array(select jsonb_array_elements_text(coalesce(t.v -> 'split_kinds', '[]'))),
+           name = coalesce(t.v ->> 'name', r.name, case t.team when 'customer_service' then 'Olivia' when 'sales' then 'Felix' when 'operations' then 'Gordon' when 'finance' then 'Victoria' else 'Skye' end) where r.role = t.role;
+    -- on or off with its agent from now on
+    update app.agent_role d set gone_to = t.role, enabled = d.staff_id is not null and (select g.enabled from app.agent_role g where g.role = t.role)
+     where d.role in (select jsonb_array_elements_text(coalesce(t.v -> 'desks', '[]')));
+  end loop;
+  select string_agg(role, ', ' order by role) into v from app.agent_role where team is null and gone_to is null;
+  if v is not null then raise exception 'These are no agent and no desk: %', v using errcode = 'P0001'; end if;
+  if (select count(distinct name) from app.agent_role where team is not null) <> 5 then raise exception 'Two agents have the same name.' using errcode = 'P0001'; end if;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the page
+-- one card for each agent, with its desks; a person of the staff sees the desk of their own role
+create function app._agent_cards(v jsonb) returns jsonb
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select jsonb_set(v, '{roles}', coalesce((select jsonb_agg(c.card order by array_position(array['customer_service', 'sales', 'operations', 'finance', 'growth'], c.team), c.label) from (
+    select a.team, a.label, coalesce((jsonb_agg(d.x) filter (where d.x ->> 'role' = a.role)) -> 0, (jsonb_agg(d.x)) -> 0)
+        || jsonb_build_object('role', a.role, 'label', a.label, 'team', a.team, 'name', a.name, 'enabled', a.enabled, 'has_key', a.key_hash is not null, 'preview_only', bool_and((d.x ->> 'preview_only')::boolean),
+             'tools', sum((d.x ->> 'tools')::integer), 'waiting', sum((d.x ->> 'waiting')::integer), 'done_7d', sum((d.x ->> 'done_7d')::integer), 'handed_back_7d', sum((d.x ->> 'handed_back_7d')::integer), 'failed_7d', sum((d.x ->> 'failed_7d')::integer),
+             'academy', jsonb_build_object('sections', sum((d.x #>> '{academy,sections}')::integer), 'passed', sum((d.x #>> '{academy,passed}')::integer), 'trained', coalesce(bool_or((d.x #>> '{academy,trained}')::boolean) filter (where d.x ->> 'role' = a.role), bool_and((d.x #>> '{academy,trained}')::boolean))), -- its own: a desk in training stops only itself
+             'desks', jsonb_agg(d.x order by r.gone_to nulls first, r.label)) as card
+      from jsonb_array_elements(v -> 'roles') d(x) join app.agent_role r on r.role = d.x ->> 'role' join app.agent_role a on a.role = coalesce(r.gone_to, r.role) group by a.role) c), '[]'::jsonb)) $$;
+
+-- what an agent handed back is for the staff of its role, and for the role that got the To do
+create function app._agent_seen_by(p_item app.agent_item, p_staff_role text) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select app._agent_staff_role(p_item.role) = p_staff_role or exists (select 1 from app.todo t where t.done_at is null and t.role = p_staff_role
+    and t.source = left('agent_handback:' || p_item.role || ':' || split_part(coalesce(p_item.source_ref, p_item.number), '@', 1), 200)) $$;
+
+do $$ declare f regprocedure; begin
+  foreach f in array array['app._agent_team(text)', 'app._agent_staff_role(text)', 'app._agent_holder(text, text)', 'app._agent_pair(text)', 'app._agent_work_for(text)', 'app._agent_ready_all(text)', 'app._agent_previews(text)',
+      'app._agent_can_answer(text, app.agent_item)', 'app._agent_desk(app.agent_role, text, jsonb)', 'app._agent_pass_tool(text)', 'app._agent_pass(app.agent_role, app.agent_item, jsonb)', 'app._agent_five(jsonb)', 'app._agent_cards(jsonb)',
+      'app._agent_seen_by(app.agent_item, text)']::regprocedure[] loop
+    execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
+    -- as this business already has it for the agents' helpers: some let the server call them, some only the database
+    if has_function_privilege('service_role', 'app._agent_ready(text)', 'execute') then execute format('grant execute on function %s to service_role', f); end if;
+  end loop;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the steps of the runner
+-- an old key of a desk opens its agent until the keys are made again; r is the desk of this step
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$  select * into r from app.agent_role where key_hash = p_key_hash;$o$,
+  $n$  select g.* into r from app.agent_role k join app.agent_role g on g.role = coalesce(k.gone_to, k.role) where k.key_hash = p_key_hash;$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$  if p_op = 'alive' then$o$, $n$  r := app._agent_desk(r, p_op, a);
+  if p_op = 'alive' then$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$app._agent_ready(r.role)$o$, $n$app._agent_ready_all(coalesce(r.gone_to, r.role))$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$where r.role = any (p.roles)$o$, $n$where not coalesce(a -> 'skip' ? s.slug, false) and app._agent_staff_role(r.role) = any (p.roles)$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$'tools', (select count(*) from app.agent_tool t where t.role = r.role)$o$, $n$'tools', (select count(*) from app.agent_tool t where t.role = any (app._agent_team(r.role)))$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$where role = r.role and source = 'inbox' and priority >$o$, $n$where role = any (app._agent_team(r.role)) and source = 'inbox' and priority >$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$where role = r.role and status = 'running' and claimed_at <$o$, $n$where role = any (app._agent_team(coalesce(r.gone_to, r.role))) and status = 'running' and claimed_at <$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$return jsonb_build_object('ok', true, 'label', r.label,$o$, $n$return jsonb_build_object('ok', true, 'role', r.role, 'label', r.label,$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$'preview_only', r.preview_only, 'item'$o$, $n$'preview_only', app._agent_previews(r.role), 'item'$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$'tools', (select coalesce(jsonb_agg(jsonb_build_object('name', t.tool, 'about', t.about,$o$,
+  $n$'tools', app._agent_pass_tool(r.role) || (select coalesce(jsonb_agg(jsonb_build_object('name', t.tool, 'about', t.about || case when t.call like '%\_do' and coalesce(t.preview, r.preview_only) then ' Preview only: then hand back, so a person does it.' else '' end,$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$  if e.id is null then return jsonb_build_object('ok', false, 'status', 404,$o$,
+  $n$  -- it passed the item on: that was its end
+  if e.id is null and p_op = 'finish' then
+    select * into e from app.agent_item where id::text = lower(coalesce(a ->> 'id', '')) and role = r.role and passed_to is not null;
+    if e.id is not null then return jsonb_build_object('ok', true, 'number', e.number, 'status', e.status); end if;
+  end if;
+  if e.id is null then return jsonb_build_object('ok', false, 'status', 404,$n$);
+select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$    if (select count(*) from app.agent_call where item_id = e.id) >= 120$o$,
+  $n$    if a ->> 'tool' = 'pass_to' then return jsonb_build_object('ok', true) || app._agent_pass(r, e, case when jsonb_typeof(a -> 'args') = 'object' then a -> 'args' else '{}'::jsonb end); end if;
+    if (select count(*) from app.agent_call where item_id = e.id) >= 120$n$);
+
+-- the preview rule, per tool
+select pg_temp.patch_fn('app._agent_call(app.agent_role, app.agent_item, text, jsonb, boolean)'::regprocedure, $o$if p_confirm and r.preview_only then$o$, $n$if p_confirm and coalesce(t.preview, r.preview_only) then$n$);
+select pg_temp.patch_fn('app._agent_hold(app.agent_item)'::regprocedure, $o$or r.preview_only or$o$, $n$or app._agent_previews(r.role) or$n$);
+select pg_temp.patch_fn('app._agent_hold(app.agent_item)'::regprocedure, $o$  if t.tool is null then return false; end if;$o$, $n$  if t.tool is null or coalesce(t.preview, r.preview_only) then return false; end if;$n$);
+
+-- accounts and training go by the staff role
+select pg_temp.patch_fn('app._agent_account(text, text)'::regprocedure, $o$p_role, false, true)$o$, $n$app._agent_staff_role(p_role), false, true)$n$);
+select pg_temp.patch_fn('app._agent_ready(text)'::regprocedure, $o$where p_role = any (p.roles)$o$, $n$where app._agent_staff_role(p_role) = any (p.roles)$n$);
+
+-- what waits: each kind with the one who has it now, and nothing twice
+select pg_temp.patch_fn('app._agent_sweep(timestamptz)'::regprocedure, $o$app._agent_work(r.role)$o$, $n$app._agent_work_for(r.role)$n$);
+select pg_temp.patch_fn('app._agent_sweep(timestamptz)'::regprocedure, $o$on i.role = r.role and i.source = 'inbox'$o$, $n$on i.role = any (app._agent_pair(r.role)) and i.source = 'inbox'$n$);
+select pg_temp.patch_fn('app._agent_sweep(timestamptz)'::regprocedure, $o$where i.role = r.role and i.source = x.source$o$, $n$where i.role = any (app._agent_pair(r.role)) and i.source = x.source$n$);
+select pg_temp.patch_fn('app._agent_sweep(timestamptz)'::regprocedure, $o$where enabled and staff_id is not null order by role$o$, $n$where enabled and staff_id is not null and (gone_to is null and split_from is null or app._agent_trained(role)) order by role$n$);
+select pg_temp.patch_fn('app._agent_sweep(timestamptz)'::regprocedure, $o$and i.status = 'done' and i.finished_at >$o$, $n$and i.status = 'done' and i.passed_to is null and i.finished_at >$n$);
+select pg_temp.patch_fn('app._agent_waits_on(app.agent_item)'::regprocedure, $o$from app._agent_work(p_item.role) w where$o$,
+  $n$from unnest(app._agent_pair(p_item.role) || array(select i.role from app.agent_item i where i.passed_to is not null and split_part(i.source_ref, '@', 1) = split_part(p_item.source_ref, '@', 1))) g(role), app._agent_work(g.role) w where$n$);
+select pg_temp.patch_fn('app._agent_handbacks_tick(timestamptz)'::regprocedure, $o$and v_role is distinct from v_seen then$o$, $n$and v_seen is null then$n$);
+select pg_temp.patch_fn('app._agent_handbacks_tick(timestamptz)'::regprocedure, $o$from app._agent_work(v_role) w where$o$, $n$from app.agent_role g, app._agent_work(g.role) w where$n$);
+
+-- a hand-back goes to a role with people
+-- (a statement of its own: the server adds To dos itself, and may not call the helper in every business)
+select pg_temp.patch_fn('app.todo_rules()'::regprocedure, $o$  if new.role is null then
+    new.role := case$o$, $n$  if new.role is null and new.source like 'agent_handback:%' and k.src is distinct from 'agent_spend' then
+    new.role := app._agent_staff_role(split_part(new.source, ':', 2));
+  end if;
+  if new.role is null then
+    new.role := case$n$);
+do $do$ declare d text; f record; begin
+  d := pg_get_functiondef('app._agent_handback(app.agent_item)'::regprocedure);
+  if position('else p_item.role end' in d) > 0 then execute replace(d, 'else p_item.role end', 'else app._agent_staff_role(p_item.role) end'); end if;
+  -- follow-ups (where the business has them): one sent by either of a split pair is sent
+  for f in select p.oid from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = '_agent_follow_due' loop
+    execute regexp_replace(pg_get_functiondef(f.oid), 'i\.role = (''[a-z_]+'') and i\.source = ''routine''', 'i.role = any (app._agent_pair(\1)) and i.source = ''routine''', 'g');
+  end loop;
+  -- lessons (agents-learn): the cases of every desk, and each rule to the desk it came from
+  if to_regprocedure('app._agent_lesson_save(text, jsonb, timestamptz)') is not null then
+    perform pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, 'app._agent_lesson_pairs(r.role)', $n$(select coalesce(jsonb_agg(x), '[]'::jsonb) from unnest(app._agent_team(r.role)) d, jsonb_array_elements(app._agent_lesson_pairs(d)) x)$n$);
+    perform pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$app._agent_lesson_save(r.role, a -> 'lessons')$o$, $n$(select sum(app._agent_lesson_save(d, a -> 'lessons')) from unnest(app._agent_team(r.role)) d)$n$);
+  end if;
+end $do$;
+
+-- a seed writes every agent and desk, and leaves what _agent_five set; one that forgets a row stops here instead of switching it off
+select pg_temp.patch_fn('app._agent_seed(jsonb)'::regprocedure, $o$  update app.agent_role set enabled = false where role not in (select q ->> 'role' from jsonb_array_elements(p -> 'roles') q);$o$,
+  $n$  select to_jsonb(string_agg(role, ', ' order by role)) into x from app.agent_role where (team is not null or gone_to is not null) and role not in (select q ->> 'role' from jsonb_array_elements(p -> 'roles') q);
+  if x is not null then raise exception 'The seed leaves out: %', x #>> '{}' using errcode = 'P0001';
+  end if;$n$);
+select pg_temp.patch_fn('app._agent_seed(jsonb)'::regprocedure, $o$sample, undo)$o$, $n$sample, undo, preview)$n$);
+select pg_temp.patch_fn('app._agent_seed(jsonb)'::regprocedure, $o$nullif(t -> 'undo', 'null'))$o$, $n$nullif(t -> 'undo', 'null'), (t ->> 'preview')::boolean)$n$);
+
+-- the page and its actions
+do $do$ declare d text := pg_get_functiondef('app.agent_overview(uuid)'::regprocedure); k_from constant text := $o$  return jsonb_build_object('admin', v_admin,$o$; k_to constant text := $o$limit 80) q));$o$; begin
+  if position(k_from in d) = 0 or position(k_to in d) = 0 then raise exception 'the text to change was not found in app.agent_overview'; end if;
+  execute replace(replace(d, k_from, $n$  return app._agent_cards(jsonb_build_object('admin', v_admin,$n$), k_to, $n$limit 80) q)));$n$); -- one step: half of it does not compile
+end $do$;
+select pg_temp.patch_fn('app.agent_overview(uuid)'::regprocedure, $o$where v_admin or r.role = app.learn_role(p_staff)$o$, $n$where v_admin or app._agent_staff_role(r.role) = app.learn_role(p_staff)$n$);
+select pg_temp.patch_fn('app.agent_overview(uuid)'::regprocedure, $o$(i.role = app.learn_role(p_staff) and$o$, $n$(app._agent_seen_by(i, app.learn_role(p_staff)) and$n$);
+select pg_temp.patch_fn('app.agent_overview(uuid)'::regprocedure, $o$app._agent_work(r.role) w where w.ref is not null and not exists (select 1 from app.agent_item i where i.role = r.role and$o$,
+  $n$app._agent_work_for(r.role) w where w.ref is not null and not exists (select 1 from app.agent_item i where i.role = any (app._agent_pair(r.role)) and$n$);
+select pg_temp.patch_fn('app.agent_desk_do(uuid, text, jsonb)'::regprocedure, $o$and e.role = app.learn_role(p_staff)$o$, $n$and app._agent_seen_by(e, app.learn_role(p_staff))$n$);
+select pg_temp.patch_fn('app.agent_desk_do(uuid, text, jsonb)'::regprocedure, $o$r.role is distinct from app.learn_role(p_staff)$o$, $n$app._agent_staff_role(r.role) is distinct from app.learn_role(p_staff)$n$);

@@ -3,7 +3,7 @@ import { readWhatsapp, verifyWhatsapp } from '../../../../../../packages/kit/src
 import { waPublicKey } from '@/lib/server/send-text';
 import { waAnswer, waMessage, waStatus, whatsappMinute } from '@/lib/server/whatsapp';
 
-// WhatsApp on the shared line (0065): what people write there, what one of us answers on the phone, and what became of ours. Verified on the raw
+// WhatsApp on the shared line (0067): what people write there, what one of us answers on the phone, and what became of ours. Verified on the raw
 // body before anything is read; no key on the server: refused. Everything is stored before the 200: a database failure answers 500 and the provider
 // delivers it again.
 export const dynamic = 'force-dynamic';

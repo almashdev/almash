@@ -6,7 +6,7 @@ import { FakeSender, runOutbox, type OutboxRow, type OutboxState, type Outcome }
 import { runOutreach } from './server.ts';
 
 // The letters with the real tick, the real sender (runOutbox) and the real question before each one (app.outreach_claim), on a database. Uses the
-// helpers of src/sql/tests/72_outreach.sql, so it runs after them (bin/test-sql.sh) and is skipped without a database.
+// helpers of src/sql/tests/81_outreach.sql, so it runs after them (bin/test-sql.sh) and is skipped without a database.
 const url = process.env.KIT_TEST_PGURL;
 const TUESDAY = '2032-07-06T15:00:00Z', EVENING = '2032-07-07T02:00:00Z', WEDNESDAY = '2032-07-07T15:00:00Z';
 

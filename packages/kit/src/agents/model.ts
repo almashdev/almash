@@ -3,6 +3,8 @@ export interface AgentRole {
   role: string; label: string; enabled: boolean; has_key: boolean; preview_only: boolean; note: string | null; tools: number; waiting: number | null;
   academy: { sections: number; passed: number; trained: boolean }; done_7d: number; handed_back_7d: number; failed_7d: number;
   /** Rules learned from how our people answered (sql/agents-learn.sql.tmpl), newest first, for an Admin. */ lessons?: Array<{ id: string; lesson: string; at: string }> | null;
+  /** With sql/five-agents.sql.tmpl: what the staff calls this agent (never shown to a customer), its team, and its desks: its own work first, then
+   *  the roles whose work it took over. The numbers above are those of all desks together. */ name?: string | null; team?: string | null; desks?: AgentRole[];
 }
 export interface AgentItem {
   /** Only a person writes in this conversation (kit 0.104.0). */
@@ -15,11 +17,22 @@ export interface AgentChange {
   id: string; at: string; number: string; role: string; tool: string; label: string | null; path: string | null;
   before: Record<string, unknown> | null; after: Record<string, unknown> | null; why: string | null; undone: { at: string; by: string | null } | null;
 }
-/** `did` is there once the brand has sql/agent-undo.sql.tmpl. */
-export interface AgentOverview { admin: boolean; roles: AgentRole[]; items: AgentItem[]; did?: AgentChange[]; answers?: boolean }
+/** One answer our people give customers (sql/agents-knowledge.sql.tmpl). `waits`: it says something else than `instead_of`, and an Admin picks. */
+export interface KnownLine { id: string; topic: string; ask: string; answer: string; website: boolean; origin: 'staff' | 'admin'; status: 'active' | 'waits' | 'off'; at: string; taught_again: number; /** what the agent wrote in the weekly test, when that was wrong */ missed: string | null; instead_of: string | null }
+export interface AgentKnowledge { rows: KnownLine[]; /** our own figures, by the name a line uses for them */ settings: Array<{ write: string; about: string; now: string }>; /** the marks of the daily reader, last 7 days */ scores: { read: number; tone: number | null; useful: number | null; closing: number | null } }
+/** `did` is there once the brand has sql/agent-undo.sql.tmpl, `knowledge` (for an Admin) once it has sql/agents-knowledge.sql.tmpl. */
+export interface AgentOverview { admin: boolean; roles: AgentRole[]; items: AgentItem[]; did?: AgentChange[]; answers?: boolean; knowledge?: AgentKnowledge | null }
 
 export const STATUS_WORDS: Record<AgentItem['status'], string> = { queued: 'Waiting', running: 'Working', done: 'Done', handed_back: 'Needs a person', failed: 'Failed', cancelled: 'Cancelled' };
 export const SOURCE_WORDS: Record<AgentItem['source'], string> = { inbox: 'Someone waited for an answer', todo: 'Open To do', routine: 'Daily check', staff: 'Asked by staff' };
+
+/** The desks of an agent: its own row in a business without the five agents. */
+export const desksOf = (r: AgentRole): AgentRole[] => (r.desks?.length ? r.desks : [r]);
+/** Who did it, for the staff: "Gordon", or "Gordon, Crew desk" when it was the work of a desk; the label where the agents have no names. */
+export function agentName(roles: AgentRole[], role: string): string {
+  const r = roles.find((x) => desksOf(x).some((d) => d.role === role)), desk = r && desksOf(r).find((d) => d.role === role);
+  return !r || !desk ? role : !r.name ? desk.label : desk.role === r.role ? r.name : `${r.name}, ${desk.label} desk`;
+}
 
 /** One line on where an agent stands: the first thing that is missing, in the order an Admin fixes it. */
 export function agentState(r: Pick<AgentRole, 'enabled' | 'has_key' | 'academy'>): string {
@@ -56,19 +69,27 @@ export interface ChangeRow { id: string; meta: string; what: string; label: stri
 export function changeRows(d: Pick<AgentOverview, 'did' | 'roles'>, timeZone = 'America/Toronto'): ChangeRow[] {
   const when = (iso: string) => day(iso, timeZone);
   return (d.did ?? []).map((c) => ({
-    id: c.id, meta: `${d.roles.find((r) => r.role === c.role)?.label ?? c.role}, ${when(c.at)}, ${c.number}`, what: toolWords(c.tool), label: c.label && UUID.test(c.label) ? null : c.label, path: c.path, lines: changeLines(c, when), undo: !c.undone && !c.why,
+    id: c.id, meta: `${agentName(d.roles, c.role)}, ${when(c.at)}, ${c.number}`, what: toolWords(c.tool), label: c.label && UUID.test(c.label) ? null : c.label, path: c.path, lines: changeLines(c, when), undo: !c.undone && !c.why,
     end: c.undone ? `Undone${c.undone.by ? ` by ${c.undone.by}` : ''}, ${when(c.undone.at)}` : c.why ? `No undo: ${c.why.charAt(0).toLowerCase()}${c.why.slice(1)}.` : null
   }));
 }
 
-const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo', 'answer', 'person_only', 'agents_again', 'forget']);
+/** The list of what we tell customers in the parts the page shows: two answers that differ, the lines in use by topic, and what was taken away. */
+export function knownParts(k: AgentKnowledge): { differ: KnownLine[]; topics: Array<[string, KnownLine[]]>; off: KnownLine[] } {
+  const by = new Map<string, KnownLine[]>();
+  for (const r of k.rows) if (r.status === 'active') by.set(r.topic, [...(by.get(r.topic) ?? []), r]);
+  return { differ: k.rows.filter((r) => r.status === 'waits'), topics: [...by], off: k.rows.filter((r) => r.status === 'off') };
+}
+
+const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo', 'answer', 'person_only', 'agents_again', 'forget', 'know_add', 'know_on', 'know_off']);
 /** The panel's form as the arguments of app.agent_desk_do(staff, action, p). Null for anything the panel does not send. */
 export function deskAction(fd: FormData): { action: string; p: Record<string, unknown> } | null {
   const s = (k: string, max: number) => String(fd.get(k) ?? '').trim().slice(0, max);
   const action = s('action', 20);
   if (!ACTIONS.has(action)) return null;
-  if (['cancel', 'retry', 'undo', 'person_only', 'agents_again', 'forget'].includes(action)) return { action, p: { id: s('id', 40) } };
+  if (['cancel', 'retry', 'undo', 'person_only', 'agents_again', 'forget', 'know_on', 'know_off'].includes(action)) return { action, p: { id: s('id', 40) } };
   if (action === 'answer') return { action, p: { id: s('id', 40), note: s('note', 1000) } };
+  if (action === 'know_add') return { action, p: { topic: s('topic', 40), ask: s('ask', 200), answer: s('answer', 500), website: fd.get('website') !== null } };
   const role = s('role', 40);
   if (action === 'switch') return { action, p: { role, on: s('on', 5) === 'true' } };
   if (action === 'note') return { action, p: { role, note: s('note', 2000) } };

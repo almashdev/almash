@@ -3,7 +3,7 @@
 // email, a message in an account). The AI only says what the business's own facts say: each fact has a number, it names the numbers it
 // used, code compares the answer with those facts, a second short call checks that they say it, and the answer passes the chat's checks and the database's money and promise
 // check (`refuse`). No answer, a slow or a paused AI: the message moves on to the agents, as if this step were not there.
-import { amountsIn, checkReply, escalationFor, isOwnCase, percentsIn } from './guardrails.ts';
+import { amountsIn, checkReply, escalationFor, isOwnCase, percentsIn, noFree } from './guardrails.ts';
 import { faqReply, replyContext, runAgent, withContactAsk, type AgentInput, type AgentResult, type BrandChat, type Turn } from './agent.ts';
 import { asksForIt, isLooseQuestion, rulesAgent } from './rules.ts';
 import { questionsIn, toldBeside } from './parts.ts';
@@ -22,7 +22,7 @@ export interface SiteAi {
 export interface SiteAnswer { by: 'code' | 'ai'; reply: string; topic: string }
 
 export { NO_RULE } from './same.ts';
-const MAX_FACTS = 24_000;
+const MAX_FACTS = 24_000, MAX_KNOWN = 40;
 
 const plain = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}$%'.]+/gu, ' ').replace(/\.(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 const numbers = (s: string) => [...s.replace(/(\d),(?=\d{3}\b)/g, '$1').matchAll(/\d+(?:[.:]\d+)?/g)].map((m) => m[0]);
@@ -43,12 +43,18 @@ const share = (own: string[], known: Set<string>) => (own.length ? own.filter((w
 const CONTACT = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|(\d[\s().-]{0,3}){9,}\d/i;
 const links = (s: string) => [...s.matchAll(/(?:https?:\/\/|www\.)[^\s)"'<>]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|ca|net|org|io|co|app|rent|ink|cards|info|shop|site)\b[^\s)"'<>]*/gi)].map((m) => m[0].toLowerCase().replace(/[.,;:!?]+$/, ''));
 
-/** Everything the AI may use: the facts block and each FAQ answer that is not in it yet. */
+/** What our people tell customers about this question, as FAQ lines: the ones with its words first, and the newest when there is room. */
+function knownLines(b: BrandChat, text: string): string[] {
+  const asked = stems(plain(text)), fits = (k: { ask: string; answer: string }) => [...stems(plain(`${k.ask} ${k.answer}`))].filter((w) => asked.has(w)).length;
+  return (b.known ?? []).map((k, i) => ({ k, i, n: fits(k) })).sort((x, y) => y.n - x.n || y.i - x.i).slice(0, MAX_KNOWN).map(({ k }) => `Q: ${k.ask} A: ${k.answer}`.replace(/\s+/g, ' '));
+}
+/** Everything the AI may use: the facts block, each FAQ answer that is not in it yet, and what our people tell customers. */
 export function siteFacts(b: BrandChat, input: Pick<AgentInput, 'text' | 'page' | 'item'>): string {
   const facts = b.facts({ text: input.text, page: input.page, item: input.item });
   const have = plain(facts);
   const more = (b.faqs ?? []).map((f) => { try { return `${f.topic}: ${f.reply()}`; } catch { return ''; } }).filter((x) => x && !have.includes(plain(x.slice(x.indexOf(': ') + 2))));
-  return [facts, ...new Set(more)].join('\n').slice(0, MAX_FACTS);
+  const known = knownLines(b, input.text).join('\n');
+  return `${[facts, ...new Set(more)].join('\n').slice(0, MAX_FACTS - known.length)}${known && `\n${known}`}`;
 }
 
 interface Fact { text: string; about: string }
@@ -142,7 +148,8 @@ export async function askSiteAi(b: BrandChat, ai: SiteAi, input: Pick<AgentInput
     if (!v.ok || parse(v.content)?.proven !== true) return refused('the quotes do not prove it');
     const why = await ai.refuse(c.text);
     if (why) return no(`the money and promise check: ${why.slice(0, 160)}`);
-    return { ok: true, reply: c.text, model: `site-ai:${r.model}`, usage };
+    // every check has read the words as they were: only now the better word
+    return { ok: true, reply: noFree(c.text), model: `site-ai:${r.model}`, usage };
   };
   const run = async (): Promise<AiTry> => {
     const first = await once('');
@@ -160,6 +167,10 @@ export const REST = 'I am checking the rest of your question now. The answer com
 /** One live chat turn: the code (rulesAgent) first, then the website's AI for what no rule understood. Without `ai` it is the code alone.
  *  Each question of the message counts: what the code and the AI leave open goes on to the agents, under the part we could answer. */
 export async function codeThenAi(b: BrandChat, ai: SiteAi | null | undefined, input: AgentInput): Promise<AgentResult> {
+  const r = await answerTurn(b, ai, input);
+  return r.reply ? { ...r, reply: noFree(r.reply) } : r;
+}
+async function answerTurn(b: BrandChat, ai: SiteAi | null | undefined, input: AgentInput): Promise<AgentResult> {
   // "Do I need a ladder?" is a question, no request yet: known answers and cards, then the AI, then an agent. Our own question for a name is no answer.
   const loose = isLooseQuestion(input);
   const r = loose ? await known(b, input) : await rulesAgent(b, input);
@@ -207,7 +218,7 @@ export async function siteAnswer(b: BrandChat, ai: SiteAi | null | undefined, in
   // an answer to one question of two is an answer only while somebody still reads the message
   const asked = questionsIn(text), each = asked.length > 1 ? asked.map((q) => faqReply(b, q)) : [faqReply(b, text)], found = each.filter((x) => x !== null);
   const c = found.length && (input.waits || found.length === each.length) ? checkReply([...new Set(found.map((x) => x.reply))].join('\n\n'), replyContext(b, [], history)) : null;
-  if (c?.ok && !saidAlready(history, c.text)) return { by: 'code', reply: c.text, topic: found[0]!.topic };
+  if (c?.ok && !saidAlready(history, noFree(c.text))) return { by: 'code', reply: noFree(c.text), topic: found[0]!.topic };
   const a = ai ? await askSiteAi(b, ai, { ...input, text, history }) : null;
   return a?.ok && !saidAlready(history, a.reply) ? { by: 'ai', reply: a.reply, topic: 'site_ai' } : null;
 }

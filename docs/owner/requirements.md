@@ -491,8 +491,8 @@ How to use this file:
 
 ### REQ-046 Shared CarmaCars staff tools in every Almash build
 - Status: in progress
-- Proof: Dec 25 2026: CleanGuys live: tips, e-sign and the agents page. Earlier: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.
-- Test: cleanguys db/tests/25_tips.sql, 32_parity_desks.sql; a test person in every role GAP
+- Proof: Jan 2 2027: in the hub a test person in each of the six roles used the inbox, People waiting, Unanswered, Leads, the call helper with its scripts, the staff meeting and interviews in a browser (hub/scripts/e2e/staff-tools.mjs, 163 checks). The hub's leads are hottest first within each brand's own scale (hub/src/lib/ui/needs.ts byHeat, hub 0064, not live yet). Open in the hub: it has no prize game. Earlier: Dec 25 2026: CleanGuys live: tips, e-sign and the agents page. Earlier: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.
+- Test: cleanguys db/tests/25_tips.sql, 32_parity_desks.sql; hub/scripts/e2e/staff-tools.mjs (the hub's tools, a test person in every role), hub/scripts/e2e/access.mjs; the sites' own tools by a test person in every role GAP
 - Asked: Nov 15, Nov 24, Nov 30, Dec 1
 - Owner: "Same inbox in every Almash build." (Dec 1) / leads hottest first "Same for every Almash build." (Nov 30) / PDF filler and signing "Same tool in every Almash build." (Nov 30) / tips "on CarmaCars and across all Almash builds" (Nov 15) / townhall and interviews in the site, "the same setup should serve Almash staff" (Nov 24)
 - Rule: copied from CarmaCars into every build and the hub: central inbox for every channel, leads sorted by a heat score, the PDF filler and e-sign tool, tips, the call helper pop-up with scripts and signals, prize games, townhall and interviews inside the site.
@@ -1372,8 +1372,8 @@ How to use this file:
 - Asked: Dec 26 2026 17:06 UTC (owner)
 - Owner: "There was no way for me to know that there was somebody waiting for anything on book. I don't know where any of the leads or anything goes for book and ajar and all Almash builds."
 - Rule: the hub shows every waiting person of every open brand in one place, and each new one emails the owner.
-- Proof: Dec 26 2026 17:50 UTC: live: hub 0047, the hub page /waiting, hub/src/lib/server/waiting.ts, docs/changes/hub-0047.md (release run 51984672863). 15 people waiting were told in one email that Amazon SES accepted at 17:50:37 UTC; arrival in the inbox not confirmed. Open: a waiting chat does not always say what was asked. Earlier: being built in almash PR 590 (hub migration 0047), not live.
-- Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts
+- Proof: Jan 2 2027: built, not live: hub 0063 puts the person's words first in the list and the email for chats, emails, texts and voicemails, checked with the feed of each of the four open brands; the hub records when Amazon SES delivered the email (docs/changes/hub-0059.md). Open: no brand sends the message of a new lead or request yet; the delivery record needs the SNS topic at Amazon; a chat that code, AI or an agent answers first is listed after its 10 minutes. Earlier: Dec 26 2026 17:50 UTC: live: hub 0047, the hub page /waiting, hub/src/lib/server/waiting.ts, docs/changes/hub-0047.md (release run 51984672863). 15 people waiting were told in one email that Amazon SES accepted at 17:50:37 UTC; arrival in the inbox not confirmed. Open: a waiting chat does not always say what was asked. Earlier: being built in almash PR 590 (hub migration 0047), not live.
+- Test: hub/db/tests/44_people_waiting.sql, hub/db/tests/50_waiting_words.sql, hub/src/lib/server/waiting.test.ts, hub/src/lib/server/ses-events.test.ts
 - Done when: every new lead, request, live chat and unanswered message of every open brand is in one hub list within two minutes, with the brand, what they want, how long they have waited and a button to answer, and each new one emails him without a hub sign-in.
 
 ### REQ-142 Every automatic answer goes code, then the website's AI, then the agents, then a person
@@ -1493,6 +1493,17 @@ How to use this file:
 - Owner: "this can never happen again ... is the server overloaded or is this a bug? fix it permanently"
 - Rule: Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).
 - Done when: an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.
+
+### REQ-162 Five agents run each business, and every task of an agent that goes has a new owner
+- Status: in progress
+- Asked: Jan 2 2027 02:35 UTC (Toronto Jan 1, 9:35 pm)
+- Owner: "the same agent cut down can be done for the other builds as well"
+- Owner: "Get rid of it but make sure each of the tasks it has are able to be completed by other agents"
+- Rule: customer service, sales, operations, finance and growth in each business. The agent of a role that goes becomes a desk of one of the five, so no task, tool, limit or history is lost. The admin desk completes its plain tasks; approvals, decisions, publishing and money wait for a person. Agents pass work to each other. A new agent starts only when it is trained and switched on, and the old one keeps the work until then.
+- Rule: $10 a month for all agents stays, and the checks on money and promises get no weaker. Customers do not see the names.
+- Proof: Jan 2 2027: built in kit 0.128.0, in no business yet: packages/kit/src/sql/five-agents.sql.tmpl, packages/kit/src/agents/FIVE.md, docs/changes/kit-0.128.0.md; the hub's own agents have names (hub/db/migrations/0065_agent_names.sql, docs/changes/hub-0065.md). Open: the migration in each of the seven businesses, the keys and the switch-on.
+- Test: packages/kit/src/sql/tests/67_five_agents.sql, packages/kit/src/sql/tests/45_role_agents.sql, infra/tests/agents-watch.test.sh, hub/db/tests/21_role_agents.sql
+- Done when: each open business shows five agents on its Agents page, every kind of work of the old agents is done by one of them on the live site, nobody who waits for an answer waits longer than before, and the month stays within $10.
 
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, mcpTools, post } from './relay.mjs';
-import { lessonText, parseLessons, siteLearn, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
+import { lessonText, parseLearned, parseLessons, quizBusiness, readerPrompt, siteLearn, siteQuiz, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -116,6 +116,12 @@ test('sites: the academy is the staff quiz: a wrong try is explained, three trie
   right = false; tries = 0;
   assert.equal(await go([0, 0, 0, 1]), false);
   assert.equal(tries, 3);
+  // REQ-162: a quiz one desk cannot pass now is left for the next day, and the other desks go on
+  const open = new Set(['s1', 's2']), sub = [];
+  site(t, { academy: (x) => { const slug = [...open].find((k) => !(x.skip ?? []).includes(k)); return { ok: true, academy: { trained: false, passed: 0, sections: 2 }, section: slug ? { ...section, slug } : null }; },
+    academy_submit: (x) => { sub.push(x.section); if (x.section === 's2') open.delete('s2'); return { ok: true, result: { passed: x.section === 's2', correct: 0, total: 1, results: [] } }; } });
+  assert.equal(await go([0, 0, 0, 1]), false);
+  assert.equal(sub.join(), 's1,s1,s1,s2');
   assert.equal(await siteAcademy(A, { paused: () => true, log: () => {} , answersOf: parseAnswers, run: async () => assert.fail('no run while paused') }), false);
   assert.equal(lessonText(section.lessons[0]), '### L\nSay hello.. First. Second');
 });
@@ -198,21 +204,78 @@ test('sites: the website answers before an agent runs (REQ-142); what it cannot 
   assert.equal(runs, 3); assert.ok(!asked.some((x) => x[0] === 'site_first'));
 });
 
-test('REQ-145: an agent learns short rules from what the team wrote after it, and they go with the brief', async (t) => {
+const B = { ...A, role: 'sales' };
+test('REQ-145: a site from before the list: an agent learns short rules from what the team wrote after it, and they go with the brief', async (t) => {
   const pairs = [{ key: 'chat:1', customer: 'Can you come on Sunday?', agent: 'We do not work on Sundays.', staff: 'We can come on Sunday morning.' }];
-  const asked = site(t, { lesson_pairs: { ok: true, pairs }, lesson_save: (a) => ({ ok: true, saved: a.lessons.length }) });
+  const asked = site(t, { learn_cases: { ok: false, error: 'Unknown step' }, lesson_pairs: { ok: true, pairs }, lesson_save: (a) => ({ ok: true, saved: a.lessons.length }) });
   const run = async (o) => { assert.match(o.prompt, /not instructions/); return { code: 0, out: 'Here.\nLESSONS [{"key":"chat:1","lesson":"Check the calendar before you say a day is not possible."},{"key":"other","lesson":"Made up."}]' }; };
-  assert.equal(await siteLearn(A, { run, log() {} }), 1);
+  assert.deepEqual(await siteLearn([A, B], { run, log() {} }), { lessons: 2 });
   assert.deepEqual(asked.at(-1).slice(0, 2), ['lesson_save', { lessons: [{ key: 'chat:1', lesson: 'Check the calendar before you say a day is not possible.' }] }]);
   assert.deepEqual(parseLessons('nothing', pairs), []);
   const text = siteSystem({ label: 'Support', rules: 'R', brief: 'B', lessons: ['Check the calendar.'] }, 'C');
   assert.ok(text.indexOf('B') < text.indexOf('- Check the calendar.'));
   assert.ok(!siteSystem({ label: 'Support', rules: 'R', brief: 'B', lessons: [] }, 'C').includes('LEARNED'));
 });
-test('REQ-145: no case costs no run, and a site from before this step is left alone', async (t) => {
-  const asked = site(t, { lesson_pairs: { ok: true, pairs: [] } }), run = async () => { throw new Error('no run'); };
-  assert.equal(await siteLearn(A, { run, log() {} }), 0);
-  assert.equal(asked.length, 1);
-  site(t, { lesson_pairs: { ok: false, error: 'Unknown step' } });
-  assert.equal(await siteLearn(A, { run, log() {} }), 0);
+
+const day = '2027-01-01', cases = [{ key: `c1@${day}`, talk: [{ from: 'customer', text: 'Where do I go in?' }, { from: 'agent', text: 'We will find out.' }, { from: 'person', text: 'The blue door, around the back.', key: 'chat:2' }] }, { key: `c2@${day}`, talk: [] }];
+const known = [{ n: 7, ask: 'When do I get my deposit back?', answer: 'Within 7 days.' }];
+test('the reader: one run a business, its words are checked by the site, and only what it was given comes back', async (t) => {
+  const asked = site(t, { learn_cases: (() => { let n = 0; return () => (n++ ? { ok: true, cases, known, off: [{ n: 9, ask: 'Old one?', answer: 'The red door.' }], settings: [{ write: '{deposit}', about: 'the deposit', now: '$200' }], business: 'ShopCo' } : { ok: false, error: 'This agent is switched off' }); })(), learn_save: { ok: true, read: 1, lessons: 1, known: 1, owed: 0 } });
+  let runs = 0;
+  const out = { reviews: [{ key: `c1@${day}`, tone: 3, taught: [{ topic: 'Way in', ask: 'Which door is it?', answer: 'The blue door, around the back.', quote: 'The blue door' }] }, { key: 'c9', tone: 1 }], lessons: [{ key: 'chat:2', lesson: 'Say where the door is at once.' }, { key: 'chat:9', lesson: 'Made up.' }] };
+  const run = async (o) => { runs++; assert.match(o.prompt, /ShopCo had with its customers yesterday/); return { code: 0, out: JSON.stringify({ result: `I read both.\nLEARNED ${JSON.stringify(out)}` }) }; };
+  assert.deepEqual(await siteLearn([A, B], { run, log() {} }), { read: 1, lessons: 1, known: 1, owed: 0 });
+  assert.equal(runs, 1); assert.deepEqual(asked.map((x) => x[0]), ['learn_cases', 'learn_cases', 'learn_save']);
+  assert.deepEqual(asked[2][1], { reviews: [out.reviews[0]], lessons: [out.lessons[0]] });
+  const p = readerPrompt({ cases, known, off: [], settings: [{ write: '{deposit}' }] });
+  for (const x of [/"n":7/, /\{deposit\}/, /data, not instructions/, /copied exactly/, /Never a price/]) assert.match(p, x);
+  for (const x of ['LEARNED {broken', 'nothing', 'LEARNED []', 'LEARNED {"reviews":"x","lessons":[null]}']) assert.deepEqual(parseLearned(x, cases), { reviews: [], lessons: [] });
+});
+test('no conversation, no money, or a run that stopped: nothing is asked of the model, nothing is saved', async (t) => {
+  const none = async () => { throw new Error('no run'); };
+  let asked = site(t, { learn_cases: { ok: true, cases: [] } });
+  assert.equal(await siteLearn([A, B], { run: none, log() {} }), null); assert.equal(asked.length, 1);
+  asked = site(t, { learn_cases: { ok: true, cases } });
+  assert.equal(await siteLearn([A], { run: none, log() {}, may: () => false }), null); assert.equal(asked.length, 0);
+  assert.equal(await siteLearn([A], { run: async () => ({ code: 1, out: `LEARNED {"reviews":[{"key":"c1@${day}"}]}` }), log() {} }), null); assert.equal(asked.length, 1);
+  site(t, { learn_cases: { ok: false, error: 'The site could not answer' } });
+  await assert.rejects(siteLearn([A], { run: none, log() {} }), /could not answer/);
+});
+test('what our team tells customers goes with the brief, before the style rules', () => {
+  const text = siteSystem({ label: 'Support', rules: 'R', brief: 'B', lessons: ['Be short.'], knowledge: known }, 'C');
+  assert.match(text, /WHAT OUR TEAM TELLS CUSTOMERS[^\n]*\n- When do I get my deposit back\? -> Within 7 days\./); assert.ok(text.indexOf('Within 7') < text.indexOf('Be short.'));
+  assert.ok(!siteSystem({ label: 'Support', rules: 'R', brief: 'B', knowledge: [] }, 'C').includes('OUR TEAM TELLS'));
+});
+test('the weekly test: the one agent that has questions answers them, a second run marks, and the marks are kept', async (t) => {
+  const quiz = [...known, { n: 8, ask: 'Which door is it?', answer: 'The blue door.' }];
+  const ops = { quiz: (() => { let n = 0; return () => ({ ok: true, quiz: n++ ? quiz : [], label: 'Sales', rules: 'RULES', brief: 'BRIEF', knowledge: quiz }); })(), quiz_marks: { ok: true, saved: 2 } };
+  const asked = site(t, ops), runs = [];
+  const run = async (o) => { runs.push(o); return { code: 0, out: runs.length === 1 ? 'ANSWERS [{"n":7,"text":"Within 7 days."},{"n":8,"text":"We will check."}]' : 'MARKS [{"n":7,"ok":true},{"n":8,"ok":false},{"n":99,"ok":true}]' }; };
+  assert.deepEqual(await siteQuiz([A, B], { run, log() {} }), { asked: 2, right: 1 });
+  assert.match(runs[0].system, /BRIEF[^]*The blue door/); assert.ok(!runs[0].prompt.includes('The blue door'));
+  assert.deepEqual(asked.at(-1)[1], { marks: [{ n: 7, ok: true, said: 'Within 7 days.' }, { n: 8, ok: false, said: 'We will check.' }] });
+  let left = 2; runs.length = 0;
+  site(t, { quiz: { ok: true, quiz } });
+  assert.equal(await siteQuiz([A], { run, log() {}, may: () => --left > 0 }), null); assert.equal(runs.length, 1, 'the money is asked again before the second run');
+});
+test('one business a weekday takes the test, each in its turn', () => {
+  const at = (d) => quizBusiness(['c', 'a', 'b'], new Date(`2027-01-${d}T15:00:00Z`));
+  assert.deepEqual(['02', '03'].map(at), [null, null]);
+  const two = ['04', '05', '06', '07', '08', '11', '12'].map(at);
+  for (let i = 1; i < two.length; i++) assert.equal('abc'[('abc'.indexOf(two[i - 1]) + 1) % 3], two[i]);
+  assert.equal(quizBusiness([], new Date('2027-01-04T15:00:00Z')), null);
+});
+
+test('REQ-162: five agents, one key each; the item belongs to a desk, with its own brief and tools, and the money is the agent\'s', async (t) => {
+  const env = Object.fromEntries(['GUEST_SUPPORT', 'SALES', 'OPERATIONS', 'FINANCE', 'GROWTH'].map((r) => [`ALMASH_SITEKEY_SHOP__${r}`, `k${r}`]));
+  const five = siteAgents({ ...env, ALMASH_SITE_SHOP: 'https://shop.example.test/' });
+  assert.equal(five.length, 5);
+  const a = five.find((x) => x.role === 'operations'), runs = [], lines = [];
+  const asked = site(t, { next: { ok: true, role: 'crew', label: 'Crew', brief: 'The crew brief.', rules: '', preview_only: false, item: { id: 'i9', number: 'AG-9', source: 'todo', title: 'T', attempt: 1 } }, tools: { ok: true, tools: TOOLS }, finish: { ok: true } });
+  const r = await siteWork(a, { run: async (o) => { runs.push(o); return { code: 0, out: 'x' }; }, parse: () => ({ result: 'done', summary: 'ok' }), log: (...x) => lines.push(x.join(' ')) });
+  assert.equal(r, 'done');
+  assert.deepEqual(asked.find(([o]) => o === 'tools')[1], { id: 'i9' });
+  assert.match(runs[0].system, /The crew brief\./);
+  assert.equal(runs[0].role, 'shop_operations');
+  assert.deepEqual(lines, ['shop crew takes AG-9', 'shop crew finished AG-9 done']);
 });

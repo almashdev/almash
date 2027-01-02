@@ -14,7 +14,7 @@ A business's steps:
 - Write `app._inbox_lead_do`. A business with its own chat tables writes `_inbox_chats_since` and `done` and `undone` in `_inbox_chat_do`.
 - New tables for the security tests and the types: `inbox_row`, `inbox_sig`, `inbox_sync`, `inbox_links`.
 
-Tests: `sql/tests/64_inbox.sql` and `sql/tests/67_inbox_large.sql`. The second holds the kept list and the one built from everything to the same answer after each thing that can happen.
+Tests: `sql/tests/64_inbox.sql` and `sql/tests/76_inbox_large.sql`. The second holds the kept list and the one built from everything to the same answer after each thing that can happen.
 
 Agent instructions: none
 Guide: each business: "No answer needed" closes the chat and the lead too

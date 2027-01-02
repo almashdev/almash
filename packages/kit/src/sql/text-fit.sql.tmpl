@@ -1,28 +1,58 @@
 -- A text nobody typed fits in 300 letters, in whole sentences (REQ-150). No placeholders, no tables. The twin of fitText in
--- @almash/kit/comms: a text within p_max stays as it is; of a list only the first item stays; then the first sentence, every
--- sentence with a link and the STOP line, and the others in their order while there is room. Null when the first sentence and
--- the link do not fit: the business sends no text then (its email still goes). Use it where a text is stored for the outbox, in
--- place of left(text, n), which cuts a sentence, a link or a name in the middle.
+-- @almash/kit/comms, rule for rule: a text within p_max stays as it is; of a list only the first item stays; then the first sentence,
+-- every sentence with a link and every way to stop the texts, and the others in their order while there is room. A sentence and the
+-- condition after it ("only when", "unless") stay or go together, and so does a list whose words count all of it ("bring all of these");
+-- when the first sentence does not fit for that reason, only the link is left. Null when it does not fit: the business sends no text
+-- then (its email still goes). Use it where a text is stored for the outbox, in place of left(text, n), which cuts a sentence, a link or
+-- a name in the middle.
 create function app.text_fit(p_text text, p_max integer default 300) returns text
 language plpgsql immutable set search_path = pg_catalog, pg_temp as $$
-declare t text := btrim(p_text, E' \t\r\n'); parts text[]; keep boolean[]; l text; n integer := 0; v_lines text[] := '{}'; v text; i integer;
+declare
+  t text := btrim(p_text, E' \t\r\n'); pieces text[] := '{}'; item integer[] := '{}'; parts text[] := '{}'; glued boolean[] := '{}'; keep boolean[]; l text; x text; v text; i integer; n integer; v_from integer; v_last integer; v_end integer; v_whole boolean := false;
+  k_link constant text := 'https?://|\mwww\.';
+  k_stop constant text := '\m(unsubscribe|opt(ing)?[ -]?out|arret|arr' || chr(234) || 't)\M|\m(reply|text|send|answer)( with)?( the word)? ["''' || chr(8220) || ']?(stop|end|quit|cancel)\M|\m(to|and) (stop|end) (these|the|all|our|getting|receiving|marketing)\M|\mno longer want\M';
+  k_when constant text := '^["''(]*((and |but )?only\M|(but|and|even) (if|when)\M|if\M|when\M|unless\M|until\M|except\M|excluding\M|provided\M|providing\M|as long as\M|otherwise\M|however\M|but\M|not (if|when|for)\M|in that case\M|this (only )?(applies|does not apply)\M|does not apply\M)';
 begin
   if t is null or t = '' then return null; end if;
   if length(t) <= p_max then return t; end if;
+  -- one piece for each sentence and each item of a list, with the space or the line end after it
   foreach l in array string_to_array(t, E'\n') loop
-    if l ~ '^\s*([-*•]|\d{1,2}[.)])\s+' then n := n + 1; if n > 1 then continue; end if; end if;
-    v_lines := v_lines || l;
+    if l ~ ('^\s*([-*' || chr(8226) || ']|\d{1,2}[.)])\s+') then pieces := pieces || (l || E'\n'); item := item || cardinality(pieces); continue; end if;
+    foreach x in array string_to_array(regexp_replace(l || E'\n', '([.!?])(?<!\m(?:St|Mr|Mrs|Ms|Dr|No|Ave|Rd|Blvd|vs|approx)\.)[ \t]+(?=[[:upper:]\d]|https?:)', E'\\1 \x01', 'g'), E'\x01') loop
+      if btrim(x, E' \t\r\n') <> '' then pieces := pieces || x; end if;
+    end loop;
   end loop;
-  t := regexp_replace(array_to_string(v_lines, E'\n'), '([.!?])(?<!\m(?:St|Mr|Mrs|Ms|Dr|No|Ave|Rd|Blvd|vs|approx)\.)[ \t]+(?=[[:upper:]\d]|https?:)', E'\\1 \x01', 'g');
-  select array_agg(x order by o) into parts from unnest(string_to_array(regexp_replace(t, '\n+', E'\n\x01', 'g'), E'\x01')) with ordinality u(x, o) where btrim(x, E' \t\r\n') <> '';
-  select array_agg(o = 1 or x ~* 'https?://|\mwww\.' or x ~* '\mreply stop\M' order by o) into keep from unnest(parts) with ordinality u(x, o);
-  for i in 1 .. cardinality(parts) loop
-    if i > 1 and keep[i] then continue; end if;
+  n := cardinality(item);
+  if n > 1 then
+    v_from := greatest(item[1] - 1, 1); v_last := item[n]; v_end := v_last;
+    v_whole := pieces[v_from] ~* '\m(all|both|each|every|any|none|neither|either|these|following|bring|need|needs|send|require[sd]?|must|missing|steps|documents|conditions)\M';
+    for i in v_last + 1 .. cardinality(pieces) loop
+      x := pieces[i];
+      if x ~* '\m(all|both|each|every one|none|any) (of )?(these|them|those|the above|three|four|five)\M|\mboth\M|\mthese\M' and x !~* k_link and x !~ '\mSTOP\M' and x !~* k_stop then v_whole := true; v_end := i; end if;
+    end loop;
+  end if;
+  for i in 1 .. cardinality(pieces) loop
+    x := pieces[i];
+    continue when n > 1 and not v_whole and i between item[2] and v_last;
+    if cardinality(parts) > 0 and (v_whole and i > v_from and i <= v_end or btrim(x, E' \t\r\n') ~* k_when and x !~* k_link and x !~ '\mSTOP\M' and x !~* k_stop) then
+      parts[cardinality(parts)] := parts[cardinality(parts)] || x; glued[cardinality(glued)] := true;
+    else parts := parts || x; glued := glued || false; end if;
+  end loop;
+  select array_agg(o = 1 or u.x ~* k_link or u.x ~ '\mSTOP\M' or u.x ~* k_stop order by o) into keep from unnest(parts) with ordinality u(x, o);
+  select btrim(string_agg(u.x, '' order by o), E' \t\r\n') into v from unnest(parts) with ordinality u(x, o) where keep[o];
+  if length(v) > p_max then
+    if not glued[1] or parts[1] ~* k_link or parts[1] ~ '\mSTOP\M' or parts[1] ~* k_stop or not exists (select 1 from unnest(parts) u(x) where u.x ~* k_link) then return null; end if;
+    keep[1] := false;
+    select btrim(string_agg(u.x, '' order by o), E' \t\r\n') into v from unnest(parts) with ordinality u(x, o) where keep[o];
+    return case when length(v) <= p_max then v end;
+  end if;
+  for i in 2 .. cardinality(parts) loop
+    if keep[i] then continue; end if;
     keep[i] := true;
-    select btrim(string_agg(x, '' order by o), E' \t\r\n') into v from unnest(parts) with ordinality u(x, o) where keep[o];
-    if length(v) > p_max then if i = 1 then return null; end if; keep[i] := false; end if;
+    select btrim(string_agg(u.x, '' order by o), E' \t\r\n') into v from unnest(parts) with ordinality u(x, o) where keep[o];
+    if length(v) > p_max then keep[i] := false; end if;
   end loop;
-  select btrim(string_agg(x, '' order by o), E' \t\r\n') into v from unnest(parts) with ordinality u(x, o) where keep[o];
+  select btrim(string_agg(u.x, '' order by o), E' \t\r\n') into v from unnest(parts) with ordinality u(x, o) where keep[o];
   return v;
 end $$;
 revoke all on function app.text_fit(text, integer) from public, anon, authenticated;

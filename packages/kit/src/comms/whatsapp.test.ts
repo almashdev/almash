@@ -104,7 +104,7 @@ test('an answer from WhatsApp is one choice or their own words, never both and n
 test('the card says what happens now, and its form sends only what was chosen', () => {
   assert.match(reachWords({ is_on: false, after_app: 'phone', kinds: [] }), /^Off\./);
   assert.match(reachWords({ is_on: true, after_app: 'phone', kinds: [] }), /no alert is chosen/);
-  assert.doesNotMatch(reachWords({ is_on: true, after_app: 'email', kinds: [{ code: 'a1', wait: 'normal' }] }), /WhatsApp|text/);
+  assert.doesNotMatch(reachWords({ is_on: true, after_app: 'email', kinds: [{ code: 'a1', wait: 'normal', line: '' }] }), /WhatsApp|text/);
   const fd = new FormData(); for (const [k, v] of [['is_on', 'on'], ['kind:late', 'urgent'], ['kind:other', ''], ['per_day', '8'], ['urgent_min', '5 ']]) fd.set(k!, v!);
   assert.deepEqual(reachForm(fd), { is_on: true, kinds: [{ code: 'late', wait: 'urgent' }], per_day: 8 });
 });

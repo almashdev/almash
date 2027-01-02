@@ -2,7 +2,7 @@ import { phoneText } from '@/lib/ui/format';
 import { Act } from './Act';
 import { Badge, Card } from './ui';
 
-// WhatsApp on the shared line (0065): the owner's number, the two templates Meta approved, and the switch.
+// WhatsApp on the shared line (0067): the owner's number, the two templates Meta approved, and the switch.
 export type WhatsappSettings = { on: boolean; number: string | null; staff_template: string | null; open_template: string | null; week: { whatsapp: number; after: number } };
 export function WhatsappCard({ w, keys }: { w: WhatsappSettings; keys: boolean }) {
   return (

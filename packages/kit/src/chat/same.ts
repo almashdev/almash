@@ -12,8 +12,10 @@ export const WAITING_TAIL = 'A team member will still get back to you.';
 
 const OPENER = /^(?:(?:(?:good|great) (?:question|pick|choice)|(?:happy|glad) to help|sure(?: thing)?|great|of course|absolutely|certainly|no problem|no worries|thanks|thank you|yes|hi|hello|got it|okay|ok|perfect|sorry)\s*[.,!:]+\s*)+/i;
 const start = (s: string) => [CONTACT_ASK, EMAIL_ASK, WAITING_TAIL].reduce((t, x) => t.replace(x, ' '), s).trim().replace(OPENER, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-/** The same answer, whatever its opening words: the first 60 letters count, or with `whole` all of them. */
-export const sameAnswer = (a: string, b: string, whole = false): boolean => { const x = start(a), y = start(b); return x !== '' && (whole ? x === y : x.slice(0, 60) === y.slice(0, 60)); };
+const FACT = /^(?:\p{L}*\d[\p{L}\p{N}]*|am|pm|noon|midnight|today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekdays?|weekends?|jan(?:uary)?|feb(?:ruary)?|march|april|may|june|july|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/u;
+const said = (s: string) => s.split(' ').filter((w) => FACT.test(w)).join(' ');
+/** The same answer, whatever its opening words: the first 60 letters and every figure, date and day in all of it, or with `whole` each letter. */
+export const sameAnswer = (a: string, b: string, whole = false): boolean => { const x = start(a), y = start(b); return x !== '' && (whole ? x === y : x.slice(0, 60) === y.slice(0, 60) && said(x) === said(y)); };
 
 /** Our last answer in this conversation: no greeting, and no line that only says a person is coming. */
 export const lastAnswer = (history: readonly Turn[]): Turn | undefined => [...history].reverse().find((t) => { const m = t.meta as { greeting?: boolean; handoff?: boolean } | undefined; return t.sender === 'ai' && !m?.greeting && !m?.handoff; });

@@ -1,4 +1,4 @@
--- 0064_team_greetings: everybody on the team gets a short greeting on a major holiday, by itself (REQ-150).
+-- 0066_team_greetings: everybody on the team gets a short greeting on a major holiday, by itself (REQ-150).
 -- The businesses greet their customers and leave staff out. The staff of every business are one team with one sign-in here, so the
 -- greeting is sent once, from Almash, not once by each business.
 --   * Ten holidays. One email a person, on the day, between 10 AM and 6 PM Toronto. A day that was missed is not greeted late.

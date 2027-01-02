@@ -273,6 +273,10 @@ test('REQ-150: the same answer never comes twice in a row, whatever its opening 
   assert.ok(sameAnswer('We are open 9 to 5. In case we get cut off, what is the best phone number or email to reach you?', 'We are open 9 to 5. A team member will still get back to you.'));
   assert.equal(sameAnswer('We are open 9 to 5.', 'We are closed on Sunday.'), false);
   assert.equal(sameAnswer('Thanks!', 'Hello!'), false);
+  // the same start with another figure, day or date is a new answer
+  const at = (x: string) => `Yes, our crew can come to your house and do all of the windows outside on ${x}.`;
+  for (const [a, b] of [['Monday at 9 am', 'Tuesday at 9 am'], ['Monday at 9 am', 'Monday at 9 pm'], ['March 3', 'March 4'], ['Monday for $120', 'Monday for $140'], ['two days', 'three days']] as const) assert.equal(sameAnswer(at(a), at(b)), false, b);
+  assert.ok(sameAnswer(at('Monday at 9 am'), `Sure, ${at('Monday at 9 am')} See you then.`));
   assert.ok(saidAlready([{ sender: 'ai', body: 'We bring ladders.\n\nWe are open 9 to 5.' }], 'We are open 9 to 5.'));
   const ask = 'what are your hours', first = await runAgent(brand, steps(), { history: [], text: ask });
   const history = [{ sender: 'visitor' as const, body: ask }, { sender: 'ai' as const, body: first.reply! }];

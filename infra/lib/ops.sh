@@ -256,18 +256,20 @@ agents_watch() {
   if [ "$age" -lt 45 ]; then okay "agents at work ${age}m ago"; else fault agents-stale "the role agents last worked ${age} minutes ago"; fi
 }
 # REQ-145: each business by itself. Every agent leaves a mark when it could ask for work (site reached, switched on, trained); a mark older than
-# an hour is an agent that stopped while the loop goes on. The names come from the keys, so a new business is watched from its first day.
+# an hour is an agent that stopped while the loop goes on. The names come from the keys. An agent with no mark was never switched on (REQ-162): it
+# is named, and no fault. From its first switch on it has one.
 agents_watch_each() {
   local d="$STATE/agents/seen" who biz n
   [ -d "$d" ] || return 0 # an older runner leaves no marks
-  local -A stopped=() seen=()
+  local -A stopped=() seen=() new=()
   while read -r who; do
     biz="${who%%-*}"; seen[$biz]=1
-    if [ ! -e "$d/$who" ] || [ -n "$(find "$d/$who" -mmin +60)" ]; then stopped[$biz]="${stopped[$biz]:-} ${who#*-}"; fi
+    if [ ! -e "$d/$who" ]; then new[$biz]="${new[$biz]:-} ${who#*-}"
+    elif [ -n "$(find "$d/$who" -mmin +60)" ]; then stopped[$biz]="${stopped[$biz]:-} ${who#*-}"; fi
   done < <(sed -n 's/^ALMASH_KEY_\([A-Z_]*\)=..*/hub-\1/p; s/^ALMASH_SITEKEY_\([A-Z]*\)__\([A-Z_]*\)=..*/\1-\2/p' "$A/agents/agents.env" | tr '[:upper:]' '[:lower:]')
   for biz in "${!seen[@]}"; do
     if [ -n "${stopped[$biz]:-}" ]; then fault "agents-stopped-$biz" "these agents of $biz have taken no work for over an hour (site down, errors, switched off or not trained):${stopped[$biz]}"
-    else okay "agents of $biz"; fi
+    else okay "agents of $biz${new[$biz]:+, not switched on yet:${new[$biz]}}"; fi
   done
   n="$(cat "$d/_model" 2>/dev/null || echo 0)"
   if [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 2 ]; then fault agents-model "the last $n runs of the agents failed (key, credit or the model's service)"; fi

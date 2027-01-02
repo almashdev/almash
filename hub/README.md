@@ -61,7 +61,7 @@ They need Playwright and axe-core, which are not dependencies of the hub: set `H
 | `HUB_JOBS_SECRET` | signing secret of the server's backup jobs (key id `hub-jobs`) |
 | `QUO_API_KEY` | optional. The owner pastes the key of the Quo workspace on Phone (0061): it is sealed in the database and wins over this one. Either way the hub checks that the key's account holds our number, then registers its webhook by itself and keeps the signing key sealed too |
 | `QUO_WEBHOOK_SECRET` | optional: a webhook signing secret made in the Quo app (space separated for a rotation). Not needed when the hub registered the webhook itself |
-| `TELNYX_API_KEY`, `TELNYX_PUBLIC_KEY` | WhatsApp on the shared line only (0065): the send key and the key that checks deliveries. Both empty: WhatsApp is off and its webhook refuses everything |
+| `TELNYX_API_KEY`, `TELNYX_PUBLIC_KEY` | WhatsApp on the shared line only (0067): the send key and the key that checks deliveries. Both empty: WhatsApp is off and its webhook refuses everything |
 | `HUB_QUO_FAKE=1` | local and test runs only (refused in production): texts are not sent to Quo, and the Quo minute job is off |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `TWILIO_AUTH_TOKEN` | calls in the browser on the shared line (0011); every Twilio webhook is checked with the Auth Token, so without it calls stay off |
 | `TWILIO_CALLER_ID`, `TWILIO_TWIML_APP_SID` | optional: the caller ID when it is not the line set on Phone; the TwiML App (the hub makes "Almash shared line browser calls" itself when unset) |

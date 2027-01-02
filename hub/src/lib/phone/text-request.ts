@@ -8,7 +8,7 @@ import { plainSigns } from '../../../../packages/kit/src/comms/sms.ts';
 //    text does not already carry it. A notice names no open item, so the database refuses it after STOP.
 export interface TextAsk { to: unknown; from: unknown; kind: 'transactional' | 'marketing'; signed_by: string; text_length: number; body: string; about: unknown;
   /** A notice nobody typed (0044): the hub never sends it late, never to a number on the never-text list, and at night only when it cannot wait. */
-  auto?: true; /** The writer chose WhatsApp (0065); the database refuses when it cannot go there. */ by?: 'whatsapp'; asked?: boolean; can_wait?: boolean; written_at?: string | null }
+  auto?: true; /** The writer chose WhatsApp (0067); the database refuses when it cannot go there. */ by?: 'whatsapp'; asked?: boolean; can_wait?: boolean; written_at?: string | null }
 export type TextRequest = { ok: true; key: string; ask: TextAsk } | { ok: false; status: number; code: string; message: string };
 const STOP_LINE = /reply stop to stop/i;
 // A notice that says nothing about `urgent` is read: these words are about something happening now.
@@ -25,7 +25,7 @@ export function textRequest(b: Record<string, unknown>, headerKey: string | null
   const signer = b.signed_by === undefined || b.signed_by === null ? null : typeof b.signed_by === 'string' ? b.signed_by.trim() : '';
   if (signer !== null && !/^[\p{L}][\p{L}' -]{0,39}$/u.test(signer)) return no(422, 'bad_signer', 'A text is signed with a person\'s first name.');
   if (signer === null && !brand) return no(403, 'not_shared_line', 'That business does not send from the shared line.');
-  const body = signer !== null ? composeText(b.body, signer, kind, brand) : notice(b.body.trim(), kind, brand!, byPerson(b) || SIGNED.test(b.body));
+  const body = signer !== null ? composeText(b.body, signer, kind, brand) : notice(b.body.trim(), kind, brand!, byPerson(b) || personSigned(b.body, brand!));
   if (!body) return no(422, 'bad_text', `An automatic text has at most ${TEXT_MAX} letters, and its first sentence does not fit.`);
   const written = typeof b.written_at === 'string' && Number.isFinite(Date.parse(b.written_at)) ? new Date(b.written_at).toISOString() : null;
   const asked = noReplyNeeded(b.body) === 'code';
@@ -34,14 +34,23 @@ export function textRequest(b: Record<string, unknown>, headerKey: string | null
 }
 
 /** A line with a first name alone ends a text that a person wrote. */
-const SIGNED = /\n- \p{L}[\p{L}' -]{0,39}(\nReply STOP[^\n]*)?\s*$/u;
+const SIGNED = /\n- (\p{L}[\p{L}' -]{0,39})(?:\nReply STOP[^\n]*)?\s*$/u;
+const OF_BUSINESS = /^(the|our|your|team|support|office|crew|staff|service|sales|customer|care|ca|inc)$/;
+/** "- Boook" or "- The Boook team" is the business itself, not a person. */
+function personSigned(body: string, brand: string): boolean {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean), name = words(SIGNED.exec(body)?.[1] ?? ''), ours = words(brand);
+  const rest = name.filter((w) => !OF_BUSINESS.test(w));
+  return rest.length > 0 && !rest.every((w) => ours.includes(w)) && rest.join('') !== ours.join('');
+}
 /** REQ-150: words nobody typed fit in 300 letters, in whole sentences, the brand and the STOP line included. What a person wrote stays as written. */
 function notice(written: string, kind: TextAsk['kind'], brand: string, person: boolean): string {
-  const under = (written.toLowerCase().includes(brand.toLowerCase()) ? 0 : brand.length + 3) + (kind === 'marketing' && !STOP_LINE.test(written) ? 35 : 0);
-  const text = person ? written : fitText(written, TEXT_MAX - under);
+  const has = (t: string) => t.toLowerCase().includes(brand.toLowerCase()), stop = kind === 'marketing' && !STOP_LINE.test(written) ? 35 : 0;
+  let text = person ? written : fitText(written, TEXT_MAX - stop - (has(written) ? 0 : brand.length + 3));
+  // their own signature was what had to go: room for ours
+  if (!person && text && has(written) && !has(text)) text = fitText(written, TEXT_MAX - stop - brand.length - 3);
   if (!text) return '';
   const parts = [text];
-  if (!text.toLowerCase().includes(brand.toLowerCase())) parts.push(`- ${brand}`);
+  if (!has(text)) parts.push(`- ${brand}`);
   if (kind === 'marketing' && !STOP_LINE.test(text)) parts.push('Reply STOP to stop marketing texts.');
   return plainSigns(parts.join('\n'));
 }

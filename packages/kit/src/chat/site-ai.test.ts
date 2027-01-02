@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BrandChat, Turn } from './agent.ts';
+import { noFree } from './guardrails.ts';
 import { askedIn, codeThenAi, groundError, numbered, REST, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
 import { visitorAction, type ChatDb } from './server.ts';
 import { FAMILIES, HOODIES, OFFICE, TENT } from './parts.test.ts';
@@ -206,4 +207,38 @@ test('REQ-150: a question asked again goes to the AI, and the same answer of the
   assert.equal(r.reply, undefined); assert.equal(r.meta.site_ai, 'only the same answer again');
   assert.equal(await siteAnswer(b, null, { text: 'what are your hours', history }), null);
   assert.equal(await siteAnswer(b, ai(good), { text: ask, history: [{ sender: 'ai', body: good.answer }] }), null);
+});
+test('REQ-145: our own answer never says "free", and only after its facts are checked', async () => {
+  for (const [said, want] of [
+    ['Parking is free of charge. Feel free to come early.', 'Parking is at no charge. Please come early.'],
+    ['Quotes are free.', 'Quotes are at no charge.'],
+    ['Free quotes for every job.', 'No-charge quotes for every job.'],
+    ['You get a free quote for free!', 'You get a no-charge quote at no charge!'],
+    ['It is completely free for you, and we are free on Monday.', 'It is at no charge for you, and we are available on Monday.'],
+    ['The room is smoke-free and free of dust. Call the toll-free line.', 'The room is no-smoke and without dust. Call the no-charge line.'],
+    ['The slot is free tomorrow.', 'The slot is available tomorrow.'],
+    ['See https://kit.example/free-quote or /free/now. A free-standing sign is $90.', 'See https://kit.example/free-quote or /free/now. A free-standing sign is $90.'],
+    ['Nothing here changes.\n\nFreedom stays.', 'Nothing here changes.\n\nFreedom stays.'],
+  ] as const) { assert.equal(noFree(said), want); assert.equal(noFree(want), want); }
+  const free: BrandChat = { ...b, facts: () => 'We work in Toronto. Visits with a ladder are free for every new job.', faqs: [{ topic: 'hours', test: /\bhours\b/, reply: () => 'We are open 9 to 5. Feel free to come by.' }] };
+  let checked = '';
+  const a: SiteAi = { ...ai({ ...good, answer: 'Yes, visits with a ladder are free for every new job.' }), refuse: async (t) => { checked = t; return null; } };
+  assert.equal((await codeThenAi(free, a, turn('Is a visit with a ladder free'))).reply, 'Yes, visits with a ladder are at no charge for every new job.');
+  assert.match(checked, /are free/);
+  assert.equal((await codeThenAi(free, null, turn('What are your hours?'))).reply, 'We are open 9 to 5. Please come by.');
+  assert.equal((await siteAnswer(free, null, { text: 'What are your hours?' }))?.reply, 'We are open 9 to 5. Please come by.');
+});
+
+test('what our people tell customers is a fact of the website AI: it may say it, with the figures of that line and no other', async () => {
+  const known = [{ ask: 'When do I get my deposit back?', answer: 'Your deposit of $200 comes back within 7 days.' }, { ask: 'Which door is yours?', answer: 'The one with the blue door, around the back.' }], k: BrandChat = { ...b, known };
+  const f = siteFacts(k, { text: 'which door do I take' });
+  assert.ok(f.indexOf('blue door') < f.indexOf('deposit of'), 'the line with their words first'); assert.ok(f.startsWith(FACTS));
+  const n = (t: string) => numbered(siteFacts(k, { text: t })).findIndex((x) => /blue door|deposit of/.test(x.text) && (t.includes('deposit') ? /deposit/.test(x.text) : /blue/.test(x.text))) + 1;
+  const q = 'Is the deposit returned the same week', ok = ai({ sure: true, facts: [n(q)], answer: 'Your deposit of $200 comes back within 7 days.' });
+  assert.equal((await codeThenAi(k, ok, turn(q))).reply, 'Your deposit of $200 comes back within 7 days.');
+  assert.match(ok.seen[0]!, /\(When do I get my deposit back\?\) Your deposit of \$200/);
+  for (const answer of ['Your deposit of $300 comes back within 7 days.', 'Your deposit of $200 comes back within 9 days.']) assert.ok((await codeThenAi(k, ai({ sure: true, facts: [n(q)], answer }), turn(q))).handoff, answer);
+  // a long facts block never pushes the list out, and a brand without the list is as before
+  const long = siteFacts({ ...k, facts: () => 'We clean. '.repeat(4000) }, { text: 'which door' }); assert.ok(long.length <= 24_001 && long.includes('blue door'));
+  assert.equal(siteFacts({ ...b, known: [] }, { text: 'x' }), siteFacts(b, { text: 'x' }));
 });

@@ -1,4 +1,4 @@
--- 52: WhatsApp on the shared line (0065): off by default; the door of each message; Meta's 24 hours; STOP; what was not delivered goes as a text
+-- 53: WhatsApp on the shared line (0067): off by default; the door of each message; Meta's 24 hours; STOP; what was not delivered goes as a text
 -- once; a message to one of our own people; a question answered by its number; a delivery that comes twice.
 select test.suite('53 whatsapp');
 

@@ -27,7 +27,7 @@ Read from each repository's `main` on January 2. No business texts its staff tod
 | Zillions | `app.alert`, push in schema `zil` | `zil.text_outbox` | no | app, WhatsApp, text, through the hub |
 | TokenRocket | `app.alert`, push (`app.native_push`) | none | none, by decision | app, then email (`after_app = 'email'`, `runReach(rpc, null)`) |
 | PiggyBank | `pb.alert`, `pb.staff_alert_rule` (email, push, Telegram for each role), schema `pb` | none | none | app, then email. Do not apply the SQL: it has the channels already. See below |
-| The hub | `hub.alert`, push, staff email, the owner's milestone text | `hub.comms_text_out`: the shared line | yes, the only one | owns WhatsApp and the text (migration 0065). Its own alerts keep push and email |
+| The hub | `hub.alert`, push, staff email, the owner's milestone text | `hub.comms_text_out`: the shared line | yes, the only one | owns WhatsApp and the text (migration 0067). Its own alerts keep push and email |
 
 PiggyBank stands alone: nothing there calls or names the hub. Its rules send the email at once. To get "app, then email" it needs one wait on its email rule and the check "opened since" when the email is taken. That is a change of its own `staff_alert_rule`, not this part.
 
@@ -54,7 +54,7 @@ PiggyBank stands alone: nothing there calls or names the hub. Its rules send the
 ### With no phone line (TokenRocket)
 Steps 1 to 3 and 6, with `update app.staff_reach_set set after_app = 'email';`, and `runReach(rpc, null)`. `_reach_email` is then the way, so it must be written. Leave out every alert that has an email of its own, or the person gets two. Questions of agents stay in the app.
 
-## WhatsApp itself (the hub, migration 0065)
+## WhatsApp itself (the hub, migration 0067)
 The number, the key and the webhook are the hub's. A business never holds a key and never sends a staff number: it names the person, and the hub checks that they work there. WhatsApp messages join the person's text thread, so STOP, daily limits, quiet hours and who answers are shared. Later than 24 hours after their last WhatsApp message, Meta takes only an approved template.
 
 To connect it, the owner needs: a number on WhatsApp through Telnyx, `TELNYX_API_KEY` and `TELNYX_PUBLIC_KEY` in the hub env, the webhook `https://hub.almash.ca/api/webhooks/whatsapp`, and two templates approved in Meta, language English (`en`), category Utility, each with one variable:
@@ -76,10 +76,10 @@ Then Phone > WhatsApp in the hub: number, template names, On. Without the staff 
 | `app.comms_history` rows (hub history call) | none new | `via: 'sms' or 'whatsapp'` on each text, so an agent sees where a customer writes |
 
 ### Together with the part "ask"
-Apply `sql/ask-reach.sql.tmpl` after both. It takes an agent's question to the phone and brings the answer back once (`app.ask_from_phone`), and nothing of it is written by a business. Tested together in `sql/tests/75_agents_parts.sql`.
+Apply `sql/ask-reach.sql.tmpl` after both. It takes an agent's question to the phone and brings the answer back once (`app.ask_from_phone`), and nothing of it is written by a business. Tested together in `sql/tests/84_agents_parts.sql`.
 
 - Put `agent_question` on the list, and never the alert code `ask` too: that would be two messages for one question.
 - The hub gives the numbers, because one phone can hold questions of several businesses. `ask_due`, `ask_message` and `ask_reply` stay unused.
-- The message shows the first name only. It has one neutral line and the link, with no answers, when `app._ask_about` gives no name, when the words are about money, an owner or the law, and when it is decided in a To do.
+- The message shows the first name only. It has one neutral line and the link, with no answers, when `app._ask_about` gives no name, when the words are about money, an owner or the law, when they hold a street, a code, a figure of three digits or more or a second name, and when it is decided in a To do.
 - Answered, ended, opened or put off: nothing more goes to the phone. `app._reach_over` needs no line for it. A business that wrote its own `app._reach_seen` keeps the two lines about questions.
 - The calls of an agent, `app.reach_send` to a customer among them: `src/agents/PARTS.md`.

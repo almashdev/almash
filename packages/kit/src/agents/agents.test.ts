@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { createElement } from 'react';
+// @ts-expect-error -- the kit has no types for react-dom of its own
+import { renderToStaticMarkup } from 'react-dom/server';
 import { agentRoute, MAX_ANSWER } from './route.ts';
-import { agentState, changeLines, changeRows, deskAction, toolWords } from './model.ts';
+import { agentName, agentState, changeLines, changeRows, deskAction, knownParts, toolWords, type KnownLine } from './model.ts';
 
 const KEY = `agk_${'a'.repeat(64)}`;
 const post = (body: string, key: string | null = KEY) => new Request('https://x.test/api/agent', { method: 'POST', body, headers: key ? { authorization: `Bearer ${key}` } : {} });
@@ -56,6 +59,22 @@ test('the panel form and the state words', () => {
   assert.match(agentState({ enabled: true, has_key: true, academy: { ...a, trained: false } }), /^Paused/);
 });
 
+test('five agents: a card for each, with its desks; the names are for the staff (REQ-162)', async (t) => {
+  const a = { sections: 1, passed: 1, trained: true };
+  const desk = (role: string, label: string, over: object = {}) => ({ role, label, enabled: true, has_key: false, preview_only: false, note: null, tools: 3, waiting: 0, academy: a, done_7d: 1, handed_back_7d: 0, failed_7d: 0, lessons: [], ...over });
+  const ops = desk('ops', 'Operations', { has_key: true });
+  const gordon = { ...ops, name: 'Gordon', team: 'operations', done_7d: 3, desks: [ops, desk('crew', 'Crew', { academy: { sections: 2, passed: 1, trained: false } }), desk('admin', 'Admin', { preview_only: true })] };
+  const old = desk('sales', 'Sales', { has_key: true });
+  assert.deepEqual(['ops', 'crew', 'sales', 'gone'].map((r) => agentName([gordon, old], r)), ['Gordon', 'Gordon, Crew desk', 'Sales', 'gone']);
+  let P: typeof import('./AgentsPanel.tsx');
+  try { P = await import(new URL('../../dist/agents/AgentsPanel.js', import.meta.url).href) as typeof P; } catch { t.skip('dist/ is not built'); return; }
+  const html = renderToStaticMarkup(createElement(P.AgentsPanel, { act: async () => {}, d: { admin: true, roles: [gordon, old], items: [{ id: '1', number: 'AG-1', role: 'crew', source: 'inbox' as const, title: 'T', status: 'done' as const, outcome: null, created_at: '2026-12-26T01:00:00Z', finished_at: null, asked_by: null, calls: null }] } }));
+  assert.equal(html.match(/data-testid="agent-/g)!.length, 2);
+  assert.equal(html.match(/data-testid="desk-/g)!.length, 3, 'an agent with one desk shows no list');
+  assert.equal(html.match(/value="switch"/g)!.length, 2, 'one switch for an agent, none for a desk');
+  for (const w of ['<h2>Gordon</h2>', 'Gordon, Crew desk', 'Gordon (Operations)', 'In training: 1 of 2', 'Switch off Gordon', 'Switch off the Sales agent', 'Extra instructions, Admin']) assert.ok(html.includes(w), w);
+});
+
 test('a change in plain lines, and its undo', () => {
   const when = () => 'Dec 26';
   assert.deepEqual(changeLines({ before: { status: 'new', lost_why: null, done_at: '2026-12-26T01:00:00+00:00', owner_id: null, same: 1 }, after: { status: 'no_answer', lost_why: 'price', done_at: null, owner_id: '00000000-0000-4000-8000-000000000009', same: 1 } }, when),
@@ -93,4 +112,19 @@ test('an Admin removes a learned rule; the runner may ask for the cases', async 
   const r = agentRoute(async (_k, o) => { asked.push(o); return { ok: true, pairs: [] }; });
   for (const o of ['lesson_pairs', 'lesson_save']) assert.equal((await r(post(JSON.stringify({ op: o, args: {} })))).status, 200);
   assert.deepEqual(asked, ['lesson_pairs', 'lesson_save']);
+});
+
+test('what we tell customers: an Admin adds, takes away and picks; the page shows what differs first', () => {
+  const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+  assert.deepEqual(deskAction(fd({ action: 'know_add', topic: ' Deposit ', ask: 'When is it back?', answer: 'Within {deposit_days} days.', website: 'yes' })), { action: 'know_add', p: { topic: 'Deposit', ask: 'When is it back?', answer: 'Within {deposit_days} days.', website: true } });
+  assert.equal(deskAction(fd({ action: 'know_add', topic: 'Crew', ask: 'How many come?', answer: 'Two people.' }))?.p.website, false);
+  for (const action of ['know_on', 'know_off']) assert.deepEqual(deskAction(fd({ action, id: 'k1', answer: 'x' })), { action, p: { id: 'k1' } });
+  const row = (id: string, topic: string, status: KnownLine['status']): KnownLine => ({ id, topic, ask: 'A?', answer: 'B.', website: true, origin: 'staff', status, at: '2027-01-01T12:00:00Z', taught_again: 0, missed: null, instead_of: null });
+  const p = knownParts({ rows: [row('1', 'A', 'active'), row('2', 'B', 'waits'), row('3', 'A', 'active'), row('4', 'B', 'off')], settings: [], scores: { read: 0, tone: null, useful: null, closing: null } });
+  assert.deepEqual([p.differ.map((r) => r.id), p.topics.map(([t, r]) => [t, r.length]), p.off.map((r) => r.id)], [['2'], [['A', 2]], ['4']]);
+});
+test('the steps of the daily reader and the weekly test reach the database', async () => {
+  const seen: string[] = [], POST = agentRoute(async (_k, op) => { seen.push(op); return { ok: true }; });
+  for (const op of ['learn_cases', 'learn_save', 'quiz', 'quiz_marks']) assert.equal((await POST(post(JSON.stringify({ op })))).status, 200);
+  assert.deepEqual(seen, ['learn_cases', 'learn_save', 'quiz', 'quiz_marks']);
 });

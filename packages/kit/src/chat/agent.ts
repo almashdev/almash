@@ -2,7 +2,7 @@
 // message in, one reply (or a hand-over to a person) out. The model never computes a price: it calls the brand's
 // tools (quote, search, availability, anything the brand registers), which read the database, and its reply may only
 // repeat amounts those tools returned (guardrails.ts). Dependencies are passed in, so tests run it with a stub model.
-import { centsIn, checkReply, escalationFor, ESCALATION_HOLD, ESCALATION_WORDS, isOwnCase, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
+import { amountsIn, centsIn, checkReply, escalationFor, ESCALATION_HOLD, ESCALATION_WORDS, isOwnCase, percentsIn, tidy, type Escalation, type ReplyContext } from './guardrails.ts';
 
 import { CONTACT_ASK, EMAIL_ASK, NO_RULE, lastAnswer, saidAlready } from './same.ts';
 import { ALL_PASSED, asksShown, cardsFor, isAskAbout, type ChatCard, type ChatUi } from './cards.ts';
@@ -36,6 +36,8 @@ export interface BrandChat {
   neverSay?: string[];
   blocked?: RegExp;
   faqs?: Faq[];
+  /** What our people tell customers: app.site_knowledge() of sql/agents-knowledge.sql.tmpl. The website's AI (site-ai.ts) reads the lines as facts. */
+  known?: Array<{ ask: string; answer: string }>;
   tools: Record<string, ChatTool>;
   /** Items of this business that fit what the visitor asks for, read from the database; null when the message asks for none. Shown as cards. */
   items?(ask: { text: string; page?: string | null; item?: string | null; /** ids to put first */ liked: string[]; /** ids to leave out, so others take their place */ passed: string[] }): Promise<ItemAnswer | null>;
@@ -99,8 +101,10 @@ export function replyContext(b: BrandChat, toolValues: unknown[], history: Turn[
   const al = b.allowed();
   const cents = new Set<number>(al.cents);
   for (const v of toolValues) centsIn(v, cents);
+  const said = (b.known ?? []).map((k) => k.answer).join(' ');   // its figures come from the settings or an Admin
+  for (const n of amountsIn(said)) cents.add(n);
   for (const t of history) if (t.meta && Array.isArray((t.meta as { cents?: unknown }).cents)) for (const n of (t.meta as { cents: number[] }).cents) cents.add(n);
-  return { allowedCents: cents, allowedPercents: new Set<number>([...al.percents, 5, 100]), neverSay: b.neverSay ?? [], brand: b.brand, blocked: b.blocked };
+  return { allowedCents: cents, allowedPercents: new Set<number>([...al.percents, ...percentsIn(said), 5, 100]), neverSay: b.neverSay ?? [], brand: b.brand, blocked: b.blocked };
 }
 
 /** A common question answered from the facts with no model call: a short message about exactly one topic. */
