@@ -29,7 +29,7 @@ export default async function People({ searchParams }: { searchParams: Promise<R
   const id = /^[0-9a-f-]{36}$/.test(sp.id ?? '') ? sp.id! : null;
   if (id) {
     const p = await call<Person | null>('person_get', s.staff_id, id);
-    if (!p) return <><PageHead title="Not found" /><Link href="/people">Back</Link></>;
+    if (!p) return <><PageHead title="Not found" /><Link className="btn" href="/people">Back</Link></>;
     const [live, orders, calls] = await Promise.all([
       Promise.all(p.links.map((l) => liveOne<Lookup>(s.sid, l.business, `/customers/lookup?id=${encodeURIComponent(l.customer_id)}`))),
       Promise.all(p.links.map((l) => liveOne<Order[]>(s.sid, l.business, `/orders?customer_id=${encodeURIComponent(l.customer_id)}&limit=20`))),

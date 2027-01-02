@@ -18,7 +18,7 @@ export default async function Admin() {
       <PageHead title="Business admin" purpose="Each business's admin views in one place. What the hub does not do opens in the business with one click." />
       <div className="h-grid">
         {cats.map(({ b, cat }) => (
-          <Card key={b.slug} id={`a-${b.slug}`} title={<Biz slug={b.slug} name={b.name} />} aside={<a className="small" href={`${b.public_url}/staff`} target="_blank" rel="noreferrer">Open portal</a>}>
+          <Card key={b.slug} id={`a-${b.slug}`} title={<Biz slug={b.slug} name={b.name} />} aside={<a className="btn btn--ghost btn--sm" href={`${b.public_url}/staff`} target="_blank" rel="noreferrer">Open portal</a>}>
             {!cat.rows ? <p className="small muted">{cat.message} Open the portal.</p> : (
               <>
               {cat.message && <p className="small muted">{cat.message} This is its last known list.</p>}
