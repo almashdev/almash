@@ -14,6 +14,11 @@ export function keepsPlace(sent: Sent | null, now: { path: string; y: number; at
 /** Is the whole page the answer to a refused form? Then the same words again are a new refusal, not one of another form that still stands. */
 export const pageRefuses = (search: string): boolean => /[?&](error|problem)=|[?&]ok=(0|false|no)(&|$)/.test(search);
 
+/** Typing words or a number means the person is at another place by now. A tick or a pick does not: in a list one row quickly follows the other. */
+export const movesOn = (tag: string, type: string): boolean => tag === 'TEXTAREA' || (tag === 'INPUT' && !/^(checkbox|radio|range|color|file|hidden)$/.test(type));
+/** Keys that take the person to another place of the page. */
+export const MOVES = /^(Home|End|Page|Arrow|Tab)/;
+
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 type Typed = { name: string; value: string; on: boolean | null };
 /** What a person can type or tick. Never a password, a file or a hidden value. */
@@ -47,7 +52,7 @@ const said = () => [...document.querySelectorAll<HTMLElement>(SAID)].filter((e) 
  *  After a refusal the form also gets back what the person typed: kept in memory for ten seconds, never stored. */
 export function KeepPlace(): null {
   useEffect(() => {
-    let sent: Sent | null = null, before = '', watch = 0, back = 0, seen: MutationObserver | null = null;
+    let sent: Sent | null = null, before = '', watch = 0, back = 0, putting = false, seen: MutationObserver | null = null;
     const stop = () => { window.clearInterval(watch); seen?.disconnect(); seen = null; };
     const refusals = () => said().filter((e) => e.getAttribute('role') === 'alert').map((e) => e.innerText.trim()).join('\n');
     const restoreAfterRefusal = (f: HTMLFormElement) => {
@@ -61,7 +66,7 @@ export function KeepPlace(): null {
         // a new refusal, or the same one again: said by the page's address, or still standing in this form itself
         if (!now || (now === no && !pageRefuses(location.search) && !said().some((e) => e.getAttribute('role') === 'alert' && twin?.contains(e)))) return;
         if (!twin || JSON.stringify(typed(twin)) === JSON.stringify(was)) return;   // nothing was lost (yet)
-        stop(); putBack(twin, was);
+        stop(); putting = true; putBack(twin, was); putting = false;
         // the same words again and the address did not change, so nothing moved: take the person to them
         if (now === no) sent = null, said().find((e) => e.getAttribute('role') === 'alert')?.scrollIntoView({ block: 'center', behavior: 'instant' });
       };
@@ -87,8 +92,13 @@ export function KeepPlace(): null {
       else if (location.pathname !== sent.path || (news && news !== before)) sent = null;
     };
     // the person moves the page themselves; a tap on the next row does not count, so quick ticks keep their place too
-    const own = (e: Event) => { if (!(e instanceof KeyboardEvent) || /^(Home|End|Page|Arrow)/.test(e.key)) sent = null; };
-    const typing = stop; // what they type, speak or let the browser fill in now is newer
+    const own = (e: Event) => { if (!(e instanceof KeyboardEvent) || MOVES.test(e.key)) sent = null; };
+    const typing = (e: Event) => {
+      if (putting) return;
+      stop(); // what they type, speak or let the browser fill in now is newer
+      const el = e.target;
+      if (el instanceof HTMLElement && movesOn(el.tagName, (el as HTMLInputElement).type)) sent = null; // and the page no longer pulls them back to the button they pressed before
+    };
     document.addEventListener('submit', onSubmit);
     document.addEventListener('input', typing, true);
     window.addEventListener('scroll', onScroll, { passive: true });
