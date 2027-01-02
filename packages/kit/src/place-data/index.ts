@@ -5,7 +5,7 @@ import type { BlockOut, Ctx, Source } from './types.ts';
 import type { VizSection } from '../seo-viz/types.ts';
 export { BLOCKS, blockById } from './blocks.ts';
 export { dataset, makeCtx, rowOf } from './data.ts';
-export { hhmm, ontarioOffset, sunTimes } from './sun.ts';
+export { hhmm, onTorontoTime, ontarioOffset, sunTimes } from './sun.ts';
 export type { Block, BlockOut, Ctx, Dataset, PlaceRef, Source } from './types.ts';
 
 /** The sections for a place, in the order the brand listed the blocks, and the de-duplicated sources. A block with no sources throws. */

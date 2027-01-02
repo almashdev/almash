@@ -1,0 +1,23 @@
+-- "hello?" after a question no longer hides the question (REQ-141): the To do of a waiting chat says the person's last three messages
+-- of one day, oldest first, and not the last one alone. Apply after reply-words, with the same placeholders. It keeps the grants.
+-- If a business calls the time of a message something other than created_at, change that name here.
+create or replace function app.reply_todo_words() returns integer
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare n integer;
+begin
+  with w as (
+    select t.id, '{{CHAT_URL}}' || c.ref as url, 'They wrote: ' || nullif(case when length(m.body) > 400 then left(m.body, 397) || '...' else m.body end, '') as detail
+      from app.todo t
+      cross join lateral (select case when split_part(t.source, ':', 3) ~ '^[0-9a-f]{8}-[0-9a-f-]{27}$' then split_part(t.source, ':', 3)::uuid end as ref) c
+      left join lateral (select string_agg(y.body, ' / ' order by y.id) as body
+                           from (select x.id, x.created_at, max(x.created_at) over () as last, btrim(regexp_replace(x.body, '\s+', ' ', 'g')) as body from app.chat_message x
+                                  where x.{{CHAT_KEY}} = c.ref and x.{{CHAT_WHO}} = '{{CHAT_VISITOR}}' order by x.id desc limit 3) y
+                          where y.body <> '' and y.created_at > y.last - interval '1 day') m on true
+     where t.done_at is null and t.source like 'reply_unanswered:chat:%' and c.ref is not null
+       -- a To do that others were joined into keeps its own words
+       and coalesce(jsonb_array_length(nullif(to_jsonb(t) -> 'merged', 'null')), 0) = 0)
+  update app.todo t set url = w.url, detail = coalesce(w.detail, t.detail) from w
+   where t.id = w.id and (t.url is distinct from w.url or (w.detail is not null and t.detail is distinct from w.detail));
+  get diagnostics n = row_count;
+  return n;
+end $$;

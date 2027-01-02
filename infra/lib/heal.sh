@@ -35,7 +35,7 @@ heal_state() { # <slug> -> the JSON report for its database
     '{web_tag: $t, previous_tag: $p, deployed_at: $d, web_health: $h, disk_pct: $k, cert_days: $c, problems: $pr}'
 }
 
-# heal_witness <slug>: what a site that stands still was doing, kept in $STATE/standstill-<slug>.log before a repair wipes it
+# heal_witness <slug>: what a site that stands still or is near its limit (ops.sh, strain_watch) was doing, kept in $STATE/standstill-<slug>.log before a repair wipes it
 # (app-stats prints it): its processor time by thread, memory, connections, database sessions, and the visits of ten minutes.
 # Counts and names of programs only. Nothing here may stop a repair: every part may fail, and the whole takes seconds.
 heal_threads() { # <pid...> -> "<thread> <name> <ticks>" a line

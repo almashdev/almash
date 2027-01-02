@@ -1372,7 +1372,7 @@ How to use this file:
 - Asked: Dec 26 2026 17:06 UTC (owner)
 - Owner: "There was no way for me to know that there was somebody waiting for anything on book. I don't know where any of the leads or anything goes for book and ajar and all Almash builds."
 - Rule: the hub shows every waiting person of every open brand in one place, and each new one emails the owner.
-- Proof: Jan 2 2027: built, not live: hub 0059 puts the person's words first in the list and the email for chats, emails, texts and voicemails, checked with the feed of each of the four open brands; the hub records when Amazon SES delivered the email (docs/changes/hub-0059.md). Open: no brand sends the message of a new lead or request yet; the delivery record needs the SNS topic at Amazon; a chat that code, AI or an agent answers first is listed after its 10 minutes. Earlier: Dec 26 2026 17:50 UTC: live: hub 0047, the hub page /waiting, hub/src/lib/server/waiting.ts, docs/changes/hub-0047.md (release run 51984672863). 15 people waiting were told in one email that Amazon SES accepted at 17:50:37 UTC; arrival in the inbox not confirmed. Open: a waiting chat does not always say what was asked. Earlier: being built in almash PR 590 (hub migration 0047), not live.
+- Proof: Jan 2 2027: built, not live: hub 0060 puts the person's words first in the list and the email for chats, emails, texts and voicemails, checked with the feed of each of the four open brands; the hub records when Amazon SES delivered the email (docs/changes/hub-0059.md). Open: no brand sends the message of a new lead or request yet; the delivery record needs the SNS topic at Amazon; a chat that code, AI or an agent answers first is listed after its 10 minutes. Earlier: Dec 26 2026 17:50 UTC: live: hub 0047, the hub page /waiting, hub/src/lib/server/waiting.ts, docs/changes/hub-0047.md (release run 51984672863). 15 people waiting were told in one email that Amazon SES accepted at 17:50:37 UTC; arrival in the inbox not confirmed. Open: a waiting chat does not always say what was asked. Earlier: being built in almash PR 590 (hub migration 0047), not live.
 - Test: hub/db/tests/44_people_waiting.sql, hub/db/tests/50_waiting_words.sql, hub/src/lib/server/waiting.test.ts, hub/src/lib/server/ses-events.test.ts
 - Done when: every new lead, request, live chat and unanswered message of every open brand is in one hub list within two minutes, with the brand, what they want, how long they have waited and a button to answer, and each new one emails him without a hub sign-in.
 
@@ -1484,6 +1484,15 @@ How to use this file:
 - Owner: "The Karma Cars app and website just looks way better than the rest. It seems like they haven't gone through the same level of testing."
 - Rule: shared parts go in the kit, each brand keeps its own name, colours and voice. Never a CarmaCars copy. The first business (Boook) is shown to the owner before and after, then the rest follow.
 - Done when: every Almash site, portal and app has been put beside CarmaCars on a phone and a computer, each difference is fixed or has a written reason, and the owner has seen the pictures.
+
+### REQ-160 A person is told before visitors notice that a site is overloaded
+- Status: in progress
+- Proof: infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)
+- Test: infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql
+- Asked: Dec 2 to 4 2026 (about "server busy" and bad gateway pages)
+- Owner: "this can never happen again ... is the server overloaded or is this a bug? fix it permanently"
+- Rule: Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).
+- Done when: an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.
 
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress

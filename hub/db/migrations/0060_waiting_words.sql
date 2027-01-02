@@ -1,4 +1,4 @@
--- 0059 (REQ-141): what a waiting person wrote reaches the People waiting list and the owner's email, and the hub knows when that
+-- 0060 (REQ-141): what a waiting person wrote reaches the People waiting list and the owner's email, and the hub knows when that
 -- email was delivered.
 --   1. The minute reading of a business's open To dos kept only their ids. Now new words on a To do we already hold are taken too:
 --      a business may send only new To dos in its changes, not an edited one.
@@ -11,7 +11,7 @@
 --   5. An email in a site's inbox was called a live chat. It is a message.
 --   6. A text or a voicemail on the shared line shows what was said.
 --   7. hub.email_outbox: when Amazon SES says an email was delivered or came back (app.mail_event, /api/webhooks/ses).
--- docs/changes/hub-0059.md. Tests: hub/db/tests/50_waiting_words.sql, hub/src/lib/server/waiting.test.ts.
+-- docs/changes/hub-0060.md. Tests: hub/db/tests/50_waiting_words.sql, hub/src/lib/server/waiting.test.ts.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare d text := pg_get_functiondef(p_sig);
 begin

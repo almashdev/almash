@@ -165,7 +165,7 @@ cmd_job() {
       echo "the log of visits starts at $(docker logs -t caddy 2>&1 | head -n 1 | cut -c1-16)Z"
       docker logs -t --since 6h caddy 2>&1 | app_bad_minutes "$dom"
       docker logs --since 30h postgres 2>&1 | db_slow_minutes
-      echo "what the site was doing when the repair program was called:"; tail -n 120 "$STATE/standstill-$s.log" 2>/dev/null || echo "  not called since this is kept" ;;
+      echo "what the site was doing when it was near its limit or the repair program was called:"; tail -n 120 "$STATE/standstill-$s.log" 2>/dev/null || echo "  not called since this is kept" ;;
     hub:hub-check)
       # read only: which businesses are connected to the hub, and how its reads of each are going (no secret is printed)
       hub_link check "$dir" ;;

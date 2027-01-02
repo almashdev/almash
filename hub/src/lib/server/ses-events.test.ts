@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handleSes, mailEvents, type MailEvent } from './ses-events.ts';
 
-// 0059 (REQ-141): a delivery and a return reach the database by message id; an unsigned, foreign or old notice does not.
+// 0060 (REQ-141): a delivery and a return reach the database by message id; an unsigned, foreign or old notice does not.
 const TOPIC = 'arn:aws:sns:ca-central-1:1:mail', NOW = Date.parse('2027-01-02T12:00:00Z');
 const delivery = JSON.stringify({ eventType: 'Delivery', mail: { messageId: 'm1', destination: ['owner@example.test'] }, delivery: { timestamp: '2027-01-02T11:59:58.000Z', recipients: ['owner@example.test'] } });
 const bounce = JSON.stringify({ eventType: 'Bounce', mail: { messageId: 'm2' }, bounce: { bounceType: 'Permanent', bounceSubType: 'General', bouncedRecipients: [{ emailAddress: 'gone@example.test' }, { emailAddress: 'two@example.test' }] } });
