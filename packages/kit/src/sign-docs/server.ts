@@ -245,6 +245,12 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
     return gone.length;
   }
 
+  /** Once a day, in the morning: who has not signed yet gets a reminder by itself (sql/sign-docs-chase.sql.tmpl). */
+  async function chase(): Promise<number> {
+    const due = await c.rpc<SignMail[]>('sign_docs_chase', {});
+    return due.length - (await send(due)).length;
+  }
+
   /** Once a day: is every signature still what it was? If not, an Admin gets a To do. */
   async function check(): Promise<number> {
     const bad = await c.rpc<number | null>('sign_docs_chain_watch', {});
@@ -255,7 +261,7 @@ export function createSignDocs<S>(c: SignDocsConfig<S>) {
   // ---------------------------------------------------------------- the routes
   const ENDED = no(401, 'Your session ended. Sign in again.'), FOREIGN = no(403, 'This form was sent from another website, so it was not accepted. Open the site and try again.'), UNREAD = no(400, 'That could not be read. Try again.');
   return {
-    page, copies, clearFiles, check,
+    page, copies, clearFiles, check, chase,
     /** Remind, link, withdraw, reopen or copy, for a caller that is not a browser form (a business's phone app). */
     act,
     /** The signer's page: `limited` after too many tries from one address, null when the link opens nothing. */
