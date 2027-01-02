@@ -12,6 +12,8 @@ Next tag (REQ-150): the chat never gives the same answer twice in a row (`chat/s
 
 Next (REQ-161): `ask`, `ask/AskScreen`, `ask/AskPage`, `ask/ask.css`, `native-app/AskScreen` and `sql/ask.sql.tmpl`: an agent asks the right person one question, over the whole screen until it is answered or put off; the answer goes back to the agent. Starts off. Wiring: src/ask/README.md.
 
+Next (REQ-161): `outreach` with `sql/outreach.sql.tmpl`: letters to the press and to businesses, found by the Growth agent, proven and sent by the site; `sql/review-asks.sql.tmpl`: every customer is asked for a review: src/outreach/README.md, docs/changes/kit-outreach-draft.md.
+
 0.122.0 (REQ-150): `sql/inbox.sql.tmpl` where every email also becomes a lead: an answer to us and its lead are in the conversation we wrote in, for those who may see it: docs/changes/kit-0.122.0.md.
 
 0.121.24 (REQ-156): emails say "1 day" and "$2,000.00" by themselves (`email` `tidyEmail`), and `sql/plain-words.sql` fails the database tests on odd wording: docs/changes/kit-0.121.24.md.

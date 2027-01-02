@@ -1,0 +1,110 @@
+-- Every customer is asked for a review (REQ-161): once after the work is finished, and one reminder. Nobody is left out for a low mark, a
+-- complaint or a refund, and nothing is given for a review. Apply after platform. A business writes the two hooks again and switches it on.
+-- One customer is asked once in again_days (90), however many visits there were; who unsubscribed is not asked; every ask shows an unsubscribe link.
+-- A business that already asks by itself gives `asked_at` and gets only the reminder. How: src/outreach/README.md, "Ask every customer".
+set local check_function_bodies = off;
+create table app.review_ask_setting (
+  one         boolean primary key default true check (one),
+  enabled     boolean not null default false,
+  since       timestamptz,  -- work finished before the switch is never asked about: no flood on the first day
+  ask_days    integer not null default 1 check (ask_days between 0 and 30),
+  remind_days integer not null default 7 check (remind_days between 0 and 60),  -- 0: no reminder
+  again_days  integer not null default 90 check (again_days between 1 and 730),  -- one customer is asked once in this time
+  ran_at      timestamptz);  -- the last run while it was on: what was finished since then is looked at, however long it was off
+insert into app.review_ask_setting default values;
+create table app.review_ask (
+  ref         text primary key check (length(ref) between 1 and 120),
+  who         text,  -- the customer, as the md5 of the address: no address is kept here
+  done_at     timestamptz not null,
+  asked_at    timestamptz,
+  reminded_at timestamptz,
+  reviewed_at timestamptz,
+  left_out    text,  -- why this work was not asked about. Empty with no asked_at: its turn is still to come
+  created_at  timestamptz not null default now());
+create index review_ask_open on app.review_ask (done_at) where reviewed_at is null;
+create index review_ask_who on app.review_ask (who);
+do $$ declare t text; begin
+  foreach t in array array['review_ask_setting', 'review_ask'] loop
+    execute format('alter table app.%I enable row level security', t);
+    execute format('revoke all on app.%I from public, anon, authenticated, service_role', t);
+    execute format('grant select on app.%I to service_role', t);
+  end loop;
+end $$;
+
+-- hooks. Every piece of work finished since p_since, whoever the customer is and however it went. asked_at: our own first ask, when there is one
+create function app._review_work(p_since timestamptz) returns table (ref text, email text, done_at timestamptz, asked_at timestamptz, reviewed boolean)
+language sql stable security definer set search_path = app, pg_temp as $$ select null::text, null::text, null::timestamptz, null::timestamptz, null::boolean where false $$;
+-- send it in the brand's own email: step 1 the ask, step 2 the reminder. The same link to a public review for every customer, and the brand's
+-- unsubscribe link, also in notification_outbox.unsubscribe_url. Gives the id of the email in the outbox
+create function app._review_send(p_ref text, p_step integer) returns text
+language plpgsql security definer set search_path = app, pg_temp as $$ begin raise exception 'write app._review_send for this business'; end $$;
+-- does that email show its unsubscribe link? Written again only by a business with an outbox of its own
+create function app._review_link_ok(p_id text) returns boolean language sql stable security definer set search_path = app, pg_temp as $$
+  select coalesce((select o.unsubscribe_url ~ '^https://' and position(o.unsubscribe_url in replace(o.html, '&amp;', '&')) > 0 and position(o.unsubscribe_url in o.body_text) > 0
+    from app.notification_outbox o where o.id::text = p_id), false) $$;
+
+-- once an hour from the tick
+create function app.review_asks(p_now timestamptz default now()) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare st app.review_ask_setting; w record; r app.review_ask; n integer := 0; m integer := 0; v_out text; v_who text; v_step integer; v_refs text[] := '{}'; v_ref text;
+begin
+  select * into st from app.review_ask_setting for update;
+  if not st.enabled or st.since is null then return '{"asked": 0, "reminded": 0}'; end if;
+  -- who is there, and who cannot be asked. Each row by itself: a bad one never holds up the others
+  for w in select * from app._review_work(greatest(st.since, least(st.ran_at, p_now) - interval '60 days')) x where x.done_at >= st.since and x.done_at <= p_now order by x.done_at, x.ref loop
+    begin
+      v_who := lower(btrim(coalesce(w.email, '')));
+      v_out := case when v_who !~ '^[^@\s]+@[^@\s]+$' then 'no email address' when not app.email_may_send(v_who, 'transactional') then 'our emails to this address come back' when not app.email_may_send(v_who, 'marketing') then 'unsubscribed' end;
+      insert into app.review_ask as a (ref, who, done_at, asked_at, reviewed_at, left_out) values (w.ref, case when v_who <> '' then md5(v_who) end, w.done_at, w.asked_at, case when w.reviewed then p_now end, case when w.asked_at is null and not coalesce(w.reviewed, false) then v_out end)
+        on conflict (ref) do update set who = excluded.who, asked_at = coalesce(a.asked_at, excluded.asked_at), reviewed_at = coalesce(a.reviewed_at, excluded.reviewed_at),
+          left_out = case when coalesce(a.asked_at, excluded.asked_at, a.reviewed_at, excluded.reviewed_at) is not null then null
+            when v_out is null and a.left_out in ('no email address', 'our emails to this address come back', 'unsubscribed') then null else coalesce(v_out, a.left_out) end;
+      if v_out is null and not coalesce(w.reviewed, false) then v_refs := v_refs || w.ref; end if;
+    exception when others then raise warning 'review ask %: %', w.ref, sqlerrm;
+    end;
+  end loop;
+  foreach v_ref in array v_refs loop
+    begin
+      select * into strict r from app.review_ask where ref = v_ref;
+      v_step := null;
+      if r.reviewed_at is not null then continue;
+      elsif r.asked_at is null then
+        continue when r.done_at > p_now - make_interval(days => st.ask_days);
+        -- two weeks later the work is forgotten: an ask then is odd. It is said, also when this was switched off in between
+        if r.done_at < p_now - interval '14 days' - make_interval(days => st.ask_days) then
+          update app.review_ask set left_out = coalesce(left_out, 'finished too long ago when it could be asked') where ref = v_ref;
+        elsif exists (select 1 from app.review_ask o where o.who = r.who and o.ref <> r.ref and greatest(o.asked_at, o.reminded_at, o.reviewed_at) > p_now - make_interval(days => st.again_days)) then
+          update app.review_ask set left_out = format('asked already in the last %s days', st.again_days) where ref = v_ref;
+        else v_step := 1;
+        end if;
+      elsif st.remind_days > 0 and r.reminded_at is null and r.asked_at <= p_now - make_interval(days => st.remind_days) and r.asked_at > p_now - make_interval(days => st.remind_days + 14)
+        -- a business that asks by itself may have asked twice: one reminder, and none to who reviewed another visit
+        and not exists (select 1 from app.review_ask o where o.who = r.who and o.ref <> r.ref and greatest(o.reminded_at, o.reviewed_at) > p_now - make_interval(days => st.again_days)) then v_step := 2;
+      end if;
+      continue when v_step is null;
+      v_out := app._review_send(v_ref, v_step);
+      if not coalesce(app._review_link_ok(v_out), false) then raise exception 'the email does not show its unsubscribe link'; end if;  -- it does not leave, and is not noted
+      if v_step = 1 then update app.review_ask set asked_at = p_now, left_out = null where ref = v_ref; n := n + 1;
+      else update app.review_ask set reminded_at = p_now where ref = v_ref; m := m + 1; end if;
+    exception when others then raise warning 'review ask %: %', v_ref, sqlerrm;  -- one customer never holds up the others
+    end;
+  end loop;
+  update app.review_ask_setting set ran_at = p_now where one;
+  return jsonb_build_object('asked', n, 'reminded', m);
+end $$;
+-- was everybody asked? For Customer service and the Admin page
+create function app.review_asks_state(p_days integer default 30) returns jsonb language sql stable security definer set search_path = app, pg_temp as $$
+  select jsonb_build_object('enabled', (select enabled from app.review_ask_setting), 'finished', count(*), 'asked', count(*) filter (where asked_at is not null), 'reminded', count(*) filter (where reminded_at is not null), 'reviewed', count(*) filter (where reviewed_at is not null),
+    'waiting', count(*) filter (where asked_at is null and reviewed_at is null and left_out is null), 'left_out', (select coalesce(jsonb_object_agg(x.left_out, x.n), '{}') from (select left_out, count(*) n from app.review_ask where left_out is not null and done_at > now() - make_interval(days => p_days) group by 1) x))
+    from app.review_ask where done_at > now() - make_interval(days => p_days) $$;
+create function app.review_asks_switch(p_by uuid, p_on boolean, p_ask_days integer default null, p_remind_days integer default null, p_again_days integer default null) returns void language plpgsql security definer set search_path = app, pg_temp as $$
+begin
+  if not exists (select 1 from {{STAFF_TABLE}} s where s.id = p_by and {{STAFF_ACTIVE}} and {{STAFF_ADMIN}}) then raise exception 'Admin only' using errcode = '42501'; end if;
+  update app.review_ask_setting set since = case when p_on then coalesce(since, now()) else since end, enabled = p_on, ask_days = coalesce(p_ask_days, ask_days), remind_days = coalesce(p_remind_days, remind_days), again_days = coalesce(p_again_days, again_days) where one;
+  insert into app.audit_log (actor, action, subject, detail) values (p_by::text, 'review_asks', 'review_ask_setting', jsonb_build_object('on', p_on, 'ask_days', p_ask_days, 'remind_days', p_remind_days, 'again_days', p_again_days));
+end $$;
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure s from pg_proc p where p.pronamespace = 'app'::regnamespace and (p.proname like 'review\_asks%' or p.proname in ('_review_work', '_review_send', '_review_link_ok')) loop
+    execute format('revoke all on function %s from public, anon, authenticated, service_role', f.s);
+    execute format('grant execute on function %s to service_role', f.s);
+  end loop;
+end $$;

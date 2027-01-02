@@ -100,6 +100,15 @@
       "types": "./src/page-time/index.ts",
       "default": "./dist/page-time/index.js"
     },
+    "./outreach": {
+      "types": "./src/outreach/index.ts",
+      "default": "./dist/outreach/index.js"
+    },
+    "./outreach/Outreach": {
+      "types": "./src/outreach/Outreach.tsx",
+      "default": "./dist/outreach/Outreach.js"
+    },
+    "./outreach/outreach.css": "./src/outreach/outreach.css",
     "./inbox": {
       "types": "./src/inbox/index.ts",
       "default": "./dist/inbox/index.js"
