@@ -1,0 +1,74 @@
+-- Slow staff pages (REQ-150): how long each page took to open, by its pattern and nothing else: no person, no number of a record, no search.
+-- Once a day one To do names the slowest pages of the day before. Apply after alerts.sql.tmpl. {{TIMEZONE}}: the business's own.
+-- The server's side: src/page-time. Kept seven days.
+create table app.page_time (
+  id    bigint generated always as identity primary key,
+  at    timestamptz not null default now(),
+  route text not null check (route ~ '^/[A-Za-z0-9/_.\[\]-]{1,119}$'),
+  ms    integer not null check (ms between 0 and 600000)
+);
+create index page_time_at on app.page_time (at);
+-- the days that were looked at, with the pages that were slow: a day is never told twice
+create table app.page_time_day (
+  day   date primary key,
+  pages jsonb not null,
+  at    timestamptz not null default now()
+);
+alter table app.page_time enable row level security;
+alter table app.page_time_day enable row level security;
+revoke all on app.page_time, app.page_time_day from public, anon, authenticated;
+grant select on app.page_time, app.page_time_day to service_role;
+
+-- ---- the business writes these again (same signatures)
+-- from how many milliseconds a page is slow, and how many openings it needs. Read them from the settings table, for instance slow_page_seconds (4)
+create function app._slow_pages_rule() returns table (limit_ms integer, openings integer)
+language sql stable set search_path = app, pg_temp as $$ select 4000, 5 $$;
+-- a new To do for an Admin. Its source is slow_pages
+create function app._slow_pages_todo(p_title text) returns void
+language sql security definer set search_path = app, pg_temp as $$ insert into app.todo (title, priority, source) values (p_title, 2, 'slow_pages') $$;
+
+-- p: [{route, ms}], at most 1000 in one call. What is no route or no time is left out.
+create function app.page_time_add(p jsonb) returns integer
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare n integer;
+begin
+  insert into app.page_time (route, ms)
+  select x ->> 'route', least((x ->> 'ms')::numeric, 600000)::integer
+    from (select x from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]' end) x limit 1000) q
+   where x ->> 'route' ~ '^/[A-Za-z0-9/_.\[\]-]{1,119}$' and case when jsonb_typeof(x -> 'ms') = 'number' then (x ->> 'ms')::numeric >= 0 else false end;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- The job, every hour: looks once at the day before. A page is slow when a quarter of its openings took longer than the limit, so one cold
+-- start does not count. While the last To do is open it gets the new words: there is never a second one. Answers how many pages were slow.
+create function app.slow_pages_tick(p_now timestamptz default now()) returns integer
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare v_day date := (p_now at time zone '{{TIMEZONE}}')::date - 1; v_pages jsonb; v_title text; r record;
+begin
+  select * into r from app._slow_pages_rule();
+  select coalesce(jsonb_agg(jsonb_build_object('route', q.route, 'ms', q.ms, 'openings', q.n) order by q.ms desc, q.route), '[]') into v_pages
+    from (select t.route, count(*) as n, round(percentile_cont(0.75) within group (order by t.ms))::integer as ms from app.page_time t
+           where t.at >= v_day::timestamp at time zone '{{TIMEZONE}}' and t.at < (v_day + 1)::timestamp at time zone '{{TIMEZONE}}'
+           group by t.route having count(*) >= r.openings) q where q.ms > r.limit_ms;
+  insert into app.page_time_day (day, pages) values (v_day, v_pages) on conflict (day) do nothing;
+  if not found then return 0; end if;
+  delete from app.page_time where at < p_now - interval '7 days';
+  delete from app.page_time_day where day < v_day - 30;
+  if v_pages = '[]' then return 0; end if;
+  select left(format('Slow staff pages on %s: %s', to_char(v_day, 'Mon FMDD'), string_agg(format('%s %s s (opened %s times)', x ->> 'route', round((x ->> 'ms')::numeric / 1000, 1), x ->> 'openings'), ', ' order by n)), 200)
+    into v_title from jsonb_array_elements(v_pages) with ordinality y(x, n) where n <= 3;
+  update app.todo set title = v_title where source = 'slow_pages' and done_at is null;
+  if not found then perform app._slow_pages_todo(v_title); end if;
+  return jsonb_array_length(v_pages);
+end $$;
+
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('_slow_pages_rule', '_slow_pages_todo', 'page_time_add', 'slow_pages_tick') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    -- a business that pins what the server may call keeps only page_time_add and slow_pages_tick
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
