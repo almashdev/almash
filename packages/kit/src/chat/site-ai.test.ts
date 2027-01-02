@@ -197,3 +197,16 @@ test('the open question: the visitor reads the answer, then that the rest comes;
   assert.match((await say('My name is Sam Lee, sam@example.test. Do you send a proof?'))[0]!, /proof is sent[^]*reference R-1/);
   for (const t of ['Any update', 'Still there', 'Not yet']) assert.deepEqual(await say(t, { email: 'sam@example.test' }), [], t);
 });
+test('what our people tell customers is a fact of the website AI: it may say it, with the figures of that line and no other', async () => {
+  const known = [{ ask: 'When do I get my deposit back?', answer: 'Your deposit of $200 comes back within 7 days.' }, { ask: 'Which door is yours?', answer: 'The one with the blue door, around the back.' }], k: BrandChat = { ...b, known };
+  const f = siteFacts(k, { text: 'which door do I take' });
+  assert.ok(f.indexOf('blue door') < f.indexOf('deposit of'), 'the line with their words first'); assert.ok(f.startsWith(FACTS));
+  const n = (t: string) => numbered(siteFacts(k, { text: t })).findIndex((x) => /blue door|deposit of/.test(x.text) && (t.includes('deposit') ? /deposit/.test(x.text) : /blue/.test(x.text))) + 1;
+  const q = 'Is the deposit returned the same week', ok = ai({ sure: true, facts: [n(q)], answer: 'Your deposit of $200 comes back within 7 days.' });
+  assert.equal((await codeThenAi(k, ok, turn(q))).reply, 'Your deposit of $200 comes back within 7 days.');
+  assert.match(ok.seen[0]!, /\(When do I get my deposit back\?\) Your deposit of \$200/);
+  for (const answer of ['Your deposit of $300 comes back within 7 days.', 'Your deposit of $200 comes back within 9 days.']) assert.ok((await codeThenAi(k, ai({ sure: true, facts: [n(q)], answer }), turn(q))).handoff, answer);
+  // a long facts block never pushes the list out, and a brand without the list is as before
+  const long = siteFacts({ ...k, facts: () => 'We clean. '.repeat(4000) }, { text: 'which door' }); assert.ok(long.length <= 24_001 && long.includes('blue door'));
+  assert.equal(siteFacts({ ...b, known: [] }, { text: 'x' }), siteFacts(b, { text: 'x' }));
+});

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { agentRoute, MAX_ANSWER } from './route.ts';
-import { agentState, changeLines, changeRows, deskAction, toolWords } from './model.ts';
+import { agentState, changeLines, changeRows, deskAction, knownParts, toolWords, type KnownLine } from './model.ts';
 
 const KEY = `agk_${'a'.repeat(64)}`;
 const post = (body: string, key: string | null = KEY) => new Request('https://x.test/api/agent', { method: 'POST', body, headers: key ? { authorization: `Bearer ${key}` } : {} });
@@ -93,4 +93,19 @@ test('an Admin removes a learned rule; the runner may ask for the cases', async 
   const r = agentRoute(async (_k, o) => { asked.push(o); return { ok: true, pairs: [] }; });
   for (const o of ['lesson_pairs', 'lesson_save']) assert.equal((await r(post(JSON.stringify({ op: o, args: {} })))).status, 200);
   assert.deepEqual(asked, ['lesson_pairs', 'lesson_save']);
+});
+
+test('what we tell customers: an Admin adds, takes away and picks; the page shows what differs first', () => {
+  const fd = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
+  assert.deepEqual(deskAction(fd({ action: 'know_add', topic: ' Deposit ', ask: 'When is it back?', answer: 'Within {deposit_days} days.', website: 'yes' })), { action: 'know_add', p: { topic: 'Deposit', ask: 'When is it back?', answer: 'Within {deposit_days} days.', website: true } });
+  assert.equal(deskAction(fd({ action: 'know_add', topic: 'Crew', ask: 'How many come?', answer: 'Two people.' }))?.p.website, false);
+  for (const action of ['know_on', 'know_off']) assert.deepEqual(deskAction(fd({ action, id: 'k1', answer: 'x' })), { action, p: { id: 'k1' } });
+  const row = (id: string, topic: string, status: KnownLine['status']): KnownLine => ({ id, topic, ask: 'A?', answer: 'B.', website: true, origin: 'staff', status, at: '2027-01-01T12:00:00Z', taught_again: 0, missed: null, instead_of: null });
+  const p = knownParts({ rows: [row('1', 'A', 'active'), row('2', 'B', 'waits'), row('3', 'A', 'active'), row('4', 'B', 'off')], settings: [], scores: { read: 0, tone: null, useful: null, closing: null } });
+  assert.deepEqual([p.differ.map((r) => r.id), p.topics.map(([t, r]) => [t, r.length]), p.off.map((r) => r.id)], [['2'], [['A', 2]], ['4']]);
+});
+test('the steps of the daily reader and the weekly test reach the database', async () => {
+  const seen: string[] = [], POST = agentRoute(async (_k, op) => { seen.push(op); return { ok: true }; });
+  for (const op of ['learn_cases', 'learn_save', 'quiz', 'quiz_marks']) assert.equal((await POST(post(JSON.stringify({ op })))).status, 200);
+  assert.deepEqual(seen, ['learn_cases', 'learn_save', 'quiz', 'quiz_marks']);
 });

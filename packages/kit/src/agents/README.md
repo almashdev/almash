@@ -43,3 +43,5 @@ agent starts on a request, an email or a message, the runner asks the site. The 
 code or its AI when the facts answer it, and sends that through the agent's own message tool, so every check holds. Otherwise the agent runs.
 
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.
+
+What our people tell customers, kept for the agents and the website: `KNOWLEDGE.md`.

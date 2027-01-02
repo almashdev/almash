@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { buildKnowledge } from './knowledge.mjs';
 import { ask, DEFAULT_MODEL, nextPeriodStart, torontoDay } from './sdk-runner.mjs';
 import { SafeLedger } from './spend.mjs';
-import { siteAgents, siteWork, sitePause, siteAcademy, siteLearn, op as siteOp } from './sites.mjs';
+import { siteAgents, siteWork, sitePause, siteAcademy, siteLearn, siteQuiz, quizBusiness, op as siteOp } from './sites.mjs';
 import { post } from './relay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -312,10 +312,13 @@ async function main() {
     beat();
     if (Date.now() - trained > DAY_MS) { trained = Date.now(); await trainAll(roles, sites); }
     if (Date.now() - swept > SWEEP_MS) { swept = Date.now(); await sweepSites(sites); }
-    // once a day, in the morning: what the team wrote after the agents
-    if (learned !== torontoDay() && torontoHour() >= 6 && !noStudy(spend())) {
+    // once a day, by day (who still waits for us from yesterday hears it now): each business reads yesterday's conversations, and one takes the test
+    if (learned !== torontoDay() && torontoHour() >= 8 && !noStudy(spend())) {
       learned = torontoDay(); mark('_learned', learned); // kept over a restart
-      for (const a of sites) { try { if (shareStep(spend(), a.biz, shares[a.biz])?.waiting === undefined) await siteLearn(a, { run: (o) => claude({ cwd: tmpdir(), ...o }), log }); } catch (e) { log(`${a.biz} ${a.role}`, 'learning failed:', e.message); } }
+      const all = [...new Set(sites.map((a) => a.biz))], tested = quizBusiness(all);
+      const study = (biz) => ({ run: (o) => claude({ cwd: tmpdir(), ...o }), log, may: () => { const st = spend(); return !noStudy(st) && shareStep(st, biz, shares[biz])?.waiting === undefined; } });
+      for (const biz of all) { beat(); try { await siteLearn(sites.filter((a) => a.biz === biz), study(biz)); } catch (e) { log(biz, 'learning failed:', e.message); } }
+      if (tested) { try { await siteQuiz(sites.filter((a) => a.biz === tested), study(tested)); } catch (e) { log(tested, 'the test failed:', e.message); } }
     }
     busy = false;
     for (const r of roles) { try { busy = (await work(r, shares.hub)) || busy; turn(`hub-${r}`, true); } catch (e) { turn(`hub-${r}`, false); log(r, 'error:', e.message); } }
