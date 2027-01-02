@@ -1527,8 +1527,8 @@ How to use this file:
 
 ### REQ-154 Every error a business reports is fixed at its cause, and an alert that is over goes away
 - Status: in progress
-- Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts
-- Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts
+- Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts, packages/kit/src/client-error/dom-guard.ts (kit 0.129.0: a page changed by a browser extension is no crash)
+- Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts, packages/kit/src/client-error/dom-guard.test.ts
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
 - Owner: "there's an insane amount of errors and issues in the emails and in the alerts and notifications for each business, which has to be fixed ASAP, even on the Search Console stuff."
 - Rule: an alert or To do that was closed in a business also closes in the hub, for every business, open or not. A run of ours that fails while we work on a branch sends the owner no email. How the alerts read, repeat and open is the audit of the thread "Audit every automated alert and message".
