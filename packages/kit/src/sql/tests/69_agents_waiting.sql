@@ -41,6 +41,13 @@ insert into app.wt_wait values ('sales', 'inbox', 'lead:b@9', 2);
 select test.eq('an item that runs ends first', pg_temp.sweep(), 0);
 select test.ok('a record of nobody is never held', app._agent_enqueue('sales', 'todo', 'sale:n@1', 'x', 'x', null, 3) is not null and app._agent_enqueue('sales', 'todo', 'sale:m@1', 'x', 'x', null, 3) is not null);
 
+-- what one agent passed to another is nowhere else: it stays when that person writes, and goes first
+delete from app.agent_item; delete from app.wt_wait;
+insert into app.agent_item (role, source, source_ref, title, priority, passes) values ('sales', 'routine', 'lead:a@pass-1', 'x', 4, 1), ('sales', 'routine', 'lead:a@follow-9', 'x', 4, 0);
+select app._agent_enqueue('support', 'inbox', 'chat:a@5', 'x', 'x', null, 2);
+select test.eq('a passed item is not thrown away, a plain follow-up is', (select string_agg(source_ref || ':' || priority, ' ') from app.agent_item), 'lead:a@pass-1:2');
+delete from app.agent_item;
+
 -- a record of two people
 insert into app.wt_who values ('sale:1', 'x@example.test shop@example.test'), ('sale:2', 'y@example.test shop@example.test'), ('lead:x', 'x@example.test');
 select test.ok('two customers of one shop do not wait for each other', app._agent_enqueue('sales', 'inbox', 'sale:1@1', 'x', 'x', null, 2) is not null and app._agent_enqueue('support', 'inbox', 'sale:2@1', 'x', 'x', null, 2) is not null);

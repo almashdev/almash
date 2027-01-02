@@ -100,7 +100,7 @@ select pg_temp.sweep();
 update took set v = pg_temp.op('ops', 'next');
 select test.ok('a preview tool is not confirmed', pg_temp.answer('ops', v #>> '{item,id}', 'a1') like 'This agent can only preview%') from took;
 select test.throws('no approval, decision or publish is set free: ' || n, format('select pg_temp.fseed(p_admin => %L)', jsonb_build_array(jsonb_build_object('tool', 'x', 'call', 'own_do', 'name', n, 'about', 'Does a thing to it', 'preview', false))), 'agent_tool_preview')
-  from unnest(array['review_set', 'booking_approve', 'catalog_add', 'listing_publish', 'social_decide', 'deal_discount']) n;
+  from unnest(array['review_set', 'booking_approve', 'catalog_add', 'listing_publish', 'social_decide', 'deal_discount', 'record_accept', 'claim_reject', 'claim_decline', 'papers_verify', 'order_confirm', 'claim_settle', 'hold_release', 'offer_send']) n;
 select test.throws('nor what prepares money', $$select pg_temp.fseed(p_admin => '[{"tool": "x", "call": "own_do", "name": "ask", "about": "Does a thing to it", "prepares": true, "preview": false}]')$$, 'agent_tool_preview');
 select pg_temp.fseed(p_admin => '[{"tool": "answer", "call": "own_do", "name": "write", "about": "Answers a crew", "params": {"n": {}, "body": {}}, "required": ["n", "body"], "needs": ["chat"], "body_key": "body", "target_key": "n", "preview": false}]');
 select pg_temp.tool('ops', v #>> '{item,id}', 'answer', '{"n": "a1", "body": "Noted, thank you."}') from took;
@@ -197,6 +197,37 @@ select test.eq('done without an answer while they still wait: a person gets it',
 update app.agent_item set status = 'queued', finished_at = null, source_ref = source_ref || 'b' where id::text = (select id from p);
 update p set id = pg_temp.op('ops', 'next') #>> '{item,id}';
 select test.eq('the one who has it may answer', pg_temp.answer('ops', id, 'p1') || ' ' || pg_temp.fin('ops', id), 'ops done') from p;
+
+-- what it wrote it also ends; and what a colleague asks stays with the agent of their role
+insert into app.fv_wait values ('support', 'inbox', 'chat:p2@1', 'chat', 1);
+select pg_temp.sweep();
+update p set id = pg_temp.op('support', 'next') #>> '{item,id}';
+select pg_temp.answer('support', id, 'p2') from p;
+select test.ok('not passed on after it wrote to them', pg_temp.tool('support', id, 'pass_to', '{"to": "finance", "why": "They ask for a bill"}') ->> 'message' like 'You already wrote to them%') from p;
+select pg_temp.fin('support', id) from p;
+create function pg_temp.ask(p_who text) returns text language sql as $$ select app._agent_enqueue('support', 'staff', null, 'ask', 'Send the bill', null, 1, p_who::uuid)::text $$;
+select pg_temp.ask(test.id('staff:FvSupport')::text); update p set id = pg_temp.op('support', 'next') #>> '{item,id}';
+select test.ok('what a colleague asks is not passed on', pg_temp.tool('support', id, 'pass_to', '{"to": "finance", "why": "They ask for a bill"}') ->> 'message' like 'A colleague asked you this%') from p;
+select pg_temp.fin('support', id) from p;
+select pg_temp.ask((select staff_id::text from app.agent_role where role = 'admin')); update p set id = pg_temp.op('support', 'next') #>> '{item,id}';
+select test.ok('nor what an agent asks, with any role', pg_temp.tool('support', id, 'pass_to', '{"to": "finance", "why": "They ask for a bill"}') ->> 'message' like 'A colleague asked you this%') from p;
+select pg_temp.fin('support', id) from p;
+select pg_temp.ask(test.id('staff:FvAdmin')::text); update p set id = pg_temp.op('support', 'next') #>> '{item,id}';
+select test.eq('what an Admin asks is', pg_temp.tool('support', id, 'pass_to', '{"to": "finance", "why": "They ask for a bill"}') ->> 'passed', 'true') from p;
+select test.eq('with who asked', (select role || ' ' || (asked_by = test.id('staff:FvAdmin')) from app.agent_item where status = 'queued'), 'finance true');
+select pg_temp.op('finance', 'finish', jsonb_build_object('id', pg_temp.op('finance', 'next') #>> '{item,id}', 'result', 'done', 'summary', 'Sent.'));
+
+-- a To do that only an Admin may settle stays theirs, also for a desk whose tool is set free
+select pg_temp.fseed(p_admin => '[{"tool": "todo_read", "call": "own_read", "name": "read", "about": "Reads a To do", "params": {"id": {}}, "tag": "todo"}, {"tool": "todo_close", "call": "own_do", "name": "todo_close", "about": "Closes a To do", "params": {"id": {}}, "required": ["id"], "needs": ["todo"], "preview": false}]');
+insert into app.todo (title, source) values ('A bug', 'bug:1'), ('Two answers', 'knowledge_clash:1'), ('Call the crew', 'plainwork:1');
+insert into app.fv_wait values ('admin', 'routine', 'day:1', 'daily', 1);
+select pg_temp.sweep(); update p set id = pg_temp.op('ops', 'next') #>> '{item,id}';
+insert into app.agent_call (item_id, tool, args, state, tag, opens, hash) select p.id::uuid, 'todo_read', '{}', 'read', 'todo', array_agg(t.id::text), 'x' from p, app.todo t where t.source in ('bug:1', 'knowledge_clash:1', 'plainwork:1') group by 1;
+create function pg_temp.close(p_src text) returns text language sql as $$ select coalesce(pg_temp.tool('ops', p.id, 'todo_close', jsonb_build_object('id', t.id)) ->> 'message', '-') from p, app.todo t where t.source = p_src $$;
+select test.ok('an agent does not settle it: ' || s, pg_temp.close(s) like '%Only an Admin settles this To do%') from unnest(array['bug:1', 'knowledge_clash:1']) s;
+select test.ok('another one it may close', pg_temp.close('plainwork:1') like 'Nothing changed yet. This is what it would answer.%');
+select pg_temp.fin('ops', id) from p; delete from app.todo where source in ('bug:1', 'knowledge_clash:1', 'plainwork:1'); delete from app.fv_wait;
+select pg_temp.fseed();
 
 -- 10. a pause covers every desk, and 13. a later seed
 insert into app.fv_wait values ('crew', 'inbox', 'chat:c9@1', 'chat', 2), ('ops', 'inbox', 'chat:o9@1', 'chat', 2);

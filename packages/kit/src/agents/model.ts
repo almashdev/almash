@@ -18,7 +18,7 @@ export interface AgentChange {
   before: Record<string, unknown> | null; after: Record<string, unknown> | null; why: string | null; undone: { at: string; by: string | null } | null;
 }
 /** One answer our people give customers (sql/agents-knowledge.sql.tmpl). `waits`: it says something else than `instead_of`, and an Admin picks. */
-export interface KnownLine { id: string; topic: string; ask: string; answer: string; website: boolean; origin: 'staff' | 'admin'; status: 'active' | 'waits' | 'off'; at: string; taught_again: number; /** what the agent wrote in the weekly test, when that was wrong */ missed: string | null; instead_of: string | null }
+export interface KnownLine { id: string; topic: string; ask: string; answer: string; website: boolean; origin: 'staff' | 'admin'; status: 'active' | 'waits' | 'off'; at: string; taught_again: number; /** what the agent wrote in the weekly test, when that was wrong */ missed: string | null; instead_of: string | null; /** the agents use it, and an Admin says whether the website may */ asks?: boolean }
 export interface AgentKnowledge { rows: KnownLine[]; /** our own figures, by the name a line uses for them */ settings: Array<{ write: string; about: string; now: string }>; /** the marks of the daily reader, last 7 days */ scores: { read: number; tone: number | null; useful: number | null; closing: number | null } }
 /** `did` is there once the brand has sql/agent-undo.sql.tmpl, `knowledge` (for an Admin) once it has sql/agents-knowledge.sql.tmpl. */
 export interface AgentOverview { admin: boolean; roles: AgentRole[]; items: AgentItem[]; did?: AgentChange[]; answers?: boolean; knowledge?: AgentKnowledge | null }
@@ -74,11 +74,11 @@ export function changeRows(d: Pick<AgentOverview, 'did' | 'roles'>, timeZone = '
   }));
 }
 
-/** The list of what we tell customers in the parts the page shows: two answers that differ, the lines in use by topic, and what was taken away. */
-export function knownParts(k: AgentKnowledge): { differ: KnownLine[]; topics: Array<[string, KnownLine[]]>; off: KnownLine[] } {
+/** The list of what we tell customers in the parts the page shows: two answers that differ, what waits for a Yes for the website, the lines in use by topic, and what was taken away. */
+export function knownParts(k: AgentKnowledge): { differ: KnownLine[]; asks: KnownLine[]; topics: Array<[string, KnownLine[]]>; off: KnownLine[] } {
   const by = new Map<string, KnownLine[]>();
   for (const r of k.rows) if (r.status === 'active') by.set(r.topic, [...(by.get(r.topic) ?? []), r]);
-  return { differ: k.rows.filter((r) => r.status === 'waits'), topics: [...by], off: k.rows.filter((r) => r.status === 'off') };
+  return { differ: k.rows.filter((r) => r.status === 'waits'), asks: k.rows.filter((r) => r.asks), topics: [...by], off: k.rows.filter((r) => r.status === 'off') };
 }
 
 const ACTIONS = new Set(['ask', 'cancel', 'retry', 'switch', 'note', 'undo', 'answer', 'person_only', 'agents_again', 'forget', 'know_add', 'know_on', 'know_off']);

@@ -42,22 +42,26 @@ function DeskSettings({ r, many, act, timeZone }: { r: AgentRole; many: boolean;
 
 /** What our people tell customers, for every agent and the website: an Admin adds a line, takes one away, and picks when two answers differ. */
 function Known({ k, act, when }: { k: AgentKnowledge; act: (fd: FormData) => Promise<void>; when: (iso: string) => string }) {
-  const { differ, topics, off } = knownParts(k), s = k.scores;
+  const { differ, asks, topics, off } = knownParts(k), s = k.scores;
   const send = (r: KnownLine, action: 'know_on' | 'know_off', text: string) => <form action={act}><input type="hidden" name="action" value={action} /><input type="hidden" name="id" value={r.id} /><button type="submit" aria-label={`${text}: ${r.ask}`}>{text}</button></form>;
   const marks = ([['tone', s.tone], ['useful', s.useful], ['next step', s.closing]] as const).filter(([, v]) => v !== null).map(([w, v]) => `${w} ${v}`).join(', ');
   return <>
     <h2 id="knowledge">What we tell customers</h2>
-    <p className="akag-small">The agents and the website answer from this list. Once a day they add what your team told customers. Nothing leaves it unless you take it away.{s.read > 0 && ` Last 7 days: ${s.read} ${s.read === 1 ? 'conversation' : 'conversations'} read${marks && `. Marks out of 5: ${marks}`}.`}</p>
+    <p className="akag-small">The agents and the website answer from this list. Once a day the agents add what your team told customers; the website says such a line after your Yes. Nothing leaves it unless you take it away.{s.read > 0 && ` Last 7 days: ${s.read} ${s.read === 1 ? 'conversation' : 'conversations'} read${marks && `. Marks out of 5: ${marks}`}.`}</p>
     {differ.map((r) => <div key={r.id} className="akag-card" data-testid="two-answers">
       <h3>Two answers differ: {r.ask}</h3>
       <p><strong>In use:</strong> {r.instead_of ?? 'no answer now'}</p>
       <p><strong>Your team said, {when(r.at)}:</strong> {r.answer}</p>
       {send(r, 'know_on', 'Use the new answer')}{send(r, 'know_off', 'Keep the one in use')}
     </div>)}
+    {asks.length > 0 && <div className="akag-card" data-testid="site-asks">
+      <h3>May the website say this too?</h3>
+      <ul className="akag-calls">{/* order: by topic, the database's */}{asks.map((r) => <li key={r.id}><strong>{r.ask}</strong> {r.answer}{send(r, 'know_on', 'Yes')}{send(r, 'know_off', 'No, take it away')}</li>)}</ul>
+    </div>}
     {topics.length === 0 ? <p className="akag-empty">Nothing yet. Add the first answer below.</p> : <div className="akag-card" data-testid="known">
       {topics.map(([topic, rows]) => <details key={topic}><summary>{topic}: {rows.length}</summary>
         <ul className="akag-calls">{/* order: as the questions came in, the database's */}{rows.map((r) => <li key={r.id}><strong>{r.ask}</strong> {r.answer}{' '}
-          <span className="akag-small">{r.origin === 'admin' ? 'Written by an Admin' : 'From your team'}, for the agents{r.website ? ' and the website' : ' only'}, {when(r.at)}{r.taught_again > 0 && `, said again ${r.taught_again === 1 ? 'once' : `${r.taught_again} times`}`}</span>
+          <span className="akag-small">{r.origin === 'admin' ? 'Written by an Admin' : 'From your team'}, for the agents{r.website && !r.asks ? ' and the website' : ' only'}, {when(r.at)}{r.taught_again > 0 && `, said again ${r.taught_again === 1 ? 'once' : `${r.taught_again} times`}`}</span>
           {r.missed !== null && <span className="akag-status--failed"> Wrong in the last test{r.missed && `: ${r.missed}`}</span>}
           {send(r, 'know_off', 'Take away')}</li>)}</ul></details>)}
     </div>}

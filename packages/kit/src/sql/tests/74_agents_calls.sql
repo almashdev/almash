@@ -38,6 +38,16 @@ update app.agent_role set max_per_day = 4 where role = 'sales';
 select test.eq('the day is full: later', pg_temp.steps(7), 'later');
 update app.agent_role set max_per_day = 40 where role = 'sales';
 select test.eq('then it goes', pg_temp.steps(7), 'taken');
+-- one agent a person: the item of a call is about their conversation
+delete from app.agent_item;
+insert into app.agent_item (role, source, source_ref, title) values ('sales', 'inbox', pg_temp.conv(1) || '@1', 'x');
+select test.eq('an agent is on this person now: later', pg_temp.steps(1, now(), '5 minutes', 8), 'later');
+delete from app.agent_item;
+select test.eq('then it goes', pg_temp.steps(1, now(), '5 minutes', 8), 'taken');
+select test.eq('while the call is open no second agent writes to them', coalesce(app._agent_enqueue('sales', 'inbox', pg_temp.conv(1) || '@2', 'x', 'x', null, 1)::text, '-') || coalesce(app._agent_enqueue('sales', 'routine', pg_temp.conv(1) || '@follow-1', 'x', 'x', null, 4)::text, '-'), '--');
+select test.eq('and the call goes first', (select string_agg((source_ref like 'call:%' and priority = 1)::text, ',') from (select source_ref, priority from app.agent_item) i(source_ref, priority)), 'true');
+select test.ok('another person is not held', app._agent_enqueue('sales', 'inbox', pg_temp.conv(2) || '@2', 'x', 'x', null, 1) is not null);
+select test.ok('passed on, it keeps the conversation', position('about_ref = e.about_ref' in pg_get_functiondef('app._agent_pass(app.agent_role,app.agent_item,jsonb)'::regprocedure)) > 0);
 select test.throws('a call with nothing said is refused', $$select app._agent_call_steps('{"event_id": "00000000-0000-4000-8000-000000000001", "phone": "+15550170001", "ended_at": "2027-01-02T10:00:00Z", "steps": []}')$$, 'what was said');
 select test.ok('only the server may send one', has_function_privilege('service_role', 'app._agent_call_steps(jsonb,timestamptz)', 'execute') and not has_function_privilege('anon', 'app._agent_call_steps(jsonb,timestamptz)', 'execute')
   and not has_function_privilege('authenticated', 'app._agent_call_steps(jsonb,timestamptz)', 'execute') and not has_function_privilege('anon', 'app._agent_call_who(text)', 'execute'));

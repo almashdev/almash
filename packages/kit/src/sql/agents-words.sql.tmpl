@@ -124,7 +124,11 @@ create function app._agent_promises(p_text text) returns boolean language sql im
   select exists (select 1 from regexp_split_to_table(translate(lower(coalesce(p_text, '')), chr(8217), ''''), '[.!?\n]+') s where s !~ '\m(once|after|when|if|as soon as) (you|your)\M'
     and s ~ '\m(we|i)(''re| are|''m| am|''ll| will) (now |just |also )?((set|prepar|send|put|get|work|email|finish)\w*\M.{0,40}\m(offer|quote|proposal|estimate)\M|(send|email|get)\w*\M.{0,20}\m(your|the|a) (new |exact |final |full )?(price|total|(pay(ment)? |booking )?link)\M|(call|phone|ring) you\M)') $$;
 select pg_temp.patch_fn('app._agent_leaves_it(app.agent_item)'::regprocedure, 'select app._agent_says_person(c.args ->> t.body_key)', 'select app._agent_says_person(c.args ->> t.body_key) or app._agent_promises(c.args ->> t.body_key)');
-select pg_temp.patch_fn('app._agent_finished(app.agent_item,text)'::regprocedure, $o$if e.status = 'done' and e.source = 'inbox' and app._agent_leaves_it(e) then$o$, $n$if e.status = 'done' and app._agent_leaves_it(e) then$n$);
+select pg_temp.patch_fn('app._agent_finished(app.agent_item,text)'::regprocedure, $o$if e.status = 'done' and e.source = 'inbox' and app._agent_leaves_it(e) then$o$, $n$if e.status = 'done' and app._agent_leaves_it(e) then
+    -- _agent_handback leaves a To do to itself: when that one is closed already, the promise gets one of its own
+    if e.source = 'todo' and not exists (select 1 from app.todo d where d.done_at is null and position(d.id::text in e.source_ref) > 0) then
+      perform app._agent_handback(jsonb_populate_record(e, '{"source": "routine"}'));
+    end if;$n$);
 
 revoke all on function app._agent_from_person(uuid), app._agent_given(uuid), app._agent_given_error(uuid, text), app._agent_given_plain(uuid, text), app._agent_word_bag(text), app._agent_said_before(uuid, text, text, text),
   app._agent_included_error(uuid, text), app._agent_words_error(uuid, text), app._agent_promises(text) from public, anon, authenticated, service_role;

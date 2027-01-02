@@ -11,3 +11,5 @@ The agent keeps every rule it has on money and promises. The item says that what
 The contract test checks the route where it exists: a number nobody has is not taken, and a wrong number is refused. `LEAD_MORE` names the optional `heat` and `message` of a lead.
 
 Tests: `src/sql/tests/74_agents_calls.sql`, `src/internal/internal.test.ts`.
+
+One agent a person: while an agent is on that conversation the answer is `later` and the hub sends the steps again, and while the item of a call is open nobody else writes in that conversation (`app.agent_item.about_ref`).

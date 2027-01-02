@@ -7,22 +7,29 @@
 -- Placeholder: {{TIMEZONE}}.
 
 -- Is an item about the same conversation or person open? An item that runs now may make one (it passes its own work on). Somebody who waits is held
--- up only by an item about exactly the same people: two customers of one shop do not wait for each other.
+-- up only by an item about exactly the same people: two customers of one shop do not wait for each other. An item of a phone call (agents-calls)
+-- is about the conversation in about_ref.
 create function app._agent_busy(p_source text, p_ref text, p_not uuid default null) returns boolean
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   with me as materialized (select split_part(p_ref, '@', 1) as conv, app._agent_people(p_ref) as who)
   select exists (select 1 from me, app.agent_item i join app.agent_role r on r.role = i.role and r.enabled
+    cross join lateral (select coalesce(to_jsonb(i) ->> 'about_ref', i.source_ref) as ref) a
     where i.status in ('queued', 'running') and i.created_at > now() - case when p_source = 'inbox' then interval '2 hours' else interval '2 days' end and i.source_ref is not null and i.id is distinct from p_not
       and i.id::text is distinct from nullif(current_setting('app.agent_item', true), '')
-      and (split_part(i.source_ref, '@', 1) = me.conv or case when p_source = 'inbox' then me.who <@ app._agent_people(i.source_ref) and app._agent_people(i.source_ref) <@ me.who and cardinality(me.who) > 0 else me.who && app._agent_people(i.source_ref) end)) $$;
+      and (split_part(a.ref, '@', 1) = me.conv or case when p_source = 'inbox' then me.who <@ app._agent_people(a.ref) and app._agent_people(a.ref) <@ me.who and cardinality(me.who) > 0 else me.who && app._agent_people(a.ref) end)) $$;
 
 select pg_temp.patch_fn('app._agent_enqueue(text,text,text,text,text,text,integer,uuid)'::regprocedure, $o$begin
   insert into app.agent_item$o$, $n$begin
   if p_by is null and p_ref is not null then
     if p_source = 'inbox' then
       delete from app.agent_item i where i.status = 'queued' and i.source in ('routine', 'todo') and i.asked_by is null and i.attempts = 0
+        -- what one agent passed to another exists nowhere else: it stays
+        and coalesce(to_jsonb(i) ->> 'passes', '0') = '0'
         and (split_part(i.source_ref, '@', 1) = split_part(p_ref, '@', 1) or app._agent_people(i.source_ref) && app._agent_people(p_ref))
         and not exists (select 1 from app.agent_call c where c.item_id = i.id);
+      -- and what stays goes first now, because somebody waits behind it
+      update app.agent_item i set priority = least(i.priority, p_priority) where i.status = 'queued' and i.source in ('routine', 'todo') and i.source_ref is not null
+        and (split_part(coalesce(to_jsonb(i) ->> 'about_ref', i.source_ref), '@', 1) = split_part(p_ref, '@', 1) or app._agent_people(coalesce(to_jsonb(i) ->> 'about_ref', i.source_ref)) && app._agent_people(p_ref));
     end if;
     -- a person who waits is held up two hours at most by an item that does not end
     if app._agent_busy(p_source, p_ref) then return null; end if;

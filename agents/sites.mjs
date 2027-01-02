@@ -144,27 +144,42 @@ export function parseLearned(out, cases) {
 }
 
 /** Once a day for one business (`agents`: its agents): one run reads yesterday's conversations, and the site keeps what our people told
- *  customers for every agent and the website. `may`: false when no money is left for it today. Returns what was kept, or null. */
-export async function siteLearn(agents, { run, log, may = () => true }) {
+ *  customers for every agent and the website. `may`: false when no money is left for it today. `back`: how many
+ *  days ago that day was. Returns what was kept, or null when the day could not be read (no money, no answer, every agent off). */
+export async function siteLearn(agents, { run, log, may = () => true, back = 1 }) {
+  const which = back > 1 ? { back } : {};
   for (const a of agents) {
     let c;
-    try { if (!may()) return null; c = await op(a, 'learn_cases'); }
+    try { if (!may()) return null; c = await op(a, 'learn_cases', which); }
     catch (e) {
       if (/switched off/.test(e.message)) continue;
       if (!/Unknown step/.test(e.message)) throw e;
       let lessons = 0;
-      for (const b of agents) { if (!may()) break; lessons += await siteLessons(b, { run, log }); }
+      if (back > 1) return { lessons }; // such a site has no days
+      for (const b of agents) { if (!may()) return null; lessons += await siteLessons(b, { run, log }); }
       return { lessons };
     }
-    if (!c.cases?.length) return null;
+    if (!c.cases?.length) return { read: 0, lessons: 0, known: 0, owed: 0 };
     const r = await run({ role: `${a.biz}_${a.role}`, maxTurns: 2, prompt: readerPrompt(c) });
     const got = r.code === 0 ? parseLearned(r.out, c.cases) : { reviews: [], lessons: [] };
     if (!got.reviews.length && !got.lessons.length) return null;
-    const { read, lessons, known, owed } = await op(a, 'learn_save', got);
-    log(a.biz, `read ${read} conversations of yesterday: ${known} answers of our team kept, ${lessons} rules, ${owed} people still waited`);
+    const { read, lessons, known, owed } = await op(a, 'learn_save', { ...got, ...which });
+    log(a.biz, `read ${read} conversations of ${back > 1 ? `${back} days ago` : 'yesterday'}: ${known} answers of our team kept, ${lessons} rules, ${owed} people still waited`);
     return { read, lessons, known, owed };
   }
   return null;
+}
+
+/** The days of one business that nobody read yet, oldest first, at most three back: each counts as read only when it was. `last`: the last
+ *  day read (yyyy-mm-dd), '' for a business that begins now, with yesterday. `done(day)` keeps it. True when nothing is left. */
+export async function siteLearnDays(agents, { today, last, done, ...o }) {
+  for (const back of [3, 2, 1]) {
+    const day = new Date(Date.parse(`${today}T00:00:00Z`) - back * 86_400_000).toISOString().slice(0, 10);
+    if (last ? day <= last : back > 1) continue;
+    if (!(await siteLearn(agents, { ...o, back }))) return false;
+    done(day);
+  }
+  return true;
 }
 
 /** The business whose agent takes the test today: one on a weekday, each in its turn. */
