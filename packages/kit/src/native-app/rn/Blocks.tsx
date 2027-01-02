@@ -178,7 +178,7 @@ export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks, next
       // two tiles a row, a lone one fills it
       case 'stats': return <View key={i} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>{b.items.map((x, j) => (
         <View key={j} style={{ flexGrow: 1, flexBasis: oneUp ? '100%' : '40%' }}>
-          <Card onPress={x.to ? () => go(x.to!) : undefined}>
+          <Card onPress={x.to ? () => go(x.to!) : undefined} label={x.to ? `${x.label}, ${x.value}${x.unit ? ` ${x.unit}` : ''}. Opens.` : undefined}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><TabIcon name={isIcon(x.icon) ? x.icon : iconFor(`${String(x.value).startsWith('$') ? '$ ' : ''}${x.label}`, 'chart')} color={c.ink} />{x.to ? <TabIcon name="next" color={c.text2} size={18} /> : null}</View>
             <Text style={{ color: x.tone ? c[x.tone === 'accent' ? 'ink' : x.tone] : c.text, fontSize: type.h2, fontWeight: '700' }}>{x.value}{x.unit ? <Text style={{ fontSize: type.small, fontWeight: '500', color: c.text2 }}> {x.unit}</Text> : null}</Text>
             <Text style={{ color: c.text2, fontSize: type.small }}>{x.label}</Text>

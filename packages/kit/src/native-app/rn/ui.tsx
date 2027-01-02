@@ -89,10 +89,10 @@ export function Screen({ children, scroll = true, pad = true }: { children: Reac
   if (head) return <PageScroll><ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets bounces={!under} scrollEventThrottle={16} onScroll={(e) => { onY(e.nativeEvent.contentOffset.y); }} style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled"><ScrollOff.Provider value={true}><BarTitle /><View style={inner}>{children}</View></ScrollOff.Provider></ScrollView></PageScroll>;
   return <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
 }
-export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+export function Card({ children, onPress, label }: { children: ReactNode; onPress?: () => void; /** read aloud for a card that opens something */ label?: string }) {
   const { c, look } = useTheme();
   const body = <View style={[s.card, { borderRadius: look.corner, backgroundColor: c.card, borderColor: c.line }]}>{children}</View>;
-  return onPress ? <Pressy onPress={onPress}>{body}</Pressy> : body;
+  return onPress ? <Pressy onPress={onPress} label={label}>{body}</Pressy> : body;
 }
 export function H1({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h1, fontWeight: '700', color: c.text }}>{children}</Text>; }
 export function H2({ children }: { children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityRole="header" style={[look.strong, { fontSize: type.h2, color: c.text }]}>{children}</Text>; }
@@ -116,7 +116,7 @@ export function Row({ title, detail, trailing, tone, onPress, image }: { /** a s
   const lines = onPress ? 2 : undefined;   // a row that opens nothing is the only place its text can be read
   const body = (
     <View style={[s.row, { borderColor: c.line }]}>
-      {image === undefined ? null : <Thumb uri={image} />}
+      {image === undefined ? null : <Thumb key={image} uri={image} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={lines} style={[look.strong, { color: c.text, fontSize: type.body }]}>{title}</Text>
         {detail ? <Text numberOfLines={lines} style={[look.words, { color: c.text2, fontSize: type.small }]}>{detail}</Text> : null}
@@ -131,9 +131,11 @@ export function Row({ title, detail, trailing, tone, onPress, image }: { /** a s
 function Thumb({ uri }: { uri: string }) {
   const { c, reduce, look } = useTheme();
   const [on, setOn] = useState(reduce);
+  const [gone, setGone] = useState(false);
+  if (gone) return null;   // a picture that does not load leaves no empty box
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.thumb, { borderRadius: look.inner, backgroundColor: c.surface }]}>
-      {uri ? <Image source={{ uri }} onLoad={() => setOn(true)} style={[s.thumb, { opacity: on ? 1 : 0 }]} resizeMode="cover" /> : null}
+      {uri ? <Image source={{ uri }} onLoad={() => setOn(true)} onError={() => setGone(true)} style={[s.thumb, { opacity: on ? 1 : 0 }]} resizeMode="cover" /> : null}
     </View>
   );
 }
