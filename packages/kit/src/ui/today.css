@@ -30,6 +30,9 @@
   .today-hero__actions { max-width: 34rem; }
   .today-hero__tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
 }
+/* One or two tiles fill the row instead of leaving the rest of the head empty. */
+.today-hero__tiles:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.today-hero__tiles:has(> :first-child:nth-last-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (prefers-reduced-motion: reduce) { .today-hero a { transition: none; } .today-hero a:active, .today-tile:hover { transform: none; } }
 
 /* the rows under it: a whole row opens its record, the buttons sit beside it */
