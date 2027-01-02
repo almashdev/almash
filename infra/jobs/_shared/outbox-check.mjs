@@ -38,7 +38,7 @@ try {
     from (select date_trunc('week', at)::date as week, visitor, max(${from}) as s from app.visitor_signal group by 1, 2) x group by 1 order by 1`);
   // the holiday greeting (REQ-132): on or off, whom it may reach, and what the last three holidays did
   await show('holiday greetings', ['app.greeting_settings', 'app.greeting_run', 'app.greeting_send'], `
-    select s.enabled, s.from_hour, (app.greeting_ready() ->> 'address') is not null as address, (app.greeting_ready() ->> 'room')::int as room,
+    select s.enabled, s.from_hour, case when to_jsonb(app.greeting_ready()) in ('true', 'false') then to_jsonb(app.greeting_ready()) = 'true' else (to_jsonb(app.greeting_ready()) ->> 'address') is not null end as address, (to_jsonb(app.greeting_ready()) ->> 'room')::int as room,
       (select count(*)::int from app.greeting_people()) as customers, (select count(*)::int from app.greeting_people() p where app.greeting_may(p.email)) as agreed,
       (select jsonb_agg(x order by x ->> 'day' desc) from (select jsonb_build_object('day', r.on_date, 'holiday', r.code,
         'emails', (select jsonb_object_agg(w.status, w.n) from (select status, count(*) as n from app.greeting_send where run_id = r.id group by 1) w)) as x

@@ -202,6 +202,8 @@ cmd_job() {
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp shopify --file data/seo/shopify-rentable.tsv.gz" ;;
     boook:addresses)
       job_run_node "$s" "$dir" "sh scripts/addresses/run.sh '${areas:-ON}'" ;;
+    cleanguys:addresses)
+      job_run_node "$s" "$dir" "sh scripts/addresses/run.sh" ;;
     boook:partner-urls)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/set-partner-urls.mjs" ;;
     ajar:wikidata-types)
