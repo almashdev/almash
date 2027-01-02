@@ -1776,6 +1776,18 @@
     "test": "packages/kit/src/sql/tests/66_heal_back_on.sql"
   },
   {
+    "id": "REQ-159",
+    "title": "Every Almash website, portal and app looks and moves as well as CarmaCars",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:40 UTC (Toronto Jan 1 21:40)",
+    "owner_quote": "\"The Karma Cars app and website just looks way better than the rest. It seems like they haven't gone through the same level of testing.\"",
+    "rule": "shared parts go in the kit, each brand keeps its own name, colours and voice. Never a CarmaCars copy. The first business (Boook) is shown to the owner before and after, then the rest follow.",
+    "done_when": "every Almash site, portal and app has been put beside CarmaCars on a phone and a computer, each difference is fixed or has a written reason, and the owner has seen the pictures.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
     "id": "REQ-156",
     "title": "Every alert opens what it is about, reads clearly and comes once",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
