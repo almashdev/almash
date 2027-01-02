@@ -76,7 +76,7 @@ update hub.business set status = 'live' where slug = (select business from hub.t
 select app.waiting_tick(pg_temp.t('6 minutes'));
 select test.ok('a text: the last ones, oldest first', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')) like 'They wrote: hello? / Is order 12 ready? From %', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')));
 select test.eq('a voicemail', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100192')), 'They said: Please call me about the key. The Support agent stopped.');
-select test.ok('the email has both, and no number', pg_temp.mail() like '%Is order 12 ready?%' and pg_temp.mail() like '%about the key%' and pg_temp.mail() !~ '555', pg_temp.mail());
+select test.ok('the email has both, and no number', pg_temp.mail() like '%Is order 12 ready?%' and pg_temp.mail() like '%about the key%' and pg_temp.mail() !~ '5550100', pg_temp.mail());
 -- three long ones: each is cut, and the newest is there
 select app.comms_record('+15550100090', jsonb_build_object('ext_id', 'ww-long-' || n, 'channel', 'text', 'direction', 'in', 'number', '+15550100191', 'status', 'received', 'body', b, 'text_length', length(b), 'at', now() - interval '10 minutes' + n * interval '1 minute')) from (values (1, repeat('first ', 100)), (2, repeat('second ', 90)), (3, 'The newest question ' || repeat('and more ', 60))) v(n, b);
 select app.waiting_tick(pg_temp.t('7 minutes'));

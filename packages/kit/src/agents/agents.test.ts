@@ -120,8 +120,8 @@ test('what we tell customers: an Admin adds, takes away and picks; the page show
   assert.equal(deskAction(fd({ action: 'know_add', topic: 'Crew', ask: 'How many come?', answer: 'Two people.' }))?.p.website, false);
   for (const action of ['know_on', 'know_off']) assert.deepEqual(deskAction(fd({ action, id: 'k1', answer: 'x' })), { action, p: { id: 'k1' } });
   const row = (id: string, topic: string, status: KnownLine['status']): KnownLine => ({ id, topic, ask: 'A?', answer: 'B.', website: true, origin: 'staff', status, at: '2027-01-01T12:00:00Z', taught_again: 0, missed: null, instead_of: null });
-  const p = knownParts({ rows: [row('1', 'A', 'active'), row('2', 'B', 'waits'), row('3', 'A', 'active'), row('4', 'B', 'off')], settings: [], scores: { read: 0, tone: null, useful: null, closing: null } });
-  assert.deepEqual([p.differ.map((r) => r.id), p.topics.map(([t, r]) => [t, r.length]), p.off.map((r) => r.id)], [['2'], [['A', 2]], ['4']]);
+  const p = knownParts({ rows: [row('1', 'A', 'active'), row('2', 'B', 'waits'), row('3', 'A', 'active'), row('4', 'B', 'off'), { ...row('5', 'B', 'active'), asks: true }], settings: [], scores: { read: 0, tone: null, useful: null, closing: null } });
+  assert.deepEqual([p.differ.map((r) => r.id), p.asks.map((r) => r.id), p.topics.map(([t, r]) => [t, r.length]), p.off.map((r) => r.id)], [['2'], ['5'], [['A', 2], ['B', 1]], ['4']]);
 });
 test('the steps of the daily reader and the weekly test reach the database', async () => {
   const seen: string[] = [], POST = agentRoute(async (_k, op) => { seen.push(op); return { ok: true }; });

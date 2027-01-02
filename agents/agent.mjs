@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { buildKnowledge } from './knowledge.mjs';
 import { ask, DEFAULT_MODEL, nextPeriodStart, torontoDay } from './sdk-runner.mjs';
 import { SafeLedger } from './spend.mjs';
-import { siteAgents, siteWork, sitePause, siteAcademy, siteLearn, siteQuiz, quizBusiness, op as siteOp } from './sites.mjs';
+import { siteAgents, siteWork, sitePause, siteAcademy, siteLearnDays, siteQuiz, quizBusiness, op as siteOp } from './sites.mjs';
 import { post } from './relay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -306,18 +306,26 @@ async function main() {
   }
   await trainAll(roles, sites);
   if (ACADEMY) return;
-  let trained = Date.now(), swept = 0, learned = marked('_learned'), busy = false;
+  let trained = Date.now(), swept = 0, tested = marked('_tested'), busy = false;
+  const reading = new Map(); // business -> its tries today, when the last one was, and whether all is read
   for (;;) {
     beat();
     if (Date.now() - trained > DAY_MS) { trained = Date.now(); await trainAll(roles, sites); }
     if (Date.now() - swept > SWEEP_MS) { swept = Date.now(); await sweepSites(sites); }
-    // once a day, by day (who still waits for us from yesterday hears it now): each business reads yesterday's conversations, and one takes the test
-    if (learned !== torontoDay() && torontoHour() >= 8 && !noStudy(spend())) {
-      learned = torontoDay(); mark('_learned', learned); // kept over a restart
-      const all = [...new Set(sites.map((a) => a.biz))], tested = quizBusiness(all);
+    // once a day, by day (who still waits for us from yesterday hears it now): each business reads the days nobody read yet, and one takes the
+    // test. A day is marked only when it was read: no money, a stopped run or a site that was down is tried again, 3 times a day, an hour apart
+    if (torontoHour() >= 8 && !noStudy(spend())) {
+      const today = torontoDay(), all = [...new Set(sites.map((a) => a.biz))];
       const study = (biz) => ({ run: (o) => claude({ cwd: tmpdir(), ...o }), log, may: () => { const st = spend(); return !noStudy(st) && shareStep(st, biz, shares[biz])?.waiting === undefined; } });
-      for (const biz of all) { beat(); try { await siteLearn(sites.filter((a) => a.biz === biz), study(biz)); } catch (e) { log(biz, 'learning failed:', e.message); } }
-      if (tested) { try { await siteQuiz(sites.filter((a) => a.biz === tested), study(tested)); } catch (e) { log(tested, 'the test failed:', e.message); } }
+      for (const biz of all) {
+        const t = reading.get(biz)?.today === today ? reading.get(biz) : { today, tries: 0, at: 0, read: false };
+        if (t.read || t.tries >= 3 || Date.now() - t.at < 3_600_000) continue;
+        beat(); t.tries++; t.at = Date.now(); reading.set(biz, t);
+        try { t.read = await siteLearnDays(sites.filter((a) => a.biz === biz), { ...study(biz), today, last: marked(`_learned.${biz}`), done: (day) => mark(`_learned.${biz}`, day) }); } catch (e) { log(biz, 'learning failed:', e.message); }
+      }
+      const biz = tested !== today && quizBusiness(all);
+      tested = today; mark('_tested', today); // kept over a restart
+      if (biz) { try { await siteQuiz(sites.filter((a) => a.biz === biz), study(biz)); } catch (e) { log(biz, 'the test failed:', e.message); } }
     }
     busy = false;
     for (const r of roles) { try { busy = (await work(r, shares.hub)) || busy; turn(`hub-${r}`, true); } catch (e) { turn(`hub-${r}`, false); log(r, 'error:', e.message); } }

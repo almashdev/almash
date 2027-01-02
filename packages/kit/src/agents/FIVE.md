@@ -18,7 +18,7 @@ Follow this page from top to bottom. It takes a brand through all six templates 
 A NEW agent works as an existing staff role: `"staff_role": "sales"` (ajar's sales: `"support"`). It starts off; until it is on and trained, the old one keeps the work.
 
 ## 1. Before the migration
-`docs/agents/`: the new agents in `agents.json` with a brief each; `"preview": false` on the admin desk's plain tools (close, snooze or assign a To do, give a lead, notes, answer a crew, a shop or a guest, update a bug report). The table refuses it for approvals, decisions, reviews, publishing and money: those stay a preview. Change `admin.md` to say so, and name `pass_to` in each brief where work goes to another team.
+`docs/agents/`: the new agents in `agents.json` with a brief each; `"preview": false` on the admin desk's plain tools (close, snooze or assign a To do, give a lead, notes, answer a crew, a shop or a guest, update a bug report). The table refuses it when the tool, its name or its fixed values hold one of these: approve, accept, reject, decline, verify, confirm, settle, release, offer_send, send_offer, review, decide, publish, catalog, listing, or a word about money. Those stay a preview: leave `"preview": false` out there, or the migration stops. A To do that only an Admin settles (`admin_only` in `app.todo_rule`: two answers, social, bugs, crashes, AI spend) is refused by the kit, whatever the tool allows. Your `todo_rule` row needs its `admin_only` words for that. Change `admin.md` to say so, and name `pass_to` in each brief where work goes to another team.
 
 Where the supply side has its own role (zillions, cleanguys, adrunners), that role needs a lead read and a lead message tool (`needs` starts with `lead`, with a `body_key`). Without them ROLE keeps those leads.
 
@@ -132,6 +132,11 @@ Names: add `"name": "..."` to a team to change one. Outreach (src/outreach) join
 - Pinned lists: the tables `agent_knowledge` and `agent_review`; the functions the server may call, `site_knowledge` and `_agent_call_steps`.
 - Add: `_agent_supply` on one customer and one supply lead; `_agent_call_who` on an open order, a lead and an unknown number; each token has a value with the settings of the seed.
 - `agents-sql.mjs --check` as before.
+
+- Pinned lists of To do rules: `knowledge_new` (Admin: may the website say what our team said). Pinned columns: `app.agent_item.about_ref`.
+- A line learned from the team is on the website only after an Admin pressed Yes: a test that waits 7 days for it now calls `know_on`.
+- `pass_to` is refused after the agent wrote to that person, and for what a colleague asked (an Admin's request may be passed on).
+- A call while an agent is on that person answers `later`. The steps are kept: the hub sends them again.
 
 ## 7. On the server, one live site after the other
 1. The kit, `agents/`, `infra/agents/site-agents.sh` first: `agents.sh install`. They work with both shapes of the database.

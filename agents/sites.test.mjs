@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handle, mcpTools, post } from './relay.mjs';
-import { lessonText, parseLearned, parseLessons, quizBusiness, readerPrompt, siteLearn, siteQuiz, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
+import { lessonText, parseLearned, parseLessons, quizBusiness, readerPrompt, siteLearn, siteLearnDays, siteQuiz, siteAcademy, siteAgents, sitePrompt, sitePause, siteSystem, siteWork } from './sites.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -234,12 +234,25 @@ test('the reader: one run a business, its words are checked by the site, and onl
 test('no conversation, no money, or a run that stopped: nothing is asked of the model, nothing is saved', async (t) => {
   const none = async () => { throw new Error('no run'); };
   let asked = site(t, { learn_cases: { ok: true, cases: [] } });
-  assert.equal(await siteLearn([A, B], { run: none, log() {} }), null); assert.equal(asked.length, 1);
+  assert.equal((await siteLearn([A, B], { run: none, log() {} })).read, 0, 'nothing to read is read'); assert.equal(asked.length, 1);
   asked = site(t, { learn_cases: { ok: true, cases } });
   assert.equal(await siteLearn([A], { run: none, log() {}, may: () => false }), null); assert.equal(asked.length, 0);
   assert.equal(await siteLearn([A], { run: async () => ({ code: 1, out: `LEARNED {"reviews":[{"key":"c1@${day}"}]}` }), log() {} }), null); assert.equal(asked.length, 1);
   site(t, { learn_cases: { ok: false, error: 'The site could not answer' } });
   await assert.rejects(siteLearn([A], { run: none, log() {} }), /could not answer/);
+});
+test('a day counts as read only when it was: what failed is read later, at most three days back', async (t) => {
+  let code = 0, off = false; const days = [], read = [];
+  site(t, { learn_cases: (a) => (off ? { ok: false, error: 'This agent is switched off' } : { ok: true, cases: [{ key: `c${a.back ?? 1}@x`, talk: [] }] }), learn_save: (a) => { read.push(a.back ?? 1); return { ok: true, read: 1, lessons: 0, known: 0, owed: 0 }; } });
+  const run = async (o) => ({ code, out: `LEARNED {"reviews":[{"key":"${/"key":"(c\d@x)"/.exec(o.prompt)[1]}"}]}` });
+  const go = (today, last, may) => { days.length = 0; read.length = 0; return siteLearnDays([A], { today, last, done: (d) => days.push(d), run, log() {}, may }); };
+  assert.equal(await go('2027-01-10', ''), true); assert.deepEqual(days, ['2027-01-09'], 'a new business begins with yesterday');
+  assert.equal(await go('2027-01-10', '2027-01-09'), true); assert.deepEqual(read, [], 'once');
+  code = 1; assert.equal(await go('2027-01-11', '2027-01-09'), false); assert.deepEqual(days, [], 'a stopped run marks nothing');
+  code = 0; assert.equal(await go('2027-01-11', '2027-01-09', () => false), false); assert.deepEqual(days, [], 'nor does no money');
+  off = true; assert.equal(await go('2027-01-11', '2027-01-09'), false); off = false;
+  assert.equal(await go('2027-01-12', '2027-01-09'), true); assert.deepEqual([read, days], [[2, 1], ['2027-01-10', '2027-01-11']], 'the lost day is read, oldest first');
+  await go('2027-01-20', '2027-01-09'); assert.deepEqual(read, [3, 2, 1]);
 });
 test('what our team tells customers goes with the brief, before the style rules', () => {
   const text = siteSystem({ label: 'Support', rules: 'R', brief: 'B', lessons: ['Be short.'], knowledge: known }, 'C');

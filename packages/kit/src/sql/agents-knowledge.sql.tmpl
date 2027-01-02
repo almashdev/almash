@@ -5,7 +5,8 @@
 --   2. Once a day one reader reads the conversations of the day before (learn_cases), scores them, keeps style rules (agents-learn) and lines
 --      for this list, and says what is still owed to a customer (learn_save). All its limits are here.
 --   3. A line needs the real words of a person of ours. A favour to one person is no rule, and a price stands only as a setting: {deposit}.
---   4. What disagrees with a line waits for an Admin, asked once. A line learned from staff reaches the website after a week, an Admin's at once.
+--      Its answer is in that person's words: most of its words, and every number, place and day, never only in the customer's.
+--   4. What disagrees with a line waits for an Admin, asked once. The agents use a line at once; the website says one only after an Admin pressed Yes.
 --   5. A weekly test: the agent answers questions of the list, and what it got wrong is asked again.
 --   6. A figure of this list may stand in a message only when an Admin wrote the line, or it comes from a setting.
 -- The business may replace: app._agent_tokens() and app._agent_site_said(timestamptz).
@@ -41,7 +42,8 @@ alter table app.agent_knowledge enable row level security;
 alter table app.agent_review enable row level security;
 revoke all on app.agent_knowledge, app.agent_review from public, anon, authenticated, service_role;
 grant select on app.agent_knowledge, app.agent_review to service_role;
-insert into app.todo_rule (src, role, admin_only, url) values ('knowledge_clash', 'admin', 'Only an Admin says which of two answers is the rule.', '{{AGENTS_URL}}') on conflict (src) do nothing;
+insert into app.todo_rule (src, role, admin_only, url) values ('knowledge_clash', 'admin', 'Only an Admin says which of two answers is the rule.', '{{AGENTS_URL}}'),
+  ('knowledge_new', 'admin', 'Only an Admin says what the website may tell customers.', '{{AGENTS_URL}}') on conflict (src) do nothing;
 
 -- ------------------------------------------------------------------------------------------------ the business's own
 -- Our own figures by name, read from the settings: ('deposit', 'the deposit', '$200'). A line says {deposit}, so a changed setting changes the line.
@@ -88,6 +90,19 @@ create function app._agent_known_ok(p text) returns boolean language sql stable 
      and not app._agent_says_person(p) and app._agent_promise_error(null::uuid, p) is null
      and not exists (select 1 from {{STAFF_TABLE}} s, regexp_split_to_table(s.name, '\s+') w where s.email not like '%@agents.invalid' and length(w) >= 3 and p ~ ('\m' || initcap(regexp_replace(w, '[^[:alnum:]]', '', 'g')) || '\M')) $$; -- with its capital: a desk can be named "Back Office"
 
+-- is the line what our people said there: two of three words of the answer, and every number, place and day in it or in the question. The
+-- reader also reads the customer, so what only the customer wrote never becomes our answer. Our settings ({deposit}) are ours already
+create function app._agent_known_said(p_ask text, p_answer text, p_said text[]) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with s as (select array_to_string(p_said, ' ') as s), q as (select regexp_split_to_array(app._agent_plain(s.s), ' ') as words, app._agent_stems(s.s) as stems from s),
+  t as (select regexp_replace(p_answer, '\{[a-z_]+\}', ' ', 'g') as answer, regexp_replace(p_ask || ' ' || p_answer, '\{[a-z_]+\}', ' ', 'g') as t)
+  select coalesce((select 3 * count(*) filter (where x = any (q.stems)) >= 2 * count(*) and count(*) > 0 from unnest(app._agent_stems(t.answer)) x), false)
+     and not exists (select 1 from regexp_matches(lower(t.t), '(\d+|\m(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|fou?rty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|half|dozen|daily|weekly|tonight|today|tomorrow|weekdays?|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|april|june|july|august|september|october|november|december)\M)', 'g') m where not m[1] = any (q.words))
+     -- a name of a place: a word with a capital, but not the first word of a sentence when it is an everyday one
+     and not exists (select 1 from regexp_matches(t.t, '(^\s*|[.!?:]\s+)?\m([[:upper:]][[:alnum:]]+)', 'g') m where not lower(m[2]) = any (q.words)
+       and (m[1] is null or lower(m[2]) not in ('the', 'an', 'you', 'your', 'we', 'our', 'it', 'its', 'yes', 'no', 'not', 'to', 'in', 'on', 'at', 'by', 'if', 'when', 'for', 'from', 'with', 'there', 'this', 'that', 'they', 'then', 'please', 'after', 'before', 'once', 'any', 'all', 'most',
+         'which', 'where', 'what', 'who', 'why', 'how', 'do', 'does', 'did', 'can', 'could', 'will', 'would', 'should', 'may', 'must', 'is', 'are', 'was', 'have', 'has', 'am', 'my')))
+    from q, t $$;
+
 -- the lines that fit these words best, then the ones people had to repeat, then the newest. A line whose setting is gone is left out
 create function app._agent_known(p_text text, p_limit integer) returns setof app.agent_knowledge
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
@@ -96,10 +111,13 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
    order by (select count(*) from unnest(app._agent_stems(k.topic || ' ' || k.ask || ' ' || k.answer)) x where x = any (w.s)) desc, k.taught_again desc, k.created_at desc, k.n limit p_limit $$;
 create function app._agent_known_json(k app.agent_knowledge) returns jsonb language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select jsonb_build_object('n', k.n, 'ask', k.ask, 'answer', app._agent_known_fill(k.answer)) $$;
--- the website's AI reads these as facts (chat/site-ai.ts)
+-- the website's AI reads these as facts (chat/site-ai.ts): only what an Admin wrote or said yes to
 create function app.site_knowledge() returns jsonb language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('ask', k.ask, 'answer', app._agent_known_fill(k.answer)) order by k.n), '[]'::jsonb) from app.agent_knowledge k
-   where k.status = 'active' and k.website and app._agent_known_fill(k.answer) !~ '[{}]' and (k.origin = 'admin' or k.settled_by is not null or k.created_at < now() - interval '7 days') $$;
+   where k.status = 'active' and k.website and app._agent_known_fill(k.answer) !~ '[{}]' and (k.origin = 'admin' or k.settled_by is not null) $$;
+-- what an Admin is asked with Yes and No: may the website say this line
+create function app._agent_known_asks(k app.agent_knowledge) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select k.status = 'active' and k.website and k.origin = 'staff' and k.settled_by is null $$;
 -- The list for one item, the lines about what the customer asks first. Their figures count as ours in this run when an Admin wrote the line or
 -- they come from a setting; kept as a read with no tag, so it opens no record and replaces no check.
 create function app._agent_known_for(p_item app.agent_item) returns jsonb
@@ -132,11 +150,11 @@ create function app._agent_names_of(p_names text) returns text language sql stab
 create function app._agent_day(p_now timestamptz, p_back integer) returns timestamptz language sql stable set search_path = pg_catalog, pg_temp as $$
   select ((p_now at time zone '{{TIMEZONE}}')::date - p_back)::timestamp at time zone '{{TIMEZONE}}' $$;
 
--- At most 12 conversations of the day before, once: who waits for us first, then where a person wrote. A line with a key is one that a style
+-- At most 12 conversations of the day before (p_back 2 or 3: an earlier day that the runner could not read), once: who waits for us first, then where a person wrote. A line with a key is one that a style
 -- rule may come from (agents-learn).
-create function app._agent_learn_cases(p_now timestamptz default now()) returns jsonb
+create function app._agent_learn_cases(p_now timestamptz default now(), p_back integer default 1) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
-declare v_from timestamptz := app._agent_day(p_now, 1); v_to timestamptz := app._agent_day(p_now, 0); v_day text := ((p_now at time zone '{{TIMEZONE}}')::date - 1)::text; v_keys text[]; v jsonb;
+declare v_from timestamptz := app._agent_day(p_now, p_back); v_to timestamptz := app._agent_day(p_now, p_back - 1); v_day text := ((p_now at time zone '{{TIMEZONE}}')::date - p_back)::text; v_keys text[]; v jsonb;
 begin
   if exists (select 1 from app.agent_review where day = v_day::date) then return jsonb_build_object('cases', '[]'::jsonb); end if;
   select array_agg(x ->> 'key') into v_keys from app.agent_role r, jsonb_array_elements(app._agent_lesson_pairs(r.role, v_to + interval '2 hours')) x;
@@ -167,7 +185,7 @@ begin
     update app.agent_knowledge set taught_again = taught_again + 1, taught_at = p_now where id = v_known.id;
     return 'again';
   end if;
-  if length(v_ask) not between 8 and 200 or length(v_answer) not between 12 and 300 or length(v_topic) < 3 or not app._agent_known_ok(v_ask || ' ' || v_answer) or app._agent_known_favour(v_answer) then return null; end if;
+  if length(v_ask) not between 8 and 200 or length(v_answer) not between 12 and 300 or length(v_topic) < 3 or not app._agent_known_said(v_ask, v_answer, p_said) or not app._agent_known_ok(v_ask || ' ' || v_answer) or app._agent_known_favour(v_answer) then return null; end if;
   if (select count(*) from app.agent_knowledge where origin = 'staff' and created_at > p_now - interval '20 hours') >= 12 then return null; end if;
   -- an Admin took it away, or it waits: it does not come back by itself, in the same words or nearly
   if exists (select 1 from app.agent_knowledge k cross join lateral (select app._agent_stems(k.ask || ' ' || k.answer) as a, app._agent_stems(v_ask || ' ' || v_answer) as b) w
@@ -185,9 +203,9 @@ begin
 end $$;
 
 -- {reviews: [{key, tone, useful, closing, owed, taught: [...]}], lessons: [{key, lesson}]}
-create function app._agent_learn_save(p jsonb, p_now timestamptz default now()) returns jsonb
+create function app._agent_learn_save(p jsonb, p_now timestamptz default now(), p_back integer default 1) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare v_from timestamptz := app._agent_day(p_now, 1); v_to timestamptz := app._agent_day(p_now, 0); v_day date := (p_now at time zone '{{TIMEZONE}}')::date - 1; x jsonb; t jsonb; v_ref text; v_role text; v_said text[]; v_conv text; v_owed text; v_kind text;
+declare v_from timestamptz := app._agent_day(p_now, p_back); v_to timestamptz := app._agent_day(p_now, p_back - 1); v_day date := (p_now at time zone '{{TIMEZONE}}')::date - p_back; x jsonb; t jsonb; v_ref text; v_role text; v_said text[]; v_conv text; v_owed text; v_kind text;
         v_all jsonb; n_lessons integer := 0; n_known integer := 0; n_owed integer := 0; n_read integer := 0; v_hour integer := extract(hour from p_now at time zone '{{TIMEZONE}}'); r record;
 begin
   delete from app.agent_review where day < v_day - 90;
@@ -226,6 +244,12 @@ begin
              join jsonb_array_elements(case when jsonb_typeof(p -> 'lessons') = 'array' then p -> 'lessons' else '[]'::jsonb end) e on e ->> 'key' = q ->> 'key' order by 1, 2 limit 3 loop
     n_lessons := n_lessons + app._agent_lesson_save(r.role, jsonb_build_array(r.lesson), v_to + interval '2 hours');
   end loop;
+  -- one To do a week at most for all new lines together, and none while one is open
+  if exists (select 1 from app.agent_knowledge k where app._agent_known_asks(k) and k.created_at > p_now - interval '7 days')
+     and not exists (select 1 from app.todo d where d.source like 'knowledge\_new:%' and (d.done_at is null or d.source > 'knowledge_new:' || (v_day + p_back - 7))) then
+    insert into app.todo (title, priority, source, detail) values ('New answers from your team: may the website say them?', 3, 'knowledge_new:' || (v_day + p_back),
+      'The Agents page shows each one with Yes and No. The agents use them already. The website says one only after Yes.');
+  end if;
   return jsonb_build_object('read', n_read, 'lessons', n_lessons, 'known', n_known, 'owed', n_owed);
 end $$;
 create function app._agent_mark(p jsonb) returns smallint language sql immutable set search_path = pg_catalog, pg_temp as $$ select case when p #>> '{}' ~ '^[1-5]$' then (p #>> '{}')::smallint end $$;
@@ -259,8 +283,8 @@ end $$;
 
 -- ------------------------------------------------------------------------------------------------ the runner and the Agents page
 select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$  if p_op = 'lesson_pairs' then$o$,
-  $n$  if p_op = 'learn_cases' then return jsonb_build_object('ok', true) || app._agent_learn_cases(); end if;
-  if p_op = 'learn_save' then return jsonb_build_object('ok', true) || app._agent_learn_save(a); end if;
+  $n$  if p_op = 'learn_cases' then return jsonb_build_object('ok', true) || app._agent_learn_cases(now(), case when a ->> 'back' in ('2', '3') then (a ->> 'back')::integer else 1 end); end if;
+  if p_op = 'learn_save' then return jsonb_build_object('ok', true) || app._agent_learn_save(a, now(), case when a ->> 'back' in ('2', '3') then (a ->> 'back')::integer else 1 end); end if;
   if p_op = 'quiz' then return jsonb_build_object('ok', true) || app._agent_quiz(r.role); end if;
   if p_op = 'quiz_marks' then return jsonb_build_object('ok', true, 'saved', case when app._agent_quiz_by(r.role) then app._agent_quiz_marks(a -> 'marks') else 0 end); end if;
   if p_op = 'lesson_pairs' then$n$);
@@ -268,7 +292,7 @@ select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$'not
 
 create function app._agent_known_page() returns jsonb language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select jsonb_build_object(
-    'rows', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'topic', k.topic, 'ask', k.ask, 'answer', app._agent_known_fill(k.answer), 'website', k.website, 'origin', k.origin, 'status', k.status, 'at', k.created_at, 'taught_again', k.taught_again,
+    'rows', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'topic', k.topic, 'ask', k.ask, 'answer', app._agent_known_fill(k.answer), 'website', k.website, 'origin', k.origin, 'status', k.status, 'at', k.created_at, 'taught_again', k.taught_again, 'asks', app._agent_known_asks(k),
         'missed', case when k.checked_ok = false then coalesce(k.checked_note, '') end, 'instead_of', (select app._agent_known_fill(o.answer) from app.agent_knowledge o where o.id = k.clash_with and o.status = 'active' and k.status = 'waits')) order by k.topic, k.n) from app.agent_knowledge k), '[]'::jsonb),
     'settings', coalesce((select jsonb_agg(jsonb_build_object('write', '{' || t.token || '}', 'about', t.about, 'now', t.value)) from app._agent_tokens() t where t.value is not null), '[]'::jsonb),
     'scores', (select jsonb_build_object('read', count(*), 'tone', round(avg(v.tone), 1), 'useful', round(avg(v.useful), 1), 'closing', round(avg(v.closing), 1)) from app.agent_review v where v.at > now() - interval '7 days')) $$;
@@ -297,6 +321,7 @@ begin
     update app.agent_knowledge set status = case p_action when 'know_on' then 'active' else 'off' end, settled_by = p_staff where id = k.id;
     -- the new answer takes the place of the one it disagreed with
     if p_action = 'know_on' and k.status = 'waits' then update app.agent_knowledge set status = 'off', settled_by = p_staff where id = k.clash_with; end if;
+    if not exists (select 1 from app.agent_knowledge x where app._agent_known_asks(x)) then update app.todo set done_at = now() where done_at is null and source like 'knowledge\_new:%'; end if;
     update app.todo set done_at = now() where done_at is null and source = 'knowledge_clash:' || case when k.status = 'waits' then k.clash_with else null end;
   end if;
   insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'agent_' || p_action, k.id::text, '{}'::jsonb);
@@ -309,7 +334,7 @@ do $$
 declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and p.proname in ('_agent_tokens', '_agent_site_said', '_agent_plain', '_agent_stems', '_agent_line', '_agent_known_fill', '_agent_known_price',
-    '_agent_known_favour', '_agent_known_ok', '_agent_known', '_agent_known_json', 'site_knowledge', '_agent_known_for', '_agent_said', '_agent_names_of', '_agent_day', '_agent_learn_cases', '_agent_known_learn', '_agent_learn_save', '_agent_mark', '_agent_quiz_by', '_agent_quiz', '_agent_quiz_marks',
+    '_agent_known_favour', '_agent_known_ok', '_agent_known', '_agent_known_json', '_agent_known_said', '_agent_known_asks', 'site_knowledge', '_agent_known_for', '_agent_said', '_agent_names_of', '_agent_day', '_agent_learn_cases', '_agent_known_learn', '_agent_learn_save', '_agent_mark', '_agent_quiz_by', '_agent_quiz', '_agent_quiz_marks',
     '_agent_known_page', '_agent_known_do') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);

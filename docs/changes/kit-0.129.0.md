@@ -22,7 +22,7 @@ Every part for the agents ships OFF. Installing the tag asks nobody, writes to n
 
 Changed in functions that exist: `app._agent_finished`, `app.agent_op` (`finish` takes `ask`, new step `ask_check`), `app.reply_watch`, `app.inbound_mail_take` (column `in_reply_to`), all by `patch_fn`. `app.outreach_claim` says no to a letter that went already, also when the sender works on an old list.
 
-With the five agents of 0.128.0: a role that is now a desk counts as its agent for who may do what, for the name people read and for "one question a matter". `cs` and `ops` of the parts are customer_service and operations, and `growth` is the agent of that team whatever its role is called. Answered calls, learning and exact words are the ones of 0.128.0. A person who answers a question with `say exactly "..."` has those words sent.
+With the five agents of 0.128.0: a role that is now a desk counts as its agent for who may do what, for the name people read and for "one question a matter". `cs` and `ops` of the parts are customer_service and operations, and `growth` is the agent of that team whatever its role is called. Answered calls, learning and exact words are the ones of 0.128.0. A person who answers a question with `say exactly "..."` has those words sent. A question about a phone call, and its answer, stay in the caller's conversation (`about_ref`).
 
 ## A business's steps, in order
 

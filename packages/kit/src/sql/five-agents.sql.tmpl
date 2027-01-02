@@ -23,7 +23,7 @@ create index agent_role_split_from on app.agent_role (split_from);
 -- A preview-only desk may complete the tools its seed marks "preview": false. Never an approval, a decision, a publish or money.
 alter table app.agent_tool add column preview boolean; -- null: as the desk
 alter table app.agent_tool add constraint agent_tool_preview check (preview is distinct from false or call like '%\_read'
-  or (not prepares and (tool || ' ' || name || ' ' || fixed::text) !~* '(approv|review|decide|decision|publish|catalog|listing|refund|payout|payment|invoice|charge|deposit|credit|discount|price|amount|cents|statement|contract|agreement)'));
+  or (not prepares and (tool || ' ' || name || ' ' || fixed::text) !~* '(approv|accept|reject|declin|verif|confirm|settle|release|offer_send|send_offer|review|decide|decision|publish|catalog|listing|refund|payout|payment|invoice|charge|deposit|credit|discount|price|amount|cents|statement|contract|agreement)'));
 
 -- an item that one agent passed to another
 alter table app.agent_item add column passed_to text, add column passes integer not null default 0;
@@ -120,6 +120,9 @@ begin
   if length(v_why) not between 5 and 300 then v_err := 'Say in one line what they still have to do.';
   -- the next agent may write to whom its item names: nothing that could name a record goes in here
   elsif v_why ~* '[@<>{}]|\d{3}|[0-9a-f]{8}-|https?:|www\.' then v_err := 'Say why in plain words: no numbers, ids, addresses or links. They see the item itself.';
+  elsif app._agent_wrote(e) then v_err := 'You already wrote to them, so this one is yours. Finish, or hand back what is left.';
+  -- a colleague asks their own role; passing it on would do for them what only the other team may ask
+  elsif e.source = 'staff' and not coalesce(app.learn_is_admin(e.asked_by) and not exists (select 1 from app.agent_role x where x.staff_id = e.asked_by), false) then v_err := 'A colleague asked you this. Only a request of an Admin goes to another team: do your part, or hand back and say who can do the rest.';
   elsif e.passes >= 2 then v_err := 'This item was passed on twice already. Hand back, so a person takes it.';
   elsif e.source_ref like '%@decided-%' then v_err := 'A person decided this one and gave it to you. Answer it, or hand back.';
   elsif e.source = 'inbox' and exists (select 1 from app.agent_person_only x where x.conv = split_part(e.source_ref, '@', 1)) then v_err := 'Only a person writes to them. Hand back.';
@@ -136,7 +139,7 @@ begin
   if v is null then return jsonb_build_object('refused', true, 'message', 'It could not be passed on. Hand back.'); end if;
   update app.agent_item set passes = e.passes + 1 where id = v;
   update app.agent_item set status = 'done', finished_at = now(), passed_to = v_to, outcome = 'Passed to ' || replace(a ->> 'to', '_', ' ') || ': ' || v_why where id = e.id;
-  insert into app.agent_call (item_id, tool, args, hash, state, answer) values (e.id, 'pass_to', jsonb_build_object('to', a ->> 'to', 'why', v_why), md5(v_ref), 'read', 'Passed on.');
+  insert into app.agent_call (item_id, tool, args, hash, state, answer) values (e.id, 'pass_to', jsonb_build_object('to', a ->> 'to', 'why', v_why), md5(coalesce(v_ref, e.id::text)), 'read', 'Passed on.');
   return jsonb_build_object('passed', true, 'message', 'They have it now. Finish with done. Write to nobody.');
 end $$;
 
@@ -252,6 +255,15 @@ select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$  if
 select pg_temp.patch_fn('app.agent_op(text, text, jsonb)'::regprocedure, $o$    if (select count(*) from app.agent_call where item_id = e.id) >= 120$o$,
   $n$    if a ->> 'tool' = 'pass_to' then return jsonb_build_object('ok', true) || app._agent_pass(r, e, case when jsonb_typeof(a -> 'args') = 'object' then a -> 'args' else '{}'::jsonb end); end if;
     if (select count(*) from app.agent_call where item_id = e.id) >= 120$n$);
+
+-- a To do that only an Admin may settle is not closed, moved or given away by an agent, whatever its tools allow (app.todo_rule, admin_only)
+select pg_temp.patch_fn('app._agent_call(app.agent_role, app.agent_item, text, jsonb, boolean)'::regprocedure, $o$      v_err := coalesce(v_err, 'An agent handed this To do to a person. Only a person closes or moves it.');
+    end if;$o$,
+  $n$      v_err := coalesce(v_err, 'An agent handed this To do to a person. Only a person closes or moves it.');
+    end if;
+    if t.name || ' ' || t.tool ~ 'todo' and exists (select 1 from app.todo x where (app.todo_rule_of(to_jsonb(x))).admin_only is not null and x.id::text in (select z.value from app._agent_leaves(a) z)) then
+      v_err := coalesce(v_err, 'Only an Admin settles this To do. Hand back.');
+    end if;$n$);
 
 -- the preview rule, per tool
 select pg_temp.patch_fn('app._agent_call(app.agent_role, app.agent_item, text, jsonb, boolean)'::regprocedure, $o$if p_confirm and r.preview_only then$o$, $n$if p_confirm and coalesce(t.preview, r.preview_only) then$n$);

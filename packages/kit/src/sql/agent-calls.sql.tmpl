@@ -144,9 +144,12 @@ begin
     when 'collect_pay_link' then app.collect_agent(r.staff_id, 'link', jsonb_strip_nulls(jsonb_build_object('item', p ->> 'owed', 'cents', p -> 'cents'))) end;
 end $$;
 
+-- the conversation an item is about: its own ref, or for an item of a phone call (agents-calls) the one in about_ref
+create function app._part_conv(e app.agent_item) returns text language sql stable set search_path = pg_catalog, pg_temp as $$ select split_part(coalesce(to_jsonb(e) ->> 'about_ref', e.source_ref), '@', 1) $$;
+
 create function app._part_reach_send(r app.agent_role, e app.agent_item, p jsonb) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare v_who text := btrim(coalesce(p ->> 'customer', '')); v_words text := btrim(coalesce(p ->> 'words', '')); v_kind text := coalesce(p ->> 'kind', ''); v_key text; v_keys text[]; v_ways text[]; v_way text; v_ref text; v_err text; v_named text := case when e.source = 'inbox' then replace(split_part(e.source_ref, '@', 1), ':', ' ') else concat_ws(' ', e.source_ref, e.title, e.detail) end;
+declare v_who text := btrim(coalesce(p ->> 'customer', '')); v_words text := btrim(coalesce(p ->> 'words', '')); v_kind text := coalesce(p ->> 'kind', ''); v_key text; v_keys text[]; v_ways text[]; v_way text; v_ref text; v_err text; v_named text := case when e.source = 'inbox' then replace(split_part(e.source_ref, '@', 1), ':', ' ') else concat_ws(' ', e.source_ref, replace(app._part_conv(e), ':', ' '), e.title, e.detail) end;
 begin
   if app._part_previews(r, 'reach_send') then raise exception 'This agent can only preview. Hand back with what you would write.' using errcode = '42501'; end if;
   if v_kind not in ('reply', 'notice', 'marketing') then raise exception 'kind: reply, notice or marketing.' using errcode = '22023'; end if;
@@ -158,7 +161,7 @@ begin
        and (e.source <> 'inbox' or exists (select 1 from app._agent_leaves(c.args) x where app._agent_names(v_named, x.value)) and not exists (select 1 from app._agent_leaves(c.args) x where app._agent_is_id(x.key) and not app._agent_names(v_named, x.value)))) then
     raise exception 'This item is not about "%", or you have not opened that record in this run.', left(v_who, 80) using errcode = '42501'; end if;
   -- a conversation that a person took holds for that person, under every id we know them by: also one that this run read together with it
-  if exists (select 1 from app.agent_person_only x where x.conv = split_part(e.source_ref, '@', 1) or app._part_keys(x.conv) && v_keys
+  if exists (select 1 from app.agent_person_only x where x.conv = app._part_conv(e) or app._part_keys(x.conv) && v_keys
        or exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and v_key = any (c.opens) and app._part_key(x.conv) = any (c.opens))) then raise exception 'Only a person writes to them. Hand back.' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended('app.agent_reach:' || e.id, 0));
   if exists (select 1 from app.agent_reach x where x.item_id = e.id and (x.customer = v_key or app._part_keys(x.customer) && v_keys)) then raise exception 'You wrote to this person in this item already. Finish now.'; end if;
@@ -243,6 +246,9 @@ do $do$ begin
                            and (q.status = 'open' or exists (select 1 from app.todo t where t.source = 'ask_own:' || q.id and t.done_at is null)
                              or exists (select 1 from app.agent_item w where w.answer_of = q.id and w.id is distinct from p_mine and w.status in ('queued', 'running')))) as with_person,$n$);
     end if;
+    -- a question about a phone call belongs to the caller's conversation, and its answer goes on there: still one agent a person
+    create or replace function app._ask_conv(p_item app.agent_item) returns text language sql stable set search_path = pg_catalog, pg_temp as $f$
+      select case when p_item.source = 'inbox' or to_jsonb(p_item) ->> 'about_ref' is not null then app._part_conv(p_item) end $f$;
     -- a desk and its agent ask as one
     perform pg_temp.patch_fn('app._ask_name(text)'::regprocedure, '(select r.label from app.agent_role r where r.role = p_agent)', $n$(select coalesce(to_jsonb(r) ->> 'name', r.label) from app.agent_role r where r.role = app._part_agent(p_agent))$n$);
     perform pg_temp.patch_fn('app._ask_make(app.agent_item,jsonb,uuid)'::regprocedure, $o$else e.role || ':' || coalesce(v_conv,$o$, $n$else app._part_agent(e.role) || ':' || coalesce(v_conv,$n$);

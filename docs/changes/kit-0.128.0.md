@@ -7,6 +7,7 @@
 - **A quiz holds nobody up.** A desk that fails its quiz three times is left out of that round, and the next desks go on.
 - **A new agent raises no alarm before its first switch-on.** The hourly check names it as not switched on yet. A wrong key from the first day raises none either: look once yourself.
 - The limit of $10 a month for all agents, and the checks on money and promises, are as before.
+- After a second reading: a passed item stays when the person writes again; an agent passes nothing on after it wrote to that person, nor what a colleague asked (an Admin's request it may); a To do that only an Admin settles is refused to every agent; accept, reject, decline, verify, confirm, settle, release and sending an offer stay a preview; a promise made in a To do that is closed gets a To do of its own.
 - Tests: `sql/tests/67_five_agents.sql`, `68_agents_words.sql`, `69_agents_waiting.sql`, `69_agents_knowledge.sql`, `74_agents_calls.sql`, `after/agents-supply.sql`, `agents/sites.test.mjs`, `infra/tests/agents-watch.test.sh`.
 
 What a brand does: one migration, five functions of its own and the agents' briefs, from top to bottom in `packages/kit/src/agents/FIVE.md`. A brand that only takes the new version changes nothing.

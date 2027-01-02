@@ -227,6 +227,18 @@ select test.throws('and the desk of another agent not', $$select app.collect_age
 update app.collect_setting set link_roles = default where only_one;
 select test.ok('exact words of a person in an answer go out word for word', pg_get_functiondef('app._ask_answer(uuid,uuid,text,text,text)'::regprocedure) like '%send those words and no others%');
 
+-- an item of a phone call: its question and the answer stay in the caller's conversation
+select pg_temp.item('call-1', 'sales', 'routine') as k1 \gset
+update app.agent_item set about_ref = 'chat:k1' where id = :'k1';
+select app.ask_person(pg_temp.p(:'k1', pg_temp.ask('operations', 'Can the caller come on Monday?'))) ->> 'id' as qk \gset
+select app.ask_do(test.id('staff:PaOps'), 'answer', jsonb_build_object('id', :'qk', 'text', 'Yes, Monday')) is not null;
+select test.eq('the answer about a call goes on in the conversation of the caller', (select string_agg(split_part(i.source_ref, '@', 1), ',') from app.agent_item i where i.answer_of = :'qk'), 'chat:k1');
+select pg_temp.item('call-2', 'sales', 'routine') as k2 \gset
+update app.agent_item set about_ref = 'chat:k2' where id = :'k2';
+insert into app.agent_person_only (conv) values ('chat:k2');
+select test.ok('a caller whom a person took gets nothing from the item of the call', app.reach_send(pg_temp.p(:'k2', '{"customer": "chat:k2", "words": "See you on Monday.", "kind": "notice"}')) ->> 'message' like 'Only a person writes%');
+delete from app.agent_person_only where conv = 'chat:k2';
+
 -- leave nothing behind
 update app.ask_setting set enabled = false where one; update app.staff_reach_set set is_on = false where one; update app.collect_setting set is_on = false, started_at = null, disputes_on = false where only_one;
 delete from app.agent_person_only where conv = 'chat:c4'; delete from app.agent_item where true; delete from app.agent_role where true; delete from app.todo where source ~ '^(agent_handback|ask_own):';

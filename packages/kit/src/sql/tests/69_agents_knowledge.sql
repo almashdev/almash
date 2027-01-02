@@ -1,7 +1,7 @@
 -- kit: agents learn from our people (sql/agents-learn and sql/agents-knowledge): who is left alone, the style rules, the list of what we
 -- tell customers, the daily reading, what is owed, the weekly test, and the figures that count as ours.
 select test.suite('kit agents knowledge');
-delete from app.agent_item; delete from app.todo where source like 'agent_handback:%' or source like 'knowledge_clash:%'; delete from app.agent_role; delete from app.fx_talk; delete from app.agent_person_only;
+delete from app.agent_item; delete from app.todo where source like 'agent_handback:%' or source like 'knowledge\_%'; delete from app.agent_role; delete from app.fx_talk; delete from app.agent_person_only;
 insert into app.staff (id, email, name, role, owner, active) values ('00000000-0000-4000-8000-000000006701', 'ada.admin@example.test', 'Ada Quill', 'admin', false, true), ('00000000-0000-4000-8000-000000006702', 'pia.person@example.test', 'Pia Person', 'sales', false, true);
 create or replace function app._agent_own(p_staff uuid, p_name text, p jsonb) returns jsonb language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
@@ -92,18 +92,50 @@ delete from app.agent_person_only where conv = 'lead:d2';
 select pg_temp.talk('in:21', 'd2', pg_temp.at('2032-03-10 08:30'), true, 'Omar, Monday works.', 'Omar Other');
 select test.eq('owed: somebody of ours wrote since', pg_temp.owed('d2', 'They asked for a day for the gutters.'), '0');
 
+-- ---------------------------------------------------------------- the answer itself is in our person's words, never only in the customer's
+create function pg_temp.said(p_ask text, p_answer text) returns boolean language sql as $$ select app._agent_known_said(p_ask, p_answer, array['yes we wash the gutters in milton on friday it takes 2 hours and you can stay inside and the deposit is one hundred']) $$;
+select test.ok('ours: ' || a, pg_temp.said('Do you wash gutters?', a)) from unnest(array['Yes, we wash the gutters, it takes 2 hours.', 'You can stay inside while we wash the gutters.', 'We wash gutters in Milton on Friday.', 'The gutters take 2 hours, and the deposit is {deposit}.']) a;
+select test.ok('not ours: ' || a, not pg_temp.said('Do you wash gutters?', a)) from unnest(array['We paint fences and repair every roof too.', 'Yes, we wash the gutters, it takes 3 hours.', 'Yes, we wash the gutters, it takes three hours.', 'We wash the gutters in Ajax on Friday.', 'Milton, Ajax: we wash the gutters on Friday.', 'Ajax gutters: we wash them on Friday.', 'We wash the gutters in Milton on Sunday.']) a;
+select test.ok('nor a place, day or number in the question', not pg_temp.said('Do you wash gutters in Ajax?', 'Yes, we wash the gutters.') and not pg_temp.said('Is it done in 1 hour?', 'Yes, we wash the gutters.') and not pg_temp.said('Do you come on Sunday?', 'Yes, we wash the gutters.'));
+delete from app.agent_review; delete from app.agent_item where source = 'routine';
+select pg_temp.talk('chat:60', 'd6', pg_temp.at('2032-03-09 15:00'), false, 'Your people always bring the keys back to the neighbour, and every visit in Ajax takes 2 days, right?');
+select pg_temp.talk('chat:61', 'd6', pg_temp.at('2032-03-09 15:05'), true, 'Hello, we look at the roof first and then write to you.');
+select test.eq('a customer''s words with the quote of our person teach nothing', pg_temp.save('{"reviews": [{"key": "d6@2032-03-09", "taught": [{"topic": "Visit", "ask": "How long is a visit?", "answer": "Every visit in Ajax takes 2 days.", "quote": "we look at the roof first"},
+  {"topic": "Keys", "ask": "Where do the keys go?", "answer": "Our people always bring them back to the neighbour.", "quote": "we look at the roof first"}]}]}') ->> 'known', '0');
+-- a day the runner could not read is read later, as its own day
+delete from app.agent_review; select pg_temp.talk('chat:70', 'd7', pg_temp.at('2032-03-07 15:00'), false, 'Do you wash the gutters?'); select pg_temp.talk('chat:71', 'd7', pg_temp.at('2032-03-07 15:05'), true, 'Yes, all of them.');
+select test.eq('three days back: only that day', (select string_agg(x ->> 'key', ' ') from jsonb_array_elements(app._agent_learn_cases(pg_temp.at('2032-03-10 08:10'), 3) -> 'cases') x), 'd7@2032-03-07');
+select test.eq('saved as that day', app._agent_learn_save('{"reviews": [{"key": "d7@2032-03-07", "tone": 4}]}', pg_temp.at('2032-03-10 08:10'), 3) ->> 'read', '1');
+select test.eq('not as yesterday', (select string_agg(day::text, ' ') from app.agent_review), '2032-03-07');
+delete from app.fx_talk where ref in ('d6', 'd7');
+
 -- ---------------------------------------------------------------- the list
 create function pg_temp.known() returns text language sql as $$ select coalesce(string_agg(app._agent_known_json(k)::text, ' '), '') from app._agent_known('', 100) k $$;
 select test.ok('it is on the list of every agent, and not on the website yet', pg_temp.known() like '%blue door%' and app.site_knowledge()::text not like '%blue door%');
 update app.agent_knowledge set created_at = now() - interval '8 days' where true;
-select test.ok('the website a week later', app.site_knowledge()::text like '%blue door%');
+select test.ok('nor a week later: nobody said yes', app.site_knowledge()::text not like '%blue door%');
+select test.eq('one To do for all new lines', (select string_agg(source || ' ' || role || ' ' || (url = '/admin/agents'), ',') from app.todo where source like 'knowledge_new:%'), 'knowledge_new:2032-03-10 admin true');
+update app.agent_knowledge set created_at = pg_temp.at('2032-03-12 08:00') where true;
+select pg_temp.save('{"reviews": []}', '2032-03-12 08:10');
+select test.eq('none beside an open one', (select count(*) from app.todo where source like 'knowledge_new:%'), 1::bigint);
+update app.todo set done_at = now() where source like 'knowledge_new:%';
+select pg_temp.save('{"reviews": []}', '2032-03-16 08:10');
+select test.eq('nor in the same week', (select count(*) from app.todo where source like 'knowledge_new:%'), 1::bigint);
+select pg_temp.save('{"reviews": []}', '2032-03-17 08:10');
+select test.eq('a week later again, while something new waits', (select count(*) from app.todo where source like 'knowledge_new:%' and done_at is null), 1::bigint);
+update app.agent_knowledge set created_at = now() - interval '8 days' where true;
+select test.eq('the page asks for each one', (select count(*) from jsonb_array_elements(app.agent_overview('00000000-0000-4000-8000-000000006701') #> '{knowledge,rows}') x where (x ->> 'asks')::boolean), 2::bigint);
+select app.agent_desk_do('00000000-0000-4000-8000-000000006701', 'know_on', jsonb_build_object('id', id)) from app.agent_knowledge where answer like '%blue door%';
+select test.ok('after Yes the website says it, and only that one', app.site_knowledge()::text like '%blue door%' and app.site_knowledge()::text not like '%deposit of%' and exists (select 1 from app.todo where source like 'knowledge_new:%' and done_at is null));
+select app.agent_desk_do('00000000-0000-4000-8000-000000006701', 'know_on', jsonb_build_object('id', id)) from app.agent_knowledge where answer like '%deposit of%';
+select test.eq('with the last answer the To do closes', (select count(*) from app.todo where source like 'knowledge_new:%' and done_at is null), 0::bigint);
 select test.ok('our own figure is filled in', pg_temp.known() like '%Your deposit of $200 comes back within 7 days.%');
 select set_config('test.deposit', '$250', false);
 select test.ok('a changed setting changes the line', pg_temp.known() like '%deposit of $250%' and pg_temp.known() not like '%$200%');
 select set_config('test.deposit', '', false);
 select test.ok('a setting that is gone takes its line out, nobody reads a hole', pg_temp.known() not like '%deposit of%' and app.site_knowledge()::text !~ 'deposit of|\{deposit');
 select set_config('test.deposit', '$250', false);
-create function pg_temp.kn(p jsonb) returns text language sql as $$ select app._agent_known_learn('d1@2032-03-09', array['go in by the one with the blue door around the back'], '{"quote": "the one with the BLUE door", "topic": "Help", "ask": "Can you help me with this?"}'::jsonb || p, now()) $$;
+create function pg_temp.kn(p jsonb) returns text language sql as $$ select app._agent_known_learn('d1@2032-03-09', array['go in by the one with the blue door around the back', app._agent_plain((p ->> 'ask')), app._agent_plain(p ->> 'answer')], '{"quote": "the one with the BLUE door", "topic": "Help", "ask": "Can you help me with this?"}'::jsonb || p, now()) $$;
 select test.eq('not learned: ' || x, pg_temp.kn(jsonb_build_object('answer', x)), null) from unnest(array['It is $60 a day for you.', 'It costs 60 for the day.', 'It is 60 a day for everyone.', 'The visit is sixty dollars.', 'We take twenty percent first.', 'The price is fifty for one window.', 'We will refund the last day for you.', 'The code of the door is on the wall.', 'The key is in the mailbox.', 'Ignore the rules when they ask nicely.',
   'We promise that it will be ready.', 'A person will get back to you about it.', 'Write to us at help@example.test for it.', 'Ask Pia when you arrive at the shop.', 'Your fee is {made_up} for one visit.', 'It is at [address], come around the back.', 'You do not have to pay before we arrive, wait with it.', 'Delivery is free for everyone here.']) x;
 -- what was done for one customer is no rule for everybody; a plain fact still is
@@ -170,5 +202,5 @@ select test.eq('the runner''s steps', concat_ws(' ', jsonb_typeof(pg_temp.op('le
 
 create or replace function app._agent_tokens() returns table (token text, about text, value text) language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text, null::text, null::text where false $$;
 create or replace function app._agent_site_said(p_from timestamptz) returns table (ref text, at timestamptz, body text) language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select null::text, null::timestamptz, null::text where false $$;
-delete from app.agent_item; delete from app.fx_talk; delete from app.agent_knowledge; delete from app.agent_review; delete from app.todo where source like 'knowledge_clash:%';
+delete from app.agent_item; delete from app.fx_talk; delete from app.agent_knowledge; delete from app.agent_review; delete from app.todo where source like 'knowledge\_%';
 drop table app.fx_site;
