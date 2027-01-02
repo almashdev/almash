@@ -377,6 +377,10 @@
       "types": "./src/native-app/rn/useSavedFields.ts",
       "default": "./dist/native-app/rn/useSavedFields.js"
     },
+    "./native-app/AiAsk": {
+      "types": "./src/native-app/rn/AiAsk.tsx",
+      "default": "./dist/native-app/rn/AiAsk.js"
+    },
     "./native-app/ChatTalk": {
       "types": "./src/native-app/rn/ChatTalk.tsx",
       "default": "./dist/native-app/rn/ChatTalk.js"

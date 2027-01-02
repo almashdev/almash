@@ -1,0 +1,7 @@
+# Kit 0.127.1: store pictures, and a yes before a chat reaches an AI (REQ-120, REQ-136)
+
+- **Chat in the phone apps.** Before the first words of a chat leave the phone, `ChatTalk` says that AI services run by Cloudflare and Anthropic read them, and asks (App Store rule 5.1.2(i)). "Allow and send" is kept on the phone. "Not now" sends nothing, the words stay in the box. "Talk to a person" needs no yes. Nothing to change in an app that uses `ChatTalk`. An app with its own chat page uses `useAiAsk` from `@almash/kit/native-app/AiAsk`: call `first(send)` in place of `send`, and draw `card` where the box stands.
+- **Each brand's privacy page** must name the same two services for the chat.
+- **Store pictures.** `node node_modules/@almash/kit/bin/native-store-frame.mjs <captures>` puts each capture in the brand's colour under its caption, at the exact store sizes. `screenshots.json` gets `"devices"` (name to width and height) and `"frame": { "background", "text" }`.
+- **Store check is stricter.** `native-store-check.mjs` now wants one picture per shot in all six sets at the exact size, a store folder that `.gitignore` does not hide, and an iOS build image with Xcode 27 or newer in `eas.json` (`"image": "macos-tahoe-26.6-xcode-27.1"` under `build.preview.ios` and `build.production.ios`).
+- Not seen on a phone yet: the question in the chat. It is seen with each brand's next Simulator run.
