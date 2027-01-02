@@ -119,7 +119,7 @@ select test.ok('after three times it stands in a To do, with question and answer
 -- staff
 select pg_temp.back('a4', pg_temp.ask('operations', 'Can Zoe Maple come at 3 pm?', 'Zoe Maple, 416 555 0100, zoe@example.test, asks.'));
 select test.eq('the staff of that audience are rung, nobody else', (pg_temp.rang('a4', 'AskOps'), pg_temp.rang('a4', 'AskOps2'), pg_temp.rang('a4', 'AskAdmin'), pg_temp.rang('a4', 'AskFin'))::text, '(1,1,0,0)');
-select test.ok('staff see the first name, no phone number and no email', (select x ->> 'title' = 'Can Zoe come at 3 pm?' and x::text !~ 'Maple|0100|example' and x ->> 'who' = 'Zoe, order a4' from (select pg_temp.sees('AskOps', 'a4') x) y));
+select test.ok('staff see the first name, no phone number and no email', (select x ->> 'title' = 'Can Zoe come at 3 pm?' and regexp_replace(x::text, '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d\d-\d\d[T ][0-9:.]+([+-]\d\d:?\d\d)?', '', 'g') !~ 'Maple|0100|example' and x ->> 'who' = 'Zoe, order a4' from (select pg_temp.sees('AskOps', 'a4') x) y));
 select test.eq('it covers their screen, not the Admin''s', (pg_temp.sees('AskOps', 'a4') ->> 'opens', pg_temp.sees('AskAdmin', 'a4') ->> 'opens')::text, '(true,false)');
 select test.eq('the button opens the record on their own side', (pg_temp.sees('AskOps', 'a4') ->> 'url', pg_temp.sees('AskAdmin', 'a4') ->> 'url')::text, '(/staff/orders/a4,/admin/orders/a4)');
 select test.ok('another audience sees nothing of it', pg_temp.sees('AskFin', 'a4') is null);
