@@ -18,7 +18,7 @@ ARGS=(--project=desktop-1440 --trace off --reporter list)
 case "$NAME" in
   ajar) build npm run -s build; put tests/browser; PGURL_BASE="$PG" bash scripts/e2e-browser.sh desks zz-simulate "${ARGS[@]}" ;;
   zillions) export ZIL_PGURL="$PG/postgres"; build npm run -s build; put tests/e2e; bash scripts/e2e.sh customer print-shop flows staff.spec zz-simulate "${ARGS[@]}" ;;
-  adrunners) export PGADMIN="$PG/postgres"; build npm run -s build; put tests/e2e; node --experimental-strip-types --no-warnings scripts/e2e.ts account owed pay results campaigns desk staff.spec zz-simulate "${ARGS[@]}" ;;
+  adrunners) export PGADMIN="$PG/postgres"; build npm run -s build; put tests/e2e; node --experimental-strip-types --no-warnings scripts/e2e.ts account owed pay results campaigns desk routes staff.spec zz-simulate "${ARGS[@]}" ;;
   tokenrocket) createdb "sim_tokenrocket" 2>/dev/null || true; export DATABASE_URL="$PG/sim_tokenrocket"; build npm run -s build; [ -n "${SKIP_BUILD:-}" ] || bash scripts/prepare-standalone.sh; put tests/e2e; bash scripts/e2e.sh client-path app-views zz-simulate "${ARGS[@]}" ;;
   buyback)
     export BB_PGURL="$PG/postgres" SESSION_SECRET="$(printf 'made-up %.0s' 1 2 3 4 5 6 | tr ' ' -)" INTERNAL_KEY_ID=local INTERNAL_KEY_SECRET="$(printf 'local-%.0s' 1 2 3 4 5 6)" TICK_SECRET=local-tick EMAIL_PROVIDER=fake TEXT_PROVIDER=fake APP_ENV=ci PAGE_CACHE=0 PAGE_CACHE_DIR=/tmp/sim-buyback-pages NEXT_PUBLIC_APP_URL=http://localhost:3107

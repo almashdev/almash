@@ -21,7 +21,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    outputs: { jobs: '${{ steps.p.outputs.jobs }}', minutes: '${{ steps.p.outputs.minutes }}' }
+    outputs: { jobs: '${{ steps.p.outputs.jobs }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,7 +66,8 @@ jobs:
           SIM_OUT: ${{ github.workspace }}/sim-out
           SIM_MODULES: /tmp/pw
           HUB_E2E_MODULES: /tmp/pw
-          SIM_MINUTES: ${{ needs.plan.outputs.minutes }}
+          SIM_MINUTES: ${{ matrix.minutes }}
+          SIM_PLAN: ${{ matrix.plan }}
           SIM_MIX: ${{ github.event_name == 'schedule' && '1' || '' }}
         run: bash simulate/run.sh ${{ matrix.build }} ${{ matrix.repo != '' && 'build' || '.' }} '${{ matrix.people }}'
       - if: always()
