@@ -1,6 +1,6 @@
 # collect: the finance agent asks for what customers owe (REQ-161)
 
-One line for each customer who owes, with the day of the next request. The finance agent asks at most six times in about three weeks, once a day, between 9 and 20 local time. It stops when they paid, named a day, asked something, or when somebody looks at their money. Everything starts off.
+One line for each customer who owes, with the day of the next request. The finance agent asks at most six times in about three weeks, once a day, between 9 and 20 local time. In any 30 days it asks at most eight times, also when they answer in between (`window_days`, `window_max`). It stops when they paid, named a day, asked something, or when somebody looks at their money. Everything starts off.
 
 | Part | What |
 | --- | --- |
@@ -19,11 +19,17 @@ One line for each customer who owes, with the day of the next request. The finan
 - `site`: the business's own reminder jobs. So it is while this part is off, and by itself again as soon as the agent is switched off or only previews.
 - `agent`: the switch is on and its agent runs. The jobs of the site stop, because each asks `app.collect_site_may_remind(item)` first.
 - What the site sent counts: `app._collect_reminded` gives those times, they are part of the six, and the wait starts at the last one. In the other direction the site waits 72 hours after a request of the agent.
-- "Do not chase", a named day and money that is being checked stop both.
+- "Do not chase", a named day and money that is being checked stop both. A stop on a person covers every item of theirs, small ones and other accounts too.
+- A named day holds for what was due when they named it, for both, until 10:00 the day after. What falls due later is asked for by itself, without the promised sum.
+- A question nobody answered holds the agent for as long as it takes. After 3 days a To do `collect_unanswered` asks for an answer. An item of the agents' inbox that ended as done counts as answered.
 
 ## Being checked is not owed
 
-These stop every request about everything that person owes, and the agent sees the reason without an amount: an e-Transfer with status `new` that carries their number, their full name or exactly the amount; a payment with status `pending`; cash that somebody only mentioned; and any `hold` of the business that starts with `being checked` (a transfer they told us about). So do an open refund and an open card dispute. Money that was given back stops the one item until a person looks at its total. Nobody is told that an order is paid: `app.collect_text_error` refuses those words, and also "your payment did not arrive".
+These stop every request about everything that person owes, and the agent sees the reason without an amount: an e-Transfer with status `new` that carries their number, their full name or exactly the amount; a payment with status `pending`; cash that somebody only mentioned; and any `hold` of the business that starts with `being checked` (a transfer they told us about). So do an open refund and an open card dispute. Money that was given back stops the one item, for the reminders of the site too and also while this part is off. A To do says so, and a person lowers the total or presses "It is owed" under Not asked. More given back later asks again. Nobody is told that an order is paid: `app.collect_text_error` refuses those words, and also "your payment did not arrive", words that give time ("pay later, no problem"), an amount above what is due beside owe, pay or due, and in a request every web or email address that is not the page of what they owe, with or without `https`. A smaller amount is taken only when the customer offered to pay it from now on.
+
+## A card dispute is answered once
+
+`answerDispute` claims, sends, and writes down the end. A timeout, or an end that could not be written down, leaves it `unknown`: it may have gone out. It is never sent again by itself. A To do asks a person to look at the card company and press "It went out" or "It did not go out" on Money owed.
 
 ## Wire it in, step by step
 
@@ -33,6 +39,7 @@ These stop every request about everything that person owes, and the agent sees t
 | Hook | Gives | Left as it is |
 | --- | --- | --- |
 | `_collect_owed_rows(now)` | the one amount, a row for each open item. `person`: the customer's id, never an address. `since` is needed. `open_cents` is all of it, `due_cents` what is due by now. A test record and what was never accepted are not listed | nobody owes |
+| `_collect_owed_near(item, now)` | the same rows for the customer of one item: that item and all else they owe, also on other accounts. Same query as the first hook, with the person of the item in the `where` | it works, and reads everybody for each reminder. **Write it** before step 3 |
 | `_collect_lines(item)` | what it is made of, paid parts with a minus. They must add up to `open_cents` | no lines are shown |
 | `_collect_keys(person)` | other accounts of this human and their conversations (`chat:<id>`), as the agents name them | the person alone |
 | `_collect_words(person, from)` | what was written and said, and by whom | no answer stops a request. **Must be written** |
@@ -45,12 +52,12 @@ These stop every request about everything that person owes, and the agent sees t
 
 3. **The site's own reminders.** In each job of the table below, before it sends: `continue when not app.collect_site_may_remind(r.id::text);` (with the same `item` as the hook). Use `pg_temp.patch_fn`. A reminder before the due day is no request for a debt: leave it.
 4. **Tick.** `select app.collect_watch()` every 20 minutes. It opens and closes the To dos.
-5. **To dos.** Put the business's own role on the rules: `update app.todo_rule set role = '<who calls>' where src = 'collect_no_answer'`, and `<Finance>` on `collect_check` and `cash_not_recorded`. Put its page in `collect_setting.page_url` and in `todo_rule.url`.
+5. **To dos.** Put the business's own role on the rules: `update app.todo_rule set role = '<who calls>' where src = 'collect_no_answer'`, and `<Finance>` on `collect_check`, `cash_not_recorded`, `collect_unanswered` and `collect_dispute`. Put its page in `collect_setting.page_url` and in `todo_rule.url`.
 6. **Settings**, one row in `app.collect_setting`: `agent`, `link_roles`, `see_roles` (the business's names), `gap_hours`, hours, `min_cents`, `at_once`, `per_day`, `ways`.
 7. **Route** `POST /api/staff/collect`: prove who asks, then `collectAction({ read: () => door('collect_page', by), act: (p) => door('collect_do', by, p) }, body)`. Put both names on the door's list.
 8. **Page** `/staff/collect`: `<CollectList money={money} day={day} link={(p) => '/staff/customers/' + p} />` and the css. One menu line "Money owed", for Finance and Admins.
 9. **Pay page**: `<OwedLines lines={lines} money={money} />` with `app.collect_lines(item, ask)`, after the page proved that it is theirs.
-10. **Phone app**: a view `/staff/collect` with `collectBlocks`, one person with `collectPersonBlocks` (acts `collect_stop` and `collect_resume`, which call `collectAction` with `stop` and `resume`), and `owedLineBlocks` under the amount on the pay screen.
+10. **Phone app**: a view `/staff/collect` with `collectBlocks`, one person with `collectPersonBlocks` (acts `collect_stop`, `collect_resume`, `collect_owed` and, on the list, `collect_dispute`, which call `collectAction` with `stop`, `resume`, `owed` and `dispute`), and `owedLineBlocks` under the amount on the pay screen.
 11. **Agent**: see the calls below.
 12. **Tests**: a row of each kind of debt against the business's own "what is owed"; each reminder job stays silent while the agent owns it; a role without money is refused.
 13. **Guide** for Finance: "Money owed shows who owes and when they are asked next. Stop asking needs a reason. A To do tells you whom to call."
@@ -78,15 +85,15 @@ The runner, the briefs and the role map are not in this part. `app.collect_agent
 | Call | Arguments | Answer |
 | --- | --- | --- |
 | `app.collect_work(role)` | the role | rows for `app._agent_work`: source `routine`, ref `collect:<person>@<day>` or `dispute:<id>@<day>`, kind `collect` or `dispute`. Empty for every other role |
-| `owes` (read) | `person` | `{person, owes: [{number, item, what, owed, one_link_at_most_cents, made_of, page}] or [{number, do_not_ask}], asked_on}` |
+| `owes` (read) | `person` | `{person, owes: [{number, item, what, owed, one_link_at_most_cents, made_of, page, they_pay_by}] or [{number, do_not_ask}], asked_on}` |
 | `check` (read) | `person, body, ask` | `{error}`, null when it may go out. For every message of an agent about money to somebody who owes |
 | `link` (do) | `item, cents` | `{url, cents, for}`, no more than is due. Finance and customer service |
 | `ask` (do) | `person, body` | `{sent, way, request}`. Only from its own item of today. Checks all again, then sends once |
 | `promised` (do) | `person, day` | `{quiet_until}`, 14 days at most |
 | `disputes` (read) | none | the disputes that wait, the earliest deadline first, with what is missing |
-| `answerDispute` (TypeScript) | the dispute id | claims (`dispute_claim`), sends, then `dispute_sent` or `dispute_failed` |
+| `answerDispute` (TypeScript) | the dispute id | claims (`dispute_claim`), sends, then `dispute_sent`, `dispute_failed` or `dispute_unknown`. `send` answers refused only on a clear no (4xx), and throws on a timeout or a fault of the card company |
 
-What the brief COLLECT has to say: read `owes` first; empty or `do_not_ask` sends nothing. They say they paid: ask once for the day and the name it was sent under, and hand back. Cash: ask for nothing, hand back. They question the amount: answer once with `made_of`, then hand back. Else at most three short sentences: what it is for, the amount, the link; a later one says something new. A part they offer is taken. A day they name: thank them and call `promised`. A plan, a lower price, a refund or a reproach is never the agent's.
+What the brief COLLECT has to say: read `owes` first; empty or `do_not_ask` sends nothing. They say they paid: ask once for the day and the name it was sent under, and hand back. Cash: ask for nothing, hand back. They question the amount: answer once with `made_of`, then hand back. Else at most three short sentences: what it is for, the amount, the link; a later one says something new. A part they offer is taken. A day they name: thank them and call `promised`. What has `they_pay_by` is not asked for. A plan, a lower price, a refund or a reproach is never the agent's.
 
 On an agent's tool list `ask`, `link` and `promised` are writes and need `owes` first. The other agents leave out of their follow-ups whoever `app.collect_rows()` lists.
 

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
-import { askCount, askNext, askOrder, heldWhy, needsPerson, ownerWords, totalOwed, type CollectPage, type CollectWords } from './model.ts';
+import { askCount, askNext, askOrder, doubtWords, heldWhy, needsPerson, ownerWords, totalOwed, type CollectPage, type CollectWords } from './model.ts';
 
 // Who owes, and who is not asked (REQ-161): for Finance and Admins. A tap on a row opens its details and "Stop asking". `endpoint` is the
 // business route that calls collectAction (./server.ts). `link` opens the customer's own record. Styles: @almash/kit/collect/collect.css.
@@ -26,6 +26,11 @@ export function CollectList({ endpoint = '/api/staff/collect', money, day, link,
     <div className="akc">
       <dl className="akc-top"><div><dt>Owed now</dt><dd>{money(totalOwed(rows))}</dd></div><div><dt>Needs a person</dt><dd>{todo}</dd></div></dl>
       <p className="akc-quiet">{ownerWords(page)}</p>
+      {page.disputes.length ? <ul>{page.disputes.map((d) => <li key={d.id} className="akc-held" data-todo>
+        <span className="akc-name">Card dispute <small>{d.number ?? d.id}</small></span><strong>{money(d.cents)}</strong><span className="akc-next">{doubtWords(d, w)}</span>
+        <button type="button" className="akc-b" disabled={busy} onClick={() => void act({ action: 'dispute', dispute: d.id, sent: true })}>It went out</button>
+        <button type="button" className="akc-b" disabled={busy} onClick={() => void act({ action: 'dispute', dispute: d.id, sent: false })}>It did not go out</button>
+      </li>)}</ul> : null}
       <div className="akc-tabs" role="group" aria-label="Show">
         <button type="button" aria-pressed={tab === 'asked'} onClick={() => setTab('asked')}>Who owes ({rows.length})</button>
         <button type="button" aria-pressed={tab === 'held'} onClick={() => setTab('held')}>Not asked ({page.held.length})</button>
@@ -47,6 +52,7 @@ export function CollectList({ endpoint = '/api/staff/collect', money, day, link,
         : page.held.length ? <ul>{page.held.map((h) => <li key={h.item} className="akc-held">
           <span className="akc-name">{link ? <a href={link(h.person)}>{h.name ?? h.number}</a> : h.name ?? h.number} <small>{h.number}</small></span><strong>{money(h.cents)}</strong><span className="akc-next">{heldWhy(h)}</span>
           {h.stop ? <button type="button" className="akc-b" disabled={busy} onClick={() => void act({ action: 'resume', id: h.stop!.id })}>Ask again</button> : null}
+          {h.gave_back ? <button type="button" className="akc-b" disabled={busy} title={`We gave back ${money(h.gave_back)}`} onClick={() => void act({ action: 'owed', item: h.item, gave_back: h.gave_back })}>It is owed</button> : null}
         </li>)}</ul> : <p>Everybody who owes is asked.</p>}
       {page.admin ? <details className="akc-settings"><summary>Settings</summary>{SWITCHES.map(([what, label]) => {
         const on = what === 'ask' ? page.on : what === 'cash' ? page.cash_on : page.disputes_on;

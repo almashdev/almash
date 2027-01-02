@@ -32,7 +32,7 @@ create function pg_temp.st(p_person text, h numeric default 0) returns text lang
 create function pg_temp.hold(p_item text) returns text language sql as $$ select hold from app.collect_owed(pg_temp.k()) where item = p_item $$;
 create function pg_temp.err(p_sql text) returns text language plpgsql as $$ declare j text; begin execute p_sql into j; return coalesce(j, 'null'); exception when others then return sqlerrm; end $$;
 create function pg_temp.wipe() returns void language sql as $$ delete from app.co_item where true; delete from app.co_line where true; delete from app.co_word where true; delete from app.co_mind where true; delete from app.co_way where true; delete from app.co_key where true; delete from app.co_sent where true;
-  delete from app.collect_ask where true; delete from app.collect_promise where true; delete from app.collect_stop where true; delete from app.collect_link where true; delete from app.agent_item where source_ref like 'collect:%'; $$;
+  delete from app.collect_ask where true; delete from app.collect_promise where true; delete from app.collect_stop where true; delete from app.collect_checked where true; delete from app.collect_link where true; delete from app.agent_item where source_ref like 'collect:%'; $$;
 delete from app.bank_receipt where status = 'new';
 select test.mk_staff('CoAdmin', 'admin', true), test.mk_staff('CoFin', 'finance'), test.mk_staff('CoSales', 'sales'), test.mk_staff('CoBot', 'finance'), test.mk_staff('CoCs', 'support');
 create temp table co_keep as select * from app.agent_role where role in ('finance', 'cs');
@@ -119,14 +119,33 @@ select test.eq('and no work', (select count(*) from app.collect_work('finance', 
 select pg_temp.wipe(); select pg_temp.owe('A1', 'ann', 30000);
 insert into app.co_word values ('ann', pg_temp.k(-5), 'customer', 'text', null, 'Is this right? I thought it was less');
 select test.eq('a question waits for our answer', pg_temp.st('ann'), 'waits for our answer');
+select test.eq('for as long as nobody answers', pg_temp.st('ann', 24 * 70), 'waits for our answer');
+select app.collect_watch(pg_temp.k(66));
+select test.eq('not three days yet: no To do', (select count(*) from app.todo where source = 'collect_unanswered:all' and done_at is null), 0::bigint);
+select app.collect_watch(pg_temp.k(68));
+select test.ok('after three days: a To do for Finance', (select role = 'finance' and detail like '%KT-A1: they wrote on June 10%' from app.todo where source = 'collect_unanswered:all' and done_at is null));
 insert into app.co_word values ('ann', pg_temp.k(-4), 'staff', 'text', null, 'Yes, it is the last week.'), ('ann', pg_temp.k(-3.9), 'customer', 'text', null, 'Ok thanks!');
 select test.eq('thanks is no question', pg_temp.st('ann'), 'due');
+select app.collect_watch(pg_temp.k(68));
+select test.eq('answered: it closes', (select count(*) from app.todo where source = 'collect_unanswered:all' and done_at is null), 0::bigint);
 select pg_temp.item('ann');
 select test.ok('a day they named', pg_temp.go('promised', '{"person": "ann", "day": "2026-06-12"}') like '%2026-06-12%');
 update app.agent_item set status = 'done' where status = 'running';
 select test.eq('is waited for', pg_temp.st('ann', 24), 'promised');
 select test.eq('the whole day', pg_temp.st('ann', 57), 'promised');
 select test.eq('then asked again the day after, from 10', pg_temp.st('ann', 71), 'due');
+-- something else falls due while the promise holds
+select pg_temp.owe('A9', 'ann', 7000, 20);
+select test.eq('what fell due later is asked for, the promised debt is not', (select state || ' ' || ask_cents || ' ' || ask_items::text || ' of ' || cents from app.collect_rows(pg_temp.k(30)) where person = 'ann'), 'due 7000 {A9} of 37000');
+select test.ok('the item names only that one', (select title like '%KT-A9' and detail not like '%KT-A1%' from app.collect_work('finance', pg_temp.k(30)) where ref like 'collect:ann%'));
+select test.ok('a request with the promised sum is refused', app.collect_text_error('ann', 'Hi Sam, $370.00 is open for KT-A1 and KT-A9.', true, pg_temp.k(30)) like '$370.00 is not what they owe. They owe $70.00 now.');
+select test.eq('the new one goes out', pg_temp.ask('ann', 'Hi Sam, $70.00 is open for KT-A9.', 30), '{"way": "text", "sent": true, "request": 1}');
+select test.eq('and is written down alone', (select items::text || cents from app.collect_ask where person = 'ann'), '{A9}7000');
+select app.collect_do(test.id('staff:CoAdmin'), '{"do": "switch", "on": false}');
+delete from app.collect_ask where person = 'ann';
+select test.eq('the site does the same, and both start again at the same hour', (select string_agg(app.collect_site_may_remind(i, pg_temp.k(h))::text, ' ' order by o) from (values (1, 'A1', 30), (2, 'A9', 30), (3, 'A1', 70.9), (4, 'A1', 71)) v(o, i, h)), 'false true false true');
+update app.collect_setting set is_on = true, started_at = pg_temp.k(-72);
+delete from app.co_item where item = 'A9'; delete from app.agent_item where source_ref like 'collect:%'; delete from app.co_sent where true;
 select pg_temp.item('ann');
 select test.ok('a far day is two weeks at most', pg_temp.go('promised', '{"person": "ann", "day": "2026-09-01"}', 0.5) like '%2026-06-24%');
 select test.ok('a day that is over is refused', pg_temp.go('promised', '{"person": "ann", "day": "2026-06-01"}') like 'That day is over%');
@@ -142,6 +161,26 @@ select test.ok('it stops the reminders of the site too', not app.collect_site_ma
 update app.collect_setting set is_on = true;
 select app.collect_do(test.id('staff:CoFin'), jsonb_build_object('do', 'resume', 'id', (select id from app.collect_stop)));
 select test.eq('and again', pg_temp.hold('B1'), null);
+-- a person: every item, the small ones and those of their other account too
+select pg_temp.owe('B2', 'bea', 300), pg_temp.owe('B3', 'beatwo', 200);
+insert into app.co_key values ('bea', 'beatwo'), ('beatwo', 'bea');
+update app.collect_setting set is_on = false;
+select test.ok('a small one is reminded by the site', app.collect_site_may_remind('B2', pg_temp.k()));
+select app.collect_do(test.id('staff:CoFin'), '{"do": "stop", "person": "bea", "why": "She moved away"}');
+select test.eq('do not chase a person: no item at all', (select count(*) from unnest(array['B1', 'B2', 'B3']) i where app.collect_site_may_remind(i, pg_temp.k())), 0::bigint);
+select test.ok('others go on', app.collect_site_may_remind('A1', pg_temp.k()));
+delete from app.collect_stop where true; delete from app.co_key where true; delete from app.co_item where item in ('B2', 'B3');
+-- one customer is read, not everybody
+create or replace function app._collect_owed_near(p_item text, p_now timestamptz) returns table (item text, number text, person text, names text[], what text, open_cents bigint, due_cents bigint, since timestamptz, url text, hold text)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$ select i.item, i.number, i.person, array[i.name], i.what, i.open_cents, i.due_cents, i.since, i.url, i.hold from app.co_item i where i.person = (select person from app.co_item where item = p_item) $$;
+begin;
+create or replace function app._collect_owed_rows(p_now timestamptz) returns table (item text, number text, person text, names text[], what text, open_cents bigint, due_cents bigint, since timestamptz, url text, hold text)
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$ begin raise exception 'everybody was read'; end $$;
+select test.ok('the site asks about one item: only that customer is read', app.collect_site_may_remind('A1', pg_temp.k())) ;
+select pg_temp.err('select app.collect_site_may_remind(''A1'', now())') as one \gset
+rollback;
+select test.eq('so it was', :'one', 'true');
+update app.collect_setting set is_on = true;
 insert into app.agent_person_only (conv) values ('bea');
 select test.eq('only a person writes', pg_temp.hold('B1'), 'only a person writes to this customer');
 delete from app.agent_person_only where conv = 'bea';
@@ -165,6 +204,19 @@ insert into app.payment (reference, kind, method, status, amount_cents, created_
 select test.ok('a payment under way', pg_temp.hold('A1') like 'being checked%');
 update app.payment set status = 'succeeded', captured_cents = 30000, refunded_cents = 100 where reference = 'A1';
 select test.ok('money given back: a person looks first', pg_temp.hold('A1') like 'we gave money back%');
+update app.collect_setting set is_on = false;
+select app.collect_watch(pg_temp.k());
+select test.ok('off: the site holds its reminder too, and a To do says so', not app.collect_site_may_remind('A1', pg_temp.k()) and (select detail like '%KT-A1: $300.00%' from app.todo where source = 'collect_check:all' and done_at is null));
+update app.collect_setting set is_on = true;
+select test.eq('the page says how much was given back', (select h ->> 'gave_back' from jsonb_array_elements(app.collect_page(test.id('staff:CoFin'), pg_temp.k()) -> 'held') h where h ->> 'item' = 'A1'), '100');
+select test.throws('another sum than the person saw is refused', $$select app.collect_do(test.id('staff:CoFin'), '{"do": "owed", "item": "A1", "gave_back": 50}')$$, 'changed since you opened it');
+select test.throws('Sales does not mark it', $$select app.collect_do(test.id('staff:CoSales'), '{"do": "owed", "item": "A1", "gave_back": 100}')$$, 'Only an Admin and Finance');
+select app.collect_do(test.id('staff:CoFin'), '{"do": "owed", "item": "A1", "gave_back": 100}');
+select test.eq('checked, it is owed: asked again', pg_temp.hold('A1'), null);
+select app.collect_watch(pg_temp.k());
+select test.eq('and the To do closes', (select count(*) from app.todo where source = 'collect_check:all' and done_at is null), 0::bigint);
+update app.payment set refunded_cents = 200 where reference = 'A1';
+select test.ok('more given back: a person looks again', pg_temp.hold('A1') like 'we gave money back%');
 update app.payment set refunded_cents = 0 where reference = 'A1';
 insert into app.payment_dispute (dispute_id, payment_id, status, amount_cents, evidence_due_at) select 'co_dp_1', id, 'needs_response', 30000, pg_temp.k(48) from app.payment where reference = 'A1';
 select test.eq('a card dispute', pg_temp.hold('A1'), 'a card dispute is open');
@@ -185,6 +237,15 @@ select test.ok('asked by the agent', pg_temp.ask('ann', 'Hi Sam, $300.00 is open
 update app.agent_role set enabled = false where role = 'finance';
 select test.ok('the agent goes off: the site waits three days, then goes on', not app.collect_site_may_remind('A1', pg_temp.k(70)) and app.collect_site_may_remind('A1', pg_temp.k(73)));
 update app.agent_role set enabled = true where role = 'finance';
+
+-- a limit for any 30 days, also when they answer in between
+select pg_temp.wipe(); select pg_temp.owe('A1', 'ann', 30000, -24 * 40);
+insert into app.co_mind select 'ann', pg_temp.k(-24 * d) from unnest(array[26, 24, 22, 20, 18, 16, 14, 12]) d;
+insert into app.co_word values ('ann', pg_temp.k(-24 * 11), 'customer', 'text', null, 'I look at it'), ('ann', pg_temp.k(-24 * 10.9), 'staff', 'text', null, 'Thank you.');
+select test.eq('eight in 30 days: none more, until the first is 30 days old', (select state || ' ' || asks || ' ' || round(extract(epoch from due_at - pg_temp.k()) / 86400) from app.collect_rows(pg_temp.k()) where person = 'ann'), 'resting 0 4');
+select test.eq('then again', pg_temp.st('ann', 24 * 4), 'due');
+delete from app.co_mind where at = pg_temp.k(-24 * 20);
+select test.eq('seven: one more', pg_temp.st('ann'), 'due');
 
 -- 6. the pay link asks no more than is owed
 select pg_temp.wipe(); select pg_temp.owe('A1', 'ann', 30000), pg_temp.owe('B1', 'bea', 8000);
@@ -216,8 +277,18 @@ select test.ok('refused: ' || t, pg_temp.say(t) is not null) from unnest(array[
   'To pay: $310.00.', 'You owe $700.00 for seven days.', 'Please pay what is open.', 'Pay $300.00 or we call the police.', 'This goes to a collection agency: $300.00.', 'Final notice: $300.00 is open.', 'A late fee comes on top of the $300.00.',
   'Pay $300.00 today and get a discount.', 'You can pay the $300.00 in two parts.', 'We can do a payment plan for the $300.00.', 'We will charge your card $300.00.', 'We take the $300.00 from your card on file.', 'Feel free to pay the $300.00 today.', 'We received your payment of $300.00.', 'Your booking is paid, $300.00.',
   'We have not received your payment of $300.00.', 'Your transfer of $300.00 did not arrive.', 'You ignored our message about the $300.00.', 'You have not paid the $300.00.', 'We will cancel your booking: $300.00 is open.', 'We waived the cleaning: $300.00 is open.', 'Hi. We write again. It is about the booking. The sum is $300.00. Please pay. Thanks.',
-  'We sent the $300.00 to a lawyer.', 'To pay: $300.00. https://elsewhere.example.test/pay', 'To pay: $300.00 ' || chr(8212) || ' thanks.']) t;
-select test.ok('a total or a paid part is never said to be the debt, in an answer too', pg_temp.say('You owe $700.00 for seven days.', false) like '$700.00 is not what they owe%');
+  'You owe $700.00 for seven days, of which $300.00 is open.', 'Please pay CAD 700 today. $300.00 is open.', 'Please pay 700,00 $ for seven days, $300.00 is open.', 'The $700.00 is due, and $300.00 is open.',
+  'Pay the $300.00 later, no problem.', 'You can pay the $300.00 whenever you like.', 'No rush with the $300.00.', 'Take your time: $300.00 is open.', 'The $300.00 is open. The money can wait.',
+  'To pay: $300.00 at elsewhere.example.test/pay', 'To pay: $300.00 on www.elsewhere.test.', 'Send the $300.00 to pay@elsewhere.test', 'We sent the $300.00 to a lawyer.', 'To pay: $300.00. https://elsewhere.example.test/pay', 'To pay: $300.00 ' || chr(8212) || ' thanks.']) t;
+select test.eq('their page without https is their page', pg_temp.say('To pay: $300.00 at shop.example.test/i/A1.'), null);
+select test.eq('no later than is no gift of time', pg_temp.say('Hi Sam, please pay the $300.00 no later than Friday.'), null);
+select test.eq('amount: ' || t, app._collect_amounts(t), w::bigint[]) from (values ('CAD 700', '{70000}'), ('USD: 1,200.50', '{120050}'), ('CAD $700', '{70000}'), ('700,50 $', '{70050}'), ('700 CAD 3 days', '{70000}'), ('$300.00 CAD 2 days', '{30000}'), ('KT-700 in 2027', '{}')) v(t, w);
+select test.ok('"CAD 300 is due" is a request', app.collect_asks('CAD 300 is due for the booking'));
+select test.eq('beside owe, pay or due: ' || t, app._collect_beside(t), w::bigint[]) from (values ('You owe $700.50.', '{70050}'), ('Seven days $700.00 and cleaning $50.00, less what you paid: $300.00 is open.', '{}'), ('CAD 700 is due', '{70000}'), ('The total was $750.00. Please pay $300.00.', '{30000}'), ('The total is $750.00 and you pay $300.00.', '{30000}'), ('$1,200.00 is what you owe', '{120000}'), ('700 dollars, please pay', '{}')) v(t, w);
+select test.eq('offered: ' || t, app._collect_offers(t), w::bigint[]) from (values ('I can send $120 on Friday', '{12000}'), ('I''ll pay $120.50 tomorrow', '{12050}'), ('I''m sending $120 tonight', '{12000}'), ('I paid $120 yesterday', '{}'), ('You said it was $120', '{}'), ('I can''t pay $120', '{}'), ('Can you send me $120?', '{}'), ('I paid $120, and I can pay $80 on Friday', '{8000}'), ('I can see $120 was charged', '{}'), ('Je peux payer 120 $ vendredi', '{12000}')) v(t, w);
+insert into app.co_word values ('ann', pg_temp.k(-45), 'customer', 'text', null, 'I paid $150 already'), ('ann', pg_temp.k(-44), 'staff', 'text', null, 'Thank you.');
+select test.ok('what they paid is no offer', pg_temp.say('Hi Sam, you can pay the $150.00 on your page.') like '$150.00 is not what they owe%');
+select test.ok('a total or a paid part is never said to be the debt, in an answer too', pg_temp.say('You owe $700.00 for seven days.', false) like '$700.00 is more than is due%');
 insert into app.co_word values ('ann', pg_temp.k(-40), 'customer', 'text', null, 'I can send $120 on Friday'), ('ann', pg_temp.k(-39), 'staff', 'text', null, 'Thank you.');
 select test.eq('the part they offered is taken', pg_temp.say('Thank you Sam. You can pay the $120.00 here: https://shop.example.test/i/A1'), null);
 select test.ok('asked once', pg_temp.ask('ann', 'Hi Sam, $300.00 is open for KT-A1.') like '%true%', (select string_agg(state || due_at, ',') from app.collect_rows(pg_temp.k())));
@@ -301,9 +372,26 @@ select test.ok('only the finance agent', pg_temp.go('dispute_claim', '{"dispute"
 select test.ok('after the deadline: refused', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 49) like 'The deadline%');
 select test.ok('claimed', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}') like '%KT-D1%');
 select test.ok('not twice at once', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 0.1) like 'It is being sent now%');
-select test.ok('again after 15 minutes when it broke', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 0.3) like '%KT-D1%');
+select test.ok('a clear no of the card company: it may go again', pg_temp.go('dispute_failed', '{"dispute": "co_dp_2"}', 0.1) like '%true%' and pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 0.1) like '%due_at%');
+-- it broke off: nobody knows
+select test.ok('never again by itself, also when nobody said that it broke', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 0.5) like 'Nobody knows whether%' and not exists (select 1 from app.collect_work('finance', pg_temp.k(0.5)) where kind = 'dispute'));
+select test.ok('unknown', pg_temp.go('dispute_unknown', '{"dispute": "co_dp_2", "ref": "ev0"}', 0.2) like '%true%' and pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 0.21) like 'Nobody knows whether%');
+select test.ok('the agent cannot clear it', pg_temp.go('dispute_failed', '{"dispute": "co_dp_2"}', 0.3) like 'Claim the dispute first%' and pg_temp.go('dispute_sent', '{"dispute": "co_dp_2"}', 0.3) like 'Claim the dispute first%');
+select app.collect_watch(pg_temp.k(0.3));
+select test.ok('a To do with the reference', (select role = 'finance' and detail like '%KT-D1: $50.00, deadline June 12%reference ev0' from app.todo where source = 'collect_dispute:all' and done_at is null));
+select test.eq('it stands on the page', app.collect_page(test.id('staff:CoFin'), pg_temp.k(0.3)) #>> '{disputes,0,id}', 'co_dp_2');
+select test.throws('Sales does not clear it', $$select app.collect_do(test.id('staff:CoSales'), '{"do": "dispute", "dispute": "co_dp_2", "sent": false}')$$, 'Only an Admin and Finance');
+select app.collect_do(test.id('staff:CoFin'), '{"do": "dispute", "dispute": "co_dp_2", "sent": false}');
+select test.throws('once', $$select app.collect_do(test.id('staff:CoFin'), '{"do": "dispute", "dispute": "co_dp_2", "sent": false}')$$, 'settled already');
+select app.collect_watch(pg_temp.k(0.3));
+select test.eq('the To do closes', (select count(*) from app.todo where source = 'collect_dispute:all' and done_at is null), 0::bigint);
+select test.ok('a person said that it did not go out: now it may', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 0.3) like '%due_at%');
 select test.ok('sent', pg_temp.go('dispute_sent', '{"dispute": "co_dp_2", "ref": "ev1"}', 0.35) like '%true%');
 select test.ok('one answer', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 1) like '%takes one answer%');
+update app.collect_dispute set sent_at = null, unknown_at = pg_temp.k(0.4) where dispute_id = 'co_dp_2';
+select app.collect_do(test.id('staff:CoFin'), '{"do": "dispute", "dispute": "co_dp_2", "sent": true}');
+select test.ok('a person said that it went out: answered', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 1) like '%takes one answer%');
+update app.collect_dispute set sent_at = pg_temp.k(0.4) where dispute_id = 'co_dp_2';
 update app.payment_dispute set status = 'under_review' where dispute_id = 'co_dp_2'; update app.payment_dispute set status = 'needs_response' where dispute_id = 'co_dp_2';
 update app.collect_dispute set reopened_at = pg_temp.k(2) where dispute_id = 'co_dp_2' and reopened_at is not null;
 select test.ok('asked again by the card company: one more', pg_temp.go('dispute_claim', '{"dispute": "co_dp_2"}', 3) like '%KT-D1%');
