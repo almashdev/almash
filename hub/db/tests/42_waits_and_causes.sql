@@ -155,3 +155,29 @@ select test.eq('and again after that', pg_temp.told('health-strain-wca'), '2/2')
 select app.server_alert('health-strain-server', true, 'x');
 select test.eq('the whole server has no business', (select title || ' ' || url from hub.alert where ext_id = 'hub:server:health-strain-server'), 'The Almash server is close to its limit /businesses');
 select app.server_alert('health-strain-server', false, null); select app.server_alert('health-strain-wca', false, null); select app.server_alert('health-container-x', false, null);
+
+-- one business, one matter: several faults of a site that is down are one message, with the worst first
+create function pg_temp.raise(p_key text, p_minutes int, p_message text default 'x') returns void language sql as $$
+  select app.server_alert(p_key, true, p_message);
+  update hub.alert set raised_at = now() - make_interval(mins => p_minutes) where ext_id = 'hub:server:' || p_key $$;
+create function pg_temp.sent(p_biz text) returns bigint language sql as $$
+  select count(*) from hub.push_outbox where staff_id = test.id('staff:wc_owner') and dedupe_key like 'server-alert:%' and app._server_alert_business(split_part(dedupe_key, ':', 4)) = p_biz $$;
+select test.mk_business('wcd');
+select pg_temp.raise('health-tick-stale-wcd', 5, 'the minute tick of wcd is late'); select pg_temp.raise('health-healthz-wcd', 1, 'wcd /healthz does not answer');
+select app.server_alert_tell();
+select test.eq('something worse is a minute old: wait for it', pg_temp.sent('wcd'), 0::bigint);
+select pg_temp.raise('health-healthz-wcd', 5, 'wcd /healthz does not answer'); select pg_temp.raise('health-container-wcd-web-blue', 5, 'container wcd-web-blue is exited'); select pg_temp.raise('health-db-wcd', 5); select pg_temp.raise('tick-wcd', 5);
+select app.server_alert_tell(); select app.server_alert_tell();
+select test.eq('five faults of one site are one message', pg_temp.sent('wcd'), 1::bigint);
+select test.ok('it names the worst, and lists the rest', exists (select 1 from hub.email_outbox where template = 'staff_server_alert' and subject = 'Wcd does not answer' and text like '%wcd /healthz does not answer%Also: container wcd-web-blue is exited%the minute tick of wcd is late%'));
+select pg_temp.raise('health-memory-wcd', 5); select pg_temp.raise('health-container-wcd-auth', 5); select app.server_alert_tell();
+select test.eq('what follows within two hours is silent', pg_temp.sent('wcd'), 1::bigint);
+select test.eq('another business is another matter', pg_temp.sent('wcb'), 0::bigint);
+-- near its limit, then down: told once more
+select app.server_alert('health-strain-wcb', true, 'x'); select app.server_alert_tell();
+select pg_temp.raise('health-healthz-wcb', 5); select pg_temp.raise('health-db-wcb', 5); select app.server_alert_tell(); select app.server_alert_tell();
+select test.eq('a site near its limit that goes down is told once more', pg_temp.sent('wcb'), 2::bigint);
+select app.server_alert('health-healthz-wcb', false, null); select app.server_alert('health-strain-wcb', false, null); select app.server_alert('health-strain-wcb', true, 'x'); select app.server_alert_tell();
+select test.eq('and not again when it is only near its limit after that', pg_temp.sent('wcb'), 2::bigint);
+select test.eq('a program of the whole server is no business', app._server_alert_business('health-container-wcb-agents'), null);
+update hub.alert set cleared_at = now() where ext_id like 'hub:server:%' and cleared_at is null;

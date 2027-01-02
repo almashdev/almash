@@ -266,7 +266,8 @@ alert() {
   fi
   hook=$(env_get "$(env_file ops)" ALERT_WEBHOOK_URL)
   if [ -n "$hook" ] && curl -fsS -m 10 -X POST "$hook" -H 'content-type: application/json' --data "$body" > /dev/null 2>&1; then return 0; fi
-  # nobody was told of this fault: the next look tells it, not the one in half an hour
-  [ "$kind" != fault ] || rm -f "$f"
+  # this time nobody heard it: the next look tells it, not the one in half an hour. The file stays, because an earlier try may have
+  # reached the hub: without the file its alert would never be cleared
+  [ "$kind" != fault ] || echo 0 > "$f"
   return 0
 }
