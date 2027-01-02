@@ -1,0 +1,75 @@
+name: server-update
+run-name: server-update ${{ inputs.action }} ${{ inputs.part }}
+
+# The next version of the database, Caddy or Node image on the Almash server (REQ-150, infra/lib/update.sh; steps and versions in
+# docs/changes/server-update.md). By hand only, never from a schedule. This log is public: yes, no and counts.
+#   rehearse  tries the version on a restored copy of the last backup (Caddy, Node: beside the live one); the live one keeps running
+#   live      puts the rehearsed version live, 3 to 5 am Toronto, and goes back by itself when something is wrong. Needs confirm
+#   back      the version of before, by hand. Needs confirm
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [rehearse, live, back]
+        default: rehearse
+      part:
+        description: Which one
+        type: choice
+        options: [db, caddy, node]
+      version:
+        description: "rehearse: the full version, such as 17.12.0.013. live takes the one that was rehearsed"
+        type: string
+        default: ''
+      confirm:
+        description: "live and back: type UPDATE. They change the live server"
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-update
+  cancel-in-progress: false
+
+env:
+  SERVER_HOST: ${{ secrets.SERVER_HOST }}
+  SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+
+jobs:
+  rehearse:
+    if: inputs.action == 'rehearse'
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    environment: production
+    env:
+      ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: infra
+      - name: Try the version on a copy
+        env:
+          PART: ${{ inputs.part }}
+          VERSION: ${{ inputs.version }}
+        run: infra/server/update.sh rehearse "$PART" "$VERSION"
+
+  live:
+    if: inputs.action != 'rehearse' && inputs.confirm == 'UPDATE' && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    environment: production
+    env:
+      ALMASH_SSH_KEY: ${{ secrets.ALMASH_SSH_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: infra
+      - name: Update the live one, or go back
+        env:
+          ACTION: ${{ inputs.action }}
+          PART: ${{ inputs.part }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: infra/server/update.sh "$ACTION" "$PART" "$CONFIRM"

@@ -76,4 +76,4 @@ sudo /opt/almash/share/pg/test-isolation.sh          # every pair refused, own d
 - Docker packages are held back from unattended upgrades (they restart every container): upgrade them by hand in a
   quiet hour, `apt-get install --only-upgrade docker-ce docker-ce-cli containerd.io docker-compose-plugin`.
 - A pending reboot shows in `almash health`; reboot in a quiet hour (containers restart by themselves).
-- Postgres image updates: change `PG_IMAGE` in `infra/compose/pg/.env` (same major only), deploy infra with `up`.
+- Postgres and Caddy image updates: `almash update` (docs/changes/server-update.md). An infra deploy keeps the version the server has.

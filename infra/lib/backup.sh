@@ -237,10 +237,11 @@ backup_files() {
 # ---------------------------------------------------------------- wal-g (cluster point in time)
 # wal-g runs in a throwaway container that shares the postgres container's network and socket, as the postgres
 # user's uid (peer authentication through the socket: the superuser has no network login), and sees the data
-# directory at Postgres' own path, read only.
+# directory at Postgres' own path, read only. `walg bash -c ...` runs a line of shell there, with wal-g in its path.
 walg() {
   [ -s "$WALG_ENV" ] || die "wal-g is not configured (almash backup configure)"
-  local uid gid pw envs=() v
+  local uid gid pw envs=() v run=(/usr/local/bin/wal-g "$@")
+  [ "${1:-}" != bash ] || run=("$@")
   uid=$(docker exec "$PG_CONTAINER" id -u postgres)
   gid=$(docker exec "$PG_CONTAINER" id -g postgres)
   # the throwaway image does not know the postgres uid (wal-g stops with "unknown userid"): give it a passwd line
@@ -253,7 +254,7 @@ walg() {
     -e PGHOST=/var/run/postgresql -e PGUSER="$PG_SUPERUSER" -e PGDATABASE=postgres -e PGDATA=/var/lib/postgresql/data \
     -v "$A/data/pg:/var/lib/postgresql/data:ro" -v "$A/run/pg-socket:/var/run/postgresql" -v "$A/backup/wal-spool:/wal-spool" \
     -v "$A/bin/wal-g:/usr/local/bin/wal-g:ro" -v /etc/ssl/certs:/etc/ssl/certs:ro -v "$B/pitr:$B/pitr" \
-    -v "$pw:/etc/passwd:ro" "$WALG_RUN_IMAGE" /usr/local/bin/wal-g "$@" || rc=$?
+    -v "$pw:/etc/passwd:ro" "$WALG_RUN_IMAGE" "${run[@]}" || rc=$?
   rm -f "$pw"
   return "$rc"
 }
@@ -291,40 +292,67 @@ backup_base() {
   fi
 }
 
+# The restored copy of the cluster ($B/pitr/data) in a throwaway container with no network, for pitr-test and for the
+# rehearsal of a software update (lib/update.sh). It starts with the settings of compose/pg, smaller, and never archives.
+PITR_NAME=almash-pitr-test
+pitr_start() { # pitr_start <image> [postgres args]
+  local img="$1"; shift
+  # hot_standby off: with fewer connections than the live server Postgres refuses to replay its change log otherwise
+  docker run -d --name "$PITR_NAME" --network none --memory 1g --cpus 2 --shm-size 256m -e POSTGRES_PASSWORD=unused \
+    -v "$B/pitr/data:/var/lib/postgresql/data" -v "$A/data/pg-conf:/etc/almash:ro" -v almash-pg_pg-config:/etc/postgresql-custom:ro \
+    "$img" postgres -c config_file=/etc/postgresql/postgresql.conf -c hba_file=/etc/almash/pg_hba.conf -c ident_file=/etc/almash/pg_ident.conf \
+    -c unix_socket_directories=/var/run/postgresql -c shared_buffers=512MB -c max_connections=30 -c hot_standby=off -c archive_mode=off \
+    -c restore_command=false -c recovery_target_action=promote "$@" > /dev/null
+}
+pitr_psql() { local db="$1"; shift; docker exec -i -u postgres "$PITR_NAME" psql -XAtq -h /var/run/postgresql -U "$PG_SUPERUSER" -d "$db" "$@"; }
+pitr_ready() { # pitr_ready <seconds>: it answers and has finished its recovery
+  local i
+  for i in $(seq 1 "$1"); do
+    [ "$(pitr_psql postgres -c 'select not pg_is_in_recovery()' 2>/dev/null)" != t ] || return 0
+    sleep 1
+  done
+  echo "not ready after $i seconds" >&2; docker logs --tail 30 "$PITR_NAME" >&2; return 1
+}
+pitr_remove() { docker rm -f "$PITR_NAME" > /dev/null 2>&1 || true; rm -rf "$B/pitr"; }
+
+# pitr_first: the change log file that the newest base backup starts with
+pitr_first() {
+  local f; f=$(walg backup-list --json --detail 2>/dev/null | jq -r 'sort_by(.start_time) | last | .wal_file_name') || return 1
+  [[ "$f" =~ ^[0-9A-F]{24}$ ]] && echo "$f"
+}
+# every change log file from the one a base backup starts with, until the archive has no next one (runs where wal-g runs)
+# shellcheck disable=SC2016 # expanded there
+PITR_FETCH='f=$0; to=$1; mkdir -p "$to"; tli=${f:0:8}; log=$((16#${f:8:8})); seg=$((16#${f:16:8})); miss=0
+  while [ "$miss" -lt 2 ]; do
+    f=$(printf "%s%08X%08X" "$tli" "$log" "$seg")
+    if wal-g wal-fetch "$f" "$to/$f" > /dev/null 2>&1; then miss=0; else miss=$((miss + 1)); fi
+    seg=$((seg + 1)); if [ "$seg" -gt 255 ]; then seg=0; log=$((log + 1)); fi
+  done'
+
 # Point-in-time test (spec 5.2, monthly, by hand): the newest base backup plus every archived WAL file into a
 # scratch data directory, replayed in a throwaway container with no network, to the end of the archive or to
 # --target "YYYY-MM-DD HH:MM:SS+00". Prints the tables and rows of each database in the copy; --keep leaves it up.
 backup_pitr_test() {
-  local target="" keep="" name=almash-pitr-test w img uid i
+  local target="" keep="" w="$B/pitr" first uid rc=()
   while [ $# -gt 0 ]; do case "$1" in --target) target="$2"; shift 2 ;; --keep) keep=1; shift ;; *) die "pitr-test: unknown $1" ;; esac; done
-  w="$B/pitr"; img=$(docker inspect -f '{{.Config.Image}}' "$PG_CONTAINER")
-  docker rm -f "$name" > /dev/null 2>&1 || true
-  rm -rf "$w"; install -d -m 700 "$w"
+  pitr_remove; install -d -m 700 "$w"
   uid=$(docker exec "$PG_CONTAINER" id -u postgres); chown "$uid" "$w"
   pg_super postgres -Atc 'select pg_switch_wal()' > /dev/null; sleep 5; backup_wal_push
   walg backup-fetch "$w/data" LATEST
-  touch "$w/data/recovery.signal"
-  local rc=(-c archive_mode=off -c "restore_command=/usr/local/bin/wal-g wal-fetch %f %p" -c recovery_target_action=promote
-    -c shared_buffers=512MB -c max_connections=30 -c "hba_file=/etc/almash/pg_hba.conf" -c "ident_file=/etc/almash/pg_ident.conf")
-  [ -n "$target" ] && rc+=(-c "recovery_target_time=$target")
-  local envs=() v
-  for v in $(grep -oE '^[A-Z_][A-Z0-9_]*=' "$WALG_ENV" | tr -d '='); do envs+=(-e "$v=$(env_get "$WALG_ENV" "$v")"); done
-  # it needs the network for wal-fetch (the bucket) but has no business network and no published port
-  docker run -d --name "$name" --memory 1g "${envs[@]}" -v "$w/data:/var/lib/postgresql/data" \
-    -v "$A/data/pg-conf:/etc/almash:ro" -v "$A/bin/wal-g:/usr/local/bin/wal-g:ro" "$img" postgres "${rc[@]}" > /dev/null
-  for i in $(seq 1 180); do
-    docker exec -u postgres "$name" psql -XAtq -h /var/run/postgresql -U "$PG_SUPERUSER" -d postgres -c 'select not pg_is_in_recovery()' 2>/dev/null | grep -q t && break
-    sleep 5
-    [ "$i" = 180 ] && { docker logs --tail 30 "$name" >&2; die "recovery did not finish in 15 minutes"; }
-  done
+  first=$(pitr_first) || die "no base backup is listed"
+  walg bash -c "$PITR_FETCH" "$first" "$w/data/pg_wal"
+  touch "$w/data/recovery.signal"; chown -R "$uid" "$w/data"; chmod 700 "$w/data"
+  [ -z "$target" ] || rc=(-c "recovery_target_time=$target")
+  pitr_start "$(docker inspect -f '{{.Config.Image}}' "$PG_CONTAINER")" "${rc[@]}"
+  pitr_ready 900 || die "recovery did not finish in 15 minutes"
   local s db
   for s in $(reg_slugs); do
     db=$(reg_get "$s" db)
-    printf '%s;\n' "$COUNT_SQL" | docker exec -i -u postgres "$name" psql -XAtq -h /var/run/postgresql -U "$PG_SUPERUSER" -d "$db" 2>/dev/null |
+    printf '%s;\n' "$COUNT_SQL" | pitr_psql "$db" 2>/dev/null |
       jq -c --arg db "$db" '{db: $db, tables: length, rows: ([.[].rows] | add // 0)}' || echo "{\"db\":\"$db\",\"missing\":true}"
   done
-  if [ -n "$keep" ]; then say "kept: docker exec -it $name psql -U $PG_SUPERUSER (remove: docker rm -f $name; rm -rf $w)"
-  else docker rm -f "$name" > /dev/null; rm -rf "$w"; fi
+  if [ -n "$keep" ]; then say "kept: docker exec -it -u postgres $PITR_NAME psql -h /var/run/postgresql -U $PG_SUPERUSER (remove: docker rm -f $PITR_NAME; rm -rf $w)"
+  else pitr_remove; fi
   job_run backup-pitr cluster ok "{\"target\":\"${target:-end}\"}"
 }
 

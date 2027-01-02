@@ -24,11 +24,13 @@
 #   almash job <slug> <name> <dir>              one allowlisted data job (infra/lib/jobs.sh), run by the server-job workflow
 #   almash tick                                  POSTs every deployed business's minute tick (almash-tick.timer, every minute)
 #   almash heal                                  the heal agent: reports each business to its self-healing, runs its server fixes
+#   almash update rehearse <db|caddy|node> <version>, then almash update live|back <db|caddy|node> --confirm UPDATE
+#                                                the next version of a shared image: tried on a copy, then live (lib/update.sh)
 set -euo pipefail
 umask 077
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 LIB="${ALMASH_LIB:-$(cd "$(dirname "$SELF")/.." && pwd)/lib}"
-for f in common db migrate backup drive deploy ops tls crawl heal invites-compare jobs hub-link tiles; do
+for f in common db migrate backup drive deploy ops update tls crawl heal invites-compare jobs hub-link tiles; do
   # shellcheck source=/dev/null
   . "$LIB/$f.sh"
 done
@@ -53,6 +55,7 @@ case "$cmd" in
   cert) cmd_cert "$@" ;;
   heal) cmd_heal ;;
   tick) cmd_tick ;;
+  update) cmd_update "$@" ;;
   ""|-h|--help|help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

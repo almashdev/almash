@@ -163,6 +163,7 @@ The server no longer runs a language model (REQ-086, Dec 11). Every business rea
 
 - **Reboots:** security updates install by themselves, with no automatic reboot. `almash health` notes a pending reboot. Do it in a quiet hour with `sudo reboot`; every container comes back by itself.
 - **Server tooling changes:** use the `infra` workflow with `deploy: true`. It runs `bootstrap.sh`, which is idempotent; add `up: true` when compose files changed. Or re-run `server-provision` with steps `bootstrap` then `stack`.
+- **The database, Caddy and Node versions:** the `server-update` workflow, by hand: rehearse, then live with a confirm. Steps in `docs/changes/server-update.md`. Merge a new image value only after the live step.
 - **A new app:** add a line to `businesses.conf`, `dns.conf` and `repos.conf`, then run `server-provision` (steps `github`, then `stack`, then `certs`).
 - **By hand:** SSH in as the admin user, then:
   - `sudo almash health`

@@ -31,6 +31,9 @@ say() { echo "[bootstrap] $*"; }
 changed() { CHANGES=$((CHANGES + 1)); say "changed: $*"; }
 
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+# never beside `almash update` or `almash up` (stack_lock in lib/common.sh): let go before this script's own `almash up`
+install -d -m 700 "$A/state"; exec 4> "$A/state/stack.lock"
+flock -w 600 4 || { echo "an update of a shared image or an almash up is running: run this again when it is done" >&2; exit 1; }
 # shellcheck disable=SC1091
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = 24.04 ] || say "WARNING: written for Ubuntu 24.04, this is ${PRETTY_NAME:-unknown}"
@@ -230,15 +233,23 @@ put "$SRC/bin/almash" "$A/bin/almash" 755 || true
 put "$SRC/bin/almash-ssh-gate" "$A/bin/almash-ssh-gate" 755 || true
 for f in "$SRC"/lib/*.sh; do put "$f" "$A/lib/$(basename "$f")" 644 || true; done
 [ -L /usr/local/bin/almash ] || { ln -sf "$A/bin/almash" /usr/local/bin/almash; changed /usr/local/bin/almash; }
+# keep_image <src> <dst> <start of the line>: src, with that line as dst has it. Once the server has a database or a Caddy, only
+# `almash update` changes its version: it tries it first and has a way back (REQ-150, docs/changes/server-update.md)
+keep_image() {
+  local have; have=$(grep -m1 -E "$3" "$2" 2>/dev/null || true)
+  [ -n "$have" ] || { cat "$1"; return 0; }
+  grep -qxF -- "$have" "$1" || say "NOTE: the server keeps its own version:${have##*=}; infra/ names another one (docs/changes/server-update.md)" >&2
+  sed -E "s#$3.*#$have#" "$1"
+}
 # compose files; each project's .env keeps the values the helper added (only the committed names are replaced)
 put "$SRC/compose/pg/docker-compose.yml" "$A/compose/pg/docker-compose.yml" 644 || true
 put "$SRC/compose/pg/wal-archive.sh" "$A/compose/pg/wal-archive.sh" 755 || true
-put "$SRC/compose/edge/docker-compose.yml" "$A/compose/edge/docker-compose.yml" 644 || true
+put <(keep_image "$SRC/compose/edge/docker-compose.yml" "$A/compose/edge/docker-compose.yml" '^    image: caddy:') "$A/compose/edge/docker-compose.yml" 644 || true
 put "$SRC/compose/hub/docker-compose.yml" "$A/compose/hub/docker-compose.yml" 644 || true
 merge_env() { # committed defaults into the server's .env, keeping keys the helper wrote
   local src="$1" dst="$2" t
   t=$(mktemp)
-  { grep -E '^[A-Z]' "$src"; [ -f "$dst" ] && grep -E '^[A-Z]' "$dst" | grep -vE "^($(grep -oE '^[A-Z_0-9]+' "$src" | paste -sd'|'))="; } > "$t" || true
+  { keep_image "$src" "$dst" '^PG_IMAGE=' | grep -E '^[A-Z]'; [ -f "$dst" ] && grep -E '^[A-Z]' "$dst" | grep -vE "^($(grep -oE '^[A-Z_0-9]+' "$src" | paste -sd'|'))="; } > "$t" || true
   put "$t" "$dst" 644 || true; rm -f "$t"
 }
 merge_env "$SRC/compose/pg/.env" "$A/compose/pg/.env"
@@ -273,6 +284,7 @@ if [ -s "$A/backup/walg.env" ]; then
 fi
 
 if [ -n "$UP" ]; then
+  exec 4>&-
   "$A/bin/almash" up pg
   "$A/bin/almash" up edge
 fi
