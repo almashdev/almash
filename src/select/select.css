@@ -1,0 +1,42 @@
+/* The searchable list of every drop-down (SelectSearch.tsx). Its two colours come from the field it opens for. */
+.ss, .ss-shade { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; z-index: 2147482000; box-sizing: border-box; }
+.ss { display: flex; flex-direction: column; overflow: hidden; background: var(--ss-bg, #fff); color: var(--ss-fg, #111); font-size: 1rem; line-height: 1.35; text-align: left;
+  --ss-line: color-mix(in srgb, var(--ss-fg, #111) 18%, var(--ss-bg, #fff)); --ss-soft: color-mix(in srgb, var(--ss-fg, #111) 9%, var(--ss-bg, #fff));
+  border: 1px solid var(--ss-line); border-radius: min(var(--r-3, 12px), 12px); box-shadow: 0 18px 50px -12px rgb(0 0 0 / .45); animation: ss-in 120ms ease-out; }
+.ss *, .ss *::before { box-sizing: border-box; }
+.ss [hidden] { display: none !important; }
+.ss__head { flex: none; padding: .5rem .5rem 0; }
+.ss__head:not(:has(.ss__find:not([hidden]))) { padding: 0; }
+.ss__name { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ss__shut { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); font: inherit; color: inherit; background: none; cursor: pointer; }
+.ss__shut:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.ss__find { display: block; width: 100%; min-height: 44px; margin: 0; padding: .5rem .75rem; font: inherit; font-size: 1rem; color: inherit; background: transparent; border: 1px solid var(--ss-line); border-radius: 8px; outline: none; box-shadow: none; appearance: none; }
+.ss__find::placeholder { color: inherit; opacity: .72; }
+.ss__find:focus { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.ss__note { flex: none; margin: 0; padding: .5rem 1rem .25rem; font-size: .875rem; }
+.ss__note:empty { display: none; }
+.ss__list { flex: 1 1 auto; min-height: 0; margin: 0; padding: .375rem; list-style: none; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.ss__group { margin: 0; padding: .625rem .625rem .25rem; font-size: .8125rem; font-weight: 700; }
+.ss__one { position: relative; display: block; min-height: 40px; margin: 0; padding: .5625rem 2rem .5625rem .625rem; border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; user-select: none; -webkit-tap-highlight-color: transparent; }
+.ss__one::before { content: none; }
+.ss__one[data-on] { background: var(--ss-soft); }
+.ss__one[aria-selected="true"] { font-weight: 700; }
+.ss__one[aria-selected="true"]::after { content: ""; position: absolute; right: .875rem; top: calc(.5625rem + .2em); width: .4em; height: .8em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ss__one[aria-disabled="true"] { opacity: .55; cursor: default; }
+.ss__of { font-size: .8125rem; font-weight: 400; opacity: .8; }
+/* on a phone: a sheet at the bottom, with the field's name on top, and rows a thumb can hit */
+.ss-shade { inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: rgb(0 0 0 / .45); animation: ss-fade 120ms ease-out; }
+.ss-shade::backdrop, .ss::backdrop { display: none; }
+.ss[data-sheet] { max-width: none; border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); animation-name: ss-up; animation-duration: 180ms; }
+.ss[data-sheet] .ss__head, .ss[data-sheet] .ss__head:not(:has(.ss__find:not([hidden]))) { padding: .875rem 1rem .25rem; }
+.ss[data-sheet] .ss__shut { top: .375rem; right: .5rem; width: auto; height: auto; min-width: 44px; min-height: 44px; padding: 0 .5rem; clip-path: none; font-size: .9375rem; text-decoration: underline; }
+.ss[data-sheet] .ss__name { position: static; width: auto; margin-right: 4rem; height: auto; clip-path: none; white-space: normal; padding: 0 0 .5rem; font-weight: 700; }
+.ss[data-sheet] .ss__list { padding: .25rem .5rem .75rem; }
+.ss[data-sheet] .ss__one { min-height: 48px; padding-block: .8125rem; padding-left: .75rem; }
+.ss[data-sheet] .ss__one[aria-selected="true"]::after { top: calc(.8125rem + .2em); }
+@keyframes ss-in { from { opacity: 0; } }
+@keyframes ss-fade { from { opacity: 0; } }
+@keyframes ss-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ss, .ss-shade { animation: none !important; } }
+@media (forced-colors: active) { .ss__one[data-on] { outline: 2px solid Highlight; } }
+@media print { .ss, .ss-shade { display: none; } }

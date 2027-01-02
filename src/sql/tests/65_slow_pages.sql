@@ -1,0 +1,35 @@
+-- slow-pages.sql.tmpl: page times without a person, and at most one To do a day (REQ-150)
+select test.suite('kit slow pages');
+set role service_role;
+select test.eq('times are kept; an address with a search, a word as time and a minus are not', app.page_time_add('[{"route": "/staff/leads/[id]", "ms": 120.6}, {"route": "/staff?q=ann", "ms": 1}, {"route": "/staff", "ms": "x"}, {"route": "/staff", "ms": -1}, {"route": "ann@example.com", "ms": 1}]'), 1);
+select test.eq('no list, nothing', app.page_time_add('{"route": "/staff"}'), 0);
+reset role;
+delete from app.page_time;
+create function pg_temp.opened(p_route text, p_at timestamptz, p_ms integer[]) returns void language sql as $$ insert into app.page_time (at, route, ms) select p_at, p_route, m from unnest(p_ms) m $$;
+-- Jan 5 in Toronto ends at 05:00 UTC on Jan 6
+select pg_temp.opened('/staff/slow', '2027-01-06 04:59+00', '{5000,6000,6000,6000,300}');
+select pg_temp.opened('/staff/cold', '2027-01-05 15:00+00', '{300,300,300,300,60000}');
+select pg_temp.opened('/staff/rare', '2027-01-05 15:00+00', '{9000,9000,9000,9000}');
+select pg_temp.opened('/staff/at-limit', '2027-01-05 15:00+00', '{4000,4000,4000,4000,4000}');
+select pg_temp.opened('/staff/next-day', '2027-01-06 05:00+00', '{9000,9000,9000,9000,9000}');
+set role service_role;
+select test.eq('one page was slow: not the cold start, the rare one, the one at the limit or the next day', app.slow_pages_tick('2027-01-06 12:00+00'), 1);
+select test.eq('the same day is never told twice', app.slow_pages_tick('2027-01-06 13:00+00'), 0);
+reset role;
+select test.eq('the To do names it', (select string_agg(title, '|') from app.todo where source = 'slow_pages'), 'Slow staff pages on Jan 5: /staff/slow 6.0 s (opened 5 times)');
+set role service_role;
+select test.eq('the next day', app.slow_pages_tick('2027-01-07 12:00+00'), 1);
+reset role;
+select test.eq('while it is open it gets the new words, no second one', (select string_agg(title, '|') from app.todo where source = 'slow_pages'), 'Slow staff pages on Jan 6: /staff/next-day 9.0 s (opened 5 times)');
+select test.eq('a day without openings tells nothing', app.slow_pages_tick('2027-01-08 12:00+00'), 0);
+update app.todo set done_at = now() where source = 'slow_pages';
+select pg_temp.opened('/staff/s' || n, '2027-01-08 15:00+00', array_fill(4000 + n, '{5}')) from generate_series(1, 5) n;
+select test.eq('after it was done, a new one', app.slow_pages_tick('2027-01-09 12:00+00'), 5);
+select test.eq('with the three slowest', (select title from app.todo where source = 'slow_pages' and done_at is null), 'Slow staff pages on Jan 8: /staff/s5 4.0 s (opened 5 times), /staff/s4 4.0 s (opened 5 times), /staff/s3 4.0 s (opened 5 times)');
+create or replace function app._slow_pages_rule() returns table (limit_ms integer, openings integer) language sql stable set search_path = app, pg_temp as $$ select 10000, 4 $$;
+select pg_temp.opened('/staff/own', '2027-01-09 15:00+00', '{9000,9000,9000,9000}');
+select test.eq('the business sets its own limit', app.slow_pages_tick('2027-01-10 12:00+00'), 0);
+select app.slow_pages_tick('2027-01-13 12:00+00');
+select test.eq('times are kept seven days', (select min(at) >= '2027-01-06 12:00+00' from app.page_time), true);
+select test.ok('browsers reach none of it', not (has_function_privilege('anon', 'app.page_time_add(jsonb)', 'execute') or has_table_privilege('authenticated', 'app.page_time', 'select')));
+update app.todo set done_at = now() where source = 'slow_pages' and done_at is null;
