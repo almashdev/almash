@@ -1,6 +1,6 @@
 // Browser error reports (kit 0.1.7, from the reference platform's release 47): what kind each report is, so only a real
-// crash of the site's own code alerts anyone, and the guard that keeps a page alive while the browser translates it.
-// Pure and dependency free; unit tested in client-error.test.ts.
+// crash of the site's own code alerts anyone. Pure and dependency free; unit tested in client-error.test.ts.
+import { BY_OTHERS } from './dom-guard.ts';
 
 export type ClientErrorKind = 'network' | 'transition' | 'stale_build' | 'translation' | 'foreign' | 'crash';
 export const CLIENT_ERROR_KINDS: readonly ClientErrorKind[] = ['network', 'transition', 'stale_build', 'translation', 'foreign', 'crash'];
@@ -9,6 +9,8 @@ const NETWORK = /Failed to fetch|NetworkError|network error|Load failed|The netw
 const TRANSITION = /Transition was aborted|skipTransition|ResizeObserver loop/i;
 const STALE = /ChunkLoadError|Loading chunk|Failed to load chunk|Loading CSS chunk|Failed to find Server Action|Server Action .* was not found|dynamically imported module/i;
 const TRANSLATION = /NotFoundError|removeChild|insertBefore|The object can not be found here/i;
+/** The page differs from what the server sent (React #418, #423, #425). */
+const HYDRATION = /Minified React error #4(18|23|25)\b/;
 const FOREIGN = /^Script error\.?$|MetaMask|chrome-extension:|moz-extension:|safari-web-extension:/i;
 
 /** True when an error came from a script that is not the site's: another origin's file, or a stack with frames and none on the site. */
@@ -26,6 +28,9 @@ export function clientErrorKind(o: { message?: string | null; stack?: string | n
   // a phone app's report ("App 1.0.3 ios: ...", native-app/report-error.ts): its stack never names the site
   const app = /^App \S+ (ios|android): /.exec(m);
   if (app) { m = m.slice(app[0].length); o = { message: m }; }
+  // only another script made the page differ (dom-guard.ts). Anything else that differs is judged on React's own words: the names behind
+  // " at " are the page's, and an element called "cancelled" is no network error
+  if (HYDRATION.test(m)) { if (m.startsWith(BY_OTHERS)) return 'foreign'; m = m.split(' at ')[0]!; }
   if (NETWORK.test(m)) return 'network';
   if (TRANSITION.test(m)) return 'transition';
   if (STALE.test(m)) return 'stale_build';
@@ -70,14 +75,6 @@ export function withPart(message: string, stack: string | null | undefined, orig
   return message.slice(0, 500);
 }
 
-/** Browser translation replaces React's text nodes with its own; React then removes or inserts beside a node that moved and
- *  the page throws NotFoundError. Inlined in <head> before React runs, this makes removeChild and insertBefore forgiving
- *  for such a node (React issue 11538). Installed once; each rescue is counted on window.__almashDomGuard. */
-export const DOM_GUARD_SCRIPT = `(function(w){try{
-var N=w.Node;if(typeof N!=='function'||!N.prototype||w.__almashDomGuard)return;w.__almashDomGuard={rescued:0};
-var P=N.prototype,rc=P.removeChild,ib=P.insertBefore;
-P.removeChild=function(c){if(c&&c.parentNode!==this){w.__almashDomGuard.rescued++;return c;}return rc.apply(this,arguments);};
-P.insertBefore=function(n,r){if(r&&r.parentNode!==this){w.__almashDomGuard.rescued++;return ib.call(this,n,null);}return ib.apply(this,arguments);};
-}catch(e){}})(window);`;
+export * from './dom-guard.ts';
 export * from './server.ts';
 export * from './recover.ts';
