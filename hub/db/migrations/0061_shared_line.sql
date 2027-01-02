@@ -1,5 +1,5 @@
--- 0059 (REQ-011, REQ-018): the shared line is set up here, so only the Quo key is missing; the hub checks that the key's Quo account
--- holds our number and keeps the answer; the owner pastes the key on Phone. docs/changes/hub-0059.md. Tests: hub/db/tests/50_shared_line.sql.
+-- 0061 (REQ-011, REQ-018): the shared line is set up here, so only the Quo key is missing; the hub checks that the key's Quo account
+-- holds our number and keeps the answer; the owner pastes the key on Phone. docs/changes/hub-0061.md. Tests: hub/db/tests/50_shared_line.sql.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare d text := pg_get_functiondef(p_sig);
 begin

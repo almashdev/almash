@@ -75,7 +75,7 @@ export async function readMilestones(): Promise<void> {
   await call('milestone_tick');
   // the same milestones as one text to the owner's phone (0050); a text that fails is not sent again, the email has it
   const { lineClosed } = await import('./quo.ts');   // loaded here: it is server-only, and the unit tests import this file
-  if (await lineClosed()) return;                    // a text is marked as sent when it is taken: none is taken that cannot go (0059)
+  if (await lineClosed()) return;                    // a text is marked as sent when it is taken: none is taken that cannot go (0061)
   const text = await call<{ from: string; to: string; body: string } | null>('milestone_text');
   if (!text) return;
   const { quoSendText } = await import('./quo-send.ts');

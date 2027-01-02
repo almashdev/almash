@@ -122,7 +122,7 @@ How to use this file:
 
 ### REQ-011 Almash Corp one number and one phone line
 - Status: in progress
-- Proof: Jan 2 2027, branch: hub 0059 sets up the shared number, so only the Quo key is missing, which the owner pastes on the hub's Phone page; the hub gives the number to a business that asks (`/internal/v1/comms/line`). Calls and texts of a known customer go to the right business, to several, or to none (tested). Every business but TokenRocket sends its texts through the hub. Read live Jan 2: of the five live sites only CleanGuys shows the number. Open, owner: the Quo key (OWNER_STEPS 4). Open, brands: Ajar, Zillions and almash.ca have no number in their settings; Boook asks almash.ca/api/line, which does not exist.
+- Proof: Jan 2 2027, branch: hub 0061 sets up the shared number, so only the Quo key is missing, which the owner pastes on the hub's Phone page; the hub gives the number to a business that asks (`/internal/v1/comms/line`). Calls and texts of a known customer go to the right business, to several, or to none (tested). Every business but TokenRocket sends its texts through the hub. Read live Jan 2: of the five live sites only CleanGuys shows the number. Open, owner: the Quo key (OWNER_STEPS 4). Open, brands: Ajar, Zillions and almash.ca have no number in their settings; Boook asks almash.ca/api/line, which does not exist.
 - Test: hub/db/tests/50_shared_line.sql, hub/db/tests/20_quo_full.sql, hub/src/lib/phone/live-call.test.ts; the number on each site GAP
 - Asked: Nov 20
 - Owner: Work contact is the Quo line for all Almash businesses except TokenRocket

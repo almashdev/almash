@@ -1,4 +1,4 @@
--- 50: the shared line (0059, REQ-011, REQ-018): the line is set up by the migration, whose account the Quo key is, the number a
+-- 50: the shared line (0061, REQ-011, REQ-018): the line is set up by the migration, whose account the Quo key is, the number a
 -- business may show, and one proof of routing for calls and texts alike: one business, several, none.
 select test.suite('50 shared line');
 select test.mk_business('sla');

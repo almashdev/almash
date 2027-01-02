@@ -128,7 +128,7 @@
     "owner_quote": "Work contact is the Quo line for all Almash businesses except TokenRocket",
     "rule": "Every Almash business uses the shared Quo line and the cross-business lead inbox in the hub, except TokenRocket.",
     "done_when": "Each brand's contact and lead flow goes through the shared line and hub inbox.",
-    "proof": "Jan 2 2027, branch: hub 0059 sets up the shared number, so only the Quo key is missing, which the owner pastes on the hub's Phone page; the hub gives the number to a business that asks (`/internal/v1/comms/line`). Calls and texts of a known customer go to the right business, to several, or to none (tested). Every business but TokenRocket sends its texts through the hub. Read live Jan 2: of the five live sites only CleanGuys shows the number. Open, owner: the Quo key (OWNER_STEPS 4). Open, brands: Ajar, Zillions and almash.ca have no number in their settings; Boook asks almash.ca/api/line, which does not exist.",
+    "proof": "Jan 2 2027, branch: hub 0061 sets up the shared number, so only the Quo key is missing, which the owner pastes on the hub's Phone page; the hub gives the number to a business that asks (`/internal/v1/comms/line`). Calls and texts of a known customer go to the right business, to several, or to none (tested). Every business but TokenRocket sends its texts through the hub. Read live Jan 2: of the five live sites only CleanGuys shows the number. Open, owner: the Quo key (OWNER_STEPS 4). Open, brands: Ajar, Zillions and almash.ca have no number in their settings; Boook asks almash.ca/api/line, which does not exist.",
     "test": "hub/db/tests/50_shared_line.sql, hub/db/tests/20_quo_full.sql, hub/src/lib/phone/live-call.test.ts; the number on each site GAP"
   },
   {

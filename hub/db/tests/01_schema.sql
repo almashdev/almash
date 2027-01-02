@@ -35,4 +35,4 @@ select test.eq('every foreign key column has an index (join paths, 3.4)',
   (select count(*) from pg_constraint c join pg_namespace n on n.oid = c.connamespace
     where n.nspname = 'hub' and c.contype = 'f'
       and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and (string_to_array(i.indkey::text, ' ')::int2[])[1:array_length(c.conkey, 1)] = c.conkey)), 0::bigint);
-select test.eq('the shared line is there from the migrations, with the number of REQ-018 (0059)', (select string_agg(id || ' ' || e164, ',') from hub.comms_line), 'main +16475753377');
+select test.eq('the shared line is there from the migrations, with the number of REQ-018 (0061)', (select string_agg(id || ' ' || e164, ',') from hub.comms_line), 'main +16475753377');

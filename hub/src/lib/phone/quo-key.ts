@@ -1,6 +1,6 @@
 import { LINE_WORDS, type LineState } from './line-check.ts';
 
-// The Quo key the owner pastes on Phone (0059): checked first, kept only when its account holds our number, then connected at once.
+// The Quo key the owner pastes on Phone (0061): checked first, kept only when its account holds our number, then connected at once.
 // What touches Quo and the database is given, so it is unit tested. No message and no log ever carries the key.
 export const QUO_KEY_AAD = 'quo-api-key';
 export interface KeySteps {

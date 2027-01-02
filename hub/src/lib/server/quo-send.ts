@@ -6,7 +6,7 @@ import { QUO_KEY_AAD } from '../phone/quo-key.ts';
 import { listNumbers, QuoError, sendText, type QuoOptions } from '../../../../packages/kit/src/comms/quo-api.ts';
 import { checkLine, lineCheckFor, LINE_WORDS, type LineCheck } from '../phone/line-check.ts';
 
-// The hub's Quo key: the one the owner saved on Phone (0059, sealed in the database), else QUO_API_KEY. No business ever holds it. HUB_QUO_FAKE=1 (tests and local runs, refused
+// The hub's Quo key: the one the owner saved on Phone (0061, sealed in the database), else QUO_API_KEY. No business ever holds it. HUB_QUO_FAKE=1 (tests and local runs, refused
 // in production) sends nothing and answers as sent.
 export const quoFake = (): boolean => process.env.HUB_QUO_FAKE === '1' && process.env.NODE_ENV !== 'production';
 const SOURCE = 'almash-hub';
@@ -27,7 +27,7 @@ export async function quoOptions(): Promise<QuoOptions | null> {
 export const quoOptionsFor = (key: string): QuoOptions => ({ key, source: SOURCE });
 
 let seen: (LineCheck & { key: string; at: number }) | null = null;
-/** Whether the key's Quo account holds these numbers (0059): every use of the key asks this first. `fresh`: not from memory. */
+/** Whether the key's Quo account holds these numbers (0061): every use of the key asks this first. `fresh`: not from memory. */
 export async function lineCheck(o: QuoOptions, lines: readonly string[], fresh = false): Promise<LineCheck & { at: number }> {
   const key = `${o.key} ${lines.join()}`;
   if (fresh || !seen || seen.key !== key || Date.now() - seen.at > lineCheckFor(seen.state)) seen = { ...(await checkLine(lines, () => listNumbers(o))), key, at: Date.now() };

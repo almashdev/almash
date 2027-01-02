@@ -61,7 +61,7 @@ export async function handleQuoWebhook(raw: string, get: HeaderGet): Promise<Web
   return { status: 200, body: { ok: true, id: r.id, new: r.new }, call: e.kind === 'call' };
 }
 
-/** Why no text can go from the shared line now, or null (0059). 403: it is not connected, so a business stops and its email stands
+/** Why no text can go from the shared line now, or null (0061). 403: it is not connected, so a business stops and its email stands
  *  in. 503: a later try may work. Asked before a text is recorded, so an unconnected line leaves no failed text behind. */
 export async function lineClosed(): Promise<{ status: 403 | 503; message: string } | null> {
   if (quoFake()) return null;
@@ -127,7 +127,7 @@ const contactsDb: SyncDb = {
 };
 
 let lastConnect = 0, lastCheck = 0, lastLine = 0;
-/** The minute tick's Quo work: whose account the key is (0059; nothing else runs until it is ours), the webhook registration once a key is set (and again if its key is lost) (retried every 10 minutes until it works),
+/** The minute tick's Quo work: whose account the key is (0061; nothing else runs until it is ours), the webhook registration once a key is set (and again if its key is lost) (retried every 10 minutes until it works),
  *  then a look every 30 minutes that it is still on (0057),
  *  then every caller saved as a Quo contact. A failure is recorded and never stops the tick. */
 export async function quoMinute(): Promise<void> {

@@ -1,7 +1,7 @@
 import { call } from '@/lib/db/repo';
 import { envelope, problem, signedJson } from '@/lib/server/internal-route';
 
-// The shared number, for a business to show on its site and in its settings (0059, REQ-011): signed with the business's own key.
+// The shared number, for a business to show on its site and in its settings (0061, REQ-011): signed with the business's own key.
 // '' until the line is connected and its Quo account is ours, so no site offers a text that cannot go.
 export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {

@@ -1,6 +1,6 @@
 import { quoE164 } from '../../../../packages/kit/src/comms/quo.ts';
 
-// Does the Quo account of our key hold our number (0059, REQ-018)? Almash and CarmaCars have separate Quo accounts: a key of any
+// Does the Quo account of our key hold our number (0061, REQ-018)? Almash and CarmaCars have separate Quo accounts: a key of any
 // other account must connect nothing, send nothing and save no contact. Pure but for what it is given, so it is unit tested.
 export type LineState = 'held' | 'other_account' | 'key_refused' | 'no_answer';
 export interface LineCheck { state: LineState; /** Quo's ids of our numbers */ ids: string[] }
