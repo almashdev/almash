@@ -200,6 +200,8 @@ cmd_job() {
     ajar:shopify)
       # the rentable item types from the Shopify taxonomy file shipped with the job; safe to run again
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; $imp shopify --file data/seo/shopify-rentable.tsv.gz" ;;
+    boook:addresses)
+      job_run_node "$s" "$dir" "sh scripts/addresses/run.sh '${areas:-ON}'" ;;
     boook:partner-urls)
       job_run_node "$s" "$dir" "npm i --no-save --no-audit --no-fund postgres@3 >/dev/null; node scripts/set-partner-urls.mjs" ;;
     ajar:wikidata-types)
