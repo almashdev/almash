@@ -5,3 +5,4 @@ export * from './actor.ts';
 export * from './handler.ts';
 export * from './conformance.ts';
 export * from './bridge.ts';
+export * from './call-steps.ts';

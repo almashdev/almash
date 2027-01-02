@@ -5,6 +5,7 @@ Routing (decision 0002, changed Dec 5 2026 by the owner): every message has a ca
 - A row with no category, or an unknown one, is failed and not sent. `defineTemplates({ key: { category, subject } })` refuses a template catalogue with a missing category when the module loads.
 - Mail waits in the outbox when SES cannot send (no keys, switch off, over the daily cap, resting).
 - Unsubscribed people never get marketing and still get transactional mail; a bounce or complaint stops everything. Pass `unsubscribed` and `suppressed` to `runOutbox`; the database also suppresses such rows as they are queued (`app.notification_outbox_guard`) and refuses a marketing row marked as sent by SES.
+- `OutboxState.mayLeave(id)` is asked for each marketing email right before it is sent: false takes it out, an error leaves it for the next run. Outreach uses it (`app.outreach_claim`).
 - Daily caps, quiet hours for marketing, List-Unsubscribe one click, retry backoff (1, 5, 30 minutes, then 6 hours, 6 attempts).
 
 Wire up:

@@ -39,8 +39,8 @@ h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0; }
 .h-nav { display: flex; gap: var(--s1); flex: 1; min-width: 0; }
 .h-nav a, .h-nav button { padding: var(--s2) var(--s3); border-radius: 8px; color: var(--text-2); text-decoration: none; white-space: nowrap; font: inherit; font-weight: 600; font-size: .9rem; border: 0; background: transparent; cursor: pointer; }
 .h-nav a[aria-current="page"] { background: var(--surface); color: var(--text); }
-.h-bell { position: relative; text-decoration: none; color: var(--text); padding: var(--s2); }
-.h-bell b { position: absolute; top: 0; right: -4px; background: #c0262d; color: #fff; border-radius: 999px; font-size: min(.7rem, 13px); line-height: 1.5; padding: 0 5px; }
+.h-bell { white-space: nowrap; text-decoration: none; color: var(--text); padding: var(--s2); }
+.h-bell b { display: inline-block; margin-left: 4px; vertical-align: text-top; background: #c0262d; color: #fff; border-radius: 999px; font-size: min(.7rem, 13px); line-height: 1.5; padding: 0 5px; }
 .h-main { max-width: 1280px; margin: 0 auto; padding: var(--s4); }
 .h-auth { max-width: 420px; margin: 8vh auto; padding: var(--s4); }
 
@@ -255,7 +255,7 @@ nav.h-filters + nav.h-filters { margin-top: 0; }
   .h-nav__all { display: none; } .h-nav__menu { display: inline; }
   .h-top__in { flex-wrap: nowrap; } .h-brand { margin-right: auto; min-height: 44px; display: inline-flex; align-items: center; }
   .h-help { flex-wrap: nowrap; } .h-help [data-testid="bug-report-open"] > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .h-bell { min-height: 44px; display: inline-flex; align-items: center; } .h-bell b { right: -6px; }
+  .h-bell { min-height: 44px; display: inline-flex; align-items: center; }
   .h-top__out { display: none; } .h-menu__foot { display: block; margin-top: var(--s4); }
   .h-main { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .h-menu { width: 100vw; max-width: 100vw; max-height: 88dvh; margin: auto 0 0; border-radius: 16px 16px 0 0; border-width: 1px 0 0; }

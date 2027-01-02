@@ -5,6 +5,7 @@
 // passes checkReply, and a message no rule understands goes to the next step: the website's AI (site-ai.ts), the agents, then a person.
 import type { AgentInput, AgentResult, BrandChat, ModelCall, Step, Turn } from './agent.ts';
 import { runAgent } from './agent.ts';
+import { NO_RULE, saidAlready } from './same.ts';
 
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/;
@@ -99,11 +100,15 @@ export function planStep(input: AgentInput, emailOnly = false): Step {
       const said = input.history.filter((t) => t.sender === 'visitor').map((t) => t.body).concat(text).join(' / ');
       return { action: 'start_request', name: slots.name, email: slots.email, phone: slots.phone, note: said.slice(0, 600) };
     }
-    return { action: 'reply', reply: `Happy to pass this to our team. I still need ${words(missing)}.` };
+    // the same line twice helps nobody: the message goes on, like one no rule understands
+    const ask = `Happy to pass this to our team. I still need ${words(missing)}.`;
+    if (!saidAlready(input.history, ask, true)) return { action: 'reply', reply: ask };
+    return { action: 'handoff', reason: NO_RULE };
   }
-  if (THANKS.test(text)) return { action: 'reply', reply: 'You are welcome. Ask here any time.' };
-  if (GREET.test(text)) return { action: 'reply', reply: 'Hello! Ask me a question, or tell me what you need and I will pass it to our team.' };
-  return { action: 'handoff', reason: 'no rule matched the question' };
+  const small = (reply: string): Step => ({ action: 'reply', reply: saidAlready(input.history, reply, true) ? 'I am here. Ask me a question, or tap Talk to a person.' : reply });
+  if (THANKS.test(text)) return small('You are welcome. Ask here any time.');
+  if (GREET.test(text)) return small('Hello! Ask me a question, or tell me what you need and I will pass it to our team.');
+  return { action: 'handoff', reason: NO_RULE };
 }
 
 /** The agent's ModelCall for one turn: plans from the input, ignores the prompt text. No network, no model. */
