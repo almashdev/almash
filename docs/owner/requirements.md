@@ -1536,7 +1536,7 @@ How to use this file:
 
 ### REQ-154 Every error a business reports is fixed at its cause, and an alert that is over goes away
 - Status: in progress
-- Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts, packages/kit/src/client-error/dom-guard.ts (kit 0.129.0: a page changed by a browser extension is no crash)
+- Proof: hub/db/migrations/0053_closed_todos_setup.sql, hub/src/lib/server/waiting.ts, packages/kit/src/client-error/dom-guard.ts (kit 0.132.0: a page changed by a browser extension is no crash)
 - Test: hub/db/tests/44_people_waiting.sql, hub/src/lib/server/waiting.test.ts, packages/kit/src/client-error/dom-guard.test.ts
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
 - Owner: "there's an insane amount of errors and issues in the emails and in the alerts and notifications for each business, which has to be fixed ASAP, even on the Search Console stuff."

@@ -1,4 +1,4 @@
-# Kit 0.129.0: a page that a browser extension changed is no crash of ours (REQ-154)
+# Kit 0.132.0: a page that a browser extension changed is no crash of ours (REQ-154)
 
 React error 418 says that the page differs from what the server sent. It names no part of the page, and React then draws the page again, so the cause is gone. Many of these come from a browser extension or an app's own browser that puts something in the page before it wakes up. Until now each one was filed as our crash, with a To do.
 
