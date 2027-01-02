@@ -1,6 +1,6 @@
 # inbox: one inbox for staff (REQ-150)
 
-One row for each person, who waits on top, every message of that person in one conversation: website chat, emails, texts, calls and forms. Staff answer there by the channel it came in. It is a view over the tables a business already has: nothing is stored twice.
+One row for each person, who waits on top, every message of that person in one conversation: website chat, emails, texts, calls and forms. Staff answer there by the channel it came in. It is a view over the tables a business already has. Only an inbox of more than 2,000 rows is also kept in a table of its own, for speed (below).
 
 | Part | What |
 | --- | --- |
@@ -20,7 +20,9 @@ A conversation is `chat:<id>`, `lead:<id>`, `text:<id>`, `mail:<hash>` (the send
 - An email is proven by SPF or DKIM, or by an answer from that address to an email we sent there.
 - An answer, from the address we wrote to, is in the conversation that email was in, by `In-Reply-To`: two leads of one address with two sellers stay apart. An answer from another address is only suggested.
 - An email goes to the address of their newest email. The screen keeps that address from the first letter typed and sends it along; the database refuses when it is another by then.
-- "No answer needed" counts up to the newest message on the screen. An out of office answer waits for nobody.
+- "No answer needed" counts up to the newest message on the screen: what came after it still waits, with its reminder. An out of office answer waits for nobody.
+- "No answer needed" closes the reminder of every channel, closes the chat as the button Close does, and tells the lead (`_inbox_lead_do`). Back opens the same again. The visitor of such a chat who asks something waits for a person again; a bare thanks goes to the assistant.
+- "Take it", "Give it back" and "No answer needed" need the right to answer (`_inbox_may`). Where we have no address at all, the right to write an email to them. The screen hides the buttons (`can_take`, `can_done`).
 - The To do of an email about a lead holds no words of it: a whole role reads To dos.
 - The menu number comes from the small table `app.inbox_wait`, made again each minute by `reply-watch` and after each answer. No page builds the inbox for a number.
 - An email that answers our email to one lead, or comes from the address of exactly one lead, is seen only by those who may see that lead. It is not linked by that.
@@ -46,5 +48,17 @@ Write these again after the template (`create or replace`). Each has an empty de
 | `_inbox_people()` | every customer with email and phone, for suggestions |
 | `_inbox_events(person, before)` | work, updates and visits for the history |
 | `_mail_people(address)`, `_mail_items(...)` | from `inbound-mail` |
+| `_inbox_lead_do(staff, lead, do)` | `take`, `release`, `done` or `undone` for each lead in the conversation that the person may see: the owner and the status of the lead. Held by a colleague: raise, and nothing of the step stays. Empty: only the inbox knows, the lead stays new |
 | `_inbox_text`, `_inbox_opened`, `_inbox_lead_answered` | send a text, mark texts read, a lead was reached: only where the business has them. `_inbox_lead_answered` changes the lead only: where a trigger on the lead closes its To do, a second update of `app.todo` in the same statement fails |
-| `_inbox_chats`, `_inbox_chats_near`, `_inbox_chat_lines`, `_inbox_chat_read`, `_inbox_chat_do` | only for a business with its own chat tables |
+| `_inbox_chats`, `_inbox_chats_near`, `_inbox_chats_since`, `_inbox_chat_lines`, `_inbox_chat_read`, `_inbox_chat_do` | only for a business with its own chat tables. `_inbox_chats_since(since)`: the chats with a message or a change from that moment on. `_inbox_chat_do` gets `done` and `undone` too, with the time read up to as the text of `done` |
+
+What `_inbox_own`, `_inbox_chats`, `_inbox_joined` and `_inbox_people` give must not depend on who asks.
+
+## A large inbox
+
+Up to 2,000 rows (`_inbox_big`) each look builds the inbox from its tables. Above that, `app.inbox_minute` keeps the rows in `app.inbox_row`. It compares a signature of each conversation (`app.inbox_sig`) each minute, reads again only the ones that changed with all that hangs together with them, and builds all of it again once an hour. A look reads the newest rows and who waits. It first takes in what came since the last minute, so a new message shows at once. What staff do in the inbox shows at once.
+
+- A change made elsewhere (a lead closed on its own page) shows within a minute. A new customer as a suggestion for an old email: within the hour. The number of suggestions: within a minute.
+- When the minute job stands still for five minutes, or after `inbox_moved` and `inbox_forget`, each look builds the inbox from its tables until the job runs again: slow, never wrong.
+- Search reads every row.
+- `sql/tests/67_inbox_large.sql` holds both ways to the same answer.
