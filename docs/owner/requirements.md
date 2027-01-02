@@ -122,8 +122,8 @@ How to use this file:
 
 ### REQ-011 Almash Corp one number and one phone line
 - Status: in progress
-- Proof: branch/PR: hub
-- Test: to be added with the work
+- Proof: Jan 2 2027, branch: hub 0061 sets up the shared number, so only the Quo key is missing, which the owner pastes on the hub's Phone page; the hub gives the number to a business that asks (`/internal/v1/comms/line`). Calls and texts of a known customer go to the right business, to several, or to none (tested). Every business but TokenRocket sends its texts through the hub. Read live Jan 2: of the five live sites only CleanGuys shows the number. Open, owner: the Quo key (OWNER_STEPS 4). Open, brands: Ajar, Zillions and almash.ca have no number in their settings; Boook asks almash.ca/api/line, which does not exist.
+- Test: hub/db/tests/50_shared_line.sql, hub/db/tests/20_quo_full.sql, hub/src/lib/phone/live-call.test.ts; the number on each site GAP
 - Asked: Nov 20
 - Owner: Work contact is the Quo line for all Almash businesses except TokenRocket
 - Rule: Every Almash business uses the shared Quo line and the cross-business lead inbox in the hub, except TokenRocket.
@@ -194,8 +194,8 @@ How to use this file:
 
 ### REQ-018 Separate accounts per business
 - Status: in progress
-- Proof: Dec 25 2026: the yes or no for the phone line key is not built: reading that key in a workflow was refused, so it stays a gap. Earlier: accounts-check run 51710959699, Dec 25 2026: neither Cloudflare key can open the CarmaCars domain. Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm. Open: the same yes or no for the phone line key.
-- Test: .github/workflows/accounts-check.yml (Cloudflare); the phone line GAP
+- Proof: Jan 2 2027, branch: the hub itself checks that the Quo account of its key holds our number, does not save a key of any other account, and never uses one (hub 0059, `hub.comms_quo_state.line_state`). Open: no key is set yet, so there is no yes or no until it is. Earlier: accounts-check run 51710959699, Dec 25 2026: neither Cloudflare key can open the CarmaCars domain. Dec 24 2026: a search of the main branch of all nine Almash repos finds no CarmaCars address or mailbox in site, workflow or server code, except the public car feed that Boook and Ajar show on purpose (REQ-104). Open: the values of stored secrets cannot be read, so which account each key belongs to is for the owner to confirm.
+- Test: .github/workflows/accounts-check.yml (Cloudflare); hub/src/lib/phone/line-check.test.ts, hub/src/lib/phone/quo-key.test.ts, hub/db/tests/50_shared_line.sql (the phone line)
 - Asked: Oct 21
 - Owner: "i previously connected a different quo account for almash, this is a totally seperate quo account for carmacars. how do i keep the 2 things seperate? i also have a seperate cloudflare account and github for almash"
 - Rule: Almash and CarmaCars keep separate Quo, Cloudflare and GitHub accounts; the Almash work phone line (+1 647-575-3377) is not the CarmaCars line. Almash edits resume once CarmaCars is live and optimized ("then we'll go back to editting almash").

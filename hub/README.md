@@ -59,7 +59,7 @@ They need Playwright and axe-core, which are not dependencies of the hub: set `H
 | `HUB_COOKIE_SECRET`, `HUB_IP_SALT` | 32 random bytes each |
 | `HUB_ISSUER` | `https://hub.almash.ca` (default) |
 | `HUB_JOBS_SECRET` | signing secret of the server's backup jobs (key id `hub-jobs`) |
-| `QUO_API_KEY` | the Quo workspace API key (texts, the webhook registration, contacts). Set it and the hub registers its webhook within 10 minutes (or the owner presses Connect Quo on Phone) and keeps the signing key sealed in the database |
+| `QUO_API_KEY` | optional. The owner pastes the key of the Quo workspace on Phone (0061): it is sealed in the database and wins over this one. Either way the hub checks that the key's account holds our number, then registers its webhook by itself and keeps the signing key sealed too |
 | `QUO_WEBHOOK_SECRET` | optional: a webhook signing secret made in the Quo app (space separated for a rotation). Not needed when the hub registered the webhook itself |
 | `HUB_QUO_FAKE=1` | local and test runs only (refused in production): texts are not sent to Quo, and the Quo minute job is off |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `TWILIO_AUTH_TOKEN` | calls in the browser on the shared line (0011); every Twilio webhook is checked with the Auth Token, so without it calls stay off |
@@ -74,7 +74,8 @@ overlaps. Service keys are made on the Businesses page (shown once).
 ## Careers and texts (R1)
 
 - Roles are added, edited, paused and filled on the Hiring page. `GET /api/careers/feed` lists the open ones for almash.ca, which publishes the public feed the business sites read (`almash.ca/api/careers/roles`). `POST /internal/v1/careers/apply` (the site's key for any role, a business's own key for its own roles) puts an application into the pipeline. Pay is typed on the role and is never in the repository.
-- `POST /internal/v1/comms/text` (any business's key, `Idempotency-Key` required): body `{to, body, kind: transactional|marketing, signed_by, about: {kind, id}, from?}`. 403 `not_shared_line` when `from` is not the shared line, 409 `held` for STOP, quiet hours or the daily marketing cap. Needs `QUO_API_KEY` in the hub env.
+- `POST /internal/v1/comms/line` (a business's own key): `{number}`, the shared number once Quo is connected with our own account, `''` before (0061).
+- `POST /internal/v1/comms/text` (any business's key, `Idempotency-Key` required): body `{to, body, kind: transactional|marketing, signed_by, about: {kind, id}, from?}`. 403 `not_shared_line` when `from` is not the shared line or the line is not connected, 409 `held` for STOP, quiet hours or the daily marketing cap. Needs the Quo key (Phone, Add the Quo key).
 - The build root is the repository (the kit is compiled from source): the standalone server is `.next/standalone/hub/server.js`, image `hub/infra/Dockerfile`.
 
 ## Notes
