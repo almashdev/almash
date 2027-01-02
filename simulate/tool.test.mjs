@@ -25,4 +25,10 @@ test('planted faults are found, and a good page has none', async () => {
   assert.deepEqual(t.faults.filter((f) => f.page !== '/bad'), []); assert.equal(t.pages, 8); /* /late is only in a message the presses sent */
   has('marker stands beside', '');   has('does not move under a finger', 'stuck row'); has('a double press sends it twice', 'Order (filled in)'); has('the Tab key does not show', 'No ring'); assert.ok(t.faults.some((f) => f.k === 'a table hides its buttons at the right' && f.t === 'Edit row'));
 });
+test('a page that stops answering is a fault, and the walk goes on', async () => {
+  const pages = { '/': html('<p>A list of two pages, in the order they are opened.</p><p><a href="/stuck">The page that freezes</a></p><p><a href="/after">The page after it</a></p>'), '/stuck': html('<p>A page that freezes.</p><button onclick="for(;;);">Freeze</button>'), '/after': html(`<p>This page comes after the one that froze, and works.</p><button onclick="this.textContent='Saved'">Save</button>`) };
+  const srv = createServer((q, r) => { const b = pages[q.url]; r.writeHead(b ? 200 : q.url === '/favicon.ico' ? 204 : 404, { 'content-type': 'text/html' }); r.end(b ?? ''); }).listen(0); const site = `http://127.0.0.1:${srv.address().port}`; const browser = await chromium.launch();
+  const t = await simulate({ browser, site, name: 'stall', out: mkdtempSync(join(tmpdir(), 'sim-')), sizes: ['phone'], stall: 9000, log: () => {} }); await browser.close(); srv.close();
+  assert.deepEqual(t.faults.map((f) => [f.k, f.page, f.at]), [['the page stopped answering', '/stuck', 'Freeze']]); assert.equal(t.pages, 3); assert.ok(t.presses >= 1, 'the page after it was pressed');
+});
 test('ids and numbers are left out of a page type', () => { assert.equal(kind('/staff/orders/B-1042?tab=notes&x=1'), '/staff/orders/x?notes'); });
