@@ -48,5 +48,19 @@ select test.throws('snooze is at most 7 days', format($$select app.todo_snooze(%
 select test.throws('a reply to-do cannot be closed while the enquiry is still new', format($$select app.todo_close(%L, null)$$, (select t.id from app.todo t join app.lead l on l.id = t.lead_id where l.status = 'new' limit 1)), 'closes by itself');
 
 -- the hub ends a person
-select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:hana'), 'status', 'ended'));
+select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:hana'), 'status', 'ended', 'mv', 7));
 select test.eq('ended staff are switched off', (select active from app.staff where id = test.id('staff:hana')), false);
+select test.ok('their sessions end with them', app.staff_session_ended('any', test.id('staff:hana'), now() - interval '1 second'));
+select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:hana'), 'email', 'hana@example.test', 'name', 'Hana', 'role', 'staff', 'status', 'active', 'mv', 6));
+select test.eq('an older message does not bring them back', (select active from app.staff where id = test.id('staff:hana')), false);
+select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:hana'), 'email', 'hana@example.test', 'name', 'Hana', 'role', 'finance', 'status', 'active', 'mv', 8));
+select test.eq('a role this site does not have opens nothing', (select active from app.staff where id = test.id('staff:hana')), false);
+select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:hana'), 'email', 'hana@example.test', 'name', 'Hana', 'role', 'staff', 'status', 'active', 'mv', 9));
+select test.eq('a newer message lets them back in', (select active from app.staff where id = test.id('staff:hana')), true);
+update app.staff set sessions_from = now() - interval '2 hours' where id = test.id('staff:hana');
+select app.staff_sessions_end(test.id('staff:hana'), now() - interval '1 hour');
+select test.ok('a new authenticator ends the sessions from before it', app.staff_session_ended('any', test.id('staff:hana'), now() - interval '61 minutes'));
+select test.ok('a session from after it stays', not app.staff_session_ended('any', test.id('staff:hana'), now() - interval '59 minutes'));
+select test.ok('and the person stays staff', (select active from app.staff where id = test.id('staff:hana')));
+select app.staff_sessions_end(test.id('staff:hana'), now() - interval '3 hours');
+select test.ok('the same message sent again later brings no ended session back', app.staff_session_ended('any', test.id('staff:hana'), now() - interval '61 minutes'));

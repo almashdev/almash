@@ -231,7 +231,6 @@ try {
   check('answering the enquiry closed its to-do by itself', after?.open_todos === 0);
   const revoke = await signed('POST', '/internal/v1/staff/revoke', { body: { staff_id: OWNER } });
   check('the hub ends a person: their session stops at once', revoke.status === 200 && (await get('/staff', { headers: { cookie: session } })).status !== 200);
-  await sql`update app.staff set active = true where id = ${OWNER}`;
 
   // ---- careers application to the hub, emails out
   const applyPage = await postForm('/careers/operations-assistant/apply', { name: 'Apply Tester', email: 'apply@example.test', phone: '', country: 'PH', experience: 'Three years answering customers by phone, text and chat.', about: '', website: '' });
