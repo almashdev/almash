@@ -46,6 +46,8 @@ type BlockShape =
   | { t: 'table'; head: string[]; rows: string[][]; /** a column index to right-align (numbers) */ right?: number[] }
   | { t: 'bars'; items: { label: string; value: number; text?: string; tone?: Tone }[]; max?: number }
   | { t: 'divider' }
+  /** A short step track: `at` counts from 0 to the step now, `steps.length` when all are done. Apps before kit 0.138.0 draw nothing. */
+  | { t: 'track'; steps: string[]; at: number }
   /** A paragraph with inline bold and links. A part with `to` is a link (in-app route or https). */
   | { t: 'rich'; parts: { text: string; bold?: boolean; to?: To }[]; quiet?: boolean }
   | { t: 'section'; title: string; lead?: string; eyebrow?: string; /** a short underline in the brand colour under the title */ accent?: boolean }
@@ -71,6 +73,31 @@ type BlockShape =
   | { t: 'timeline'; items: { when: string; title: string; sub?: string; to?: To }[] }
   /** `rows` are extra link rows under `links` (one row each). */
   | { t: 'footer'; links: { label: string; to: To }[]; rows?: { label: string; to: To }[][]; phone?: string; copy: string };
+/** What happens next with a booking or an order. */
+export type NextStep = {
+  /** the status now, in a few words */
+  status: string;
+  tone?: Tone;
+  /** the one next step, in plain words */
+  step: string;
+  /** who it waits on, as a whole line: "Waiting on you" */
+  waitsOn?: string;
+  action?: { label: string; to?: To; act?: Act };
+  track?: { steps: string[]; at: number };
+};
+/** The "what happens next" card, for the top of a booking or order. It is a plain card, so an app built before kit 0.138.0
+ *  shows all of it except the track: a server sends it to every build. */
+export function nextStepCard({ status, tone, step, waitsOn, action, track }: NextStep, id?: string): Block {
+  const blocks: Block[] = [{ t: 'badges', items: [{ text: status, tone }] }, { t: 'h3', text: step }];
+  if (waitsOn) blocks.push({ t: 'quiet', text: waitsOn });
+  if (track) blocks.push({ t: 'track', ...track });
+  if (action) blocks.push({ t: 'button', ...action });
+  return { t: 'card', id, blocks };
+}
+/** The words under a step track. */
+export function trackLine({ steps, at }: { steps: string[]; at: number }): string {
+  return at >= steps.length ? `All ${steps.length} steps done` : `Step ${at + 1} of ${steps.length}: ${steps[at]}`;
+}
 export type MapDot = { code: string; name: string; x: number; y: number; r: number; live: number; day: number; hot: number };
 
 /** A button of this page in the app's bar (rn/bar.tsx), where the brand has the bar on. `key` is its name in the brand's map (bar-map.ts):
