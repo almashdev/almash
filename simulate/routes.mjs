@@ -10,7 +10,9 @@ const rx = new Map(); const regex = (r) => { if (!rx.has(r)) rx.set(r, new RegEx
 /** The page type of an address, or '' when the build has none. */
 export const typeOf = (path, list) => { let p = path.split(/[?#]/)[0]; try { p = decodeURIComponent(p); } catch { /* as it is */ } return list.find((r) => regex(r).test(p)) ?? ''; };
 
-const ask = (url) => (q) => execFileSync('psql', ['-X', '-Atq', url, '-c', q], { encoding: 'utf8', maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+/** A question to the database never waits for ever: it stops the whole walk with it (no timer runs while it waits). */
+export const patient = () => ({ timeout: 90000, env: { ...process.env, PGOPTIONS: '-c lock_timeout=30s -c statement_timeout=60s' } });
+const ask = (url) => (q) => execFileSync('psql', ['-X', '-Atq', url, '-c', q], { encoding: 'utf8', maxBuffer: 1 << 27, stdio: ['ignore', 'pipe', 'ignore'], ...patient() }).trim();
 const q = (s) => s.split('.').map((x) => `"${x}"`).join('.');
 /** Addresses worth opening beside the ones pages link to: [{ p, from }]. `pg` is a Postgres server (every database on it is read). */
 export function addresses(pg, list, each = 3) {

@@ -12,10 +12,14 @@ export const investor = (sql, { table = 'app.investor', outbox = 'app.notificati
 export const withCookies = (site, list) => async (_page, ctx) => { await ctx.addCookies(list.map((c) => { const i = c.indexOf('='); const name = c.slice(0, i); const lock = name.startsWith('__'); return { name, value: c.slice(i + 1), url: lock ? site.replace('http:', 'https:') : site, secure: lock, httpOnly: true, sameSite: 'Lax' }; })); };
 /** The addresses written in messages since the run began, outside the portals. */
 export const guests = (now, was) => now.filter((x) => x.from.startsWith('sent:') && !was.has(x.p) && !/^\/(staff|admin|account|host|list|investor|owner|shop|subcontractor|business|sso|hiring)(\/|$)/.test(x.p) && /\d|[A-Za-z0-9_-]{16,}/.test(x.p));
+/** Did this run ask for this person (SIM_WHO)? What only one person needs is made only then. */
+export const asked = (w) => new RegExp(`^(${process.env.SIM_WHO || '.*'})$`).test(w);
 /** Simulates the people whose name the run asked for (SIM_WHO, a pattern), on a phone and a computer, `together` at a time. One that stops does not stop the rest. */
 export async function everyone(people, { browser, site, name, simulate, together = 3 }) {
-  const who = new RegExp(`^(${process.env.SIM_WHO || '.*'})$`); const sizes = (process.env.SIM_SIZES ?? 'phone,computer').split(',');
-  const todo = Object.entries(people).filter(([w]) => who.test(w)).flatMap(([w, o]) => sizes.map((s) => ({ w, o, s })));
+  // a person the plan does not name would never be walked, and nobody would see it (SIM_PLAN: every person the plan asks of this build)
+  const lost = process.env.SIM_PLAN ? Object.keys(people).filter((w) => !new RegExp(`^(${process.env.SIM_PLAN})$`).test(w)) : []; if (lost.length) throw new Error(`${name}: not in simulate/plan.mjs, so never walked: ${lost.join(', ')}`);
+  const sizes = (process.env.SIM_SIZES ?? 'phone,computer').split(',');
+  const todo = Object.entries(people).filter(([w]) => asked(w)).flatMap(([w, o]) => sizes.map((s) => ({ w, o, s })));
   // every page type of the build and what its emails and alerts link to (SIM_APP: its src/app folder, SIM_PG: its Postgres). SIM_PRESSED: a file with page types whose buttons were pressed in an earlier run ([name]: [types]); they are opened, looked at and swiped
   const app = process.env.SIM_APP; const list = app && existsSync(app) ? routes(app.replace(/\/$/, '')) : []; const again = () => { try { return list.length ? addresses(process.env.SIM_PG ?? process.env.PG ?? '', list) : []; } catch (e) { console.log(`no addresses: ${e.message}`); return []; } }; const more = again();
   const had = process.env.SIM_PRESSED && existsSync(process.env.SIM_PRESSED) ? JSON.parse(readFileSync(process.env.SIM_PRESSED, 'utf8'))[name] : null; const extra = { routes: list, more, again, pictures: true, pressed: had ? new Set(had) : null }; if (list.length) { console.log(`${name}: ${list.length} page types in the code, ${more.length} addresses of its own and from its emails and alerts`); writeFileSync(`${process.env.SIM_OUT ?? 'sim-out'}/${name}-routes.json`, JSON.stringify({ name, routes: list })); }
