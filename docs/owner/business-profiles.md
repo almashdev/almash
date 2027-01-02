@@ -66,3 +66,5 @@ For businesses that go to the customer: CleanGuys now, AdRunners after its domai
 | Date | Business | ChatGPT | Google | What changed |
 |---|---|---|---|---|
 | Dec 25 2026 | all | not claimed yet | not claimed yet | this file written |
+| Jan 2 2027 | Ajar, Zillions, Boook | not claimed, the Almash Chrome is not signed in to ChatGPT | Zillions has a verified profile (seen Dec 26); Ajar and Boook need none | the Business Hub page is open at Claim |
+| Jan 2 2027 | CleanGuys | waits: local businesses need a US listing | not checked today | nothing |

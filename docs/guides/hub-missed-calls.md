@@ -13,3 +13,10 @@
 - **Calls you place** in the hub open the same pop-up.
 - **A text did not arrive:** the alert opens the conversation. Read what the person missed, then call or email them. It clears when a text arrives, they answer, or somebody calls them.
 - **A wrong staff number** is corrected by the owner: Staff, Manage, Phone and calls, Change the number.
+
+# Owner guide: connect the phone line (hub Phone)
+
+- **Make the key:** in Quo, open the Almash workspace, Settings, API, and make a key. Copy it.
+- **Paste it:** in the hub open Phone, The line, press **Add the Quo key**, paste it and press Save.
+- **The answer comes at once.** The right key is saved and calls and texts start to show here. A key of another Quo account, or one Quo refuses, is not saved, and the form says why.
+- **Later:** nobody can see the key again. **Change the Quo key** puts in a new one and **Remove key** takes it out: then no text goes out. If Quo stops taking the key, you get one alert that opens this card.
