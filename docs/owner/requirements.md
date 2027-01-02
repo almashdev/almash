@@ -1499,9 +1499,9 @@ How to use this file:
 - Asked: Jan 2 2027
 - Owner: "Make sure all of the changes that have now been done are being applied to everything"
 - Rule: a code that signs a customer in, or signs a document for them, is for that customer only. The phone or the email gets the real code. Every copy that staff, a staff agent or a business can read keeps the words and shows 000000 for the digits: the thread, the pop-up, the inbox list, a business's call and text history, logs and the audit list. CarmaCars did this first; the hub does it for every business on the shared line. A booking number, a price, an address or a door code stays as it is.
-- Proof: hub/db/migrations/0066_codes_hidden.sql, docs/changes/hub-0066.md
+- Proof: hub/db/migrations/0064_codes_hidden.sql, docs/changes/hub-0064.md
 - Test: hub/db/tests/51_codes_hidden.sql, hub/src/lib/phone/code-words.test.ts
-- Done when: hub 0066 is live, the count of stored texts that still show a code is 0 on the live hub, and each business that keeps a queue of its own texts or emails hides the code there too.
+- Done when: hub 0064 is live, the count of stored texts that still show a code is 0 on the live hub, and each business that keeps a queue of its own texts or emails hides the code there too.
 
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress

@@ -1,4 +1,4 @@
--- 51: nobody reads a customer's sign-in or signing code in the hub (0066, REQ-161).
+-- 51: nobody reads a customer's sign-in or signing code in the hub (0064, REQ-161).
 select test.suite('51 codes hidden');
 select test.mk_business('cha');
 insert into hub.comms_line (id, e164, label) values ('codes-test', '+15550510000', 'Shared line') on conflict do nothing;
@@ -20,11 +20,18 @@ select test.eq('hidden: ' || t, app._code_hidden(t), w) from (values
   ('Your code to sign the agreement is 482913.', 'Your code to sign the agreement is 000000.'),
   ('Example signing code 482 913', 'Example signing code 000000'),
   (E'Your sign-in code is 482913.\n@example.test #482913', E'Your sign-in code is 000000.\n@example.test #000000'),
+  ('Your Boook.ca code: 482913', 'Your Boook.ca code: 000000'), ('482913 is your BuyBack.ca code', '000000 is your BuyBack.ca code'),
+  ('Code 482913. Enter it to verify', 'Code 000000. Enter it to verify'), ('Use the code 482913 to verify', 'Use the code 000000 to verify'),
+  ('Your one-time password is 482913', 'Your one-time password is 000000'),
+  ('Your lockbox passcode is 4821. Your sign-in code is 482913.', 'Your lockbox passcode is 000000. Your sign-in code is 000000.'),
+  ('Your sign-in code is 482913. Do not share it. Questions: 416-555-0100 or (416) 555-0100. You have $4500 waiting.', 'Your sign-in code is 000000. Do not share it. Questions: 416-555-0100 or (416) 555-0100. You have $4500 waiting.'),
   ('Your sign-in code is 000000.', 'Your sign-in code is 000000.')) v(t, w);
 select test.eq('not changed: ' || t, app._code_hidden(t), t) from (values
   ('We can offer $482913 for the lot.'), ('The place is 482913 Example Road, Toronto.'), ('Your booking number is 482913. See you today.'),
   ('Your booking code is 482913.'), ('Your door code is 482913.'), ('The door code 1234 does not work'), ('Your order 482913 is on its way.'),
   ('Call us at 416-555-0100.'), ('Your postal code is missing on order 482913'), ('Your discount code is 482913'), ('Can you come Tuesday at 1030?'),
+  ('lockbox passcode is 4821'), ('alarm security code is 4821'), ('gate entry passcode: 7731'), ('do not share this quote: $4500, call 416-555-0100'),
+  ('do not share this quote: 4500 dollars'), ('Your gift card code: 482913'), ('Your access code is 4821'),
   ('Your sign-in code did not arrive?'), ('')) v(t);
 select test.eq('no words stay no words', app._code_hidden(null), null);
 select test.eq('a long code text still fits its row', length(app._code_hidden('Your sign-in code is 4821' || repeat(' 4821', 315))), 1600);
