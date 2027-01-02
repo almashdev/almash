@@ -1,4 +1,4 @@
-# Kit 0.125.1: taken and finished in the inbox means the same everywhere, and a large inbox is fast (REQ-150)
+# Kit 0.126.1: taken and finished in the inbox means the same everywhere, and a large inbox is fast (REQ-150)
 
 `sql/inbox.sql.tmpl`, and two buttons of `inbox/Inbox`:
 

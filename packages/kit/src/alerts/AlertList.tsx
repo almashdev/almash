@@ -17,7 +17,7 @@ export function AlertList({ items, empty, acts, timeZone = 'America/Toronto', no
       {groupPerson(items).map((g) => {
         const many = g.lines.length > 1, hot = g.lines.map(hotOf).filter((h) => h !== null).at(-1);
         return (
-          <li key={g.id} className={`akal-card${g.unread ? ' is-unread' : ''}${g.tier === 'urgent' ? ' is-urgent' : ''}`} data-testid="alert-item">
+          <li key={g.id} data-row={g.id} className={`akal-card${g.unread ? ' is-unread' : ''}${g.tier === 'urgent' ? ' is-urgent' : ''}`} data-testid="alert-item">
             <div className="akal-main">
               <Link prefetch={false} href={g.url || '/'} className="akal-title">{g.unread && <span className="akal-vh">Unread: </span>}{g.title}</Link>
               {many && <span className="akal-n">{g.lines.length} alerts in a row</span>}
@@ -29,7 +29,7 @@ export function AlertList({ items, empty, acts, timeZone = 'America/Toronto', no
                 </div>)}
               {many ? (
                 <ol className="akal-lines" aria-label={`${g.lines.length} alerts, oldest first`}>
-                  {g.lines.map((l) => <li key={l.id}><time dateTime={l.created_at}>{clockOf(l.created_at, timeZone)}</time><span><b>{l.title}</b> {hotOf(l) ? null : l.body}</span></li>)}
+                  {g.lines.map((l) => <li key={l.id} data-row={l.id === g.id ? undefined : l.id}><time dateTime={l.created_at}>{clockOf(l.created_at, timeZone)}</time><span><b>{l.title}</b> {hotOf(l) ? null : l.body}</span></li>)}
                 </ol>) : g.body && !hot && <p className="akal-body">{g.body}</p>}
               <p className="akal-meta">{g.tier && <span className={`akal-tier akal-tier--${g.tier}`}>{TIER_LABEL[g.tier as AlertTier] ?? g.tier}</span>}<time dateTime={g.created_at}>{ago(g.created_at, now)}</time></p>
             </div>

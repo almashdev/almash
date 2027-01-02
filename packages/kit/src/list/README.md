@@ -25,3 +25,5 @@ The sort is remembered per person: apply `sql/list-sorts.sql.tmpl`, put `<SortPr
 A site that draws its tables page by page wraps each one: `<Listed id="orders" by={rows.map((r) => ({ Name: r.name, Status: r.status, Added: r.day }))}><table>...</table></Listed>` (`@almash/kit/list/listed`). `by` can be left out when the cells carry `data-l`.
 
 A table whose first cell says Total keeps its rows as they are: it is a report. A row with a form or a field in it is hidden, not taken away, when a filter leaves it out, so nothing typed is lost.
+
+An alert about one row of a list opens that row (REQ-156): its address is `/staff/approvals?on=<the row's id>`, and the row's React `key` is that id. The row comes first, outlined and in view, past any filter kept on the device; when no list holds it any more, a line says so. Nothing to wire where the layout has `SortPrefs`. A page that draws its own rows puts `data-row={id}` on them, and a customer's portal renders `<RowAsked />` above its pages.
