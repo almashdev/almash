@@ -24,3 +24,18 @@ export function typingFor(label: string): Typing {
   if (/^((your|business) )?postal code$/.test(one)) return POSTAL;
   return {};
 }
+
+/** An amount as a person wrote it, ready for Number(): "$1,250.00" and "1,250" are 1250, "12,50" is 12.50, "0,005" is 0.005. A comma with
+ *  three digits after it parts the thousands; any other single comma is the point of a keyboard that writes 12,50. In place of
+ *  replace(/[$,\s]/g, ''), on the phone and on the server. */
+export function amountText(typed: string): string {
+  const t = typed.replace(/[$\s]/g, '').replace('\u066b', '.'), comma = t.lastIndexOf(','), point = t.lastIndexOf('.');
+  if (comma < 0) return t;
+  if (point > comma) return t.replace(/,/g, '');
+  if (point >= 0) return t.replace(/\./g, '').replace(',', '.');
+  return /^-?[1-9]\d{0,2}(,\d{3})+$/.test(t) || t.indexOf(',') !== comma ? t.replace(/,/g, '') : t.replace(',', '.');
+}
+
+/** What an amount field shows: the keys as they were pressed, while the page holds the number they make. At the comma itself nobody can
+ *  know if 1,250 or 1,25 comes, so the typed text is never changed. A value the page sets itself (cleared, filled in) wins. */
+export const amountShown = (keys: string, value: string): string => (amountText(keys) === value ? keys : value);

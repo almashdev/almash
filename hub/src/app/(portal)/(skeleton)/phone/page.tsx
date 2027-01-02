@@ -1,3 +1,4 @@
+import { stop } from '../../../../../../packages/kit/src/time/clock.ts';
 import { phoneText } from '@/lib/ui/format';
 import Link from 'next/link';
 import { call } from '@/lib/db/repo';
@@ -70,7 +71,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
       {me.is_owner && (
         <Card title="The line">
           <div className="row" style={{ marginBottom: 'var(--s3)' }}>
-            <span className="small">{quo?.webhook ? `Quo connected${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}.` : 'Quo is not connected yet: it connects by itself within 10 minutes of QUO_API_KEY being set, or press Connect.'}
+            <span className="small">{quo?.webhook ? `Quo connected${quo.webhook_at ? ` ${stop(when(quo.webhook_at))}` : '.'}` : 'Quo is not connected yet: it connects by itself within 10 minutes of QUO_API_KEY being set, or press Connect.'}
               {quo && ` Quo contacts: ${quo.contacts} saved, ${quo.waiting} waiting${quo.failing ? `, ${quo.failing} failing` : ''}.`}
               {quo?.last_run?.error ? ` Last run: ${quo.last_run.error}` : ''}</span>
             <Act action="quo.connect" label={quo?.webhook ? 'Connect Quo again' : 'Connect Quo'} done="Done." />

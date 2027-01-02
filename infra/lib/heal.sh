@@ -35,6 +35,35 @@ heal_state() { # <slug> -> the JSON report for its database
     '{web_tag: $t, previous_tag: $p, deployed_at: $d, web_health: $h, disk_pct: $k, cert_days: $c, problems: $pr}'
 }
 
+# heal_witness <slug>: what a site that stands still was doing, kept in $STATE/standstill-<slug>.log before a repair wipes it
+# (app-stats prints it): its processor time by thread, memory, connections, database sessions, and the visits of ten minutes.
+# Counts and names of programs only. Nothing here may stop a repair: every part may fail, and the whole takes seconds.
+heal_threads() { # <pid...> -> "<thread> <name> <ticks>" a line
+  local p f; for p in "$@"; do for f in /proc/"$p"/task/*/stat; do
+    sed -E 's/^([0-9]+) \((.*)\) (.*)$/\1\t\2\t\3/' "$f" 2>/dev/null | awk -F'\t' '{gsub(/ /, "-", $2); split($3, v, " "); print $1, $2, v[12] + v[13]}'; done; done
+}
+heal_witness() {
+  local s="$1" out="$STATE/standstill-$1.log" c pid cg t0 t1 db dom pids; c="$s-web-$(web_color "$s")"
+  db=$(reg_get "$s" db 2>/dev/null || true); dom=$(reg_get "$s" domain 2>/dev/null || true)
+  ( # a shell of its own: whatever goes wrong in here ends here, never the repair
+    echo "== $(date -u +%Y-%m-%dT%H:%M:%SZ) $c, started $(docker inspect -f '{{.State.StartedAt}}' "$c" 2>/dev/null | cut -c1-19)"
+    pid=$(docker inspect -f '{{.State.Pid}}' "$c" 2>/dev/null || true); cg="/sys/fs/cgroup$(cut -d: -f3 "/proc/$pid/cgroup" 2>/dev/null | head -n 1)"
+    if [ -n "$pid" ] && [ -r "$cg/cgroup.procs" ]; then
+      echo "memory $(awk '{printf "%d", $1 / 1048576}' "$cg/memory.current") MB; $(awk '$1 ~ /^(usage_usec|nr_periods|nr_throttled)$/ {printf "%s %s ", $1, $2}' "$cg/cpu.stat")"
+      mapfile -t pids < "$cg/cgroup.procs"; t0=$(heal_threads "${pids[@]}"); sleep 2; t1=$(heal_threads "${pids[@]}")
+      echo "busiest threads in 2 seconds, percent of one processor: $(awk 'NR == FNR {b[$1] = $3; next} $1 in b && $3 > b[$1] {print ($3 - b[$1]) / 2, $2}' <(echo "$t0") <(echo "$t1") | sort -rn | head -n 5 | awk '{printf "%s%s %d", (NR > 1 ? ", " : ""), $2, $1}')"
+      echo "connections by far end and state (01 open, 02 asking, 08 closed there): $(cat "/proc/$pid/net/tcp" "/proc/$pid/net/tcp6" 2>/dev/null | awk '$1 ~ /:$/ && $4 != "0A" {n = split($3, a, ":"); m = split($2, l, ":"); k = (l[m] == "0BB8" ? "visitors" : a[n] == "1538" ? "database" : a[n] == "01BB" ? "https" : "other") " " $4; c[k]++} END {for (k in c) printf "%s: %d, ", k, c[k]}')"
+    fi
+    [ -z "$db" ] || echo "database sessions: $(pg_super postgres -At -v db="$db" <<<"select coalesce(string_agg(x.w || ': ' || x.n, ', '), 'none') from (select coalesce(state, '-') || ' ' || coalesce(wait_event, '-') as w, count(*) as n from pg_stat_activity where datname = :'db' group by 1) x")"
+    echo "errors named in its log, 10 minutes: $(docker logs --since 10m "$c" 2>&1 | grep -oE '\b(E[A-Z]{5,14}|ERR_[A-Z_]+|[A-Z][a-zA-Z]+Error|CONNECT_TIMEOUT|CONNECTION_[A-Z]+)\b' | sort | uniq -c | sort -rn | head -n 6 | awk '{printf "%s %s, ", $2, $1}')"
+    if [ -n "$dom" ]; then
+      docker logs -t --since 12m caddy 2>&1 | app_bad_minutes "$dom"
+      docker logs --since 12m caddy 2>&1 | app_requests "$dom" | sed 's/^last 15 minutes/last 12 minutes/'
+    fi
+  ) >> "$out" 2>/dev/null || true
+  tail -n 240 "$out" > "$out.new" 2>/dev/null && mv "$out.new" "$out" || true
+}
+
 # heal_restart_web <slug>: a fresh start that visitors do not notice. While the site still answers, the same version starts beside
 # the old container and takes over once it is ready (web_start, as in a release). Only a site that answers nothing is stopped and started.
 heal_restart_web() {
@@ -52,7 +81,7 @@ heal_run() { # <slug> <action> -> ok|fail and a line
   local s="$1" a="$2" db
   db=$(reg_get "$s" db)
   case "$a" in
-    restart_web) heal_restart_web "$s" ;;
+    restart_web) heal_witness "$s"; heal_restart_web "$s" ;;
     restart_caddy) { docker exec caddy caddy reload --force --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null 2>&1 || docker restart caddy > /dev/null 2>&1; } && echo "Caddy reloaded" ;;
     renew_certs) docker exec caddy caddy reload --force --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null 2>&1 && echo "Caddy reloaded its certificates" ;;
     free_disk) { journalctl --vacuum-time=7d > /dev/null 2>&1 || true; docker image prune -f > /dev/null 2>&1; docker builder prune -f > /dev/null 2>&1 || true

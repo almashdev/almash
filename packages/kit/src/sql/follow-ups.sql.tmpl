@@ -82,7 +82,7 @@ begin
   if v_n > 3 or v_old < p_now - interval '2 days' then
     if not exists (select 1 from app.todo where source = v_src and done_at is null) then
       perform app._agent_handback(jsonb_populate_record(null::app.agent_item, jsonb_build_object('role', '{{ROLE}}', 'number', 'Agents', 'source', 'routine', 'source_ref', 'follow_ups_late', 'priority', 2,
-        'title', 'follow-ups to leads are late', 'outcome', v_n || ' leads wait over a day for their next message. '
+        'title', 'follow-ups to leads are late', 'outcome', case when v_n = 1 then '1 lead waits over a day for its next message. ' else v_n || ' leads wait over a day for their next message. ' end
           || case when exists (select 1 from app.agent_role where role = '{{ROLE}}' and enabled) then 'The agent took no time for them: see its items and its budget on the Agents page.' else 'The agent is switched off on the Agents page.' end)));
     end if;
   elsif v_n = 0 then update app.todo set done_at = now() where source = v_src and done_at is null;

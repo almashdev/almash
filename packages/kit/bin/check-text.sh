@@ -49,6 +49,15 @@ if [ -n "$HOST_FILES$HOST_LINES" ]; then
   echo "HOSTING CHECK FAILED: sites run on the Almash server only, and its address comes from a secret"
   exit 1
 fi
+# REQ-156: a time put straight before a full stop reads "10:00 a.m..": stop() from @almash/kit/time writes it once
+TIMED='([a-zA-Z]*[wW]hen|at|time|timeOf|hhmm|stamp|dateTime|[a-zA-Z]*[cC]lock(To)?)\([^()]*(\([^()]*\)[^()]*)*\)'
+AFTER='([[:space:]`<{"'"'"')$]|$)'
+STOPS="$(git grep -nE -e "\{$TIMED\}(</[a-zA-Z]+>)?\\.$AFTER" -e "(\{| \? )$TIMED(\}\`)? : ('([^']*[^'.!?])?'|\"([^\"]*[^\".!?])?\")\}\\.$AFTER" -e "$TIMED\)?\.join\([^)]*\)\}\\.$AFTER" -e "concat\(['\"]\.['\"]\)" -- 'src/*.ts' 'src/*.tsx' '*/src/*.ts' '*/src/*.tsx' 'apps/*.tsx' ':!*.test.ts' 2>/dev/null | grep -vE ', false\)\}' || true)"
+if [ -n "$STOPS" ]; then
+  printf '%s\n' "$STOPS"
+  echo "TEXT CHECK FAILED: a time before a full stop gives two: {when(x)}. becomes {stop(when(x))}, from @almash/kit/time"
+  exit 1
+fi
 # a business adds its own checks in scripts/check-text.extra.sh (brand spelling, release notes, SEO copy)
 if [ -f scripts/check-text.extra.sh ]; then bash scripts/check-text.extra.sh; fi
 echo "TEXT CHECK PASSED"

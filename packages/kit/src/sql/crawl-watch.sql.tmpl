@@ -81,11 +81,11 @@ begin
                where c.minute >= date_trunc('minute', p_now) - interval '10 minutes'
                group by 1, 2 order by 3 desc limit 5) z)
     select jsonb_build_object('key', 'crawler_down', 'title', 'Google or Bing reached the website while it did not answer (502 to 504)',
-             'detail', format('%s answers in 10 minutes (%s). Pages: %s', w.down, w.engines, left(coalesce(pth.words, '-'), 300)), 'state', 'down', 'paths', pth.top) pr
+             'detail', format(case when w.down = 1 then '%s answer' else '%s answers' end || ' in 10 minutes (%s). Pages: %s', w.down, w.engines, left(coalesce(pth.words, '-'), 300)), 'state', 'down', 'paths', pth.top) pr
       from w, pth where w.down >= 3
     union all
     select jsonb_build_object('key', 'crawler_app_error', 'title', 'Pages failed for Google or Bing with a server error',
-             'detail', format('%s answers in 10 minutes (%s). Pages: %s', w.app, w.engines, left(coalesce(pth.words, '-'), 300)), 'state', 'app_error', 'paths', pth.top)
+             'detail', format(case when w.app = 1 then '%s answer' else '%s answers' end || ' in 10 minutes (%s). Pages: %s', w.app, w.engines, left(coalesce(pth.words, '-'), 300)), 'state', 'app_error', 'paths', pth.top)
       from w, pth where w.app >= 1
     union all
     select jsonb_build_object('key', 'crawler_slow', 'title', 'Google or Bing waited too long for pages',

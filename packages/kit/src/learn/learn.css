@@ -18,7 +18,7 @@
 .lr-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
 .lr-tabs a { padding: 0.3rem 0.7rem; border: 1px solid var(--border, #ddd); border-radius: 999px; text-decoration: none; }
 .lr-tabs a[aria-current='page'] { border-color: var(--accent, #1d4ed8); font-weight: 700; }
-.lr-toc ol { margin: 0 0 1rem 1.2rem; }
+.lr-toc ol { margin: 0 0 1rem 1.9rem; } /* room for 10 and up */
 .lr-list { list-style: none; padding: 0; margin: 0; }
 .lr-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.55rem 0; border-top: 1px solid var(--border, #eee); }
 .lr-row:is(article) { display: block; } /* an incident: its words, then its forms, one under the other */

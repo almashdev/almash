@@ -28,3 +28,8 @@ for (const [name, files] of Object.entries({
   'the server address from a variable': { '.github/workflows/ci.yml': 'run: ssh x@${{ secrets.DEPLOY_HOST || vars.DEPLOY_HOST }}\n' },
   'hosted Supabase': { 'src/a.ts': "export const u = 'https://abcdefghijklmnopqrst.supabase.co';\n" }
 })) test(`${name} is refused`, () => { const r = run({ ...CLEAN, ...files }); assert.ok(!r.ok); assert.match(r.out, /HOSTING CHECK FAILED/); });
+
+// REQ-156: "10:00 a.m.." is refused in every form it was written in
+for (const line of ['Done {when(a)}. Then', 'Done {when(a)}.{b}', "`${l.map((v) => at(v)).join(', ')}.`", "[a, when(b)].join(' ').concat('.')"])
+  test(`a doubled full stop is refused: ${line}`, () => { const r = run({ ...CLEAN, 'src/b.tsx': `export const b = ${line};\n` }); assert.ok(!r.ok); assert.match(r.out, /a time before a full stop gives two/); });
+test('one full stop after a time passes', () => { const r = run({ ...CLEAN, 'src/b.tsx': 'Done {stop(when(a))}{b}\n' }); assert.ok(r.ok, r.out); });

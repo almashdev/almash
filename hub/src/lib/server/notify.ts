@@ -1,5 +1,6 @@
 import 'server-only';
 import { call } from '../db/repo.ts';
+import { tidyEmail } from '../../../../packages/kit/src/email/say-one.ts';
 import { sesConfig, sesSend } from '../../../../packages/kit/src/email/ses.ts';
 import { parseFcmAccount, sendFcm } from '../../../../packages/kit/src/push/fcm.ts';
 import { icsAttachment, type IcsEvent } from '../../../../packages/kit/src/calendar/ics.ts';
@@ -23,7 +24,8 @@ export async function sendOutbox(env: (k: string) => string | undefined = (k) =>
   if (!cfg) return 0;
   const due = await call<OutboxDue>('outbox_due', 25);
   let sent = 0;
-  for (const m of due.rows) {
+  for (const raw of due.rows) {
+    const m = tidyEmail(raw);
     if (due.suppressed.includes(m.to)) { await call('outbox_result', m.id, { status: 'suppressed' }); continue; }
     if (due.ses_today + sent >= due.ses_cap) break;
     let attachments: ReturnType<typeof icsAttachment>[] | undefined;
@@ -50,7 +52,8 @@ export async function sendCustomerMail(id: string | null = null): Promise<number
   const cfg = sesConfig((k) => process.env[k]);
   if (!cfg) return 0;
   const due = await call<{ rows: Array<{ id: string; to: string; subject: string; html: string; text: string }>; from: string }>('customer_mail_take', id);
-  const sent = await Promise.all(due.rows.map(async (m) => {
+  const sent = await Promise.all(due.rows.map(async (raw) => {
+    const m = tidyEmail(raw);
     const r = await sesSend(cfg, { from: due.from, to: m.to, subject: m.subject, html: m.html, text: m.text });
     await call('outbox_result', m.id, 'id' in r ? { status: 'sent', message_id: r.id } : { status: r.kind === 'email' ? 'failed' : 'retry', error: r.error, retry_at: new Date().toISOString() });
     return 'id' in r;

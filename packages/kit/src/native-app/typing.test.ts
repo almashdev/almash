@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { typingFor } from './typing.ts';
+import { amountShown, amountText, typingFor } from './typing.ts';
 
 test('a field that asks for one known thing gets its keyboard, every other field stays plain', () => {
   const of = (l: string) => typingFor(l).autoComplete;
@@ -22,4 +22,19 @@ test('a tap works the first time while the keyboard is up: every scroll view and
     for (const [tag] of readFileSync(new URL(f, dir), 'utf8').matchAll(/<(?:Animated\.)?(?:ScrollView|FlatList(?:<T>)?|SectionList)(?= )[^\n]*/g))
       if (!/keyboardShouldPersistTaps="handled"|^<ScrollView \{\.\.\.q\}>/.test(tag)) missed.push(`${f}: ${tag.slice(0, 80)}`);
   assert.deepEqual(missed, [], 'without keyboardShouldPersistTaps the first tap only closes the keyboard');
+});
+
+test('an amount typed key by key: the field shows the keys, the page holds the number', () => {
+  const type = (text: string) => { let keys = '', value = ''; for (const k of text) { keys = amountShown(keys, value) + k; value = amountText(keys); } return [amountShown(keys, value), value]; };
+  const cases: Record<string, string> = { '12,50': '12.50', '1,250': '1250', '1,250.50': '1250.50', '1,250,000': '1250000', '0,005': '0.005', ',005': '.005', '12.50': '12.50', '1250': '1250' };
+  for (const [keys, value] of Object.entries(cases)) assert.deepEqual(type(keys), [keys, value]);
+  assert.equal(amountShown('12,50', ''), '', 'a page that clears the field wins');
+  assert.equal(amountShown('12,50', '99'), '99', 'a page that fills the field in wins');
+  const ui = readFileSync(new URL('./rn/ui.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /keyboardType !== 'decimal-pad'/); assert.match(ui, /\{\.\.\.p\} \{\.\.\.amount\}/);
+});
+
+test('an amount is never a hundred or a thousand times wrong', () => {
+  const cases: Record<string, string> = { '12,50': '12.50', '12,5': '12.5', '$1,250': '1250', '1,250.00': '1250.00', '1 250,00': '1250.00', '1.250,50': '1250.50', '1.234.567,89': '1234567.89', '-5,25': '-5.25', '-1,250': '-1250', '1,234,567': '1234567', '0,005': '0.005', '1,2345': '1.2345', '12\u066b5': '12.5', '12.50': '12.50', '': '' };
+  for (const [typed, want] of Object.entries(cases)) assert.equal(amountText(typed), want, typed);
 });
