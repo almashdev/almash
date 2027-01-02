@@ -1,4 +1,4 @@
--- 0062 (REQ-141): what a waiting person wrote reaches the People waiting list and the owner's email, and the hub knows when that
+-- 0063 (REQ-141): what a waiting person wrote reaches the People waiting list and the owner's email, and the hub knows when that
 -- email was delivered.
 --   1. The minute reading of a business's open To dos kept only their ids. Now new words on a To do we already hold are taken too:
 --      a business may send only new To dos in its changes, not an edited one.
@@ -7,11 +7,11 @@
 --   3. A chat with two To dos (the message nobody answered, and the agent that gave it to a person) showed one of the two by
 --      chance. Now the person's words are first and the agent's reason follows.
 --   4. A new lead or request takes the words of a To do on its own page also when that To do is for a role that answers customers:
---      every real business sets a role, so until now these words never showed.
+--      every real business sets a role, so until now these words never showed. What staff or an agent wrote there stays with that role.
 --   5. An email in a site's inbox was called a live chat. It is a message.
 --   6. A text or a voicemail on the shared line shows what was said.
 --   7. hub.email_outbox: when Amazon SES says an email was delivered or came back (app.mail_event, /api/webhooks/ses).
--- docs/changes/hub-0062.md. Tests: hub/db/tests/50_waiting_words.sql, hub/src/lib/server/waiting.test.ts.
+-- docs/changes/hub-0063.md. Tests: hub/db/tests/50_waiting_words.sql, hub/src/lib/server/waiting.test.ts.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare d text := pg_get_functiondef(p_sig);
 begin
@@ -58,7 +58,8 @@ select pg_temp.patch_fn('app._waiting_kind(text,text,text)'::regprocedure, $o$  
 -- people read the whole thread on the Phone page.
 create function app._line_words(p_business text, p_ext text) returns text language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select case when bool_or(x.said) then 'They said: ' else 'They wrote: ' end || string_agg(x.words, ' / ' order by x.at)
-    from (select e.at, e.channel = 'call' as said, left(btrim(regexp_replace(coalesce(nullif(btrim(e.body), ''), e.voicemail_text), '\s+', ' ', 'g')), 300) as words
+    -- the whole detail holds 500 characters: three at 150 fit, so a long early one never cuts the newest away; one alone may be longer
+    from (select e.at, e.channel = 'call' as said, left(btrim(regexp_replace(coalesce(nullif(btrim(e.body), ''), e.voicemail_text), '\s+', ' ', 'g')), case when count(*) over () = 1 then 450 else 150 end) as words
             from hub.comms_event e
            where p_ext ~ '^hub:(reply|agent):.*:[0-9a-f-]{36}$' and app._line_biz(p_business) and e.thread_id = case when p_ext ~ '^hub:(reply|agent):.*:[0-9a-f-]{36}$' then right(p_ext, 36)::uuid end
              and e.direction = 'in' and e.handled_at is null and coalesce(nullif(btrim(e.body), ''), nullif(btrim(e.voicemail_text), '')) is not null
@@ -86,8 +87,9 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
          case when w.url like '/%' then app._hub_url() || w.url else w.url end, w.role, w.assignee, w.since, w.told_at
     from hub.waiting w join hub.business b on b.slug = w.business and b.status = 'live'
     left join lateral (select coalesce(t.detail, t.title) as words from hub.todo t where w.ext_id not like 'todo:%' and app._waiting_page(w.url) and t.business = w.business and t.url = w.url and t.status = 'open'
-         -- the roles that see a new lead or request themselves (app.portal_waiting)
-         and (t.role is null or t.role in ('sales', 'service', 'support', 'guest_support', 'marketing', 'dispatch', 'delivery'))
+         -- a To do for one role gives only the person's own words to the others: what staff or an agent wrote on it stays with that
+         -- role. The roles are the ones that see a new lead or request themselves (app.portal_waiting)
+         and (t.role is null or app._their_words(t.detail) and t.role in ('sales', 'service', 'support', 'guest_support', 'marketing', 'dispatch', 'delivery'))
        order by not app._their_words(t.detail), (t.detail is null), t.opened_at desc limit 1) d on true
    where w.closed_at is null;
 $$;

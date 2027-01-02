@@ -6,11 +6,13 @@ language plpgsql security definer set search_path = app, pg_temp as $$
 declare n integer;
 begin
   with w as (
-    select t.id, '{{CHAT_URL}}' || c.ref as url, 'They wrote: ' || nullif(case when length(m.body) > 400 then left(m.body, 397) || '...' else m.body end, '') as detail
+    select t.id, '{{CHAT_URL}}' || c.ref as url, 'They wrote: ' || nullif(m.body, '') as detail
       from app.todo t
       cross join lateral (select case when split_part(t.source, ':', 3) ~ '^[0-9a-f]{8}-[0-9a-f-]{27}$' then split_part(t.source, ':', 3)::uuid end as ref) c
       left join lateral (select string_agg(y.body, ' / ' order by y.id) as body
-                           from (select x.id, x.created_at, max(x.created_at) over () as last, btrim(regexp_replace(x.body, '\s+', ' ', 'g')) as body from app.chat_message x
+                           from (select x.id, x.created_at, max(x.created_at) over () as last,
+                                        -- a long earlier message never cuts the newest away: three at 120 fit; one alone may be longer
+                                        left(btrim(regexp_replace(x.body, '\s+', ' ', 'g')), case when count(*) over () = 1 then 400 else 120 end) as body from app.chat_message x
                                   where x.{{CHAT_KEY}} = c.ref and x.{{CHAT_WHO}} = '{{CHAT_VISITOR}}' order by x.id desc limit 3) y
                           where y.body <> '' and y.created_at > y.last - interval '1 day') m on true
      where t.done_at is null and t.source like 'reply_unanswered:chat:%' and c.ref is not null

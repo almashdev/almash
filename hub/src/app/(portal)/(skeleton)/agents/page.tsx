@@ -30,7 +30,7 @@ export default async function Agents() {
     { key: 'created_at', label: 'Sent', render: (i) => when(i.created_at) },
     { key: 'id', label: '', render: (i) => (
       <span className="row">
-        {i.thread_id ? <Link href={`/phone?thread=${i.thread_id}`}>Open the thread</Link> : null}{' '}
+        {i.thread_id ? <Link className="btn btn--ghost btn--sm" href={`/phone?thread=${i.thread_id}`}>Open the thread</Link> : null}{' '}
         {['queued', 'running'].includes(i.status) ? <Act action="agent.cancel" payload={{ id: i.id }} label="Cancel" confirm="Cancel this item?" submitLabel="Yes, cancel it" done="Cancelled." /> : null}
         {v.admin && ['failed', 'cancelled', 'handed_back'].includes(i.status) ? <Act action="agent.cancel" payload={{ id: i.id, retry: true }} label="Retry" done="Queued again." /> : null}
       </span>) }
