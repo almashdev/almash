@@ -1494,6 +1494,17 @@ How to use this file:
 - Rule: Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).
 - Done when: an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.
 
+### REQ-162 Five agents run each business, and every task of an agent that goes has a new owner
+- Status: in progress
+- Asked: Jan 2 2027 02:35 UTC (Toronto Jan 1, 9:35 pm)
+- Owner: "the same agent cut down can be done for the other builds as well"
+- Owner: "Get rid of it but make sure each of the tasks it has are able to be completed by other agents"
+- Rule: customer service, sales, operations, finance and growth in each business. The agent of a role that goes becomes a desk of one of the five, so no task, tool, limit or history is lost. The admin desk completes its plain tasks; approvals, decisions, publishing and money wait for a person. Agents pass work to each other. A new agent starts only when it is trained and switched on, and the old one keeps the work until then.
+- Rule: $10 a month for all agents stays, and the checks on money and promises get no weaker. Customers do not see the names.
+- Proof: Jan 2 2027: built in kit 0.128.0, in no business yet: packages/kit/src/sql/five-agents.sql.tmpl, packages/kit/src/agents/FIVE.md, docs/changes/kit-0.128.0.md; the hub's own agents have names (hub/db/migrations/0065_agent_names.sql, docs/changes/hub-0065.md). Open: the migration in each of the seven businesses, the keys and the switch-on.
+- Test: packages/kit/src/sql/tests/67_five_agents.sql, packages/kit/src/sql/tests/45_role_agents.sql, infra/tests/agents-watch.test.sh, hub/db/tests/21_role_agents.sql
+- Done when: each open business shows five agents on its Agents page, every kind of work of the old agents is done by one of them on the live site, nobody who waits for an answer waits longer than before, and the month stays within $10.
+
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)

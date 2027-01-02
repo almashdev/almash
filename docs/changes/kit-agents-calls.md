@@ -1,4 +1,4 @@
-# Kit, next tag: a call's next steps go to the business's agent (REQ-050, REQ-145)
+# Kit 0.128.0: a call's next steps go to the business's agent (REQ-050, REQ-145)
 
 `src/internal/call-steps.ts` is the route `POST /calls/steps`, `sql/agents-calls.sql.tmpl` is what takes them. Each business does this once:
 1. In its next migration, write `app._agent_call_who(p_phone text) returns table (role text, conv text, words text)`: whose number it is. The role is the one that serves them now: an order, booking or job in work before a lead. `conv` is their conversation in the form its own `app._agent_person_wrote` and `app.agent_person_only` use. `words` tells the agent how to open it, with the id. No row: unknown.

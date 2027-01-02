@@ -548,7 +548,7 @@
     "owner_quote": "\"Same inbox in every Almash build.\" (Dec 1) / leads hottest first \"Same for every Almash build.\" (Nov 30) / PDF filler and signing \"Same tool in every Almash build.\" (Nov 30) / tips \"on CarmaCars and across all Almash builds\" (Nov 15) / townhall and interviews in the site, \"the same setup should serve Almash staff\" (Nov 24)",
     "rule": "copied from CarmaCars into every build and the hub: central inbox for every channel, leads sorted by a heat score, the PDF filler and e-sign tool, tips, the call helper pop-up with scripts and signals, prize games, townhall and interviews inside the site.",
     "done_when": "each tool works in each build for a test person in every role it applies to.",
-    "proof": "Jan 2 2027: in the hub a test person in each of the six roles used the inbox, People waiting, Unanswered, Leads, the call helper with its scripts, the staff meeting and interviews in a browser (hub/scripts/e2e/staff-tools.mjs, 163 checks). The hub's leads are hottest first within each brand's own scale (hub/src/lib/ui/needs.ts byHeat, hub 0063, not live yet). Open in the hub: it has no prize game. Earlier: Dec 25 2026: CleanGuys live: tips, e-sign and the agents page. Earlier: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.",
+    "proof": "Jan 2 2027: in the hub a test person in each of the six roles used the inbox, People waiting, Unanswered, Leads, the call helper with its scripts, the staff meeting and interviews in a browser (hub/scripts/e2e/staff-tools.mjs, 163 checks). The hub's leads are hottest first within each brand's own scale (hub/src/lib/ui/needs.ts byHeat, hub 0064, not live yet). Open in the hub: it has no prize game. Earlier: Dec 25 2026: CleanGuys live: tips, e-sign and the agents page. Earlier: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.",
     "test": "cleanguys db/tests/25_tips.sql, 32_parity_desks.sql; hub/scripts/e2e/staff-tools.mjs (the hub's tools, a test person in every role), hub/scripts/e2e/access.mjs; the sites' own tools by a test person in every role GAP"
   },
   {
@@ -1798,6 +1798,18 @@
     "done_when": "an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.",
     "proof": "infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)",
     "test": "infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql"
+  },
+  {
+    "id": "REQ-162",
+    "title": "Five agents run each business, and every task of an agent that goes has a new owner",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:35 UTC (Toronto Jan 1, 9:35 pm)",
+    "owner_quote": "\"Get rid of it but make sure each of the tasks it has are able to be completed by other agents\"",
+    "rule": "$10 a month for all agents stays, and the checks on money and promises get no weaker. Customers do not see the names.",
+    "done_when": "each open business shows five agents on its Agents page, every kind of work of the old agents is done by one of them on the live site, nobody who waits for an answer waits longer than before, and the month stays within $10.",
+    "proof": "Jan 2 2027: built in kit 0.128.0, in no business yet: packages/kit/src/sql/five-agents.sql.tmpl, packages/kit/src/agents/FIVE.md, docs/changes/kit-0.128.0.md; the hub's own agents have names (hub/db/migrations/0065_agent_names.sql, docs/changes/hub-0065.md). Open: the migration in each of the seven businesses, the keys and the switch-on.",
+    "test": "packages/kit/src/sql/tests/67_five_agents.sql, packages/kit/src/sql/tests/45_role_agents.sql, infra/tests/agents-watch.test.sh, hub/db/tests/21_role_agents.sql"
   },
   {
     "id": "REQ-156",
