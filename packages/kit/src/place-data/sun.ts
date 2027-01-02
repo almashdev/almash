@@ -18,3 +18,5 @@ export function ontarioOffset(d: Date): number {
   const on = Date.UTC(y, 2, nth(2, 0, 2), 7); const off = Date.UTC(y, 10, nth(10, 0, 1), 6);
   return d.getTime() >= on && d.getTime() < off ? -4 : -5;
 }
+/** Does this place keep Toronto's clock all year? Most of Ontario and Quebec. Where it does not, or where we are not sure, a page shows only the length of the day. */
+export const onTorontoTime = (slug: string, lng: number): boolean => (slug.startsWith('canada-ontario') && lng > -90) || (slug.startsWith('canada-quebec') && lng < -63);
