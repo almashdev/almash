@@ -32,4 +32,19 @@ Until then a failed job left the list after two hours, before it ever ran again.
 
    Always `JOBS`, the whole list, also where the tick route can run only one job (`?job=`): `jobs` is then that one job, and as a plan it would forget the failures of all the others. Without the last argument no plan is sent and nothing is forgotten.
 
+## A daily job that lost its minute (kit 0.139.0)
+
+A job of more than an hour, or with a set time, runs on one minute a day. When that minute falls in a slow tick, the next tick runs it. For a minute that falls inside a release, give the hook `lastTick`, from a small function of the business:
+
+```sql
+create function app.heal_last_tick() returns timestamptz language sql stable security definer set search_path = '' as $$ select max(at) from app.heal_tick_run $$;
+revoke all on function app.heal_last_tick() from public, anon, authenticated; grant execute on function app.heal_last_tick() to service_role;
+```
+
+```ts
+tickWithHeal(jobs, { report, heal, lastTick: () => rpc<string | null>('heal_last_tick') }, now, offset, '<slug>', JOBS);
+```
+
+It is asked once, by the first tick after a start. Nothing older than three hours is caught up.
+
    A business with its own tick code puts `{ plan: JOBS.map((j) => j.name) }` in front of its rows in the same way. Without this step a job that failed and was then taken out stays on the list.
