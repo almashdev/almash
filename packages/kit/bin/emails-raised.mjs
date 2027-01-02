@@ -26,8 +26,9 @@ const argCount = (args) => { const t = args.replace(/\([^()]*\)/g, '').trim(); r
 
 /** The code that runs in the end: every function in its last definition with the patches made to THAT definition, and the
  *  do blocks. A patch lost because a later migration wrote the function again is therefore not counted. With `exact` a patch
- *  takes its old text out as well (bin/alert-links.mjs: a link that was corrected is gone); without it both texts count. */
-export function sqlBodies(files, { exact = false } = {}) {
+ *  takes its old text out as well (bin/alert-links.mjs: a link that was corrected is gone); without it both texts count.
+ *  `named` writes each function's name in front of its text. */
+export function sqlBodies(files, { exact = false, named = false } = {}) {
   const last = new Map();
   const loose = [];
   for (const f of files) {
@@ -82,6 +83,7 @@ export function sqlBodies(files, { exact = false } = {}) {
       }
     }
   }
+  if (named) return [...[...last].map(([k, body]) => `;/*fn ${k.split('/')[0]}*/;${body}`), ...loose.map((body) => `;/*fn loose*/;${body}`)].join('\n');
   return [...last.values(), ...loose].join('\n');
 }
 

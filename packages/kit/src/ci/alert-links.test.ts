@@ -31,6 +31,18 @@ test('a path that is no link needs its reason, and the reason goes when it is no
   assert.equal(check(root({ under: ['/subcontractor'], ignore: { '/start': 'the first word of a chat, no page', '/gone': 'was a stored key before' } })).errors.length, 1);
 });
 
+test('an alert that opens a list fails: it names the record, its row, or the reason the page itself is the matter', () => {
+  const files = { ...pages, 'src/app/staff/leads/page.tsx': '' }, body = (url: string) => ({ ...files, 'db/migrations/0001_a.sql': fn(`perform app.raise_task('call_back', 'Call them', ${url});`) });
+  const run = (url: string, list?: object) => check(site({ ...body(url), ...(list ? { 'docs/notifications/links.json': JSON.stringify(list) } : {}) })).errors;
+  assert.equal(run(`'/staff/leads'`, { pages: {} }).length, 1);
+  assert.match(run(`'/staff/leads'`, { pages: {} })[0], /in app.f: this opens a list/);
+  for (const ok of [`'/staff/leads/' || p`, `'/staff/leads?on=' || p`]) assert.deepEqual(run(ok, { pages: {} }), [], ok);
+  assert.deepEqual(run(`'/staff/leads'`, { pages: { '/staff/leads app.f': 'it counts all the leads of the week' } }), []);
+  assert.equal(run(`'/staff/leads'`, { pages: { '/staff/leads app.f': 'a count' } }).length, 1, 'the reason is in words');
+  assert.equal(run(`'/staff/leads/' || p`, { pages: { '/staff/leads app.f': 'it counts all the leads of the week' } }).length, 1, 'a reason nobody needs goes');
+  assert.deepEqual(run(`'/staff/leads'`), [], 'a business says with "pages" that its links were gone through');
+});
+
 test('patterns, comparisons and the tail of an address are not read as links', () => {
   assert.deepEqual([...addresses(`if v ~ '/staff' or v like '/admin/%' or replace(v, '/old', '/new') = v then x := v_base || '/more'; end if; y := '/a/' || id || '/b';`).keys()], ['/a/*/b']);
   assert.deepEqual([...addresses(`v := app.setting_text('site_origin') || '/gone'; w := v_site || '/lost'; x := app.origin() || '/away';`).keys()], ['/gone', '/lost', '/away'], 'a full address in an email counts');

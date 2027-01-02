@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createElement as h, Fragment, type ReactNode } from 'react';
 // @ts-expect-error -- the kit has no types for react-dom of its own
 import { renderToStaticMarkup } from 'react-dom/server';
-import { listData, listSortRoute, pickItems, savedSorts, timeIn, wordsIn } from './model.ts';
+import { listData, listSortRoute, pickItems, rowAsked, rowOf, savedSorts, timeIn, wordsIn } from './model.ts';
 
 const Badge = (_: { status: string; word?: string }) => null;
 const Contact = (_: { p: { name: string; email: string; notes: string } }) => null;
@@ -97,4 +97,15 @@ test('POST /api/list-sort: only a signed-in person of this site, a known sort, a
   assert.deepEqual(kept, [['p1', 'orders', 'oldest']]);
   assert.deepEqual(savedSorts({ orders: 'az', 'Bad Id': 'az', x1: 'nope' }), { orders: 'az' });
   assert.deepEqual(savedSorts(null), {});
+});
+
+test('an alert names one row of a list (?on=): its key is found, and nothing odd is looked for', () => {
+  assert.equal(rowAsked('tab=x&on=r4'), 'r4');
+  assert.equal(rowAsked('on=%22%5D%3Cimg'), null);
+  assert.equal(rowAsked(''), null);
+  const { items } = listData(rows, HEAD);
+  assert.equal(rowOf(items, 'r4'), items[4]);
+  assert.equal(rowOf(items, '4'), undefined, 'the whole id, not its end');
+  assert.equal(rowOf(items, null), undefined);
+  assert.equal(rowOf(listData(h(Fragment, null, h('li', { key: 'a:1' }, 'x'), [h('li', { key: 'b' }, 'y')]), []).items, 'a:1')?.t, 'x');
 });
