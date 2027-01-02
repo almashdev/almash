@@ -88,3 +88,10 @@ select test.eq('each stop and allow is in the audit log, with who and why', (sel
   'customer_stop:made-up reason,customer_allow:made-up, sorted out,customer_stop:made-up reason,customer_stop:made-up reason');
 select test.eq('and no address is', (select count(*) from hub.audit_log where id > (select id from audit_from) and (detail::text || coalesce(target_id, '')) ilike '%-sixty@%' and target_kind <> 'person_key'), 0::bigint);
 update hub.business set customer_login = false where customer_login;
+
+-- 0062: Boook too, and no other brand with it
+update hub.business set customer_login = false where customer_login;
+\set file `f=db/migrations/0062_customer_login_boook.sql; [ -f $f ] || f=hub/$f; grep '^update hub' $f`
+:file
+select test.eq('0062 switches on Boook alone', (select string_agg(slug, ',' order by slug) from hub.business where customer_login), 'boook');
+update hub.business set customer_login = false where customer_login;

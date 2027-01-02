@@ -6,8 +6,8 @@ The one list of what only the owner can do (REQ-022). Written Dec 24 2026; the `
 
 | # | Where | What to press | What it opens |
 |---|---|---|---|
-| 1 | The registrar of tokenrocket.ca, then of buybackprogram.ca | Domain, Nameservers, paste the two names Cloudflare shows for that domain, Save | TokenRocket and BuyBack go live |
-| 2 | Any registrar | Pick and buy AdRunners' domain | AdRunners goes live |
+| 1 | The registrar of tokenrocket.ca (Netfirms) | Domain, Nameservers, paste the two names Cloudflare shows for that domain, Save | TokenRocket goes live |
+| 2 | Any registrar | Buy buybackprogram.ca (nobody holds it: accounts-check, Jan 2 2027) and set the two Cloudflare names. Pick and buy AdRunners' domain (adrunners.ca belongs to a stranger) | BuyBack and AdRunners go live |
 | 3 | Quo, the Almash workspace, Billing | Top up, switch on auto-recharge | Texts sent by the Almash sites |
 | 4 | Quo, the Almash workspace, Settings, API; then hub.almash.ca, Phone | Make a key and copy it. On Phone press Add the Quo key, paste it, Save. The hub says at once if it is the right account | Calls and texts in the hub's inbox, and texts from the sites |
 | 5 | Airwallex, the Almash account | Finish the business check | Card payments on Zillions, CleanGuys, Boook, Ajar, AdRunners and BuyBack, and the paid plans |
