@@ -77,7 +77,7 @@ export async function runConformance(o: ConformanceOptions): Promise<Check[]> {
   }
 
   // lists, paging
-  const lists: Array<[string, S.Shape]> = [['/todos?status=open', S.TODO], ['/alerts?open=1', S.ALERT], ['/activity', S.ACTIVITY], ['/leads', S.LEAD], ['/orders', S.ORDER], ['/staff', S.STAFF]];
+  const lists: Array<[string, S.Shape]> = [['/todos?status=open', S.TODO], ['/alerts?open=1', S.ALERT], ['/activity', S.ACTIVITY], ['/leads', { ...S.LEAD, ...S.LEAD_MORE }], ['/orders', S.ORDER], ['/staff', S.STAFF]];
   for (const [path, shape] of lists) {
     const name = path.split('?')[0]!;
     const r = await call(`${P}${path}`, { actor: o.actors?.money });
@@ -129,6 +129,19 @@ export async function runConformance(o: ConformanceOptions): Promise<Check[]> {
   if (lm.res.status === 200) {
     shapeOK('live-map', lm.json.data, S.LIVE_MAP);
     check('live-map carries no email address', !/[^\s"@]+@[^\s"@]+\.[a-z]{2,}/i.test(JSON.stringify(lm.json.data)));
+  }
+
+  // what was agreed in a call (optional): a business without it answers 404 and the hub asks again later. Nobody has this number.
+  const steps = { event_id: '00000000-0000-4000-8000-000000000000', phone: '+15550100000', ended_at: new Date(now()).toISOString(), summary: 'Contract test.', steps: ['Nothing to do.'] };
+  const cs = await call(`${P}/calls/steps`, { method: 'POST', body: steps });
+  check('POST /calls/steps (optional) answers 200, or that there is none', cs.res.status === 200 || cs.res.status === 404, `got ${cs.res.status}`);
+  if (cs.res.status === 200) {
+    shapeOK('calls.steps', cs.json.data, S.CALL_STEPS);
+    check('calls.steps takes nothing for a number nobody has', cs.json.data?.taken === false);
+    if (cs.json.data?.why !== 'phone_line_not_used') {
+      const no = await call(`${P}/calls/steps`, { method: 'POST', body: { ...steps, phone: '555' } });
+      check('POST /calls/steps refuses a number that is not in E.164 form', no.res.status === 400, `got ${no.res.status}`);
+    }
   }
 
   // staff state calls: the messages the hub sends (staffCalls). Who it ends is off the list at once

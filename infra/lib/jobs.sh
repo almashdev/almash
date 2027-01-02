@@ -154,7 +154,7 @@ cmd_job() {
       echo "ended for lack of memory:$(web_memory_ends "$s-web-$(web_color "$s")")"
       # the names of outside services this site has a key for; a missing key is an owner step (docs/handoff/OWNER_STEPS.md)
       if keys=$(docker exec "$s-web-$(web_color "$s")" printenv 2>/dev/null); then
-        echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
+        echo "keys set: $(grep -oE '^(QUO_API_KEY|AI_API_KEY|CLOUDFLARE_ACCOUNT_ID|TURNSTILE_SECRET|AIRWALLEX_API_KEY|AWS_SES_ACCESS_KEY_ID|TWILIO_ACCOUNT_SID|TELNYX_API_KEY|FCM_SERVICE_ACCOUNT|GOOGLE_CLIENT_ID|GOOGLE_OAUTH_CLIENT_ID|SANMAR_API_ID)=.' <<<"$keys" | cut -d= -f1 | sort | tr '\n' ' ' || true)"
       else echo "keys set: unknown, the web container does not answer"; fi
       # how many staff bug reports wait: counts by state and nothing a person wrote (a site without the table says so)
       echo "bug reports: $(bug_counts "$s")"

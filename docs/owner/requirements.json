@@ -548,7 +548,7 @@
     "owner_quote": "\"Same inbox in every Almash build.\" (Dec 1) / leads hottest first \"Same for every Almash build.\" (Nov 30) / PDF filler and signing \"Same tool in every Almash build.\" (Nov 30) / tips \"on CarmaCars and across all Almash builds\" (Nov 15) / townhall and interviews in the site, \"the same setup should serve Almash staff\" (Nov 24)",
     "rule": "copied from CarmaCars into every build and the hub: central inbox for every channel, leads sorted by a heat score, the PDF filler and e-sign tool, tips, the call helper pop-up with scripts and signals, prize games, townhall and interviews inside the site.",
     "done_when": "each tool works in each build for a test person in every role it applies to.",
-    "proof": "Jan 2 2027: in the hub a test person in each of the six roles used the inbox, People waiting, Unanswered, Leads, the call helper with its scripts, the staff meeting and interviews in a browser (hub/scripts/e2e/staff-tools.mjs, 139 checks). Open in the hub: leads are newest first, not hottest first, as no business sends a heat; it has no prize game. Earlier: Dec 25 2026: CleanGuys live: tips, e-sign and the agents page. Earlier: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.",
+    "proof": "Jan 2 2027: in the hub a test person in each of the six roles used the inbox, People waiting, Unanswered, Leads, the call helper with its scripts, the staff meeting and interviews in a browser (hub/scripts/e2e/staff-tools.mjs, 163 checks). The hub's leads are hottest first within each brand's own scale (hub/src/lib/ui/needs.ts byHeat, hub 0065, not live yet). Open in the hub: it has no prize game. Earlier: Dec 25 2026: CleanGuys live: tips, e-sign and the agents page. Earlier: Checked Dec 24 2026: one inbox, unanswered list, leads and meetings for every business live in the hub (hub/src/app/(portal)/(skeleton)/inbox, unanswered, leads, meeting). The kit e-sign tool is in Ajar, Zillions, CleanGuys, AdRunners and TokenRocket; Boook, BuyBack and PiggyBank have signing code of their own. Tips: Boook 0041, BuyBack 0054; none in PiggyBank, which has no crew. Call scripts: Boook 0004, BuyBack 0005; none in PiggyBank, which has no phone line. Read from the code. Open: each tool used by a test person in every role.",
     "test": "cleanguys db/tests/25_tips.sql, 32_parity_desks.sql; hub/scripts/e2e/staff-tools.mjs (the hub's tools, a test person in every role), hub/scripts/e2e/access.mjs; the sites' own tools by a test person in every role GAP"
   },
   {
@@ -1712,7 +1712,7 @@
     "owner_quote": "\"And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP.\" And at 12:47 pm: \"Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type.\"",
     "rule": "emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.",
     "done_when": "the ledger has no open line for a business that is live, every claim in it passes against code and live version, and a daily check fails and says what is missing as soon as CarmaCars gets a feature the ledger does not know.",
-    "proof": "Jan 2 2027 00:40 UTC: one inbox live on Zillions (7ce023ee, schema 0227, zillions PR 228, docs/changes/0226-one-inbox.md), not seen signed in on the live site; incoming texts and calls reach the hub, so they are not in that inbox. Earlier: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)",
+    "proof": "Jan 2 2027: kit 0.131.0 holds the parts the agents need, built, in no business yet (docs/changes/kit-0.131.0.md); the greeting to the team and WhatsApp are hub 0067 and 0068, not live. Earlier: Jan 2 2027 00:40 UTC: one inbox live on Zillions (7ce023ee, schema 0227, zillions PR 228, docs/changes/0226-one-inbox.md), not seen signed in on the live site; incoming texts and calls reach the hub, so they are not in that inbox. Earlier: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)",
     "test": "scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts; zillions db/tests inbox file (36 checks), tests/e2e/inbox.spec.ts, tests/unit/mobile/inbox-desk.test.ts"
   },
   {
@@ -1798,6 +1798,30 @@
     "done_when": "an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.",
     "proof": "infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)",
     "test": "infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql"
+  },
+  {
+    "id": "REQ-162",
+    "title": "Five agents run each business, and every task of an agent that goes has a new owner",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:35 UTC (Toronto Jan 1, 9:35 pm)",
+    "owner_quote": "\"Get rid of it but make sure each of the tasks it has are able to be completed by other agents\"",
+    "rule": "$10 a month for all agents stays, and the checks on money and promises get no weaker. Customers do not see the names.",
+    "done_when": "each open business shows five agents on its Agents page, every kind of work of the old agents is done by one of them on the live site, nobody who waits for an answer waits longer than before, and the month stays within $10.",
+    "proof": "Jan 2 2027: built in kit 0.128.0, in no business yet: packages/kit/src/sql/five-agents.sql.tmpl, packages/kit/src/agents/FIVE.md, docs/changes/kit-0.128.0.md; the hub's own agents have names (hub/db/migrations/0066_agent_names.sql, docs/changes/hub-0066.md). Kit 0.131.0 joins the engine with its parts (asking a person, reaching staff, outreach, reviews, late invoices: packages/kit/src/agents/PARTS.md, docs/changes/kit-0.131.0.md), all off, in no business yet. Open: the migration in each of the seven businesses, the keys and the switch-on.",
+    "test": "packages/kit/src/sql/tests/67_five_agents.sql, packages/kit/src/sql/tests/45_role_agents.sql, infra/tests/agents-watch.test.sh, hub/db/tests/21_role_agents.sql"
+  },
+  {
+    "id": "REQ-161",
+    "title": "Nobody at Almash can read a customer's sign-in or signing code",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027",
+    "owner_quote": "\"Make sure all of the changes that have now been done are being applied to everything\"",
+    "rule": "a code that signs a customer in, or signs a document for them, is for that customer only. The phone or the email gets the real code. Every copy that staff, a staff agent or a business can read keeps the words and shows 000000 for the digits: the thread, the pop-up, the inbox list, a business's call and text history, logs and the audit list. CarmaCars did this first; the hub does it for every business on the shared line. A booking number, a price, an address or a door code stays as it is.",
+    "done_when": "hub 0064 is live, the count of stored texts that still show a code is 0 on the live hub, and each business that keeps a queue of its own texts or emails hides the code there too.",
+    "proof": "hub/db/migrations/0064_codes_hidden.sql, docs/changes/hub-0064.md",
+    "test": "hub/db/tests/51_codes_hidden.sql, hub/src/lib/phone/code-words.test.ts"
   },
   {
     "id": "REQ-156",

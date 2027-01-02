@@ -1,6 +1,6 @@
 {
   "name": "@almash/kit",
-  "version": "0.127.2",
+  "version": "0.132.0",
   "description": "Shared Almash services: staff SSO, internal API, security, email, tracking, UI shell, guides, academy and investor deck, SQL and CI helpers. The one owner of every shared feature: brands install it at a kit-vX.Y.Z tag (REQ-078), never copy it.",
   "type": "module",
   "private": true,
@@ -100,6 +100,15 @@
       "types": "./src/page-time/index.ts",
       "default": "./dist/page-time/index.js"
     },
+    "./outreach": {
+      "types": "./src/outreach/index.ts",
+      "default": "./dist/outreach/index.js"
+    },
+    "./outreach/Outreach": {
+      "types": "./src/outreach/Outreach.tsx",
+      "default": "./dist/outreach/Outreach.js"
+    },
+    "./outreach/outreach.css": "./src/outreach/outreach.css",
     "./inbox": {
       "types": "./src/inbox/index.ts",
       "default": "./dist/inbox/index.js"
@@ -113,6 +122,19 @@
       "default": "./dist/inbox/History.js"
     },
     "./inbox/inbox.css": "./src/inbox/inbox.css",
+    "./collect": {
+      "types": "./src/collect/index.ts",
+      "default": "./dist/collect/index.js"
+    },
+    "./collect/CollectList": {
+      "types": "./src/collect/CollectList.tsx",
+      "default": "./dist/collect/CollectList.js"
+    },
+    "./collect/OwedLines": {
+      "types": "./src/collect/OwedLines.tsx",
+      "default": "./dist/collect/OwedLines.js"
+    },
+    "./collect/collect.css": "./src/collect/collect.css",
     "./payments/owed": {
       "types": "./src/payments/owed.ts",
       "default": "./dist/payments/owed.js"
@@ -305,6 +327,31 @@
       "default": "./dist/list/ListTools.js"
     },
     "./list/list.css": "./src/list/list.css",
+    "./ask": {
+      "types": "./src/ask/index.ts",
+      "default": "./dist/ask/index.js"
+    },
+    "./ask/AskScreen": {
+      "types": "./src/ask/AskScreen.tsx",
+      "default": "./dist/ask/AskScreen.js"
+    },
+    "./ask/AskPage": {
+      "types": "./src/ask/AskPage.tsx",
+      "default": "./dist/ask/AskPage.js"
+    },
+    "./ask/AskCard": {
+      "types": "./src/ask/AskCard.tsx",
+      "default": "./dist/ask/AskCard.js"
+    },
+    "./ask/ask.css": "./src/ask/ask.css",
+    "./native-app/AskScreen": {
+      "types": "./src/native-app/rn/AskScreen.tsx",
+      "default": "./dist/native-app/rn/AskScreen.js"
+    },
+    "./native-app/ask-open": {
+      "types": "./src/native-app/ask-open.ts",
+      "default": "./dist/native-app/ask-open.js"
+    },
     "./native-app/Browse": {
       "types": "./src/native-app/rn/Browse.tsx",
       "default": "./dist/native-app/rn/Browse.js"
@@ -636,6 +683,19 @@
       "types": "./src/photos/index.ts",
       "default": "./dist/photos/index.js"
     },
+    "./reach": {
+      "types": "./src/reach/index.ts",
+      "default": "./dist/reach/index.js"
+    },
+    "./reach/server": {
+      "types": "./src/reach/server.ts",
+      "default": "./dist/reach/server.js"
+    },
+    "./reach/view": {
+      "types": "./src/reach/ReachSettings.tsx",
+      "default": "./dist/reach/ReachSettings.js"
+    },
+    "./reach/reach.css": "./src/reach/reach.css",
     "./answers": {
       "types": "./src/answers/index.ts",
       "default": "./dist/answers/index.js"

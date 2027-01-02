@@ -1,0 +1,37 @@
+/* Letters to the press and to businesses (kit outreach). Brand by CSS variables from ui/tokens.css; no colour is fixed here. */
+.ako{display:flex;flex-direction:column;gap:1rem;font:inherit;color:var(--text,#111);max-width:60rem}
+.ako :is(p,h3,dl,dd,ul){margin:0}
+.ako ul{list-style:none;padding:0}
+.ako a{color:inherit;overflow-wrap:anywhere}
+.ako button{min-height:44px;padding:.35rem .9rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
+.ako button:disabled{opacity:.6}
+.ako :is(.ako-main,.ako-tabs button[aria-pressed=true]){background:var(--brand,#111);border-color:var(--brand,#111);color:var(--on-brand,#fff)}
+.ako :is(button,input,select,textarea,a,summary):focus-visible{outline:3px solid var(--focus,#2563eb);outline-offset:2px}
+.ako-tabs,.ako-row{display:flex;flex-wrap:wrap;gap:.5rem}
+.ako .ako-tabs button{border-radius:999px}
+.ako-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.ako-tiles div{display:flex;flex-direction:column-reverse;padding:.6rem .75rem;border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);background:var(--surface,#fff);min-width:0}
+.ako-tiles dt{font-size:.82rem}
+.ako-tiles dd{font-size:1.4rem;font-weight:700}
+.ako-card,.ako-list li{display:flex;flex-direction:column;gap:.6rem;padding:1rem;border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);background:var(--surface,#fff);min-width:0}
+.ako .ako-list{display:flex;flex-direction:column;gap:.75rem}
+.ako-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem}
+.ako-head h3{font-size:1.05rem;font-weight:700;overflow-wrap:anywhere}
+.ako-head>a{font-weight:600}
+.ako-badge{flex:none;padding:.15rem .6rem;border-radius:999px;border:1px solid var(--line,#ccc);background:var(--soft,#eee);color:inherit;font-size:.8rem;font-weight:600}
+.ako-badge[data-tone=on]{background:var(--brand,#111);border-color:var(--brand,#111);color:var(--on-brand,#fff)}
+.ako-badge[data-tone=bad]{background:var(--alert,#b91c1c);border-color:var(--alert,#b91c1c);color:#fff}
+.ako-quiet,.ako-foot{font-size:.88rem;color:var(--ako-muted,color-mix(in srgb,currentColor 75%,transparent));overflow-wrap:anywhere}
+.ako summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;font-size:.92rem}
+.ako-letter{display:flex;flex-direction:column;gap:.6rem;margin:.25rem 0 .75rem;padding:1rem;border-radius:var(--radius,.5rem);background:var(--soft,#f5f5f5);overflow-wrap:anywhere}
+.ako-letter .ako-foot{border-top:1px solid var(--line,#ccc);padding-top:.6rem}
+.ako-pre{white-space:pre-line;overflow-wrap:anywhere}
+.ako .ako-facts{margin-top:.75rem;font-size:.9rem}
+.ako-facts li{padding:.25rem 0;border-top:1px solid var(--line,#ddd)}
+.ako-form{display:flex;flex-direction:column;gap:.75rem}
+.ako-form label{display:flex;flex-direction:column;gap:.25rem;font-size:.9rem;font-weight:600}
+.ako-form :is(input,select,textarea){width:100%;box-sizing:border-box;min-height:44px;padding:.5rem .75rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:inherit;font:inherit;font-weight:400;font-size:max(16px,1rem)}
+.ako-said:empty{display:none}
+.ako-said{font-weight:600}
+.ako-bad{color:var(--alert,#b91c1c);font-weight:600}
+@media (max-width:420px){.ako-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.ako-card,.ako-list li{padding:.85rem}}

@@ -5,5 +5,6 @@ export * from './model.ts';
 export * from './parts.ts';
 export * from './rules.ts';
 export * from './reply-path.ts';
+export * from './same.ts';
 export * from './server.ts';
 export * from './site-ai.ts';

@@ -26,3 +26,19 @@ test('0044: who wrote a text and whether it can wait for the morning', () => {
   const old = textRequest({ body: 'x', idempotency_key: 'key-00000001', written_at: '2026-12-01T10:00:00Z' }, null, 'Boook');
   assert.equal(old.ok && old.ask.written_at, '2026-12-01T10:00:00.000Z');
 });
+
+test('REQ-150: a notice nobody typed has at most 300 letters in whole sentences, a person\'s text stays as written', () => {
+  const long = `Your crew comes on Monday. ${Array.from({ length: 9 }, (_, i) => `Line ${i + 1} tells one more thing about the visit.`).join(' ')} See https://example.test/visit`;
+  const r = textRequest({ to: '+15550100111', body: long, kind: 'marketing', idempotency_key: 'key-00000001' }, null, 'Boook');
+  assert.ok(r.ok && r.ask.body.length <= 300 && /visit\. .*https:\/\/example\.test\/visit\n- Boook\nReply STOP/.test(r.ask.body), r.ok ? r.ask.body : r.code);
+  const one = textRequest({ to: '+15550100111', body: 'a'.repeat(400), idempotency_key: 'key-00000001' }, null, 'Boook');
+  assert.equal(one.ok, false);
+  for (const b of [{ body: long, written_by: 'person' }, { body: `${long}\n- Noor` }]) { const p = textRequest({ to: '+15550100111', idempotency_key: 'key-00000001', ...b }, null, 'Boook'); assert.ok(p.ok && p.ask.body.startsWith(long)); }
+});
+
+test('REQ-150: a notice signed by the business itself is no text of a person', () => {
+  const long = `Your stay starts on Monday. ${Array.from({ length: 9 }, (_, i) => `Line ${i + 1} tells one more thing about the visit.`).join(' ')}`;
+  const send = (sign: string, brand: string) => textRequest({ to: '+15550100111', body: `${long}\n- ${sign}`, idempotency_key: 'key-00000001' }, null, brand);
+  for (const [sign, brand] of [['Boook', 'Boook'], ['The Boook team', 'Boook'], ['Your team', 'Boook'], ['Buy Back', 'BuyBack'], ['Clean', 'Clean Guys']] as const) { const r = send(sign, brand); assert.ok(r.ok && r.ask.body.length <= 300, sign); }
+  for (const sign of ['Noor', 'Mary Ann']) { const r = send(sign, 'Boook'); assert.ok(r.ok && r.ask.body.startsWith(long), sign); }
+});

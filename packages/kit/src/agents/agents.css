@@ -8,6 +8,7 @@
 .akag-roles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
 .akag label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
 .akag input:not([type=hidden]), .akag select, .akag textarea { width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px; font: inherit; font-size: 1rem; font-weight: 400; color: inherit; background: var(--akag-field, var(--akag-surface, #fff)); border: 1px solid var(--akag-edge, #85858f); border-radius: 8px; }
+.akag .akag-check { display: flex; align-items: center; gap: 8px; min-height: 44px; } .akag .akag-check input { flex: none; width: 20px; min-height: 20px; margin: 0; }
 .akag button { justify-self: start; min-height: 44px; padding: 0 18px; font: inherit; font-weight: 600; color: var(--akag-on-accent, #fff); background: var(--akag-accent, #1d4ed8); border: 0; border-radius: 8px; cursor: pointer; transition: opacity .15s; }
 .akag button:hover { opacity: .88; } .akag button:disabled { opacity: 1; color: var(--akag-muted, #55555d); background: var(--akag-line, #d9d9de); cursor: not-allowed; }
 .akag form { display: grid; gap: 10px; min-width: 0; }
@@ -18,5 +19,6 @@
 .akag-state { font-weight: 600; } .akag-state--on, .akag-status--done { color: var(--akag-good, #166534); }
 .akag-status--handed_back, .akag-status--failed { color: var(--akag-bad, #b91c1c); }
 .akag-note { padding: 12px 14px; border: 1px solid var(--akag-good, #166534); border-radius: 8px; } .akag-note--bad { border-color: var(--akag-bad, #b91c1c); }
+.akag-desks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .9rem; } .akag-desks li { min-width: 0; padding-top: 6px; border-top: 1px solid var(--akag-line, #d9d9de); overflow-wrap: anywhere; }
 .akag-calls { margin: 0; padding-left: 1.4rem; font-size: .875rem; }
 .akag a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

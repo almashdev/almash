@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { call, dbMessage, json } from '@/lib/db/repo';
 import { envelope, problem, signedJson } from '@/lib/server/internal-route';
-import { quoSendText } from '@/lib/server/quo-send';
 import { lineClosed } from '@/lib/server/quo';
+import { sendOut } from '@/lib/server/send-text';
 import { textRequest } from '@/lib/phone/text-request.ts';
 
 // A business sends a text through the one shared line (inventory 10b): signed by the business's own key, once per
@@ -35,11 +35,10 @@ export async function POST(req: Request) {
     throw e;
   }
   if (!decision.send) return answer({ id: decision.id, status: decision.status, replayed: true });
-  const sent = await quoSendText(decision.from!, decision.to!, t.ask.body);
-  await call('comms_text_done', decision.id, sent.ok ? sent.id : null, sent.ok ? null : sent.error);
+  const sent = await sendOut({ id: decision.id, from: decision.from!, to: decision.to!, body: t.ask.body });
   if (!sent.ok && /out of credits/i.test(sent.error)) return answer({ id: null, status: 'failed', refused: OUT_OF_CREDITS, held: OUT_OF_CREDITS, error: OUT_OF_CREDITS });
   if (!sent.ok) return problem(503, 'unavailable', 'The text could not be sent now. Try again with the same key.');
-  return answer({ id: decision.id, status: 'sent', replayed: false });
+  return answer({ id: decision.id, status: 'sent', replayed: false, channel: sent.channel });
 }
 const OUT_OF_CREDITS = 'out of text credits';
 // Zillions and Boook read the answer at the top level, the others inside data: both hold it.

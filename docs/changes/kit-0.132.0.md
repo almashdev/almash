@@ -5,4 +5,4 @@
 - **Kit SQL** `staff-ok.sql.tmpl`: `app.staff_ok(uuid)`, the one answer to "is this person staff now". Placeholders `STAFF_TABLE`, `STAFF_ACTIVE`.
 - A business takes it with its next kit version: replace its two routes, apply the template, run the contract test.
 
-Tests: `packages/kit/src/internal/internal.test.ts`, `packages/kit/src/sql/tests/67_staff_ok.sql`.
+Tests: `packages/kit/src/internal/internal.test.ts`, `packages/kit/src/sql/tests/85_staff_ok.sql`.

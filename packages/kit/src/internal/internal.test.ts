@@ -119,6 +119,14 @@ test('a handler built on the kit passes the conformance test', async () => {
     assert.deepEqual(await ran(map), []);
     assert.deepEqual(await ran({ ...map, pins: [{ title: 'a@example.test' }] }), ['live-map carries no email address']);
     assert.deepEqual(await ran({ rows: [] }).then((x) => x[0]), 'live-map has the documented fields');
+    // what was agreed in a call: this handler has no such route (passes); one that takes anything, or anybody, does not
+    const withSteps = (route: Route) => { const own = createInternalHandler({ slug: 'zillions', schemaMarker: '7', keys: { 'hub-to-zillions-2026a': SECRET }, hubKeys: new HubKeys(server.url), routes: { 'POST /calls/steps': route } });
+      return async (req: Request) => (new URL(req.url).pathname.endsWith('/calls/steps') ? own(req) : internal(req)); };
+    const steps = async (route: Route) => (mv.clear(), await runConformance({ fetcher: withSteps(route), key: { id: 'hub-to-zillions-2026a', secret: SECRET }, actors: { money, noMoney } })).filter((c) => !c.ok).map((c) => c.name);
+    assert.deepEqual(await steps(callStepsRoute(async () => ({ taken: false, why: 'unknown' }))), []);
+    assert.deepEqual(await steps(callStepsRoute(null)), []);
+    assert.deepEqual(await steps(callStepsRoute(async () => ({ taken: true, item: 'AG-1' }))), ['calls.steps takes nothing for a number nobody has']);
+    assert.deepEqual(await steps({ handle: async () => ({ data: { taken: false, why: null } }) }), ['POST /calls/steps refuses a number that is not in E.164 form']);
     // an actor minted for another business is refused
     const wrong = await hub.actor({ aud: 'cleanguys', staffId: 'u1', role: 'finance' });
     const res = await internal(new Request('http://x/internal/v1/money/summary', { headers: signRequest({ keyId: 'hub-to-zillions-2026a', secret: SECRET, method: 'GET', pathAndQuery: '/internal/v1/money/summary', actor: wrong }) }));
@@ -143,6 +151,13 @@ test('a rate limit of 600 a minute per key answers 429 with retry-after', async 
     assert.deepEqual(codes, [200, 200, 200, 429, 429]);
     const r = await go(); assert.ok(Number(r.headers.get('retry-after')) >= 1);
   } finally { await server.close(); }
+});
+
+import { callStepsRoute, parseCallSteps } from './call-steps.ts';
+test('the steps of a call: only the steps and a short summary are kept', () => {
+  const b = { event_id: '11111111-1111-4111-8111-111111111111', phone: '+15550100001', ended_at: '2027-01-02T15:00:00Z', summary: ' They want\n Friday. ', steps: ['Send the price.', '', 7, 'x'.repeat(900)], transcript: ['secret'], recordings: ['https://x'] };
+  assert.deepEqual(parseCallSteps(b), { event_id: b.event_id, phone: b.phone, ended_at: '2027-01-02T15:00:00.000Z', summary: 'They want Friday.', steps: ['Send the price.', 'x'.repeat(200)] });
+  for (const x of [null, [], { ...b, event_id: 'x' }, { ...b, phone: '555' }, { ...b, ended_at: 'soon' }, { ...b, summary: '', steps: [] }]) assert.throws(() => parseCallSteps(x));
 });
 
 import { parseApprovalAction, parseDoorCall, bridgeFailure } from './bridge.ts';

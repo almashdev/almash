@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { buildKnowledge } from './knowledge.mjs';
 import { ask, DEFAULT_MODEL, nextPeriodStart, torontoDay } from './sdk-runner.mjs';
 import { SafeLedger } from './spend.mjs';
-import { siteAgents, siteWork, sitePause, siteAcademy, siteLearn, op as siteOp } from './sites.mjs';
+import { siteAgents, siteWork, sitePause, siteAcademy, siteLearnDays, siteQuiz, quizBusiness, op as siteOp } from './sites.mjs';
 import { post } from './relay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -41,7 +41,7 @@ const ACADEMY = process.argv.includes('--academy');
 /** The server's health check reads this file (infra/lib/ops.sh): old means the loop stands still. */
 const beat = () => { try { writeFileSync(join(STATE, 'alive'), new Date().toISOString()); } catch (e) { log('no heartbeat:', e.message); } };
 /** REQ-145: one file for each agent, written while it can take work (reached, switched on, trained, no row of errors). The health check names the business whose file
- *  is old. _model holds how many runs in a row got no answer: a refused key or an empty account stops every agent while the loop goes on. */
+ *  is old. The first mark comes when an agent is switched on for the first time: before that its silence is no fault. _model holds how many runs in a row got no answer: a refused key or an empty account stops every agent while the loop goes on. */
 const mark = (who, text = new Date().toISOString(), onlyNew = false) => {
   const f = join(STATE, 'seen', who);
   try { mkdirSync(join(STATE, 'seen'), { recursive: true }); if (!onlyNew || !existsSync(f)) writeFileSync(f, text); } catch (e) { log('no mark:', e.message); }
@@ -274,8 +274,8 @@ async function trainAll(roles, sites) {
 
 /** Every five minutes, beside the work, so a long round or a used credit is not taken for an agent that stopped (the loop has its own heartbeat). */
 async function presence(roles, sites) {
-  for (const r of roles) { try { const { enabled, ready: p } = await hub(r, 'alive'); if (enabled && !p.missing.length && p.passed >= p.required && works(`hub-${r}`)) mark(`hub-${r}`); } catch { /* its file grows old */ } }
-  for (const a of sites) { try { const v = await siteOp(a, 'alive'); if (v.enabled && v.academy.trained && works(`${a.biz}-${a.role}`)) mark(`${a.biz}-${a.role}`); } catch { /* its file grows old */ } }
+  for (const r of roles) { try { const { enabled, ready: p } = await hub(r, 'alive'); if (enabled) mark(`hub-${r}`, undefined, true); if (enabled && !p.missing.length && p.passed >= p.required && works(`hub-${r}`)) mark(`hub-${r}`); } catch { /* its file grows old */ } }
+  for (const a of sites) { try { const v = await siteOp(a, 'alive'); if (v.enabled) mark(`${a.biz}-${a.role}`, undefined, true); if (v.enabled && v.academy.trained && works(`${a.biz}-${a.role}`)) mark(`${a.biz}-${a.role}`); } catch { /* its file grows old */ } }
 }
 
 /** Once a minute each business queues what waits for its agents. One agent of the business that is switched on asks for it. */
@@ -300,22 +300,32 @@ async function main() {
   const shares = dayShares(LEDGER.creditUsd, [...new Set(sites.map((a) => a.biz))]);
   log('a day for each:', Object.entries(shares).map(([b, x]) => `${b} $${x.toFixed(3)}`).join(', '));
   if (!ACADEMY && !ONCE) {
-    for (const who of [...roles.map((r) => `hub-${r}`), ...sites.map((a) => `${a.biz}-${a.role}`)]) mark(who, undefined, true); // from here on its silence counts
     mark('_model', '0');
     void presence(roles, sites);
     setInterval(() => void presence(roles, sites), 5 * 60_000).unref();
   }
   await trainAll(roles, sites);
   if (ACADEMY) return;
-  let trained = Date.now(), swept = 0, learned = marked('_learned'), busy = false;
+  let trained = Date.now(), swept = 0, tested = marked('_tested'), busy = false;
+  const reading = new Map(); // business -> its tries today, when the last one was, and whether all is read
   for (;;) {
     beat();
     if (Date.now() - trained > DAY_MS) { trained = Date.now(); await trainAll(roles, sites); }
     if (Date.now() - swept > SWEEP_MS) { swept = Date.now(); await sweepSites(sites); }
-    // once a day, in the morning: what the team wrote after the agents
-    if (learned !== torontoDay() && torontoHour() >= 6 && !noStudy(spend())) {
-      learned = torontoDay(); mark('_learned', learned); // kept over a restart
-      for (const a of sites) { try { if (shareStep(spend(), a.biz, shares[a.biz])?.waiting === undefined) await siteLearn(a, { run: (o) => claude({ cwd: tmpdir(), ...o }), log }); } catch (e) { log(`${a.biz} ${a.role}`, 'learning failed:', e.message); } }
+    // once a day, by day (who still waits for us from yesterday hears it now): each business reads the days nobody read yet, and one takes the
+    // test. A day is marked only when it was read: no money, a stopped run or a site that was down is tried again, 3 times a day, an hour apart
+    if (torontoHour() >= 8 && !noStudy(spend())) {
+      const today = torontoDay(), all = [...new Set(sites.map((a) => a.biz))];
+      const study = (biz) => ({ run: (o) => claude({ cwd: tmpdir(), ...o }), log, may: () => { const st = spend(); return !noStudy(st) && shareStep(st, biz, shares[biz])?.waiting === undefined; } });
+      for (const biz of all) {
+        const t = reading.get(biz)?.today === today ? reading.get(biz) : { today, tries: 0, at: 0, read: false };
+        if (t.read || t.tries >= 3 || Date.now() - t.at < 3_600_000) continue;
+        beat(); t.tries++; t.at = Date.now(); reading.set(biz, t);
+        try { t.read = await siteLearnDays(sites.filter((a) => a.biz === biz), { ...study(biz), today, last: marked(`_learned.${biz}`), done: (day) => mark(`_learned.${biz}`, day) }); } catch (e) { log(biz, 'learning failed:', e.message); }
+      }
+      const biz = tested !== today && quizBusiness(all);
+      tested = today; mark('_tested', today); // kept over a restart
+      if (biz) { try { await siteQuiz(sites.filter((a) => a.biz === biz), study(biz)); } catch (e) { log(biz, 'the test failed:', e.message); } }
     }
     busy = false;
     for (const r of roles) { try { busy = (await work(r, shares.hub)) || busy; turn(`hub-${r}`, true); } catch (e) { turn(`hub-${r}`, false); log(r, 'error:', e.message); } }

@@ -10,6 +10,8 @@ import { CallView } from '@/components/CallView';
 import { MissedCalls, type MissedSettings } from '@/components/MissedCalls';
 import { PhoneThread, type ThreadDetail } from '@/components/PhoneThread';
 import { CallButton } from '@/components/PortalPhone';
+import { WhatsappCard, type WhatsappSettings } from '@/components/WhatsappCard';
+import { whatsappKeys } from '@/lib/server/send-text';
 import { Badge, Card, Filters, PageHead, Table, when, type Col } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 
@@ -28,14 +30,15 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
   const s = await requireStaff('/phone');
   const me = await call<Me>('portal_me', s.staff_id);
   const channel = ['call', 'text'].includes(sp.channel ?? '') ? sp.channel! : null;
-  const [scripts, rows, counts, lines, onLine, quo, missed] = await Promise.all([
+  const [scripts, rows, counts, lines, onLine, quo, missed, wa] = await Promise.all([
     call<Record<string, BrandScripts>>('comms_scripts', s.staff_id),
     call<Thread[]>('comms_inbox', s.staff_id, sp.business || null, channel, null),
     call<Record<string, number>>('comms_counts', s.staff_id),
     call<Line[]>('comms_lines', s.staff_id),
     call<string[]>('comms_line_businesses', s.staff_id),
     me.is_owner ? call<QuoStatus>('quo_status', s.staff_id) : Promise.resolve(null),
-    call<MissedSettings | null>('missed_call_settings', s.staff_id)
+    call<MissedSettings | null>('missed_call_settings', s.staff_id),
+    me.is_owner ? call<WhatsappSettings | null>('whatsapp_get', s.staff_id) : Promise.resolve(null)
   ]);
   const lineBiz = me.businesses.filter((b) => onLine.includes(b.slug));
   const name = new Map(lineBiz.map((b) => [b.slug, b.name]));
@@ -86,6 +89,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
           ]} done="Saved." />
         </Card>
       )}
+      {wa && <WhatsappCard w={wa} keys={whatsappKeys()} />}
       {lineBiz.some((b) => b.is_admin) && (
         <Card title="Scripts per business">
           <p className="small muted">Shown as tabs in the call pop-up, opening on the business that knows the caller.</p>

@@ -31,9 +31,10 @@ create table app.agent_lesson (
   active boolean not null default true,
   at timestamptz not null default now()
 );
-create index agent_lesson_role on app.agent_lesson (role) where active;
+create index agent_lesson_role on app.agent_lesson (role, active);
 alter table app.agent_lesson enable row level security;
 revoke all on app.agent_lesson from public, anon, authenticated, service_role;
+grant select on app.agent_lesson to service_role;
 
 -- a message without what points to a person
 create function app._agent_scrub(p_text text, p_name text) returns text
@@ -103,4 +104,6 @@ select pg_temp.patch_fn('app.agent_desk_do(uuid, text, jsonb)'::regprocedure, $o
   if p_action = 'undo' then return$n$);
 
 revoke all on function app._agent_talk(timestamptz), app._agent_person_has(text, timestamptz), app._agent_scrub(text, text), app._agent_lesson_pairs(text, timestamptz),
-  app._agent_lesson_save(text, jsonb, timestamptz) from public, anon, authenticated, service_role;
+  app._agent_lesson_save(text, jsonb, timestamptz) from public, anon, authenticated;
+grant execute on function app._agent_talk(timestamptz), app._agent_person_has(text, timestamptz), app._agent_scrub(text, text), app._agent_lesson_pairs(text, timestamptz),
+  app._agent_lesson_save(text, jsonb, timestamptz) to service_role;

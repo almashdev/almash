@@ -15,6 +15,11 @@ export function e164(raw: string, defaultCountry = '1'): string | null {
   return digits.length >= 7 && digits.length <= 12 ? `+${defaultCountry}${digits}` : null;
 }
 
+/** Curly quotes, long dashes, the one-sign ellipsis and odd spaces become plain: one of them makes a text go out in parts of 67 letters in place
+ *  of 153, so it costs as much as a second text. Written by number: the signs themselves may not stand in this code. */
+const PLAIN: Array<[RegExp, string]> = [[/[\u2018\u2019\u201a]/g, "'"], [/[\u201c\u201d\u201e]/g, '"'], [/[\u2010-\u2014\u2022]/g, '-'], [/[\u00a0\u202f\u2009]/g, ' '], [/[\u200b\u2060\ufeff]/g, ''], [/\u2026/g, '...']];
+export const plainSigns = (s: string): string => PLAIN.reduce((t, [from, to]) => t.replace(from, to), s);
+
 /** 160 characters per segment (70 with non-GSM characters); a quick estimate for the cost line in the staff UI. */
 export const smsSegments = (body: string): number => { const per = /^[\x20-\x7e\n]*$/.test(body) ? 160 : 70; return Math.max(1, Math.ceil(body.length / (body.length > per ? per - 7 : per))); };
 
