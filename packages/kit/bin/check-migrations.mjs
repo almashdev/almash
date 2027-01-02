@@ -119,6 +119,12 @@ for (const [sql, want] of [
   ["drop trigger x on emails; -- why\nupdate emails set b = 'a;b';", 'emails'],
 ]) if ((slowUnderLock(sql)?.table ?? null) !== want) problems.push(`check-migrations: the lock check read "${sql.slice(0, 50)}" wrong`);
 
+// "set app.staff_id = ''" as a function's own setting is refused to the server's postgres role, which is no superuser: it passes on a laptop
+// and stops the release (Ajar, Jan 2). Set it inside the function with set_config() and put it back.
+const ownSetting = (sql) => { const t = sql.replace(/--[^\n]*/g, '').replace(/(\$\w*\$)[\s\S]*?\1/g, '$$$$'); return t.split(';').filter((x) => /^\s*(create|alter)\s+(or\s+replace\s+)?(function|procedure)/i.test(x)).map((x) => /\bset\s+"?([a-z_]+\.[a-z_]+)"?\s*(=|to\b)/i.exec(x)?.[1]).find(Boolean) ?? null; };
+for (const f of fresh) { const m = ownSetting(readFileSync(join(ROOT, DIR, f), 'utf8')); if (m) problems.push(`${f}: a function has the setting ${m} of its own; the server's postgres may not do that. Use set_config('${m}', ..., true) inside the function and put the old value back`); }
+for (const [sql, want] of [["alter function app.f(text[]) set app.staff_id = '';", 'app.staff_id'], ["create function app.f() returns void language sql set search_path = app, pg_temp as $$ select 1 $$;", null], ["create function app.f() returns void language plpgsql as $$ begin set app.staff_id = ''; end $$;", null], ["update app.a set app.b = 1;", null]]) if (ownSetting(sql) !== want) problems.push(`check-migrations: the setting check read "${sql}" wrong`);
+
 if (problems.length) {
   console.log(problems.join('\n'));
   console.log(`MIGRATIONS CHECK FAILED: ${problems.length} problem(s)`);
