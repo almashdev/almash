@@ -3,6 +3,7 @@ import { ActivityIndicator, Keyboard, LayoutAnimation, Platform, ScrollView, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CHAT_WORDS as W, shownMessages } from '../../chat/visitor-state';
 import type { VisitorChat } from '../../chat/useVisitorChat';
+import { useAiAsk } from './AiAsk';
 import { useBarMoved } from './bar-head';
 import { ChatCards, ChatChoices, useChatScroll } from './ChatCards';
 import { HIT, space, type, useTheme } from './theme';
@@ -29,6 +30,8 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
     return () => { show.remove(); hide.remove(); };
   }, [reduce, width]);
   const moved = useBarMoved();
+  const ai = useAiAsk(); // the first words of a talk wait for the person's yes (App Store rule 5.1.2(i))
+  const say = (words: string) => ai.first(() => { void s.say(words); });
   const Speak = voice.parts?.Speak;
   const field = [look.words, { minHeight: HIT + 4, maxHeight: 120, borderWidth: 1, borderColor: c.line, borderRadius: look.inner, backgroundColor: c.card, color: c.text, fontSize: type.input, paddingHorizontal: space.m, paddingVertical: space.m }] as const;
   const inner = { width: '100%', maxWidth, alignSelf: 'center', paddingHorizontal: space.l } as const;
@@ -44,10 +47,10 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
           <View key={m.id} onLayout={place(m.id)} style={{ gap: space.s }}>
             {m.staff && m.staff !== shown[i - 1]?.staff ? <Text style={[look.strong, { color: c.text2, fontSize: type.small }]}>{m.staff}</Text> : null}
             {m.sender === 'visitor' ? <View style={bubble(true)}><Text style={[look.words, { color: c.onInk, fontSize: type.body, lineHeight: 22 }]}>{m.body}</Text></View> : them(m.body)}
-            {m.ui?.cards?.length ? <ChatCards cards={m.ui.cards} tastes={s.tastes} onTaste={s.taste} onSay={s.say} onOpen={onOpen} site={site} busy={s.busy} /> : null}
+            {m.ui?.cards?.length ? <ChatCards cards={m.ui.cards} tastes={s.tastes} onTaste={s.taste} onSay={say} onOpen={onOpen} site={site} busy={s.busy} /> : null}
           </View>
         ))}
-        <ChatChoices choices={s.choices} onSay={s.say} busy={s.busy} />
+        <ChatChoices choices={s.choices} onSay={say} busy={s.busy} />
         {s.typing ? <View accessibilityLabel="Typing" style={bubble(false)}><ActivityIndicator color={c.ink} size="small" /></View> : null}
         {s.status === 'waiting' ? <P quiet>{W.waiting}</P> : null}
         {s.status === 'closed' ? <P quiet>{W.closed}</P> : null}
@@ -64,11 +67,13 @@ export function ChatTalk({ chat: s, site, onOpen, head, maxWidth = 640, emailOnl
             </View>
           ) : null}
           {s.error ? <Note kind="bad">{s.error}</Note> : null}
-          <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'flex-end' }}>
+          {ai.note ? <P quiet>{ai.note}</P> : null}
+          {ai.card}
+          {ai.card ? null : <View style={{ flexDirection: 'row', gap: space.s, alignItems: 'flex-end' }}>
             <TextInput accessibilityLabel={W.yours} placeholder={W.yours} placeholderTextColor={c.text2} value={s.text} onChangeText={s.type} multiline maxLength={2000} style={[field, { flex: 1, textAlignVertical: 'top' }]} />
-            <Button title={W.send} onPress={s.send} busy={s.busy} disabled={!s.text.trim()} />
-          </View>
-          {!tight && (Speak || s.status === 'ai') ? (
+            <Button title={W.send} onPress={() => ai.first(() => { void s.send(); })} busy={s.busy} disabled={!s.text.trim()} />
+          </View>}
+          {!tight && !ai.card && (Speak || s.status === 'ai') ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.l, alignItems: 'center' }}>
               {Speak ? <Speak value={s.text} onText={s.type} max={2000} /> : null}
               {s.status === 'ai' ? <Pressy label={W.person} onPress={s.person}><Text style={[look.strong, { color: c.ink, fontSize: type.small, textDecorationLine: 'underline' }]}>{W.person}</Text></Pressy> : null}
