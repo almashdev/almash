@@ -9,9 +9,9 @@ const BUILDS = {
   adrunners: site('adrunners', plain, { visitor: 'visitor', customers: 'customer|distributor|investor', admin: 'admin', staff: 'sales|operations|finance' }),
   tokenrocket: site('tokenrocket.ca', supa, { visitor: 'visitor', customers: 'client|investor', admin: 'admin', staff: 'sales|delivery|finance' }),
   buyback: site('buybackprogram.ca', supa, { visitor: 'visitor', customers: 'seller|business|investor', admin: 'admin', staff: 'sales|intake|finance' }),
-  cleanguys: site('cleanguys', plain, { visitor: 'visitor', customers: 'client|crew|subcontractor|investor', admin: 'admin', staff: 'sales|dispatch|finance' }, { admin: 50, staff: 30 }),
+  cleanguys: site('cleanguys', plain, { visitor: 'visitor', customers: 'client|crew|subcontractor|investor', admin: 'admin', staff: 'sales|dispatch|finance' }, { admin: 50, staff: 50 }),
   boook: site('boook.ca', supa, { visitor: 'visitor', customers: 'guest|owner|investor', admin: 'admin', staff: 'sales|guest_support|operations|finance|crew' }),
-  piggybank: site('piggybank', plain, { visitor: 'visitor', customers: 'cardholder|newcomer|business', admin: 'super_admin|admin', 'staff-support': 'support', 'staff-growth': 'growth', others: '(?!visitor$|cardholder$|newcomer$|business$|super_admin$|admin$|support$|growth$).*' }),
+  piggybank: site('piggybank', plain, { visitor: 'visitor', customers: 'cardholder|newcomer|business', admin: 'super_admin|admin', 'staff-support': 'support', 'staff-growth': 'growth', others: '(?!visitor$|cardholder$|newcomer$|business$|super_admin$|admin$|support$|growth$).*' }, { 'staff-support': 15 }),
   hub: { repo: '', folder: 'hub', ...plain, parts: { admin: 'owner|admin', staff: 'sales|service|finance|field|nobody' } },
   almash: { repo: '', folder: 'site', ...plain, parts: { all: '.*' } }
 };
