@@ -228,8 +228,8 @@ How to use this file:
 - Done when: a search for openclaw in every Almash repo finds only this entry; the OPENCLAW_API_KEY secret is listed for removal wherever it is set.
 
 ### REQ-021 Apps for every business
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: Jan 2 2027: all 8 brand apps exist and run on the iPhone Simulator (REQ-094 and REQ-120 hold the detail). No store build: the Almash Apple and Google accounts do not exist. Left: the accounts (owner step), then a store build of each app.
 - Test: GAP
 - Asked: Nov 28 21:33
 - Owner: "Don't forget that we want to launch apps for everything."
@@ -421,8 +421,8 @@ How to use this file:
 - Done when: each service and each build above works, checked by a live health check per build.
 
 ### REQ-040 App Store seller: the numbered company for CarmaCars, Almash Corp for Almash builds
-- Status: not started
-- Proof: none yet
+- Status: in progress
+- Proof: Jan 2 2027: CarmaCars is set up with its numbered company as the seller. The Almash seller waits for the company that will hold the accounts (owner step). Left: the accounts, then the seller named in each listing, privacy policy and terms.
 - Test: GAP
 - Asked: Nov 1 (CarmaCars chat turns 2844, 2846; date inferred)
 - Owner: "Also the App Store cannot publically display our corp number. That's insane. We need a workaround for that" | "Cannot rename corp. either have to launch it from Almash Corp or from a separate corp or just do the numbered corp"
@@ -464,8 +464,8 @@ How to use this file:
 - Added Done when (Dec 4 audit): each repo lists its multipliers and page sections, pages exist, and a notification registry exists.
 
 ### REQ-044 Every business launches its app on the App Store and Google Play, ranking high
-- Status: not started
-- Proof: none yet (REQ-003, REQ-021, REQ-040 set the accounts and seller)
+- Status: in progress
+- Proof: Jan 2 2027: no app is submitted. It waits for the Almash Apple and Google accounts (owner step; REQ-003, REQ-021, REQ-040). Left: accounts, a store build, the full listing, and the submission of each app.
 - Test: GAP
 - Asked: Dec 4
 - Owner: "make sure we rank high on the app store when we launch." / "Yeah, you're supposed to launch that ... And you're supposed to be launching it for each Almash business."
