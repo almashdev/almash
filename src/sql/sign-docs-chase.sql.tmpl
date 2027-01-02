@@ -1,0 +1,50 @@
+-- A document to sign is chased until it is signed, without a person (reference platform REQ-1565). After sign-docs.sql.tmpl.
+-- The tick calls signDocs.chase() once a day, in the morning.
+--   * Each signer who has not signed gets a reminder 2, 5 and 10 days after the first email. A reminder a person sent counts as
+--     one of them. A link that ended starts again with the reminder.
+--   * An email that did not go out (told_at is empty on a sent document) is tried again on the next three runs.
+--   * Four days after the last reminder, or when no email gets through, the desk gets one To do to call them. It closes when
+--     they sign or delete their account, and when the document is withdrawn or opened again.
+--   * A document sent more than 45 days ago is left alone: a person decides about it.
+-- THE BUSINESS WRITES ONE FUNCTION FIRST, above this text:
+--   app.sign_doc_todo_over(p_id uuid, p_title text) returns void     closes the open To do of this document with this title, the
+--                                                                   other half of app.sign_doc_todo
+alter table app.sign_doc_signer add column call_on timestamptz, add column chase_tries smallint not null default 0;
+create function app.sign_doc_call_title(p_name text, p_number text) returns text language sql immutable set search_path = app, pg_temp as $$
+  select left('Call ' || p_name, 150) || ': ' || p_number || ' is not signed yet' $$;
+create function app.sign_doc_call_over() returns trigger language plpgsql set search_path = app, pg_temp as $$
+begin
+  if tg_table_name = 'sign_doc_signer' then
+    if new.call_on is not null and (new.signed_at is not null and old.signed_at is null or new.name <> old.name) then perform app.sign_doc_todo_over(d.id, app.sign_doc_call_title(old.name, d.number)) from app.sign_doc d where d.id = new.doc_id; end if;
+  elsif old.status = 'sent' and new.status in ('withdrawn', 'draft') then
+    perform app.sign_doc_todo_over(new.id, app.sign_doc_call_title(s.name, new.number)) from app.sign_doc_signer s where s.doc_id = new.id and s.call_on is not null;
+    update app.sign_doc_signer set call_on = null, chase_tries = 0 where doc_id = new.id and signed_at is null and (call_on is not null or chase_tries > 0);
+  end if;
+  return null;
+end $$;
+create trigger sign_doc_call_over after update of signed_at, name on app.sign_doc_signer for each row execute function app.sign_doc_call_over();
+create trigger sign_doc_call_over after update of status on app.sign_doc for each row execute function app.sign_doc_call_over();
+
+create function app.sign_docs_chase(p_now timestamptz default now()) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare r record; d app.sign_doc; v jsonb := '[]'; v_today date := (p_now at time zone '{{TIMEZONE}}')::date;
+begin
+  for r in select s.id, s.name, s.told_at, s.told_count, s.call_on, s.chase_tries as tries, x.id as doc, x.sent_at, x.number, x.desk,
+             v_today - (s.told_at at time zone '{{TIMEZONE}}')::date as days
+             from app.sign_doc_signer s join app.sign_doc x on x.id = s.doc_id
+            where x.status = 'sent' and s.signed_at is null and s.email <> 'deleted@example.test' and x.sent_at > p_now - interval '45 days'
+            order by x.sent_at, s.place for update of x, s skip locked loop
+    if (r.told_at is null and r.tries < 3) or (r.told_at is not null and r.told_count < 4 and r.days >= case r.told_count when 1 then 2 when 2 then 3 else 5 end) then
+      select * into d from app.sign_doc where id = r.doc;
+      update app.sign_doc_signer set chase_tries = case when r.told_at is null then r.tries + 1 else 0 end where id = r.id;
+      v := v || app.sign_doc_tell(d, array[r.id], case when r.told_count = 0 then 'document_to_sign' else 'document_reminder' end, null, 'admin');
+      if r.told_count > 0 then perform app.sign_doc_said(d.id, d.number, 'reminder sent by itself', null); end if;
+    elsif (r.told_at is null or (r.told_count >= 4 and r.days >= 4)) and r.call_on is null then
+      update app.sign_doc_signer set call_on = p_now where id = r.id;
+      perform app.sign_doc_todo(r.doc, app.sign_doc_call_title(r.name, r.number), r.desk);
+    end if;
+  end loop;
+  return v;
+end $$;
+revoke all on function app.sign_docs_chase(timestamptz), app.sign_doc_call_title(text, text), app.sign_doc_call_over(), app.sign_doc_todo_over(uuid, text) from public, anon, authenticated;
+revoke all on function app.sign_doc_call_over() from service_role;
+grant execute on function app.sign_docs_chase(timestamptz), app.sign_doc_call_title(text, text), app.sign_doc_todo_over(uuid, text) to service_role;
