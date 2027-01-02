@@ -37,7 +37,7 @@ Until then a failed job left the list after two hours, before it ever ran again.
 A job of more than an hour, or with a set time, runs on one minute a day. When that minute falls in a slow tick, the next tick runs it. For a minute that falls inside a release, give the hook `lastTick`, from a small function of the business:
 
 ```sql
-create function app.heal_last_tick() returns timestamptz language sql stable security definer set search_path = '' as $$ select max(at) from app.heal_tick_run $$;
+create function app.heal_last_tick() returns timestamptz language sql stable security definer set search_path = app, pg_temp as $$ select max(at) from app.heal_tick_run $$;
 revoke all on function app.heal_last_tick() from public, anon, authenticated; grant execute on function app.heal_last_tick() to service_role;
 ```
 
