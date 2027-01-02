@@ -1,6 +1,6 @@
 // Self-healing (kit 0.2.0; reference platform release 50, 4800). The database engine is sql/self-heal.sql.tmpl; this is
 // the minute tick's side: report each job's result, run again the jobs a fix asked for, then run the engine.
-import { tick, type Job, type TickResult } from '../platform/tick.ts';
+import { missed, tick, type Job, type TickResult } from '../platform/tick.ts';
 import { errorText } from '../platform/error-text.ts';
 
 /** The two database calls the tick makes, through the business's own door. */
@@ -10,13 +10,24 @@ export interface HealDb {
   report(results: TickResult[], plan: string[]): Promise<string[]>;
   /** app.job_heal(): opens incidents, runs fixes, checks them, escalates. */
   heal(): Promise<unknown>;
+  /** When the last tick reported (max(at) of app.heal_tick_run). Asked once, by the first tick after a start, so that a daily job whose
+   *  minute fell inside a release still runs. Without it only a minute lost while the site runs is caught up. */
+  lastTick?(): Promise<string | Date | null>;
+}
+const LAST = Symbol.for('almash.kit.last-tick'), held = globalThis as unknown as Record<symbol, number | undefined>;
+/** The jobs of more than an hour that lost their minute since the last tick. One job run by hand is not a tick. */
+async function lateJobs(jobs: readonly Job[], db: HealDb, now: Date, offsetMinutes: number, business?: string): Promise<Job[]> {
+  if (jobs.length < 2) return [];
+  let last = held[LAST]; held[LAST] = Math.max(now.getTime(), last ?? 0);
+  if (last === undefined && db.lastTick) { const at = await db.lastTick().catch(() => null); if (at) last = new Date(at).getTime(); }
+  return last ? missed(jobs, last, now.getTime(), offsetMinutes, business) : [];
 }
 
 /** The minute tick with self-healing: the due jobs, the jobs a fix asked to run again (once each), then the engine.
  *  A failing report or engine never stops the tick: its failure is returned as the `heal` result.
  *  `all` is the full list of jobs, also on a run of only one of them. Without it no plan is sent and no failure is forgotten. */
 export async function tickWithHeal(jobs: readonly Job[], db: HealDb, now = new Date(), offsetMinutes = 0, business?: string, all: readonly Job[] = []): Promise<TickResult[]> {
-  const out = await tick(jobs, now, offsetMinutes, business), plan = all.map((j) => j.name);
+  const out = await tick(jobs, now, offsetMinutes, business, await lateJobs(jobs, db, now, offsetMinutes, business)), plan = all.map((j) => j.name);
   const t0 = Date.now();
   try {
     const again = await db.report(out, plan);
