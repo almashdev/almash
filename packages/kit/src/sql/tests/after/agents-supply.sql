@@ -26,5 +26,6 @@ select app._agent_switch('ops', false);
 select test.eq('what the one role did is not done again by the other', (select count(*) from app._agent_follow_due((select t from noon))), 0::bigint);
 update app.lead set status = 'won' where email = 'p2@follow.test';
 select test.eq('the same consent and the same end as every lead', (select count(*) from app._agent_follow_ups((select t from noon)) where lead_id = '00000000-0000-4000-8000-000000000002'), 0::bigint);
+select test.eq('a ref with or without the word lead', (select string_agg(coalesce(app._agent_supply_of(p || '00000000-0000-4000-8000-000000000002' || s), '-'), ', ') from (values ('lead:', '@follow-1'), ('', '@follow-1'), ('', ''), ('chat:', '@1'), ('', 'x')) v(p, s)), 'a print shop, a print shop, a print shop, -, -');
 select test.eq('an item of no lead is nobody', app._agent_supply_of('chat:x@1') is null and app._agent_supply_of(null) is null and app._agent_supply_of('lead:zz@1') is null, true);
 select test.eq('no browser may call these', (select count(*) from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r where p.pronamespace = 'app'::regnamespace and p.proname like '\_agent\_supply%' and has_function_privilege(r, p.oid, 'execute')), 0::bigint);

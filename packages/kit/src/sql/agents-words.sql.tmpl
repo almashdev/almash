@@ -55,7 +55,9 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
     from app.agent_item e, app.agent_call c join app.agent_item i on i.id = c.item_id join app.agent_tool m on m.role = i.role and m.tool = c.tool and m.body_key is not null,
          lateral (select app._agent_word_bag(p_body) as mine, app._agent_word_bag(c.args ->> m.body_key) as old) b,
          lateral (select count(*)::numeric as n from unnest(b.mine) w where w = any (b.old)) s
-   where e.id = p_item and e.source in ('routine', 'todo') and c.target = p_target and c.args ->> 'to' is not distinct from p_to and c.state = 'done' and c.at > now() - interval '7 days' and cardinality(b.mine) >= 6
+   where e.id = p_item and e.source in ('routine', 'todo')
+     and (cardinality(app._agent_people(p_target)) > 0 or p_target ~ '@|^\+?\d{7,15}$') -- to a person: a caption or the words of a page go to nobody
+     and c.target = p_target and c.args ->> 'to' is not distinct from p_to and c.state = 'done' and c.at > now() - interval '7 days' and cardinality(b.mine) >= 6
      and s.n / (cardinality(b.mine) + cardinality(b.old) - s.n) >= 0.85
      and (select array_agg(w order by w) from unnest(b.mine) w where w ~ '\d|^(mon|tues|wednes|thurs|fri|satur|sun)day$|^to(day|morrow)$') is not distinct from (select array_agg(w order by w) from unnest(b.old) w where w ~ '\d|^(mon|tues|wednes|thurs|fri|satur|sun)day$|^to(day|morrow)$')
      and not exists (select 1 from app._agent_talk(c.at) k where not k.ours and k.at > c.at and (k.ref = p_target or k.email = any (app._agent_people(p_target))))

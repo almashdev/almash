@@ -18,7 +18,9 @@ Follow this page from top to bottom. It takes a brand through all six templates 
 A NEW agent works as an existing staff role: `"staff_role": "sales"` (ajar's sales: `"support"`). It starts off; until it is on and trained, the old one keeps the work.
 
 ## 1. Before the migration
-`docs/agents/`: the new agents in `agents.json` with a brief each; `"preview": false` on the admin desk's plain tools (close, snooze or assign a To do, give a lead, notes, answer a crew, a shop or a guest, update a bug report). The table refuses it when the tool, its name or its fixed values hold one of these: approve, accept, reject, decline, verify, confirm, settle, release, offer_send, send_offer, review, decide, publish, catalog, listing, or a word about money. Those stay a preview: leave `"preview": false` out there, or the migration stops. A To do that only an Admin settles (`admin_only` in `app.todo_rule`: two answers, social, bugs, crashes, AI spend) is refused by the kit, whatever the tool allows. Your `todo_rule` row needs its `admin_only` words for that. Change `admin.md` to say so, and name `pass_to` in each brief where work goes to another team.
+The kit installs from a tag only (`#kit-vX.Y.Z`): a branch or a commit of almash has no `dist/` and the package is not at its top. To try what has no tag yet, copy the templates from the branch into a test migration and wait for the tag with the rest.
+
+`docs/agents/`: the new agents in `agents.json` with a brief each; `"preview": false` on the admin desk's plain tools (close, snooze or assign a To do, give a lead, notes, answer a crew, a shop or a guest, update a bug report). The table refuses it when the tool, its name or its fixed values hold one of these: approve, accept, reject, decline, verify, confirm, settle, release, offer_send, send_offer, review, decide, publish, catalog, listing, or a word about money. Those stay a preview: leave `"preview": false` out there, or the migration stops. A To do that only an Admin settles (`admin_only` in `app.todo_rule`: two answers, social, bugs, crashes, AI spend) is refused by the kit, whatever the tool allows. Your `todo_rule` row needs its `admin_only` words for that. What a colleague wrote (`staff`, `manual`) an agent may close, snooze and assign, except when its words are about money or an approval. Change `admin.md` to say so, and name `pass_to` in each brief where work goes to another team.
 
 Where the supply side has its own role (zillions, cleanguys, adrunners), that role needs a lead read and a lead message tool (`needs` starts with `lead`, with a `body_key`). Without them ROLE keeps those leads.
 
@@ -49,7 +51,7 @@ Where the supply side has its own role (zillions, cleanguys, adrunners), that ro
 Write the bars without the backslash. `THEIRS_OK` must be the words that the read with the tag `THEIRS_TAG` shows as `"status"`: open one and look. `QUIZ_ROLE` is a role that is on today; change it to the new support agent in a later migration, once that one is on. `STAFF_TABLE` is the one of agents-learn, `AGENTS_URL` is `/admin/agents` (adrunners: `/staff/agents`), `TIMEZONE` is `America/Toronto`.
 
 ## 3. The functions you write
-Every one: `security definer`, a fixed `search_path`, and `revoke all ... from public, anon, authenticated`. No grant: only the kit's functions call them.
+Every one: `security definer`, a fixed `search_path`, and `revoke all ... from public, anon, authenticated`. No grant: only the kit's functions call them. The templates grant the server two functions, `site_knowledge` and `_agent_call_steps`, and only where it calls `app` functions as `service_role` (it may call `app.agent_op`); a brand whose server comes in another way opens the two as it opens `agent_op`. They grant no table. A closing block that revokes more does no harm.
 
 | Function | Answers | Who has to write it |
 |---|---|---|
@@ -78,7 +80,7 @@ create or replace function app._agent_tokens() returns table (token text, about 
 create or replace function app._agent_site_said(p_from timestamptz) returns table (ref text, at timestamptz, body text) language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select m.thread_id::text, m.created_at, m.body from app.chat_message m where m.author = 'system' and m.created_at > p_from $$;
 ```
-Before agents-calls. `conv` is written the way `app._agent_person_wrote` reads it, so that an agent never writes over a person; with no conversation yet, the ref of the work item. At most one row: what they have with us now goes before a lead.
+Before agents-calls. `conv` is written the way `app._agent_person_wrote` reads it, so that an agent never writes over a person; with no conversation yet, the ref of the work item. Look how `_agent_person_wrote` reads that ref: where a work item itself counts as "a person wrote", give the person's own ref (`client:<id>`), else every call waits for nothing. Name the new agent of a team also while it is off: until it is on, the kit gives the steps to the one it was split from. At most one row: what they have with us now goes before a lead.
 ```sql
 create function app._agent_call_who(p_phone text) returns table (role text, conv text, words text) language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select x.role, x.conv, x.words from (
