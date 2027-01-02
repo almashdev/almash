@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const mdPath = path.join(root, 'docs/owner/requirements.md')
 const jsonPath = path.join(root, 'docs/owner/requirements.json')
-const STATUS = ['done', 'in progress', 'not started']
+// joined: the same wish as another item, which carries it from then on ("Joined: REQ-n" names it)
+const STATUS = ['done', 'in progress', 'not started', 'joined']
 const fail = (m) => { console.error('REQUIREMENTS CHECK FAILED: ' + m); process.exit(1) }
 
 if (!fs.existsSync(mdPath)) fail('docs/owner/requirements.md is missing')
@@ -28,7 +29,7 @@ for (const ln of lines) {
     items.push(cur)
     continue
   }
-  const f = ln.match(/^- (Status|Asked|Owner|Rule|Done when|Proof|Test): (.*)/)
+  const f = ln.match(/^- (Status|Asked|Owner|Rule|Done when|Proof|Test|Joined): (.*)/)
   if (f && cur) cur.fields[f[1]] = f[2].trim()
 }
 if (items.length === 0) fail('no items found')
@@ -52,6 +53,10 @@ for (const it of items) {
     }
   }
 }
+for (const it of items) {
+  const to = (it.fields['Joined'] ?? '').match(/^REQ-\d{3,}/)?.[0]
+  if (it.fields['Status'] === 'joined' && (!to || to === it.id || !seen.has(to) || items.find((x) => x.id === to).fields['Status'] === 'joined')) fail(`${it.id} is joined: "- Joined: REQ-n" must name the item that carries it`)
+}
 const out = items.map((it) => ({
   id: it.id, title: it.title, area: it.area, status: it.fields['Status'], asked: it.fields['Asked'],
   owner_quote: it.fields['Owner'] ?? null, rule: it.fields['Rule'] ?? null,
@@ -61,4 +66,4 @@ const json = JSON.stringify(out, null, 2) + '\n'
 if (process.argv.includes('--export')) fs.writeFileSync(jsonPath, json)
 else if (!fs.existsSync(jsonPath) || fs.readFileSync(jsonPath, 'utf8') !== json) fail('docs/owner/requirements.json is out of date: run node scripts/check-requirements.mjs --export')
 const c = (s) => out.filter((x) => x.status === s).length
-console.log(`requirements: ${out.length} total, ${c('done')} done, ${c('in progress')} in progress, ${c('not started')} not started, ${gaps} done without a test`)
+console.log(`requirements: ${out.length} total, ${c('done')} done, ${c('in progress')} in progress, ${c('not started')} not started, ${c('joined')} joined to another, ${gaps} done without a test`)
