@@ -30,7 +30,7 @@ function cols(rows: Rec[], base: string, record?: string): Array<Col<Rec>> {
     out.push({ key: '_open', label: '', render: (r: Rec) => {
       const u = String(r.url ?? r.path ?? '');
       const href = /^\/[^/]/.test(u) ? `${base}${u}` : u.startsWith(base) ? u : null;
-      return href ? <a href={href} target="_blank" rel="noreferrer">Open</a> : null;
+      return href ? <a className="btn btn--ghost btn--sm" href={href} target="_blank" rel="noreferrer">Open</a> : null;
     } });
   }
   return out;

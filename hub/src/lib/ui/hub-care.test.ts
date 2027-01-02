@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { backTo, bizHref } from './links.ts';
 import { snoozeUntil } from './snooze.ts';
-import { chunks, isCold, needsNow } from './needs.ts';
+import { chunks, isCold, needsNow, todayLead } from './needs.ts';
 import { findPages, navGroups } from './nav.ts';
 import { earningsSheet, pace } from './earnings.ts';
 import { deviceName } from './device.ts';
@@ -132,4 +132,11 @@ test('a form error is in plain words, and a rule\'s own sentence stays', () => {
 test('the finder puts the page of that very name first', () => {
   const items = navGroups({ owner: true, admin: true, money: true, growth: true }).flatMap((g) => g.items);
   assert.equal(findPages(items, 'staff')[0]!.href, '/staff');
+});
+
+test('the line under the greeting says what waits, also when nothing does or a business is not updating', () => {
+  assert.equal(todayLead({ waiting: 0, approvals: 0, more: false, stale: [] }), 'Nothing is waiting for you.');
+  assert.equal(todayLead({ waiting: 1, approvals: 2, more: true, stale: [] }), '1 person is waiting for a reply, 2 to approve.');
+  assert.equal(todayLead({ waiting: 0, approvals: 0, more: true, stale: ['Boook'] }), 'Some work below needs you. Boook is not updating.');
+  assert.equal(todayLead({ waiting: 3, approvals: 0, more: false, stale: ['Boook', 'Ajar'] }), '3 people are waiting for a reply. 2 businesses are not updating.');
 });
