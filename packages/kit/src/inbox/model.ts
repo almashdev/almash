@@ -15,6 +15,7 @@ export interface InboxCard { label: string; email?: string | null; phone?: strin
 export interface InboxPart { conv: string; channel: Channel; at: string | null; /** person: staff linked it; sure: it joined by itself */ link: 'person' | 'sure' | null }
 export interface InboxThread extends Omit<InboxRow, 'guess'> {
   person: string | null; card: InboxCard | null; email: string | null; phone: string | null; lead: string | null; mine: boolean; can_link: boolean;
+  /** may take it or give it back; may say it needs no answer: who may answer it */ can_take: boolean; can_done: boolean;
   ways: InboxWay[]; guess: { key: string; label: string | null } | null; parts: InboxPart[]; lines: InboxLine[]; more: boolean;
 }
 export interface HistoryRow { at: string; kind: 'message' | 'site' | 'update' | 'work'; channel?: Channel; sent?: boolean; who?: string; title?: string; detail?: string; url?: string; note?: boolean; state?: string }

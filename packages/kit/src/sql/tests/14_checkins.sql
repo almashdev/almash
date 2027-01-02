@@ -12,7 +12,7 @@ reset role;
 select id as v1 from app.checkin_visit where booking_id = '00000000-0000-4000-8000-00000000c001' and seq = 1 \gset
 set role service_role;
 select test.ok('free times are offered', cardinality(app.checkin_slots(:'v1'::uuid)) > 0);
-select test.throws('a time outside the window is refused', format($$select app.checkin_book('%1$s'::uuid, now() + interval '60 days', 'guest')$$, :'v1'), 'not free');
+select test.throws('a time outside the window is refused', format($$select app.checkin_book('%1$s'::uuid, now() + interval '60 days', 'guest')$$, :'v1'), 'not available');
 select test.eq('the guest picks a time', app.checkin_book(:'v1'::uuid, (app.checkin_slots(:'v1'::uuid))[1], 'guest') ->> 'status', 'booked');
 select test.throws('every checklist item is answered', format($$select app.checkin_complete('%1$s'::uuid, gen_random_uuid(), '{"checklist": {"No new damage": true}, "photos": []}')$$, :'v1'), 'Answer every checklist item');
 select test.throws('photos are needed', format($$select app.checkin_complete('%1$s'::uuid, gen_random_uuid(), '{"checklist": {"General condition is good": true, "No new damage": true, "Nothing needs maintenance": true}, "photos": ["checkin/a1.webp"]}')$$, :'v1'), 'at least 4 photos');
