@@ -125,6 +125,7 @@ pg_first_start() { [ ! -f "$A/data/pg/PG_VERSION" ]; }
 cmd_up() {
   local p="${1:-}" color svc=() s
   [ -n "$p" ] || die "usage: almash up <pg|edge|hub|slug> [--domain example.com]"
+  stack_lock
   case "$p" in
     ai) die "the local model is removed (REQ-086): every business uses the paid API through the kit adapter" ;;
     pg)

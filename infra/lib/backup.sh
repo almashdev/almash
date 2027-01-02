@@ -314,6 +314,11 @@ pitr_ready() { # pitr_ready <seconds>: it answers and has finished its recovery
 }
 pitr_remove() { docker rm -f "$PITR_NAME" > /dev/null 2>&1 || true; rm -rf "$B/pitr"; }
 
+# pitr_first: the change log file that the newest base backup starts with
+pitr_first() {
+  local f; f=$(walg backup-list --json --detail 2>/dev/null | jq -r 'sort_by(.start_time) | last | .wal_file_name') || return 1
+  [[ "$f" =~ ^[0-9A-F]{24}$ ]] && echo "$f"
+}
 # every change log file from the one a base backup starts with, until the archive has no next one (runs where wal-g runs)
 # shellcheck disable=SC2016 # expanded there
 PITR_FETCH='f=$0; to=$1; mkdir -p "$to"; tli=${f:0:8}; log=$((16#${f:8:8})); seg=$((16#${f:16:8})); miss=0
@@ -333,8 +338,7 @@ backup_pitr_test() {
   uid=$(docker exec "$PG_CONTAINER" id -u postgres); chown "$uid" "$w"
   pg_super postgres -Atc 'select pg_switch_wal()' > /dev/null; sleep 5; backup_wal_push
   walg backup-fetch "$w/data" LATEST
-  first=$(walg backup-list --json --detail 2>/dev/null | jq -r 'sort_by(.start_time) | last | .wal_file_name')
-  [[ "$first" =~ ^[0-9A-F]{24}$ ]] || die "no base backup is listed"
+  first=$(pitr_first) || die "no base backup is listed"
   walg bash -c "$PITR_FETCH" "$first" "$w/data/pg_wal"
   touch "$w/data/recovery.signal"; chown -R "$uid" "$w/data"; chmod 700 "$w/data"
   [ -z "$target" ] || rc=(-c "recovery_target_time=$target")

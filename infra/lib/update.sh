@@ -15,10 +15,10 @@ UPDATE_REINDEX_SQL="select distinct format('reindex index concurrently %I.%I', n
   from pg_index i join pg_class c on c.oid = i.indexrelid join pg_namespace n on n.oid = c.relnamespace join pg_am m on m.oid = c.relam
   where c.relkind = 'i' and (exists (select from pg_opclass o where o.oid = any (i.indclass::oid[]) and o.opcname in ('gist_trgm_ops', 'gist_float4_ops', 'gist_float8_ops'))
     or (m.amname = 'btree' and exists (select from pg_attribute a where a.attrelid = c.oid and a.atttypid = 'bpchar'::regtype and a.atttypmod = -1)))"
-# every library that a function needs is in the image, and every btree index fits its table
+# every function in C finds its library and its name in it (the validator loads both), and every btree index fits its table
 UPDATE_CHECK_SQL="do \$\$ declare r record; n int := 0; k int := 0; begin
-  for r in select distinct probin from pg_proc where probin is not null loop
-    begin execute format('load %L', r.probin); exception when others then n := n + 1; raise warning 'library %: %', r.probin, sqlerrm; end;
+  for r in select p.oid, p.proname from pg_proc p join pg_language l on l.oid = p.prolang where l.lanname = 'c' loop
+    begin perform fmgr_c_validator(r.oid); exception when others then n := n + 1; raise warning 'function %: %', r.proname, sqlerrm; end;
   end loop;
   for r in select c.oid, c.relname from pg_class c join pg_am a on a.oid = c.relam join pg_index i on i.indexrelid = c.oid
             where a.amname = 'btree' and c.relkind = 'i' and c.relpersistence = 'p' and i.indisvalid loop
@@ -28,6 +28,9 @@ UPDATE_CHECK_SQL="do \$\$ declare r record; n int := 0; k int := 0; begin
   raise notice 'CHECKED % %', k, n; end \$\$"
 UPDATE_SHAPE_SQL="select count(*) filter (where relkind = 'r') || ' ' || count(*) filter (where relkind = 'i') || ' ' ||
   (select count(*) from pg_proc where pronamespace::regnamespace::text not like 'pg_temp%') from pg_class where relpersistence <> 't'"
+# what a rebuild that stopped halfway leaves behind
+UPDATE_LEFT_SQL="select n.nspname || '.' || c.relname from pg_index i join pg_class c on c.oid = i.indexrelid join pg_namespace n on n.oid = c.relnamespace
+  where not i.indisvalid and c.relname ~ '_cc(new|old)[0-9]*\$'"
 
 update_no() { echo "NOT DONE: $*"; exit 1; }
 UPDATE_DBS_SQL="select datname from pg_database where datallowconn and not datistemplate order by 1"
@@ -52,15 +55,20 @@ pitr_facts() { # every table of every database in the copy with its number of ro
 }
 pitr_switch() { # <image>: the copy stops and that image opens it; prints the seconds
   local t; t=$(date +%s)
-  docker stop -t 120 "$PITR_NAME" > /dev/null; docker rm "$PITR_NAME" > /dev/null
-  pitr_start "$1"; pitr_ready 180 || return 1
+  # a copy that did not stop would answer as the next version
+  docker stop -t 120 "$PITR_NAME" > /dev/null && docker rm "$PITR_NAME" > /dev/null && pitr_start "$1" && pitr_ready 180 || return 1
   echo $(( $(date +%s) - t ))
 }
+update_wal_kb() { # the change log since the newest base backup, which the copy gets too: up to a week of it
+  local f; f=$(pitr_first) || return 1
+  pg_super postgres -Atc "select (pg_wal_lsn_diff(pg_current_wal_lsn(), '${f:8:8}/${f:22:2}000000') / 1024)::bigint"
+}
 rehearse_db() { # <image now> <image next>
-  local now="$1" next="$2" a b c d up back k n checked=0 bad=0 rebuild=0 fatal coll s
+  local now="$1" next="$2" a b c d up back k n checked=0 bad=0 rebuild=0 fatal coll s wal
   s='id -u postgres; id -g postgres'
   [ "$(docker run --rm --entrypoint sh "$next" -c "$s")" = "$(docker exec "$PG_CONTAINER" sh -c "$s")" ] || update_no "the next version runs as another user: it could not open the data"
-  [ "$(df --output=avail -k "$B" | tail -n 1)" -gt $(( $(du -sk "$A/data/pg" | cut -f1) * 2 )) ] || update_no "too little free disk for a copy"
+  wal=$(update_wal_kb) && [ -n "$wal" ] || update_no "the size of the last backup could not be read"
+  [ "$(df --output=avail -k "$B" | tail -n 1)" -gt $(( $(du -sk "$A/data/pg" | cut -f1) * 2 + wal )) ] || update_no "too little free disk for a copy"
   backup_pitr_test --keep >&2
   a=$(pitr_facts) || update_no "the copy could not be read"; echo "last backup restored: $(wc -l <<<"$a") databases"
   [ "$(cut -d' ' -f1 <<<"$a")" = "$(update_dbs)" ] || update_no "the copy does not have the same databases as the live server"
@@ -79,7 +87,7 @@ rehearse_db() { # <image now> <image next>
   done
   # a question asked while it starts is answered with FATAL too
   fatal=$(docker logs "$PITR_NAME" 2>&1 | tee -a /dev/stderr | grep -E 'FATAL|PANIC' | grep -vc 'the database system is' || true)
-  echo "indexes read: $checked, indexes or libraries that fail: $bad, databases with another sorting: $coll, serious log lines: $fatal"
+  echo "indexes read: $checked, indexes or functions that fail: $bad, databases with another sorting: $coll, serious log lines: $fatal"
   [ "$bad $coll $fatal" = "0 0 0" ] || update_no "the next version has faults on the copy"
   echo "indexes to rebuild right after the update: $rebuild"
   back=$(pitr_switch "$now") || update_no "the way back does not work: today's version does not open the copy any more"
@@ -125,19 +133,27 @@ update_hour() { # 3 to 5 am Toronto
   local h; [ -e /usr/share/zoneinfo/America/Toronto ] || return 1
   h=$(TZ=America/Toronto date +%-H); [ "$h" -ge 3 ] && [ "$h" -lt 5 ]
 }
+# update_quiet: no backup, health check or repair starts by itself until this command ends, however it ends. One that was due starts then
+UPDATE_TIMERS=(almash-backup.timer almash-files-backup.timer almash-drive-backup.timer almash-walg-base.timer almash-health.timer almash-heal.timer)
+update_quiet() {
+  trap 'systemctl start "${UPDATE_TIMERS[@]}" || say "the timers did not start again" || true; cleanup_all' EXIT
+  systemctl stop "${UPDATE_TIMERS[@]}" || update_no "the timers of the backups could not be stopped"
+}
 # update_hold: nothing else changes the sites or uses the database container meanwhile. A release that starts now waits (deploy_lock).
 update_hold() {
   local s fd
   HELD=()
+  exec 4> "$STATE/stack.lock"; flock -n 4 || update_no "an infra deploy or almash up is running: try again when it is done"
   for s in almash-backup almash-files-backup almash-drive-backup almash-walg-base; do
     case "$(systemctl show -p ActiveState --value "$s.service")" in activating | active | deactivating | reloading) update_no "$s is running: try again when it is done" ;; esac
   done
-  for s in $(reg_slugs | sed 's/^/deploy-/') long-job; do
+  for s in $(reg_slugs | sed 's/.*/deploy-& migrate-&/') long-job; do
     exec {fd}> "$STATE/$s.lock"; flock -n "$fd" || update_no "a release or a long job is running ($s): try again when it is done"
     HELD+=("$fd")
   done
   caddy_lock
 }
+# the sites may change again; the shared containers only when this command ends (stack.lock)
 update_release() { local fd; for fd in "${HELD[@]}" 8; do exec {fd}>&-; done; }
 # update_works: every live site answers and its database with it, every service is healthy, each public address answers through Caddy
 update_works() {
@@ -164,7 +180,7 @@ update_shape() { local d; for d in $(update_dbs); do echo "$d $(pg_super "$d" -A
 
 switch_db() { # <version>: prints the seconds without a database
   local t i f
-  f="$(compose_dir pg)/.env"; env_set "$f" PG_IMAGE "$(update_image db "$1")"; chmod 644 "$f"
+  f="$(compose_dir pg)/.env"; env_set "$f" PG_IMAGE "$(update_image db "$1")" && chmod 644 "$f" || return 1
   pg_super postgres -c checkpoint || true
   t=$(date +%s)
   # the minute push of the change log works inside the database's network: it waits
@@ -204,34 +220,43 @@ update_back() { # <part>: the version of before, and is everything well
   echo "every site works: yes"
 }
 update_live() { # <part>
-  local part="$1" from next old shape="" s d q n=0
+  local part="$1" from next old shape="" s d q n=0 dbs list bad=""
   [ -n "$(find "$STATE/update-$part.ok" -mmin -1440 2>/dev/null)" ] || update_no "no rehearsal passed in the last 24 hours"
   read -r from next < "$STATE/update-$part.ok"
   [ "$from" = "$(update_now "$part")" ] || update_no "the rehearsal was from another version than the one that runs"
   update_hour || update_no "only between 3 and 5 am Toronto"
+  update_quiet
   ( update_hold )   # asked before the long backup, held after it
   docker image inspect "$(update_image "$part" "$next")" > /dev/null || update_no "the rehearsed version is no longer on the server"
   if [ "$part" = db ]; then ( backup_base ) >&2 || update_no "the fresh backup failed"; echo "fresh backup: yes"; fi
   update_hold
   update_works || update_no "not every site works before the update"
   if [ "$part" = db ]; then shape=$(update_shape) || update_no "the database could not be read"; fi
+  update_hour || update_no "the fresh backup took until after 5 am Toronto: try again the next night, after a new rehearsal"
   old="$from"; [ "$part" != node ] || old=before
   echo "$old" > "$STATE/update-$part.before"; rm -f "$STATE/update-$part.ok"
   if s=$("switch_$part" "$next") && [ "$(update_now "$part")" = "$next" ] && update_works && { [ "$part" != db ] || { [ "$shape" = "$(update_shape)" ] && archives_again; }; }; then
-    echo "updated: yes, pause at most ${s}s, every site works: yes"; job_run server-update cluster ok "{\"part\":\"$part\",\"seconds\":$s}"; update_release
+    echo "updated: yes, pause at most ${s}s, every site works: yes" || true; job_run server-update cluster ok "{\"part\":\"$part\",\"seconds\":$s}" || true; update_release
   else
     { docker logs --tail 80 "$PG_CONTAINER"; docker logs --tail 40 caddy; docker logs --tail 40 almash-hosts; } >&2 2>&1 || true
-    echo "something was not right: going back"; job_run server-update cluster failed "{\"part\":\"$part\"}"
+    # a line that cannot be written (a full disk) never stops the way back
+    echo "something was not right: going back" || true; job_run server-update cluster failed "{\"part\":\"$part\"}" || true
     update_back "$part"; exit 1
   fi
   [ "$part" = db ] || return 0
-  for d in $(update_dbs); do
+  dbs=$(update_dbs) && [ -n "$dbs" ] || { echo "the databases could NOT be listed"; bad=1; }
+  for d in $dbs; do
+    list=$(pg_super "$d" -Atc "$UPDATE_REINDEX_SQL" < /dev/null) || { echo "the indexes of $d could NOT be listed (state/update.log)"; bad=1; }
     while IFS= read -r q; do
-      if pg_super "$d" -c "$q" < /dev/null; then n=$((n + 1)); else echo "one index of $d was NOT rebuilt (state/update.log)"; fi
-    done < <(pg_super "$d" -Atc "$UPDATE_REINDEX_SQL" < /dev/null)
+      [ -n "$q" ] || continue
+      if pg_super "$d" -c "$q" < /dev/null; then n=$((n + 1)); else echo "one index of $d was NOT rebuilt (state/update.log)"; bad=1; fi
+    done <<<"$list"
+    list=$(pg_super "$d" -Atc "$UPDATE_LEFT_SQL" < /dev/null) || { echo "$d could NOT be searched for half built indexes"; bad=1; }
+    [ -z "$list" ] || { echo "half built indexes (_ccnew) to drop by hand in $d: $(wc -l <<<"$list") (names in state/update.log)"; say "$d: $list"; bad=1; }
   done
   echo "indexes rebuilt: $n"
-  if ( backup_base ) >&2; then echo "backup on the new version: yes"; else echo "backup on the new version: NO"; exit 1; fi
+  if ( backup_base ) >&2; then echo "backup on the new version: yes"; else echo "backup on the new version: NO"; bad=1; fi
+  [ -z "$bad" ] || { echo "UPDATED and every site works, but the lines above need a hand (docs/changes/server-update.md)"; exit 1; }
 }
 
 # ---------------------------------------------------------------- entry
@@ -244,7 +269,7 @@ cmd_update() {
   exec 5> "$STATE/update.lock"; flock -n 5 || update_no "another update or rehearsal is running"
   case "$act" in
     live) update_live "$part" ;;
-    back) update_hold; update_back "$part" ;;
+    back) update_quiet; update_hold; update_back "$part" ;;
     rehearse)
       case "$part" in db) rx='^17(\.[0-9]{1,4}){2,3}$' ;; caddy) rx='^2(\.[0-9]{1,4}){2}$' ;; node) rx='^22(\.[0-9]{1,4}){2}$' ;; esac
       next="${3:-}"; [[ "$next" =~ $rx ]] || update_no "give a full version of the same line, such as docs/changes/server-update.md names"

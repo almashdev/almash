@@ -69,9 +69,12 @@ env_set() { # file key value: replaces or appends, atomically, never echoes the 
   [ -f "$f" ] || { : > "$f"; chmod 600 "$f"; }
   t=$(mktemp "$f.XXXXXX"); chmod 600 "$t"
   grep -v "^$k=" "$f" > "$t" || true
-  printf "%s='%s'\n" "$k" "$v" >> "$t"
-  mv "$t" "$f"
+  # a caller's `||` turns errexit off: on a full disk the file of before stays as it is
+  printf "%s='%s'\n" "$k" "$v" >> "$t" && mv "$t" "$f" || { rm -f "$t"; return 1; }
 }
+# stack_lock: one at a time for what starts a shared container anew or writes its version: `almash up`, bootstrap.sh (the same file)
+# and almash update (lib/update.sh), which holds it until its last backup is made
+stack_lock() { install -d -m 700 "$STATE"; exec 4> "$STATE/stack.lock"; flock -w 600 4 || die "an update of a shared image, an infra deploy or another almash up is running: try again when it is done"; }
 rand_hex() { openssl rand -hex "${1:-32}"; }
 # ensure_secret file key [bytes]: makes the value once, keeps it afterwards
 # ensure_field_key slug: FIELD_KEY_1 (32 random bytes, base64) in env/<slug>.env, once: the key @almash/kit/security field encryption

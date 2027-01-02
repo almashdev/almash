@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # almash update (lib/update.sh, REQ-150) and the restored copy it works on (lib/backup.sh, backup_pitr_test), with a real Postgres for
-# the live server and for the copy, and a pretend docker around them. An "image" is only a tag here: 17.97.1 loses a row, 17.98.1
+# the live server and for the copy, and a pretend docker around them. An "image" is only a tag here: 17.97.1 loses a row, 17.96.1 lacks a function, 17.98.1
 # opens the copy and not the live data, 17.99.1 opens nothing. Run as root with Postgres server binaries (PG_BIN) and a `postgres` user.
 # shellcheck disable=SC2034,SC2317,SC2329 # read and called by the sourced files
 set -euo pipefail
@@ -20,13 +20,13 @@ is() { [ "$2" = "$3" ] || { echo "FAILED: $1: got '$2', want '$3'"; tail -n 30 "
 has() { [[ "$2" == *"$3"* ]] || { echo "FAILED: $1: '$2' does not say '$3'"; tail -n 30 "$STATE/update.log"; exit 1; }; echo "ok: $1"; }
 
 # ---- the pretend server
-# a real container does not inherit the locks of who started it: 5 to 30 are closed
-start_pg() { ( for n in $(seq 5 30); do exec {n}>&-; done; as_pg pg_ctl -s -w -t 30 -D "$1" -l "$W/$2.log" -o "-p $3 -k $SOCK -c listen_addresses='' $4" start > /dev/null 2>&1 < /dev/null ); }
+# a real container does not inherit the locks of who started it: 4 to 30 are closed
+start_pg() { ( for n in $(seq 4 30); do exec {n}>&-; done; as_pg pg_ctl -s -w -t 30 -D "$1" -l "$W/$2.log" -o "-p $3 -k $SOCK -c listen_addresses='' $4" start > /dev/null 2>&1 < /dev/null ); }
 live_start() { start_pg "$LIVE" live "$PORT" "-c max_connections=60 -c wal_level=replica -c archive_mode=on -c archive_command='cp %p $B/wal-spool/%f'"; }
 stop_pg() { [ ! -f "$1/postmaster.pid" ] || as_pg pg_ctl -s -w -D "$1" -m fast stop > /dev/null; }
 walg_fake() { # wal-g with a folder as the bucket
   case "$1" in
-    backup-push) rm -rf "$W/base"; pg_basebackup -h "$SOCK" -p "$PORT" -U supabase_admin -D "$W/base" -X none -c fast 2> /dev/null; echo pushed >> "$W/calls" ;;
+    backup-push) rm -rf "$W/base"; pg_basebackup -h "$SOCK" -p "$PORT" -U supabase_admin -D "$W/base" -X none -c fast 2> /dev/null; echo pushed >> "$W/calls"; [ ! -e "$W/slow" ] || touch "$W/day" ;;
     backup-fetch) cp -R "$W/base" "$2" ;;
     backup-list) jq -n --arg f "$(grep -oE 'file [0-9A-F]{24}' "$W/base/backup_label" | cut -d' ' -f2)" '[{start_time: "2027-01-02T08:00:00Z", wal_file_name: $f}]' ;;
     wal-push) cp "$B$2" "$W/bucket/" ;;
@@ -54,7 +54,7 @@ docker() {
     exec) shift; docker_exec "$@" ;;
     pull | logs | tag) echo "$*" >> "$W/calls" ;;
     image) [ "$3" != caddy:2.0.0 ] ;;
-    stop) stop_pg "$COPY" ;;
+    stop) [ ! -e "$W/stuck" ] && stop_pg "$COPY" ;;
     rm) [[ "$*" != *-f* ]] || [ ! -d "$COPY" ] || stop_pg "$COPY" ;;
     inspect) case "$*" in *State*) echo running/healthy ;; *postgres) cat "$W/pg-image" ;; *caddy) cat "$W/caddy-image" ;; *) echo sha256:old ;; esac ;;
     run) case "$*" in
@@ -63,6 +63,7 @@ docker() {
       *almash-pitr-test*) v=$(grep -oE 'postgres:17[0-9.]+' <<<"$*"); echo "copy $v" >> "$W/calls"
         [ "$v" != postgres:17.99.1 ] || return 0
         start_pg "$COPY" copy $((PORT + 1)) "-c restore_command=false -c recovery_target_action=promote $(grep -oE -- '-c (max_connections|hot_standby|archive_mode)=[a-z0-9]+' <<<"$*" | tr '\n' ' ')" || return 1
+        [ "$v" != postgres:17.96.1 ] || { pitr_ready 20; pitr_psql zillions -c "update pg_proc set prosrc = 'gone' where proname = 'similarity'" < /dev/null; }
         [ "$v" != postgres:17.97.1 ] || { pitr_ready 20; pitr_psql zillions -c 'delete from orders where id = 1' < /dev/null; } ;;
       *validate*) [[ "$*" != *caddy:2.99.9* ]] ;;
     esac ;;
@@ -75,8 +76,11 @@ docker() {
     esac ;;
   esac
 }
-systemctl() { cat "$W/busy" 2> /dev/null || echo inactive; }
+systemctl() { case "$1" in stop | start) echo "timers $1" >> "$W/calls"; echo "${*:2}" > "$W/timers-$1"; return 0 ;; esac; cat "$W/busy" 2> /dev/null || echo inactive; }
 curl() { return 0; }
+df() { if [ -e "$W/tight" ]; then echo $(( $(du -sk "$LIVE" | cut -f1) * 2 + 1024 )); else command df "$@"; fi; } # room for the copy, not for its change log
+psql_real=$(type -P psql)
+psql() { case "$*" in *"$(cat "$W/no-sql" 2> /dev/null || echo nothing-refused)"*) echo "refused" >&2; return 1 ;; esac; "$psql_real" "$@"; }
 sleep() { command sleep 0.1; }
 update_hour() { [ ! -e "$W/day" ]; }
 dump_one() { echo "dump $1" >> "$W/calls"; }
@@ -118,6 +122,10 @@ run rehearse db 17.99.1; has "a version that does not open the copy fails" "$rc 
 run rehearse db 17.97.1; has "so does one that reads other rows" "$rc $out" "NOT DONE: the next version reads other rows"
 is "neither counts as a pass, nothing is left, the live one was not touched" "$([ -e "$STATE/update-db.ok" ] && echo pass) $([ -e "$B/pitr" ] && echo left) $(grep -c '^live' "$W/calls" || true)" "  0"
 
+run rehearse db 17.96.1; has "so does one that lacks a function we have" "$rc $out" "1 last backup restored"; has "and it is counted" "$out" "indexes or functions that fail: 1"
+touch "$W/stuck"; run rehearse db 17.12.0.013; rm "$W/stuck"; has "a copy that does not stop is no pass" "$rc $out" "NOT DONE: the next version does not open the copy"
+touch "$W/tight"; run rehearse db 17.12.0.013; rm "$W/tight"; has "the change log since the backup needs room too" "$rc $out" "1 NOT DONE: too little free disk"
+
 # ---- a good one
 run rehearse db 17.12.0.013
 has "the rehearsal passes" "$rc $out" "REHEARSAL PASSED"; has "three databases" "$out" "last backup restored: 3 databases"
@@ -128,10 +136,32 @@ is "the live one still runs as before, no copy is left" "$(cat "$W/pg-image") $(
 touch "$W/day"; run live db --confirm UPDATE; has "not by day" "$rc $out" "only between 3 and 5 am Toronto"; rm "$W/day"
 echo active > "$W/busy"; run live db --confirm UPDATE; has "not during a backup" "$rc $out" "is running: try again"; rm "$W/busy"
 exec 20> "$STATE/deploy-zillions.lock"; flock 20; run live db --confirm UPDATE 20>&-; has "not during a release" "$rc $out" "a release or a long job is running"; exec 20>&-
+exec 20> "$STATE/migrate-zillions.lock"; flock 20; run live db --confirm UPDATE 20>&-; has "not during a migration" "$rc $out" "(migrate-zillions)"; exec 20>&-
+exec 20> "$STATE/stack.lock"; flock 20; run live db --confirm UPDATE 20>&-; has "not during an infra deploy" "$rc $out" "an infra deploy or almash up is running"
+# the other way around: both wait for the lock that the update holds. The wait is cut short here, bootstrap.sh ends before its first step
+flock() { [ "$1" != -w ] || { command flock -n "$3"; return; }; command flock "$@"; }; export -f flock
+up=$( ( cmd_up pg ) 2>&1 20>&- ) && rc=0 || rc=$?; has "almash up waits for an update" "$rc $up" "an update of a shared image"
+sed -e "s#^A=/opt/almash#A=$A#" -e '/^# -* 1\. clock/,$d' "$ROOT/bootstrap.sh" > "$W/bootstrap.sh"
+up=$(bash "$W/bootstrap.sh" 2>&1 20>&-) && rc=0 || rc=$?; has "so does bootstrap.sh" "$rc $up" "1 an update of a shared image"
+unset -f flock; exec 20>&-
+touch "$W/slow"; run live db --confirm UPDATE; rm -f "$W/slow" "$W/day"; has "not when the fresh backup took until after 5 am" "$rc $out" "1 fresh backup: yes
+NOT DONE: the fresh backup took until"
+is "the timers start again after a refusal too" "$(grep '^timers' "$W/calls" | paste -sd' ')" "timers stop timers start"
 is "none of these touched it" "$(grep -c '^live' "$W/calls" || true) $(cat "$W/pg-image")" "0 supabase/postgres:17.6.1.136"
 run live db --confirm UPDATE
+is "the timers stand still from before the first backup until the end" "$(grep -E '^(timers|pushed|live)' "$W/calls" | paste -sd' ')" "timers stop pushed live supabase/postgres:17.12.0.013 pushed timers start"
+is "the same ones, backups and health check among them" "$(cmp "$W/timers-stop" "$W/timers-start" && grep -oE 'almash-(backup|walg-base|health)[.]timer' "$W/timers-stop" | paste -sd' ')" "almash-backup.timer almash-walg-base.timer almash-health.timer"
 has "the live update works" "$rc $out" "updated: yes"; has "the index is rebuilt" "$out" "indexes rebuilt: 1"; is "a backup before and after" "$(grep -c '^pushed' "$W/calls")" 2
 is "the setting names the new version, readable as before" "$(cat "$A/compose/pg/.env") $(stat -c %a "$A/compose/pg/.env")" "PG_IMAGE='supabase/postgres:17.12.0.013' 644"
+# bootstrap.sh's own lines, with the version of before in infra/ and then with one that nobody rehearsed
+deploy_infra() { # <database version> <caddy version>
+  local SRC="$W/infra"; mkdir -p "$SRC/compose/pg" "$SRC/compose/edge"; printf "PG_IMAGE='supabase/postgres:%s'\nPG_CPUS='9'\n" "$1" > "$SRC/compose/pg/.env"
+  sed -E "s/^(    image: caddy:).*/\1$2/" "$ROOT/compose/edge/docker-compose.yml" > "$SRC/compose/edge/docker-compose.yml"
+  ( changed() { :; }; eval "$(sed -n '/^put() {/,/^}/p; /^keep_image() {/,/^}/p; /^merge_env() {/,/^}/p; /^merge_env "/p; /^put .*compose\/edge\/docker-compose/p' "$ROOT/bootstrap.sh")" ) 2> /dev/null
+  echo "$(paste -sd' ' "$A/compose/pg/.env") $(grep -o 'caddy:[0-9].*' "$A/compose/edge/docker-compose.yml")"
+}
+is "an infra deploy keeps the version of the server" "$(deploy_infra 17.6.1.136 2.9.0)" "PG_IMAGE='supabase/postgres:17.12.0.013' PG_CPUS='9' caddy:2.10.2"
+is "also when infra/ names a newer one" "$(deploy_infra 17.99.1 2.99.9)" "PG_IMAGE='supabase/postgres:17.12.0.013' PG_CPUS='9' caddy:2.10.2"
 run live db --confirm UPDATE; has "a rehearsal is good for one update" "$rc $out" "no rehearsal passed"
 run back db --confirm UPDATE; has "back by hand" "$rc $out" "every site works: yes"; is "to the version of before" "$(cat "$W/pg-image")" supabase/postgres:17.6.1.136
 
@@ -141,6 +171,18 @@ run live db --confirm UPDATE
 has "then the update goes back by itself and fails" "$rc $out" "1 fresh backup: yes"; has "and says so" "$out" "going back
 back on the version of before"
 is "the old version runs with every row" "$(cat "$W/pg-image") $(pg_super zillions -Atc 'select count(*) from orders')" "supabase/postgres:17.6.1.136 501"
+# a full disk: the log of the jobs cannot be written
+echo "17.6.1.136 17.98.1" > "$STATE/update-db.ok"; mv "$LOG_DIR" "$LOG_DIR.kept"; touch "$LOG_DIR"; run live db --confirm UPDATE
+has "a log that cannot be written does not stop the way back" "$rc $(cat "$W/pg-image") $out" "1 supabase/postgres:17.6.1.136"; has "and every site is looked at" "$out" "every site works: yes"
+rm "$LOG_DIR"; mv "$LOG_DIR.kept" "$LOG_DIR"
+
+# ---- good, but the indexes are not
+again() { echo "17.6.1.136 17.12.0.013" > "$STATE/update-db.ok"; run live db --confirm UPDATE; echo supabase/postgres:17.6.1.136 > "$W/pg-image"; }
+echo 'reindex index concurrently public' > "$W/no-sql"; again; has "an index that is not rebuilt ends it red, after the backup" "$rc $(grep -c '^pushed' "$W/calls") $out" "1 2 "; has "and it is said" "$out" "one index of zillions was NOT rebuilt"
+echo 'gist_trgm_ops' > "$W/no-sql"; again; has "so does a list that cannot be read" "$rc $(grep -c '^pushed' "$W/calls") $out" "1 2 "; has "and it is said" "$out" "the indexes of zillions could NOT be listed"; rm "$W/no-sql"
+pg_super zillions -c 'create index orders_name_ccnew on orders (name)' -c "update pg_index set indisvalid = false where indexrelid = 'orders_name_ccnew'::regclass"
+again; has "a half built index is told" "$rc $out" "half built indexes (_ccnew) to drop by hand in zillions: 1"; is "with a red end" "$rc" 1; pg_super zillions -c 'drop index orders_name_ccnew'
+again; is "and without any of these it ends well" "$rc" 0
 run rehearse caddy 2.99.9; has "a Caddy that refuses our settings fails" "$rc $out" "does not accept our settings"
 run rehearse caddy 2.98.0; is "one that accepts them passes" "$rc" 0
 run live caddy --confirm UPDATE; has "a site that no longer answers brings the old Caddy back" "$rc $out" "every site works: yes"
@@ -151,5 +193,5 @@ has "the old Node is kept for the way back" "$(cat "$W/calls")" "tag sha256:old 
 
 # ---- never by itself
 is "no timer, install or deploy calls it, and its workflow has no schedule" \
-  "$(grep -rlE 'almash"? update|cmd_update' "$ROOT/systemd" "$ROOT/bootstrap.sh" "$ROOT/ci" "$ROOT/lib" | xargs -rn1 basename | paste -sd' ') $(grep -cE '^ +(schedule|push|pull_request|workflow_run):' "$ROOT/../.github/workflows/server-update.yml" || true)" "update.sh 0"
+  "$(grep -rlE '^[^#]*(almash"? update|cmd_update)' "$ROOT/systemd" "$ROOT/bootstrap.sh" "$ROOT/ci" "$ROOT/lib" | xargs -rn1 basename | paste -sd' ') $(grep -cE '^ +(schedule|push|pull_request|workflow_run):' "$ROOT/../.github/workflows/server-update.yml" || true)" "update.sh 0"
 echo "server update test passed"
