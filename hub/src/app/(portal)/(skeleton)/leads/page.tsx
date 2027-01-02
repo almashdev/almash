@@ -5,17 +5,20 @@ import { Act } from '@/components/Act';
 import { LiveStatus } from '@/components/LiveParts';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { SavedViews } from '@/components/SavedViews';
-import { isCold } from '@/lib/ui/needs';
+import { byHeat, isCold, openLead } from '@/lib/ui/needs';
 import { Badge, Biz, Filters, PageHead, Table, ago, cents, when, type Col } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 import { LEAD_STATUSES } from '../../../../../../packages/kit/src/track/leads.ts';
 
 export const metadata = { title: 'Leads' };
 type Lead = { id: string; created_at: string; status: string; source: string; name: string; has_email: boolean; has_phone: boolean; assignee_staff_id: string | null;
-  last_contact_at: string | null; next_step: string | null; value_cents: number | null; currency: string | null; url: string };
+  last_contact_at: string | null; next_step: string | null; value_cents: number | null; currency: string | null; url: string;
+  heat?: number | null; message?: string | null };
 type Row = Lead & { business: string; business_name: string };
 
 // Leads (6.6): a live read from each business (30-second cache), split by brand; Assign and Note go to the business.
+// Nothing of a lead is kept here: how hot it is (heat, each brand's own scale) and its words come with the same read. Hottest first
+// (byHeat), as soon as one brand sends a score; the other sorts are in the control.
 export default async function Leads({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const s = await requireStaff('/leads');
@@ -24,11 +27,11 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   const biz = me.businesses.filter((b) => !sp.business || b.slug === sp.business);
   const q = new URLSearchParams(Object.entries({ status: sp.status, q: sp.q, limit: '200' }).filter(([, v]) => v) as Array<[string, string]>).toString();
   const parts = await liveList<Lead>(s.sid, s.staff_id, biz, `/leads${q ? `?${q}` : ''}`);
-  const all: Row[] = parts.flatMap((p) => p.rows.map((r) => ({ ...r, business: p.business, business_name: p.name })));
-  const open = (r: Row) => !['won', 'lost', 'spam'].includes(r.status);
-  const rows = all.filter((r) => sp.who === 'mine' ? r.assignee_staff_id === s.staff_id : sp.who === 'none' ? !r.assignee_staff_id && open(r) : sp.who === 'follow' ? open(r) && !!r.next_step : sp.who === 'cold' ? isCold(r, hours, now) : true);
-  const cols: Array<Col<Row>> = [
-    { key: 'name', label: 'Lead', className: 'h-cardtitle', render: (r) => <><a href={r.url} target="_blank" rel="noreferrer">{r.name || 'No name'}</a>{r.source && <div className="small muted">From {r.source}</div>}</> },
+  const all = byHeat(parts.flatMap((p) => p.rows.map((r): Row => ({ ...r, business: p.business, business_name: p.name }))));
+  const heat = all.some((r) => typeof r.heat === 'number');
+  const rows = all.filter((r) => sp.who === 'mine' ? r.assignee_staff_id === s.staff_id : sp.who === 'none' ? !r.assignee_staff_id && openLead(r) : sp.who === 'follow' ? openLead(r) && !!r.next_step : sp.who === 'cold' ? isCold(r, hours, now) : true);
+  const cols: Array<Col<(typeof all)[number]>> = [
+    { key: 'name', label: 'Lead', className: 'h-cardtitle', render: (r) => <><a href={r.url} target="_blank" rel="noreferrer">{r.name || 'No name'}</a>{r.warmth && <> <Badge s={r.warmth === 'Hot' ? 'urgent' : 'warn'}>{r.warmth}</Badge></>}{r.message && <div className="small" data-testid="lead-words">They wrote: {r.message.length > 160 ? `${r.message.slice(0, 160).trimEnd()}...` : r.message}</div>}{r.source && <div className="small muted">From {r.source}</div>}</> },
     { key: 'business_name', label: 'Brand', render: (r) => <Biz slug={r.business} name={r.business_name} /> },
     { key: 'status', label: 'Status', render: (r) => <Badge s={r.status} /> },
     { key: 'created_at', label: 'Came in', render: (r) => when(r.created_at) },
@@ -48,12 +51,12 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   return (
     <>
       <LiveRefresh />
-      <PageHead title="Leads" purpose={`Live from each business. Cold means open with no contact for ${hours} hours.`} />
+      <PageHead title="Leads" purpose={`Live from each business. Cold means open with no contact for ${hours} hours.${heat ? ' Hot and Warm compare a lead with the hottest open one of its own brand.' : ''}`} />
       <SavedViews staff={s.staff_id} path="/leads" sp={sp} />
       <Filters base="/leads" name="business" value={sp.business ?? ''} sp={sp} options={[['', 'All brands'], ...me.businesses.map((b) => [b.slug, b.name] as [string, string])]} />
       <Filters base="/leads" name="who" value={sp.who ?? ''} sp={sp} options={[['', 'Everyone'], ['cold', 'Going cold'], ['none', 'Unassigned'], ['mine', 'Mine'], ['follow', 'With a follow-up']]} />
       <LiveStatus parts={parts} />
-      <Table cols={cols} rows={rows} rowKey={(r) => `${r.business}:${r.id}`} defaultSort="newest" empty={sp.who === 'cold' ? 'No lead is going cold. Well done.' : 'No leads here. Change the filters, or wait: new ones arrive by themselves.'} testId="leads" />
+      <Table cols={cols} rows={rows} rowKey={(r) => `${r.business}:${r.id}`} {...(heat ? { givenSort: 'Hottest first' } : { defaultSort: 'newest' as const })} empty={sp.who === 'cold' ? 'No lead is going cold. Well done.' : 'No leads here. Change the filters, or wait: new ones arrive by themselves.'} testId="leads" />
     </>
   );
 }

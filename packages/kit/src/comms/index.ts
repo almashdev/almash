@@ -8,3 +8,5 @@ export * from './quo-api.ts';
 export * from './quo-contacts.ts';
 export * from './hub-history.ts';
 export * from './text-stops.ts';
+export * from './whatsapp.ts';
+export * from './hub-staff.ts';

@@ -5,6 +5,7 @@ import { pageField } from '../track/shared.ts';
 import { handoffFor } from './reply-path.ts';
 import { isContact } from './visitor-state.ts';
 import { asksFor, contactIn, lastAi, nameIn } from './rules.ts';
+import { WAITING_TAIL } from './same.ts';
 import type { AgentResult, Turn } from './agent.ts';
 
 type J = Record<string, unknown>;
@@ -26,8 +27,6 @@ export interface VisitorDeps {
   /** The business's greeting text for a page, or null. */
   greeting?(page: string | null): string | null;
 }
-/** Ends the site's own answer in a chat that still waits for a person. */
-export const WAITING_TAIL = 'A team member will still get back to you.';
 /** The hand-over for a visitor who already left an email or a phone: it asks for nothing. Without one the database asks for it. */
 export const COMING = 'I am getting a team member for you. If you leave, we answer you at the email or phone you gave us.';
 const TOKEN = /^[0-9a-f]{64}$/;

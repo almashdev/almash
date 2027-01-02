@@ -146,3 +146,31 @@ test('the STOP list from the hub: whole and clean, or nothing is saved', async (
   assert.deepEqual(await route.handle({ body: { numbers: ['+15550100144'] } } as never), { data: { kept: 1 } });
   assert.deepEqual(saved, ['+15550100144']);
 });
+
+test('REQ-150: an automatic text fits in 300 letters, in whole sentences, with its link', async () => {
+  const { fitText, TEXT_MAX } = await import('./messages.ts');
+  const short = 'Your visit is on Monday. See you then.';
+  assert.equal(fitText(short), short);
+  const filler = Array.from({ length: 8 }, (_, i) => `Line ${i + 1} tells one more thing about the visit to your home.`).join(' ');
+  const long = fitText(`Your payment did not go through. ${filler} Pay here: https://example.test/p/1`);
+  assert.ok(long.length <= TEXT_MAX); assert.match(long, /^Your payment did not go through\. Line 1 .*home\. .*Pay here: https:\/\/example\.test\/p\/1$/);
+  assert.equal(fitText(`You have news:\n- One thing.\n- Another thing.\n${filler}`).includes('Another'), false);
+  assert.ok(fitText(`You have news:\n- One thing.\n- Another thing.\n${filler}`).includes('- One thing.'));
+  assert.ok(fitText(`Come to 12 St. Example Street. ${filler}`).startsWith('Come to 12 St. Example Street.'));
+  assert.equal(fitText('a'.repeat(301)), '');
+});
+
+test('REQ-150: what is left out never makes the rest untrue, and how to stop always stays (the same cases run on app.text_fit in sql/tests/78_text_fit.sql)', async () => {
+  const { fitText } = await import('./messages.ts');
+  const more = Array.from({ length: 4 }, (_, i) => `Line ${i + 1} tells one more thing about the visit to your home.`).join(' '), long = 'and a second paper that shows the same name and address as the one before it, printed this year';
+  const need = `Please bring all of these:\n- Your licence, ${long}\n- Your contract, ${long}\n- Your card, ${long}`;
+  assert.equal(fitText(`${need}\nSee https://example.test/p`), 'See https://example.test/p');
+  assert.equal(fitText(`${need}\nSee https://example.test/p\nText STOP to end these messages.`), 'See https://example.test/p\nText STOP to end these messages.');
+  assert.equal(fitText(need), '');
+  assert.equal(fitText(`Your papers:\n- Your licence, ${long}\n- Your contract, ${long}\n- Your card, ${long}\nWe need all of them.\nSee https://example.test/p`), 'See https://example.test/p');
+  const cond = fitText(`Your visit is on Monday. ${more.slice(0, 180)} You get the money back. Only when the room is clean and the keys are in the box by the door at noon on that day. Bye.`);
+  assert.ok(!cond.includes('money back') && cond.startsWith('Your visit is on Monday.') && cond.endsWith('Bye.'), cond);
+  const first = `Your deposit comes back tomorrow. Unless ${'the room is not as it was '.repeat(11)}today.`;
+  assert.equal(fitText(`${first} Read more: https://example.test/d`), 'Read more: https://example.test/d'); assert.equal(fitText(first), '');
+  for (const stop of ['Text STOP to end.', 'To unsubscribe, answer this text.', 'You can opt out at any time.', 'Reply with stop and we stop.', 'If you no longer want these, tell us.']) { const r = fitText(`We have news. ${more} ${more} ${stop}`); assert.ok(r.endsWith(stop) && r.length <= 300, r); }
+});

@@ -37,7 +37,7 @@ export async function handle(msg, item, op) {
   if (msg.method !== 'tools/list' && msg.method !== 'tools/call') return { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Unknown method' } };
   try {
     if (msg.method === 'tools/list') {
-      const r = await op('tools', {});
+      const r = await op('tools', { id: item });
       if (!r.ok) throw new Error(r.error);
       return ok({ tools: mcpTools(r.tools) });
     }

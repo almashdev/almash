@@ -1,6 +1,6 @@
 -- kit reply-words-all (reply-words-all.sql.tmpl): the To do of a waiting chat holds the last three messages, and always the newest (REQ-141).
 select test.suite('kit reply words all');
-insert into app.reply_channel (channel, label, sort) values ('chat', 'Live chat', 2) on conflict (channel) do nothing;
+insert into app.reply_channel (channel, label, sort) values ('chat', 'Live chat', 2) on conflict (channel) do update set enabled = true;
 insert into app.chat_conversation (id) values ('00000000-0000-4000-8000-0000000141c2');
 create function pg_temp.says(p_body text) returns text language plpgsql as $$ begin
   insert into app.chat_message (conversation_id, sender, body) values ('00000000-0000-4000-8000-0000000141c2', 'visitor', p_body);

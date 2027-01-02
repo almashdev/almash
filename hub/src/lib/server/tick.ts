@@ -8,6 +8,8 @@ import { digests, sendCustomerMail, mailWatch, sendStaffAlerts } from './notify.
 import { quoMinute } from './quo.ts';
 import { isoDay } from '../../../../packages/kit/src/time/clock.ts';
 import { runMissedCalls } from './missed-calls.ts';
+import { runCallSteps } from './call-steps.ts';
+import { whatsappMinute } from './whatsapp.ts';
 import { growthReads } from './growth-read.ts';
 import { foundReads } from './found-read.ts';
 import { offerPages } from './offer-pages.ts';
@@ -23,8 +25,11 @@ import { runSteps, type Step } from '../tick-steps.ts';
 //                     the staff meeting (visitors copy, calendar invites, the deck), the staff email outbox and the phone alerts,
 //                     and Quo (0018): the webhook's first registration and every caller saved as a Quo contact,
 //                     missed calls and voicemails that are due (0037),
+//                     what was agreed in an answered call, to the business that knows the caller (0065),
+//                     a WhatsApp nobody received, as a text (0068),
 //                     the numbers on STOP to every business on the line (0042),
 //                     interview reminders and the candidates who did not come (0057),
+//                     the holiday greeting to the team (0067),
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
 //                     a fault the server reports, told to the owner (0059),
 //                     every person who waits in any business, with an email to the owner for each new one (0047),
@@ -78,8 +83,10 @@ const db = (name: string): Step => ({ name, run: () => call(name) });
 const STEPS: readonly Step[] = [
   { name: 'customer_mail', run: () => sendCustomerMail() },   // first: a waiting sign-in code is held up by nothing below
   { name: 'missed_calls', run: runMissedCalls },              // then a missed caller who needs somebody now
+  { name: 'call_steps', run: runCallSteps },                  // what a person of ours agreed in a call goes to an agent
+  { name: 'whatsapp', run: whatsappMinute },
   { name: 'text_stops', run: pushTextStops },
-  db('tick_clean'), db('voice_clean'), db('person_calls_close'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'), { name: 'interview_watch', run: () => call('interview_watch', calls().provider !== 'off') },
+  db('tick_clean'), db('voice_clean'), db('person_calls_close'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('team_greet'), db('meeting_sweep'), { name: 'interview_watch', run: () => call('interview_watch', calls().provider !== 'off') },
   db('reply_watch'), db('reply_late_watch'), db('server_alert_tell'), db('growth_tick'), db('found_tick'),
   { name: 'waiting', run: readWaiting },                     // before staff_alerts, which sends its email in the same minute
   { name: 'milestones', run: readMilestones },               // before staff_alerts, which sends its email in the same minute
