@@ -73,7 +73,7 @@ try {
       console.log(' ', r.part, r.n, r.first.toISOString().slice(0, 16), r.last.toISOString().slice(0, 16), shape(r.message));
     }
   }
-  // Can we serve what came in? Every table of leads, requests, orders and applications: rows by state, our own tests apart. Then who
+  // Can we serve what came in? Every table of leads, requests, orders and applications: rows by state, our own tests apart. And who could do it: crews, print shops and distributors, by state. Then who
   // can do the work: listed businesses that joined, and staff by role. Counts, codes and dates only.
   const asks = await sql`select c.table_schema as s, c.table_name as t, array_agg(c.column_name::text) as cols from information_schema.columns c
     join information_schema.tables b using (table_schema, table_name) where b.table_type = 'BASE TABLE' and c.table_schema in ('app', 'public', 'bb', 'tr', 'zil')
