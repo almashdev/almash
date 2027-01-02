@@ -1788,6 +1788,18 @@
     "test": "GAP"
   },
   {
+    "id": "REQ-160",
+    "title": "A person is told before visitors notice that a site is overloaded",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 2 to 4 2026 (about \"server busy\" and bad gateway pages)",
+    "owner_quote": "\"this can never happen again ... is the server overloaded or is this a bug? fix it permanently\"",
+    "rule": "Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).",
+    "done_when": "an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.",
+    "proof": "infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)",
+    "test": "infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql"
+  },
+  {
     "id": "REQ-156",
     "title": "Every alert opens what it is about, reads clearly and comes once",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",

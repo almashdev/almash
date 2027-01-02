@@ -1485,6 +1485,15 @@ How to use this file:
 - Rule: shared parts go in the kit, each brand keeps its own name, colours and voice. Never a CarmaCars copy. The first business (Boook) is shown to the owner before and after, then the rest follow.
 - Done when: every Almash site, portal and app has been put beside CarmaCars on a phone and a computer, each difference is fixed or has a written reason, and the owner has seen the pictures.
 
+### REQ-160 A person is told before visitors notice that a site is overloaded
+- Status: in progress
+- Proof: infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)
+- Test: infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql
+- Asked: Dec 2 to 4 2026 (about "server busy" and bad gateway pages)
+- Owner: "this can never happen again ... is the server overloaded or is this a bug? fix it permanently"
+- Rule: Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).
+- Done when: an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.
+
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)

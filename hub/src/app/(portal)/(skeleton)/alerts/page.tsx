@@ -12,9 +12,12 @@ export default async function Alerts({ searchParams }: { searchParams: Promise<R
   const sp = await searchParams;
   const s = await requireStaff('/alerts');
   const open = sp.show !== 'cleared';
-  const rows = await call<Alert[]>('portal_alerts', s.staff_id, open);
+  const all = await call<Alert[]>('portal_alerts', s.staff_id, open);
+  // ?on=<id>: the alert an email or a phone alert is about comes first and marked, also when it has cleared since
+  const on = sp.on ? all.find((a) => a.id === sp.on) ?? (await call<Alert[]>('portal_alerts', s.staff_id, !open)).find((a) => a.id === sp.on) : undefined;
+  const rows = on ? [on, ...all.filter((a) => a !== on)] : all;
   const cols: Array<Col<Alert>> = [
-    { key: 'title', label: 'Alert', className: 'h-cardtitle', render: (a) => <><AlertLink business={a.business} id={a.id} url={a.url} seen={a.seen || !open}>{a.title}</AlertLink> {!a.seen && open && <span className="h-chip h-chip--amber">new</span>}{a.detail && <div className="small muted">{a.detail}</div>}</> },
+    { key: 'title', label: 'Alert', className: 'h-cardtitle', render: (a) => <><AlertLink business={a.business} id={a.id} url={a.url} seen={a.seen || !open}>{a.title}</AlertLink> {a === on && <span className="h-chip">{a.cleared_at ? 'the one you opened, over now' : 'the one you opened'}</span>} {!a.seen && open && <span className="h-chip h-chip--amber">new</span>}{a.detail && <div className="small muted">{a.detail}</div>}</> },
     { key: 'severity', label: 'Level', render: (a) => <Badge s={a.severity} /> },
     { key: 'business_name', label: 'Business', render: (a) => <Biz slug={a.business} name={a.business_name} /> },
     { key: 'raised_at', label: 'Raised', render: (a) => when(a.raised_at) },

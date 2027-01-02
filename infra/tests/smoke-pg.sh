@@ -139,6 +139,15 @@ step "health"
   fail "certificates are asked only of businesses in server/live"
 ok "a business without its domain here is a note, not a fault"
 
+# REQ-160: the strain query on a real server: four website queries that hang are told with the business, and nothing is before them
+strained() { ( . "$ROOT/lib/common.sh"; . "$ROOT/lib/ops.sh"; web_color() { :; }; mkdir -p "$STATE"; strain_look ); }
+[ -z "$(strained)" ] || fail "strain on a calm server: $(strained)"
+hung=(); for _ in 1 2 3 4; do q zil_app ZIL_APP_PASSWORD zillions 'select pg_sleep(12)' > /dev/null & hung+=($!); done; sleep 5
+[ "$(strained)" = 'zillions|4 of its database queries have run or waited for over 3 seconds' ] || fail "strain: $(strained)"
+su_psql -d postgres -c "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'zil_app'" > /dev/null; wait "${hung[@]}" || true
+[ -z "$(strained)" ] || fail "strain that is over: $(strained)"
+ok "a business whose queries hang is named, before and after nothing is"
+
 step "hub link"
 ( . "$ROOT/lib/common.sh"; . "$ROOT/lib/hub-link.sh"
   env_set "$(env_file zillions)" INTERNAL_KEY_ID left-without-its-secret

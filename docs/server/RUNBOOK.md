@@ -116,9 +116,29 @@ nothing in the bucket can be read.
 
 ## Health and alerts
 
-- On the server, `almash-health.timer` runs every 2 minutes and alerts through the hub (fallback `ALERT_WEBHOOK_URL`). It checks containers, each `/healthz`, each database, disk, WAL archiving, dump age and certificates.
+- On the server, `almash-health.timer` runs every 2 minutes and alerts through the hub (fallback `ALERT_WEBHOOK_URL`). It checks containers, each `/healthz`, each database, sites near their limit (Strain, below), disk, WAL archiving, dump age and certificates.
 - From GitHub, `server-health` runs every 15 minutes once `SERVER_HEALTH=on`. It runs `almash health` over SSH, plus `/api/health` through Cloudflare for each app in `infra/server/live`. It emails the `ALERT_TO` address (the company info inbox by default) once when trouble starts, about every 3 hours while it lasts, and once when it is over. Before it reports, it looks again (three looks in 90 seconds), and a site older than its database gets about 8 minutes, because a release updates the database first.
 - Cost: on private repositories this is about 8,600 Actions minutes a month. To use fewer, change its cron to `*/15`; the server's own timer still checks every 2 minutes.
+
+- **Who is told (REQ-160):** the hub emails the owner and sends a phone alert, once for each fault: a site near its limit at once, any other fault when it is still there after 4 minutes.
+
+### Strain
+
+An alert "... is close to its limit" means the site still answers. It needs two looks ten seconds apart, and a release does not count.
+
+| What | Limit | Why |
+|---|---|---|
+| The whole server | 80% of `max_connections` (240 of 300) | past 300 every site shows errors |
+| Busy connections of one website | 80% of the open ones, and 6 or more (80% of `DB_POOL` where the env file sets it) | a site has a pool of 10 (almash.ca 6); when all are busy, pages wait |
+| Slow queries of one website | 4 at once over 3 seconds | 4 of 10 connections are stuck; server jobs use 2 at most |
+| Connections of one database | 90% of its limit in `businesses.conf` | past it, new connections are refused |
+| `/healthz` | over 3 seconds | it reads no data, so the website's own process is held up |
+
+What to do:
+
+1. Nothing, when it clears by itself within 10 minutes.
+2. Load or a bug: run `server-job`, slug `<slug>`, job `app-stats`. It prints the visits, the slow minutes of the database and what the site was doing when the alert came. Many visits: load. Few visits and the same slow query each time: a bug in that page or job.
+3. `sudo almash report` lists the slowest queries and the connections of each database.
 
 ## Live map street files
 

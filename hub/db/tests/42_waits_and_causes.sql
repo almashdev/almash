@@ -125,3 +125,33 @@ select test.eq('a server fault is the hub''s alert', pg_temp.open('hub:server:di
 select app.job_run_record('backup-base', 'cluster', now(), now(), true, null); select app.server_alert('disk', false, null);
 select test.eq('both clear', coalesce(pg_temp.open('hub:server-job:backup-base:cluster'), '') || coalesce(pg_temp.open('hub:server:disk'), ''), '');
 update hub.setting set value = '{"from": "08:00", "to": "22:00", "tz": "America/Toronto"}' where key = 'comms.notice_hours';
+
+-- a fault the server reports reaches the owner once, by email and phone (0059, REQ-160)
+create function pg_temp.told(p_key text) returns text language sql as $$
+  select (select count(*) from hub.email_outbox where template = 'staff_server_alert' and staff_id = test.id('staff:wc_owner') and dedupe_key like 'server-alert:hub:server:' || p_key || ':%')
+    || '/' || (select count(*) from hub.push_outbox where staff_id = test.id('staff:wc_owner') and dedupe_key like 'server-alert:hub:server:' || p_key || ':%') $$;
+set role hub_app;
+select app.server_alert('health-strain-wca', true, 'wca still works, but it is close to its limit: 9 of its 10 open database connections are busy at once.');
+select app.server_alert('health-container-x', true, 'container x is missing');
+select app.server_alert_tell(); select app.server_alert_tell();
+reset role;
+select test.eq('a site near its limit is told at once, and once', pg_temp.told('health-strain-wca'), '1/1');
+select test.eq('it names the business and opens its card', (select title || ' ' || url from hub.alert where ext_id = 'hub:server:health-strain-wca'), (select name || ' is close to its limit /businesses#b-wca' from hub.business where slug = 'wca'));
+select test.ok('the email says what is happening, and both open the alert itself', exists (select 1 from hub.email_outbox e join hub.push_outbox p using (dedupe_key)
+  where e.dedupe_key like 'server-alert:hub:server:health-strain-wca:%' and e.text like '%9 of its 10%' and e.text like '%/alerts?on=hub:server:health-strain-wca%' and p.url = '/alerts?on=hub:server:health-strain-wca' and p.body !~ '[0-9]'));
+select test.eq('another fault waits: a release brings one for a minute', pg_temp.told('health-container-x'), '0/0');
+update hub.alert set raised_at = now() - interval '5 minutes' where ext_id = 'hub:server:health-container-x';
+select app.server_alert_tell();
+select test.eq('and is told when it stays', pg_temp.told('health-container-x'), '1/1');
+-- over, and back within two hours: no second message; still there or back later: one
+select app.server_alert('health-strain-wca', false, null);
+select test.eq('it clears', pg_temp.open('hub:server:health-strain-wca'), null);
+update hub.alert set told_at = now() - interval '10 minutes' where ext_id = 'hub:server:health-strain-wca';
+select app.server_alert('health-strain-wca', true, 'again'); select app.server_alert_tell();
+select test.eq('a fault that comes and goes is told once in two hours', pg_temp.told('health-strain-wca'), '1/1');
+update hub.alert set told_at = now() - interval '3 hours', raised_at = raised_at + interval '1 second' where ext_id = 'hub:server:health-strain-wca';
+select app.server_alert_tell();
+select test.eq('and again after that', pg_temp.told('health-strain-wca'), '2/2');
+select app.server_alert('health-strain-server', true, 'x');
+select test.eq('the whole server has no business', (select title || ' ' || url from hub.alert where ext_id = 'hub:server:health-strain-server'), 'The Almash server is close to its limit /businesses');
+select app.server_alert('health-strain-server', false, null); select app.server_alert('health-strain-wca', false, null); select app.server_alert('health-container-x', false, null);
