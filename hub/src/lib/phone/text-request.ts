@@ -1,3 +1,4 @@
+import { plainSigns } from '../../../../packages/kit/src/comms/sms.ts';
 import { composeText, noReplyNeeded } from '../../../../packages/kit/src/comms/messages.ts';
 
 // What a business asks the shared line to send (POST /internal/v1/comms/text). Two shapes come in:
@@ -7,7 +8,7 @@ import { composeText, noReplyNeeded } from '../../../../packages/kit/src/comms/m
 //    text does not already carry it. A notice names no open item, so the database refuses it after STOP.
 export interface TextAsk { to: unknown; from: unknown; kind: 'transactional' | 'marketing'; signed_by: string; text_length: number; body: string; about: unknown;
   /** A notice nobody typed (0044): the hub never sends it late, never to a number on the never-text list, and at night only when it cannot wait. */
-  auto?: true; asked?: boolean; can_wait?: boolean; written_at?: string | null }
+  auto?: true; /** The writer chose WhatsApp (0060); the database refuses when it cannot go there. */ by?: 'whatsapp'; asked?: boolean; can_wait?: boolean; written_at?: string | null }
 export type TextRequest = { ok: true; key: string; ask: TextAsk } | { ok: false; status: number; code: string; message: string };
 const STOP_LINE = /reply stop to stop/i;
 // A notice that says nothing about `urgent` is read: these words are about something happening now.
@@ -28,12 +29,12 @@ export function textRequest(b: Record<string, unknown>, headerKey: string | null
   const written = typeof b.written_at === 'string' && Number.isFinite(Date.parse(b.written_at)) ? new Date(b.written_at).toISOString() : null;
   const asked = noReplyNeeded(b.body) === 'code';
   const auto = signer !== null || byPerson(b) ? {} : { auto: true as const, asked, can_wait: !asked && (typeof b.urgent === 'boolean' ? !b.urgent : !NOW_WORDS.test(b.body)), written_at: written };
-  return { ok: true, key, ask: { ...auto, to: b.to, from: b.from ?? null, kind, signed_by: signer ?? brand!.slice(0, 40), text_length: body.length, body, about: b.about ?? (signer === null ? { kind: 'notice', id: key } : null) } };
+  return { ok: true, key, ask: { ...auto, ...(b.by === 'whatsapp' ? { by: 'whatsapp' as const } : {}), to: b.to, from: b.from ?? null, kind, signed_by: signer ?? brand!.slice(0, 40), text_length: body.length, body, about: b.about ?? (signer === null ? { kind: 'notice', id: key } : null) } };
 }
 
 function notice(text: string, kind: TextAsk['kind'], brand: string): string {
   const parts = [text];
   if (!text.toLowerCase().includes(brand.toLowerCase())) parts.push(`- ${brand}`);
   if (kind === 'marketing' && !STOP_LINE.test(text)) parts.push('Reply STOP to stop marketing texts.');
-  return parts.join('\n');
+  return plainSigns(parts.join('\n'));
 }

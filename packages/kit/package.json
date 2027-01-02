@@ -628,6 +628,19 @@
       "types": "./src/photos/index.ts",
       "default": "./dist/photos/index.js"
     },
+    "./reach": {
+      "types": "./src/reach/index.ts",
+      "default": "./dist/reach/index.js"
+    },
+    "./reach/server": {
+      "types": "./src/reach/server.ts",
+      "default": "./dist/reach/server.js"
+    },
+    "./reach/view": {
+      "types": "./src/reach/ReachSettings.tsx",
+      "default": "./dist/reach/ReachSettings.js"
+    },
+    "./reach/reach.css": "./src/reach/reach.css",
     "./answers": {
       "types": "./src/answers/index.ts",
       "default": "./dist/answers/index.js"

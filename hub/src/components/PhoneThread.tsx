@@ -6,14 +6,14 @@ import { when } from './ui';
 // One caller's thread on the Phone page (0018): every call and text with what was said, recordings, the transcript, Quo's
 // summary and voicemail; the businesses it is filed under (an unknown caller is filed with one tap); the contact's name;
 // and the reply box. Recordings open from Quo in a new tab (the page loads no outside media).
-export type ThreadEvent = { id: string; channel: string; direction: string; status: string; at: string; text_length: number | null; handled_at: string | null;
+export type ThreadEvent = { id: string; channel: string; via?: 'sms' | 'whatsapp'; direction: string; status: string; at: string; text_length: number | null; handled_at: string | null;
   body: string | null; media: Array<{ url: string; type: string | null }>; error_code: string | null; duration: number | null;
   recordings: Array<{ id: string | null; url: string; duration: number | null }>; transcript: Array<{ who: 'us' | 'them'; text: string }>;
   summary: string[]; next_steps: string[]; voicemail_text: string | null; voicemail_url: string | null;
   missed?: { status: 'waiting' | 'working' | 'held' | 'done'; urgent: boolean; no_text: string | null; text: 'approved' | 'sent' | 'failed' | null; told: string[] } | null };
 export type NoAuto = 'supplier' | 'staff' | 'blocked' | 'other';
 export const NO_AUTO: Array<[NoAuto, string]> = [['supplier', 'Supplier'], ['staff', 'Staff'], ['blocked', 'Blocked number (staff are not alerted either)'], ['other', 'Another reason']];
-export type ThreadDetail = { id: string; number: string; name: string | null; contact_name: string | null; no_auto: NoAuto | null; marketing_opt_out: boolean; quo_contact: boolean;
+export type ThreadDetail = { id: string; number: string; name: string | null; contact_name: string | null; no_auto: NoAuto | null; marketing_opt_out: boolean; quo_contact: boolean; /** how a message could go by WhatsApp now (0060) */ whatsapp?: 'open' | 'template' | null;
   matches: Array<{ business: string; customer_id: string | null; source: 'directory' | 'lookup' | 'staff' }>;
   events: ThreadEvent[]; notes: Array<{ id: number; business: string | null; at: string; text: string; author: string }> };
 
@@ -46,12 +46,13 @@ export function PhoneThread({ t, businesses, signer }: { t: ThreadDetail; busine
             : <Act action="phone.no_auto" payload={{ thread: t.id, on: true }} label="Never text automatically" fields={[{ name: 'reason', label: 'Why', type: 'select', options: NO_AUTO, required: true }]} submitLabel="Save" done="Saved." />}
         </div>
       </div>
-      <PhoneReply thread={t.id} businesses={businesses} suggested={suggested} signer={signer} />
+      <PhoneReply thread={t.id} businesses={businesses} suggested={suggested} signer={signer}
+        whatsapp={t.whatsapp ?? null} wroteThere={t.events.find((e) => e.channel === 'text' && e.direction === 'in')?.via === 'whatsapp'} />
       <ul className="h-list small" aria-label="Calls and texts, newest first">{t.events.map((e) => (
         <li key={e.id} className={e.channel === 'text' ? `h-msg h-msg--${e.direction}` : undefined}>
           <div style={{ flex: '1 1 260px' }}>
             {e.channel === 'text'
-              ? <><b>{e.direction === 'in' ? 'Them' : 'Us'}</b>{e.status === 'failed' ? <span className="h-chip h-chip--amber"> not delivered{e.error_code ? ` (${e.error_code})` : ''}</span> : null}
+              ? <><b>{e.direction === 'in' ? 'Them' : 'Us'}</b>{e.via === 'whatsapp' && <span className="h-chip"> WhatsApp</span>}{e.status === 'failed' ? <span className="h-chip h-chip--amber"> not delivered{e.error_code ? ` (${e.error_code})` : ''}</span> : null}
                   <p className="h-msg__body">{e.body ?? (e.text_length ? `(${e.text_length} characters, from before texts were kept)` : '')}</p>
                   {e.media.map((m, i) => <a key={i} href={m.url} target="_blank" rel="noreferrer noopener">Picture {i + 1}</a>)}</>
               : <><b>{callWords(e)}</b>

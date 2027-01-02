@@ -3,6 +3,8 @@
 // text to a caller no business knows yet is signed with the name only. Business is a tag on a lead/job/note, not on the thread. STOP opts the number out of all MARKETING texts from every business;
 // transactional texts about an open job or booking still go through.
 
+import { plainSigns } from './sms.ts';
+
 export interface Thread { id: string; phone: string; lastAt: number; unread: number; marketingOptOut: boolean }
 export interface Msg { id: string; direction: 'in' | 'out'; at: number; body: string }
 
@@ -46,7 +48,7 @@ export function applyKeyword(threads: readonly Thread[], phone: string, body: st
 export function composeText(body: string, signer: string, kind: 'transactional' | 'marketing', brand?: string | null): string {
   const parts = [body.trim(), `- ${signer}${brand?.trim() ? `, ${brand.trim()}` : ''}`];
   if (kind === 'marketing') parts.push('Reply STOP to stop marketing texts.');
-  return parts.join('\n');
+  return plainSigns(parts.join('\n'));
 }
 /** Marketing needs consent for that business and no STOP. Transactional goes through when it is about an open job/booking, even after STOP. */
 export function maySend(thread: Pick<Thread, 'marketingOptOut'> | null, kind: 'transactional' | 'marketing', o: { marketingConsent?: boolean; aboutOpenItem?: boolean }): { ok: true } | { ok: false; reason: 'opted_out' | 'no_consent' | 'no_open_item' } {

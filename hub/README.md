@@ -60,6 +60,7 @@ They need Playwright and axe-core, which are not dependencies of the hub: set `H
 | `HUB_JOBS_SECRET` | signing secret of the server's backup jobs (key id `hub-jobs`) |
 | `QUO_API_KEY` | the Quo workspace API key (texts, the webhook registration, contacts). Set it and the hub registers its webhook within 10 minutes (or the owner presses Connect Quo on Phone) and keeps the signing key sealed in the database |
 | `QUO_WEBHOOK_SECRET` | optional: a webhook signing secret made in the Quo app (space separated for a rotation). Not needed when the hub registered the webhook itself |
+| `TELNYX_API_KEY`, `TELNYX_PUBLIC_KEY` | WhatsApp on the shared line only (0060): the send key and the key that checks deliveries. Both empty: WhatsApp is off and its webhook refuses everything |
 | `HUB_QUO_FAKE=1` | local and test runs only (refused in production): texts are not sent to Quo, and the Quo minute job is off |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET`, `TWILIO_AUTH_TOKEN` | calls in the browser on the shared line (0011); every Twilio webhook is checked with the Auth Token, so without it calls stay off |
 | `TWILIO_CALLER_ID`, `TWILIO_TWIML_APP_SID` | optional: the caller ID when it is not the line set on Phone; the TwiML App (the hub makes "Almash shared line browser calls" itself when unset) |
@@ -73,6 +74,8 @@ overlaps. Service keys are made on the Businesses page (shown once).
 ## Careers and texts (R1)
 
 - Roles are added, edited, paused and filled on the Hiring page. `GET /api/careers/feed` lists the open ones for almash.ca, which publishes the public feed the business sites read (`almash.ca/api/careers/roles`). `POST /internal/v1/careers/apply` (the site's key for any role, a business's own key for its own roles) puts an application into the pipeline. Pay is typed on the role and is never in the repository.
+- `POST /internal/v1/comms/staff` (any business's key, `Idempotency-Key` required): body `{staff_id, body, urgent, ask?}`, a message to one of the business's own people: WhatsApp, then a text. The hub knows the number. `{called_off: [keys]}` when they opened it in the app. 403 for a person of another business, 409 `held` with no number, STOP or the daily limit (setting `comms.staff_messages_per_day`).
+- `POST /api/webhooks/whatsapp` (Telnyx, signed): WhatsApp messages and delivery reports. 503 without its key, 401 without a good signature.
 - `POST /internal/v1/comms/text` (any business's key, `Idempotency-Key` required): body `{to, body, kind: transactional|marketing, signed_by, about: {kind, id}, from?}`. 403 `not_shared_line` when `from` is not the shared line, 409 `held` for STOP, quiet hours or the daily marketing cap. Needs `QUO_API_KEY` in the hub env.
 - The build root is the repository (the kit is compiled from source): the standalone server is `.next/standalone/hub/server.js`, image `hub/infra/Dockerfile`.
 
