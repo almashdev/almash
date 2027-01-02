@@ -68,6 +68,8 @@ export async function ownWork(sql) {
   }
   const own = await sql`select regexp_replace(ext_id, '[0-9a-f-]{16,}|[0-9]{5,}', '#', 'g') id, business, severity, raised_at from hub.alert where ext_id like 'hub:%' and cleared_at is null order by raised_at desc limit 30`;
   console.log(JSON.stringify({ open_alerts: own.map((r) => `${r.business} ${r.id} ${r.severity} since ${r.raised_at.toISOString()}`) }));
+  // REQ-158: bug reports by state, counts only
+  console.log(JSON.stringify({ bug_reports: (await sql`select status, count(*)::int as n from hub.bug_report group by status order by status`).map((r) => `${r.status} ${r.n}`) }));
   const jobs = await sql`select job, coalesce(business, 'server') business, max(finished_at) filter (where ok) good, count(*) filter (where not ok and finished_at > now() - interval '3 days')::int bad from hub.job_runs group by 1, 2 order by 1, 2`;
   console.log(JSON.stringify({ server_jobs: jobs.map((r) => `${r.job} ${r.business}: last good ${r.good?.toISOString?.() ?? 'never'}${r.bad ? `, ${r.bad} failed in 3 days` : ''}`) }));
   const [people] = await sql`select count(*) filter (where status = 'active')::int active, count(*) filter (where status = 'active' and totp_confirmed_at is not null)::int two_step from hub.staff`;

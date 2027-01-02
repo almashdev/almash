@@ -27,3 +27,14 @@ delete from app.heal_tick_run where job in ('job_often', 'job_first');
 insert into app.todo (title, source, role) values ('plan dec', 'social:2026-12-01', 'sales'), ('plan jan', 'social:2027-01-01', 'sales');
 select app.heal_tidy('2027-01-08 12:00+00');
 select test.eq('last month''s plan is over, this month''s stays', (select string_agg(title, ',') from app.todo where title like 'plan %' and done_at is null), 'plan jan');
+-- the build after a return to the previous one
+insert into app.heal_incident (fingerprint, source, key, title, state, status, keep_open, escalated_at, first_seen, last_seen, next_try_at)
+values ('hb:build', 'server', 'hb_build', 'Errors after the deploy', 'spike', 'escalated', true, '2027-01-01 12:00+00', '2027-01-01 11:00+00', '2027-01-01 12:00+00', '2027-01-01 12:00+00');
+create function pg_temp.hb(p_deployed timestamptz, p_now timestamptz) returns boolean language plpgsql as $$ begin
+  update app.heal_server_state set deployed_at = p_deployed; perform app.heal_tidy(p_now);
+  return (select keep_open from app.heal_incident where fingerprint = 'hb:build'); end $$;
+select test.eq('the old build that came back settles nothing', pg_temp.hb('2027-01-01 11:58+00', '2027-01-09 12:00+00'), true);
+select test.eq('a later build settles nothing on its first day', pg_temp.hb('2027-01-08 13:00+00', '2027-01-09 12:00+00'), true);
+select test.eq('after a day it does', pg_temp.hb('2027-01-08 11:00+00', '2027-01-09 12:00+00'), false);
+delete from app.heal_incident where fingerprint = 'hb:build';
+update app.heal_server_state set deployed_at = null;
