@@ -34,9 +34,25 @@ export function needsNow(work: Work[], approvals: Approve[], now: number, max = 
   return out.sort((x, y) => y.score - x.score).slice(0, max);
 }
 
+export const openLead = (l: { status: string }) => !['won', 'lost', 'spam', 'merged'].includes(l.status);
+
+/** The order of the Leads page. Every business scores its leads on its own scale (`heat`), so a lead is compared with the hottest open
+ *  lead of its own brand: hot from 70% of it, warm from 35%. HEAT_FLOOR keeps a brand that has only cool leads from calling one hot.
+ *  Open leads come hottest first, then who waits longest; open leads without a score follow, then the closed ones, newest first. */
+export const HEAT_FLOOR = 60;
+export function byHeat<T extends { business: string; status: string; heat?: number | null; created_at: string; last_contact_at: string | null }>(rows: readonly T[]): Array<T & { warmth: 'Hot' | 'Warm' | null }> {
+  const heat = (r: T) => (openLead(r) && typeof r.heat === 'number' && Number.isFinite(r.heat) ? Math.max(0, r.heat) : null);
+  const top = new Map<string, number>();
+  for (const r of rows) top.set(r.business, Math.max(top.get(r.business) ?? HEAT_FLOOR, heat(r) ?? 0));
+  const since = (r: T) => Date.parse(r.last_contact_at ?? r.created_at) || 0;
+  return rows.map((r) => { const h = heat(r); return { r, open: openLead(r), share: h === null ? -1 : h / top.get(r.business)! }; })
+    .sort((a, b) => Number(b.open) - Number(a.open) || b.share - a.share || (a.open ? since(a.r) - since(b.r) : Date.parse(b.r.created_at) - Date.parse(a.r.created_at)))
+    .map(({ r, share }) => ({ ...r, warmth: share >= 0.7 ? 'Hot' : share >= 0.35 ? 'Warm' : null }));
+}
+
 /** An open lead nobody spoke to for `hours` (since the last contact, or since it came in). */
 export function isCold(l: { status: string; created_at: string; last_contact_at: string | null }, hours: number, now: number): boolean {
-  if (['won', 'lost', 'spam'].includes(l.status)) return false;
+  if (!openLead(l)) return false;
   const at = Date.parse(l.last_contact_at ?? l.created_at);
   return !Number.isNaN(at) && now - at > hours * H;
 }

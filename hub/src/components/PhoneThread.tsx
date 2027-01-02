@@ -10,7 +10,8 @@ export type ThreadEvent = { id: string; channel: string; direction: string; stat
   body: string | null; media: Array<{ url: string; type: string | null }>; error_code: string | null; duration: number | null;
   recordings: Array<{ id: string | null; url: string; duration: number | null }>; transcript: Array<{ who: 'us' | 'them'; text: string }>;
   summary: string[]; next_steps: string[]; voicemail_text: string | null; voicemail_url: string | null;
-  missed?: { status: 'waiting' | 'working' | 'held' | 'done'; urgent: boolean; no_text: string | null; text: 'approved' | 'sent' | 'failed' | null; told: string[] } | null };
+  missed?: { status: 'waiting' | 'working' | 'held' | 'done'; urgent: boolean; no_text: string | null; text: 'approved' | 'sent' | 'failed' | null; told: string[] } | null;
+  step?: { status: 'waiting' | 'working' | 'done'; took: 'business' | 'leads' | null; business: string | null; why: string | null } | null };
 export type NoAuto = 'supplier' | 'staff' | 'blocked' | 'other';
 export const NO_AUTO: Array<[NoAuto, string]> = [['supplier', 'Supplier'], ['staff', 'Staff'], ['blocked', 'Blocked number (staff are not alerted either)'], ['other', 'Another reason']];
 export type ThreadDetail = { id: string; number: string; name: string | null; contact_name: string | null; no_auto: NoAuto | null; marketing_opt_out: boolean; quo_contact: boolean;
@@ -26,6 +27,12 @@ function missedWords(m: NonNullable<ThreadEvent['missed']>): string {
   if (m.status === 'held') return `${told}The automatic text waits for the morning.`;
   if (m.text) return `${told}${m.text === 'sent' ? 'Automatic text sent.' : m.text === 'failed' ? 'The automatic text did not go out: call back.' : 'Automatic text on its way.'}`;
   return `${told}No automatic text: ${m.no_text ?? 'none was needed'}.`;
+}
+
+/** Who does what was agreed in an answered call (0063). */
+function stepWords(s: NonNullable<ThreadEvent['step']>): string {
+  if (s.took) return `${s.took === 'leads' ? 'The leads agent' : `The ${s.business} agent`} has what was agreed in this call.`;
+  return s.status === 'done' ? `No agent took this call: ${s.why}.` : `What was agreed goes to an agent${s.why ? ` later: ${s.why}` : ' a few minutes after the call'}.`;
 }
 
 export function PhoneThread({ t, businesses, signer }: { t: ThreadDetail; businesses: Array<[string, string]>; signer: string }) {
@@ -59,6 +66,7 @@ export function PhoneThread({ t, businesses, signer }: { t: ThreadDetail; busine
                   {e.next_steps.length > 0 && <p className="muted">Next: {e.next_steps.join(' ')}</p>}
                   {e.voicemail_text && <p>Voicemail: {e.voicemail_text}</p>}
                   {e.missed && <p className="muted" data-testid="missed-note">{missedWords(e.missed)}</p>}
+                  {e.step && <p className="muted" data-testid="step-note">{stepWords(e.step)}</p>}
                   <span className="row">
                     {e.recordings.map((r, i) => <a key={r.id ?? i} href={r.url} target="_blank" rel="noreferrer noopener">Recording{e.recordings.length > 1 ? ` ${i + 1}` : ''}{r.duration ? ` (${mins(r.duration)})` : ''}</a>)}
                     {e.voicemail_url && <a href={e.voicemail_url} target="_blank" rel="noreferrer noopener">Voicemail audio</a>}

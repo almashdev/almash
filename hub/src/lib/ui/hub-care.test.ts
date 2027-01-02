@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { backTo, bizHref } from './links.ts';
 import { snoozeUntil } from './snooze.ts';
-import { chunks, isCold, needsNow } from './needs.ts';
+import { byHeat, chunks, isCold, needsNow } from './needs.ts';
 import { findPages, navGroups } from './nav.ts';
 import { earningsSheet, pace } from './earnings.ts';
 import { deviceName } from './device.ts';
@@ -132,4 +132,13 @@ test('a form error is in plain words, and a rule\'s own sentence stays', () => {
 test('the finder puts the page of that very name first', () => {
   const items = navGroups({ owner: true, admin: true, money: true, growth: true }).flatMap((g) => g.items);
   assert.equal(findPages(items, 'staff')[0]!.href, '/staff');
+});
+
+test('leads: the hottest of each brand first, whatever its scale, then who waits longest', () => {
+  const l = (business: string, id: string, heat: number | null, day: number, more = {}) => ({ business, id, heat, status: 'new', created_at: `2026-12-${day}T12:00:00Z`, last_contact_at: null, ...more });
+  const rows = byHeat([l('a', 'a-warm', 40, 20), l('a', 'a-top', 90, 20), l('b', 'b-top', 200, 22), l('b', 'b-cool', 50, 20), l('b', 'b-again', 200, 21), l('c', 'c-cool', 15, 20), l('d', 'd-none', null, 10),
+    l('a', 'a-won', 100, 12, { status: 'won' }), l('a', 'a-lost', null, 13, { status: 'lost' })]);
+  assert.deepEqual(rows.map((r) => r.id), ['a-top', 'b-again', 'b-top', 'a-warm', 'b-cool', 'c-cool', 'd-none', 'a-lost', 'a-won']);
+  assert.deepEqual(rows.map((r) => r.warmth), ['Hot', 'Hot', 'Hot', 'Warm', null, null, null, null, null], 'a closed lead is never hot, and a lone cool one is not either');
+  assert.equal(byHeat([l('a', 'x', 1, 20, { last_contact_at: 'not a date' })])[0]!.warmth, null);
 });
