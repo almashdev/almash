@@ -181,6 +181,13 @@ export function listData(rows: ReactNode, heads: readonly string[], o: ListOptio
   };
 }
 
+/** An alert's address names one row of a list: /staff/approvals?on=<its id> (Almash REQ-156). The row's React key is that id. */
+export const ROW_PARAM = 'on';
+const ROW_ID = /^[A-Za-z0-9][\w.:-]{0,79}$/;
+export const rowAsked = (search: string): string | null => { const v = new URLSearchParams(search).get(ROW_PARAM) ?? ''; return ROW_ID.test(v) ? v : null; };
+/** React writes a key as ".$id", or ".0:$id" in a list inside a list, and a colon in it as "=2". */
+export const rowOf = (items: readonly ListItem[], id: string | null): ListItem | undefined => (id ? items.find((i) => i.k === id || i.k.endsWith('$' + id.replace(/:/g, '=2'))) : undefined);
+
 /** The rows that fit what was typed and picked, in the chosen order. Every typed word is somewhere in the row. */
 export function pickItems(d: Pick<ListData, 'items' | 'filters' | 'def'>, q: string, picked: Readonly<Record<string, string>>, sort: ListSort): ListItem[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);

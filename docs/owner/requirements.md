@@ -1476,22 +1476,44 @@ How to use this file:
 - Rule: a repair that switched itself off comes back after seven days, and its To do closes. Failures are counted for 24 hours. A To do about a month ends with the month. An open To do has a cause that is fixed, a thread that owns it, or a step only a person can take.
 - Done when: kit 0.124.0 is live in every business that heals itself, the To dos are counted again by cause, and no bug report is open.
 
+### REQ-159 Every Almash website, portal and app looks and moves as well as CarmaCars
+- Status: in progress
+- Proof: none yet
+- Test: GAP
+- Asked: Jan 2 2027 02:40 UTC (Toronto Jan 1 21:40)
+- Owner: "The Karma Cars app and website just looks way better than the rest. It seems like they haven't gone through the same level of testing."
+- Rule: shared parts go in the kit, each brand keeps its own name, colours and voice. Never a CarmaCars copy. The first business (Boook) is shown to the owner before and after, then the rest follow.
+- Done when: every Almash site, portal and app has been put beside CarmaCars on a phone and a computer, each difference is fixed or has a written reason, and the owner has seen the pictures.
+
+### REQ-160 A person is told before visitors notice that a site is overloaded
+- Status: in progress
+- Proof: infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)
+- Test: infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql
+- Asked: Dec 2 to 4 2026 (about "server busy" and bad gateway pages)
+- Owner: "this can never happen again ... is the server overloaded or is this a bug? fix it permanently"
+- Rule: Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).
+- Done when: an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.
+
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
 - Owner: "there's a lot of alerts that I click on and it just doesn't go anywhere in the app. Like, you have to do a full audit of all of the automated texts, emails, alerts. There's also just a lot of repetitive alerts that are just kind of weird."
+- Owner (Jan 1 2027, 8:30 pm Toronto): "Also, not all the alerts lead to stuff on the app and the website. Like, it should lead you directly to it's being talked about, right?"
+- Owner (Jan 1 2027, 9:37 pm Toronto): "You should just automatically know to do all the builds and changes to all of the Almash stuff automatically."
+- Rule (second round): an alert about one thing never opens the list it stands in. It opens the record, or the list with that row first and marked (?on=<id>), on the site and in the app; older alerts are put right as well. A page that is right as a whole has its reason in docs/notifications/links.json.
 - Rule: an alert, text or email of any business opens the exact record it is about, for every person who gets it, on the site and in the app. It says in plain words what happened; on a Lock Screen with no name, number or amount. One matter gives one alert. Dates read "January 2, 2:05 pm". A release stops when the database links to a page that does not exist.
 - Proof: packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, packages/kit/src/email/say-one.ts, packages/kit/src/sql/plain-words.sql, packages/kit/bin/check-text.sh (a time before a full stop), hub/db/migrations/0055_alerts_clear.sql, hub/db/migrations/0056_alert_words.sql, site/db/migrations/0039_alerts_clear.sql
 - Test: packages/kit/src/ci/alert-links.test.ts, packages/kit/src/email/say-one.test.ts, packages/kit/src/time/clock.test.ts, hub/db/tests/01_schema.sql
-- Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator.
+- Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator. And NNNN_alert_rows (the second round) is live in all eight businesses and the hub.
 
 ### REQ-157 Every lead in every business can be served
 - Status: in progress
-- Proof: infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it)
+- Proof: infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it), Ajar PR 249 (mig 0281) and Boook PR 233 (mig 0273): a request emails the business
 - Test: GAP
 - Asked: Jan 2 2027 02:37 UTC (Toronto Jan 1 21:37)
 - Owner: "It seems like a lot of the Almash stuff, leads cannot be actually serviced, which is not good. You have to work on being able to service all of the" (the message stops there)
 - Rule (reading of the cut-off message): every lead, request or order a business takes has someone or something that can deliver it: a supplier or crew, a price, a way to pay and a step that moves it on. Where that is missing, it is built, or put to the owner with a recommendation.
+- Owner, Jan 2 2027 03:05 UTC (card "Email a business when a real renter asks for its item?"): "Email now, hire a caller later". Ajar and Boook email that business, with no renter details, to say yes or no. No email on file: a To do, and a caller is hired once requests come. The bulk invitations stay off.
 - Done when: for each business, no real lead sits without a next step that can be carried out, and the counts show it.
 
 ### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take

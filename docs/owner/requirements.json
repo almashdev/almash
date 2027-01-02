@@ -1776,6 +1776,30 @@
     "test": "packages/kit/src/sql/tests/66_heal_back_on.sql"
   },
   {
+    "id": "REQ-159",
+    "title": "Every Almash website, portal and app looks and moves as well as CarmaCars",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:40 UTC (Toronto Jan 1 21:40)",
+    "owner_quote": "\"The Karma Cars app and website just looks way better than the rest. It seems like they haven't gone through the same level of testing.\"",
+    "rule": "shared parts go in the kit, each brand keeps its own name, colours and voice. Never a CarmaCars copy. The first business (Boook) is shown to the owner before and after, then the rest follow.",
+    "done_when": "every Almash site, portal and app has been put beside CarmaCars on a phone and a computer, each difference is fixed or has a written reason, and the owner has seen the pictures.",
+    "proof": "none yet",
+    "test": "GAP"
+  },
+  {
+    "id": "REQ-160",
+    "title": "A person is told before visitors notice that a site is overloaded",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Dec 2 to 4 2026 (about \"server busy\" and bad gateway pages)",
+    "owner_quote": "\"this can never happen again ... is the server overloaded or is this a bug? fix it permanently\"",
+    "rule": "Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).",
+    "done_when": "an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.",
+    "proof": "infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)",
+    "test": "infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql"
+  },
+  {
     "id": "REQ-156",
     "title": "Every alert opens what it is about, reads clearly and comes once",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
@@ -1783,7 +1807,7 @@
     "asked": "Jan 1 2027 16:44 UTC (Toronto 11:44)",
     "owner_quote": "\"there's a lot of alerts that I click on and it just doesn't go anywhere in the app. Like, you have to do a full audit of all of the automated texts, emails, alerts. There's also just a lot of repetitive alerts that are just kind of weird.\"",
     "rule": "an alert, text or email of any business opens the exact record it is about, for every person who gets it, on the site and in the app. It says in plain words what happened; on a Lock Screen with no name, number or amount. One matter gives one alert. Dates read \"January 2, 2:05 pm\". A release stops when the database links to a page that does not exist.",
-    "done_when": "NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator.",
+    "done_when": "NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator. And NNNN_alert_rows (the second round) is live in all eight businesses and the hub.",
     "proof": "packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, packages/kit/src/email/say-one.ts, packages/kit/src/sql/plain-words.sql, packages/kit/bin/check-text.sh (a time before a full stop), hub/db/migrations/0055_alerts_clear.sql, hub/db/migrations/0056_alert_words.sql, site/db/migrations/0039_alerts_clear.sql",
     "test": "packages/kit/src/ci/alert-links.test.ts, packages/kit/src/email/say-one.test.ts, packages/kit/src/time/clock.test.ts, hub/db/tests/01_schema.sql"
   },
@@ -1796,7 +1820,7 @@
     "owner_quote": "\"It seems like a lot of the Almash stuff, leads cannot be actually serviced, which is not good. You have to work on being able to service all of the\" (the message stops there)",
     "rule": null,
     "done_when": "for each business, no real lead sits without a next step that can be carried out, and the counts show it.",
-    "proof": "infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it)",
+    "proof": "infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it), Ajar PR 249 (mig 0281) and Boook PR 233 (mig 0273): a request emails the business",
     "test": "GAP"
   },
   {

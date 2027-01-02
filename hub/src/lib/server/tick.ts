@@ -26,6 +26,7 @@ import { runSteps, type Step } from '../tick-steps.ts';
 //                     the numbers on STOP to every business on the line (0042),
 //                     interview reminders and the candidates who did not come (0057),
 //                     the reply watch (0028): one To do for a text nobody answered in its window,
+//                     a fault the server reports, told to the owner (0059),
 //                     every person who waits in any business, with an email to the owner for each new one (0047),
 //                     the visitors now and requests today of every business, with an email at each milestone (0048),
 //                     the health of each business (0035, every 5 minutes; every minute while one is down),
@@ -79,7 +80,7 @@ const STEPS: readonly Step[] = [
   { name: 'missed_calls', run: runMissedCalls },              // then a missed caller who needs somebody now
   { name: 'text_stops', run: pushTextStops },
   db('tick_clean'), db('voice_clean'), db('person_calls_close'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('meeting_sweep'), { name: 'interview_watch', run: () => call('interview_watch', calls().provider !== 'off') },
-  db('reply_watch'), db('reply_late_watch'), db('growth_tick'), db('found_tick'),
+  db('reply_watch'), db('reply_late_watch'), db('server_alert_tell'), db('growth_tick'), db('found_tick'),
   { name: 'waiting', run: readWaiting },                     // before staff_alerts, which sends its email in the same minute
   { name: 'milestones', run: readMilestones },               // before staff_alerts, which sends its email in the same minute
   { name: 'signing_keys', run: rotateSigningKeys },

@@ -6,8 +6,14 @@
 // (in every business's CI) runs it too. It also fails on a date or time people read written the machine's way: 'Mon DD HH24:MI'
 // gives "Jan 02 14:05", the house way 'FMMonth FMDD, FMHH12:MI am' gives "January 2, 2:05 pm".
 //
+// An alert about one thing opens that thing, never the list it stands in: a To do, alert, notice or push whose address is a plain
+// page ('/staff/approvals') fails. Name the record ('/staff/leads/' || id), or its row where the record has no page of its own
+// ('/staff/approvals?on=' || id, src/list). Where the page itself is the matter (a setting, the health page) say so under "pages",
+// for the address or for one function at that address. A business whose links.json has "pages" ({} is enough) is held to this.
+//
 // docs/notifications/links.json, for a path that is no link (a stored key) or that another function completes:
-//   { "under": ["/subcontractor"], "ignore": { "/start": "the first word of a Telegram chat, no page" }, "datesAfter": "0227" }
+//   { "pages": { "/staff/supply app.supply_invites_take": "it is about all invitations, no single listing" },
+//     "under": ["/subcontractor"], "ignore": { "/start": "the first word of a Telegram chat, no page" }, "datesAfter": "0227" }
 // "under" names the beginning a helper puts before the paths it is given. ('/private' is the kit's own word for a hidden
 // token in a recorded address.) "datesAfter": the migration that put the older dates right; every later file is read for them.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -65,6 +71,23 @@ export function addresses(sql) {
   return out;
 }
 
+const RAISE = /(alert_raise|notify_staff|push_notify|todo_open|todo_add|\b_?(staff_)?alert|\b_?todo|notice_add|_push|party_notice|holder_notice|insert into \w+\.(alert|todo|push_outbox|\w*notice\w*|\w*notification\w*)\b|raise_\w+)\s*\(/i;
+/** ['/staff/approvals', 'app.d_refund', the words around it] of every alert, To do, notice and push that opens a plain page. */
+export function plainPages(named) {
+  const out = [];
+  const t = named.replace(/(^|\s)--[^\n]*/g, '$1');
+  const fns = [...t.matchAll(/;\/\*fn (\S+)\*\/;/g)];
+  let at = 0;
+  for (const m of t.matchAll(/'(\/[a-z][A-Za-z0-9/_-]*)([?#][^']*)?'(?!\s*\|\|)/g)) {
+    while (at + 1 < fns.length && fns[at + 1].index < m.index) at += 1;
+    const said = t.slice(t.lastIndexOf(';', m.index) + 1, m.index);
+    const raise = RAISE.exec(said);
+    if (!raise || /(~\*?|\blike|<>|=)\s*$/i.test(said)) continue;
+    out.push([m[1], fns[at]?.[1] ?? 'loose', `${said.slice(raise.index).replace(/\s+/g, ' ').slice(0, 90)} ... ${m[0]}`]);
+  }
+  return out;
+}
+
 /** Date formats with a month in letters and a zero in front of the day, or a 24 hour clock. */
 export function oddDates(sql) {
   const out = new Map();
@@ -91,6 +114,14 @@ export function check(root = process.cwd(), { sql = ['db/migrations'] } = {}) {
   for (const [a, near] of found) {
     if (/^\/(api|media|internal)(\/|$)/.test(a) || opens(a) || ignore[a] || a === '/private') continue;
     errors.push(`${a}: the database links to it and no page takes it, so a tap goes nowhere (${near}). Link to the page it is about, or give the reason in docs/notifications/links.json.`);
+  }
+  // one thing, one address: a plain page only with its reason
+  const allowed = list.pages ?? {};
+  const plain = list.pages ? plainPages(sqlBodies(files, { exact: true, named: true })) : [];
+  for (const [a, fn, near] of plain) if (!allowed[a] && !allowed[`${a} ${fn}`]) errors.push(`${a} in ${fn}: this opens a list or a whole page, not the thing it is about (${near}). Name the record, or its row ('${a}?on=' || id), or give the reason under "pages" in docs/notifications/links.json.`);
+  for (const [k, why] of Object.entries(allowed)) {
+    if (String(why).trim().length < 15) errors.push(`${k}: docs/notifications/links.json needs the reason in words (15 characters or more).`);
+    else if (!plain.some(([a, fn]) => k === a || k === `${a} ${fn}`)) errors.push(`${k}: nothing opens this plain page now: take it out of "pages" in docs/notifications/links.json.`);
   }
   for (const [a, why] of Object.entries(ignore)) {
     if (String(why).trim().length < 15) errors.push(`${a}: docs/notifications/links.json needs the reason in words (15 characters or more).`);

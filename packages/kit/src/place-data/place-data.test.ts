@@ -29,6 +29,11 @@ test('daylight for Toronto is plausible: June day about 15 h, December about 9 h
     assert.ok((z.set - z.rise) / 60 > 8.7 && (z.set - z.rise) / 60 < 9.3);
     assert.match(hhmm(a.rise), /^5:\d\d$/);
   });
+test('sunrise and sunset show only where the clock is Toronto\'s; elsewhere the length of the day', () => {
+  const head = (slug: string, lat: number, lng: number) => { const t = placeBoard(makeCtx({ slug, name: 'X', lat, lng, kind: 'city', parent: null }, [], dir), ['daylight']).sections[0]!.table!; return { head: t.head, jan: t.rows[0]! }; };
+  const to = head('canada-ontario-toronto', 43.65, -79.38); assert.deepEqual(to.head, ['Month', 'Sunrise', 'Sunset', 'Daylight']); assert.match(String(to.jan[1]), /^7:4\d$/);
+  for (const [slug, lat, lng] of [['canada-british-columbia-vancouver', 49.28, -123.12], ['canada-ontario-kenora', 49.77, -94.49], ['canada-nova-scotia-halifax', 44.65, -63.57]] as const) assert.deepEqual(head(slug, lat, lng).head, ['Month', 'Daylight'], slug);
+});
 test('Ontario holidays follow their rules', async () => {
   const { ontarioHolidays, easter } = await import('./holidays.ts');
   const h = (y: number) => Object.fromEntries(ontarioHolidays(y).map((x) => [x.name, `${x.month + 1}-${x.day}`]));

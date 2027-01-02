@@ -1,6 +1,7 @@
 'use client';
 import { cloneElement, createContext, Fragment, isValidElement, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
-import { LIST_SORT_LABEL, pickItems, type ListData, type ListItem, type ListSort, type SavedSorts } from './model.ts';
+import { useSearchParams } from 'next/navigation';
+import { LIST_SORT_LABEL, pickItems, rowAsked, rowOf, type ListData, type ListItem, type ListSort, type SavedSorts } from './model.ts';
 
 // Find, filter and sort above a staff list. <ListTools> holds the choice and draws the bar, <ListRows/> stands where the rows go
 // (inside the business's own <tbody> or <ul>). The sort is kept per person on the server (SortPrefs in the staff layout), the
@@ -19,7 +20,38 @@ export function SortPrefs({ saved, endpoint = '/api/list-sort', children }: { sa
       void fetch(endpoint, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ list, sort }) }).catch(() => undefined);
     }
   }), [saved, mine, endpoint]);
-  return <Prefs.Provider value={value}>{children}</Prefs.Provider>;
+  return <Prefs.Provider value={value}><RowAsked />{children}</Prefs.Provider>;
+}
+
+const mark = (row: HTMLElement) => {
+  if (document.querySelector('[data-row-on]')) return; // the same row in two lists: the first one is where it is worked on
+  for (let d = row.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+  row.setAttribute('data-row-on', '');
+  row.scrollIntoView({ block: 'center' });
+};
+const unmark = () => document.querySelectorAll('[data-row-on]').forEach((r) => r.removeAttribute('data-row-on'));
+/** The line above the lists when an alert named a row (?on=<id>): the row is marked and in view, or, once the page is there and no
+ *  list holds it, people read why. A page without ListTools puts data-row="<id>" on its rows; a layout without SortPrefs (a
+ *  customer's portal) renders this itself. */
+export function RowAsked() {
+  const id = rowAsked(useSearchParams()?.toString() ?? '');
+  const [gone, setGone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id) return undefined;
+    let tries = 0;
+    const look = () => {
+      const own = [...document.querySelectorAll<HTMLElement>('[data-row]')].find((r) => r.dataset.row === id);
+      if (own) mark(own);
+      if (own || document.querySelector('[data-row-on]')) { setGone(null); clearInterval(timer); return; }
+      tries += 1;
+      if (tries === 6) setGone(id); // a slow page may still bring it, so it goes on looking
+      if (tries > 60) clearInterval(timer);
+    };
+    const timer = setInterval(look, 500);
+    look();
+    return () => { clearInterval(timer); unmark(); };
+  }, [id]);
+  return id && gone === id ? <p className="lt__gone" role="status" data-testid="row-gone">What this alert was about is no longer in the list below: it was finished or changed since.</p> : null;
 }
 
 const KEY = 'lf:';
@@ -55,7 +87,11 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
   const sort = ask && sorts.includes(ask) ? ask : def;
   const found = useMemo(() => (tools ? pickItems(data, q, picked, sort) : items), [data, tools, items, q, picked, sort]);
   const narrowed = tools && (q.trim() !== '' || Object.keys(picked).length > 0);
-  const rows = tools && !open && found.length > FOLD + 10 ? found.slice(0, FOLD) : found;
+  // the row an alert is about comes first, whatever the filters kept on this device say
+  const asked = rowAsked(useSearchParams()?.toString() ?? '');
+  const on = useMemo(() => rowOf(items, asked), [items, asked]);
+  const fold = tools && !open && found.length > FOLD + 10 ? found.slice(0, FOLD) : found;
+  const rows = useMemo(() => (on ? [on, ...fold.filter((i) => i !== on)] : fold), [on, fold]);
   // a row with a form in it is only hidden, so what was typed there is still in it when the row comes back
   const shown = useMemo(() => { const on = new Set(rows); return { rows, away: items.filter((i) => i.stay && !on.has(i)) }; }, [rows, items]);
   // Show more goes away when it is pressed: the keyboard goes on at the first row it brought
@@ -63,6 +99,7 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
   useEffect(() => { if (open) box.current?.querySelectorAll<HTMLElement>('tbody > tr, ul > li, ol > li')[FOLD]?.querySelector<HTMLElement>('a[href], button, summary, input, select')?.focus(); }, [open]);
   // a link to one row (#id) that is folded away opens the list
   useEffect(() => { const to = window.location.hash.slice(1); if (to && !document.getElementById(to)) setOpen(true); }, []);
+  useEffect(() => { const row = on && box.current?.querySelector<HTMLElement>('tbody > tr, ul > li, ol > li'); if (row) mark(row); }, [on]);
   const clear = () => { setQ(''); keep(id, {}); };
   const pick = (name: string, v: string) => { const next = { ...picked }; if (v) next[name] = v; else delete next[name]; keep(id, next); };
   const count = (at: number, v: string) => items.reduce((n, i) => n + (i.f[at] === v ? 1 : 0), 0);
@@ -90,7 +127,7 @@ export function ListTools({ data, children }: { data: ListData; children: ReactN
           </p>
         </div>)}
       <Rows.Provider value={shown}>{children}</Rows.Provider>
-      {rows.length < found.length && <p className="lt__more"><button type="button" className="lt__link" onClick={() => setOpen(true)} data-testid="list-more">Show {found.length - rows.length} more</button></p>}
+      {fold.length < found.length && <p className="lt__more"><button type="button" className="lt__link" onClick={() => setOpen(true)} data-testid="list-more">Show {found.length - fold.length} more</button></p>}
     </div>
   );
 }

@@ -65,7 +65,7 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
       {d.items.length === 0 ? <p className="akag-empty">Nothing yet.</p> : (
         <ol className="akag-items">
           {d.items.map((i) => (
-            <li key={i.id} className="akag-card">
+            <li key={i.id} data-row={i.id} className="akag-card">
               <p className="akag-small">{i.number}, {label(i.role)}, {SOURCE_WORDS[i.source]}{i.asked_by ? ` (${i.asked_by})` : ''}, {day(i.finished_at ?? i.created_at, timeZone)}</p>
               <h3>{i.title}</h3>
               <p><strong className={`akag-status akag-status--${i.status}`}>{STATUS_WORDS[i.status]}</strong>{i.outcome && <> {i.outcome}</>}</p>
