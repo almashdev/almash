@@ -14,3 +14,10 @@ A form's own confirmation goes in the pill with `<Said text at />` from `@almash
 
 ## Today head (REQ-159)
 The staff portal's first screen. Import `@almash/kit/ui/today.css`, then render `<TodayHero eyebrow title lead actions tiles link={Link} />` from `@almash/kit/ui/today`: a dark head with the day, the main actions and the figures as tiles. An `urgent` tile turns red above zero, a zero tile goes quiet. Lists under it use `.today-rows`: `li.today-row` with `.today-row__main`, `a.today-row__open` (the whole row opens it) and `.today-row__acts`. Colours: `--today-bg`, `--today-accent`, `--today-accent-ink`, `--today-tile`, `--today-tile-ink`, `--today-note`, `--today-mark`, `--today-danger`, `--today-radius`.
+
+## Date fields (REQ-159)
+Swap `<input type="date">` for `<DateField>` from `@almash/kit/ui/date-field` and import `@almash/kit/ui/date-field.css` once. The form posts the same `name` with the same `yyyy-mm-dd`, so the server does not change. It takes `name`, `id`, `value`, `defaultValue`, `min`, `max`, `required`, `disabled`, `className` and `onChange` (`e.target.value`), plus `disabledDates={['2027-01-10']}` and an optional `label`. A first and last day: `<DateRangeField startName="check_in" endName="check_out" startLabel="Check-in" endLabel="Check-out" min={today} required />` (two sibling fields, one calendar, `onChange({ from, to })`). A range cannot run over a disabled day.
+
+A `ref` that sets `.value` or `.min` on the input does not work: use state or `DateRangeField`. The fields need JavaScript. Dates only: a time stays the brand's own field.
+
+The calendar is a sheet on a phone and sits beside the field on a computer. Keys: Down opens it, arrows move by day and week, Home and End by week ends, Page Up and Down by month (with Shift by year), Escape closes. A field also takes a typed date. Colours: `--df-accent`, `--df-accent-ink`, `--df-range`, `--df-bg`, `--df-ink`, `--df-muted`, `--df-line`, `--df-radius`.
