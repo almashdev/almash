@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Alert, Clipboard, Image, Linking, Text, useWindowDimensions, View } from 'react-native';
-import type { Act, Block, Field as F, Tone } from '../view';
+import { trackLine, type Act, type Block, type Field as F, type Tone } from '../view';
 import { Badge, Button, Card, Empty, Field, H1, H2, Note, P, Photo, Reveal, Row, Sheet, Toggle } from './ui';
 import { radius, space, type, useTheme } from './theme';
 import { isPicked, sizeText } from '../files-logic';
@@ -202,6 +202,11 @@ export function Blocks({ blocks, go, run, busy, custom, ask, page = blocks, next
             <View style={{ height: 8, borderRadius: 4, backgroundColor: c.surface, overflow: 'hidden' }}><View style={{ height: 8, width: `${Math.max(2, Math.min(100, (x.value / max) * 100))}%`, backgroundColor: x.tone && x.tone !== 'accent' ? c[x.tone] : c.ink }} /></View>
           </View>))}</View>;
       }
+      case 'track': return (
+        <View key={i} accessible accessibilityLabel={trackLine(b)} style={{ gap: space.xs }}>
+          <View style={{ flexDirection: 'row', gap: space.xs }}>{b.steps.map((x, j) => <View key={j} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: j <= b.at ? c.ink : c.line }} />)}</View>
+          <Text style={{ color: c.text2, fontSize: type.small }}>{trackLine(b)}</Text>
+        </View>);
       case 'divider': return <View key={i} accessibilityElementsHidden importantForAccessibility="no" style={{ height: 1, backgroundColor: c.line }} />;
       case 'rich': return <Text key={i} style={{ fontSize: type.body, lineHeight: 22, color: b.quiet ? c.text2 : c.text }}>{b.parts.map((x, j) => x.to
         ? <Text key={j} accessibilityRole="link" onPress={() => (/^https?:|^mailto:|^tel:/.test(x.to!) ? Linking.openURL(x.to!) : go(x.to!))} style={{ color: c.ink, textDecorationLine: 'underline', fontWeight: x.bold ? '700' : '400' }}>{x.text}</Text>
