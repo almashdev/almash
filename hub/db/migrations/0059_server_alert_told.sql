@@ -12,7 +12,7 @@ begin
 end $$;
 
 -- when the owner was told of this alert; what is open now was there before and is not told again
--- locks-ok: the table holds a few hundred rows (cleared ones go after 14 days)
+-- locks-ok: one small update; cleared alerts are deleted after 14 days (0006), so the table stays short
 alter table hub.alert add column told_at timestamptz;
 update hub.alert set told_at = now() where ext_id like 'hub:server:%' and cleared_at is null;
 
