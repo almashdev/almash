@@ -1,6 +1,7 @@
 import 'server-only';
 import { ApiFailure, createInternalHandler, healthPayload, type Route, type RouteContext } from '@kit/internal/handler.ts';
 import { decodeCursor, page } from '@kit/internal/envelope.ts';
+import { staffRoutes } from '@kit/internal/staff-routes.ts';
 import { bridgeFailure, parseApprovalAction, parseDoorCall } from '@kit/internal/bridge.ts';
 import { SCHEMA_MARKER } from '@/lib/schema-marker';
 import { call, dbCode, dbMessage } from './db';
@@ -75,18 +76,13 @@ const routes: Record<string, Route> = {
     if (!row) throw new ApiFailure(404, 'not_found', 'No one here has that contact.');
     return { data: row };
   } },
-  'POST /staff/sync': { async handle(ctx) {
-    const b = ctx.body as Row | null;
-    if (!b || typeof b.staff_id !== 'string' || !/^[0-9a-f-]{36}$/.test(b.staff_id)) throw new ApiFailure(400, 'bad_request', 'A staff id is required.');
-    return { data: await call('internal_staff_sync', b) };
-  } },
-  'POST /staff/revoke': { async handle(ctx) {
-    const b = (ctx.body ?? {}) as { sid?: unknown; staff_id?: unknown };
-    if (typeof b.sid === 'string' && b.sid.length <= 64) await call('session_revoke', b.sid, 'hub');
-    else if (typeof b.staff_id === 'string' && /^[0-9a-f-]{36}$/.test(b.staff_id)) await call('staff_set_active', b.staff_id, false);
-    else throw new ApiFailure(400, 'bad_request', 'A session id or a staff id is required.');
-    return { data: { ok: true } };
-  } },
+  // the hub's list of staff (kit internal/staff-routes.ts): who is staff here, and which sessions end
+  ...staffRoutes({
+    mv: (id) => call<number | null>('internal_staff_mv', id),
+    save: (p) => call('internal_staff_sync', { ...p }),
+    endPerson: (id, before) => call('staff_sessions_end', id, before?.toISOString() ?? null),
+    endSession: (sid) => call('session_revoke', sid, 'hub')
+  }),
   // the hub's admin bridge (kit internal/bridge.ts): approvals, and this site's own door for the names it lists
   'GET /approvals': { actor: true, async handle() { return { data: await call('internal_approvals') }; } },
   'GET /door/catalog': { actor: true, async handle() { return { data: await call('hub_catalog') }; } },

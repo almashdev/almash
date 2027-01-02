@@ -1,6 +1,7 @@
 import { call, json } from '../db/repo.ts';
 import { syncOnce, type PlanItem, type SyncDeps } from '../sync/worker.ts';
 import { callBusiness } from './bizclient.ts';
+import { tellBusinesses } from './push.ts';
 import { rotateSigningKeys } from './keys.ts';
 import { env } from './env.ts';
 import { calls } from './meet.ts';
@@ -27,6 +28,7 @@ import { runSteps, type Step } from '../tick-steps.ts';
 //                     missed calls and voicemails that are due (0037),
 //                     what was agreed in an answered call, to the business that knows the caller (0065),
 //                     a WhatsApp nobody received, as a text (0068),
+//                     a change to staff access that a business has not confirmed yet (0069),
 //                     the numbers on STOP to every business on the line (0042),
 //                     interview reminders and the candidates who did not come (0057),
 //                     the holiday greeting to the team (0067),
@@ -85,6 +87,7 @@ const STEPS: readonly Step[] = [
   { name: 'missed_calls', run: runMissedCalls },              // then a missed caller who needs somebody now
   { name: 'call_steps', run: runCallSteps },                  // what a person of ours agreed in a call goes to an agent
   { name: 'whatsapp', run: whatsappMinute },
+  { name: 'staff_told', run: () => tellBusinesses() },
   { name: 'text_stops', run: pushTextStops },
   db('tick_clean'), db('voice_clean'), db('person_calls_close'), db('jobs_watch'), db('onboarding_nudges'), db('staff_details_ask'), db('team_greet'), db('meeting_sweep'), { name: 'interview_watch', run: () => call('interview_watch', calls().provider !== 'off') },
   db('reply_watch'), db('reply_late_watch'), db('server_alert_tell'), db('growth_tick'), db('found_tick'),

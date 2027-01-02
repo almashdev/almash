@@ -29,8 +29,9 @@ export async function GET(req: NextRequest) {
   const v = await verifyAssertion(assertion, { slug: SLUG, nonce: flow.nonce, roles: ROLES, jti: jtiStore, keys: hubKeys(), issuer: env.hubIssuer(), minSfa: flow.minSfa });
   if (!v.ok) return refuse(v.reason);
   const c = v.claims;
-  await call('staff_sign_in', { id: c.sub, email: c.email, name: c.name || c.email, role: c.role, owner: c.owner });
-  const session = newSession({ sid: c.sid, sub: c.sub, role: c.role, functions: c.functions, aal: c.aal, sfa: c.sfa, mv: c.mv });
+  const session = newSession({ sid: c.sid, sub: c.sub, role: c.role, functions: c.functions, aal: c.aal, sfa: c.sfa, mv: c.mv });   // before the sign-in is kept: an end that lands in between is later than this start
+  const kept = await call<{ refused?: boolean }>('staff_sign_in', { id: c.sub, email: c.email, name: c.name || c.email, role: c.role, owner: c.owner, mv: c.mv });
+  if (kept.refused) return refuse('unknown_role');
   const res = NextResponse.redirect(`${origin}${flow.next}`, 303);
   res.headers.append('set-cookie', setCookieHeader(SLUG, await sealSession(session)));
   res.headers.append('set-cookie', `${FLOW_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);

@@ -21,7 +21,7 @@ export const currentStaff = cache(async (): Promise<Staff | null> => {
   const jar = await cookies();
   const s = await open(jar.get(sessionCookie())?.value, env.sessionSecret()).catch(() => null);
   if (!s) return null;
-  const revoked = await call<boolean>('session_revoked', s.sid).catch(() => false);
+  const revoked = await call<boolean>('staff_session_ended', s.sid, s.staff_id, new Date((s.exp - SESSION_LIFETIME_S) * 1000).toISOString()).catch(() => false);
   let st = standing(s, revoked);
   if (st.state === 'check') {
     const r = await hubPost<CheckReply>('/internal/v1/sso/check', { sid: s.sid, biz: SLUG });

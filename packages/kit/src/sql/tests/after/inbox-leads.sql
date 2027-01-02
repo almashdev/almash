@@ -19,7 +19,7 @@ create function pg_temp.send(n int, p_id text, p_answers text) returns text lang
 create function pg_temp.key(p_lead uuid) returns text language sql as $$ select min(key) from app._inbox_all() where conv = 'lead:' || p_lead $$;
 create function pg_temp.opens(n int, p_lead uuid) returns text language plpgsql as $$ begin return (select string_agg(l ->> 'body', ' / ' order by o) from jsonb_array_elements(app.inbox_read(pg_temp.st(n), jsonb_build_object('what', 'thread', 'c', 'lead:' || p_lead)) -> 'lines') with ordinality x(l, o)); exception when others then return sqlerrm; end $$;
 create function pg_temp.sees(p_lead uuid) returns text language sql as $$ select min(sees) from app._inbox_all() where conv = 'lead:' || p_lead $$;
-create function pg_temp.same() returns bigint language sql as $$ select count(*) from (select distinct conv, key from app._inbox_all()) c where (select array_agg(t order by t.conv, t.last_at, t.words) from app._inbox_thread(c.conv) t) is distinct from (select array_agg(a order by a.conv, a.last_at, a.words) from app._inbox_all() a where a.key = c.key) $$;
+create function pg_temp.same() returns bigint language sql as $$ select count(*) from (select distinct conv, key from app._inbox_all()) c where (select array_agg(t order by t.conv, t.last_at, t.words, t) from app._inbox_thread(c.conv) t) is distinct from (select array_agg(a order by a.conv, a.last_at, a.words, a) from app._inbox_all() a where a.key = c.key) $$;
 insert into app.lead (id, name, email, message, source, owner_id, created_at) values ('65000000-0000-4000-8000-0000000000a1', 'Lea Form', 'lea@leads.test', 'My form', 'website', pg_temp.st(2), now() - interval '2 hours');
 
 -- 2: an answer is where our email was, and the lead it became with it

@@ -1,6 +1,7 @@
 import { signRequest } from './sign.ts';
 import * as B from './bridge.ts';
 import * as S from './schemas.ts';
+import { staffCalls, type HubPerson } from './staff-routes.ts';
 
 // The contract conformance test (spec 7, "Done when"). Run it against a running app:
 //   ALMASH_CONTRACT_BASE=http://localhost:3000 ALMASH_CONTRACT_KEY_ID=hub-to-x-2026a ALMASH_CONTRACT_SECRET=... \
@@ -19,6 +20,9 @@ export interface ConformanceOptions {
   actors?: { money?: string; noMoney?: string };
   /** Endpoints the business does not support answer 404 not_supported (leads, for instance). */
   unsupported?: readonly string[];
+  /** A person the test database already has as active staff, for a business that makes the row only at the first sign-in. They are
+   *  ended and then let back in, so never point this at a live site. Left out: the test adds a made-up person of its own. */
+  staffId?: string;
   now?: () => number;
 }
 export interface Check { name: string; ok: boolean; detail?: string }
@@ -140,7 +144,31 @@ export async function runConformance(o: ConformanceOptions): Promise<Check[]> {
     }
   }
 
-  // staff state calls
+  // staff state calls: the messages the hub sends (staffCalls). Who it ends is off the list at once
+  const listed = async (id: string) => {
+    for (let cursor: string | null = '', n = 0; cursor !== null && n < 20; n++) {
+      const r = await call(`${P}/staff?limit=200${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, { actor: o.actors?.money });
+      const row = (Array.isArray(r.json?.data) ? r.json.data : []).find((x: { staff_id?: string }) => x.staff_id === id);
+      if (row) return row as { role?: string };
+      cursor = r.json?.next_cursor ?? null;
+    }
+    return null;
+  };
+  const tell = async (p: HubPerson) => { let ok = true; for (const c of staffCalls(p)) { const r = await call(P + c.path, { method: 'POST', body: c.body }); ok = ok && r.res.status === 200; } return ok; };
+  const roles = (meta.json?.data?.roles ?? []) as Array<string | { role?: string; is_admin?: boolean }>;
+  const plain = roles.map((r) => (typeof r === 'string' ? r : r.role ?? '')).filter(Boolean);
+  const staffId = o.staffId ?? '00000000-0000-4000-8000-0000000c0de5';
+  const was = o.staffId ? await listed(staffId) : null;
+  const person: HubPerson = { staff_id: staffId, email: 'contract-person@example.test', name: 'Contract Person', role: was?.role ?? plain.find((r) => r !== 'admin') ?? plain[0] ?? 'admin', functions: [], mv: Math.floor((o.now?.() ?? Date.now()) / 1000), status: 'active' };   // mv: higher than in an earlier run
+  check('POST /staff/sync takes one flat person', await tell(person));
+  check('GET /staff lists an active person (a business that adds them at the first sign-in gives staffId)', !!(await listed(staffId)));
+  check('POST /staff/sync and /staff/revoke take a person who left, by staff_id', await tell({ ...person, mv: person.mv! + 1, status: 'ended' }));
+  check('a person who left is off GET /staff at once', !(await listed(staffId)));
+  await tell(person);
+  check('an older message (a lower mv) does not bring them back', !(await listed(staffId)));
+  if (o.staffId) { await tell({ ...person, mv: person.mv! + 2 }); check('a person who is let back in is listed again', !!(await listed(staffId))); }
+  const unread = await call(`${P}/staff/sync`, { method: 'POST', body: { staff_id: staffId } });
+  check('POST /staff/sync refuses a message it cannot read', unread.res.status === 400, `got ${unread.res.status}`);
   const rev = await call(`${P}/staff/revoke`, { method: 'POST', body: { sid: '00000000-0000-0000-0000-000000000000' } });
   check('POST /staff/revoke is idempotent for an unknown session', rev.res.status === 200, `got ${rev.res.status}`);
 

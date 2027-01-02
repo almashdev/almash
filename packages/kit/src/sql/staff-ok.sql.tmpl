@@ -1,0 +1,8 @@
+-- Is this person staff now (REQ-150): on the hub's list and not paused here. The one place for the question: every function that lets
+-- staff open, do or receive something outside app.door asks it, so a new way to pause a person is added here only.
+-- After platform.sql.tmpl. Placeholders: {{STAFF_TABLE}} (app.staff), {{STAFF_ACTIVE}} (s.active, or s.active and s.suspended_at is null).
+create function app.staff_ok(p_staff uuid) returns boolean
+language sql stable security definer set search_path = app, pg_temp as $$
+  select exists (select 1 from {{STAFF_TABLE}} s where s.id = p_staff and {{STAFF_ACTIVE}}) $$;
+revoke all on function app.staff_ok(uuid) from public, anon, authenticated;
+grant execute on function app.staff_ok(uuid) to service_role;
