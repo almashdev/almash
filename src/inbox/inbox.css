@@ -1,0 +1,62 @@
+/* One inbox for staff (kit inbox). Brand by CSS variables from ui/tokens.css; no colour is fixed here. */
+.aki{display:grid;grid-template-columns:minmax(16rem,24rem) minmax(0,1fr);gap:1rem;align-items:start;font:inherit;color:var(--text,#111)}
+.aki ul,.aki-history ol{list-style:none;margin:0;padding:0}
+.aki-field{width:100%;min-height:44px;padding:.5rem .75rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:inherit;font:inherit;font-size:max(16px,1rem)}
+.aki-tabs{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}
+.aki-tabs button,.aki-b{min-height:44px;padding:.35rem .9rem;border:1px solid var(--line,#bbb);border-radius:var(--radius,.5rem);background:var(--surface,#fff);color:var(--text,#111);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer;text-align:left}
+.aki-tabs button{border-radius:999px}
+.aki-tabs button[aria-pressed=true],.aki-b--on{background:var(--brand,#111);border-color:var(--brand,#111);color:var(--on-brand,#fff)}
+.aki button:disabled{opacity:.6}
+.aki :is(button,input,textarea,a,summary):focus-visible,.aki-log:focus-visible,.aki-history :is(button,a,summary):focus-visible{outline:3px solid var(--focus,#2563eb);outline-offset:2px}
+.aki h2:is(:focus,:focus-visible){outline:none}
+.aki-list li button{width:100%;display:flex;flex-direction:column;gap:.2rem;padding:.65rem .5rem;border:0;border-bottom:1px solid var(--line,#ddd);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.aki-list li button[aria-current]{background:var(--soft,#f1f1f1)}
+.aki-list li strong{font-weight:500;overflow-wrap:anywhere}
+.aki-list li button[data-unread] :is(strong,.aki-words){font-weight:700}
+.aki-top{display:flex;justify-content:space-between;gap:.75rem}
+.aki-top time,.aki-quiet,.aki-msg small,.aki-history small,.aki-history span{color:var(--muted,color-mix(in srgb,currentColor 75%,transparent));font-size:.82rem}
+.aki-top time{flex:none}
+.aki-words{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.92rem}
+.aki-tags{display:flex;flex-wrap:wrap;gap:.3rem}
+.aki-tags i,.aki-wait,.aki-rec{font-style:normal;font-size:.78rem;padding:.1rem .5rem;border-radius:999px;background:var(--soft,#eee);color:inherit}
+.aki-tags i{padding:.1rem .3rem .1rem 0;background:none}
+.aki-wait{background:var(--alert,#b91c1c);color:#fff;font-weight:600}
+.aki-rec{display:inline-flex;align-items:center;min-height:32px;font-size:.85rem;text-decoration:none;border:1px solid var(--line,#ccc)}
+.aki-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.25rem 0}
+.aki-row p{margin:0}
+.aki-thread{display:flex;flex-direction:column;gap:.6rem;min-width:0;border:1px solid var(--line,#ddd);border-radius:var(--radius,.75rem);background:var(--surface,#fff);padding:1rem}
+.aki-thread header{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem}
+.aki-thread h2{margin:0;font-size:1.15rem;font-weight:700;overflow-wrap:anywhere}
+.aki-thread header .aki-row{margin-left:auto}
+.aki-back{display:none;align-self:flex-start}
+.aki-guess{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.6rem .75rem;border:1px solid var(--line,#ccc);border-radius:var(--radius,.5rem);background:var(--soft,#f6f6f6)}
+.aki-guess p{margin:0;font-weight:600;flex:1 1 12rem}
+.aki-more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:.9rem;text-decoration:underline}
+.aki-more li{margin:.35rem 0}
+.aki-log{display:flex;flex-direction:column;gap:.5rem;max-height:min(60vh,40rem);overflow:auto;padding:.25rem}
+.aki-msg{max-width:min(85%,40rem);padding:.5rem .75rem;border-radius:var(--radius,.75rem);overflow-wrap:anywhere}
+.aki-msg p{margin:0;white-space:pre-wrap}
+.aki-msg--them{align-self:flex-start;background:var(--soft,#f1f1f1)}
+.aki-msg--us{align-self:flex-end;border:1px solid var(--line,#ccc)}
+.aki-msg--note{align-self:flex-end;border:1px dashed var(--line,#bbb)}
+.aki-msg small{display:block;margin-top:.2rem}
+.aki-msg small b,.aki-history b{margin-left:.5rem;color:var(--alert,#b91c1c)}
+.aki-msg small b[data-going],.aki-history b[data-going]{color:inherit;font-weight:600}
+.aki-answer{display:flex;flex-direction:column;gap:.35rem;border-top:1px solid var(--line,#ddd);padding-top:.6rem}
+.aki-answer label{font-size:.9rem;font-weight:600;overflow-wrap:anywhere}
+.aki-answer textarea{resize:vertical}
+.aki-bad{margin:0;color:var(--alert,#b91c1c);font-weight:600}
+.aki-history li{display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--line,#ddd)}
+.aki-history li div{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.aki-history li b{margin-left:0}
+.aki-history p{margin:0;white-space:pre-wrap}
+.aki-history summary{cursor:pointer}
+@media (max-width:760px){
+  .aki{grid-template-columns:minmax(0,1fr)}
+  .aki[data-open=true] .aki-list,.aki[data-open=false] .aki-thread{display:none}
+  .aki-thread{padding:.75rem}
+  .aki-thread header .aki-row{margin-left:0;width:100%}
+  .aki-back{display:inline-flex;align-items:center}
+  .aki-history li{grid-template-columns:minmax(0,1fr);gap:.1rem}
+}
+@media (max-width:40rem){.aki-guess p{flex:1 1 100%}}
