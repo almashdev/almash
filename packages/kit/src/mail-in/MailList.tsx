@@ -1,7 +1,7 @@
 import Link from '../ui/Link.tsx';
 
 /** app.inbound_mail_list(...) and app.inbound_mail_of(...) */
-export interface MailRow { id: string; from: string; name: string | null; to: string; subject: string; body: string; at: string; proven: boolean; known: boolean; status: string; number: string | null; url: string | null }
+export interface MailRow { id: string; from: string; name: string | null; to: string; subject: string; body: string; at: string; proven: boolean; known: boolean; status: string; number: string | null; url: string | null; /** why it was set aside (sql/mail-aside) */ why?: string | null }
 export interface MailListLook { list?: string; row?: string; title?: string; note?: string; warn?: string; body?: string; form?: string; field?: string; main?: string; plain?: string; empty?: string }
 
 /** Emails that arrived (REQ-112). With `file`, a person can tie each to an order or put it aside. The words are shown as plain text. */

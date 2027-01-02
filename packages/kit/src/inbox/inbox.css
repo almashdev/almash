@@ -59,3 +59,4 @@
   .aki-back{display:inline-flex;align-items:center}
   .aki-history li{grid-template-columns:minmax(0,1fr);gap:.1rem}
 }
+@media (max-width:40rem){.aki-guess p{flex:1 1 100%}}

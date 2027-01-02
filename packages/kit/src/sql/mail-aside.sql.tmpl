@@ -1,0 +1,43 @@
+-- Emails that were set aside stand on a page, and a person can say "This is a customer" (REQ-150): a customer put there by mistake was lost.
+-- Apply after mail-answer.sql.tmpl, with pg_temp.patch_fn (patch-fn.sql.tmpl) in front. It uses the brand's own app._mail_people and
+-- app._mail_lead; there is nothing to write again. The page: src/mail-in/MailAside.tsx.
+
+-- what they wrote now, without the earlier emails quoted below it: kept when the email comes in, so the lead never holds the quoted rest
+alter table app.inbound_mail add column if not exists words text check (length(words) <= 20000);
+select pg_temp.patch_fn('app._mail_desk(text,jsonb)'::regprocedure, $o$  perform app.inbound_mail_clean();
+$o$, $n$  perform app.inbound_mail_clean();
+  update app.inbound_mail set words = case when v_why = 'code' then null else left(nullif(btrim(p ->> 'words'), ''), 20000) end where id = m.id;
+$n$);
+
+-- app.inbound_mail_list('aside'): what was set aside and what a machine sent, newest first, fifty at a time, each with its reason
+select pg_temp.patch_fn('app._mail_row(app.inbound_mail)'::regprocedure, $o$'status', m.status,$o$, $n$'status', m.status, 'why', m.why,$n$);
+select pg_temp.patch_fn('app.inbound_mail_list(text,timestamptz)'::regprocedure, $o$where status = p_status and$o$, $n$where (status = p_status or p_status = 'aside' and status in ('set aside', 'system')) and$n$);
+
+-- "too many in a day" stops two machines that answer each other. It never stops a person who read the email
+select pg_temp.patch_fn('app._mail_desk(text,jsonb)'::regprocedure, $o$if v_today >= 20 then$o$, $n$if v_today >= 20 and p ->> 'by_person' is distinct from 'yes' then$n$);
+
+-- "This is a customer": the email goes on as if it had just come in, by the same function: a lead with the same note, and the same answer.
+-- p: id, words. Once only: the row is locked, and an email that has its lead is refused. An email from before its words were kept changes
+-- nothing and answers { ok: false, cut: <the whole text> }: passMailOn (src/mail-in/aside.ts) cuts the quoted rest as the intake does and asks again.
+create function app.inbound_mail_customer(p jsonb, p_staff uuid) returns jsonb
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare m app.inbound_mail; v_lead uuid; v_words text;
+begin
+  if not exists (select 1 from app.staff where id = p_staff and active) then raise exception 'You do not have access.' using errcode = '42501'; end if;
+  select * into m from app.inbound_mail where id = (p ->> 'id')::uuid for update;
+  if not found then raise exception 'There is no such email.' using errcode = 'P0002'; end if;
+  if m.lead_id is not null or m.status not in ('set aside', 'system') then raise exception 'That email is with the team already.' using errcode = '22023'; end if;
+  if m.why in ('code', 'bank') then raise exception 'Nobody can be answered at that address.' using errcode = '22023'; end if;
+  v_words := coalesce(m.words, nullif(btrim(p ->> 'words'), ''));
+  if v_words is null and btrim(m.body) <> '' then return jsonb_build_object('ok', false, 'cut', m.body); end if;
+  -- it counts as an email of now: the hour a colleague gets for it, and the day it is cleared, start here. The day it was sent stays
+  update app.inbound_mail set status = 'filed', why = null, how = 'by a person', filed_by = p_staff, filed_at = now(), created_at = now(),
+         person = (select case when count(distinct x.person) = 1 then min(x.person) end from app._mail_people(m.from_address) x) where id = m.id;
+  perform app._mail_desk(m.message_id, jsonb_build_object('body', m.body, 'words', v_words, 'by_person', 'yes'));
+  select lead_id into v_lead from app.inbound_mail where id = m.id;
+  if v_lead is null then raise exception 'That did not work. Try again.' using errcode = 'P0001'; end if;
+  insert into app.audit_log (actor, action, subject, detail) values (p_staff::text, 'mail.customer', m.id::text, jsonb_build_object('lead', v_lead, 'why', m.why));
+  return jsonb_build_object('ok', true, 'lead', v_lead);
+end $$;
+revoke all on function app.inbound_mail_customer(jsonb, uuid) from public, anon, authenticated;
+grant execute on function app.inbound_mail_customer(jsonb, uuid) to service_role;
