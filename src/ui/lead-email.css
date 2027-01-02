@@ -1,0 +1,12 @@
+/* The email box on a lead (REQ-112). A brand sets --lem-accent and --lem-accent-fg if its buttons differ; the rest follows the page. */
+.lem { display: grid; gap: .5rem; min-width: 0; font: inherit; }
+.lem__to { justify-self: start; min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; cursor: pointer; }
+.lem__box { display: grid; gap: .4rem; max-width: 40rem; }
+.lem__box label { font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.lem__box input, .lem__box textarea { width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: .55rem .7rem; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: .5rem; background: transparent; color: inherit; font: inherit; font-size: 1rem; }
+.lem__box textarea { resize: vertical; }
+.lem__sign { margin: 0; font-size: .8125rem; opacity: .8; }
+.lem__send { justify-self: start; min-height: 2.75rem; padding: 0 1.2rem; border: 0; border-radius: .5rem; background: var(--lem-accent, #14181f); color: var(--lem-accent-fg, #fff); font: inherit; font-weight: 700; cursor: pointer; }
+.lem__send:disabled { opacity: .6; cursor: default; }
+.lem__ok, .lem__bad { margin: 0; font-size: .875rem; }
+.lem__bad { font-weight: 600; color: var(--danger, #b91c1c); }
