@@ -146,3 +146,16 @@ test('the STOP list from the hub: whole and clean, or nothing is saved', async (
   assert.deepEqual(await route.handle({ body: { numbers: ['+15550100144'] } } as never), { data: { kept: 1 } });
   assert.deepEqual(saved, ['+15550100144']);
 });
+
+test('REQ-150: an automatic text fits in 300 letters, in whole sentences, with its link', async () => {
+  const { fitText, TEXT_MAX } = await import('./messages.ts');
+  const short = 'Your visit is on Monday. See you then.';
+  assert.equal(fitText(short), short);
+  const filler = Array.from({ length: 8 }, (_, i) => `Line ${i + 1} tells one more thing about the visit to your home.`).join(' ');
+  const long = fitText(`Your payment did not go through. ${filler} Pay here: https://example.test/p/1`);
+  assert.ok(long.length <= TEXT_MAX); assert.match(long, /^Your payment did not go through\. Line 1 .*home\. .*Pay here: https:\/\/example\.test\/p\/1$/);
+  assert.equal(fitText(`You have news:\n- One thing.\n- Another thing.\n${filler}`).includes('Another'), false);
+  assert.ok(fitText(`You have news:\n- One thing.\n- Another thing.\n${filler}`).includes('- One thing.'));
+  assert.ok(fitText(`Come to 12 St. Example Street. ${filler}`).startsWith('Come to 12 St. Example Street.'));
+  assert.equal(fitText('a'.repeat(301)), '');
+});
