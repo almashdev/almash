@@ -31,12 +31,12 @@ run "$DB_URL" -c "alter database $DB set timezone to 'UTC'" -c "revoke all on sc
               -c "grant usage on schema public to anon, authenticated, service_role"
 
 echo "== templates (each one transaction, as the owner, in the order of the README)"
-for t in platform door signals alerts telephony gsc seo-earned payments payments-webhook-guards manual-payout airwallex-payout airwallex-payout-guards airwallex-payout-proven booking esign learn bug-report chat guide-me photo-render investor-portal checkins steps site-errors self-heal crawl-watch admin-email-quiet blog ai-spend reply-watch lens data-checks social-plan freshness hot-reasons lead-dashboard leads supplier-leads lead-email lead-email-add alert-who chat-waiting chat-cards learn-new-section card-refused plans personal-page live-map live-map-now role-agents agent-undo glance uploads alert-seen todo-admin todo-rules agents-always-answer answer-order six-misses reply-words claim invite-who start-watch hold-renew holiday-greetings list-sorts feed-order sign-docs bank-receipts inbound-mail supplier-quotes step-reminders by-category inbox slow-pages heal-back-on; do
+for t in platform door signals alerts telephony gsc seo-earned payments payments-webhook-guards manual-payout airwallex-payout airwallex-payout-guards airwallex-payout-proven booking esign learn bug-report chat guide-me photo-render investor-portal checkins steps site-errors self-heal crawl-watch admin-email-quiet blog ai-spend reply-watch lens data-checks social-plan freshness hot-reasons lead-dashboard leads supplier-leads lead-email lead-email-add alert-who chat-waiting chat-cards learn-new-section card-refused plans personal-page live-map live-map-now role-agents agent-undo glance uploads alert-seen todo-admin todo-rules agents-always-answer answer-order six-misses reply-words claim invite-who start-watch hold-renew holiday-greetings list-sorts feed-order sign-docs bank-receipts inbound-mail supplier-quotes step-reminders by-category inbox slow-pages heal-back-on agents-words agents-waiting; do
   echo "   $t.sql.tmpl"
   sed -e 's/{{BUSINESS}}/kit/g' -e 's/{{NUMBER_PATTERN}}/KT[ -]?[0-9]+/g' -e 's/{{SCHEMA_VERSION}}/1/g' -e 's#{{TIMEZONE}}#America/Toronto#g' -e 's/{{USERS_TABLE}}/app.staff/g' -e 's/{{GSC_PAGES}}/app.gsc_page_totals/g' \
-      -e 's/{{STAFF_TABLE}}/app.staff/g' -e 's/{{STAFF_ACTIVE}}/s.active/g' -e "s/{{STAFF_ADMIN}}/(s.owner or s.role = 'admin')/g" -e 's/{{LEAD_TABLE}}/app.lead/g' -e "s/{{LIVE_TOPIC}}/visitors/g" -e 's/{{TODO_PERSON}}/assignee/g' -e "s/{{CLAIM_BUSINESS}}/app.fx_shop/g" -e "s/{{LIVE_MAP_STAFF}}/s.role = 'sales'/g" -e 's/{{CHAT_KEY}}/conversation_id/g' -e 's/{{CHAT_WHO}}/sender/g' -e 's/{{CHAT_VISITOR}}/visitor/g' -e 's#{{CHAT_URL}}#/staff/chat?c=#g' -e 's#{{INBOX_URL}}#/staff/inbox#g' -e 's/{{SITE_HOST_RE}}/kit\\.test/g' "$SQL/$t.sql.tmpl" \
+      -e 's/{{STAFF_TABLE}}/app.staff/g' -e 's/{{STAFF_ACTIVE}}/s.active/g' -e "s/{{STAFF_ADMIN}}/(s.owner or s.role = 'admin')/g" -e 's/{{LEAD_TABLE}}/app.lead/g' -e "s/{{LIVE_TOPIC}}/visitors/g" -e 's/{{TODO_PERSON}}/assignee/g' -e "s/{{CLAIM_BUSINESS}}/app.fx_shop/g" -e "s/{{LIVE_MAP_STAFF}}/s.role = 'sales'/g" -e 's/{{CHAT_KEY}}/conversation_id/g' -e 's/{{CHAT_WHO}}/sender/g' -e 's/{{CHAT_VISITOR}}/visitor/g' -e 's#{{CHAT_URL}}#/staff/chat?c=#g' -e 's#{{INBOX_URL}}#/staff/inbox#g' -e 's/{{SITE_HOST_RE}}/kit\\.test/g' -e 's/{{THEIRS}}/order|booking/g' -e 's/{{THEIRS_TAG}}/record/g' -e 's/{{THEIRS_OK}}/confirmed|active/g' -e 's/{{PHONE}}/true/g' "$SQL/$t.sql.tmpl" \
     | { [ ! -f "$SQL/tests/fixtures/$t-brand.sql" ] || cat "$SQL/tests/fixtures/$t-brand.sql"; cat; } \
-    | case "$t" in crawl-watch|todo-rules|agents-always-answer|answer-order|six-misses|reply-words|agent-undo|step-reminders|supplier-leads|inbox|heal-back-on) cat "$SQL/patch-fn.sql.tmpl" - ;; *) cat ;; esac \
+    | case "$t" in crawl-watch|todo-rules|agents-always-answer|answer-order|six-misses|reply-words|agent-undo|step-reminders|supplier-leads|inbox|heal-back-on|agents-words|agents-waiting) cat "$SQL/patch-fn.sql.tmpl" - ;; *) cat ;; esac \
     | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
 done
 
@@ -71,6 +71,12 @@ run "$DB_URL" -f "$SQL/tests/after/inbox-leads.sql" >/dev/null
 echo "== mail-aside.sql.tmpl on top (what was set aside is shown, and a person passes it on)"
 cat "$SQL/patch-fn.sql.tmpl" "$SQL/mail-aside.sql.tmpl" | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
 run "$DB_URL" -f "$SQL/tests/after/mail-aside.sql" >/dev/null
+
+echo "== follow-ups.sql.tmpl and agents-supply.sql.tmpl on top (they need the lead of an email)"
+for t in follow-ups agents-supply; do
+  cat "$SQL/patch-fn.sql.tmpl" "$SQL/tests/fixtures/$t-brand.sql" "$SQL/$t.sql.tmpl" | sed -e 's/{{ROLE}}/sales/g' -e 's/{{OPEN}}/lead/g' -e 's/{{SUPPLY_ROLE}}/ops/g' -e 's/{{SUPPLY_OPEN}}/shop_lead/g' -e 's/{{CHAT}}/app.fx_chat/g' | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
+done
+run "$DB_URL" -f "$SQL/tests/after/agents-supply.sql" >/dev/null
 
 echo "== summary"
 psql -X -q -At "$DB_URL" -c "select format('%s: %s passed, %s failed', suite, count(*) filter (where passed), count(*) filter (where not passed)) from test.results group by suite order by suite" \

@@ -3,7 +3,7 @@
 // email, a message in an account). The AI only says what the business's own facts say: each fact has a number, it names the numbers it
 // used, code compares the answer with those facts, a second short call checks that they say it, and the answer passes the chat's checks and the database's money and promise
 // check (`refuse`). No answer, a slow or a paused AI: the message moves on to the agents, as if this step were not there.
-import { amountsIn, checkReply, escalationFor, isOwnCase, percentsIn } from './guardrails.ts';
+import { amountsIn, checkReply, escalationFor, isOwnCase, percentsIn, noFree } from './guardrails.ts';
 import { faqReply, replyContext, runAgent, withContactAsk, type AgentInput, type AgentResult, type BrandChat, type Turn } from './agent.ts';
 import { asksForIt, isLooseQuestion, rulesAgent } from './rules.ts';
 import { questionsIn, toldBeside } from './parts.ts';
@@ -142,7 +142,8 @@ export async function askSiteAi(b: BrandChat, ai: SiteAi, input: Pick<AgentInput
     if (!v.ok || parse(v.content)?.proven !== true) return refused('the quotes do not prove it');
     const why = await ai.refuse(c.text);
     if (why) return no(`the money and promise check: ${why.slice(0, 160)}`);
-    return { ok: true, reply: c.text, model: `site-ai:${r.model}`, usage };
+    // every check has read the words as they were: only now the better word
+    return { ok: true, reply: noFree(c.text), model: `site-ai:${r.model}`, usage };
   };
   const run = async (): Promise<AiTry> => {
     const first = await once('');
@@ -160,6 +161,10 @@ export const REST = 'I am checking the rest of your question now. The answer com
 /** One live chat turn: the code (rulesAgent) first, then the website's AI for what no rule understood. Without `ai` it is the code alone.
  *  Each question of the message counts: what the code and the AI leave open goes on to the agents, under the part we could answer. */
 export async function codeThenAi(b: BrandChat, ai: SiteAi | null | undefined, input: AgentInput): Promise<AgentResult> {
+  const r = await answerTurn(b, ai, input);
+  return r.reply ? { ...r, reply: noFree(r.reply) } : r;
+}
+async function answerTurn(b: BrandChat, ai: SiteAi | null | undefined, input: AgentInput): Promise<AgentResult> {
   // "Do I need a ladder?" is a question, no request yet: known answers and cards, then the AI, then an agent. Our own question for a name is no answer.
   const loose = isLooseQuestion(input);
   const r = loose ? await known(b, input) : await rulesAgent(b, input);
@@ -207,7 +212,7 @@ export async function siteAnswer(b: BrandChat, ai: SiteAi | null | undefined, in
   // an answer to one question of two is an answer only while somebody still reads the message
   const asked = questionsIn(text), each = asked.length > 1 ? asked.map((q) => faqReply(b, q)) : [faqReply(b, text)], found = each.filter((x) => x !== null);
   const c = found.length && (input.waits || found.length === each.length) ? checkReply([...new Set(found.map((x) => x.reply))].join('\n\n'), replyContext(b, [], history)) : null;
-  if (c?.ok) return { by: 'code', reply: c.text, topic: found[0]!.topic };
+  if (c?.ok) return { by: 'code', reply: noFree(c.text), topic: found[0]!.topic };
   const a = ai ? await askSiteAi(b, ai, { ...input, text, history }) : null;
   return a?.ok ? { by: 'ai', reply: a.reply, topic: 'site_ai' } : null;
 }

@@ -1,0 +1,130 @@
+-- What an agent may write, and the exact words of a person (REQ-145; reference platform REQ-1480, 1488, 1524, 1550). Apply after agents-learn
+-- (and five-agents, when used), with pg_temp.patch_fn (patch-fn.sql.tmpl) in front. Every refusal names what to write instead.
+--   1. Exact words: a person of ours who writes: send exactly "...", gets those words sent and no others, at any length. Only the person's own part
+--      of the item counts, never what a customer wrote. An amount or a day that only the person knows passes; every other check stays.
+--   2. Never "free", in any sense. Whether it is true is checked first, also for "included", so that no better word is a way around that check.
+--   3. No message says "your booking is confirmed" while the record does not, promises a call nobody took on, asks for money without saying what for,
+--      says "do not pay yet", or repeats the last one to somebody who did not answer. "We will get back to you" opens a To do, whatever the item is.
+-- Placeholders, see src/agents/WORDS.md: {{THEIRS}} what a customer has with us ('order|booking'), {{THEIRS_TAG}} the tag of the read that opens one,
+-- {{THEIRS_OK}} its statuses that are confirmed ('confirmed|active|done'), {{PHONE}} true or false: does this business call people.
+
+-- ------------------------------------------------------------------------------------------------ exact words
+-- what a person of ours wrote in this item, or null: a request on the Agents page, or a decision. Words they copied from somebody ("he wrote: ...",
+-- a line with >), the line of an agent that passed the item on, and the customer's words below a decision are not theirs
+create function app._agent_from_person(p_item uuid) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select regexp_replace(regexp_replace(case when i.source_ref like '%@decided-%' then substring(i.detail from '^A person of our team decided: (.*?)\nTell the customer')
+      when i.source = 'staff' then concat_ws(E'\n', i.title, regexp_replace(i.detail, '^Another agent of ours passed this on to you: [^\n]*\n?', '')) end, '(^|\n)\s*>[^\n]*', E'\n', 'g'), '\m(wrote|writes|said|says|asked|asks|(his|her|their|customer|client|''s) (message|email|words))\s*:.*$', '', 'i')
+    from app.agent_item i where i.id = p_item and i.asked_by is not null and not exists (select 1 from app.agent_role r where r.staff_id = i.asked_by) $$;
+-- each text they gave word for word, as a pattern: capitals, spaces and the kind of quotes do not matter, and "free" may be one of its better words
+create function app._agent_given(p_item uuid) returns text[]
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select array_agg(replace(replace(replace(replace(replace(replace(q.p, ' ', '\s+'), '''', '[''' || chr(8216) || chr(8217) || ']'),
+           chr(1), '(?:please|feel\s+free\s+to)'), chr(2), '(?:at\s+no\s+charge|included|for\s+free|free\s+of\s+charge)'), chr(3), 'an?\s+(?:free|available|included|no-charge)'), chr(4), '(?:free|an\s+available|available|included|at\s+no\s+charge|no-charge)'))
+    from (select regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(rtrim(btrim(regexp_replace(g[1], '\s+', ' ', 'g')), '.! '), '([][\\.*+?^${}()|])', '\\\1', 'g'),
+                   '\mfeel free to\M', chr(1), 'g'), '\m(for free|free of charge)\M', chr(2), 'g'), '\man? free\M', chr(3), 'g'), '\mfree\M', chr(4), 'g') as p
+            from regexp_matches(translate(lower(normalize(app._agent_from_person(p_item), NFKC)), chr(8220) || chr(8221) || chr(8216) || chr(8217), '""'''''),
+              '(?:\m(?:send|say|write|reply|answer|text|email|use|tell \w+)(?: \w+){0,3} exactly\M|\mexact (?:words?|text|message|answer|reply)\M|\mword for word\M)[^".!?]{0,120}"([^"]{5,})"', 'g') g) q $$;
+-- a person gave the words and these are others, or they say "free" and the agent has to change that word
+create function app._agent_given_error(p_item uuid, p_body text) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select case when coalesce(cardinality(g.p), 0) = 0 then null when not exists (select 1 from unnest(g.p) x where lower(normalize(btrim(coalesce(p_body, '')), NFKC)) ~ ('^' || x || '[.!\s]*$'))
+      then 'A person gave you the exact words. Send those and no others. When they are refused, hand back with the reason.'
+    when p_body ~* '\mfree\M' then 'Those words say "free", which we never write. Change only that: "available" for a day, a person or a thing to have, "included" or "at no charge" for a cost, "please" for "feel free to".' end from (select app._agent_given(p_item) as p) g $$;
+-- the message for the check of its numbers: in the words a person gave, an amount or a day is that person's own. Nothing else is taken out
+create function app._agent_given_plain(p_item uuid, p_body text) returns text
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare t text := p_body; x text; m text;
+begin
+  foreach x in array coalesce(app._agent_given(p_item), '{}') loop
+    m := substring(t from x);
+    if m is not null then
+      t := replace(t, m, regexp_replace(m, '(us|ca|c)?[$€£]?\s?\d[\d.,:/-]*(st|nd|rd|th|k)?\M|[$€£%]|\m(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|fou?rty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dollars?|bucks?|cad|usd|euros?|per\s?cent)\M', ' ', 'g'));
+    end if;
+  end loop;
+  return t;
+end $$;
+
+-- ------------------------------------------------------------------------------------------------ the same message again
+create function app._agent_word_bag(p text) returns text[] language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(array_agg(distinct w), '{}') from regexp_split_to_table(regexp_replace(lower(btrim(coalesce(p, ''))), '^(hi|hey|hello)\M[^,.!\n]{0,20}[,.!\n]\s*', ''), '[^a-z0-9$]+') w where w <> '' $$;
+-- nearly these words went to them in the last week and they did not write since. Another number or day is news, and so is the other side of a record (to). A person who asks is not stopped
+create function app._agent_said_before(p_item uuid, p_target text, p_body text, p_to text) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select 'We already sent them nearly these words and they did not answer. Do not send it again: finish as done, or write what is new.'
+    from app.agent_item e, app.agent_call c join app.agent_item i on i.id = c.item_id join app.agent_tool m on m.role = i.role and m.tool = c.tool and m.body_key is not null,
+         lateral (select app._agent_word_bag(p_body) as mine, app._agent_word_bag(c.args ->> m.body_key) as old) b,
+         lateral (select count(*)::numeric as n from unnest(b.mine) w where w = any (b.old)) s
+   where e.id = p_item and e.source in ('routine', 'todo') and c.target = p_target and c.args ->> 'to' is not distinct from p_to and c.state = 'done' and c.at > now() - interval '7 days' and cardinality(b.mine) >= 6
+     and s.n / (cardinality(b.mine) + cardinality(b.old) - s.n) >= 0.85
+     and (select array_agg(w order by w) from unnest(b.mine) w where w ~ '\d|^(mon|tues|wednes|thurs|fri|satur|sun)day$|^to(day|morrow)$') is not distinct from (select array_agg(w order by w) from unnest(b.old) w where w ~ '\d|^(mon|tues|wednes|thurs|fri|satur|sun)day$|^to(day|morrow)$')
+     and not exists (select 1 from app._agent_talk(c.at) k where not k.ours and k.at > c.at and (k.ref = p_target or k.email = any (app._agent_people(p_target))))
+   limit 1 $$;
+
+-- ------------------------------------------------------------------------------------------------ what a message says
+-- "delivery is included": our facts or the record of this run say so about the same thing. What somebody typed in a record is no record
+create function app._agent_included_error(p_item uuid, p_body text) returns text
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare s text; w text; v_ok text[];
+begin
+  if p_item is null or p_body !~ '\mincluded\M' then return null; end if; -- the website's AI: site-ai.ts has found it in our facts
+  select array_agg(x) into v_ok from app.agent_call c, regexp_split_to_table(translate(regexp_replace(case when c.tag = 'facts' then lower(c.answer)
+        else regexp_replace(lower(c.answer), '"(\w+_)?(body|text|message|messages|notes?|subject|comment|reason|answer|question|words|content|msg|snippet|inbound|reply|feedback|requests?|wish)": "([^"\\]|\\.)*"', '', 'g') end,
+        '"[^"]*": (false|null|0)\M', '', 'g'), '_', ' '), '(?<=[.!?;])\s+|\\n|[{}]|,\s*"') x
+   where c.item_id = p_item and c.state = 'read' and x ~ '\m(includ\w*|free|complimentary|no (\w+ )?(charge|cost|fee))\M' and x !~ '\m(not|never|no longer|without|excluded|\w+n''t)\M';
+  for s in select x from regexp_split_to_table(p_body, '(?<=[.!?;])\s+|\n+') x where x ~ '\mincluded\M' and x !~ '\?\s*$|\m(not|never|no longer|\w+n''t)\M|\mincluded in (the|your) total\M' loop
+    for w in select distinct m[1] from regexp_matches(s, '\m(deliver|shipp|clean|set ?-?up|install|pick ?-?up|drop ?-?off|insur|protect|coverage|support|revision|proof|design|extra|travel|parking|haul|dispos|cancel|return|warrant|maint|breakfast)', 'g') m loop
+      if not exists (select 1 from unnest(v_ok) o where o ~ ('\m' || w)) then
+        return format('Our facts and their record do not say that this is included: "%s". Name it as the record lists it, or leave it out.', left(s, 160));
+      end if;
+    end loop;
+  end loop;
+  return null;
+end $$;
+-- p_item null: the website's AI, which has no record open and nobody of ours behind it
+create function app._agent_words_error(p_item uuid, p_body text) returns text
+language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare t text := translate(coalesce(p_body, ''), chr(8216) || chr(8217), ''''''); s text; w text;
+begin
+  w := app._agent_included_error(p_item, t);
+  if w is not null then return w; end if;
+  for s in select x from regexp_split_to_table(t, '(?<=[.!?;])\s+|\n+') x where x !~ '\?\s*$' loop
+    w := coalesce(substring(s from '\m(?:do not|don''t) send (?:(?:an?|the|any|your) )?(?:e-?transfer|payment|money|deposit)\M[^.!?]{0,20}\m(?:yet|until|for now)\M'), substring(s from '\mdo nothing (?:on|with|about)\M[^.!?]{0,30}\m(?:offer|quote|proposal|invoice)\M'));
+    if w is not null then return format('Never tell anybody to wait with paying or with an offer: "%s". Answer what they asked, truthfully, then name the next step.', w); end if;
+    continue when s ~ '\m(once|when|after|if|until|unless|before|as soon as|to (make|get|have|be|confirm))\M';
+    w := substring(s from '\m(?:(?:your|the|this) (?:[\w-]+ )?(?:{{THEIRS}})(?: is|''s| has been) (?:now |all |already )?(?:booked|reserved|confirmed|locked in)|you(?:''re| are) (?:now |all )*(?:set|booked|confirmed)|(?:is|are) (?:now |all )?yours)\M');
+    if w is not null and not exists (select 1 from app.agent_call c where c.item_id = p_item and c.state = 'read' and c.tag = '{{THEIRS_TAG}}' and lower(c.answer) ~ '"(status|state|stage)": "({{THEIRS_OK}})"') then
+      return format('"%s": no record you opened in this run says that it is confirmed. Open it, or say what is still open (to sign, to pay, to choose) and where they do it.', w);
+    end if;
+    w := substring(s from '\m(?:(?:we|i|someone|somebody|(?:a|our|the) (?:\w+ )?(?:person|team|colleague|manager))(?:''ll| will|''re going to| are going to| is going to)(?: \w+){0,2} (?:call|phone|ring) (?:you|them)|(?:give|giving) you a (?:\w+ )?(?:call|ring)|expect (?:a|our) (?:\w+ )?call)\M');
+    if w is not null and not ({{PHONE}} and coalesce(app._agent_from_person(p_item) ~* '\m(call|phone|ring)', false)) then
+      return format('"%s": ', w) || case when {{PHONE}} then 'nobody of ours took that call on. Answer in writing now, or hand back and say that they want a call.' else 'we do not call people. Answer in writing now.' end;
+    end if;
+  end loop;
+  -- an answer to their own question has its reason; one we start has not
+  if exists (select 1 from app.agent_item i where i.id = p_item and i.source <> 'inbox') and t ~ '[$€£]\s?\d' and t ~ '\m(pay|send|e-?transfer|owed?|owing|unpaid|outstanding|still due)\M' and t !~ '\m({{THEIRS}}|deposit|invoice|offer|quote|proposal|balance (of|on|for)|fee|for (the|your|this|an?|\d+|\w+ing)|an?|per|each)\M' then
+    return 'Say what this money is for: they do not see our records. Name the thing and the day, then the one thing to do.';
+  end if;
+  -- last: that it is true was checked before
+  if regexp_replace(t, 'https?://\S+|\S+\.[a-z]{2,}/\S*', ' ', 'g') ~ '\mfree\M' then
+    return 'Never write "free", in any sense. A cost is "included" or "at no charge", a day or a person is "available", "feel free to" is "please". Change only that word and send it again.';
+  end if;
+  return null;
+end $$;
+
+select pg_temp.patch_fn('app._agent_text_error(uuid,text)'::regprocedure, 'app._agent_figure_error(p_item, t)', 'app._agent_figure_error(p_item, app._agent_given_plain(p_item, t))');
+-- "at no charge" is the word for what our facts call free: the promise check reads it as it reads "free of charge", after the check of the facts
+select pg_temp.patch_fn('app._agent_text_error(uuid,text)'::regprocedure, 'app._agent_promise_error(p_item, t));', $n$app._agent_promise_error(p_item, regexp_replace(t, '\mat no charge\M', 'free of charge', 'g')), app._agent_words_error(p_item, t));$n$);
+select pg_temp.patch_fn('app._agent_call(app.agent_role,app.agent_item,text,jsonb,boolean)'::regprocedure, 'app._agent_text_error(e.id, v_body));',
+  $n$case when t.tool not like '%\_note' then coalesce(app._agent_given_error(e.id, a ->> t.body_key), app._agent_said_before(e.id, v_target, a ->> t.body_key, a ->> 'to')) end, app._agent_text_error(e.id, v_body));$n$);
+select pg_temp.patch_fn('app.agent_desk_do(uuid,text,jsonb)'::regprocedure, 'Never quote this note, never name who wrote it.', 'Never quote this note, never name who wrote it. When it says exactly and gives words in quotes, send those words and no others.');
+
+-- a promise to write, to send a quote or an offer, or to call is work for a person: whatever the item was, it opens a To do
+create function app._agent_promises(p_text text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select exists (select 1 from regexp_split_to_table(translate(lower(coalesce(p_text, '')), chr(8217), ''''), '[.!?\n]+') s where s !~ '\m(once|after|when|if|as soon as) (you|your)\M'
+    and s ~ '\m(we|i)(''re| are|''m| am|''ll| will) (now |just |also )?((set|prepar|send|put|get|work|email|finish)\w*\M.{0,40}\m(offer|quote|proposal|estimate)\M|(send|email|get)\w*\M.{0,20}\m(your|the|a) (new |exact |final |full )?(price|total|(pay(ment)? |booking )?link)\M|(call|phone|ring) you\M)') $$;
+select pg_temp.patch_fn('app._agent_leaves_it(app.agent_item)'::regprocedure, 'select app._agent_says_person(c.args ->> t.body_key)', 'select app._agent_says_person(c.args ->> t.body_key) or app._agent_promises(c.args ->> t.body_key)');
+select pg_temp.patch_fn('app._agent_finished(app.agent_item,text)'::regprocedure, $o$if e.status = 'done' and e.source = 'inbox' and app._agent_leaves_it(e) then$o$, $n$if e.status = 'done' and app._agent_leaves_it(e) then$n$);
+
+revoke all on function app._agent_from_person(uuid), app._agent_given(uuid), app._agent_given_error(uuid, text), app._agent_given_plain(uuid, text), app._agent_word_bag(text), app._agent_said_before(uuid, text, text, text),
+  app._agent_included_error(uuid, text), app._agent_words_error(uuid, text), app._agent_promises(text) from public, anon, authenticated, service_role;

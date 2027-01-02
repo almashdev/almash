@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BrandChat, Turn } from './agent.ts';
+import { noFree } from './guardrails.ts';
 import { askedIn, codeThenAi, groundError, numbered, REST, siteAnswer, siteFacts, type SiteAi } from './site-ai.ts';
 import { visitorAction, type ChatDb } from './server.ts';
 import { FAMILIES, HOODIES, OFFICE, TENT } from './parts.test.ts';
@@ -196,4 +197,25 @@ test('the open question: the visitor reads the answer, then that the rest comes;
   const say = async (text: string, st: J = {}) => { calls.length = 0; await visitorAction({ db: db({ ai: false, facts_only: true, history, ...st }), answer: (s, t) => codeThenAi(shop, mixed(/proof/, fits), { ...s, text: t }) }, { action: 'send', token, text }); return calls.filter((c) => c[0] === 'say').map((c) => String(c[1])); };
   assert.match((await say('My name is Sam Lee, sam@example.test. Do you send a proof?'))[0]!, /proof is sent[^]*reference R-1/);
   for (const t of ['Any update', 'Still there', 'Not yet']) assert.deepEqual(await say(t, { email: 'sam@example.test' }), [], t);
+});
+
+test('REQ-145: our own answer never says "free", and only after its facts are checked', async () => {
+  for (const [said, want] of [
+    ['Parking is free of charge. Feel free to come early.', 'Parking is at no charge. Please come early.'],
+    ['Quotes are free.', 'Quotes are at no charge.'],
+    ['Free quotes for every job.', 'No-charge quotes for every job.'],
+    ['You get a free quote for free!', 'You get a no-charge quote at no charge!'],
+    ['It is completely free for you, and we are free on Monday.', 'It is at no charge for you, and we are available on Monday.'],
+    ['The room is smoke-free and free of dust. Call the toll-free line.', 'The room is no-smoke and without dust. Call the no-charge line.'],
+    ['The slot is free tomorrow.', 'The slot is available tomorrow.'],
+    ['See https://kit.example/free-quote or /free/now. A free-standing sign is $90.', 'See https://kit.example/free-quote or /free/now. A free-standing sign is $90.'],
+    ['Nothing here changes.\n\nFreedom stays.', 'Nothing here changes.\n\nFreedom stays.'],
+  ] as const) { assert.equal(noFree(said), want); assert.equal(noFree(want), want); }
+  const free: BrandChat = { ...b, facts: () => 'We work in Toronto. Visits with a ladder are free for every new job.', faqs: [{ topic: 'hours', test: /\bhours\b/, reply: () => 'We are open 9 to 5. Feel free to come by.' }] };
+  let checked = '';
+  const a: SiteAi = { ...ai({ ...good, answer: 'Yes, visits with a ladder are free for every new job.' }), refuse: async (t) => { checked = t; return null; } };
+  assert.equal((await codeThenAi(free, a, turn('Is a visit with a ladder free'))).reply, 'Yes, visits with a ladder are at no charge for every new job.');
+  assert.match(checked, /are free/);
+  assert.equal((await codeThenAi(free, null, turn('What are your hours?'))).reply, 'We are open 9 to 5. Please come by.');
+  assert.equal((await siteAnswer(free, null, { text: 'What are your hours?' }))?.reply, 'We are open 9 to 5. Please come by.');
 });

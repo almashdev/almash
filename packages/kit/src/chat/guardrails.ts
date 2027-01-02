@@ -109,3 +109,18 @@ export function checkReply(raw: string, ctx: ReplyContext): ReplyCheck {
 }
 
 export const money = (cents: number) => `$${(cents / 100).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const capital = (from: string, to: string) => (/^[A-Z]/.test(from) ? to[0]!.toUpperCase() + to.slice(1) : to);
+/** Our own answer without the word "free" (REQ-145): only once its facts are checked, so nobody waits for a better word. Links stay as they are. */
+export function noFree(text: string): string {
+  return text.split(/(https?:\/\/\S+|\S*\w\/\S*)/).map((part, i) => (i % 2 ? part : part
+    .replace(/\bfeel free to\b/gi, (m) => capital(m, 'please'))
+    .replace(/\b(?:(?:completely|totally|absolutely|entirely|always) )?(?:for free|free of (?:charge|cost))\b/gi, (m) => capital(m, 'at no charge'))
+    .replace(/\bfree of\b/gi, (m) => capital(m, 'without'))
+    .replace(/\btoll-free\b/gi, (m) => capital(m, 'no-charge'))
+    .replace(/\b([a-z]+)-free\b/gi, (m, what: string) => capital(m, `no-${what.toLowerCase()}`))
+    .replace(/\b((?:we|you|they|i)(?:'re|’re| are|'m|’m| am)?(?: all| also)?) free\b/gi, '$1 available')
+    .replace(/\bfree (?=(?:on|from|at|between|until|today|tomorrow|this|next)\b)/gi, (m) => capital(m, 'available '))
+    .replace(/\b(?:(?:completely|totally|absolutely|entirely) )?free(?= (?:\$|[a-z]))(?! (?:for|to|when|if|as|and|or|but|in|with|before|after|unless|because|once|while|anywhere|everywhere|within|up|of)\b)/gi, (m) => capital(m, 'no-charge'))
+    .replace(/\b(?:(?:completely|totally|absolutely|entirely) )?free\b(?!-)/gi, (m) => capital(m, 'at no charge')))).join('');
+}

@@ -37,6 +37,8 @@ more than its target and its body, and `app._agent_person_wrote(conv, since)`: a
 
 Nobody missed (kit 0.112.0, REQ-143): apply `sql/six-misses.sql.tmpl` after answer-order, `patch-fn.sql.tmpl` in front, and `sql/refund-once.sql.tmpl` where the site has `app.refund_ask`. It reads a conversation as lists of `{sender | from | direction | who, body | message | text}`, and an order by its `paid`, `balance`, `owed`, `due` fields: a read that shows neither gets no check.
 
+Exact words, one agent a person and the supply side (REQ-145): apply `sql/agents-words.sql.tmpl`, `sql/agents-waiting.sql.tmpl` and `sql/agents-supply.sql.tmpl`, in that order. [WORDS.md](WORDS.md) lists the placeholders and what each brand writes first.
+
 The website first (kit 0.111.0, REQ-142): apply `sql/answer-order.sql.tmpl` and pass a fourth argument to `agentRoute`:
 `async ({ record }) => { const text = askedIn(record); return text ? siteAnswer(brand, siteAi, { text }) : null; }` (`@almash/kit/chat`). Before an
 agent starts on a request, an email or a message, the runner asks the site. The site opens the same records as the agent, answers with its

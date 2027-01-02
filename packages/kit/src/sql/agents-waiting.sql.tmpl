@@ -1,0 +1,73 @@
+-- One agent a person, and nobody left behind by a run that ended (REQ-145; reference platform REQ-1524). Apply after agents-words, with
+-- pg_temp.patch_fn (patch-fn.sql.tmpl) in front.
+--   1. While one item about a person is open, a second one about them waits: the next round makes it. Somebody who writes goes before a follow-up
+--      or a To do about them that has not begun. What a person of ours asks always goes in.
+--   2. An agent closed a message as done and nobody answered: between 9 am and 8 pm, 3 hours later, one more run looks at it. Once a message, 4 a
+--      day for the business, and never for a plain "thank you". When that run does not answer either, a person gets it as always.
+-- Placeholder: {{TIMEZONE}}.
+
+-- Is an item about the same conversation or person open? An item that runs now may make one (it passes its own work on). Somebody who waits is held
+-- up only by an item about exactly the same people: two customers of one shop do not wait for each other.
+create function app._agent_busy(p_source text, p_ref text, p_not uuid default null) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  with me as materialized (select split_part(p_ref, '@', 1) as conv, app._agent_people(p_ref) as who)
+  select exists (select 1 from me, app.agent_item i join app.agent_role r on r.role = i.role and r.enabled
+    where i.status in ('queued', 'running') and i.created_at > now() - case when p_source = 'inbox' then interval '2 hours' else interval '2 days' end and i.source_ref is not null and i.id is distinct from p_not
+      and i.id::text is distinct from nullif(current_setting('app.agent_item', true), '')
+      and (split_part(i.source_ref, '@', 1) = me.conv or case when p_source = 'inbox' then me.who <@ app._agent_people(i.source_ref) and app._agent_people(i.source_ref) <@ me.who and cardinality(me.who) > 0 else me.who && app._agent_people(i.source_ref) end)) $$;
+
+select pg_temp.patch_fn('app._agent_enqueue(text,text,text,text,text,text,integer,uuid)'::regprocedure, $o$begin
+  insert into app.agent_item$o$, $n$begin
+  if p_by is null and p_ref is not null then
+    if p_source = 'inbox' then
+      delete from app.agent_item i where i.status = 'queued' and i.source in ('routine', 'todo') and i.asked_by is null and i.attempts = 0
+        and (split_part(i.source_ref, '@', 1) = split_part(p_ref, '@', 1) or app._agent_people(i.source_ref) && app._agent_people(p_ref))
+        and not exists (select 1 from app.agent_call c where c.item_id = i.id);
+    end if;
+    -- a person who waits is held up two hours at most by an item that does not end
+    if app._agent_busy(p_source, p_ref) then return null; end if;
+  end if;
+  insert into app.agent_item$n$);
+select pg_temp.patch_fn('app._agent_reopen(app.agent_item)'::regprocedure, 'if app._agent_wrote(p_item) or exists', $n$if app._agent_wrote(p_item) or app._agent_busy('inbox', p_item.source_ref, p_item.id) or exists$n$);
+
+create function app._agent_unanswered(p_now timestamptz default now()) returns integer
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare w record; n integer := 0; v_day timestamptz := date_trunc('day', p_now at time zone '{{TIMEZONE}}') at time zone '{{TIMEZONE}}'; v_room integer;
+begin
+  if extract(hour from p_now at time zone '{{TIMEZONE}}') not between 9 and 19 then return 0; end if;
+  select 4 - count(*) into v_room from app.agent_item where source_ref like '%@again' and created_at >= v_day;
+  if v_room <= 0 then return 0; end if;
+  for w in select x.ref, x.kind, x.title, x.detail, x.priority, r.role, i.number from app.agent_role r cross join lateral app._agent_work(r.role) x
+             join app.agent_item i on i.role = r.role and i.source = 'inbox' and i.source_ref = left(x.ref, 200)
+            where r.enabled and r.staff_id is not null and x.source = 'inbox' and i.status = 'done' and i.finished_at between p_now - interval '7 days' and p_now - interval '3 hours'
+              and (select count(*) from app.agent_item d where d.role = r.role and d.created_at >= v_day) < r.max_per_day
+              and not app._agent_wrote(i) and not app._agent_person_wrote(split_part(x.ref, '@', 1), i.created_at)
+              and not exists (select 1 from app.agent_person_only o where o.conv = split_part(x.ref, '@', 1))
+              and not exists (select 1 from app.agent_item a where a.source_ref = left(x.ref, 190) || '@again')
+              -- a thank you asks for nothing
+              and not coalesce((select k.body ~* '^\W*((ok(ay)?|thanks?|thank you|thx|merci|great|perfect|got it|so much|very much|a lot|again|will do|have a (good|great|nice) (day|one|weekend))\M\W*)*$'
+                    from app._agent_talk(i.created_at - interval '2 days') k where not k.ours and k.ref = split_part(split_part(x.ref, '@', 1), ':', 2) order by k.at desc limit 1), false)
+            order by i.finished_at loop
+    exit when n >= v_room;
+    if app._agent_enqueue(w.role, 'inbox', left(w.ref, 190) || '@again', w.kind, w.title,
+         'A second look: ' || w.number || ' ended and nobody has answered them. Read everything they wrote. Answer what is still open, or finish with no_answer_needed when they wait for nothing.' || E'\n' || coalesce(w.detail, ''), w.priority) is not null then
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+select pg_temp.patch_fn('app._agent_sweep(timestamp with time zone)'::regprocedure, $o$return jsonb_build_object('queued', n);$o$, $n$n := n + app._agent_unanswered(p_now);
+  return jsonb_build_object('queued', n);$n$);
+
+-- with five-agents: what one of two agents that share a role's work did counts for both, an item that was passed on is not unanswered, and
+-- the item that is being passed on does not hold up its own next one
+do $do$ declare d text; begin
+  if to_regprocedure('app._agent_work_for(text)') is null then return; end if;
+  perform pg_temp.patch_fn('app._agent_unanswered(timestamptz)'::regprocedure, 'app._agent_work(r.role)', 'app._agent_work_for(r.role)');
+  perform pg_temp.patch_fn('app._agent_unanswered(timestamptz)'::regprocedure, 'on i.role = r.role and', 'on i.role = any (app._agent_pair(r.role)) and');
+  perform pg_temp.patch_fn('app._agent_unanswered(timestamptz)'::regprocedure, $o$i.status = 'done' and$o$, $n$i.status = 'done' and i.passed_to is null and$n$);
+  d := pg_get_functiondef('app._agent_pass(app.agent_role,app.agent_item,jsonb)'::regprocedure);
+  execute regexp_replace(d, '\nbegin\n', E'\nbegin\n  perform set_config(''app.agent_item'', e.id::text, true);\n');
+end $do$;
+
+revoke all on function app._agent_busy(text, text, uuid), app._agent_unanswered(timestamptz) from public, anon, authenticated, service_role;
