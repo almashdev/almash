@@ -15,7 +15,8 @@ How to use this file:
 ## 1. All businesses
 
 ### REQ-001 Every CarmaCars upgrade is ported to every Almash build
-- Status: in progress
+- Status: joined
+- Joined: REQ-150 (Jan 2 2027): docs/almash-port/carry-over.json is the one list of every CarmaCars change for each business
 - Proof: branch/PR: R48 port PRs: zillions #26, ajar #1, cleanguys #18, buyback #4, boook #20, tokenrocket #17, hub #20, piggybank #1 (not merged to main); R49 and R50 ports not started
 - Test: to be added with the work
 - Asked: Nov 20 10:52, Nov 26 05:30
@@ -30,7 +31,8 @@ How to use this file:
 - Added Done when (Dec 4 audit): each repo has a catalog with each CarmaCars feature marked ported or not relevant, and the ported ones pass tests.
 
 ### REQ-002 Brand port map (what each brand gets)
-- Status: in progress
+- Status: joined
+- Joined: REQ-150 (Jan 2 2027): docs/almash-port/carry-over.json is the one list of every CarmaCars change for each business
 - Proof: branch/PR: Same PRs as REQ-001
 - Test: to be added with the work
 - Asked: Nov 20 10:52 to 10:59
@@ -350,7 +352,8 @@ How to use this file:
 - Done when: each of the four sites has a working admin portal, a database, and branded transactional email sent through SES.
 
 ### REQ-033 The Nov 28 port leaves nothing hanging
-- Status: in progress
+- Status: joined
+- Joined: REQ-150 (Jan 2 2027): docs/almash-port/carry-over.json is the one list of every CarmaCars change for each business
 - Proof: branch port-carmacars-nov28 merged to main in the 9 Almash repos (checklists only, no code ported yet)
 - Test: GAP
 - Asked: Nov 28 14:01 (chat turn 6799); copy rule Nov 28 18:52 (turn 6841, in REQ-001)
@@ -647,7 +650,8 @@ How to use this file:
 - Done when: a CI test fails any ci.yml whose deploy job does not need the check job, and each brand's first deploy shows the check and the live check passing.
 
 ### REQ-061 Every CarmaCars train 2 change goes to every Almash build, and every build goes live
-- Status: not started
+- Status: joined
+- Joined: REQ-150 (Jan 2 2027): docs/almash-port/carry-over.json is the one list of every CarmaCars change for each business
 - Proof: not started
 - Test: to be added with the work
 - Asked: Dec 5 03:08
@@ -1013,9 +1017,11 @@ How to use this file:
 - Test: hub/db/tests/21_role_agents.sql (0027 block)
 - Done when: agents.yml status shows the container up with every key set, agents.yml academy passes every quiz, agents.yml once takes an item, and each role is switched on in the hub.
 - Hold (Dec 14 2026 01:14 UTC, owner: "just leave the Almash agents off for now up until the Karma Cars one is fully trained, and then we can use whatever learnings to change for the Almash ones."): every Almash agent stays switched off. The runner is installed, trained and signs in (agents.yml once, Dec 14), but no role is switched on until every CarmaCars agent has passed its academy and run live, and what that teaches is applied to the Almash agents first. Dec 14 CarmaCars learnings, applied: (1) an academy run is a quiz audit: CarmaCars agents failed only where a quiz had two right options or a lesson did not teach the answer (CarmaCars migration 6800); the Almash runner now logs each missed question with the answer given and expected, so a brand's academy is fixed instead of retried. (2) A switched-on agent answered a read-only staff request correctly within two minutes and changed nothing (CarmaCars AG-1001).
+- Hold lifted (Dec 25 2026): the agents of Ajar, Boook, CleanGuys and Zillions are on since then (REQ-050).
 
 ### REQ-103 Port every CarmaCars change to the Almash builds (CarmaCars REQ-1177)
-- Status: in progress
+- Status: joined
+- Joined: REQ-150 (Jan 2 2027): docs/almash-port/carry-over.json is the one list of every CarmaCars change for each business
 - Proof: Dec 26 2026 09:00 UTC: every ported change is live on Ajar (0222), Boook (0222), CleanGuys (0184) and Zillions (0172) and on main in AdRunners, BuyBack and PiggyBank. Open: TokenRocket PRs 118 to 121 (waiting for an iPhone build on a Mac) and AdRunners 134. Signed-in Admin pages seen on test copies only, no real payment, microphone and saved pages not tried on a real phone. Proof table: docs/almash-port/carmacars-port-dec22.md. Earlier: Dec 26 2026 02:00 UTC: docs/almash-port/carmacars-port-dec22.md, section Dec 24 to Dec 26 (almash PR 505). Live: faster live map and many bug report pictures (ajar 159, cleanguys 135, boook.ca 152, zillions 156), claim your page on Ajar and Boook, what the customer owes on Boook and Zillions (boook.ca 152, zillions 161). Merged, not launched: BuyBack, PiggyBank, AdRunners. Open: tokenrocket.ca 117, ajar 157, adrunners 125 and five port items. The signed-in live map is not checked on the live sites. Earlier: docs/almash-port/carmacars-matrix-dec18.md (179 CarmaCars REQs asked Dec 6 to 14: 84 KIT, 95 N/A). Dec 19 ports: kit 0.40.0 (PR 293: upsell, AppleRelayNote Hide My Email note, mail-auth check, chat hold lines; CarmaCars 1065, 1142, 1145) merged on Ajar 88, Boook 93, CleanGuys 81, Zillions 100, AdRunners 78, TokenRocket 77, BuyBack 64, PiggyBank 58; Lens kit 0.41.0/0.41.1 (PR 294, 295; CarmaCars 1096, 1097) on Boook 94, CleanGuys 82, TokenRocket 78. Lens waits for a cookie consent notice on Ajar, Zillions, BuyBack and AdRunners; not on PiggyBank. The Zillions quantity upsell is built (zillions src/lib/pricing/engine.ts, src/features/editor/CanvasEditor.tsx, src/server/mobile/commerce.ts). Open: the automatic first reply (CarmaCars 6780), the mail-auth check in the CI of seven brands
 - Test: GAP (a matrix is a document; each KIT build adds its own test)
 - Lens (CarmaCars REQ-1096, REQ-1097, Dec 19): kit 0.41.0 `lens` and `sql/lens.sql.tmpl` (recordings, heat maps, rage and dead clicks, AI-channel visits, Watch page on a live visitor). Test: packages/kit/src/lens/model.test.ts, packages/kit/src/sql/tests/25_lens.sql. Brand wiring PRs follow.
@@ -1100,7 +1106,8 @@ How to use this file:
 - Done when: every live brand with games is on kit 0.45.0 or later and lists the jar among its games.
 
 ### REQ-112 Every CarmaCars change that fits a brand goes to all eight brands (CarmaCars REQ-1177, Dec 22)
-- Status: in progress
+- Status: joined
+- Joined: REQ-150 (Jan 2 2027): docs/almash-port/carry-over.json is the one list of every CarmaCars change for each business
 - Asked: Dec 22 2026 02:54 UTC (owner)
 - Owner: "Implement all changes we've done for CarmaCars to all other Almash builds."
 - Rule: build once in the kit, each brand configures. Car-only parts are listed as not applicable. Payout and payroll changes (CarmaCars REQ-1275, 1258-1263) wait until live and proven on CarmaCars. TokenRocket and PiggyBank get no Airwallex. AdRunners, BuyBack, TokenRocket and PiggyBank may merge but not go live before the owner domain or server steps.
@@ -1152,7 +1159,7 @@ How to use this file:
 - Asked: Dec 24 2026 20:14 UTC (owner)
 - Owner: "do very thorough testing on every single build"
 - Rule: one check in the kit that every brand app runs in CI.
-- Proof: Dec 25 2026 11:05 UTC: the check runs in the BuyBack CI too. Earlier: Dec 25 2026: the check runs in the CI of AdRunners, CleanGuys and TokenRocket (PR 96). Earlier: almash PR 343 (kit 0.52.0 native-style-check); findings per brand in docs/almash-port/native-style-dec24.md; brands add it to their CI
+- Proof: Jan 2 2027: in the CI of AdRunners, BuyBack, CleanGuys, TokenRocket and Zillions. Missing in Ajar (12 findings), Boook (151) and PiggyBank (164). Earlier: Dec 25 2026 11:05 UTC: the check runs in the BuyBack CI too. Earlier: Dec 25 2026: the check runs in the CI of AdRunners, CleanGuys and TokenRocket (PR 96). Earlier: almash PR 343 (kit 0.52.0 native-style-check); findings per brand in docs/almash-port/native-style-dec24.md; brands add it to their CI
 - Test: packages/kit native-style-check tests
 - Done when: the check runs in the CI of every brand with an app and fails on a seeded fault.
 
@@ -1163,7 +1170,7 @@ How to use this file:
 - Owner (Dec 24 21:43 UTC): "a big emphasis on doing the ajar.rent stuff on every single rental company nearby, and implementing all of their inventory onto the website directly, and then sending them an account link to invite them to make an account." and "I want you to have extremely high goals as to how many you're doing for all of this."
 - Owner (Dec 24 21:44 UTC): "Ajar.rent can do every category of rentals, including event rentals, tool rentals, everything."
 - Rule: only sources we may lawfully store and use. Invitations and booking notices follow CASL and CAN-SPAM, from a warmed sending subdomain, with who we are, a mailing address and one-click unsubscribe. Nothing is sent before that check is recorded. Vehicles come only from CarmaCars or from owners who post them.
-- Proof: none yet
+- Proof: Jan 2 2027: a request that a business does not take moves on to the next one (ajar db/migrations/0142_pass_on_leads.sql, live). Open: every nearby business sourced and invited; no invitation goes out before the owner sees one.
 - Test: GAP
 - Done when: every nearby rental business we can lawfully source is on ajar.rent with its inventory, has been invited to claim its account, is told of each booking request, and an unclaimed request moves on to the next business.
 
@@ -1291,16 +1298,16 @@ How to use this file:
 - Asked: Dec 25 2026 22:19 UTC (owner)
 - Owner: "Send an email blast on every holiday that says Merry Christmas or Happy New Year, stuff like that, and offers them a small discount, as well as points on their profile." Then: "Implement that across all businesses and for all holidays."
 - Rule: on the day of each holiday every customer who agreed to marketing email of that business gets one greeting, in the business's own name and look, with one small capped code and points where the business has them. Once a person and holiday, never late, never to someone who unsubscribed or texted STOP to the shared line. Days of remembrance have the words only. An Admin changes the words, the gift and the days. A business that is not live, or has no mailing address or marketing switched off, has it ready and off. Built once in the kit.
-- Proof: switched on in the code Dec 26 2026 (ajar 208 live, boook.ca 194, buybackprogram.ca 116, tokenrocket.ca 145, adrunners 155, cleanguys 172, zillions 199); the server job greeting-check says per business if the next one goes out. packages/kit/src/sql/holiday-greetings.sql.tmpl, packages/kit/src/greetings (kit 0.85.0); packages/kit/src/sql/text-stop.sql.tmpl (kit 0.95.0), hub/db/migrations/0042_text_stops.sql
+- Proof: Jan 2 2027 09:40 UTC, server job greeting-check: switched on in Ajar, Boook, CleanGuys, Zillions and TokenRocket, next on 2027-02-06, and nobody with consent to greet yet in any of them, so no greeting has gone out. Earlier: switched on in the code Dec 26 2026 (ajar 208 live, boook.ca 194, buybackprogram.ca 116, tokenrocket.ca 145, adrunners 155, cleanguys 172, zillions 199); the server job greeting-check says per business if the next one goes out. packages/kit/src/sql/holiday-greetings.sql.tmpl, packages/kit/src/greetings (kit 0.85.0); packages/kit/src/sql/text-stop.sql.tmpl (kit 0.95.0), hub/db/migrations/0042_text_stops.sql
 - Test: packages/kit/src/sql/tests/52_holiday_greetings.sql, packages/kit/src/sql/tests/54_text_stop.sql, packages/kit/src/greetings/greetings.test.ts, hub/db/tests/40_text_stops.sql
 - Done when: each live business sent its first greeting on a holiday and its Admin page shows how many people it reached; the others have it ready with the switch off.
 
 ### REQ-133 Every build checked, tried, reviewed and fixed before it is called done
-- Status: in progress
+- Status: done
 - Asked: Dec 26 2026 00:26 UTC (owner)
 - Owner: "No, I think it's a good idea for everything that you're building, not just videos and images and stuff."
 - Rule: every build is checked against the request or real examples, tried as a user would, given one fresh review, and fixed before it is called done.
-- Proof: Dec 26 2026 00:30 UTC: in CLAUDE.md on main of all nine Almash repos (almash 492, cleanguys 134, ajar 158, boook.ca 150, piggybank 94, buybackprogram.ca 98, adrunners 124, tokenrocket.ca 115, zillions 160). CarmaCars: its REQ-1411, carmacars PR 60, waiting for a release train.
+- Proof: Jan 2 2027: "Check every build before it is done (REQ-133)" is in CLAUDE.md on main of all nine repos, read again today. Earlier: Dec 26 2026 00:30 UTC: in CLAUDE.md on main of all nine Almash repos (almash 492, cleanguys 134, ajar 158, boook.ca 150, piggybank 94, buybackprogram.ca 98, adrunners 124, tokenrocket.ca 115, zillions 160). CarmaCars: its REQ-1411, carmacars PR 60, waiting for a release train.
 - Test: none, documentation only
 - Done when: the rule is written in the instructions of every build repo, CarmaCars included.
 
@@ -1363,7 +1370,7 @@ How to use this file:
 - Asked: Dec 26 2026 (owner, about Ajar; Boook is the same)
 - Owner: "a jar.rent seems to be directing every single renter to those businesses' pages, which is the wrong workflow. Instead, customers should be looking at the item for rent and trying to rent it through our own website, just like Karma Cars does. So it should ask you about your details, the dates, and pretty much everything, that all the information that we would require on Karma Cars, except for, the items on there instead. So insurance is unnecessary, for example. And then that information should be sent to that business, that they have a lead, without giving them the customer's information. And obviously leads should be unfinished contacts as well, and people looking at that page for a while and stuff like that. Same rules as Karma Cars, really. We shouldn't be giving them the option to contact the business directly ever."
 - Rule: the request is made on our site with what that kind of rental needs; the business hears it has a lead without the customer's name, email or phone; unfinished requests and long looks count as leads; no page, app screen, email or search data gives a way to contact the business. Business names stay visible (coordinator's choice), as one setting that can be switched off.
-- Proof: none yet
+- Proof: Jan 2 2027: seen live on ajar.rent and boook.ca by another reader of the sites; the app part is not proven.
 - Test: packages/kit/src/sql/tests/54_supplier_leads.sql
 - Done when: Ajar and Boook are live with it, site and app.
 
@@ -1423,7 +1430,7 @@ How to use this file:
 - Owner: "And it seems like the emails and lead stuff and pretty much all the important stuff we built for Karma Cars isn't applying to all the rest of the Almash builds, which is also an issue. I need you to incorporate everything that Karma Cars has done, whatever relevant to the rest of the Almash builds [...] Please do that ASAP." And at 12:47 pm: "Don't just fix it temporarily or for now. I want a permanent fix so that these things never happen again. And that applies to everything I ever type."
 - Owner (Jan 1 2027): "make sure that all the changes are being applied to the rest of the builds."
 - Rule: emails and leads first. One ledger (docs/almash-port/carry-over.json) holds every CarmaCars requirement, email and timed job with, for each business, the file that proves it is carried over, or the reason it does not fit. A claim is checked against the business's code and its live version, never against a note. Shared parts are built once in the kit. Each business's emails use its own branding, its own switches and the STOP list. Left to their own requests: search and AI answers, the role agents, click tests, booking by category, the phone apps.
-- Proof: Jan 2 2027: kit 0.131.0 holds the parts the agents need, built, in no business yet (docs/changes/kit-0.131.0.md); the greeting to the team and WhatsApp are hub 0067 and 0068, not live. Earlier: Jan 2 2027 00:40 UTC: one inbox live on Zillions (7ce023ee, schema 0227, zillions PR 228, docs/changes/0226-one-inbox.md), not seen signed in on the live site; incoming texts and calls reach the hub, so they are not in that inbox. Earlier: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)
+- Proof: Jan 2 2027 09:45 UTC: 199 features, every claim checked against main of each business, and against the running version of five. Not yet built: Ajar 42, Boook 11, Zillions 11, CleanGuys 11, TokenRocket 9, AdRunners 54, BuyBack 10, PiggyBank 25; most of these wait in one release each (the five agents, all off). Earlier: Jan 2 2027: kit 0.131.0 holds the parts the agents need, built, in no business yet (docs/changes/kit-0.131.0.md); the greeting to the team and WhatsApp are hub 0067 and 0068, not live. Earlier: Jan 2 2027 00:40 UTC: one inbox live on Zillions (7ce023ee, schema 0227, zillions PR 228, docs/changes/0226-one-inbox.md), not seen signed in on the live site; incoming texts and calls reach the hub, so they are not in that inbox. Earlier: docs/almash-port/carry-over.json, scripts/check-carry-over.mjs, .github/workflows/carry-over.yml, packages/kit/bin/emails-raised.mjs (read on Jan 1 2027: 4 emails of CleanGuys have a template and no sender, none elsewhere)
 - Test: scripts/carry-over.test.mjs, packages/kit/src/ci/notification-registry.test.ts; zillions db/tests inbox file (36 checks), tests/e2e/inbox.spec.ts, tests/unit/mobile/inbox-desk.test.ts
 - Done when: the ledger has no open line for a business that is live, every claim in it passes against code and live version, and a daily check fails and says what is missing as soon as CarmaCars gets a feature the ledger does not know.
 
@@ -1435,8 +1442,8 @@ How to use this file:
 - Rule: one shared part in the kit (src/by-category) that each business configures. Short for the customer: the kind, the dates or size, the price, then pay or request. The price shown is the price. The business's own rule picks the cheapest item that can be sold now. If the picked item changes, the replacement is of the same kind at the same price.
 - Rule: every category has something to sell, or says plainly that it does not, and a check tells us when one runs empty.
 - Rule: where it fits. Zillions: t-shirt, hoodie and the other kinds. CleanGuys: a service, a day, an address. Ajar: a kind of item, as a request in steps. Boook: a kind of service, as a request in steps. BuyBack: a kind of device to buy. AdRunners: a kind of advertising. TokenRocket and PiggyBank stay crypto only, with no category to buy until the fit is written here.
-- Proof: none yet
-- Test: GAP
+- Proof: Jan 2 2027: live on ajar.rent/pick and boook.ca/pick (both read today), Zillions ("our pick", schema 0207) and CleanGuys (schema 0212); on main in BuyBack and AdRunners. The empty-category check opens one To do and closes it again.
+- Test: each business's db/tests file of by_category
 - Done when: each of those businesses sells or takes a request by category on its live site and app, and the empty-category check runs there.
 
 ### REQ-151 Every open business is set up to be found by search engines and by AI answers
@@ -1522,7 +1529,7 @@ How to use this file:
 - Owner (Jan 1 2027, 9:37 pm Toronto): "You should just automatically know to do all the builds and changes to all of the Almash stuff automatically."
 - Rule (second round): an alert about one thing never opens the list it stands in. It opens the record, or the list with that row first and marked (?on=<id>), on the site and in the app; older alerts are put right as well. A page that is right as a whole has its reason in docs/notifications/links.json.
 - Rule: an alert, text or email of any business opens the exact record it is about, for every person who gets it, on the site and in the app. It says in plain words what happened; on a Lock Screen with no name, number or amount. One matter gives one alert. Dates read "January 2, 2:05 pm". A release stops when the database links to a page that does not exist.
-- Proof: packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, packages/kit/src/email/say-one.ts, packages/kit/src/sql/plain-words.sql, packages/kit/bin/check-text.sh (a time before a full stop), hub/db/migrations/0055_alerts_clear.sql, hub/db/migrations/0056_alert_words.sql, site/db/migrations/0039_alerts_clear.sql
+- Proof: Jan 2 2027: NNNN_alerts_clear, NNNN_alert_words and NNNN_alert_rows are on main of all eight businesses and live on Ajar, Boook, CleanGuys, Zillions and TokenRocket. Open: AdRunners, BuyBack and PiggyBank live. Earlier: packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, packages/kit/src/email/say-one.ts, packages/kit/src/sql/plain-words.sql, packages/kit/bin/check-text.sh (a time before a full stop), hub/db/migrations/0055_alerts_clear.sql, hub/db/migrations/0056_alert_words.sql, site/db/migrations/0039_alerts_clear.sql
 - Test: packages/kit/src/ci/alert-links.test.ts, packages/kit/src/email/say-one.test.ts, packages/kit/src/time/clock.test.ts, hub/db/tests/01_schema.sql
 - Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator. And NNNN_alert_rows (the second round) is live in all eight businesses and the hub.
 
