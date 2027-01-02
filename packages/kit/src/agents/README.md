@@ -50,3 +50,5 @@ with `pass_to`, twice at most. A tool of a preview-only desk may carry `"preview
 `FIVE.md` has the whole example and the order on the server.
 
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.
+
+What our people tell customers, kept for the agents and the website: `KNOWLEDGE.md`.

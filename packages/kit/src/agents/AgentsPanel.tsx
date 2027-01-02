@@ -1,4 +1,4 @@
-import { STATUS_WORDS, SOURCE_WORDS, agentName, agentState, changeRows, day, desksOf, type AgentOverview, type AgentRole, type ChangeRow } from './model.ts';
+import { STATUS_WORDS, SOURCE_WORDS, agentName, agentState, changeRows, day, desksOf, knownParts, type AgentKnowledge, type AgentOverview, type AgentRole, type ChangeRow, type KnownLine } from './model.ts';
 
 // REQ-050: the Agents page, one for Admin and staff. Staff ask an agent and see their own requests; an Admin sees every agent, what
 // waits, what each run did, and switches agents on or off. A server component: `act` is the brand's server action, which passes
@@ -40,6 +40,39 @@ function DeskSettings({ r, many, act, timeZone }: { r: AgentRole; many: boolean;
   </>;
 }
 
+/** What our people tell customers, for every agent and the website: an Admin adds a line, takes one away, and picks when two answers differ. */
+function Known({ k, act, when }: { k: AgentKnowledge; act: (fd: FormData) => Promise<void>; when: (iso: string) => string }) {
+  const { differ, topics, off } = knownParts(k), s = k.scores;
+  const send = (r: KnownLine, action: 'know_on' | 'know_off', text: string) => <form action={act}><input type="hidden" name="action" value={action} /><input type="hidden" name="id" value={r.id} /><button type="submit" aria-label={`${text}: ${r.ask}`}>{text}</button></form>;
+  const marks = ([['tone', s.tone], ['useful', s.useful], ['next step', s.closing]] as const).filter(([, v]) => v !== null).map(([w, v]) => `${w} ${v}`).join(', ');
+  return <>
+    <h2 id="knowledge">What we tell customers</h2>
+    <p className="akag-small">The agents and the website answer from this list. Once a day they add what your team told customers. Nothing leaves it unless you take it away.{s.read > 0 && ` Last 7 days: ${s.read} ${s.read === 1 ? 'conversation' : 'conversations'} read${marks && `. Marks out of 5: ${marks}`}.`}</p>
+    {differ.map((r) => <div key={r.id} className="akag-card" data-testid="two-answers">
+      <h3>Two answers differ: {r.ask}</h3>
+      <p><strong>In use:</strong> {r.instead_of ?? 'no answer now'}</p>
+      <p><strong>Your team said, {when(r.at)}:</strong> {r.answer}</p>
+      {send(r, 'know_on', 'Use the new answer')}{send(r, 'know_off', 'Keep the one in use')}
+    </div>)}
+    {topics.length === 0 ? <p className="akag-empty">Nothing yet. Add the first answer below.</p> : <div className="akag-card" data-testid="known">
+      {topics.map(([topic, rows]) => <details key={topic}><summary>{topic}: {rows.length}</summary>
+        <ul className="akag-calls">{/* order: as the questions came in, the database's */}{rows.map((r) => <li key={r.id}><strong>{r.ask}</strong> {r.answer}{' '}
+          <span className="akag-small">{r.origin === 'admin' ? 'Written by an Admin' : 'From your team'}, for the agents{r.website ? ' and the website' : ' only'}, {when(r.at)}{r.taught_again > 0 && `, said again ${r.taught_again === 1 ? 'once' : `${r.taught_again} times`}`}</span>
+          {r.missed !== null && <span className="akag-status--failed"> Wrong in the last test{r.missed && `: ${r.missed}`}</span>}
+          {send(r, 'know_off', 'Take away')}</li>)}</ul></details>)}
+    </div>}
+    {off.length > 0 && <details><summary>Taken away: {off.length}</summary><ul className="akag-calls">{off.map((r) => <li key={r.id}><strong>{r.ask}</strong> {r.answer}{send(r, 'know_on', 'Put it back')}</li>)}</ul></details>}
+    <details><summary>Add an answer</summary>
+      <form action={act} className="akag-card"><input type="hidden" name="action" value="know_add" />
+        <label>Topic<input name="topic" required minLength={3} maxLength={40} autoComplete="off" /></label>
+        <label>What a customer asks<input name="ask" required minLength={8} maxLength={200} autoComplete="off" /></label>
+        <label>What we answer<textarea name="answer" rows={3} required minLength={12} maxLength={500} /></label>
+        {k.settings.length > 0 && <div className="akag-small"><p>For a price write its name, so it stays right when the setting changes:</p><ul className="akag-calls">{k.settings.map((t) => <li key={t.write}><code>{t.write}</code> {t.about}, now {t.now}</li>)}</ul></div>}
+        <label className="akag-check"><input type="checkbox" name="website" value="yes" defaultChecked /> The website says it too</label>
+        <button type="submit">Add</button></form></details>
+  </>;
+}
+
 export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { d: AgentOverview; act: (fd: FormData) => Promise<void>; notice?: { text: string; bad?: boolean } | null; timeZone?: string }) {
   const on = d.roles.filter((r) => r.enabled).flatMap(desksOf), label = (role: string) => agentName(d.roles, role);
   return (
@@ -71,6 +104,7 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
             </>}
           </li>))}
       </ul>
+      {d.knowledge && <Known k={d.knowledge} act={act} when={(iso) => day(iso, timeZone)} />}
       {d.admin && d.did && <AgentChanges rows={changeRows(d, timeZone)} act={act} />}
       <h2>{d.admin ? 'What the agents did' : 'Your requests, and what your agent gave to a person'}</h2>
       {d.items.length === 0 ? <p className="akag-empty">Nothing yet.</p> : (

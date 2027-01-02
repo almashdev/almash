@@ -22,7 +22,7 @@ export interface SiteAnswer { by: 'code' | 'ai'; reply: string; topic: string }
 
 /** What rules.ts says when no rule of the code has an answer. */
 export const NO_RULE = 'no rule matched the question';
-const MAX_FACTS = 24_000;
+const MAX_FACTS = 24_000, MAX_KNOWN = 40;
 
 const plain = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{N}$%'.]+/gu, ' ').replace(/\.(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 const numbers = (s: string) => [...s.replace(/(\d),(?=\d{3}\b)/g, '$1').matchAll(/\d+(?:[.:]\d+)?/g)].map((m) => m[0]);
@@ -43,12 +43,18 @@ const share = (own: string[], known: Set<string>) => (own.length ? own.filter((w
 const CONTACT = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|(\d[\s().-]{0,3}){9,}\d/i;
 const links = (s: string) => [...s.matchAll(/(?:https?:\/\/|www\.)[^\s)"'<>]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|ca|net|org|io|co|app|rent|ink|cards|info|shop|site)\b[^\s)"'<>]*/gi)].map((m) => m[0].toLowerCase().replace(/[.,;:!?]+$/, ''));
 
-/** Everything the AI may use: the facts block and each FAQ answer that is not in it yet. */
+/** What our people tell customers about this question, as FAQ lines: the ones with its words first, and the newest when there is room. */
+function knownLines(b: BrandChat, text: string): string[] {
+  const asked = stems(plain(text)), fits = (k: { ask: string; answer: string }) => [...stems(plain(`${k.ask} ${k.answer}`))].filter((w) => asked.has(w)).length;
+  return (b.known ?? []).map((k, i) => ({ k, i, n: fits(k) })).sort((x, y) => y.n - x.n || y.i - x.i).slice(0, MAX_KNOWN).map(({ k }) => `Q: ${k.ask} A: ${k.answer}`.replace(/\s+/g, ' '));
+}
+/** Everything the AI may use: the facts block, each FAQ answer that is not in it yet, and what our people tell customers. */
 export function siteFacts(b: BrandChat, input: Pick<AgentInput, 'text' | 'page' | 'item'>): string {
   const facts = b.facts({ text: input.text, page: input.page, item: input.item });
   const have = plain(facts);
   const more = (b.faqs ?? []).map((f) => { try { return `${f.topic}: ${f.reply()}`; } catch { return ''; } }).filter((x) => x && !have.includes(plain(x.slice(x.indexOf(': ') + 2))));
-  return [facts, ...new Set(more)].join('\n').slice(0, MAX_FACTS);
+  const known = knownLines(b, input.text).join('\n');
+  return `${[facts, ...new Set(more)].join('\n').slice(0, MAX_FACTS - known.length)}${known && `\n${known}`}`;
 }
 
 interface Fact { text: string; about: string }
