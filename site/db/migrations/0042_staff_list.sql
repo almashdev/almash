@@ -16,6 +16,10 @@ begin
     on conflict (id) do update set email = excluded.email, name = coalesce(v_name, s.name), role = excluded.role, active = true, hub_mv = coalesce(excluded.hub_mv, s.hub_mv);
   else
     update app.staff set active = v_on, role = coalesce(v_role, role), hub_mv = coalesce(v_mv, hub_mv) where id = v_id;
+    -- nobody yet: kept as ended, so a sign-in that was under way at that moment opens nothing
+    if not found and v_email is not null then
+      insert into app.staff (id, email, name, role, active, hub_mv) values (v_id, v_email, coalesce(v_name, v_email), coalesce(v_role, 'staff'), false, v_mv) on conflict do nothing;
+    end if;
   end if;
   if not v_on then
     update app.todo set assignee = null where assignee = v_id and done_at is null;
@@ -23,6 +27,20 @@ begin
   end if;
   insert into app.audit_log (actor, action, subject, detail) values ('hub', 'staff_sync', v_id::text, jsonb_build_object('active', v_on, 'mv', v_mv));
   return jsonb_build_object('ok', true);
+end $$;
+
+-- A sign-in with an older membership than the one kept here is refused: the hub ended it while the person was signing in.
+create or replace function app.staff_sign_in(p jsonb) returns jsonb language plpgsql security definer set search_path = app, pg_temp as $$
+declare v_owner boolean := coalesce((p->>'owner')::boolean, false); v_mv integer := (p->>'mv')::integer; k app.staff;
+  v_role text := case when v_owner or p->>'role' in ('admin', 'almash_admin') then 'admin' else 'staff' end;
+begin
+  select * into k from app.staff where id = (p->>'id')::uuid for update;
+  if not v_owner and (v_mv < k.hub_mv or (v_mv = k.hub_mv and not k.active)) then return jsonb_build_object('refused', true); end if;
+  insert into app.staff as s (id, email, name, role, owner, active, last_sign_in_at)
+  values ((p->>'id')::uuid, lower(p->>'email'), p->>'name', v_role, v_owner, true, now())
+  on conflict (id) do update set email = excluded.email, name = excluded.name, role = excluded.role, owner = excluded.owner, active = true, last_sign_in_at = now();
+  insert into app.audit_log (actor, action, subject) values (p->>'id', 'sign_in', 'hub');
+  return jsonb_build_object('id', p->>'id', 'role', v_role);
 end $$;
 
 create function app.internal_staff_mv(p_staff uuid) returns integer language sql stable security definer set search_path = app, pg_temp as $$

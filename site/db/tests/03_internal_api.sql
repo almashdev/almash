@@ -55,6 +55,10 @@ select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:han
 select test.eq('an older message does not bring them back', (select active from app.staff where id = test.id('staff:hana')), false);
 select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:hana'), 'email', 'hana@example.test', 'name', 'Hana', 'role', 'finance', 'status', 'active', 'mv', 8));
 select test.eq('a role this site does not have opens nothing', (select active from app.staff where id = test.id('staff:hana')), false);
+select test.eq('a sign-in that was under way when they were ended is refused', app.staff_sign_in(jsonb_build_object('id', test.id('staff:hana'), 'email', 'hana@example.test', 'name', 'Hana', 'role', 'staff', 'mv', 6))->>'refused', 'true');
+select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:new'), 'email', 'new@example.test', 'role', 'staff', 'status', 'ended', 'mv', 3));
+select test.eq('also for somebody who never signed in before', app.staff_sign_in(jsonb_build_object('id', test.id('staff:new'), 'email', 'new@example.test', 'name', 'New', 'role', 'staff', 'mv', 2))->>'refused', 'true');
+select test.eq('a later membership signs in', app.staff_sign_in(jsonb_build_object('id', test.id('staff:new'), 'email', 'new@example.test', 'name', 'New', 'role', 'staff', 'mv', 4))->>'role', 'staff');
 select app.internal_staff_sync(jsonb_build_object('staff_id', test.id('staff:hana'), 'email', 'hana@example.test', 'name', 'Hana', 'role', 'staff', 'status', 'active', 'mv', 9));
 select test.eq('a newer message lets them back in', (select active from app.staff where id = test.id('staff:hana')), true);
 update app.staff set sessions_from = now() - interval '2 hours' where id = test.id('staff:hana');
