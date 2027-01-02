@@ -61,7 +61,7 @@ export interface Words {
   retry: string; remove: string; photo: (n: number) => string;
   over: (n: number, max: number) => string;
   /** the line under the picker, and the tray's */
-  progress: (sent: number, total: number) => string; allSent: (n: number) => string; needs: (n: number) => string; tray: (n: number) => string; noConnection: string;
+  progress: (sent: number, total: number) => string; allSent: (n: number) => string; needs: (n: number) => string; tray: (n: number) => string; noConnection: string; stuck: string; hide: string;
   saves: (label: string) => string; notSaved: (label: string) => string; lost: (n: number) => string;
   open: string; again: string; without: string; discard: string; keep: string; discardSure: (label: string) => string;
 }
@@ -78,6 +78,7 @@ export const WORDS: Words = {
   progress: (sent, total) => `${sent} of ${total} sent. You can carry on.`, allSent: (n) => `${n} photo${s(n)} sent.`,
   needs: (n) => `${n} not sent. Retry or remove ${n === 1 ? 'it' : 'them'}.`,
   tray: (n) => `Sending ${n} photo${s(n)}`, noConnection: 'waiting for a connection',
+  stuck: 'Not sent yet. It goes on by itself, you can carry on.', hide: 'Hide',
   saves: (l) => `${l} saves when its photos arrive`, notSaved: (l) => `${l} is not saved`,
   lost: (n) => `${n} photo${s(n)} did not stay on this device. Open it to add ${n === 1 ? 'it' : 'them'} again.`,
   open: 'Open', again: 'Try again', without: 'Save without', discard: 'Discard', keep: 'Keep', discardSure: (l) => `Discard ${l} and its photos?`
