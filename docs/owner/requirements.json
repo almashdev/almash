@@ -1788,6 +1788,18 @@
     "test": "packages/kit/src/ci/alert-links.test.ts, packages/kit/src/email/say-one.test.ts, packages/kit/src/time/clock.test.ts, hub/db/tests/01_schema.sql"
   },
   {
+    "id": "REQ-157",
+    "title": "Every lead in every business can be served",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 02:37 UTC (Toronto Jan 1 21:37)",
+    "owner_quote": "\"It seems like a lot of the Almash stuff, leads cannot be actually serviced, which is not good. You have to work on being able to service all of the\" (the message stops there)",
+    "rule": null,
+    "done_when": "for each business, no real lead sits without a next step that can be carried out, and the counts show it.",
+    "proof": "infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it)",
+    "test": "GAP"
+  },
+  {
     "id": "REQ-155",
     "title": "Every live page of every business is offered to Google, Bing and Brave, and we see what they take",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
