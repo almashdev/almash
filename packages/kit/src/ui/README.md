@@ -20,4 +20,4 @@ Swap `<input type="date">` for `<DateField>` from `@almash/kit/ui/date-field` an
 
 A `ref` that sets `.value` or `.min` on the input does not work: use state or `DateRangeField`. The fields need JavaScript. Dates only: a time stays the brand's own field.
 
-The calendar is a sheet on a phone and sits beside the field on a computer. Keys: Down opens it, arrows move by day and week, Home and End by week ends, Page Up and Down by month (with Shift by year), Escape closes. A field also takes a typed date. Colours: `--df-accent`, `--df-accent-ink`, `--df-range`, `--df-bg`, `--df-ink`, `--df-muted`, `--df-line`, `--df-radius`.
+The calendar is a sheet on a phone and sits beside the field on a computer. A phone's box takes a typed date (digits only are enough) and the calendar button opens the sheet. Keys: Down opens it, arrows move by day and week, Home and End by week ends, Page Up and Down by month (with Shift by year), Escape closes. A field also takes a typed date. Colours: `--df-accent`, `--df-accent-ink`, `--df-range`, `--df-bg`, `--df-ink`, `--df-muted`, `--df-line`, `--df-radius`.

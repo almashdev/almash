@@ -3,7 +3,7 @@
 // YYYY-MM-DD. Styles: "@almash/kit/ui/date-field.css". The calendar opens beside the field on a computer and as a sheet on a phone.
 import { useEffect, useId, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { FAR_FUTURE, FAR_PAST, MONTHS, WEEKDAYS, addDays, addMonths, allowed, clamp, isDay, longDay, pickRange, pretty, problem, sameDayIn, typedDay, weekday, type Limits } from './date-field-logic.ts';
+import { FAR_FUTURE, FAR_PAST, MONTHS, WEEKDAYS, addDays, addMonths, allowed, clamp, longDay, pickRange, pretty, problem, sameDayIn, typedDay, weekday, type Limits } from './date-field-logic.ts';
 
 const PHONE = '(max-width: 43.99rem)';
 const ICON = <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14v11H3zM3 9h14M6.5 3v4M13.5 3v4" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>;
@@ -35,7 +35,10 @@ function Calendar({ months, from, to, limits, onPick }: { months: 1 | 2; from: s
     root.current?.querySelector<HTMLButtonElement>(`[data-date="${focus}"]`)?.focus({ preventScroll: true });
   });
 
-  const show = (month: string) => { setView(month); setFocus(clamp(sameDayIn(focus, month), min, max)); };
+  const show = (wanted: string) => {
+    const month = clamp(wanted, min.slice(0, 7), max.slice(0, 7));
+    setView(month); setFocus(clamp(sameDayIn(focus, month), min, max));
+  };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const day = (e.target as HTMLElement).dataset.date;
     if (!day) return;
@@ -53,7 +56,10 @@ function Calendar({ months, from, to, limits, onPick }: { months: 1 | 2; from: s
       <div className="df-cal__head">
         <button type="button" className="df-cal__step" aria-label="Previous month" disabled={shown <= min.slice(0, 7)} onClick={() => show(addMonths(shown, -1))}><Arrow d="M12.5 4l-6 6 6 6" /></button>
         <select aria-label="Month" value={shown.slice(5)} onChange={(e) => show(`${year}-${e.target.value}`)}>
-          {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
+          {MONTHS.map((m, i) => {
+            const n = String(i + 1).padStart(2, '0'), month = `${year}-${n}`;
+            return month < min.slice(0, 7) || month > max.slice(0, 7) ? null : <option key={m} value={n}>{m}</option>;
+          })}
         </select>
         <select aria-label="Year" value={year} onChange={(e) => show(`${e.target.value}-${shown.slice(5)}`)}>
           {Array.from({ length: Number(max.slice(0, 4)) - Number(min.slice(0, 4)) + 1 }, (_, i) => Number(min.slice(0, 4)) + i).map((y) => <option key={y} value={y}>{y}</option>)}
@@ -100,7 +106,7 @@ interface End extends Native { value?: string; defaultValue?: string; min?: stri
 
 /** One or two day fields that share one calendar. Each end is a visible text box (typed or picked) and a hidden box that holds
  *  the name and the YYYY-MM-DD. The hidden box is the one that changes, so `onChange`, form listeners and KeepForm see a real event. */
-function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabledDates?: readonly string[] }) {
+function Dates({ ends, max, disabledDates, onValues }: { ends: End[]; max?: string; disabledDates?: readonly string[]; onValues?: (v: string[]) => void }) {
   const auto = useId();
   const range = ends.length === 2;
   const phone = usePhone();
@@ -116,6 +122,8 @@ function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabl
   const pop = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLElement | null>(null);
   const grab = useRef(true);
+  const batch = useRef(false); // several boxes are being written: report them once, after
+  const [title, setTitle] = useState('');
 
   const limits = (i: number): Limits => ({ min: ends[i]!.min || undefined, max, disabled: disabledDates });
   const setAt = <T,>(a: T[], i: number, v: T) => a.map((x, j) => (j === i ? v : x));
@@ -130,6 +138,20 @@ function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabl
     const v = e.target.value;
     setInner((a) => setAt(a, i, v));
     ends[i]!.onChange?.(e);
+    if (!batch.current) onValues?.(setAt(values, i, v));
+  };
+  const writeAll = (next: string[]) => {
+    batch.current = true;
+    next.forEach((v, i) => { if (v !== values[i]) write(i, v); });
+    batch.current = false;
+    if (next.some((v, i) => v !== values[i])) onValues?.(next);
+  };
+  // the field's own words, from its label (`label`, the brand's <label> around it or one pointing at it)
+  const nameOf = (i: number) => {
+    const own = fields.current[i]?.labels?.[0];
+    const copy = own?.cloneNode(true) as HTMLElement | undefined;
+    copy?.querySelectorAll('.df, .df-pop, select').forEach((x) => x.remove());
+    return ends[i]!['aria-label'] || copy?.textContent?.trim() || '';
   };
 
   // the browser's own "cannot send" message, for typed text and for a value the page set that is outside the limits
@@ -137,11 +159,10 @@ function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabl
     ends.forEach((_, i) => fields.current[i]?.setCustomValidity(problem(typing[i]!, values[i]!, limits(i), i === 1 ? values[0] : '')));
     // a field wrapped in the brand's own <label> is named by its words, not by the calendar button's too
     ends.forEach((end, i) => {
-      const el = fields.current[i], wrap = el?.closest('label');
-      if (!el || !wrap || end.label || end['aria-label'] || end['aria-labelledby']) return;
-      const copy = wrap.cloneNode(true) as HTMLElement;
-      copy.querySelectorAll('.df, .df-pop, select').forEach((x) => x.remove());
-      el.setAttribute('aria-label', copy.textContent?.trim() || 'Date');
+      const el = fields.current[i], name = nameOf(i);
+      if (!el || !name) return;
+      el.parentElement?.querySelector('.df__open')?.setAttribute('aria-label', `Open calendar: ${name}`);
+      if (el.closest('label') && !end['aria-labelledby']) el.setAttribute('aria-label', name);
     });
   });
   // a reset form goes back to what the page started with
@@ -156,7 +177,7 @@ function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabl
   const close = (focus = true) => { setOpen(null); setSaid(''); if (focus) back.current?.focus({ preventScroll: true }); };
   const show = (i: 0 | 1, from: HTMLElement, takeFocus: boolean) => {
     if (ends[i]!.disabled || ends[i]!.readOnly) return;
-    back.current = from; grab.current = takeFocus; setSaid('');
+    back.current = from; grab.current = takeFocus; setSaid(''); setTitle(nameOf(i));
     // inside an open <dialog> the calendar must be in the dialog, or it is drawn behind it
     setHost(from.closest('dialog[open]') ?? document.body);
     setOpen(i);
@@ -193,9 +214,7 @@ function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabl
     if (!range) { write(0, day); close(); return; }
     const r = pickRange({ from: values[0]!, to: values[1]! }, open!, day, { min: ends[0]!.min, max, disabled: disabledDates });
     if (r.refused) return setSaid(r.refused);
-    // the last day first: a page that fills it in when the first day changes then has the last word
-    if (r.to !== values[1]) write(1, r.to);
-    if (r.from !== values[0]) write(0, r.from);
+    writeAll([r.from, r.to]);
     if (r.next === null) return close();
     setSaid(r.next ? 'Now pick the last day.' : 'Now pick the first day.'); setOpen(r.next); back.current = fields.current[1] ?? back.current;
   };
@@ -210,15 +229,18 @@ function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabl
   const sheet = open === null ? null : (
     <>
       {phone && <div className="df-scrim" onClick={() => close()} />}
-      <div className="df-pop" role="dialog" aria-modal={phone || undefined} aria-label={range ? 'Choose the first and last day' : 'Choose a date'} ref={pop} onKeyDown={trap}>
+      <div className="df-pop" role="dialog" aria-modal={phone || undefined} aria-label={range ? 'Choose the first and last day' : title ? `Choose a date: ${title}` : 'Choose a date'} ref={pop} onKeyDown={trap}>
         {range && <div className="df-pop__sides">{(['First day', 'Last day'] as const).map((word, i) => (
-          <button key={word} type="button" className="df-pop__side" aria-pressed={open === i} onClick={() => { setOpen(i as 0 | 1); setSaid(''); }}>
+          <button key={word} type="button" className="df-pop__side" aria-pressed={open === i} onClick={() => {
+              setOpen(i as 0 | 1); setSaid('');
+              requestAnimationFrame(() => pop.current?.querySelector<HTMLButtonElement>('[data-date][tabindex="0"]')?.focus({ preventScroll: true }));
+            }}>
             <small>{typeof ends[i]!.label === 'string' ? ends[i]!.label : word}</small>{values[i] ? pretty(values[i]!) : 'Pick a day'}
           </button>))}</div>}
         <CalendarFor take={grab} months={range && !phone ? 2 : 1} from={values[0]!} to={range ? values[1]! : values[0]!} limits={range ? { min: ends[0]!.min, max, disabled: disabledDates } : limits(0)} onPick={pick} />
         <p className="df-pop__said" role="status">{said}</p>
         <div className="df-pop__foot">
-          <button type="button" className="df-pop__clear" onClick={() => { setTyping(ends.map(() => null)); ends.forEach((_, i) => write(i, '')); close(); }}>Clear</button>
+          <button type="button" className="df-pop__clear" onClick={() => { setTyping(ends.map(() => null)); writeAll(ends.map(() => '')); close(); }}>Clear</button>
           <button type="button" className="df-pop__done" onClick={() => close()}>Done</button>
         </div>
       </div>
@@ -234,22 +256,29 @@ function Dates({ ends, max, disabledDates }: { ends: End[]; max?: string; disabl
         const field = (
           <div className="df" ref={(el) => { boxes.current[i] = el; }}>
             <input {...rest} ref={(el) => { fields.current[i] = el; }} id={id} type="text" className={`df__text ${className ?? 'df__input'}`} data-keep="off" autoComplete="off"
-              inputMode={phone ? 'none' : 'numeric'} placeholder={placeholder ?? 'YYYY-MM-DD'} disabled={disabled} readOnly={readOnly} autoFocus={autoFocus}
+              inputMode="numeric" placeholder={placeholder ?? 'YYYY-MM-DD'} disabled={disabled} readOnly={readOnly} autoFocus={autoFocus}
               aria-haspopup="dialog" value={typing[i] ?? (value ? pretty(value) : '')}
-              onClick={(e) => { onClick?.(e); show(i as 0 | 1, e.currentTarget, phone); }}
+              // a phone's box is for typing: the sheet would cover the keyboard, so there the calendar button opens it
+              onClick={(e) => { onClick?.(e); if (!phone) show(i as 0 | 1, e.currentTarget, false); }}
               onFocus={(e) => {
                 onFocus?.(e);
-                if (phone || readOnly || !value) return;
+                if (readOnly || !value) return;
                 // the words become the typed form at once, selected, so typing or a paste replaces the whole date
                 const el = e.currentTarget;
                 el.value = value; el.select();
                 setTyping((a) => setAt(a, i, value));
               }}
-              onChange={(e) => { const text = e.target.value; setTyping((a) => setAt(a, i, text)); write(i, typedDay(text)); }}
-              onBlur={(e) => { setTyping((a) => (a[i] && !typedDay(a[i]!) ? a : setAt(a, i, null))); onBlur?.(e); }}
+              onChange={(e) => {
+                const text = e.target.value;
+                setTyping((a) => setAt(a, i, text));
+                // while it is partly typed the last good day stays ("2027-01-1" is on its way to the 18th)
+                if (!text.trim() || /^\d{4}\D?\d{2}\D?\d{2}$/.test(text.trim())) { const day = typedDay(text); if (day || !text.trim()) write(i, day); }
+              }}
+              onBlur={(e) => { const day = typedDay(typing[i] ?? ''); if (day) write(i, day); setTyping((a) => (a[i] && !typedDay(a[i]!) ? a : setAt(a, i, null))); onBlur?.(e); }}
               onKeyDown={(e) => {
                 onKeyDown?.(e);
-                if (e.key === 'ArrowDown' || (phone && (e.key === 'Enter' || e.key === ' '))) { e.preventDefault(); show(i as 0 | 1, e.currentTarget, true); }
+                if (e.key === 'Enter') { const day = typedDay(typing[i] ?? ''); if (day) write(i, day); }
+                if (e.key === 'ArrowDown') { e.preventDefault(); show(i as 0 | 1, e.currentTarget, true); }
                 else if (e.key === 'Tab' || e.key === 'Enter') setOpen(null);
               }} />
             <input type="text" hidden ref={(el) => { held.current[i] = el; }} name={name} form={form} disabled={disabled} value={value} onChange={(e) => changed(i, e)} />
@@ -287,19 +316,9 @@ export interface DateRangeFieldProps {
   onChange?: (v: { from: string; to: string }) => void;
 }
 export function DateRangeField({ startName = 'start', endName = 'end', startLabel = 'First day', endLabel = 'Last day', start, end, defaultStart, defaultEnd, min, max, disabledDates, required, disabled, className, onChange }: DateRangeFieldProps) {
-  // what the last typed box said, so typing reports the pair too
-  const now = useRef({ from: start ?? defaultStart ?? '', to: end ?? defaultEnd ?? '' });
-  if (start !== undefined) now.current.from = start;
-  if (end !== undefined) now.current.to = end;
-  const told = (k: 'from' | 'to') => (e: ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value;
-    if (v && !isDay(v)) return;
-    now.current = { ...now.current, [k]: v };
-    onChange?.(now.current);
-  };
   const shared = { required, disabled, className, min };
-  return <Dates max={max} disabledDates={disabledDates} ends={[
-    { ...shared, name: startName, label: startLabel, value: start, defaultValue: defaultStart, onChange: told('from') },
-    { ...shared, name: endName, label: endLabel, value: end, defaultValue: defaultEnd, onChange: told('to') },
+  return <Dates max={max} disabledDates={disabledDates} onValues={([from = '', to = '']) => onChange?.({ from, to })} ends={[
+    { ...shared, name: startName, label: startLabel, value: start, defaultValue: defaultStart },
+    { ...shared, name: endName, label: endLabel, value: end, defaultValue: defaultEnd },
   ]} />;
 }
