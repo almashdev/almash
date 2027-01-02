@@ -34,7 +34,7 @@ create function pg_temp.hb(p_deployed timestamptz, p_now timestamptz) returns bo
   update app.heal_server_state set deployed_at = p_deployed; perform app.heal_tidy(p_now);
   return (select keep_open from app.heal_incident where fingerprint = 'hb:build'); end $$;
 select test.eq('the old build that came back settles nothing', pg_temp.hb('2027-01-01 11:58+00', '2027-01-09 12:00+00'), true);
-select test.eq('a later build settles nothing on its first day', pg_temp.hb('2027-01-08 13:00+00', '2027-01-09 12:00+00'), true);
-select test.eq('after a day it does', pg_temp.hb('2027-01-08 11:00+00', '2027-01-09 12:00+00'), false);
+select test.eq('a later build settles nothing in its first hour', pg_temp.hb('2027-01-09 11:30+00', '2027-01-09 12:00+00'), true);
+select test.eq('after an hour it does', pg_temp.hb('2027-01-09 10:30+00', '2027-01-09 12:00+00'), false);
 delete from app.heal_incident where fingerprint = 'hb:build';
 update app.heal_server_state set deployed_at = null;
