@@ -1,4 +1,4 @@
--- 50: what a waiting person wrote reaches the list and the owner's email, one case for each way in (0062, REQ-141); and the hub
+-- 50: what a waiting person wrote reaches the list and the owner's email, one case for each way in (0063, REQ-141); and the hub
 -- knows when that email was delivered.
 select test.suite('50 waiting words');
 update hub.business set status = 'setup';
@@ -59,8 +59,11 @@ select test.ok('the email has them', pg_temp.mail() like '%New lead from contact
 -- the words of a To do on the same page, for a role that answers customers
 select pg_temp.feed(pg_temp.row('L2', 'agent_handback', '/staff/leads/2', 'AG-91 needs a person: Lead Blake', 'They ask for a price we do not list.'), pg_temp.row('L3', 'task', '/staff/leads/3', 'A message waited', 'They wrote: Is it still there?', 'support'),
   pg_temp.row('L3f', 'task', '/staff/leads/3', 'Money', 'For finance only', 'finance'));
-select test.eq('a lead shows what the agent said about it', pg_temp.words('leads/2'), 'lead: They ask for a price we do not list.');
+select test.eq('what an agent wrote for one role is not shown to the others', pg_temp.words('leads/2', 'ww_sales'), 'lead: -');
 select test.eq('and the person''s words before the next step, nothing for finance', pg_temp.words('leads/3'), 'lead: They wrote: Is it still there? Call back');
+
+select pg_temp.feed(pg_temp.row('L2n', 'agent_handback', '/staff/leads/2', 'A lead for a person', 'They ask for a price we do not list.', null));
+select test.eq('what is for everybody is', pg_temp.words('leads/2', 'ww_sales'), 'lead: They ask for a price we do not list.');
 
 -- a text and a voicemail on the shared line
 insert into hub.comms_line (id, e164, label) values ('ww-line', '+15550100090', 'Test line') on conflict do nothing;
@@ -73,7 +76,11 @@ update hub.business set status = 'live' where slug = (select business from hub.t
 select app.waiting_tick(pg_temp.t('6 minutes'));
 select test.ok('a text: the last ones, oldest first', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')) like 'They wrote: hello? / Is order 12 ready? From %', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')));
 select test.eq('a voicemail', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100192')), 'They said: Please call me about the key. The Support agent stopped.');
-select test.ok('the email has both, and no number', pg_temp.mail() like '%Is order 12 ready?%' and pg_temp.mail() like '%about the key%' and pg_temp.mail() !~ '5550100', pg_temp.mail());
+select test.ok('the email has both, and no number', pg_temp.mail() like '%Is order 12 ready?%' and pg_temp.mail() like '%about the key%' and pg_temp.mail() !~ '555', pg_temp.mail());
+-- three long ones: each is cut, and the newest is there
+select app.comms_record('+15550100090', jsonb_build_object('ext_id', 'ww-long-' || n, 'channel', 'text', 'direction', 'in', 'number', '+15550100191', 'status', 'received', 'body', b, 'text_length', length(b), 'at', now() - interval '10 minutes' + n * interval '1 minute')) from (values (1, repeat('first ', 100)), (2, repeat('second ', 90)), (3, 'The newest question ' || repeat('and more ', 60))) v(n, b);
+select app.waiting_tick(pg_temp.t('7 minutes'));
+select test.ok('a long earlier text does not cut the newest away', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')) ~ '^They wrote: first .* / second .* / The newest question and more', (select detail from hub.waiting where url = '/phone?thread=' || pg_temp.thread('+15550100191')));
 update hub.setting set value = value || to_jsonb((select business from hub.todo where ext_id like 'hub:reply:text:' || pg_temp.thread('+15550100191'))) where key = 'comms.off_line';
 select test.ok('a business that is not on the line gets no words of it', not exists (select 1 from app._waiting_todos() x where x.detail ~ 'Is order 12|about the key'));
 

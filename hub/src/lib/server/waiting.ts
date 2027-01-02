@@ -39,7 +39,7 @@ function part(got: { rows: Row[]; whole: boolean } | null, at: string, name: str
  *  nobody paid: it waits for us once it is paid. */
 const requestWaits = (r: Row) => (r.kind === 'order' && (r.status === 'new' || r.status === 'paid') ? r.status === 'paid' : r.status_group === 'new' && r.status !== 'quoted');
 
-/** The open To dos of a business, by id: what it no longer lists is closed there. `rows`: their words as they are now (0062), since
+/** The open To dos of a business, by id: what it no longer lists is closed there. `rows`: their words as they are now (0063), since
  *  an edited To do is not always in the business's changes. Null when it did not answer. */
 export async function readTodos(get: Get, business: string): Promise<Waiting['todos']> {
   const got = await all(get, business, '/todos?status=open&limit=200');
