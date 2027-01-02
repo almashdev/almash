@@ -55,6 +55,11 @@ test('a div before a header is walked past by React, so it is not the cause: a c
   // the server had a <Suspense> the browser has not: only React's comments differ, which a comparison cannot show
   assert.equal(p.fails([ext[1]!, ext[0]!, head, mark(), main('x'), mark('/$')], [el('header', ''), main('x')]).kind, 'crash');
 });
+test('a bare text in <body> is not taken for the cause either', () => {
+  const body = el('body', ''), p = page(body), head = el('header', ''), t = text('x'); head.parentNode = body; t.parentNode = body;
+  p.put(head, null); p.put(t, null, head);
+  assert.equal(p.fails([t, head, mark(), main('x'), mark('/$')], [el('header', ''), main('x')]).kind, 'crash');
+});
 test('the same inside an element of ours', () => {
   const body = el('body', ''), p = page(body), bar = el('div', 'bar'), m = main('x', bar); m.parentNode = body;
   p.put(m, null); p.put(m.childNodes[0]!, null); p.put(el('footer', ''), m); p.put(bar, m.childNodes[0]!);

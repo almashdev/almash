@@ -21,8 +21,7 @@ P.insertBefore=function(n,r){if(r&&r.parentNode!==this){w.__almashDomGuard.rescu
  *  put: what another script put in the page before React began. The browser's reader only adds at the end of an element that is still
  *  open (par: where each one stood then, a streamed part moves later), so a node put before another one, or in an element that was
  *  already closed, is not from our HTML. Left out: the head, React's own streamed parts (they go before a comment or a template) and,
- *  directly in <body>, what React walks past there without an error: anything but a text, or a div before a div of ours (nx: what stood
- *  after each one). Such a node is not the cause, so it never excuses a difference of ours.
+ *  directly in <body>, anything but a div before a div of ours (nx: what stood after each one): React walks past it. Such a node is not the cause, so it never excuses a difference of ours.
  *  A script of our own that adds elements before React runs counts as another script: a brand never does that.
  *  diff: the first place where what React took out and what it put in are not the same. others: nothing differs once put is left out.
  *  last: two parts that React draws again in one go are two errors over the same changes.
@@ -38,7 +37,7 @@ q.forEach(function(rs){rs.forEach(function(r){var x=r.nextSibling,late=!!x&&!(pa
 if(!r.addedNodes.length)return;A(r.addedNodes).forEach(function(n){par.set(n,r.target)});
 for(var t=r.target,i=0;t&&t!==b&&i<100;t=par.get(t)||t.parentNode,i++){if(t.nodeName==='HEAD'||t.nodeName==='HTML')return;if(!x&&shut.has(t))late=true}
 if(late)A(r.addedNodes).forEach(function(n){var y=x;if(r.target===b){nx.set(n,x);for(i=0;y&&nx.has(y)&&i<100;i++)y=nx.get(y)}
-if(p.length<20&&(r.target===b?n.nodeType===3||n.nodeName==='DIV'&&!!y&&y.nodeName==='DIV':n.nodeType!==8))p.push(n)})})});return p}
+if(p.length<20&&(r.target===b?n.nodeName==='DIV'&&!!y&&y.nodeName==='DIV':n.nodeType!==8))p.push(n)})})});return p}
 function shape(s){return (s||'').replace(new RegExp('\\p{L}[\\p{L}\\p{M}]*','gu'),function(x){var c=x.charAt(0);return c!==c.toLowerCase()?'A':'a'}).replace(new RegExp('\\p{N}','gu'),'9').replace(/[^\x20-\x7e]/g,function(c){return '\\u'+c.charCodeAt(0).toString(16)}).slice(0,60)}
 function name(n){if(n.nodeType!==1)return n.nodeType===3?'text':'comment';var c=((n.getAttribute&&n.getAttribute('class')||'').trim().split(/\s+/)[0]||'').slice(0,40);return n.nodeName.toLowerCase()+(c?'['+c+']':'')}
 function some(n,f){return f(n)||A(n.childNodes).some(function(c){return some(c,f)})}
