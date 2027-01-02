@@ -1,5 +1,5 @@
 -- 0065_whatsapp: WhatsApp on the shared line, and a message to one of our own people (REQ-161). See docs/changes/hub-0065.md.
--- Tests: hub/db/tests/52_whatsapp.sql. A WhatsApp message is a text that came another way: the same thread, so STOP, the waiting list, who answers and the
+-- Tests: hub/db/tests/53_whatsapp.sql. A WhatsApp message is a text that came another way: the same thread, so STOP, the waiting list, who answers and the
 -- limits are the ones of texts. Only the door a text leaves by is new:
 --   1. Their last message came by WhatsApp in the last 24 hours: ours goes there. Refused or failed: it goes as a text at once. No answer from the
 --      provider: nobody knows whether it went, so it waits for the delivery report, and goes as a text after 5 minutes without one.

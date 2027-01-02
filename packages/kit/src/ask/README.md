@@ -80,7 +80,9 @@ Work that started from a To do keeps that To do: it gets a line that says somebo
 
 The brief of each agent needs one rule: look on the site and at what the others asked first (`ask_check`), then ask one short question with your advice and two or three answers, and put `for` when staff can answer it.
 
-For the part `reach`, which sends on other channels:
+As tools with one payload each (`app.ask_person`, `app.ask_answer`): `src/agents/PARTS.md`.
+
+On the phone: with the part `reach`, apply `sql/ask-reach.sql.tmpl`, and the three calls below stay unused. They are for a channel of your own (Telegram):
 
 | Call | Arguments | Answer |
 |---|---|---|
@@ -88,4 +90,4 @@ For the part `reach`, which sends on other channels:
 | `app.ask_message(question, staff, channel, address, origin)` | `origin` is `https://host` | `{text, url, urgent, first_no, slots}` and the numbers are kept; null: nothing to send |
 | `app.ask_reply(channel, address, text)` | the proven sender | `{handled, reply}`; `handled: false`: an ordinary message |
 
-Just before it sends, `reach` checks that `app.ask_question.status` is still `open`. The name of an agent comes from `app.agent_name(key)` once that exists, else from its label.
+Just before it sends, that channel checks that `app.ask_question.status` is still `open`. The name of an agent comes from `app.agent_name(key)` once that exists, else from its label.

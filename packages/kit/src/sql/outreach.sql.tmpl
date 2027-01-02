@@ -483,7 +483,8 @@ begin
   if not exists (select 1 from app.outreach_message where mail_id = p_mail_id) then return true; end if;
   perform app._outreach_lock();
   select id into v_id from app.outreach_message where mail_id = p_mail_id and state = 'queued' for update;
-  if v_id is null or not app._outreach_leave(v_id, p_now) then return false; end if;
+  -- a sender that works on an old list asks again for one that went already
+  if v_id is null or exists (select 1 from app._outreach_mail(array[p_mail_id]) o where o.status = 'sent') or not app._outreach_leave(v_id, p_now) then return false; end if;
   update app.outreach_message set claimed_at = p_now where id = v_id;
   return true;
 end $$;

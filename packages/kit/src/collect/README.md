@@ -100,3 +100,5 @@ On an agent's tool list `ask`, `link` and `promised` are writes and need `owes` 
 ## What was left out
 
 Recording or moving money, a card charge, a lower price, partner costs and car switches. The reference platform asks from its message desk. Here the request has a door of its own, so the count, the hour and the words are checked in the transaction that sends it.
+
+The calls of an agent with one payload each, and what they refuse: `src/agents/PARTS.md`.

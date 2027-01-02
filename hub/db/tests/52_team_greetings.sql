@@ -1,5 +1,5 @@
 -- 51: the team is greeted on a holiday by itself, once a person (0064).
-select test.suite('51 team greetings');
+select test.suite('52 team greetings');
 select test.mk_staff('greet_ana'), test.mk_staff('greet_ben'), test.mk_staff('greet_gone');
 update hub.staff set status = 'suspended' where id = test.id('staff:greet_gone');
 create function pg_temp.greeted(p text) returns bigint language sql as $$ select count(*) from hub.email_outbox where template = 'staff_holiday_greeting' and staff_id = test.id('staff:' || p) $$;

@@ -42,4 +42,6 @@ The website first (kit 0.111.0, REQ-142): apply `sql/answer-order.sql.tmpl` and 
 agent starts on a request, an email or a message, the runner asks the site. The site opens the same records as the agent, answers with its
 code or its AI when the facts answer it, and sends that through the agent's own message tool, so every check holds. Otherwise the agent runs.
 
+What an agent does with the parts ask, outreach, collect and reach: `PARTS.md` here, one table of calls (`sql/agent-calls.sql.tmpl`, kit 0.128.0).
+
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.

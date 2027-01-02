@@ -6,23 +6,15 @@ Each module has a README listing what a business must wire up. SQL templates are
 
 Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, alerts.sql.tmpl, telephony.sql.tmpl, then what the business needs of payments.sql.tmpl (payments and Connect payouts) with payments-webhook-guards.sql.tmpl right after it, manual-payout.sql.tmpl and airwallex-payout.sql.tmpl (payouts by an Admin To do or, once an Admin approves, through Airwallex), booking.sql.tmpl (request, offer, booking) esign.sql.tmpl (signatures and documents) and learn.sql.tmpl (guides and the staff academy), then the business's own tables. A database made from the templates before kit 0.1.1 takes `upgrade-grants.sql.tmpl` as its next migration, and one made before 0.1.2 takes `upgrade-email-routing.sql.tmpl`. Develop with `npm run typecheck` and `npm test` (Node 22, no build step). `npm run test:sql` applies every template to an empty database and checks grants, `search_path`, foreign key indexes, the rate check, email routing, payments, payouts, bookings and signatures, then runs the driver and flow tests against it (`KIT_TEST_PGURL=postgres://postgres@127.0.0.1:5432/postgres`, a superuser on a server you run).
 
-0.126.3 (REQ-150): `sql/inbox.sql.tmpl`: take, give back and "No answer needed" reach the lead and the chat, only who may answer may press them, and an inbox of more than 2,000 rows is kept in a table: docs/changes/kit-0.126.3.md.
+0.128.0 (REQ-161, REQ-150): what the role agents need, all off: `ask` with `sql/ask.sql.tmpl` (one question to the right person, over the whole screen, and the answer back to the agent), `outreach` with `sql/outreach.sql.tmpl` and `sql/review-asks.sql.tmpl` (letters to the press and to businesses, a review ask for everybody), `collect` with `sql/collect.sql.tmpl` (asks for what customers owe), `reach` with `sql/staff-reach.sql.tmpl` (app, WhatsApp, text; hub 0065), `sql/ask-reach.sql.tmpl` and `sql/agent-calls.sql.tmpl` (what the engine calls: src/agents/PARTS.md). The chat never gives the same answer twice in a row (`chat/same.ts`), `fitText` with `sql/text-fit.sql.tmpl`, `sql/follow-watch-tick.sql.tmpl`: docs/changes/kit-0.128.0.md.
 
-Next tag (REQ-150): the chat never gives the same answer twice in a row (`chat/same.ts`); `comms` `fitText` with `sql/text-fit.sql.tmpl`: automatic texts of at most 300 letters in whole sentences; `sql/follow-watch-tick.sql.tmpl`: docs/changes/2027-01-02-six-changes.md.
-
-Next (REQ-161): `ask`, `ask/AskScreen`, `ask/AskPage`, `ask/ask.css`, `native-app/AskScreen` and `sql/ask.sql.tmpl`: an agent asks the right person one question, over the whole screen until it is answered or put off; the answer goes back to the agent. Starts off. Wiring: src/ask/README.md.
-
-Next (REQ-161): `outreach` with `sql/outreach.sql.tmpl`: letters to the press and to businesses, found by the Growth agent, proven and sent by the site; `sql/review-asks.sql.tmpl`: every customer is asked for a review: src/outreach/README.md, docs/changes/kit-outreach-draft.md.
-
-Next (REQ-161): `reach` with `sql/staff-reach.sql.tmpl`: a staff alert nobody opened in the app goes on to WhatsApp, then a text (or an email where there is no phone line), and WhatsApp on the shared line (`comms/whatsapp.ts`, `comms/hub-staff.ts`; hub 0060). All off: docs/changes/kit-reach-draft.md.
+0.127.2 (REQ-150): `sql/inbox.sql.tmpl`: take, give back and "No answer needed" reach the lead and the chat, only who may answer may press them, and an inbox of more than 2,000 rows is kept in a table: docs/changes/kit-0.127.2.md.
 
 0.122.0 (REQ-150): `sql/inbox.sql.tmpl` where every email also becomes a lead: an answer to us and its lead are in the conversation we wrote in, for those who may see it: docs/changes/kit-0.122.0.md.
 
 0.121.24 (REQ-156): emails say "1 day" and "$2,000.00" by themselves (`email` `tidyEmail`), and `sql/plain-words.sql` fails the database tests on odd wording: docs/changes/kit-0.121.24.md.
 
 0.121.22 (REQ-156): `almash-check-notification-registry` also fails on an alert, To do or email link that opens no page, and on a date written "Jan 02 14:05" (`bin/alert-links.mjs`, `docs/notifications/links.json`): docs/changes/kit-0.121.22.md.
-
-Next (REQ-161): `collect` with `sql/collect.sql.tmpl`: the finance agent asks for what customers owe, from one amount and with one owner of reminders; off until an Admin switches it on: docs/changes/kit-collect-draft.md.
 
 0.124.0 (REQ-158): `sql/heal-back-on.sql.tmpl`: a repair that switched itself off comes back after seven days, job failures are counted for 24 hours, and a plan's To do ends with its month: docs/changes/kit-0.124.0.md.
 

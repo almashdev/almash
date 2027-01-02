@@ -44,7 +44,7 @@ PiggyBank stands alone: nothing there calls or names the hub. Its rules send the
 | `app._reach_seen`, `app._reach_quiet_end` | work as they are with `app.alert` and `app.alert_prefs` |
 
 4. **Minute job.** `import { runReach } from '@almash/kit/reach/server'` and run `await runReach(rpc, hub)` after the push step. `hub` is the `HubCallConfig` your texts use. With no alert on `app.alert`, call `app.reach_put(...)` where you raise it.
-5. **Internal API.** For questions of agents: `'POST /comms/answer': staffAnswerRoute((a) => rpc('ask_from_phone', ...))` from `@almash/kit/comms`.
+5. **Internal API.** For questions of agents: `'POST /comms/answer': staffAnswerRoute((a) => rpc('ask_from_phone', { p_question, p_staff, p_option, p_words }))` from `@almash/kit/comms`, and `sql/ask-reach.sql.tmpl` (below).
 6. **Page and menu.** On Admin > Settings > Alerts: `<ReachSettings s={await rpc('reach_settings', { p_staff })} alerts={rows of app.alert_rule as {code, label}} act={save} />` from `@almash/kit/reach/view`, with `@almash/kit/reach/reach.css`. The action passes `reachForm(fd)` to `app.reach_set(staff, p)`. Add both functions to your door's list. Menu line: none new, it is a card of the Alerts settings. Colours: `--brand --on-brand --text --surface --muted --line --focus`.
 7. **App screen.** The same page in the app shell. Nothing of its own.
 8. **Tests.** Your functions list gets `reach_*`, `_reach_*` and `alert_reach`. Add one database test for each hook you wrote: a person with a device waits, a closed To do is dropped.
@@ -76,31 +76,10 @@ Then Phone > WhatsApp in the hub: number, template names, On. Without the staff 
 | `app.comms_history` rows (hub history call) | none new | `via: 'sms' or 'whatsapp'` on each text, so an agent sees where a customer writes |
 
 ### Together with the part "ask"
-That part keeps the question; this one brings it to a phone. On the shared line the hub gives the numbers, because one phone can hold questions of several businesses. So leave `ask_due`, `ask_message` and `ask_reply` unused there, and write these in the business's migration. They were written against the draft of "ask" and not run with it: run them in the first business that takes both.
+Apply `sql/ask-reach.sql.tmpl` after both. It takes an agent's question to the phone and brings the answer back once (`app.ask_from_phone`), and nothing of it is written by a business. Tested together in `sql/tests/75_agents_parts.sql`.
 
-```sql
--- the alert as before, and the phone after it
-create or replace function app._ask_tell(p_question app.ask_question, p_staff uuid[], p_url text, p_title text, p_body text) returns void
-language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare x uuid; v_to_do boolean := p_question.todo_id is not null;      -- decided in the To do, so the message only links
-begin
-  insert into app.alert (staff_id, code, tier, title, body, url, grp)
-    select s, 'ask', case when p_question.urgent then 'urgent' else 'normal' end, p_title, p_body, p_url || '?q=' || p_question.id, 'ask' from unnest(p_staff) s;
-  foreach x in array p_staff loop
-    perform app.reach_ask(x, p_question.id, p_title, p_url || '?q=' || p_question.id, jsonb_build_object('body', p_body,
-      'options', case when v_to_do then '[]'::jsonb else p_question.options end, 'allow_text', p_question.allow_text and not v_to_do), p_question.urgent);
-  end loop;
-end $$;
--- the answer that came back
-create function app.ask_from_phone(p_question uuid, p_staff uuid, p_option integer, p_words text) returns text
-language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare r jsonb;
-begin
-  r := app._ask_answer(p_staff, p_question, (select q.options -> p_option ->> 'key' from app.ask_question q where q.id = p_question), p_words, 'whatsapp');
-  return case when (r ->> 'already')::boolean then concat('This was answered already', ', by ' || (r ->> 'answered_by'), ': ' || (r ->> 'answer_text'), '.') else concat('Thank you. Your answer: ', r ->> 'answer_text') end;
-end $$;
-revoke all on function app.ask_from_phone(uuid, uuid, integer, text) from public, anon, authenticated;
-grant execute on function app.ask_from_phone(uuid, uuid, integer, text) to service_role;
-```
-
-In `app._reach_over` add: `p_code = 'agent_question' and exists (select 1 from app.ask_question q where q.id = p_ref and q.status <> 'open')`. Put `agent_question` on the list, and never the alert code `ask` too: that would be two messages for one question.
+- Put `agent_question` on the list, and never the alert code `ask` too: that would be two messages for one question.
+- The hub gives the numbers, because one phone can hold questions of several businesses. `ask_due`, `ask_message` and `ask_reply` stay unused.
+- The message shows the first name only. It has one neutral line and the link, with no answers, when `app._ask_about` gives no name, when the words are about money, an owner or the law, and when it is decided in a To do.
+- Answered, ended, opened or put off: nothing more goes to the phone. `app._reach_over` needs no line for it. A business that wrote its own `app._reach_seen` keeps the two lines about questions.
+- The calls of an agent, `app.reach_send` to a customer among them: `src/agents/PARTS.md`.

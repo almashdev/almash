@@ -1,6 +1,6 @@
 -- 52: WhatsApp on the shared line (0065): off by default; the door of each message; Meta's 24 hours; STOP; what was not delivered goes as a text
 -- once; a message to one of our own people; a question answered by its number; a delivery that comes twice.
-select test.suite('52 whatsapp');
+select test.suite('53 whatsapp');
 
 select test.mk_business('wapcl'); select test.mk_business('wapzi');
 select test.mk_staff('wap_owner', true); select test.mk_staff('wap_sam'); select test.mk_staff('wap_other'); select test.mk_staff('wap_nophone');
@@ -155,6 +155,14 @@ select test.eq('who left that business answers nothing there', test.wa_in('wa:18
 select app.comms_ask_done((select a.id from hub.comms_ask a join hub.comms_text_out o on o.id = a.text_out_id where o.idem_key = 'wa-ask-01'));
 select test.eq('answered: a number in a sentence decides nothing', test.wa_in('wa:19', '+15550175001', '4 vans are here'), '{"ignored": "staff message"}');
 select test.eq('answered: the number alone still goes to the business, which says who answered', test.wa_in('wa:20', '+15550175001', '4') #>> '{ask,option}', '1');
+-- a question of an agent exactly as the kit gives it to us (app.reach_due with ask-reach.sql.tmpl): the place we send back is the place in its list
+select test.wa_staff('wa-kit-01', 'wap_sam', '{"urgent": false, "body": "Sales agent asks: Can Zoe come an hour later?", "ask": {"id": "00000000-0000-4000-8000-0000000052a1", "title": "Sales agent asks: Can Zoe come an hour later?", "url": "https://wacl.example.test/staff/ask?q=00000000-0000-4000-8000-0000000052a1", "brand": "Wacl", "allow_text": true,
+  "options": [{"label": "Yes, 3 pm", "note": "the day is quiet"}, {"label": "No, keep 2 pm"}, {"label": "I''ll handle it"}]}}'::jsonb) ->> 'body' as kit \gset
+select first_no as n from hub.comms_ask where question_id = '00000000-0000-4000-8000-0000000052a1' \gset
+select test.ok('the kit''s question has our numbers, one after the other, and room for their own words', :'kit' like '%' || :n || '. Yes, 3 pm (the day is quiet)%' || (:n + 1) || '. No, keep 2 pm%' || (:n + 2) || '. I''ll handle it%' || (:n + 3) || '. Something else%');
+select test.eq('the second number is place 1 in its list', app._wa_answer('+15550175001', (:n + 1)::text) -> 'ask' -> 'option', '1');
+select test.eq('words have no place', (app._wa_answer('+15550175001', (:n + 3) || ': ask her for 4 pm') -> 'ask') - '{id,business,question_id,staff_id}'::text[], '{"option": null, "words": "ask her for 4 pm"}');
+select test.ok('one that only links has no numbers', test.wa_staff('wa-kit-02', 'wap_sam', '{"body": "Sales agent has a question for you.", "ask": {"id": "00000000-0000-4000-8000-0000000052a2", "title": "Sales agent has a question for you.", "url": "https://wacl.example.test/staff/ask?q=2", "brand": "Wacl", "allow_text": false, "options": []}}') ->> 'body' like 'Wacl: Sales agent has a question for you.%Answer it here:%https://wacl.example.test/staff/ask?q=2');
 -- the daily limit of one person
 update hub.setting set value = '1' where key = 'comms.staff_messages_per_day';
 select test.throws('a daily limit per person', $$select test.wa_staff('wa-staff-09', 'wap_sam')$$, 'number of messages');
