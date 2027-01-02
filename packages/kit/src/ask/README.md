@@ -1,4 +1,4 @@
-# ask: an agent asks the right person (REQ-161)
+# ask: an agent asks the right person (REQ-162)
 
 When an agent needs a person, it asks one question: who it is about, what happened, its advice, two or three answers to tap. The question covers the whole screen of the Admins, or of the staff it is for, until one of them answers or puts it off. The answer goes back to the same agent, which finishes the job. It starts off and sends nothing by itself.
 

@@ -1,4 +1,4 @@
-# outreach: letters to the press and to businesses (REQ-161)
+# outreach: letters to the press and to businesses (REQ-162)
 
 The Growth agent finds local papers, blogs and businesses a brand wants to work with. The site reads the page that shows their address, writes the letter from a template an Admin has read, sends it and follows up once. Everything arrives off.
 

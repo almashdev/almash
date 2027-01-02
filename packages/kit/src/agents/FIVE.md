@@ -118,7 +118,7 @@ select app._agent_five('{
   "finance":          {"role": "finance"},
   "growth":           {"role": "growth", "staff_role": "sales"}}');
 ```
-Names: add `"name": "..."` to a team to change one. Outreach (src/outreach) joins Skye as tools in `agents.json`, nothing else. Questions to people, outreach, money owed and messages to phones (kit 0.129.0) come after step g: `PARTS.md`.
+Names: add `"name": "..."` to a team to change one. Outreach (src/outreach) joins Skye as tools in `agents.json`, nothing else. Questions to people, outreach, money owed and messages to phones (kit 0.131.0) come after step g: `PARTS.md`.
 
 ## 5. The site
 - Internal API: `'POST /calls/steps': callStepsRoute((steps) => rpc('_agent_call_steps', { p: steps }))`, by the way the brand calls `app` functions as the server. tokenrocket: `callStepsRoute(null)`, and no step g.

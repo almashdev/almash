@@ -1,4 +1,4 @@
--- outreach.sql.tmpl: letters to the press and to businesses (REQ-161)
+-- outreach.sql.tmpl: letters to the press and to businesses (REQ-162)
 select test.suite('kit outreach');
 select test.mk_staff('o_admin', 'admin'), test.mk_staff('o_sales', 'sales'), test.mk_staff('o_agent', 'admin'), test.mk_staff('o_sagent', 'sales');
 insert into app.agent_role (role, label, brief, staff_id, enabled) values ('growth', 'Growth', repeat('Find who to write to. ', 4), test.id('staff:o_agent'), true), ('sales', 'Sales', repeat('Answer the people who ask. ', 4), test.id('staff:o_sagent'), true)

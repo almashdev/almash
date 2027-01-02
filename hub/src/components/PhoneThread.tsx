@@ -14,7 +14,7 @@ export type ThreadEvent = { id: string; channel: string; via?: 'sms' | 'whatsapp
   step?: { status: 'waiting' | 'working' | 'done'; took: 'business' | 'leads' | null; business: string | null; why: string | null } | null };
 export type NoAuto = 'supplier' | 'staff' | 'blocked' | 'other';
 export const NO_AUTO: Array<[NoAuto, string]> = [['supplier', 'Supplier'], ['staff', 'Staff'], ['blocked', 'Blocked number (staff are not alerted either)'], ['other', 'Another reason']];
-export type ThreadDetail = { id: string; number: string; name: string | null; contact_name: string | null; no_auto: NoAuto | null; marketing_opt_out: boolean; quo_contact: boolean; /** how a message could go by WhatsApp now (0067) */ whatsapp?: 'open' | 'template' | null;
+export type ThreadDetail = { id: string; number: string; name: string | null; contact_name: string | null; no_auto: NoAuto | null; marketing_opt_out: boolean; quo_contact: boolean; /** how a message could go by WhatsApp now (0068) */ whatsapp?: 'open' | 'template' | null;
   matches: Array<{ business: string; customer_id: string | null; source: 'directory' | 'lookup' | 'staff' }>;
   events: ThreadEvent[]; notes: Array<{ id: number; business: string | null; at: string; text: string; author: string }> };
 
@@ -29,7 +29,7 @@ function missedWords(m: NonNullable<ThreadEvent['missed']>): string {
   return `${told}No automatic text: ${m.no_text ?? 'none was needed'}.`;
 }
 
-/** Who does what was agreed in an answered call (0064). */
+/** Who does what was agreed in an answered call (0065). */
 function stepWords(s: NonNullable<ThreadEvent['step']>): string {
   if (s.took) return `${s.took === 'leads' ? 'The leads agent' : `The ${s.business} agent`} has what was agreed in this call.`;
   return s.status === 'done' ? `No agent took this call: ${s.why}.` : `What was agreed goes to an agent${s.why ? ` later: ${s.why}` : ' a few minutes after the call'}.`;

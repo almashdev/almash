@@ -1,4 +1,4 @@
--- 53: WhatsApp on the shared line (0067): off by default; the door of each message; Meta's 24 hours; STOP; what was not delivered goes as a text
+-- 53: WhatsApp on the shared line (0068): off by default; the door of each message; Meta's 24 hours; STOP; what was not delivered goes as a text
 -- once; a message to one of our own people; a question answered by its number; a delivery that comes twice.
 select test.suite('53 whatsapp');
 
@@ -40,6 +40,8 @@ select test.ok('a WhatsApp message joins the thread of texts', test.wa_in('wa:1'
 select test.eq('one thread per person, marked WhatsApp', (select string_agg(e.via, ',') from hub.comms_event e join hub.phone_thread t on t.id = e.thread_id where t.e164 = '+15550176001' and e.direction = 'in'), 'whatsapp');
 select test.eq('the same delivery again does nothing', test.wa_in('wa:1', '+15550176001', 'Are you open?'), '{"seen": true}');
 select test.eq('the answer goes where they wrote last', app.comms_door(test.wa_text('wa-key-04', '+15550176001')) ->> 'via', 'whatsapp');
+select test.eq('a sign-in code is always a text: the words we keep hide it', app.comms_door(test.wa_text('wa-key-30', '+15550176001', '{"body": "Your sign-in code is 482913."}')), '{"via": "sms"}');
+select test.throws('and WhatsApp chosen for it is refused in words', $$select test.wa_text('wa-key-31', '+15550176001', '{"by": "whatsapp", "body": "Your sign-in code is 482913."}')$$, 'code does not go by WhatsApp');
 select app.comms_wa_done(test.wa_text('wa-key-04', '+15550176001'), 'tx-1', false);
 select test.eq('it stands in the thread as WhatsApp', (select via || ':' || status from hub.comms_event where ext_id = 'tx-1'), 'whatsapp:sent');
 update hub.comms_text_out set kind = 'marketing' where idem_key = 'wa-key-03';

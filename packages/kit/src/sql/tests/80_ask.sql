@@ -1,4 +1,4 @@
--- kit: an agent asks the right person (REQ-161): who may see and answer it, one per matter, a question or a To do, the first answer counts, no late alert,
+-- kit: an agent asks the right person (REQ-162): who may see and answer it, one per matter, a question or a To do, the first answer counts, no late alert,
 -- the answer back to the agent, put off, passed up, and answers by number.
 select test.suite('kit ask');
 select test.mk_staff('AskAdmin', 'admin'), test.mk_staff('AskAdmin2', 'admin'), test.mk_staff('AskOps', 'operations'), test.mk_staff('AskOps2', 'operations'), test.mk_staff('AskFin', 'finance');
@@ -293,6 +293,12 @@ select test.eq('every word about a person goes, by their conversation and by the
 select test.eq('from the question, its alerts, its numbers and the agent''s work', ((select count(*) from app.ask_question q, gone g where q.id in (g.id, g.open_id) and regexp_replace(to_jsonb(q)::text, '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', '', 'g') ~* 'zoe|maple|a30|a25'), (select count(*) from app.alert a, gone g where a.url like '%' || g.id or a.url like '%' || g.open_id),
   (select count(*) from app.ask_number n, gone g where n.question_id = g.id), (select count(*) from app.agent_item i, gone g where (i.answer_of = g.id or i.question_id = g.id) and (i.ask is not null or coalesce(i.detail, '') ~ 'Maple')))::text, '(0,0,0,0)');
 select test.eq('that it was asked and who answered stays; an open one is over', (select (q.status, q.answered_by = test.id('staff:AskAdmin'), (select o.status from app.ask_question o where o.id = g.open_id))::text from app.ask_question q, gone g where q.id = g.id), '(answered,t,ended)');
+
+-- an item after a phone call, handed back with a question that became a To do: its words go too, those about another caller stay
+insert into app.agent_item (role, source, source_ref, title, status, finished_at, about_ref, ask) select r.role, 'routine', 'call:' || c, 'Do what was agreed in a phone call', 'handed_back', now(), 'chat:' || c, '{"question": "Can Zoe Maple come later?"}' from (select role from app.agent_role limit 1) r, (values ('a90'), ('a91')) v (c);
+select app.ask_forget('{chat:a90}');
+select test.eq('and from an item after their phone call', (select string_agg(source_ref || (ask is null), ' ' order by source_ref) from app.agent_item where source_ref in ('call:a90', 'call:a91')), 'call:a90true call:a91false');
+delete from app.agent_item where source_ref in ('call:a90', 'call:a91');
 
 -- paused and switched off
 select test.eq('paused is no question', (select count(*) from app.ask_question where title like 'Agents are paused%'), 0::bigint);

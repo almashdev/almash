@@ -1,4 +1,4 @@
-# collect: the finance agent asks for what customers owe (REQ-161)
+# collect: the finance agent asks for what customers owe (REQ-162)
 
 One line for each customer who owes, with the day of the next request. The finance agent asks at most six times in about three weeks, once a day, between 9 and 20 local time. In any 30 days it asks at most eight times, also when they answer in between (`window_days`, `window_max`). It stops when they paid, named a day, asked something, or when somebody looks at their money. Everything starts off.
 

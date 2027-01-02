@@ -1,4 +1,4 @@
--- 52: the team is greeted on a holiday by itself, once a person (0066).
+-- 52: the team is greeted on a holiday by itself, once a person (0067).
 select test.suite('52 team greetings');
 select test.mk_staff('greet_ana'), test.mk_staff('greet_ben'), test.mk_staff('greet_gone');
 update hub.staff set status = 'suspended' where id = test.id('staff:greet_gone');

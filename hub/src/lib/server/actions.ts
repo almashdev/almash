@@ -468,7 +468,7 @@ const H: Record<string, Handler> = {
     await removeQuoKey(s.staff_id);
     return ok();
   },
-  // 0067: WhatsApp on the shared line (the owner). On needs the keys on the server; the database wants the number
+  // 0068: WhatsApp on the shared line (the owner). On needs the keys on the server; the database wants the number
   'whatsapp.set': async (s, raw) => {
     const name = z.string().trim().max(100).optional();
     const p = z.object({ on: z.boolean(), number: z.string().regex(/^\+[1-9]\d{6,14}$/).optional().or(z.literal('')), staff_template: name, open_template: name }).parse(raw);

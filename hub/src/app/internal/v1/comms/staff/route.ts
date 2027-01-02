@@ -4,7 +4,7 @@ import { sendOut } from '@/lib/server/send-text';
 import { staffAgain } from '@/lib/phone/send-out.ts';
 import { plainSigns } from '../../../../../../../packages/kit/src/comms/sms.ts';
 
-// A business's message to one of its own people (0067, REQ-161; the kit's sendStaffMessage): WhatsApp, and a text when WhatsApp does not deliver.
+// A business's message to one of its own people (0068, REQ-162; the kit's sendStaffMessage): WhatsApp, and a text when WhatsApp does not deliver.
 // It names the person, never a number: the database checks that they work for this business. {called_off: [keys]}: opened in the app since.
 // {results: [keys]}: what became of them, so the business sends its email when nothing arrived.
 export const dynamic = 'force-dynamic';

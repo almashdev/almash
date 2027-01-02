@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { askCount, askNext, askOrder, doubtWords, heldWhy, needsPerson, ownerWords, totalOwed, type CollectPage, type CollectWords } from './model.ts';
 
-// Who owes, and who is not asked (REQ-161): for Finance and Admins. A tap on a row opens its details and "Stop asking". `endpoint` is the
+// Who owes, and who is not asked (REQ-162): for Finance and Admins. A tap on a row opens its details and "Stop asking". `endpoint` is the
 // business route that calls collectAction (./server.ts). `link` opens the customer's own record. Styles: @almash/kit/collect/collect.css.
 type Said = { ok: boolean; error?: string; data?: unknown };
 async function send(endpoint: string, body: Record<string, unknown>): Promise<Said> {

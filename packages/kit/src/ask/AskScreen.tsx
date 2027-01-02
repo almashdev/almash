@@ -7,7 +7,7 @@ import { AskCard, sendAsk } from './AskCard.tsx';
 import { ASK_HOLDS, busyNow } from './busy.ts';
 import { ASK_GUARD_MS, ASK_LOOK_MS, askHead, askOutcome, askReads, askView, isAskPage, NO_ASK, type Ask, type AskBusy, type AskList } from './model.ts';
 
-// A question an agent asks a person opens over the whole screen, on every page of the Admin and staff portals (REQ-161). Mount it once in each
+// A question an agent asks a person opens over the whole screen, on every page of the Admin and staff portals (REQ-162). Mount it once in each
 // portal layout. Drawn as a modal <dialog>: the page below keeps everything typed in it. Styles: @almash/kit/ask/ask.css.
 /** An answer being typed on the question's own page: it is never taken away. */
 const typed = (self: HTMLDialogElement | null): boolean => [...(self?.querySelectorAll('textarea') ?? [])].some((t) => t.value.trim() !== '');

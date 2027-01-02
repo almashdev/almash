@@ -1,4 +1,4 @@
-// Does a business show this address on its own page, and does the page ask not to be written to (REQ-161)? The law on business email
+// Does a business show this address on its own page, and does the page ask not to be written to (REQ-162)? The law on business email
 // lets us write to a published address only when both are true. Pure: no network here (server.ts reads the page).
 import { asksNoMail } from '../supply/site-read.ts';
 

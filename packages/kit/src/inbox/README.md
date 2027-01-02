@@ -62,4 +62,4 @@ Up to 2,000 rows (`_inbox_big`) each look builds the inbox from its tables. Abov
 - A change made elsewhere (a lead closed on its own page) shows within a minute. A new customer as a suggestion for an old email: within the hour. The number of suggestions: within a minute.
 - When the minute job stands still for five minutes, or after `inbox_moved` and `inbox_forget`, each look builds the inbox from its tables until the job runs again: slow, never wrong.
 - Search reads every row.
-- `sql/tests/76_inbox_large.sql` holds both ways to the same answer.
+- `sql/tests/67_inbox_large.sql` holds both ways to the same answer.

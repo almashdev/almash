@@ -1,6 +1,6 @@
 import { e164 } from './sms.ts';
 
-// WhatsApp on the shared number (hub only, REQ-161; from the reference platform). The number is connected through Telnyx, WhatsApp only: calls and
+// WhatsApp on the shared number (hub only, REQ-162; from the reference platform). The number is connected through Telnyx, WhatsApp only: calls and
 // texts stay with Quo. Here: the signature check, a delivery read as an event of the phone line, and the send. Groups never come this way.
 // A business never holds this key: it asks the hub, as for a text.
 type J = Record<string, unknown>;

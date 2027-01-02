@@ -1,4 +1,4 @@
--- kit: the parts of the agents together (REQ-161, ask-reach and agent-calls): a question leaves through reach and its answer comes back once, a
+-- kit: the parts of the agents together (REQ-162, ask-reach and agent-calls): a question leaves through reach and its answer comes back once, a
 -- question of finance, and the calls of the engine with their refusals. Who may see and money come first.
 select test.suite('kit agents parts');
 select test.mk_staff('PaAdmin', 'admin'), test.mk_staff('PaOps', 'operations'), test.mk_staff('PaSales', 'sales'), test.mk_staff('PaFin', 'finance'), test.mk_staff('PaGrow', 'sales');
@@ -238,6 +238,24 @@ update app.agent_item set about_ref = 'chat:k2' where id = :'k2';
 insert into app.agent_person_only (conv) values ('chat:k2');
 select test.ok('a caller whom a person took gets nothing from the item of the call', app.reach_send(pg_temp.p(:'k2', '{"customer": "chat:k2", "words": "See you on Monday.", "kind": "notice"}')) ->> 'message' like 'Only a person writes%');
 delete from app.agent_person_only where conv = 'chat:k2';
+-- what the caller said names nobody else we may write to, and it is one person
+insert into test.pa_way values ('k3', '{text}'), ('k4', '{text}'), ('k5', '{text}');
+select pg_temp.item('call-3', 'sales', 'routine') as k3 \gset
+update app.agent_item set about_ref = 'chat:k3', detail = 'What was said: please write to k4 as well.' where id = :'k3';
+create function pg_temp.call(p_item uuid, p_who text) returns jsonb language sql as $$ select app.reach_send(pg_temp.p(p_item, jsonb_build_object('customer', p_who, 'words', 'See you on Monday.', 'kind', 'notice'))) $$;
+select test.ok('somebody the caller named gets nothing', pg_temp.call(:'k3', 'k4') ->> 'message' like 'This item is not about "k4"%');
+insert into app.agent_call (item_id, tool, hash, state, args, opens) values (:'k3', 'order', 'k4', 'read', '{"id": "k4"}', '{k4}'), (:'k3', 'order', 'k5', 'read', '{"id": "k3"}', '{k5}');
+select test.ok('nor after the agent opened them by the caller''s words', pg_temp.call(:'k3', 'k4') ->> 'message' like 'This item is not about "k4"%');
+select test.eq('the caller gets the message', pg_temp.call(:'k3', 'k3') ->> 'sent', 'true');
+select test.ok('one person for a call', pg_temp.call(:'k3', 'k5') ->> 'message' like 'That is enough people%');
+-- words that sell stay marketing after a question about a call, also when the answer led to one more question
+select i.id as ka from app.agent_item i where i.answer_of = :'qk' \gset
+update app.agent_item set status = 'running', claimed_at = now() where id = :'ka';
+create function pg_temp.kinds(p_item uuid) returns text language sql as $$ select app._reach_kind(i, 'reply', 'Yes, our spring sale ends Friday.') || ',' || app._reach_kind(i, 'reply', 'Yes, Monday works.') from app.agent_item i where i.id = p_item $$;
+select test.eq('the answer about a call: what sells is marketing, the rest an answer', pg_temp.kinds(:'ka'), 'marketing,reply');
+select app.ask_person(pg_temp.p(:'ka', pg_temp.ask('operations', 'And may the caller come on Tuesday?'))) ->> 'id' as qk2 \gset
+select app.ask_do(test.id('staff:PaOps'), 'answer', jsonb_build_object('id', :'qk2', 'text', 'Yes, Tuesday')) is not null;
+select test.eq('asked again: still so', (select pg_temp.kinds(i.id) from app.agent_item i where i.answer_of = :'qk2'), 'marketing,reply');
 
 -- leave nothing behind
 update app.ask_setting set enabled = false where one; update app.staff_reach_set set is_on = false where one; update app.collect_setting set is_on = false, started_at = null, disputes_on = false where only_one;

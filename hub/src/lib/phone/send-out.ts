@@ -1,6 +1,6 @@
 import type { WhatsappSent } from '../../../../packages/kit/src/comms/whatsapp.ts';
 
-// The one way a message of the shared line leaves (0067), without the keys and the database, so it is unit tested. send-text.ts gives those.
+// The one way a message of the shared line leaves (0068), without the keys and the database, so it is unit tested. send-text.ts gives those.
 export interface Out { id: string; from: string; to: string; body: string }
 export type SentOut = { ok: true; id: string; channel: 'whatsapp' | 'text' } | { ok: false; error: string };
 type Door = { via: 'sms' | 'none' } | { via: 'whatsapp'; from: string; template?: string; params?: string[] };

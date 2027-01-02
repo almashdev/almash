@@ -1,4 +1,4 @@
-// A question an agent asks a person, in the phone app (REQ-161): what holds it back. The rules of what shows are ../ask/model.ts, the same as the website's.
+// A question an agent asks a person, in the phone app (REQ-162): what holds it back. The rules of what shows are ../ask/model.ts, the same as the website's.
 // With the app closed no phone lets an app fill the screen: there the alert shows, and the question opens when the app is opened.
 import type { AskBusy } from '../ask/model.ts';
 let call = false, customer = false, pay = false, holds = 0, saves = 0, errorUntil = 0;

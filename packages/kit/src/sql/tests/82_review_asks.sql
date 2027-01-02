@@ -1,4 +1,4 @@
--- review-asks.sql.tmpl: every customer is asked for a review (REQ-161)
+-- review-asks.sql.tmpl: every customer is asked for a review (REQ-162)
 select test.suite('kit review asks');
 select test.mk_staff('ra_admin', 'admin'), test.mk_staff('ra_sales', 'sales');
 create table test.ra_work (ref text, email text, done_at timestamptz, asked_at timestamptz, reviewed boolean default false, unhappy boolean default false);

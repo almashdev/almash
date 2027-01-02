@@ -1,5 +1,5 @@
--- 0064 (REQ-050): what was agreed in a call that a person of ours answered is done by an agent. Until now nobody read it: the phone
--- system wrote the next steps on the call, and they stayed there. Docs: docs/changes/hub-0064.md. Tests: hub/db/tests/51_call_steps.sql.
+-- 0065 (REQ-050): what was agreed in a call that a person of ours answered is done by an agent. Until now nobody read it: the phone
+-- system wrote the next steps on the call, and they stayed there. Docs: docs/changes/hub-0065.md. Tests: hub/db/tests/51_call_steps.sql.
 -- Ported from the reference platform's 8003. What changed for the shared line:
 --   * the hub holds none of a business's records, so the one business that knows the caller gets the steps (POST /internal/v1/calls/steps)
 --     and its own agent does them. Only the steps and a short summary go, never the transcript or the recording;

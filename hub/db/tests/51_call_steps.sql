@@ -1,4 +1,4 @@
--- 51: what was agreed in an answered call goes to one agent, once (0064, REQ-050).
+-- 51: what was agreed in an answered call goes to one agent, once (0065, REQ-050).
 select test.suite('51 call steps');
 select test.mk_business('csa');
 select test.mk_business('csb');

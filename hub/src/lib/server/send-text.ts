@@ -5,7 +5,7 @@ import { asText, outTheDoor, type Doors, type Out, type SentOut } from '../phone
 import { env } from './env.ts';
 import { quoFake, quoSendText } from './quo-send.ts';
 
-// The one way a message of the shared line leaves (0067, REQ-161): the database says by which door, WhatsApp or a text (../phone/send-out.ts).
+// The one way a message of the shared line leaves (0068, REQ-162): the database says by which door, WhatsApp or a text (../phone/send-out.ts).
 // Keys: TELNYX_API_KEY and TELNYX_PUBLIC_KEY, hub env only (no business ever holds them), for WhatsApp alone. HUB_QUO_FAKE=1 sends nothing and
 // answers as sent.
 export type { Out, SentOut };

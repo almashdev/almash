@@ -1,4 +1,4 @@
--- An agent asks the right person (REQ-161; from the reference platform 8011, 8012, 8022, 8023 and the numbers of 8024).
+-- An agent asks the right person (REQ-162; from the reference platform 8011, 8012, 8022, 8023 and the numbers of 8024).
 -- When an agent needs a person it asks one question: who it is about, what happened, its advice, and two or three answers to tap. The
 -- person taps one, types another, takes it over or puts it off. The answer goes back to the same agent, which finishes the job.
 --   1. Who: an audience of app.ask_audience (the roles of a business), else the Admins. A question with money, an owner or the law in it goes to the
@@ -626,7 +626,7 @@ begin
     update app.ask_question x set matter = 'deleted:' || x.id, conv = null, entity = null, entity_ref = null, who = null, title = 'Deleted', body = null, advice = null, options = '[]', answer_text = case when x.answer_text is not null then 'Deleted' end where x.id = q.id;
     n := n + 1;
   end loop;
-  update app.agent_item i set ask = null where i.ask is not null and i.source = 'inbox' and split_part(i.source_ref, '@', 1) = any (p_convs);   -- handed back with a question that became a To do
+  update app.agent_item i set ask = null where i.ask is not null and split_part(coalesce(to_jsonb(i) ->> 'about_ref', case when i.source = 'inbox' then i.source_ref end), '@', 1) = any (p_convs);   -- handed back with a question that became a To do; about_ref: after a phone call
   return n;
 end $$;
 

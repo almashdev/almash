@@ -121,6 +121,6 @@ select test.eq('a new key stops the earlier one', app.agent_op('hag_server_admin
 select test.eq('running it again makes no second account', (select count(*)::integer from hub.staff where email = 'agent-admin@agents.invalid'), 1);
 -- near the spend limit only callers are served (REQ-143)
 select test.ok('next takes "waiting": the shared line first and only', pg_get_functiondef('app.agent_op(text,text,jsonb)'::regprocedure) like '%source = ''line'' or p_args -> ''waiting''%');
--- 0065 (REQ-162): names for the staff
+-- 0066 (REQ-162): names for the staff
 select test.eq('the three agents have names', (select string_agg(role || ':' || label, ', ' order by role) from hub.agent_role), 'admin:Gordon (general hub tasks), leads:Felix (new callers and leads), line:Olivia (callers we know)');
 select test.ok('the To do says who hands it to a person', (select detail from hub.todo where ext_id like 'hub:agent:line:%' order by opened_at desc limit 1) ~ '^HA-[0-9]+, Olivia \(callers we know\)\. ', (select detail from hub.todo where ext_id like 'hub:agent:line:%' order by opened_at desc limit 1));

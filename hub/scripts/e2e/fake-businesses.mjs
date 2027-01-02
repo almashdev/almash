@@ -120,7 +120,7 @@ export async function startFakes({ keys, first = FIRST_PORT }) {
         if (path === '/door') { if (need()) return; if (body.call.startsWith('admin_') && actor.role !== 'admin') return fail(403, 'forbidden', 'That role may not do this.');
           if (body.name === 'visitors_live') return ok({ result: { on_site_now: 3 + b, visitors: s.mode === 'empty' ? [] : d.customers.slice(0, 3).map((c, i) => ({ id: `V${i}`, page: ['/', '/pricing', '/contact'][i], city: ['Toronto', 'Ottawa', 'Montreal'][i], came_from: 'Google', minutes_on_site: 2 + i, url: '/staff/visitors' })) }, audit_id: null });
           return ok({ result: { rows: d.orders.slice(0, 5).map((o) => ({ id: o.id, number: o.number, status: o.status, total_cents: o.total_cents, placed_at: o.placed_at, url: o.url })), updated_at: new Date().toISOString() }, audit_id: null }); }
-        // what was agreed in a call (0064): one business takes it, the others do not have the route yet
+        // what was agreed in a call (0065): one business takes it, the others do not have the route yet
         if (path === '/calls/steps' && slug === 'cleanguys') { log.push({ slug, path, body }); return ok({ taken: true, item: 'AG-1' }); }
         if (path === '/staff/sync' || path === '/staff/revoke') { log.push({ slug, path, body }); return ok({ ok: true }); }
         if (path === '/actions') {

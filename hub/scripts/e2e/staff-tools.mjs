@@ -20,7 +20,7 @@ const DOES = {
 // the minute tick has read the businesses once; a meeting that starts in five minutes, so its room is open; an interview
 check('the list of people waiting is filled by the minute step', await until(() => one(`select count(*)::int as v from hub.waiting where closed_at is null and business = 'cleanguys' and kind = 'chat'`), 100_000));
 await sql(`insert into hub.setting (key, value) select 'meeting.weekly', app._meeting_cfg() || jsonb_build_object('on', true, 'calls', 'in_site', 'dow', extract(isodow from t)::int, 'at', to_char(t, 'HH24:MI')) from (select now() at time zone 'America/Toronto' + interval '5 minutes' as t) x on conflict (key) do update set value = excluded.value`);
-// a person of ours just answered a caller whom CleanGuys knows, and one whom Ajar knows: the minute step hands over what was agreed (0064)
+// a person of ours just answered a caller whom CleanGuys knows, and one whom Ajar knows: the minute step hands over what was agreed (0065)
 await sql(`update hub.setting set value = '{"from": "00:00", "to": "23:59:59.999999", "tz": "America/Toronto"}' where key = 'alerts.text_hours'`);
 for (const [n, biz] of [['61', 'cleanguys'], ['62', 'ajar']]) { await sql(`select app.comms_record((select e164 from hub.comms_line limit 1), jsonb_build_object('ext_id', 'E2E-STEPS-${n}', 'channel', 'call', 'direction', 'in', 'number', '+155501777${n}', 'status', 'ended', 'at', now() - interval '12 minutes',
   'answered_at', now() - interval '11 minutes', 'ended_at', now() - interval '6 minutes', 'duration', 300, 'summary', '["They want Friday."]'::jsonb, 'next_steps', '["Send the price."]'::jsonb, 'transcript', '[{"who": "them", "text": "a private word"}]'::jsonb)) as v`);

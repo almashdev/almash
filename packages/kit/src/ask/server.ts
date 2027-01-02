@@ -1,4 +1,4 @@
-// The server's side of the questions of the agents (REQ-161). The business route proves who asks and calls askAction; sql/ask.sql.tmpl decides what they see and may do.
+// The server's side of the questions of the agents (REQ-162). The business route proves who asks and calls askAction; sql/ask.sql.tmpl decides what they see and may do.
 type J = Record<string, unknown>;
 export interface AskDeps {
   /** app.ask_read(staff, what, p), through the business's own staff door */ read(what: 'list' | 'count', p: J): Promise<unknown>;

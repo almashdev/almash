@@ -27,7 +27,7 @@ Read from each repository's `main` on January 2. No business texts its staff tod
 | Zillions | `app.alert`, push in schema `zil` | `zil.text_outbox` | no | app, WhatsApp, text, through the hub |
 | TokenRocket | `app.alert`, push (`app.native_push`) | none | none, by decision | app, then email (`after_app = 'email'`, `runReach(rpc, null)`) |
 | PiggyBank | `pb.alert`, `pb.staff_alert_rule` (email, push, Telegram for each role), schema `pb` | none | none | app, then email. Do not apply the SQL: it has the channels already. See below |
-| The hub | `hub.alert`, push, staff email, the owner's milestone text | `hub.comms_text_out`: the shared line | yes, the only one | owns WhatsApp and the text (migration 0067). Its own alerts keep push and email |
+| The hub | `hub.alert`, push, staff email, the owner's milestone text | `hub.comms_text_out`: the shared line | yes, the only one | owns WhatsApp and the text (migration 0068). Its own alerts keep push and email |
 
 PiggyBank stands alone: nothing there calls or names the hub. Its rules send the email at once. To get "app, then email" it needs one wait on its email rule and the check "opened since" when the email is taken. That is a change of its own `staff_alert_rule`, not this part.
 
@@ -54,7 +54,7 @@ PiggyBank stands alone: nothing there calls or names the hub. Its rules send the
 ### With no phone line (TokenRocket)
 Steps 1 to 3 and 6, with `update app.staff_reach_set set after_app = 'email';`, and `runReach(rpc, null)`. `_reach_email` is then the way, so it must be written. Leave out every alert that has an email of its own, or the person gets two. Questions of agents stay in the app.
 
-## WhatsApp itself (the hub, migration 0067)
+## WhatsApp itself (the hub, migration 0068)
 The number, the key and the webhook are the hub's. A business never holds a key and never sends a staff number: it names the person, and the hub checks that they work there. WhatsApp messages join the person's text thread, so STOP, daily limits, quiet hours and who answers are shared. Later than 24 hours after their last WhatsApp message, Meta takes only an approved template.
 
 To connect it, the owner needs: a number on WhatsApp through Telnyx, `TELNYX_API_KEY` and `TELNYX_PUBLIC_KEY` in the hub env, the webhook `https://hub.almash.ca/api/webhooks/whatsapp`, and two templates approved in Meta, language English (`en`), category Utility, each with one variable:

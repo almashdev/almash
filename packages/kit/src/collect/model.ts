@@ -1,4 +1,4 @@
-// What customers owe and who is asked for it (REQ-161): the words and the sums that the page of staff, the pay page and the phone app share.
+// What customers owe and who is asked for it (REQ-162): the words and the sums that the page of staff, the pay page and the phone app share.
 // The database decides everything (sql/collect.sql.tmpl). Nothing here works out an amount.
 import type { Block } from '../native-app/view.ts';
 

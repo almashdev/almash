@@ -1,6 +1,6 @@
--- 0065 (REQ-162): the hub's three agents have the names of the agents that do the same work in a business. For the staff only: the label
+-- 0066 (REQ-162): the hub's three agents have the names of the agents that do the same work in a business. For the staff only: the label
 -- is read on the Agents page, in a To do, in an alert and in the agent's own brief. No customer page, text or email holds it.
--- docs/changes/hub-0065.md. Test: hub/db/tests/21_role_agents.sql.
+-- docs/changes/hub-0066.md. Test: hub/db/tests/21_role_agents.sql.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare d text := pg_get_functiondef(p_sig);
 begin

@@ -1,4 +1,4 @@
-// Letters to the press and to businesses, the server's side (REQ-161). The minute tick calls runOutreach AFTER the email sender, so
+// Letters to the press and to businesses, the server's side (REQ-162). The minute tick calls runOutreach AFTER the email sender, so
 // that nothing here holds up an email to a customer: it draws and queues the letters the database chose, then reads the pages that wait for a
 // check, all within one short limit. The sender asks the database again for each letter (runOutbox, mayLeave). The page calls outreachAction.
 import { guardedFetch, type FetchOptions, type Page } from '../supply/guarded-fetch.ts';

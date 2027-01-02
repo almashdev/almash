@@ -1,4 +1,4 @@
-// What customers owe, the server's side (REQ-161). The business route proves who asks and calls collectAction; sql/collect.sql.tmpl decides.
+// What customers owe, the server's side (REQ-162). The business route proves who asks and calls collectAction; sql/collect.sql.tmpl decides.
 type J = Record<string, unknown>;
 export interface CollectDeps {
   /** app.collect_page(by), through the business's own staff door */ read(): Promise<unknown>;

@@ -1,4 +1,4 @@
-// Letters to the press and to businesses (REQ-161): what app.outreach_read answers, and the words and rows the page and the phone app show.
+// Letters to the press and to businesses (REQ-162): what app.outreach_read answers, and the words and rows the page and the phone app show.
 export interface OutreachFact { say: string; page: string }
 export interface OutreachLetter { subject: string; body: string }
 export interface OutreachSample { organization: string; letter: OutreachLetter; follow_up: OutreachLetter; footer: { name: string | null; legal_name: string | null; address: string | null; /** our website */ site: string | null; /** our email address, phone number, or both */ reach: string | null; /** the line in a letter to the United States */ us_notice: string | null; reason: string } }

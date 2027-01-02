@@ -1,4 +1,4 @@
--- What the engine of the agents calls (REQ-161): one thin function for each thing a role agent does with the parts ask, outreach, collect and reach.
+-- What the engine of the agents calls (REQ-162): one thin function for each thing a role agent does with the parts ask, outreach, collect and reach.
 -- The table with every payload, answer and refusal: packages/kit/src/agents/PARTS.md. Apply last, with patch-fn.sql.tmpl in front; a part that is not
 -- applied refuses in plain words. Placeholders: none.
 --   1. Each takes one jsonb with role (app.agent_role.role) and item (the app.agent_item it works on), and answers {ok: true, ...} or
@@ -54,10 +54,20 @@ end $$;
 -- Words that sell. The business may write it again with its own
 create function app._reach_sells(p_words text) returns boolean language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select coalesce(p_words, '') ~* '\m(discount\w*|promo\w*|coupons?|vouchers?|special (offer|price)s?|on sale|(flash |winter |summer |spring |big )sale|sale (ends|starts|now|price)|deals?(?! with)|limited time|last chance|don.t miss|save (up to )?[$0-9]\S*|[0-9]+ ?(%|percent) off|off (your|the) (next|first)|(book|order|rent|sell|buy|sign up|subscribe) (again|now|today|with us|from us)|your next (order|booking|stay|visit|rental)|try (our|us)|check out our|new (from us|arrivals?|collection|service)|we (also|now) (offer|have|do|sell|rent)|refer (a|your) friends?|upgrade|come back to us|we miss(ed)? you|you (may|might) (also )?(like|love|want)|interested in)\M' $$;
+-- an item that came from a phone call (about_ref), or that brings the answer to a question which such an item asked, however often it was asked again:
+-- they spoke with us, they did not write
+create function app._part_of_call(e app.agent_item) returns boolean language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  if to_jsonb(e) ->> 'about_ref' is not null then return true; end if;
+  if to_regclass('app.ask_question') is null then return false; end if;
+  return exists (with recursive w(q) as (select (to_jsonb(e) ->> 'answer_of')::uuid
+      union select i.answer_of from w join app.ask_question x on x.id = w.q join app.agent_item i on i.id = x.item_id or i.question_id = x.id)
+    select 1 from w join app.ask_question x on x.id = w.q join app.agent_item i on i.id = x.item_id or i.question_id = x.id where to_jsonb(i) ->> 'about_ref' is not null);
+end $$;
 -- What a message is, by rule and not by what the agent calls it. An answer is an answer only in a conversation with that person. What we begin is
 -- marketing when it sells, or when it goes to somebody who has nothing with us but a request; the rest is news about what they have with us.
 create function app._reach_kind(e app.agent_item, p_kind text, p_words text) returns text language sql stable security definer set search_path = pg_catalog, pg_temp as $$
-  select case when e.source = 'inbox' and p_kind = 'reply' then 'reply'
+  select case when e.source = 'inbox' and p_kind = 'reply' and not (app._reach_sells(p_words) and app._part_of_call(e)) then 'reply'
     when p_kind = 'marketing' or app._reach_sells(p_words) or concat_ws(' ', e.kind, e.source_ref) ~* '(^lead:| lead:|@follow-|follow_?up|outreach|win_?back)' then 'marketing' else 'notice' end $$;
 
 -- ------------------------------------------------------------------------------------------------ one call each
@@ -149,7 +159,10 @@ create function app._part_conv(e app.agent_item) returns text language sql stabl
 
 create function app._part_reach_send(r app.agent_role, e app.agent_item, p jsonb) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare v_who text := btrim(coalesce(p ->> 'customer', '')); v_words text := btrim(coalesce(p ->> 'words', '')); v_kind text := coalesce(p ->> 'kind', ''); v_key text; v_keys text[]; v_ways text[]; v_way text; v_ref text; v_err text; v_named text := case when e.source = 'inbox' then replace(split_part(e.source_ref, '@', 1), ':', ' ') else concat_ws(' ', e.source_ref, replace(app._part_conv(e), ':', ' '), e.title, e.detail) end;
+declare v_who text := btrim(coalesce(p ->> 'customer', '')); v_words text := btrim(coalesce(p ->> 'words', '')); v_kind text := coalesce(p ->> 'kind', ''); v_key text; v_keys text[]; v_ways text[]; v_way text; v_ref text; v_err text; 
+  -- a conversation, or a phone call: one person. What they wrote or said stands in title and detail, and names nobody else we may write to
+  v_one boolean := e.source = 'inbox' or to_jsonb(e) ->> 'about_ref' is not null;
+  v_named text := case when v_one then replace(app._part_conv(e), ':', ' ') else concat_ws(' ', e.source_ref, replace(app._part_conv(e), ':', ' '), e.title, e.detail) end;
 begin
   if app._part_previews(r, 'reach_send') then raise exception 'This agent can only preview. Hand back with what you would write.' using errcode = '42501'; end if;
   if v_kind not in ('reply', 'notice', 'marketing') then raise exception 'kind: reply, notice or marketing.' using errcode = '22023'; end if;
@@ -158,14 +171,14 @@ begin
   v_key := app._part_key(v_who); v_keys := app._part_keys(v_who);
   -- only to somebody this item is about. An answer to a customer stays with them: what was opened must have been opened from what the item names
   if not app._agent_names(v_named, v_who) and not app._agent_names(v_named, v_key) and not exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and v_key = any (c.opens)
-       and (e.source <> 'inbox' or exists (select 1 from app._agent_leaves(c.args) x where app._agent_names(v_named, x.value)) and not exists (select 1 from app._agent_leaves(c.args) x where app._agent_is_id(x.key) and not app._agent_names(v_named, x.value)))) then
+       and (not v_one or exists (select 1 from app._agent_leaves(c.args) x where app._agent_names(v_named, x.value)) and not exists (select 1 from app._agent_leaves(c.args) x where app._agent_is_id(x.key) and not app._agent_names(v_named, x.value)))) then
     raise exception 'This item is not about "%", or you have not opened that record in this run.', left(v_who, 80) using errcode = '42501'; end if;
   -- a conversation that a person took holds for that person, under every id we know them by: also one that this run read together with it
   if exists (select 1 from app.agent_person_only x where x.conv = app._part_conv(e) or app._part_keys(x.conv) && v_keys
        or exists (select 1 from app.agent_call c where c.item_id = e.id and c.state = 'read' and v_key = any (c.opens) and app._part_key(x.conv) = any (c.opens))) then raise exception 'Only a person writes to them. Hand back.' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended('app.agent_reach:' || e.id, 0));
   if exists (select 1 from app.agent_reach x where x.item_id = e.id and (x.customer = v_key or app._part_keys(x.customer) && v_keys)) then raise exception 'You wrote to this person in this item already. Finish now.'; end if;
-  if (select count(*) from app.agent_reach x where x.item_id = e.id) >= (case when e.source = 'inbox' then 1 else 3 end) then raise exception 'That is enough people for one item. Hand back the rest.'; end if;
+  if (select count(*) from app.agent_reach x where x.item_id = e.id) >= (case when v_one then 1 else 3 end) then raise exception 'That is enough people for one item. Hand back the rest.'; end if;
   v_kind := app._reach_kind(e, v_kind, v_words);
   v_err := app._agent_text_error(e.id, v_words);
   if v_err is null and to_regprocedure('app.collect_text_error(text,text,boolean,timestamptz)') is not null then

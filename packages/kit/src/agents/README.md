@@ -49,7 +49,7 @@ switch and a name for the staff; a role whose agent went is a desk of it, with i
 with `pass_to`, twice at most. A tool of a preview-only desk may carry `"preview": false`, never one that decides, publishes or prepares money.
 `FIVE.md` takes a brand through all of it, from the first template to the switch on the server.
 
-What an agent does with the parts ask, outreach, collect and reach: `PARTS.md` here, one table of calls (`sql/agent-calls.sql.tmpl`, kit 0.129.0).
+What an agent does with the parts ask, outreach, collect and reach: `PARTS.md` here, one table of calls (`sql/agent-calls.sql.tmpl`, kit 0.131.0).
 
 The runner is `agents/` in this repository; it runs on the server, never in a brand's site.
 

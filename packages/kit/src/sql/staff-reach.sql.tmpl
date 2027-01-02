@@ -1,4 +1,4 @@
--- A staff alert reaches its person in one order (kit reach, REQ-161): the app or the website first, then WhatsApp, then a text. A text costs
+-- A staff alert reaches its person in one order (kit reach, REQ-162): the app or the website first, then WhatsApp, then a text. A text costs
 -- money, so it waits while the alert in the app is tried, and it is not sent when they opened the alert or the matter is over.
 -- Apply after alerts.sql.tmpl. Placeholders: {{STAFF_TABLE}}, {{STAFF_ACTIVE}}, {{STAFF_ADMIN}} (as chat.sql.tmpl), {{TIMEZONE}}.
 --   1. Only the alerts listed in app.staff_reach_kind leave the app, and only while app.staff_reach_set.is_on. Both start empty and off.

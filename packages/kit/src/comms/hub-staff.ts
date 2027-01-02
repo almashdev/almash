@@ -2,7 +2,7 @@ import { ApiFailure, type Route } from '../internal/handler.ts';
 import { signRequest } from '../internal/sign.ts';
 import type { HubCallConfig } from './hub-call.ts';
 
-// A message to one of our own people (hub 0067, REQ-161). The business names the person by their hub staff id and never holds or sends a number:
+// A message to one of our own people (hub 0068, REQ-162). The business names the person by their hub staff id and never holds or sends a number:
 // the hub checks that they work for this business, tries WhatsApp, and sends a text when WhatsApp does not deliver. A question of an agent has
 // numbered answers there; the number that comes back is posted to this business: POST /internal/v1/comms/answer (staffAnswerRoute).
 export const HUB_STAFF_PATH = '/internal/v1/comms/staff';

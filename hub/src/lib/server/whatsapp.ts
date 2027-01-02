@@ -5,7 +5,7 @@ import type { WhatsappMessage, WhatsappStatus } from '../../../../packages/kit/s
 import { callBusiness } from './bizclient.ts';
 import { sendAsText, sendWa, type Out } from './send-text.ts';
 
-// WhatsApp on the shared line (0067). The webhook's message is one database call, so a failure answers 500 and the provider tries again; what
+// WhatsApp on the shared line (0068). The webhook's message is one database call, so a failure answers 500 and the provider tries again; what
 // follows (a word back, the answer to an agent's question) runs after the provider has its 200. Logs carry ids, never a number or words.
 type Ask = { id: string; business: string; question_id: string; staff_id: string; option: number | null; words: string | null };
 export type Came = { ignored?: string; seen?: true; recorded?: unknown; reply?: string; ask?: Ask; to?: string; from?: string };

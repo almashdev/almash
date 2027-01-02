@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { OUTREACH_STATUS, STEP_WORDS, factLines, factsOf, kindBadge, kindLine, kindStep, totals, waitsForPerson, type OutreachContact, type OutreachData, type OutreachKind, type OutreachLetter, type OutreachStory, type Tone } from './model.ts';
 
-// Admin > Marketing > Outreach (REQ-161): a switch for each kind, its sample letter, who was written to, and the words. `endpoint` is the
+// Admin > Marketing > Outreach (REQ-162): a switch for each kind, its sample letter, who was written to, and the words. `endpoint` is the
 // business route that calls outreachAction (./server.ts). Styles: @almash/kit/outreach/outreach.css.
 type J = Record<string, unknown>;
 type Act = (p: J, done: string) => Promise<boolean>;

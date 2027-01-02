@@ -8,7 +8,7 @@ import { plainSigns } from '../../../../packages/kit/src/comms/sms.ts';
 //    text does not already carry it. A notice names no open item, so the database refuses it after STOP.
 export interface TextAsk { to: unknown; from: unknown; kind: 'transactional' | 'marketing'; signed_by: string; text_length: number; body: string; about: unknown;
   /** A notice nobody typed (0044): the hub never sends it late, never to a number on the never-text list, and at night only when it cannot wait. */
-  auto?: true; /** The writer chose WhatsApp (0067); the database refuses when it cannot go there. */ by?: 'whatsapp'; asked?: boolean; can_wait?: boolean; written_at?: string | null }
+  auto?: true; /** The writer chose WhatsApp (0068); the database refuses when it cannot go there. */ by?: 'whatsapp'; asked?: boolean; can_wait?: boolean; written_at?: string | null }
 export type TextRequest = { ok: true; key: string; ask: TextAsk } | { ok: false; status: number; code: string; message: string };
 const STOP_LINE = /reply stop to stop/i;
 // A notice that says nothing about `urgent` is read: these words are about something happening now.
