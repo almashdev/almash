@@ -1,0 +1,88 @@
+-- A question of an agent reaches the phone of the person it is for, and the answer comes back (REQ-162): the parts "ask" and "staff-reach" together.
+-- Apply after both. It replaces two functions that work alone (app._ask_tell, app._reach_seen) and adds one. Placeholders: none.
+--   1. The alert in the app as before, then the phone: app.reach_ask waits while they may open it in the app, then WhatsApp with numbered answers.
+--      Never a text. Both parts are off at first, and nothing goes to a phone before 'agent_question' is on the list of staff-reach.
+--   2. A lock screen shows the message, so it has no last name, phone number or email. When nobody can say whose name to take out (the hook
+--      app._ask_about gives none), when the words are about money, an owner or the law (ask_setting.private_words), when they still hold a street, a
+--      code, a figure of three digits or a second name (app._ask_lock_ok), and when it is decided in a To do, the message has one neutral line and
+--      the link: no answers to tap. The words that confirm an answer pass the same check.
+--   3. The hub gives the numbers, because one phone can hold questions of several businesses. So app.ask_due, ask_message and ask_reply stay unused.
+--   4. Answered, ended, opened or put off: what still waits for the phone is not sent. app._reach_over needs no line about questions.
+-- May these words stand on a lock screen? No street, no code or number of a record, no figure of three digits or more, and no second name: two words
+-- with a capital after each other. The first word of a sentence, a day and a month are no name.
+create function app._ask_lock_ok(p_text text, p_first text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select coalesce(p_text, '') !~ '\d{3,}|\m\d( \d){2,}\M|\m\d(-\d){2,}\M|\m\d\d[ .]\d\d\M|\m\d+[,.]\d{3}\M|\m[[:upper:]]{1,6}-?[[:upper:]]*\d|\m[[:upper:]]\d[[:upper:]] ?\d[[:upper:]]\d\M'
+     and coalesce(p_text, '') !~* '\m\d+[a-z]? ([[:alpha:].''-]+ ){1,3}(st|street|ave|avenue|rd|road|blvd|boulevard|drive|dr|lane|ln|court|crt|cres|crescent|way|place|pl|terrace|trail|circle|parkway|pkwy|highway|hwy|square)\M|\m(street|avenue|boulevard|crescent|highway|parkway|(unit|apt|apartment|suite|floor|rue|chemin) \d+|postal code)\M'
+     and coalesce(p_text, '') !~* '\m(codes?|pin|passcodes?|passwords?|lock ?box(es)?|key ?box(es)?|combination|buzzer)\M'
+     and not exists (select 1 from regexp_matches(coalesce(p_text, ''), '[[:alnum:]]{4,}', 'g') m where m[1] ~ '\d' and m[1] ~ '[[:alpha:]]' and m[1] !~* '^(\d{1,4}(am|pm|st|nd|rd|th|km|kg|lb|lbs|cm|mm|min|mins|hr|hrs)|\d+x\d+)$')
+     and not exists (select 1 from (select x, lead(x) over (order by n) as y from regexp_split_to_table(btrim(p_text), '\s+') with ordinality u(x, n)) w
+       where w.x ~ '^[("'']*([[:upper:]][[:alpha:]''-]*|\d+[a-z]?)\.?$' and w.y ~ '^["'']?[[:upper:]][[:alpha:]]' and (w.x !~ '\.$' or w.x ~* '^(mr|mrs|ms|miss|dr|prof|[[:alpha:]])\.$')
+         and w.y !~* '^(mon|tues|wednes|thurs|fri|satur|sun)day|^(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|am|pm)\M'
+         and not (w.x ~* '^(mon|tues|wednes|thurs|fri|satur|sun)day$' or w.x ~ '^(Can|Could|Do|Does|Did|Should|Shall|Would|Is|Are|Was|Were|Has|Have|Had|Ask|Tell|Send|Give|Let|Book|Move|Keep|Call|Text|Email|Offer|Wait|Yes|No|Ok|Okay|Please|The|This|That|We|They|He|She|It|What|Which|When|Where|Why|How|Who|If|For|And|But|Or|So|Then|Also)$'
+           or w.x in ('Will', 'May') and p_first is not null and w.y ~ ('^' || regexp_replace(p_first, '([^[:alnum:]])', '\\\1', 'g') || '\M'))) $$;
+-- The words of a question for a phone: {title, options} without last names, numbers and emails. Null: one neutral line and the link.
+create function app._ask_phone(q app.ask_question, p_title text) returns jsonb language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+declare e app.agent_item; v_name text; v_first text; v_title text; v_opts jsonb; v_asks text := app._ask_name(q.agent) || ' asks: ';
+begin
+  select * into e from app.agent_item where id = q.item_id;
+  v_name := nullif(btrim(app._ask_about(e, coalesce(e.ask, '{}'::jsonb)) ->> 'name'), '');
+  if q.todo_id is not null or v_name is null or app._ask_private(concat_ws(' ', p_title, q.options::text)) then return null; end if;
+  v_first := split_part(v_name, ' ', 1); v_title := app._ask_first_only(p_title, v_name);
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('label', app._ask_first_only(o.v ->> 'label', v_name), 'note', app._ask_first_only(o.v ->> 'note', v_name))) order by o.n), '[]') into v_opts
+    from jsonb_array_elements(q.options) with ordinality o(v, n);
+  -- the name of the agent is ours
+  if not app._ask_lock_ok(case when starts_with(v_title, v_asks) then substr(v_title, length(v_asks) + 1) else v_title end, v_first)
+     or exists (select 1 from jsonb_array_elements(v_opts) o where not (app._ask_lock_ok(o ->> 'label', v_first) and app._ask_lock_ok(o ->> 'note', v_first))) then return null; end if;
+  return jsonb_build_object('title', v_title, 'options', v_opts);
+end $$;
+create or replace function app._ask_tell(p_question app.ask_question, p_staff uuid[], p_url text, p_title text, p_body text) returns void
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare x uuid; v_url text := p_url || '?q=' || p_question.id; v jsonb;
+begin
+  insert into app.alert (staff_id, code, tier, title, body, url, grp)
+    select s, 'ask', case when p_question.urgent then 'urgent' else 'normal' end, p_title, p_body, v_url, 'ask' from unnest(p_staff) s;
+  -- the alert above is never lost to the phone
+  begin
+    v := app._ask_phone(p_question, p_title);
+    foreach x in array p_staff loop
+      perform app.reach_ask(x, p_question.id, coalesce(v ->> 'title', app._ask_name(p_question.agent) || ' has a question for you.'), v_url, jsonb_build_object('options', coalesce(v -> 'options', '[]'), 'allow_text', p_question.allow_text and v is not null), p_question.urgent);
+    end loop;
+  exception when others then raise warning 'the question % on the phone: %', p_question.id, sqlerrm;
+  end;
+end $$;
+
+-- They opened it, put it off, or nobody needs the answer any more.
+create or replace function app._reach_seen(p_staff uuid, p_ref uuid) returns boolean language plpgsql stable security definer set search_path = pg_catalog, pg_temp as $$
+begin
+  return exists (select 1 from app.alert a where a.staff_id = p_staff and (a.id = p_ref or a.url like '%?q=' || p_ref) and (a.read_at is not null or a.snoozed_until > now()))
+      or exists (select 1 from app.ask_question q where q.id = p_ref and q.status <> 'open')
+      or exists (select 1 from app.ask_later l where l.question_id = p_ref and l.staff_id = p_staff and l.until > now());
+end $$;
+
+-- POST /internal/v1/comms/answer (staffAnswerRoute): the hub knows the number, so it gives the place of the answer in the list (0 is the first), or
+-- their own words. It answers the sentence that goes back. The first answer counts, and it is given once.
+create function app.ask_from_phone(p_question uuid, p_staff uuid, p_option integer, p_words text) returns text
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare r jsonb; q app.ask_question; v_label text; v_key text; v_words text := nullif(btrim(p_words), '');
+begin
+  select * into q from app.ask_question where id = p_question;
+  if p_option >= 0 then v_key := q.options -> p_option ->> 'key'; end if;
+  if p_option is not null and v_key is null then return 'That is not one of the answers. Open it in the app, please.'; end if;
+  begin r := app._ask_answer(p_staff, p_question, v_key, v_words, 'whatsapp');
+  exception when insufficient_privilege or raise_exception then return 'That could not be answered here. Open it in the app, please.'; end;
+  if v_key is not null then v_label := app._ask_phone(q, app._ask_name(q.agent) || ' asks: ' || q.title) #>> array['options', p_option::text, 'label']; end if;
+  return case
+    when (r ->> 'already')::boolean and r ->> 'status' = 'answered' then concat('This was answered already', ', by ' || (r ->> 'answered_by'), '.')   -- their words stay in the app
+    when (r ->> 'already')::boolean then 'This needs no answer any more.'
+    when v_key = 'own' then 'It is yours now: it is in your To do list.'
+    else coalesce('Thank you. Your answer: ' || v_label, 'Thank you. Your answer is in.') end;
+end $$;
+do $$
+declare f regprocedure;
+begin
+  foreach f in array array['app._ask_tell(app.ask_question, uuid[], text, text, text)', 'app._reach_seen(uuid, uuid)', 'app.ask_from_phone(uuid, uuid, integer, text)',
+      'app._ask_lock_ok(text, text)', 'app._ask_phone(app.ask_question, text)']::regprocedure[] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;

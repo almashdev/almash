@@ -20,6 +20,8 @@ test('the phone gets the real code, the first time and when the business asks ag
   assert.equal(ask(), ask());
   // both senders give the phone the words they were asked to send, never the stored row
   const route = readFileSync(new URL('../../app/internal/v1/comms/text/route.ts', import.meta.url), 'utf8');
-  assert.match(route, /quoSendText\(decision\.from!, decision\.to!, t\.ask\.body\)/);
-  assert.match(readFileSync(new URL('../server/actions.ts', import.meta.url), 'utf8'), /quoSendText\(d\.from!, d\.to!, content\)/);
+  assert.match(route, /sendOut\(\{ id: decision\.id, from: decision\.from!, to: decision\.to!, body: t\.ask\.body \}\)/);
+  assert.match(readFileSync(new URL('../server/actions.ts', import.meta.url), 'utf8'), /sendOut\(\{ id: d\.id!?, from: d\.from!, to: d\.to!, body: content \}\)/);
+  // and the one way out hands those words to the phone
+  assert.match(readFileSync(new URL('../server/send-text.ts', import.meta.url), 'utf8'), /quoSendText\(m\.from, m\.to, m\.body\)/);
 });

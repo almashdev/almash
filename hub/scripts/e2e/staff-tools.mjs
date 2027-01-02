@@ -20,6 +20,11 @@ const DOES = {
 // the minute tick has read the businesses once; a meeting that starts in five minutes, so its room is open; an interview
 check('the list of people waiting is filled by the minute step', await until(() => one(`select count(*)::int as v from hub.waiting where closed_at is null and business = 'cleanguys' and kind = 'chat'`), 100_000));
 await sql(`insert into hub.setting (key, value) select 'meeting.weekly', app._meeting_cfg() || jsonb_build_object('on', true, 'calls', 'in_site', 'dow', extract(isodow from t)::int, 'at', to_char(t, 'HH24:MI')) from (select now() at time zone 'America/Toronto' + interval '5 minutes' as t) x on conflict (key) do update set value = excluded.value`);
+// a person of ours just answered a caller whom CleanGuys knows, and one whom Ajar knows: the minute step hands over what was agreed (0065)
+await sql(`update hub.setting set value = '{"from": "00:00", "to": "23:59:59.999999", "tz": "America/Toronto"}' where key = 'alerts.text_hours'`);
+for (const [n, biz] of [['61', 'cleanguys'], ['62', 'ajar']]) { await sql(`select app.comms_record((select e164 from hub.comms_line limit 1), jsonb_build_object('ext_id', 'E2E-STEPS-${n}', 'channel', 'call', 'direction', 'in', 'number', '+155501777${n}', 'status', 'ended', 'at', now() - interval '12 minutes',
+  'answered_at', now() - interval '11 minutes', 'ended_at', now() - interval '6 minutes', 'duration', 300, 'summary', '["They want Friday."]'::jsonb, 'next_steps', '["Send the price."]'::jsonb, 'transcript', '[{"who": "them", "text": "a private word"}]'::jsonb)) as v`);
+  await sql(`insert into hub.phone_thread_match (thread_id, business, customer_id, source) select t.id, '${biz}', 'C00', 'directory' from hub.phone_thread t where t.e164 = '+155501777${n}'`); }
 const interview = await one(`select id as v from hub.hire_candidate where stage = 'interview' and business = 'cleanguys' limit 1`);
 
 for (const [who, d] of Object.entries(DOES)) {
@@ -54,6 +59,13 @@ for (const [who, d] of Object.entries(DOES)) {
     check(`${who} opens who waits and leaves a note`, (await until(() => one(`select count(*)::int as v from hub.comms_note where staff_id = '${id}' and text = '${note}'`))) === 1);
   });
   await part('leads', async () => {
+    // every brand of this role in one list: the hottest of each brand on top, and newest first stays a choice
+    await go('/leads'); const list = page.getByTestId('leads').locator('tbody tr'), tops = (await list.allInnerTexts()).map((t) => (/\bHot\b/.test(t) ? 2 : /\bWarm\b/.test(t) ? 1 : 0));
+    check(`${who} reads the hottest leads first`, tops[0] === 2 && tops.includes(1) && tops.includes(0) && tops.every((n, i) => !i || n <= tops[i - 1]) && (await page.getByTestId('sort-select').inputValue()) === 'given', tops.join());
+    check(`${who} reads what a lead wrote`, (await page.getByTestId('lead-words').first().innerText()) === 'They wrote: Can you do it on Tuesday, and what does it cost?');
+    const first = await list.first().locator('a').first().getAttribute('href'); await page.getByTestId('sort-select').selectOption('newest'); await page.waitForURL(/sort=newest/);
+    check(`${who} may still read the newest first`, (await until(async () => (await list.first().locator('a').first().getAttribute('href')) !== first)) === true);
+    if (who === 'owner') for (const width of [375, 1440]) { await go('/leads'); await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); const odd = await inspect(page, width); check(`the leads read well at ${width}`, !odd.length, odd.join('; ')); if (shots) await page.screenshot({ path: `${shots}/leads-${width}.png` }); }
     await go(`/leads?business=${d.biz}&who=none`); const r = page.getByTestId('leads').locator('tbody tr').first(); const name = (await r.locator('a').first().innerText()).trim(); await r.getByRole('button', { name: 'Take it' }).click();
     check(`${who} takes a lead, ${name}`, (await until(async () => (await sent((x) => x.slug === d.biz && x.actor === id && x.action === 'lead.assign')).length)) === 1);
   });
@@ -86,5 +98,11 @@ for (const [who, d] of Object.entries(DOES)) {
   });
   await ctx.close();
 }
+const steps = (await until(async () => { const x = (await (await fetch(`${CONTROL}/log`)).json()).filter((y) => y.path === '/calls/steps'); return x.length ? x : null; }, 130_000)) ?? [];
+check('the business that knows the caller gets the steps of the call once, and not its transcript', steps.length === 1 && steps[0].body.phone === '+15550177761' && steps[0].body.steps.join() === 'Send the price.' && steps[0].body.summary === 'They want Friday.' && !JSON.stringify(steps).includes('private word'), JSON.stringify(steps));
+check('its agent has it', (await until(() => one(`select took as v from hub.call_step c join hub.comms_event e on e.id = c.event_id where e.ext_id = 'E2E-STEPS-61'`))) === 'business');
+check('a business without the route is asked again later, and nobody is alarmed', (await until(() => one(`select why as v from hub.call_step c join hub.comms_event e on e.id = c.event_id where e.ext_id = 'E2E-STEPS-62' and c.status = 'waiting'`))) === 'the business does not take them yet' && (await one(`select count(*)::int as v from hub.alert where title ilike '%steps%'`)) === 0);
+{ const { ctx, page } = await signIn(browser, 'admin'); await page.goto(`/phone?thread=${await one(`select e.thread_id as v from hub.comms_event e where e.ext_id = 'E2E-STEPS-61'`)}`);
+  check('the thread says who has it', (await page.getByTestId('step-note').first().innerText()) === 'The CleanGuys agent has what was agreed in this call.'); if (shots) await page.screenshot({ path: `${shots}/step-note.png` }); await ctx.close(); }
 await browser.close();
 console.log(`${checks} checks, ${bad} failed`); process.exit(bad ? 1 : 0);

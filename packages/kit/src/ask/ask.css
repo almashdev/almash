@@ -1,0 +1,36 @@
+/* A question an agent asks a person (kit ask): over the whole screen (AskScreen) and as a page (an alert opens it). Brand by the kit's CSS variables; no colour of one brand is fixed here. */
+.ask,.ask-page{display:grid;gap:1rem;width:100%;max-width:40rem;color:var(--text,#111)}
+.ask-page{gap:2rem}
+.ask p{margin:0}
+.ask__title{margin:0;font-size:clamp(1.375rem,1.25rem + .55vw,1.75rem);line-height:1.2;font-weight:700;overflow-wrap:anywhere}
+.ask__h2{margin:0 0 .5rem;font-size:1.05rem}
+.ask__body{white-space:pre-line;overflow-wrap:anywhere}
+.ask__who{overflow-wrap:anywhere}
+.ask__advice,.ask__note{border-radius:.75rem;background:color-mix(in srgb,currentColor 7%,transparent);padding:1rem;overflow-wrap:anywhere}
+.ask__note{margin:0;padding:.75rem 1rem;width:100%;max-width:40rem;box-sizing:border-box}
+.ask__small{margin:0;font-size:.875rem;color:color-mix(in srgb,currentColor 75%,transparent)}
+.ask__error{color:var(--danger,currentColor);font-weight:600}
+.ask__answers{display:grid;gap:.75rem}
+.ask__answers>div{display:grid;gap:.25rem}
+.ask__row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.ask-b{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:3.25rem;padding:.5rem 1.1rem;border:1.5px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:var(--ask-radius,.75rem);background:var(--bg,#fff);color:var(--text,#111);font:inherit;font-weight:600;text-align:center;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+.ask__answers>.ask-b,.ask__answers>div>.ask-b{width:100%}
+.ask-b--on{background:var(--brand,var(--text,#111));border-color:var(--brand,var(--text,#111));color:var(--on-brand,var(--bg,#fff))}
+.ask-b--small,.ask-b--quiet{min-height:44px;padding:.35rem .9rem;font-size:.9rem}
+.ask-b--quiet{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:3px;padding-inline:.5rem}
+.ask-b:disabled{opacity:.6;cursor:default}
+.ask-b:focus-visible,.ask-list button:focus-visible,.ask__type textarea:focus-visible{outline:3px solid var(--focus,#2563eb);outline-offset:2px}
+.ask__type{display:grid;gap:.5rem}
+.ask__type label{font-weight:600}
+.ask__type textarea{width:100%;box-sizing:border-box;min-height:6rem;padding:.75rem;border:1.5px solid color-mix(in srgb,currentColor 55%,transparent);border-radius:.75rem;background:var(--bg,#fff);color:inherit;font:inherit;font-size:max(16px,1rem);resize:vertical}
+.ask-list{list-style:none;margin:0;padding:0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.ask-list button{display:grid;gap:.2rem;width:100%;min-height:44px;padding:.75rem .25rem;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.ask-full{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:var(--bg,#fff);color:var(--text,#111);overflow:auto}
+.ask-full__in{min-height:100%;box-sizing:border-box;display:grid;align-content:center;justify-items:center;gap:1rem;padding:calc(4.5rem + env(safe-area-inset-top)) 1.25rem calc(2rem + env(safe-area-inset-bottom))}
+.ask-full__x{position:fixed;z-index:1;top:calc(.75rem + env(safe-area-inset-top));right:1.25rem}
+.ask-full .ask__title:focus{outline:none}
+/* the line is turned round: the text colour as its ground, so it stands out on every page, light or dark */
+.ask-bar{position:fixed;z-index:95;inset-inline:.75rem;bottom:calc(.75rem + env(safe-area-inset-bottom) + var(--dock-room,0px));max-width:40rem;margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border-radius:1rem;background:var(--text,#111);color:var(--bg,#fff);box-shadow:0 12px 32px rgb(0 0 0/.3)}
+.ask-bar span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.ask-bar .ask-b{flex:none;background:var(--bg,#fff);border-color:var(--bg,#fff);color:var(--text,#111)}
+@media print{.ask-bar,.ask-full{display:none}}

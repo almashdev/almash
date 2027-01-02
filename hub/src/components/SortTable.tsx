@@ -27,11 +27,11 @@ export function SortedBody({ items, def }: { items: SortItem[]; def: SortKey | n
   );
 }
 
-function Select({ options, def, label }: { options: SortKey[]; def: SortKey | null; label: string }) {
+function Select({ options, def, label, given }: { options: SortKey[]; def: SortKey | null; label: string; given?: string }) {
   const sp = useSearchParams();
   const path = usePathname();
   const router = useRouter();
-  const value = parseSort(sp.get('sort')) ?? def ?? options[0]!;
+  const value = parseSort(sp.get('sort')) ?? (given ? 'given' : def ?? options[0]!);
   const change = (v: string) => {
     const q = new URLSearchParams(sp.toString());
     q.set('sort', v);
@@ -41,14 +41,16 @@ function Select({ options, def, label }: { options: SortKey[]; def: SortKey | nu
     <label className="h-sort small">
       <span className="muted">{label}</span>{' '}
       <select className="select select--sm" value={value} onChange={(e) => change(e.target.value)} data-testid="sort-select" aria-label={label}>
+        {given && <option value="given">{given}</option>}
         {options.map((o) => <option key={o} value={o}>{SORT_LABEL[o]}</option>)}
       </select>
     </label>
   );
 }
 
-/** The sort control above a list: a select of the sorts the list offers; the choice goes to ?sort= only. */
-export function SortSelect({ options, def = null, label = 'Sort' }: { options: SortKey[]; def?: SortKey | null; label?: string }) {
+/** The sort control above a list: a select of the sorts the list offers; the choice goes to ?sort= only. `given` names the order the
+ *  page itself gave, when that is what the list opens in. */
+export function SortSelect({ options, def = null, label = 'Sort', given }: { options: SortKey[]; def?: SortKey | null; label?: string; given?: string }) {
   if (!options.length) return null;
-  return <Suspense fallback={null}><Select options={options} def={def} label={label} /></Suspense>;
+  return <Suspense fallback={null}><Select options={options} def={def} label={label} given={given} /></Suspense>;
 }

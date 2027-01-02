@@ -12,6 +12,8 @@ export const TODO: Shape = { id: 's', kind: 's', title: 's', detail: 's?', prior
 export const ALERT: Shape = { id: 's', severity: 's', title: 's', detail: 's?', role: 's?', url: 's?', raised_at: 't', cleared_at: 't?' };
 export const ACTIVITY: Shape = { id: 's', at: 't', actor_staff_id: 's?', actor_label: 's', verb: 's', object_kind: 's', object_id: 's', summary: 's', url: 's?' };
 export const LEAD: Shape = { id: 's', created_at: 't', status: 's', source: 's?', name: 's?', has_email: 'b', has_phone: 'b', assignee_staff_id: 's?', last_contact_at: 't?', next_step: 's?', value_cents: 'i?', currency: 's?', customer_id: 's?', url: 's?' };
+/** Optional on a LEAD row: how hot it is, by the business's own rule (each business has its own scale), and the person's own words. */
+export const LEAD_MORE: Shape = { heat: 'i?', message: 's?' };
 export const ORDER: Shape = { id: 's', kind: 's', number: 's', status: 's', status_group: 's', placed_at: 't', starts_at: 't?', ends_at: 't?', customer_id: 's?', customer_name: 's?', total_cents: 'i', paid_cents: 'i', balance_cents: 'i', currency: 's', assignee_staff_id: 's?', url: 's?' };
 export const MONEY_DAY: Shape = { day: 's', currency: 's', gross_cents: 'i', refunds_cents: 'i', fees_cents: 'i', net_cents: 'i', payouts_cents: 'i', outstanding_cents: 'i', orders_count: 'i', average_order_cents: 'i', by_method: 'o' };
 export const MONEY_SUMMARY: Shape = { currency: 's', gross_cents: 'i', refunds_cents: 'i', fees_cents: 'i', net_cents: 'i', payouts_cents: 'i', outstanding_cents: 'i', orders_count: 'i', average_order_cents: 'i', by_method: 'o' };
@@ -22,6 +24,10 @@ export const STAFF: Shape = { staff_id: 's', role: 's', functions: 'a', last_act
 
 /** GET /live-map (optional, REQ-112): the answer of live-map/server.ts `read(null)`; the hub draws every brand on one map. */
 export const LIVE_MAP: Shape = { at: 't', stale: 'b', live_now: 'i', today: 'i', days: 'a', pins: 'a', unplaced: 'i' };
+
+/** POST /calls/steps (optional, call-steps.ts). `why` when it is not taken: unknown (nobody here has that number), later (ask again),
+ *  agents_off, person_only, answered_since, phone_line_not_used. */
+export const CALL_STEPS: Shape = { taken: 'b', why: 's?', item: 's?' };
 
 export const STATUS_GROUPS = ['new', 'active', 'waiting', 'done', 'cancelled'] as const;
 export const ORDER_KINDS = ['order', 'job', 'slot_booking', 'rental', 'booking', 'enquiry'] as const;

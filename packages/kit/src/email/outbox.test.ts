@@ -63,3 +63,13 @@ test('daily caps hold across a batch', async () => {
   const o = await runOutbox([row({ id: 'a' }), row({ id: 'b' }), row({ id: 'c' })], 'x', { ses }, state({ sesDailyCap: 2 }));
   assert.deepEqual(o.map((x) => x.status), ['sent', 'sent', 'held']);
 });
+
+test('a marketing email is asked for at the moment it would go out: no is not sent, a question that fails holds it, customer email is never asked about', async () => {
+  const ses = new FakeSender(), asked: string[] = [], m = (id: string) => row({ id, category: 'marketing', unsubscribeUrl: 'https://example.test/u/1' });
+  const mayLeave = async (id: string) => { asked.push(`${id} after ${ses.sent.length}`); if (id === 'down') throw new Error('no database'); return id !== 'no'; };
+  const o = await runOutbox([row({ id: 'booking', category: 'booking' }), m('yes'), m('no'), m('down'), m('late')], 'x', { ses }, state({ mayLeave, sesDailyCap: 3 }));
+  assert.deepEqual(o.map((x) => x.status), ['sent', 'sent', 'suppressed', 'held', 'sent']);
+  assert.deepEqual(asked, ['yes after 1', 'no after 2', 'down after 2', 'late after 2']);
+  asked.length = 0;
+  await runOutbox([m('a')], 'x', { ses }, state({ mayLeave, sesUsedToday: 10 })); assert.deepEqual(asked, []); // one that cannot go now takes no place
+});

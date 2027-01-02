@@ -207,7 +207,7 @@ test('a staff reply is emailed only when the visitor has left and gave an email;
 });
 
 import { knownAnswer, withContactAsk } from './agent.ts';
-import { WAITING_TAIL } from './server.ts';
+import { WAITING_TAIL } from './same.ts';
 test('a chat that waits for a person still gets the known answer, and only that (REQ-1145)', async () => {
   const b: BrandChat = { brand: 'X', about: 'x', facts: () => '', allowed: () => ({ cents: [], percents: [] }), tools: {}, lead: async () => { throw new Error('must not run'); },
     faqs: [{ topic: 'pay', test: /debit|deposit|pay/, reply: () => 'You can pay by card or e-Transfer.' }] };
@@ -265,4 +265,46 @@ test('cards and choices the visitor sees: one state for the website and the app'
   assert.deepEqual(choicesNow([], 'ai', ['Hi']), ['Hi']); assert.deepEqual(choicesNow([], 'ai', null), []);
   assert.deepEqual(choicesNow([ask], 'ai'), ['Home']); assert.deepEqual(choicesNow([ask], 'closed'), []);
   assert.deepEqual(choicesNow([ask, { sender: 'visitor' }], 'ai'), []);   // answered already
+});
+
+test('REQ-150: the same answer never comes twice in a row, whatever its opening words', async () => {
+  const { sameAnswer, saidAlready } = await import('./same.ts');
+  assert.ok(sameAnswer('Good question. We are open 9 to 5.', 'Sure, we are open 9 to 5'));
+  assert.ok(sameAnswer('We are open 9 to 5. In case we get cut off, what is the best phone number or email to reach you?', 'We are open 9 to 5. A team member will still get back to you.'));
+  assert.equal(sameAnswer('We are open 9 to 5.', 'We are closed on Sunday.'), false);
+  assert.equal(sameAnswer('Thanks!', 'Hello!'), false);
+  // the same start with another figure, day or date is a new answer
+  const at = (x: string) => `Yes, our crew can come to your house and do all of the windows outside on ${x}.`;
+  for (const [a, b] of [['Monday at 9 am', 'Tuesday at 9 am'], ['Monday at 9 am', 'Monday at 9 pm'], ['March 3', 'March 4'], ['Monday for $120', 'Monday for $140'], ['two days', 'three days']] as const) assert.equal(sameAnswer(at(a), at(b)), false, b);
+  assert.ok(sameAnswer(at('Monday at 9 am'), `Sure, ${at('Monday at 9 am')} See you then.`));
+  assert.ok(saidAlready([{ sender: 'ai', body: 'We bring ladders.\n\nWe are open 9 to 5.' }], 'We are open 9 to 5.'));
+  const ask = 'what are your hours', first = await runAgent(brand, steps(), { history: [], text: ask });
+  const history = [{ sender: 'visitor' as const, body: ask }, { sender: 'ai' as const, body: first.reply! }];
+  const again = await rulesAgent(brand, { history, text: 'your hours?' });
+  assert.equal(again.reply, undefined); assert.ok(again.handoff);
+  assert.equal(knownAnswer(brand, { history, text: 'your hours?' }), null);
+  // another answer in between: the question may be answered again
+  assert.match((await rulesAgent(brand, { history: [...history, { sender: 'ai', body: 'We bring ladders.' }], text: 'your hours?' })).reply!, /9 to 5/);
+  const model = await runAgent(brand, steps({ action: 'reply', reply: 'Good question! We are open 9 to 5.' }), { history, text: 'And when do you close?' });
+  assert.equal(model.handoff?.reason, 'the assistant had only the same answer again');
+});
+test('REQ-150: the planner asks for a detail once in the same words, and a second hello gets another line', async () => {
+  const q = await rulesAgent(brand, { history: [], text: 'I need a quote' });
+  const history = [{ sender: 'visitor' as const, body: 'I need a quote' }, { sender: 'ai' as const, body: q.reply! }];
+  assert.ok((await rulesAgent(brand, { history, text: 'I need a quote' })).handoff);
+  assert.match((await rulesAgent(brand, { history, text: 'my name is Maya Chen' })).reply!, /email or phone/);
+  const hi = await rulesAgent(brand, { history: [], text: 'hello', email: 'v@example.test' });
+  const two = await rulesAgent(brand, { history: [{ sender: 'ai', body: hi.reply! }], text: 'hello', email: 'v@example.test' });
+  assert.match(two.reply!, /^I am here/);
+});
+test('REQ-150: the same cards with the same words go on, other cards are a new answer', async () => {
+  const card = (id: string) => ({ id, name: id });
+  let ids = ['a'];
+  const shop: BrandChat = { ...brand, items: async () => ({ reply: 'These fit what you ask.', cards: ids.map(card) }) };
+  const one = await rulesAgent(shop, { history: [], text: 'a tent please' });
+  assert.equal(one.model, 'items');
+  const history = [{ sender: 'ai' as const, body: one.reply!, meta: one.meta as Record<string, unknown> }];
+  assert.ok((await rulesAgent(shop, { history, text: 'a tent please' })).handoff);
+  ids = ['b'];
+  assert.equal((await rulesAgent(shop, { history, text: 'another tent please' })).model, 'items');
 });

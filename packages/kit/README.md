@@ -8,7 +8,11 @@ Order for a new business: platform.sql.tmpl, door.sql.tmpl, signals.sql.tmpl, al
 
 0.132.0 (REQ-154): `client-error`: a page that only a browser extension or another outside script changed before React ran (React #418) is filed as `foreign`; a difference of ours stays a `crash`, and its report now says where. It is in `DOM_GUARD_SCRIPT`, so a brand takes the tag and changes nothing: docs/changes/kit-0.132.0.md.
 
+0.131.0 (REQ-162, REQ-150): what the role agents need, all off: `ask` with `sql/ask.sql.tmpl` (one question to the right person, over the whole screen, and the answer back to the agent), `outreach` with `sql/outreach.sql.tmpl` and `sql/review-asks.sql.tmpl` (letters to the press and to businesses, a review ask for everybody), `collect` with `sql/collect.sql.tmpl` (asks for what customers owe), `reach` with `sql/staff-reach.sql.tmpl` (app, WhatsApp, text; hub 0068), `sql/ask-reach.sql.tmpl` and `sql/agent-calls.sql.tmpl` (what the engine calls: src/agents/PARTS.md). The chat never gives the same answer twice in a row (`chat/same.ts`), `fitText` with `sql/text-fit.sql.tmpl`, `sql/follow-watch-tick.sql.tmpl`: docs/changes/kit-0.131.0.md.
+
 0.127.2 (REQ-150): `sql/inbox.sql.tmpl`: take, give back and "No answer needed" reach the lead and the chat, only who may answer may press them, and an inbox of more than 2,000 rows is kept in a table: docs/changes/kit-0.127.2.md.
+
+0.128.0 (REQ-162, REQ-050): `internal` `callStepsRoute` and `sql/agents-calls.sql.tmpl`: what was agreed in a call on the shared line goes to the business's agent: docs/changes/kit-agents-calls.md.
 
 0.122.0 (REQ-150): `sql/inbox.sql.tmpl` where every email also becomes a lead: an answer to us and its lead are in the conversation we wrote in, for those who may see it: docs/changes/kit-0.122.0.md.
 

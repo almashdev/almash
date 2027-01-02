@@ -9,10 +9,12 @@ import { ago, cents, when } from '@/lib/ui/format';
 // admin-shell pattern, with the hub's own tokens (src/app/hub.css).
 export type Col<T> = { key: string; label: string; num?: boolean; render?: (r: T) => ReactNode; className?: string };
 
-export function Table<T extends Record<string, unknown>>({ cols, rows, empty = 'Nothing here.', caption, rowKey, testId, defaultSort, sort = true }: {
+export function Table<T extends Record<string, unknown>>({ cols, rows, empty = 'Nothing here.', caption, rowKey, testId, defaultSort, givenSort, sort = true }: {
   cols: Array<Col<T>>; rows: T[]; empty?: string; caption?: string; rowKey?: (r: T, i: number) => string; testId?: string;
   /** the sort a list opens in when the address has none; otherwise the order the page gave */
   defaultSort?: SortKey;
+  /** the name of the order the page gave, offered first in the sort control: for a list that opens in it */
+  givenSort?: string;
   /** false for a list whose order is its meaning (urgency, a ranking) */
   sort?: boolean;
 }) {
@@ -27,7 +29,7 @@ export function Table<T extends Record<string, unknown>>({ cols, rows, empty = '
   const items = options.length && fields ? rows.map((r, i) => ({ k: rowKey ? rowKey(r, i) : String(r.id ?? i), v: valuesOf(r, fields), node: <tr>{cells(r)}</tr> })) : null;
   return (
     <>
-      {items && <div className="h-sortbar"><SortSelect options={options} def={defaultSort ?? null} /></div>}
+      {items && <div className="h-sortbar"><SortSelect options={options} def={defaultSort ?? null} given={givenSort} /></div>}
       <div className="h-scroll" tabIndex={0} role="region" aria-label={caption ?? 'Table'}>
         <table className="h-table" data-testid={testId}>
           {caption && <caption className="vh">{caption}</caption>}

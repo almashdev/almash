@@ -5,7 +5,7 @@ import type { HubCallConfig } from './hub-call.ts';
 // asks the hub with its own key; the hub answers only for numbers filed under this business. Never throws.
 export const HUB_HISTORY_PATH = '/internal/v1/comms/history';
 export interface HubHistoryEvent {
-  id: string; number: string; channel: 'call' | 'text'; direction: 'in' | 'out'; status: string; at: string; duration: number | null; body: string | null;
+  id: string; number: string; channel: 'call' | 'text'; /** a message that came or went by WhatsApp (hub 0068) */ via?: 'sms' | 'whatsapp'; direction: 'in' | 'out'; status: string; at: string; duration: number | null; body: string | null;
   media: Array<{ url: string; type: string | null }>; summary: string[]; next_steps: string[]; voicemail_text: string | null; voicemail_url: string | null;
   recordings: Array<{ id: string | null; url: string; duration: number | null; type: string | null }>; transcript: Array<{ who: 'us' | 'them'; text: string }>;
 }
