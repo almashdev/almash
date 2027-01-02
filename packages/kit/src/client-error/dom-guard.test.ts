@@ -43,10 +43,17 @@ const main = (t: string, ...more: N[]) => el('main', 'shell', el('p', 'due', t),
 test('an element an extension put in the page is the whole cause: foreign', () => {
   const body = el('body', ''), p = page(body), ext = el('div', 'ext-root', el('p', '', 'Hi'));
   ext.parentNode = body;
-  const head = el('header', ''); p.put(head, null); p.put(ext, null, head);
+  const top = el('div', 'bar'); p.put(top, null); p.put(ext, null, top);
   const r = p.fails([ext, main('x')], [main('x')]);
   assert.equal(r.said, `${BY_OTHERS}Minified React error #418 at body: only on the server div[ext-root]`);
   assert.equal(r.kind, 'foreign');
+});
+test('a div before a header is walked past by React, so it is not the cause: a crash of ours stays one', () => {
+  const body = el('body', ''), p = page(body), head = el('header', ''), ext = [el('div', 'one'), el('div', 'two')];
+  for (const n of [head, ...ext]) n.parentNode = body;
+  p.put(head, null); p.put(ext[0]!, null, head); p.put(ext[1]!, null, ext[0]!); // the second stands before the first, not before a div of ours
+  // the server had a <Suspense> the browser has not: only React's comments differ, which a comparison cannot show
+  assert.equal(p.fails([ext[1]!, ext[0]!, head, mark(), main('x'), mark('/$')], [el('header', ''), main('x')]).kind, 'crash');
 });
 test('the same inside an element of ours', () => {
   const body = el('body', ''), p = page(body), bar = el('div', 'bar'), m = main('x', bar); m.parentNode = body;
@@ -69,7 +76,7 @@ test('a page whose comments were taken out too, and a hidden element drawn again
 test('a difference of ours stays a crash, with or without another script on the page', () => {
   const mine = (was: (ext: N) => N[], now: N[]) => {
     const body = el('body', ''), p = page(body), ext = el('div', 'ext-root'); ext.parentNode = body;
-    p.put(ext, null, el('header', ''));
+    p.put(ext, null, el('div', 'bar'));
     return p.fails(was(ext), now);
   };
   const ours = mine((x) => [x, main('Sam Example, 2:05\u202fp.m.')], [main('Sam Example, 14:05')]);

@@ -21,7 +21,9 @@ P.insertBefore=function(n,r){if(r&&r.parentNode!==this){w.__almashDomGuard.rescu
  *  put: what another script put in the page before React began. The browser's reader only adds at the end of an element that is still
  *  open (par: where each one stood then, a streamed part moves later), so a node put before another one, or in an element that was
  *  already closed, is not from our HTML. Left out: the head, React's own streamed parts (they go before a comment or a template) and,
- *  directly in <body>, what React walks past there (anything but a div or a text).
+ *  directly in <body>, what React walks past there without an error: anything but a text, or a div before a div of ours (nx: what stood
+ *  after each one). Such a node is not the cause, so it never excuses a difference of ours.
+ *  A script of our own that adds elements before React runs counts as another script: a brand never does that.
  *  diff: the first place where what React took out and what it put in are not the same. others: nothing differs once put is left out.
  *  last: two parts that React draws again in one go are two errors over the same changes.
  *  An element is named by its tag and its first class, never by an id, which can hold whose row it is. A text is its shape only: each
@@ -31,11 +33,12 @@ if(w.__almashWatch||typeof w.MutationObserver!=='function')return;w.__almashWatc
 var D=w.document,BY='${BY_OTHERS}',q=[],on=true,last=[],A=function(l){return Array.prototype.slice.call(l)};
 var o=new w.MutationObserver(function(rs){if(!on)return;if(D.body&&Object.keys(D.body).some(function(k){return k.indexOf('__react')===0}))on=false;else q.push(rs)});
 o.observe(D,{childList:true,subtree:true});
-function put(){var b=D.body,shut=new w.WeakSet(),par=new w.WeakMap(),p=[],parts=w.$RC||w.$RS;
+function put(){var b=D.body,shut=new w.WeakSet(),par=new w.WeakMap(),nx=new w.WeakMap(),p=[],parts=w.$RC||w.$RS;
 q.forEach(function(rs){rs.forEach(function(r){var x=r.nextSibling,late=!!x&&!(parts&&(x.nodeType===8||x.nodeName==='TEMPLATE'));if(r.previousSibling)shut.add(r.previousSibling);
 if(!r.addedNodes.length)return;A(r.addedNodes).forEach(function(n){par.set(n,r.target)});
 for(var t=r.target,i=0;t&&t!==b&&i<100;t=par.get(t)||t.parentNode,i++){if(t.nodeName==='HEAD'||t.nodeName==='HTML')return;if(!x&&shut.has(t))late=true}
-if(late)A(r.addedNodes).forEach(function(n){if(p.length<20&&(r.target===b?n.nodeName==='DIV'||n.nodeType===3:n.nodeType!==8))p.push(n)})})});return p}
+if(late)A(r.addedNodes).forEach(function(n){var y=x;if(r.target===b){nx.set(n,x);for(i=0;y&&nx.has(y)&&i<100;i++)y=nx.get(y)}
+if(p.length<20&&(r.target===b?n.nodeType===3||n.nodeName==='DIV'&&!!y&&y.nodeName==='DIV':n.nodeType!==8))p.push(n)})})});return p}
 function shape(s){return (s||'').replace(new RegExp('\\p{L}[\\p{L}\\p{M}]*','gu'),function(x){var c=x.charAt(0);return c!==c.toLowerCase()?'A':'a'}).replace(new RegExp('\\p{N}','gu'),'9').replace(/[^\x20-\x7e]/g,function(c){return '\\u'+c.charCodeAt(0).toString(16)}).slice(0,60)}
 function name(n){if(n.nodeType!==1)return n.nodeType===3?'text':'comment';var c=((n.getAttribute&&n.getAttribute('class')||'').trim().split(/\s+/)[0]||'').slice(0,40);return n.nodeName.toLowerCase()+(c?'['+c+']':'')}
 function some(n,f){return f(n)||A(n.childNodes).some(function(c){return some(c,f)})}
@@ -65,7 +68,7 @@ try{at=diff(rs,[]);var p=put();by=others(rs,p);if(!by&&p.length)at=diff(rs,p)||a
 m=(by?BY:'')+(at?m.replace(/;[\s\S]*$/,'')+' at '+at.slice(0,220):m);
 try{if(er)er.message=m}catch(x){}try{Object.defineProperty(e,'message',{value:m})}catch(x){}});
 w.addEventListener('load',function(){w.setTimeout(function(){o.disconnect();on=false;q=[]},15000)});
-w.setTimeout(function(){on=false;q=[]},60000);
+w.setTimeout(function(){o.disconnect();on=false;q=[]},60000);
 }catch(e){}})(window);`;
 
 /** Both, in one script: a brand renders this one and nothing else. */
