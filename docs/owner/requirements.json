@@ -1800,6 +1800,18 @@
     "test": "infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql"
   },
   {
+    "id": "REQ-161",
+    "title": "Nobody at Almash can read a customer's sign-in or signing code",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027",
+    "owner_quote": "\"Make sure all of the changes that have now been done are being applied to everything\"",
+    "rule": "a code that signs a customer in, or signs a document for them, is for that customer only. The phone or the email gets the real code. Every copy that staff, a staff agent or a business can read keeps the words and shows 000000 for the digits: the thread, the pop-up, the inbox list, a business's call and text history, logs and the audit list. CarmaCars did this first; the hub does it for every business on the shared line. A booking number, a price, an address or a door code stays as it is.",
+    "done_when": "hub 0064 is live, the count of stored texts that still show a code is 0 on the live hub, and each business that keeps a queue of its own texts or emails hides the code there too.",
+    "proof": "hub/db/migrations/0064_codes_hidden.sql, docs/changes/hub-0064.md",
+    "test": "hub/db/tests/51_codes_hidden.sql, hub/src/lib/phone/code-words.test.ts"
+  },
+  {
     "id": "REQ-156",
     "title": "Every alert opens what it is about, reads clearly and comes once",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
