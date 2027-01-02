@@ -1,1 +1,6 @@
-{ "datesAfter": "0039" }
+{
+  "datesAfter": "0039",
+  "pages": {
+    "/staff/seo app.gsc_sync_finish": "the connection itself is made on this page"
+  }
+}
