@@ -6,6 +6,7 @@ import { doorCatalog } from '@/lib/server/door';
 import { Filters, PageHead } from '@/components/ui';
 import type { Me } from '@/app/(portal)/layout';
 import { areaLabel } from '@/lib/ui/areas';
+import { listReads } from '@/lib/ui/records';
 
 export const metadata = { title: 'Business admin' };
 
@@ -17,7 +18,7 @@ export default async function BizAdmin({ params, searchParams }: { params: Promi
   const b = me.businesses.find((x) => x.slug === business);
   if (!b) notFound();
   const cat = await doorCatalog(s.sid, s.staff_id, b.slug);
-  const reads = (cat.rows ?? []).filter((c) => c.call.endsWith('_read'));
+  const reads = listReads(cat.rows ?? []);
   const areas = [...new Set(reads.map((c) => c.area))];
   const shown = reads.filter((c) => !sp.area || c.area === sp.area);
   return (
