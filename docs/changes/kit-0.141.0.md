@@ -8,7 +8,7 @@
 Tests: `packages/kit/src/internal/internal.test.ts`, `packages/kit/src/sql/tests/85_staff_ok.sql`.
 
 
-## Kit 0.140.0: who waits in the inbox (REQ-150)
+## Kit 0.141.0: who waits in the inbox (REQ-150)
 
 ### What was wrong, and is now right
 
