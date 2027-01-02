@@ -99,6 +99,7 @@ rehearse_db() { # <image now> <image next>
   for s in $(reg_slugs); do
     [ -n "$(role_password "$s" backup)" ] || continue
     # shellcheck disable=SC2329,SC2034 # both are read by restore_check
+    # shellcheck disable=SC2317 # bk_work calls it
     ( trap cleanup_all EXIT; pg_image() { echo "$next"; }; bk_work rehearse; WORK_LOG="$BK_WORK/log"
       dump_one "$s" "$BK_WORK/dump"; restore_check "$s" "$BK_WORK/dump/dump.pgc" "$BK_WORK/dump/manifest.json" || { echo "$RC_REPORT"; exit 1; } ) >&2 ||
       update_no "a dump of $s does not restore into an empty server of the next version"

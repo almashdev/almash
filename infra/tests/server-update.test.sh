@@ -135,9 +135,9 @@ has "a dump is restored into an empty server of the next version" "$(cat "$W/cal
 is "the live one still runs as before, no copy is left" "$(cat "$W/pg-image") $([ -e "$B/pitr" ] && echo left)" "supabase/postgres:17.6.1.136 "
 touch "$W/day"; run live db --confirm UPDATE; has "not by day" "$rc $out" "only between 3 and 5 am Toronto"; rm "$W/day"
 echo active > "$W/busy"; run live db --confirm UPDATE; has "not during a backup" "$rc $out" "is running: try again"; rm "$W/busy"
-exec 20> "$STATE/deploy-zillions.lock"; flock 20; run live db --confirm UPDATE 20>&-; has "not during a release" "$rc $out" "a release or a long job is running"; exec 20>&-
-exec 20> "$STATE/migrate-zillions.lock"; flock 20; run live db --confirm UPDATE 20>&-; has "not during a migration" "$rc $out" "(migrate-zillions)"; exec 20>&-
-exec 20> "$STATE/stack.lock"; flock 20; run live db --confirm UPDATE 20>&-; has "not during an infra deploy" "$rc $out" "an infra deploy or almash up is running"
+exec 20> "$STATE/deploy-zillions.lock"; command flock 20; run live db --confirm UPDATE 20>&-; has "not during a release" "$rc $out" "a release or a long job is running"; exec 20>&-
+exec 20> "$STATE/migrate-zillions.lock"; command flock 20; run live db --confirm UPDATE 20>&-; has "not during a migration" "$rc $out" "(migrate-zillions)"; exec 20>&-
+exec 20> "$STATE/stack.lock"; command flock 20; run live db --confirm UPDATE 20>&-; has "not during an infra deploy" "$rc $out" "an infra deploy or almash up is running"
 # the other way around: both wait for the lock that the update holds. The wait is cut short here, bootstrap.sh ends before its first step
 flock() { [ "$1" != -w ] || { command flock -n "$3"; return; }; command flock "$@"; }; export -f flock
 up=$( ( cmd_up pg ) 2>&1 20>&- ) && rc=0 || rc=$?; has "almash up waits for an update" "$rc $up" "an update of a shared image"
