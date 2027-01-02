@@ -4,6 +4,8 @@ export interface GreetingOffer { code?: string; bps?: number; max_cents?: number
 export interface GreetingRow {
   run_id: string; email: string; name: string | null; holiday: string; greeting: string; message: string;
   solemn: boolean; points: number; offer: GreetingOffer;
+  /** A supplier (sql/greeting-partners.sql.tmpl): the words of the day only, and no shop button. */
+  partner?: boolean;
 }
 export interface GreetingWords {
   subject: string; hello: string; message: string;

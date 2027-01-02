@@ -382,7 +382,7 @@ alerts_clear_gone() { # alerts_clear_gone " <key of a fault now> <key> "
 }
 
 cmd_health() {
-  local quiet="" noalert="" keep="" faults=() oks=0 s c st want=() db f age pct x a
+  local quiet="" noalert="" keep="" faults=() oks=0 s c st want=() db f age pct x a n
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
   for a in "$@"; do case "$a" in --quiet) quiet=1 ;; --no-alert) noalert=1 ;; *) die "health: unknown $a" ;; esac; done
   fault() { faults+=("$1|$2"); echo "FAULT $2"; }
@@ -442,8 +442,10 @@ cmd_health() {
   if [ "$pct" -lt 80 ]; then okay "disk ${pct}%"; else fault disk "disk ${pct}% used"; fi
   # WAL archiving: nothing waiting longer than 15 minutes, no failure newer than the last success
   if [ -s "$WALG_ENV" ]; then
-    f=$(find "$B/wal-spool" -maxdepth 1 -type f ! -name '.*' -mmin +15 | head -n 1)
-    if [ -n "$f" ]; then fault wal "WAL waiting over 15 minutes: $(basename "$f")"; else okay "WAL pushed"; fi
+    # counted, never cut off with head: with many files waiting head ends first, find is stopped by the closed pipe and the whole
+    # health run ended there without a word (Jan 2, exit 141), just when it had something to say
+    n=$(find "$B/wal-spool" -maxdepth 1 -type f ! -name '.*' -mmin +15 | wc -l)
+    if [ "$n" -gt 0 ]; then fault wal "$n WAL files wait over 15 minutes for the backup"; else okay "WAL pushed"; fi
     st=$(pg_super postgres -Atc "select coalesce(last_failed_time > coalesce(last_archived_time, 'epoch'), false) from pg_stat_archiver" 2>/dev/null || echo f)
     if [ "$st" = t ]; then fault wal-archive "archive_command is failing"; else okay "archive_command"; fi
   else

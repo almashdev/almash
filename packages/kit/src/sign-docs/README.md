@@ -29,7 +29,7 @@ certificate, the consent words and the hashes from `esign`.
    that address. Otherwise a stranger who types somebody's address could withdraw their documents.
 2. `createSignDocs({...})` from `sign-docs/server` in one server file, and three routes: `/api/staff/sign-doc` (`staffList`),
    `/api/staff/sign-doc/[id]` (`staffDoc`), `/api/sign/[token]` (`signer`). The write check for another website stays on them.
-3. The tick calls `copies()` every minute, `clearFiles()` every hour and `check()` once a day. `mail` answers false when the address is
+3. The tick calls `copies()` every minute, `clearFiles()` every hour and `check()` once a day; with `sql/sign-docs-chase.sql.tmpl` also `chase()` once a day, in the morning. `mail` answers false when the address is
    blocked or the email could not be queued. If the outbox keeps the whole email, empty the body of the `document_*` ones when they
    are sent or stopped: the link in it opens the document. A failed one keeps its body for one day, because the repair job may send
    it again; empty it after that, for example in `sign_notices_take`. Emptied earlier, a blank email goes out.
