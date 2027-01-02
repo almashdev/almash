@@ -575,6 +575,10 @@
       "types": "./src/ui/said.tsx",
       "default": "./dist/ui/said.js"
     },
+    "./ui/today": {
+      "types": "./src/ui/today.tsx",
+      "default": "./dist/ui/today.js"
+    },
     "./ui/*.css": "./src/ui/*.css",
     "./fx": {
       "types": "./src/fx/index.ts",
