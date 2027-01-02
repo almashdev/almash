@@ -54,7 +54,7 @@ export const gateWords = (brand: string, w: Partial<GateWords> = {}): GateWords 
 // ---------------------------------------------------------------- following up
 export const HOWS = [['call', 'Call'], ['text', 'Text'], ['email', 'Email'], ['visit', 'In person']] as const;
 export const RESULTS = [['reached', 'We talked'], ['no_answer', 'No answer'], ['left_message', 'Left a message'], ['later', 'Asked us to come back later'], ['won', 'Won'], ['lost', 'Lost']] as const;
-export const LOST = [['price', 'Too dear'], ['dates', 'Not free on their dates'], ['elsewhere', 'Went somewhere else'], ['no_need', 'No longer needs it'], ['no_reply', 'Never answered'], ['wrong_contact', 'Wrong number or address'], ['other', 'Something else']] as const;
+export const LOST = [['price', 'Too dear'], ['dates', 'Not available on their dates'], ['elsewhere', 'Went somewhere else'], ['no_need', 'No longer needs it'], ['no_reply', 'Never answered'], ['wrong_contact', 'Wrong number or address'], ['other', 'Something else']] as const;
 export const AGAIN = [['', 'No reminder'], ['60', 'In 1 hour'], ['240', 'In 4 hours'], ['1440', 'Tomorrow'], ['4320', 'In 3 days'], ['10080', 'In a week']] as const;
 /** A call in one tap: what came of it, and when the next To do opens. */
 export const CALL_TAPS = [

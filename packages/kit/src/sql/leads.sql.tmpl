@@ -201,7 +201,7 @@ begin
     lost_why = case when v_result = 'lost' then v_why end, follow_up_at = case when v_result in ('won', 'lost') or v_again is null then null else now() + make_interval(mins => v_again) end where id = l.id;
   perform app.lead_say(l.id, p_staff, (case v_how when 'call' then 'Called' when 'text' then 'Texted' when 'email' then 'Emailed' else 'Met them' end) || ': '
     || (case v_result when 'reached' then 'we talked' when 'no_answer' then 'no answer' when 'left_message' then 'left a message' when 'later' then 'come back later' when 'won' then 'won'
-        else 'lost, ' || (case v_why when 'price' then 'too dear' when 'dates' then 'not free on their dates' when 'elsewhere' then 'went somewhere else' when 'no_need' then 'no longer needs it' when 'no_reply' then 'never answered' when 'wrong_contact' then 'wrong number or address' else 'another reason' end) end) || '.' || coalesce(E'\n' || nullif(v_note, ''), ''));
+        else 'lost, ' || (case v_why when 'price' then 'too dear' when 'dates' then 'not available on their dates' when 'elsewhere' then 'went somewhere else' when 'no_need' then 'no longer needs it' when 'no_reply' then 'never answered' when 'wrong_contact' then 'wrong number or address' else 'another reason' end) end) || '.' || coalesce(E'\n' || nullif(v_note, ''), ''));
   perform app.lead_todo(l.id, null);
   return jsonb_build_object('ok', true);
 end $$;
@@ -258,7 +258,7 @@ begin
   end if;
   -- 3. a claim that led to no contact ends, and its To do is for the team again
   for l in update app.lead set owner_id = null, claim_until = null, follow_up_at = p_now where claim_until < p_now and last_contact_at is null returning * loop
-    perform app.lead_say(l.id, null, 'Nobody made contact in time, so this lead is free again.'); v_back := v_back + 1;
+    perform app.lead_say(l.id, null, 'Nobody made contact in time, so this lead is available again.'); v_back := v_back + 1;
   end loop;
   -- 4. the follow-up is due: one open To do
   for l in update app.lead set follow_up_at = null where follow_up_at <= p_now and status in ('new', 'contacted', 'qualified', 'quoted') returning * loop

@@ -31,8 +31,8 @@ select app.inbound_mail_file(jsonb_build_object('id', (select id from app.inboun
 select test.eq('filed by a person', pg_temp.at('<5>'), 'filed/p2/i2/by a person/f');
 select test.eq('the emails of one order, with its page', app.inbound_mail_of('i2') -> 0 ->> 'url', '/o/i2');
 select test.eq('two still wait', (app.inbound_mail_list() ->> 'waiting')::int, 2);
-update app.inbound_mail set received_at = now() - interval '31 days';
+update app.inbound_mail set received_at = now() - interval '31 days', created_at = now() - interval '31 days';
 select test.eq('only automated mail goes after 30 days', app.inbound_mail_clean(), 1);
-update app.inbound_mail set received_at = now() - interval '181 days';
+update app.inbound_mail set received_at = now() - interval '181 days', created_at = now() - interval '181 days';
 select test.eq('and what belongs to nobody after 180', app.inbound_mail_clean(), 2);
 select test.ok('browsers reach none of it', not (has_function_privilege('anon', 'app.inbound_mail_take(jsonb)', 'execute') or has_table_privilege('authenticated', 'app.inbound_mail', 'select')));

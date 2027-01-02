@@ -72,6 +72,10 @@ echo "== mail-aside.sql.tmpl on top (what was set aside is shown, and a person p
 cat "$SQL/patch-fn.sql.tmpl" "$SQL/mail-aside.sql.tmpl" | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
 run "$DB_URL" -f "$SQL/tests/after/mail-aside.sql" >/dev/null
 
+echo "== reply-words-all.sql.tmpl on top (a waiting chat shows the last three messages)"
+sed -e 's/{{CHAT_KEY}}/conversation_id/g' -e 's/{{CHAT_WHO}}/sender/g' -e 's/{{CHAT_VISITOR}}/visitor/g' -e 's#{{CHAT_URL}}#/staff/chat?c=#g' -e 's/created_at/at/g' "$SQL/reply-words-all.sql.tmpl" | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
+run "$DB_URL" -f "$SQL/tests/after/reply-words-all.sql" >/dev/null
+
 echo "== summary"
 psql -X -q -At "$DB_URL" -c "select format('%s: %s passed, %s failed', suite, count(*) filter (where passed), count(*) filter (where not passed)) from test.results group by suite order by suite" \
                          -c "select format('FAIL  %s / %s  %s', suite, name, coalesce(detail, '')) from test.results where not passed order by id"

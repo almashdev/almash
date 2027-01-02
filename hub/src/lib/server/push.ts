@@ -5,7 +5,7 @@ import { env } from './env.ts';
 
 // What the hub tells the businesses about staff (6.5, 7.4): staff/sync after any change of a role or status, staff/revoke when somebody
 // leaves, signs out or gets a new authenticator. The database writes down what each business has to hear in the same transaction as the
-// change (0063); this sends it, at once after an action and every minute for what is left, until the business confirms.
+// change (0069); this sends it, at once after an action and every minute for what is left, until the business confirms.
 // HUB_PUSH_OFF=1 sends nothing (the Done-when test flag).
 export interface StaffPerson { business: string; staff_id: string; email: string; name: string; role: string; functions: string[]; mv: number; status: 'active' | 'ended' }
 export interface Told { business: string; staff_id: string; sid: string | null; before: string | null; mark: string; person: StaffPerson | null }

@@ -1,5 +1,5 @@
--- 0063_staff_told: staff access follows the hub's list (REQ-150). Every change to a person's access waits here until the business it is
--- for has confirmed it, and a phone alert goes to active staff only. See docs/changes/hub-0063.md. Tests: hub/db/tests/51_staff_told.sql.
+-- 0069_staff_told: staff access follows the hub's list (REQ-150). Every change to a person's access waits here until the business it is
+-- for has confirmed it, and a phone alert goes to active staff only. See docs/changes/hub-0069.md. Tests: hub/db/tests/59_staff_told.sql.
 create function pg_temp.patch_fn(p_sig regprocedure, p_old text, p_new text) returns void
 language plpgsql as $$
 declare

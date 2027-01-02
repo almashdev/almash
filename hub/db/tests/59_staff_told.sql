@@ -1,4 +1,4 @@
--- 51: what a business has to hear about staff waits until it confirmed it (0063, REQ-150); phone alerts go to active staff.
+-- 59: what a business has to hear about staff waits until it confirmed it (0069, REQ-150); phone alerts go to active staff.
 select test.suite('51 staff told');
 select test.mk_business('tella'); select test.mk_business('tellb'); select test.mk_staff('tell_own', true); select test.mk_staff('tell_ann'); select test.mk_staff('tell_bob');
 create function pg_temp.ann() returns uuid language sql as $$ select test.id('staff:tell_ann') $$;

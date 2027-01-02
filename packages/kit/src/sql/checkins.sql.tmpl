@@ -120,7 +120,7 @@ begin
   if p_by not in ('guest', 'staff') then raise exception 'Not a known person.' using errcode = '22023'; end if;
   select * into v from app.checkin_visit where id = p_visit for update;
   if v.id is null or v.status not in ('due', 'booked') then raise exception 'This check-in is not open.' using errcode = 'P0002'; end if;
-  if not (p_at = any (app.checkin_slots(p_visit))) then raise exception 'That time is not free. Pick another.' using errcode = '22023'; end if;
+  if not (p_at = any (app.checkin_slots(p_visit))) then raise exception 'That time is not available. Pick another.' using errcode = '22023'; end if;
   update app.checkin_visit set status = 'booked', slot_at = p_at, picked_by = p_by, today_at = null where id = p_visit returning * into v;
   return to_jsonb(v);
 end $$;
