@@ -15,7 +15,7 @@ import { calls } from './meet.ts';
 import { NOTE_MAX } from '../phone/types.ts';
 import { pushRevoke, pushStaff, type StaffPayload } from './push.ts';
 import { quoSendText } from './quo-send.ts';
-import { connectQuo } from './quo.ts';
+import { connectQuo, removeQuoKey, saveQuoKey } from './quo.ts';
 import { quoE164 } from '../../../../packages/kit/src/comms/quo.ts';
 import { composeText } from '../../../../packages/kit/src/comms/messages.ts';
 import { picked, plainIssue } from '../ui/choices.ts';
@@ -451,6 +451,17 @@ const H: Record<string, Handler> = {
     if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
     const r = await connectQuo(s.staff_id);
     return r.ok ? ok(null, r.action === 'kept' ? 'Quo is connected.' : `Quo is connected (webhook ${r.action}).`) : { ok: false, message: r.message };
+  },
+  'quo.key': async (s, raw) => {
+    if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
+    const p = z.object({ key: z.string().trim().min(16, 'That is too short for a key. Copy it again from Quo.').max(300).regex(/^[\x21-\x7e]+$/, 'A key has no spaces or accents. Copy it again from Quo.') }).parse(raw);
+    const r = await saveQuoKey(s.staff_id, p.key);
+    return r.ok ? ok(null, r.message) : { ok: false, message: r.message };
+  },
+  'quo.key_remove': async (s) => {
+    if (!s.is_owner) return { ok: false, message: 'Only the owner can do this.' };
+    await removeQuoKey(s.staff_id);
+    return ok();
   },
   'line.save': async (s, raw) => {
     const p = z.object({ id: z.string().regex(/^[a-z0-9-]{3,40}$/), e164: z.string().regex(/^\+[1-9]\d{6,14}$/), label: text(80) }).parse(raw);

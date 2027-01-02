@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { call, dbMessage, json } from '@/lib/db/repo';
 import { envelope, problem, signedJson } from '@/lib/server/internal-route';
 import { quoSendText } from '@/lib/server/quo-send';
+import { lineClosed } from '@/lib/server/quo';
 import { textRequest } from '@/lib/phone/text-request.ts';
 
 // A business sends a text through the one shared line (inventory 10b): signed by the business's own key, once per
@@ -16,6 +17,8 @@ export async function POST(req: Request) {
   if (!r.business) return problem(403, 'forbidden', 'Only a business may send texts.');
   const t = textRequest(r.body, req.headers.get('idempotency-key'), await call<string | null>('comms_brand', r.business));
   if (!t.ok) return problem(t.status, t.code, t.message);
+  const closed = await lineClosed();
+  if (closed) return closed.status === 403 ? problem(403, 'not_shared_line', closed.message) : problem(503, 'unavailable', closed.message);
   let decision: { send: boolean; id: string; from?: string; to?: string; status: string; replayed: boolean };
   try {
     decision = await call('comms_text_request', r.business, t.key, json(t.ask));
