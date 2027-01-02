@@ -19,7 +19,7 @@ export function BankReceipts({ data, money, time, settle, setSwitch, look = {} }
         {data.owner ? <form action={setSwitch}><input type="hidden" name="on" value={data.by_itself ? '' : 'on'} /><button type="submit" className={look.plain}>{data.by_itself ? 'Stop recording by itself' : 'Record proven ones by itself'}</button></form> : null}
       </div>
       {data.waiting.length ? <ul className={look.list}>{data.waiting.map((r) => (
-        <li key={r.id} className={look.row} data-testid="bank-receipt">
+        <li key={r.id} data-row={r.id} className={look.row} data-testid="bank-receipt">
           <p className={look.title}>{money(r.amount_cents)}{r.sender ? ` from ${r.sender}` : ''}</p>
           <p className={look.note}>{[time(r.at), r.memo ? `Message: ${r.memo}` : 'No message', r.bank_reference].filter(Boolean).join(' \u00b7 ')}</p>
           {r.why ? <p className={r.verified ? look.note : look.warn}>{r.why}{r.verified ? '' : ' Check the bank account first.'}</p> : null}
@@ -38,7 +38,7 @@ export function BankReceipts({ data, money, time, settle, setSwitch, look = {} }
           </details>
         </li>))}</ul> : <p className={look.note}>No e-Transfer waits.</p>}
       {data.settled.length ? <details><summary>Settled ({data.settled.length})</summary><ul className={look.list}>{data.settled.map((r) => (
-        <li key={r.id} className={look.row}><p>{money(r.amount_cents)}{r.sender ? ` from ${r.sender}` : ''}: {r.status === 'recorded' ? `recorded, ${r.how}` : 'closed'}</p><p className={look.note}>{[time(r.at), r.extra_cents ? `${money(r.extra_cents)} more than was owed` : '', r.note].filter(Boolean).join(' \u00b7 ')}</p></li>))}</ul></details> : null}
+        <li key={r.id} data-row={r.id} className={look.row}><p>{money(r.amount_cents)}{r.sender ? ` from ${r.sender}` : ''}: {r.status === 'recorded' ? `recorded, ${r.how}` : 'closed'}</p><p className={look.note}>{[time(r.at), r.extra_cents ? `${money(r.extra_cents)} more than was owed` : '', r.note].filter(Boolean).join(' \u00b7 ')}</p></li>))}</ul></details> : null}
     </section>
   );
 }

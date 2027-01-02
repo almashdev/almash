@@ -21,3 +21,8 @@
 @media (max-width: 359.98px) { .lt__pick { flex-basis: 100%; } }
 /* a row that is out of sight, also where the business draws its rows as blocks */
 .lt [hidden] { display: none !important; }
+/* the row an alert was about (?on=<its id>) */
+[data-row-on] { outline: 2px solid currentColor; outline-offset: -2px; scroll-margin-block: 6rem; animation: lt-on 1.6s ease-out 1; }
+.lt__gone { margin: 0 0 1rem; padding: .75rem 1rem; border: 1px solid var(--lt-line, rgba(127, 127, 127, .55)); border-radius: var(--lt-round, 8px); }
+@keyframes lt-on { from { background-color: rgba(250, 190, 40, .45); } }
+@media (prefers-reduced-motion: reduce) { [data-row-on] { animation: none; } }

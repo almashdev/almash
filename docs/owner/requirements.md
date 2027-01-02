@@ -1489,10 +1489,13 @@ How to use this file:
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
 - Owner: "there's a lot of alerts that I click on and it just doesn't go anywhere in the app. Like, you have to do a full audit of all of the automated texts, emails, alerts. There's also just a lot of repetitive alerts that are just kind of weird."
+- Owner (Jan 1 2027, 8:30 pm Toronto): "Also, not all the alerts lead to stuff on the app and the website. Like, it should lead you directly to it's being talked about, right?"
+- Owner (Jan 1 2027, 9:37 pm Toronto): "You should just automatically know to do all the builds and changes to all of the Almash stuff automatically."
+- Rule (second round): an alert about one thing never opens the list it stands in. It opens the record, or the list with that row first and marked (?on=<id>), on the site and in the app; older alerts are put right as well. A page that is right as a whole has its reason in docs/notifications/links.json.
 - Rule: an alert, text or email of any business opens the exact record it is about, for every person who gets it, on the site and in the app. It says in plain words what happened; on a Lock Screen with no name, number or amount. One matter gives one alert. Dates read "January 2, 2:05 pm". A release stops when the database links to a page that does not exist.
 - Proof: packages/kit/bin/alert-links.mjs, docs/changes/kit-0.121.22.md, packages/kit/src/email/say-one.ts, packages/kit/src/sql/plain-words.sql, packages/kit/bin/check-text.sh (a time before a full stop), hub/db/migrations/0055_alerts_clear.sql, hub/db/migrations/0056_alert_words.sql, site/db/migrations/0039_alerts_clear.sql
 - Test: packages/kit/src/ci/alert-links.test.ts, packages/kit/src/email/say-one.test.ts, packages/kit/src/time/clock.test.ts, hub/db/tests/01_schema.sql
-- Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator.
+- Done when: NNNN_alerts_clear is live in all eight businesses, the hub and the site, and a tap on a real alert opened its record in the app on the iPhone Simulator. And NNNN_alert_rows (the second round) is live in all eight businesses and the hub.
 
 ### REQ-157 Every lead in every business can be served
 - Status: in progress

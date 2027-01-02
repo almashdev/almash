@@ -1,6 +1,8 @@
 // One typed API client for every brand app (build once). Pure TypeScript, no React Native import.
 // Server contract: each site's /api/m/v1 (answers { ok: true, data } or { ok: false, error, code }).
 
+import { askedFirst } from './row-first.ts';
+
 export type ApiCode = 'auth' | 'not_found' | 'refused' | 'rate' | 'bad_request' | 'update_app' | 'offline';
 /** `doc` is an optional view document the server sends with an error (a 404 page): the screen draws it instead of the plain error. */
 export type ApiError = { ok: false; error: string; code: ApiCode; doc?: unknown };
@@ -36,7 +38,7 @@ export function createClient(base: string, build: number, buildHeader: string, g
       for (let left = method === 'GET' ? 1 : 0; ; left--) {
         const r = await f(`${base}${address(path)}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
         const j = (await r.json().catch(() => null)) as Answer<T> | null;
-        if (j && typeof j === 'object' && 'ok' in j) return j;
+        if (j && typeof j === 'object' && 'ok' in j) return j.ok && method === 'GET' ? { ...j, data: askedFirst(j.data) } : j;
         if (left < 1 || ![502, 503, 504].includes(r.status)) break;
         await new Promise((ok) => setTimeout(ok, pause));
       }
