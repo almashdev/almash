@@ -1,7 +1,7 @@
 import { call } from '@/lib/db/repo';
 import { handleSes } from '@/lib/server/ses-events';
 
-// Amazon SES, through its SNS topic: was an email of the hub delivered, or did it come back (0060)? Checked on the raw body first.
+// Amazon SES, through its SNS topic: was an email of the hub delivered, or did it come back (0062)? Checked on the raw body first.
 export const dynamic = 'force-dynamic';
 export async function POST(req: Request): Promise<Response> {
   const raw = await req.text();

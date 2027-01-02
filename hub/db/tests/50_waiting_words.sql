@@ -1,4 +1,4 @@
--- 50: what a waiting person wrote reaches the list and the owner's email, one case for each way in (0060, REQ-141); and the hub
+-- 50: what a waiting person wrote reaches the list and the owner's email, one case for each way in (0062, REQ-141); and the hub
 -- knows when that email was delivered.
 select test.suite('50 waiting words');
 update hub.business set status = 'setup';

@@ -1,6 +1,6 @@
 import { isSnsUrl, sesEvents, verifySns } from '../../../../packages/kit/src/email/sns.ts';
 
-// What Amazon SES reports about the hub's own email (0060, REQ-141): delivered, came back, or marked as spam. It comes through an
+// What Amazon SES reports about the hub's own email (0062, REQ-141): delivered, came back, or marked as spam. It comes through an
 // SNS topic (SES_EVENTS_TOPIC_ARN, or the one the server shares: SES_SNS_TOPIC_ARN). The signature is checked on the raw body and
 // only our topic is heard; without a topic the route is shut, and a notice older than an hour is refused. The topic may carry
 // the mail of other sites: the database writes only the hub's own message ids (app.mail_event).

@@ -50,7 +50,7 @@ select test.eq('the session knows the person', app.customer_session_get(pg_temp.
 select test.eq('an unknown session is null', app.customer_session_get(pg_temp.h('nope')), null::jsonb);
 select test.eq('hub_app cannot read customers directly', test.visible('select * from hub.customer_identity'), -1::bigint);
 reset role;
-select test.ok('a session lasts 30 days', (select expires_at - created_at = interval '30 days' from hub.customer_session where token_hash = pg_temp.h('s1')));
+select test.ok('a session lasts 24 hours', (select expires_at - created_at = interval '24 hours' from hub.customer_session where token_hash = pg_temp.h('s1')));
 
 do $$
 declare r jsonb; known jsonb; fresh jsonb;

@@ -11,7 +11,7 @@ import { tellIfStale } from '../../../packages/kit/src/client-error/recover.ts';
 // The portal's action control (the shared admin-shell pattern): one button, optionally a dialog with typed fields or a
 // confirmation; the server and the database decide, and a refusal is shown as written. A result the person must copy
 // (a setup password, a new key) stays on screen until they close it; every other success is one short line at the top. Keyboard: Enter submits, Esc closes.
-export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'time' | 'datetime' | 'select' | 'bool' | 'email' | 'tel' | 'list';
+export type FieldType = 'text' | 'textarea' | 'number' | 'date' | 'time' | 'datetime' | 'select' | 'bool' | 'email' | 'tel' | 'password' | 'list';
 export interface Field { name: string; label: string; type?: FieldType; options?: Array<[string, string]>; required?: boolean; hint?: string; value?: unknown; placeholder?: string }
 type Result = { ok: true; data?: unknown; show?: string } | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
@@ -51,7 +51,7 @@ function Input({ f, value, set, err, idp }: { f: Field; value: string | boolean;
         <textarea className="input" rows={Math.min(12, Math.max(3, Math.ceil(String(f.value ?? '').length / 60)))} {...common} onChange={(e) => set(e.target.value)} />
       ) : (
         <input className="input" {...common} onChange={(e) => set(e.target.value)}
-          type={f.type === 'datetime' ? 'datetime-local' : f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'} inputMode={f.type === 'number' ? 'numeric' : undefined} />
+          type={f.type === 'datetime' ? 'datetime-local' : f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : f.type === 'password' ? 'password' : 'text'} autoComplete={f.type === 'password' ? 'new-password' : undefined} inputMode={f.type === 'number' ? 'numeric' : undefined} />
       )}
       {f.hint && <p className="hint" id={`${id}-hint`}>{f.hint}</p>}
       {err && <p className="error" role="alert" id={`${id}-err`}>{err}</p>}
