@@ -51,6 +51,11 @@ for n in 1 2; do run "$DB_URL" -1 -c "set role kit_owner" -c "set client_min_mes
 echo "== text-stop.sql.tmpl after them (it changes app.email_may_send, which upgrade-email-routing writes whole)"
 cat "$SQL/tests/fixtures/text-stop-brand.sql" "$SQL/patch-fn.sql.tmpl" "$SQL/text-stop.sql.tmpl" | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
 
+echo "== greeting-partners and sign-docs-chase on top (they change functions of holiday-greetings, text-stop and sign-docs)"
+for t in greeting-partners sign-docs-chase; do
+  cat "$SQL/patch-fn.sql.tmpl" "$SQL/tests/fixtures/$t-brand.sql" "$SQL/$t.sql.tmpl" | sed 's#{{TIMEZONE}}#America/Toronto#g' | run "$DB_URL" -1 -c "set role kit_owner" -f - >/dev/null
+done
+
 echo "== upgrade-email-routing.sql.tmpl on an outbox as kit 0.1.1 made it (database ${DB}_old)"
 OLD_URL="${ADMIN_URL%/*}/${DB}_old"
 run "$ADMIN_URL" -c "set client_min_messages = warning" -c "drop database if exists ${DB}_old" -c "create database ${DB}_old owner kit_owner"
