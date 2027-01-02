@@ -13,6 +13,8 @@ create function pg_temp.reach(j jsonb) returns text language sql as $$
   select concat_ws('+', case when j ->> 'email' <> '' then 'email' end, case when coalesce(j ->> 'phone', j ->> 'renter_phone') <> '' then 'phone' end) $$;
 create function pg_temp.ago(t text) returns text language sql as $$ select round(extract(epoch from now() - t::timestamptz) / 3600, 1)::text $$;
 set default_transaction_read_only = on;
+-- the tables differ by business: a part that a business does not have says so, and the rest goes on
+\set ON_ERROR_STOP 0
 \echo -- leads: kind, state, age, taken by, last contact, reach, source, whose
 select coalesce(j ->> 'form', j ->> 'kind') as form, j ->> 'status' as state, pg_temp.ago(j ->> 'created_at') as age_h, case when j ->> 'owner_id' is null then '-' when exists (select 1 from app.agent_role r where r.staff_id::text = j ->> 'owner_id') then 'agent' else 'person' end as taken,
   case when j ->> 'last_contact_at' is null then 'NEVER' else round(extract(epoch from (j ->> 'last_contact_at')::timestamptz - (j ->> 'created_at')::timestamptz) / 60)::text || ' min' end as answered_after, pg_temp.reach(j) as reach,
@@ -55,8 +57,6 @@ select r.role, r.enabled, r.max_per_hour, r.max_per_day, count(i.id) filter (whe
 select kind, role, about, count(*), pg_temp.ago(min(created_at)::text) as oldest_h from (select to_jsonb(t) ->> 'kind' as kind, to_jsonb(t) ->> 'role' as role,
     substring(to_jsonb(t) ->> 'source' from '^[a-z_]{2,40}(?=:|$)') || coalesce(' ' || substring(to_jsonb(t) ->> 'source' from ':(20[0-9]{2}-[0-9]{2})-[0-9]{2}$'), '') as about, t.created_at
   from app.todo t where to_jsonb(t) ->> 'done_at' is null) x group by 1, 2, 3 order by 4 desc, 5 desc limit 40;
--- the tables below differ by brand: a part a brand does not have says so, and the rest goes on
-\set ON_ERROR_STOP 0
 \echo == errors of 7 days: kind, times, newest, version of the words, where
 select kind, count(*), to_char(max(at), 'Mon DD HH24:MI') as newest, pg_temp.words(max(message)) as words, string_agg(distinct pg_temp.place(path), ' ') as pages
   from app.site_error where at > now() - interval '7 days' group by kind, signature order by count(*) desc limit 40;
@@ -77,7 +77,7 @@ select action, status, to_char(created_at, 'Mon DD HH24:MI:SS') as asked, to_cha
 \echo == bug reports
 select status, severity, count(*), to_char(max(created_at), 'Mon DD') as newest, string_agg(distinct pg_temp.place(page_path), ' ') as pages from app.bug_report group by 1, 2 order by 1, 2;
 \echo == jobs: last good run, last failed run, fails in a row, words
-select to_regclass('app.job_run') is not null as has_job_run,
+select exists (select 1 from pg_attribute where attrelid = to_regclass('app.job_run') and attname = 'last_fail_at' and not attisdropped) as has_job_run,
   exists (select 1 from pg_attribute where attrelid = to_regclass('app.job_run') and attname = 'ok' and not attisdropped) as has_job_log \gset
 \if :has_job_log
 select distinct on (name) name, ok, to_char(at, 'Mon DD HH24:MI') as last_run,
