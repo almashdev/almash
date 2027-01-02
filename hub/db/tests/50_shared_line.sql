@@ -66,3 +66,8 @@ select test.eq(c || ': known to none: unassigned', pg_temp.desk('none', c), '+15
 reset role;
 select test.eq('each is filed with that business''s own customer', (select string_agg(t.e164 || ' ' || m.business || ':' || m.customer_id, ', ' order by t.e164, m.business)
   from hub.phone_thread_match m join hub.phone_thread t on t.id = m.thread_id where t.e164 like '+1555015000%'), '+15550150001 sla:a-1, +15550150002 sla:a-2, +15550150002 slb:b-2');
+
+-- a text that went is answered again while the line is closed; one that did not go, or another business's, is not
+select app.comms_text_done((app.comms_text_request('sla', 'key-sl-sent1', jsonb_build_object('from', line, 'to', '+15550150001', 'kind', 'transactional', 'signed_by', 'Maya', 'text_length', 40, 'about', '{"kind":"job","id":"j1"}'::jsonb)) ->> 'id')::uuid, 'ext-sl-1', null) from sl;
+select app.comms_text_request('sla', 'key-sl-open1', jsonb_build_object('from', line, 'to', '+15550150001', 'kind', 'transactional', 'signed_by', 'Maya', 'text_length', 40, 'about', '{"kind":"job","id":"j1"}'::jsonb)) from sl;
+select test.eq('only a text that went out is answered again', (app.comms_text_sent('sla', 'key-sl-sent1') is not null) || '/' || (app.comms_text_sent('slb', 'key-sl-sent1') is not null) || '/' || (app.comms_text_sent('sla', 'key-sl-open1') is not null), 'true/false/false');

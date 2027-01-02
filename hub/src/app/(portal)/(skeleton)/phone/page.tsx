@@ -71,7 +71,7 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
       {me.is_owner && (
         <Card id="line" title="The line">
           <div className="row" style={{ marginBottom: 'var(--s3)' }}>
-            <span className="small">{quo?.line_state === 'other_account' ? 'The Quo key belongs to another Quo account: it does not hold our number, so the hub uses it for nothing. Paste a key of the Almash workspace.' : quo?.line_state === 'key_refused' ? 'Quo refused the key. Paste a new one.' : quo?.webhook ? `Quo connected${stop(`${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}${quo.checked_at ? `, checked ${when(quo.checked_at)}` : ''}`)}` : 'Quo is not connected yet. Add the Quo key and it connects at once.'}
+            <span className="small">{quo?.line_state === 'other_account' ? 'The Quo key belongs to another Quo account: it does not hold our number, so the hub uses it for nothing. Paste a key of the Almash workspace.' : quo?.line_state === 'key_refused' ? 'Quo refused the key. Paste a new one.' : quo?.line_state !== 'no_key' && quo?.webhook ? `Quo connected${stop(`${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}${quo.checked_at ? `, checked ${when(quo.checked_at)}` : ''}`)}` : 'Quo is not connected yet. Add the Quo key and it connects at once.'}
               {quo?.key_at && ` Key saved ${stop(when(quo.key_at))}`}
               {quo && ` Quo contacts: ${quo.contacts} saved, ${quo.waiting} waiting${quo.failing ? `, ${quo.failing} failing` : ''}.`}
               {quo?.last_run?.error ? ` Last run: ${quo.last_run.error}` : ''}</span>

@@ -50,7 +50,12 @@ create function app.comms_line_number(p_business text) returns text language sql
   select l.e164 from hub.comms_line l where app._line_biz(p_business) and (select s.line_state = 'held' from hub.comms_quo_state s where s.id) order by l.created_at limit 1;
 $$;
 
+-- A text of this business that went out under this key: a repeated request gets its answer also while the line is closed.
+create function app.comms_text_sent(p_business text, p_key text) returns uuid language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select o.id from hub.comms_text_out o where o.business = p_business and o.idem_key = p_key and o.status = 'sent';
+$$;
+
 select pg_temp.patch_fn('app.quo_status(uuid)'::regprocedure, $o$'webhook_at', s.webhook_at,$o$, $n$'webhook_at', s.webhook_at, 'line_state', s.line_state, 'key_at', s.api_key_at,$n$);
 
-revoke all on function app.quo_line_checked(text), app.comms_line_number(text), app.quo_api_key(), app.quo_api_key_save(uuid, bytea) from public;
-grant execute on function app.quo_line_checked(text), app.comms_line_number(text), app.quo_api_key(), app.quo_api_key_save(uuid, bytea) to hub_app;
+revoke all on function app.quo_line_checked(text), app.comms_line_number(text), app.comms_text_sent(text, text), app.quo_api_key(), app.quo_api_key_save(uuid, bytea) from public;
+grant execute on function app.quo_line_checked(text), app.comms_line_number(text), app.comms_text_sent(text, text), app.quo_api_key(), app.quo_api_key_save(uuid, bytea) to hub_app;

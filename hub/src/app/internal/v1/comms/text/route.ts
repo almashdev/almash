@@ -18,7 +18,12 @@ export async function POST(req: Request) {
   const t = textRequest(r.body, req.headers.get('idempotency-key'), await call<string | null>('comms_brand', r.business));
   if (!t.ok) return problem(t.status, t.code, t.message);
   const closed = await lineClosed();
-  if (closed) return closed.status === 403 ? problem(403, 'not_shared_line', closed.message) : problem(503, 'unavailable', closed.message);
+  if (closed) {
+    // asked again for a text that went before the line closed: the same answer, so no second message goes by email
+    const gone = await call<string | null>('comms_text_sent', r.business, t.key);
+    if (gone) return answer({ id: gone, status: 'sent', replayed: true });
+    return closed.status === 403 ? problem(403, 'not_shared_line', closed.message) : problem(503, 'unavailable', closed.message);
+  }
   let decision: { send: boolean; id: string; from?: string; to?: string; status: string; replayed: boolean };
   try {
     decision = await call('comms_text_request', r.business, t.key, json(t.ask));
