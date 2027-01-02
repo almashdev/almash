@@ -17,7 +17,7 @@ export const metadata = { title: 'Phone' };
 type Thread = { id: string; number: string; name: string | null; last_at: string; businesses: string[]; marketing_opt_out: boolean; waiting: number; notes: number;
   last: { id: string; channel: string; direction: string; status: string; at: string; text_length: number | null; body: string | null } | null };
 type Line = { id: string; e164: string; label: string };
-type QuoStatus = { webhook: boolean; webhook_at: string | null; checked_at: string | null; scan_done: boolean; last_run_at: string | null; last_run: { ok?: boolean; error?: string | null; skipped?: string } | null;
+type QuoStatus = { webhook: boolean; webhook_at: string | null; line_state: 'no_key' | 'held' | 'other_account' | 'key_refused' | null; key_at: string | null; checked_at: string | null; scan_done: boolean; last_run_at: string | null; last_run: { ok?: boolean; error?: string | null; skipped?: string } | null;
   contacts: number; waiting: number; failing: number } | null;
 
 // Phone (inventory 10b, 0018): one shared number, one thread per number, one list. The chips filter by the businesses the
@@ -71,10 +71,13 @@ export default async function Phone({ searchParams }: { searchParams: Promise<Re
       {me.is_owner && (
         <Card id="line" title="The line">
           <div className="row" style={{ marginBottom: 'var(--s3)' }}>
-            <span className="small">{quo?.webhook ? `Quo connected${stop(`${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}${quo.checked_at ? `, checked ${when(quo.checked_at)}` : ''}`)}` : 'Quo is not connected yet: it connects by itself within 10 minutes of QUO_API_KEY being set, or press Connect.'}
+            <span className="small">{quo?.line_state === 'other_account' ? 'The Quo key belongs to another Quo account: it does not hold our number, so the hub uses it for nothing. Paste a key of the Almash workspace.' : quo?.line_state === 'key_refused' ? 'Quo refused the key. Paste a new one.' : quo?.line_state !== 'no_key' && quo?.webhook ? `Quo connected${stop(`${quo.webhook_at ? ` ${when(quo.webhook_at)}` : ''}${quo.checked_at ? `, checked ${when(quo.checked_at)}` : ''}`)}` : 'Quo is not connected yet. Add the Quo key and it connects at once.'}
+              {quo?.key_at && ` Key saved ${stop(when(quo.key_at))}`}
               {quo && ` Quo contacts: ${quo.contacts} saved, ${quo.waiting} waiting${quo.failing ? `, ${quo.failing} failing` : ''}.`}
               {quo?.last_run?.error ? ` Last run: ${quo.last_run.error}` : ''}</span>
             <Act action="quo.connect" label={quo?.webhook ? 'Connect Quo again' : 'Connect Quo'} done="Done." />
+            <Act action="quo.key" label={quo?.key_at ? 'Change the Quo key' : 'Add the Quo key'} submitLabel="Save" fields={[{ name: 'key', label: 'Quo key', type: 'password', required: true, hint: 'In Quo, the Almash workspace: Settings, API, make a key. It is checked, kept sealed and never shown again.' }]} />
+            {quo?.key_at && <Act action="quo.key_remove" label="Remove key" variant="danger" confirm="Texts stop going out and contacts are no longer saved in Quo until a new key is pasted." done="The key is removed." />}
           </div>
           <Act action="line.save" label={lines.length ? 'Change the line' : 'Set up the line'} submitLabel="Save" fields={[
             { name: 'id', label: 'Line id', value: lines[0]?.id ?? 'main', required: true },

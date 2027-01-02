@@ -30,3 +30,8 @@ select test.ok('a money approval is never decided in the hub', not exists (selec
   where (a ->> 'money')::boolean and a ->> 'decide' <> 'portal'));
 select test.throws('an unknown approval is refused', $$select app.internal_approval_decide(test.id('staff:hubowner'), 'nothing:00000000-0000-0000-0000-000000000000', true, null)$$, 'not found');
 select test.eq('the site holds nothing for an Admin decision', jsonb_array_length(app.internal_approvals()), 0);
+
+-- 0040: the search figures are on the list, and the shared line stands where nobody typed a number
+select test.ok('the hub reads the search figures', exists (select 1 from app.hub_door_allow where call = 'staff_read' and name = 'seo' and path = '/staff/seo'));
+select test.ok('no token is in them', app.hub_door(test.id('staff:hubowner'), 'staff_read', 'seo', '{}')::text !~* 'token|secret');
+select test.eq('the site shows the shared phone line', (select value #>> '{}' from app.setting where key = 'contact_phone'), '+1 647-575-3377');
