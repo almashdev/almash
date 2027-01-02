@@ -11,14 +11,16 @@ test('new leads and new requests are read, page by page', async () => {
   const asked: string[] = [];
   const w = await readBusiness(async (_, p) => {
     asked.push(p);
-    if (p.startsWith('/leads')) return p.includes('cursor') ? ok([{ id: 'L2', status: 'new' }]) : ok([{ id: 'L1', status: 'new', name: 'Avery Sample', created_at: 't' }, { id: 'L0', status: 'won' }], 'a b');
+    if (p.startsWith('/leads')) return p.includes('cursor') ? ok([{ id: 'L2', status: 'new' }]) : ok([{ id: 'L1', status: 'new', name: 'Avery Sample', created_at: 't', message: 'Is it free?' }, { id: 'L0', status: 'won' }], 'a b');
     if (p.startsWith('/orders')) return ok([{ id: 'O1', kind: 'booking', status: 'requested', status_group: 'new' }, { id: 'O2', kind: 'job', status: 'quoted', status_group: 'new' }, { id: 'O3', kind: 'booking', status: 'confirmed', status_group: 'active' },
       { id: 'O4', kind: 'order', status: 'new', status_group: 'new' }, { id: 'O5', kind: 'order', status: 'paid', status_group: 'waiting' }]);
-    return ok([{ id: 'T1', status: 'open' }, null, { id: 5 }, { id: 'T2', status: 'snoozed' }]);
+    return ok([{ id: 'T1', status: 'open', title: 'A chat waits', detail: 'They wrote: hello', role: 'sales', url: '/staff/chat?c=1', priority: 'high' }, null, { id: 5 }, { id: 'T2', status: 'snoozed' }]);
   }, 'shop');
-  assert.deepEqual([w.leads!.rows.map((x) => x.id), w.leads!.from, w.todos], [['L1', 'L2'], null, { ids: { T1: 'open', T2: 'snoozed' }, whole: true }]);
+  assert.deepEqual([w.leads!.rows.map((x) => x.id), w.leads!.from, w.todos!.ids, w.todos!.whole], [['L1', 'L2'], null, { T1: 'open', T2: 'snoozed' }, true]);
   assert.deepEqual(w.requests!.rows.map((x) => x.id), ['O1', 'O5'], 'no price given yet, and an order only once it is paid');
   assert.equal(w.leads!.rows[0]!.name, 'Avery Sample');
+  assert.equal(w.leads!.rows[0]!.message, 'Is it free?', 'what the person wrote goes along');
+  assert.deepEqual(w.todos!.rows[0], { id: 'T1', title: 'A chat waits', detail: 'They wrote: hello', role: 'sales', url: '/staff/chat?c=1' }, 'so do the words of a To do (0059)');
   assert.ok(asked.includes('/leads?status=new&limit=200&cursor=a%20b'));
 });
 test('a part that fails is unknown, not empty', async () => {
@@ -31,6 +33,7 @@ test('a list that breaks off or never ends still gives what was read, and says h
   assert.deepEqual([w.leads!.rows.length, w.leads!.from, w.requests!.from, w.todos!.whole], [1, '2027-01-01', 'p', false]);
 });
 test('the open To dos of a business that is not open yet are read on their own, and no answer is not an empty list', async () => {
-  assert.deepEqual(await readTodos(async () => ok([{ id: 'T1', status: 'open' }]), 'shop'), { ids: { T1: 'open' }, whole: true });
+  const t = await readTodos(async () => ok([{ id: 'T1', status: 'open' }]), 'shop');
+  assert.deepEqual([t!.ids, t!.whole], [{ T1: 'open' }, true]);
   assert.equal(await readTodos(async () => no(0, 'timeout'), 'shop'), null);
 });

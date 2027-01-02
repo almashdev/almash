@@ -8,7 +8,7 @@ type Get = (business: string, path: string) => Promise<BizResult>;
 type Row = Record<string, unknown>;
 /** `from`: the oldest moment the reading reached, null when it read the whole list. A part that was not read is null. */
 export interface Part { rows: Row[]; from: string | null }
-export interface Waiting { leads: Part | null; requests: Part | null; todos: { ids: Record<string, string>; whole: boolean } | null }
+export interface Waiting { leads: Part | null; requests: Part | null; todos: { ids: Record<string, string>; rows: Row[]; whole: boolean } | null }
 
 const PAGES = 10;
 /** A list, newest first, page by page: null when its first page did not come, `whole` false when it broke off or goes on past 2,000 rows. */
@@ -31,7 +31,7 @@ function part(got: { rows: Row[]; whole: boolean } | null, at: string, name: str
   if (!got) return null;
   return {
     from: got.whole ? null : String(got.rows.at(-1)?.[at] ?? new Date().toISOString()),
-    rows: got.rows.filter(waits).map((r) => ({ id: r.id, name: r[name], at: r[at], url: r.url, source: r.source, kind: r.kind, number: r.number, next_step: r.next_step, assignee: r.assignee_staff_id }))
+    rows: got.rows.filter(waits).map((r) => ({ id: r.id, name: r[name], at: r[at], url: r.url, source: r.source, kind: r.kind, number: r.number, message: r.message, starts_at: r.starts_at, ends_at: r.ends_at, next_step: r.next_step, assignee: r.assignee_staff_id }))
   };
 }
 
@@ -39,10 +39,11 @@ function part(got: { rows: Row[]; whole: boolean } | null, at: string, name: str
  *  nobody paid: it waits for us once it is paid. */
 const requestWaits = (r: Row) => (r.kind === 'order' && (r.status === 'new' || r.status === 'paid') ? r.status === 'paid' : r.status_group === 'new' && r.status !== 'quoted');
 
-/** The open To dos of a business, by id: what it no longer lists is closed there. Null when it did not answer. */
+/** The open To dos of a business, by id: what it no longer lists is closed there. `rows`: their words as they are now (0063), since
+ *  an edited To do is not always in the business's changes. Null when it did not answer. */
 export async function readTodos(get: Get, business: string): Promise<Waiting['todos']> {
   const got = await all(get, business, '/todos?status=open&limit=200');
-  return got && { ids: Object.fromEntries(got.rows.map((r) => [r.id, String(r.status)])), whole: got.whole };
+  return got && { ids: Object.fromEntries(got.rows.map((r) => [r.id, String(r.status)])), rows: got.rows.map((r) => ({ id: r.id, title: r.title, detail: r.detail, role: r.role, url: r.url })), whole: got.whole };
 }
 
 /** What one business says. */

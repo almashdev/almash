@@ -1,0 +1,35 @@
+-- How hot a lead is, in one place (REQ-046): who to call now, from what the lead itself says. The leads page, the app, "take the
+-- next lead" and the hub all read this. A lead that is won, lost or closed has no heat. Apply to a business that has app.lead and no
+-- heat rule of its own; a column it lacks counts for nothing. Placeholders: {{ASKED}} the values of lead.form that ask for a price
+-- or a booking, as a list of quoted words ('quote', 'booking').
+create function app.lead_heat_of(l jsonb, p_now timestamptz default now()) returns jsonb
+language sql stable set search_path = pg_catalog, pg_temp as $$
+  with x as (
+    select (l ->> 'created_at')::timestamptz as made, (l ->> 'last_contact_at')::timestamptz as spoke, coalesce((l ->> 'follow_up_at')::timestamptz <= p_now, false) as due,
+           l ->> 'form' as form, l ->> 'source' as source
+     where l ->> 'status' in ('new', 'contacted', 'qualified', 'quoted')),
+  p as (
+    select w.n, w.why from x cross join lateral (values
+      (case when due then 40 end, 'contact is due'),
+      (case when spoke is not null then null when made > p_now - interval '1 hour' then 35 end, 'just came in'),
+      (case when spoke is null and made <= p_now - interval '1 hour' and made > p_now - interval '1 day' then 25 end, 'came in today, no answer yet'),
+      (case when spoke is null and made <= p_now - interval '1 day' then 15 end, 'nobody has answered yet'),
+      (case when form in ({{ASKED}}) then 20 end, 'asked for a price'),
+      (case when source = 'missed_call' then 20 end, 'called us'),
+      (case when nullif(btrim(l ->> 'message'), '') is not null and coalesce(source, '') not in ('unfinished_form', 'phone_box') and coalesce(form, '') not in ({{ASKED}}) then 10 end, 'wrote to us'),
+      (case when nullif(l ->> 'phone', '') is not null then 10 end, 'left a phone number'),
+      (case when spoke > p_now - interval '1 day' and not due then -20 end, null),
+      (case when l ->> 'in_service_area' = 'false' then -30 end, null),
+      (case when form = 'game' then -20 end, null),
+      (case when made < p_now - interval '14 days' then -15 end, null)) w(n, why)
+     where w.n is not null),
+  s as (select greatest(0, coalesce(sum(n), 0))::int as score, coalesce(jsonb_agg(why order by n desc, why) filter (where why is not null), '[]') as why from p)
+  select jsonb_build_object('score', score, 'level', case when score >= 45 then 'hot' when score >= 25 then 'warm' else 'cool' end, 'why', why) from s;
+$$;
+revoke all on function app.lead_heat_of(jsonb, timestamptz) from public, anon, authenticated;
+-- a business that pins the list of functions the server may call leaves the next line out: its own functions call it as their owner
+grant execute on function app.lead_heat_of(jsonb, timestamptz) to service_role;
+
+-- Only where kit leads.sql is installed (needs patch-fn.sql.tmpl before it): "take the next lead" gives the hottest one, then the oldest.
+-- select pg_temp.patch_fn('app.lead_take(uuid,jsonb)'::regprocedure, $o$order by (l.created_at > now() - interval '24 hours') desc, l.created_at limit 1$o$,
+--   $n$order by (app.lead_heat_of(to_jsonb(l)) ->> 'score')::int desc, l.created_at limit 1$n$);
