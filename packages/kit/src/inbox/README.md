@@ -49,6 +49,7 @@ Write these again after the template (`create or replace`). Each has an empty de
 | `_inbox_events(person, before)` | work, updates and visits for the history |
 | `_mail_people(address)`, `_mail_items(...)` | from `inbound-mail` |
 | `_inbox_lead_do(staff, lead, do)` | `take`, `release`, `done` or `undone` for each lead in the conversation that the person may see: the owner and the status of the lead. Held by a colleague: raise, and nothing of the step stays. Empty: only the inbox knows, the lead stays new |
+| `_inbox_seeks(staff)` | may this person find a conversation by a part of an address or a number. Empty: no, only in conversations that are theirs; the whole address always finds it. A business that hides no address from staff says yes to all, others to an Admin |
 | `_inbox_text`, `_inbox_opened`, `_inbox_lead_answered` | send a text, mark texts read, a lead was reached: only where the business has them. `_inbox_lead_answered` changes the lead only: where a trigger on the lead closes its To do, a second update of `app.todo` in the same statement fails |
 | `_inbox_chats`, `_inbox_chats_near`, `_inbox_chats_since`, `_inbox_chat_lines`, `_inbox_chat_read`, `_inbox_chat_do` | only for a business with its own chat tables. `_inbox_chats_since(since)`: the chats with a message or a change from that moment on. `_inbox_chat_do` gets `done` and `undone` too, with the time read up to as the text of `done` |
 

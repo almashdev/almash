@@ -235,7 +235,7 @@ create function app._inbox_all(p_convs text[] default null) returns setof app.in
     select c.conv, coalesce(s.apart, false) as apart, s.link_to, s.assigned_to, s.done_at, s.read_at, d.conv is not null as made,
         coalesce(case when app._inbox_is_person(s.link_to) then s.link_to end, case when split_part(c.conv, ':', 1) not in ('chat', 'mail', 'mailx', 'lead', 'text') and app._inbox_is_person(c.conv) then c.conv end, case when s.apart is not true and s.link_to is null then c.person end) as person,
         coalesce(case when s.link_to like 'lead:%' then s.link_to end, case when s.apart is not true then coalesce(c.parent, d.home, j.parent) end) as parent
-      from (select r.conv, max(r.person) as person, max(r.parent) as parent from raw r group by r.conv) c
+      from (select r.conv, coalesce(max(r.person) filter (where r.channel <> 'email'), max(r.person)) as person, max(r.parent) as parent from raw r group by r.conv) c -- who signed in to a chat owns it, whatever address they typed there
       left join app.inbox_state s on s.conv = c.conv left join made d on d.conv = c.conv left join (select x.conv, max(x.parent) as parent from app._inbox_joined() x group by 1) j on j.conv = c.conv),
   -- from each conversation up to the person, or to the one that belongs to nobody
   up as (
@@ -349,9 +349,14 @@ begin
     'waits', t.waits, 'since', t.since, 'unread', t.unread, 'linked', v_card is not null, 'with', (select split_part(s.name, ' ', 1) from {{STAFF_TABLE}} s where s.id = t.assigned_to));
 end $$;
 
+-- hook: may they search by a part of an address or a phone number? Where a business hides those of a lead nobody took, a search by parts
+-- would give them away letter by letter. Yes for an Admin, or for everybody where nothing is hidden
+create function app._inbox_seeks(p_staff uuid) returns boolean language sql stable set search_path = app, pg_temp as $$ select false $$;
+
 -- the rows come from arrays, whose size the planner does not know: without this it compares every row with every other
 -- p_link: how many have a suggestion, of a large inbox, where p_rows are only the threads this look may show and the suggestions are kept
 create function app._inbox_list(p_staff uuid, p_tab text, p_q text, p_from int, p_rows app.inbox_at[], p_link int default null) returns jsonb language plpgsql stable set search_path = app, pg_temp set jit = off set enable_nestloop = off as $$
+declare v_seeks boolean := app._inbox_seeks(p_staff);
 begin
   return (
     with h as materialized (select x.*, x.assigned_to is not distinct from p_staff and x.assigned_to is not null as mine from app._inbox_threads(p_staff, p_rows) x),
@@ -359,7 +364,9 @@ begin
       union all select h.key, min(x.guess) from h join app.inbox_row x on x.key = h.key where p_link is not null and x.guess is not null and (x.guess like 'lead:%' or x.guess in (select q.person from app._inbox_people() q)) group by 1),
     f as materialized (select f.key from app._inbox_find(p_q) f where p_q is not null),
     s as (select h.*, g.person as guess from h left join g on g.key = h.key
-      where case when p_q is not null then h.key in (select f.key from f) or lower(concat_ws(' ', h.name, h.email, h.phone, h.words)) like '%' || replace(replace(p_q, '\', '\\'), '%', '\%') || '%'
+      where case when p_q is not null then h.key in (select f.key from f) or lower(concat_ws(' ', h.name, case when h.mine or v_seeks then concat_ws(' ', h.email, h.phone) end, h.words)) like '%' || replace(replace(p_q, '\', '\\'), '%', '\%') || '%'
+          -- a whole address or number somebody already knows is found too
+          or lower(h.email) = btrim(p_q) or app._inbox_digits(h.phone) = app._inbox_digits(p_q)
         else case p_tab when 'waiting' then h.waits when 'mine' then h.mine when 'link' then g.person is not null when 'aside' then h.aside else not h.aside end end
       order by h.waits desc, h.last_at desc nulls last, h.key offset p_from limit 51)
     select jsonb_build_object('rows', (select coalesce(jsonb_agg(app._inbox_row(x) || jsonb_build_object('guess', coalesce(app._inbox_card(x.guess) ->> 'label', case when x.guess is not null then 'a lead' end)) order by x.waits desc, x.last_at desc nulls last, x.key), '[]') from (select * from s limit 50) x), 'more', (select count(*) > 50 from s),
@@ -693,7 +700,7 @@ begin
   -- it answers, from the address we wrote to, an email only that address got: the sender is who we wrote to
   v_status := app.inbound_mail_take(p || jsonb_build_object('proven', coalesce((p ->> 'proven')::boolean, false) or coalesce(v_ours, false)));
   if v_status = 'repeat' then return v_status; end if;
-  update app.inbound_mail x set words = left(nullif(btrim(p ->> 'words'), ''), 20000), answers = v_answers, automated = v_machine, why = coalesce(x.why, left(nullif(p ->> 'why', ''), 40)),
+  update app.inbound_mail x set words = case when coalesce(x.why, p ->> 'why') = 'code' then null else left(nullif(btrim(p ->> 'words'), ''), 20000) end, answers = v_answers, automated = v_machine, why = coalesce(x.why, left(nullif(p ->> 'why', ''), 40)),
       -- a newsletter or a pitch from a stranger waits for nobody. A customer is never filed away by loose words
       status = case when x.status = 'waiting' and not x.known and v_answers is null and nullif(p ->> 'why', '') is not null then 'set aside' else x.status end
     where message_id = v_id returning * into m;
@@ -784,11 +791,18 @@ begin
   update app.inbox_sync set full_at = null where one;
 end $$;
 
--- once a day, as before, but what staff linked and what belongs to a conversation of ours is kept with it
+-- once a day, as before, but what staff linked and what belongs to a conversation of ours is kept with it. Counted from the day it came in, never
+-- from the date the email names. A business with mail-answer has its own rule (every email goes after its days): that one stays
+do $do$
+begin
+  if pg_get_functiondef('app.inbound_mail_clean()'::regprocedure) ~ 'created_at' then return; end if;
+  execute $fn$
 create or replace function app.inbound_mail_clean() returns integer
 language sql security definer set search_path = app, pg_temp as $$
-  with d as (delete from app.inbound_mail m where m.status = 'system' and m.received_at < now() - interval '30 days' or m.status in ('waiting', 'set aside') and m.received_at < now() - interval '180 days'
-      and not exists (select 1 from app.inbox_state s where s.conv = m.conv and s.link_to is not null) and m.id not in (select x.id from app._inbox_mails() x join app.inbound_mail y on y.id = x.id where x.home <> y.conv or x.parent is not null) returning 1) select count(*)::int from d $$;
+  with d as (delete from app.inbound_mail m where m.status = 'system' and m.created_at < now() - interval '30 days' or m.status in ('waiting', 'set aside') and m.created_at < now() - interval '180 days'
+      and not exists (select 1 from app.inbox_state s where s.conv = m.conv and s.link_to is not null) and m.id not in (select x.id from app._inbox_mails() x join app.inbound_mail y on y.id = x.id where x.home <> y.conv or x.parent is not null) returning 1) select count(*)::int from d $$
+  $fn$;
+end $do$;
 
 do $$
 declare f regprocedure;
