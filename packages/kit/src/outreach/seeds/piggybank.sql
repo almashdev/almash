@@ -60,3 +60,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "on your own website, see one price and pay in crypto", "page": "/licensing"}, {"say": "A widget with your offers, in your brand, on the sites you name", "page": "/licensing"}, {"say": "You set the offers and the prices. We run the software", "page": "/licensing"}, {"say": "Each payment is matched to the right order", "page": "/licensing"}, {"say": "One monthly licence fee, invoiced and paid in crypto", "page": "/licensing"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';

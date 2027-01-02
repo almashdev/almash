@@ -86,3 +86,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "You approve a proof before anything is printed", "page": "/about"}, {"say": "you earn a share of each order", "page": "/partners"}, {"say": "You hold no stock", "page": "/partners"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';

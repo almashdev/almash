@@ -35,6 +35,9 @@ export interface OutboxState {
   sesUsedToday: number; sesDailyCap: number; sesEnabled: boolean; sesResting?: boolean;
   /** Local hours when marketing must not send, e.g. { from: 21, until: 8 }. */
   quiet?: { from: number; until: number; offsetMinutes: number };
+  /** Asked for each marketing email at the moment it would go out, with the id of its row: false, and it is not sent (`suppressed`). Letters to
+   *  businesses have rules that hold only then (app.outreach_claim). A question that fails holds the email: it is never sent on a guess. */
+  mayLeave?: (id: string) => Promise<boolean>;
   /** Rows a minute run may send. Default 50. */
   batch?: number;
 }
@@ -88,6 +91,10 @@ async function sendEach(rows: readonly OutboxRow[], from: string, senders: Sende
     });
     if (stream === 'marketing' && !r.unsubscribeUrl) { out.push({ id: r.id, status: 'failed', error: 'marketing mail needs an unsubscribe link' }); continue; }
     if (!order.length) { out.push({ id: r.id, status: 'held', reason: 'no_provider' }); continue; }
+    if (stream === 'marketing' && s.mayLeave) {
+      const may = await s.mayLeave(r.id).catch(() => null);
+      if (may !== true) { out.push(may === false ? { id: r.id, status: 'suppressed' } : { id: r.id, status: 'held', reason: 'not_yet' }); continue; }
+    }
     const mail: SesMail = { from, to: r.to, subject: r.subject, html: r.html, text: r.text, reply_to: r.replyTo, headers: stream === 'marketing' && r.unsubscribeUrl ? unsubscribeHeaders(r.unsubscribeUrl) : undefined };
     n++;
     let last = 'no provider tried';

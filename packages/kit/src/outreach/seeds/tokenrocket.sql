@@ -58,3 +58,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "one proposal with milestones and a price line by line", "page": "/how-we-work"}, {"say": "You sign online and follow the milestones in your account", "page": "/how-we-work"}, {"say": "We make no promise about the price of a token, a listing or a return", "page": "/how-we-work"}, {"say": "We do not buy followers", "page": "/about"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';

@@ -82,7 +82,7 @@ We will not write about this again.
  'Real estate agents, cleaning companies for short stays and concierges in the Greater Toronto Area with their own website. Never a competitor that manages stays.',
  array['We are writing because {{organization}} works with people who own homes or condos.', 'We are writing because {{organization}} looks after homes for their owners.'],
  'Treat them as a referral partner, never as a guest. Answer from /partners and send them to its sign-up. Write no percentage: the page shows it. When they want other terms, hand back to a person with the whole story.',
- 'Guests and owners you know, and {{brand}}',
+ 'For {{organization}}: guests and owners you know, and {{brand}}',
  $t${{hello}}
 
 {{opening}}
@@ -106,3 +106,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "the listing, the guests, the cleaning and a monthly statement", "page": "/list-your-property"}, {"say": "you earn a share of the nightly revenue of each finished stay", "page": "/partners"}, {"say": "you earn a set amount when the first property goes live", "page": "/partners"}, {"say": "You get your own link and a private page", "page": "/partners"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';

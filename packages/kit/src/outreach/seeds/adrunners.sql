@@ -63,7 +63,7 @@ We will not write about this again.
  'Print shops, small marketing agencies and business associations in the Greater Toronto Area with their own website.',
  array['We are writing because {{organization}} prints for local businesses.', 'We are writing because {{organization}} helps local businesses find customers.'],
  'Treat them as a referral partner, never as an advertiser. Answer from /partners and send them to its sign-up. Write no fee amount: the page shows it. When they want other terms, hand back to a person with the whole story.',
- 'Advertisers you know, and {{brand}}',
+ 'For {{organization}}: advertisers you know, and {{brand}}',
  $t${{hello}}
 
 {{opening}}
@@ -87,3 +87,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "you earn a fee on every slot that runs and is paid in full", "page": "/partners"}, {"say": "You get a link, a code and a flyer for your counter", "page": "/partners"}, {"say": "Joining costs nothing", "page": "/partners"}, {"say": "A person checks each business first", "page": "/partners"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';

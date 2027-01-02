@@ -58,3 +58,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "You get one offer for the whole lot", "page": "/business"}, {"say": "A courier picks them up", "page": "/business"}, {"say": "one payment and one statement that lists every device", "page": "/business"}, {"say": "Every device is wiped", "page": "/business"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';

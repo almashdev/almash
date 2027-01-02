@@ -62,3 +62,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "Listing costs nothing", "page": "/list-your-items"}, {"say": "We keep a commission only when you earn", "page": "/list-your-items"}, {"say": "You set the price and the rules, and you answer every request", "page": "/list-your-items"}, {"say": "Your phone number and email stay private", "page": "/trust-and-safety"}, {"say": "Both sides take photos at pickup and at return", "page": "/trust-and-safety"}, {"say": "we do not own, store, deliver or insure them", "page": "/about"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';

@@ -89,3 +89,5 @@ We will not write about this again.
 
 {{brand}}$t$,
  $t$[{"say": "You get jobs by service and area", "page": "/become-a-subcontractor"}, {"say": "Each offer shows the payout first", "page": "/become-a-subcontractor"}, {"say": "There is no bidding, and you choose which to accept", "page": "/become-a-subcontractor"}, {"say": "Approved payouts go to your bank", "page": "/become-a-subcontractor"}, {"say": "You need liability insurance and WSIB coverage", "page": "/become-a-subcontractor"}]$t$::jsonb);
+-- a question to an editor sells nothing; every other letter does, and says so to the United States
+update app.outreach_kind set advert = false where kind = 'press';
