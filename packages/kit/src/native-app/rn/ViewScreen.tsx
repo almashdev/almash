@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, Share, View, type FlatList } from 'react-native';
+import { Linking, Platform, Pressable, Share, useWindowDimensions, View, type FlatList } from 'react-native';
 import { PullActionsList } from './PullActions';
 import type { Act, ActResult, Block, ViewDoc } from '../view';
 import { Blocks, confirmAct, type AskPath, type CustomBlocks, type Run } from './Blocks';
@@ -20,6 +20,7 @@ import { Done } from './Done';
 import { SavedLine, useSavedReload } from './saved-files';
 import { blockKeys } from '../block-keys';
 import { anchorIndex, localAnchor, splitHash } from '../anchors';
+import { buttonRows, LARGE_TEXT, nextAction } from '../look';
 
 /** A bar button's place: a call, the phone's share sheet, or a page as any link. */
 function openFromBar(to: string, go: (to: string) => void): void {
@@ -68,10 +69,12 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
   const name = head?.tab ? tabTitle(head.label, doc?.title) : { title: doc?.title ?? '', said: false };
   const own = !!doc?.title && !name.said;
   const offset = own ? 1 : 0;
+  const oneUp = useWindowDimensions().fontScale > LARGE_TEXT;
   const scrollTo = useCallback((id: string) => {
-    const i = doc ? anchorIndex(doc.blocks, id, offset) : -1;
+    const at = doc ? anchorIndex(doc.blocks, id) : -1;
+    const i = at < 0 ? -1 : offset + buttonRows(doc!.blocks, oneUp).findIndex((row) => row.includes(doc!.blocks[at]!));
     if (i >= 0) list.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0 });
-  }, [doc, offset]);
+  }, [doc, offset, oneUp]);
   // a link to "#id" or "<this path>#id" scrolls here; anything else opens as before
   const go = useCallback((to: string) => { const a = localAnchor(to, p); const maps = mapsLink(to, Platform.OS); if (a) scrollTo(a); else if (maps) void Linking.openURL(maps).catch(() => undefined); else goOut(to); }, [p, scrollTo, goOut]);
   const want = splitHash(path).hash;
@@ -127,7 +130,8 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
       {err ? <><Note kind="bad">{err.text}</Note><Button title={err.offline ? 'Try again' : 'Reload'} onPress={load} /></> : <Skeleton lines={6} />}
     </View>
   );
-  const data: Block[] = [...(own ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks], keys = blockKeys(data);
+  const data: Block[][] = buttonRows([...(own ? [{ t: 'h1', text: doc.title } as const] : []), ...doc.blocks], oneUp), keys = blockKeys(data.map((row) => row[0]!));
+  const offer = nextAction(doc), next = offer && { label: offer.label, onPress: () => { if (offer.act) void run(offer.act); else if (offer.to) openFromBar(offer.to, go); } };
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Frame wide={doc.wide}>
@@ -138,7 +142,7 @@ function Page({ path, extra, views, go: goOut, upload, startHandoff, custom }: V
         onScrollToIndexFailed={(f) => { list.current?.scrollToOffset({ offset: f.averageItemLength * f.index, animated: true }); setTimeout(() => list.current?.scrollToIndex({ index: f.index, animated: true }), 200); }}
         data={data}
         keyExtractor={(_, i) => keys[i] ?? String(i)}
-        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item.t} of={item}><Blocks blocks={[item]} page={doc.blocks} go={go} run={run} busy={busy} custom={custom} ask={ask} /></Part></View>}
+        renderItem={({ item }) => <View style={{ paddingHorizontal: space.l, paddingVertical: space.s }}><Part id={item[0]!.t} of={item[0]}><Blocks blocks={item} page={doc.blocks} next={next} go={go} run={run} busy={busy} custom={custom} ask={ask} /></Part></View>}
         actions={(doc.pull ?? []).map((a) => ({ id: a.id, label: a.label }))}
         onAction={onAction}
         onRefresh={load}

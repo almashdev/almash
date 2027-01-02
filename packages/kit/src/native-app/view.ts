@@ -27,7 +27,8 @@ type BlockShape =
   | { t: 'note'; tone: Tone; text: string }
   | { t: 'badges'; items: { text: string; tone?: Tone }[] }
   | { t: 'kv'; rows: [string, string][] }
-  | { t: 'list'; title?: string; items: Item[]; empty?: string }
+  /** `action` is the next thing to do when the list is empty. Left out, an empty page offers its own New or Add action. */
+  | { t: 'list'; title?: string; items: Item[]; empty?: string; action?: { label: string; to: To } }
   /** `fit: 'contain'` shows the whole picture (a screenshot), the default fills the frame. */
   | { t: 'image'; src: string; alt: string; ratio?: number; fit?: 'contain' }
   | { t: 'button'; label: string; to?: To; act?: Act; kind?: 'primary' | 'quiet' }
@@ -37,7 +38,8 @@ type BlockShape =
   | { t: 'card'; blocks: Block[]; to?: To; icon?: string; number?: string }
   | { t: 'chips'; items: { label: string; to: To; on?: boolean }[] }
   | { t: 'steps'; items: { title: string; text?: string }[] }
-  | { t: 'stats'; items: { label: string; value: string; unit?: string; tone?: Tone }[] }
+  /** `icon` is a name from rn/TabIcon.tsx; left out, one is picked from the label (look.ts). A tile with `to` opens it. */
+  | { t: 'stats'; items: { label: string; value: string; unit?: string; tone?: Tone; icon?: string; to?: To }[] }
   | { t: 'faq'; items: { q: string; a: string }[] }
   | { t: 'code'; text: string; copy?: boolean }
   /** Content blocks (first built for the AdRunners app). */

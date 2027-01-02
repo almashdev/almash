@@ -6,6 +6,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics';
 import { ScrollOff, useBarScroll } from './bar-head';
 import { BarTitle } from './bar-title';
+import { hasIcons, TabIcon, type TabIconName } from './TabIcon';
 import { PageScroll } from './system-bar';
 import { usePullHold } from './hold';
 import { voice } from './voice-slot';
@@ -88,10 +89,10 @@ export function Screen({ children, scroll = true, pad = true }: { children: Reac
   if (head) return <PageScroll><ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets bounces={!under} scrollEventThrottle={16} onScroll={(e) => { onY(e.nativeEvent.contentOffset.y); }} style={{ flex: 1, backgroundColor: c.bg }} keyboardShouldPersistTaps="handled"><ScrollOff.Provider value={true}><BarTitle /><View style={inner}>{children}</View></ScrollOff.Provider></ScrollView></PageScroll>;
   return <ScrollView contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={inner} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
 }
-export function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+export function Card({ children, onPress, label }: { children: ReactNode; onPress?: () => void; /** read aloud for a card that opens something */ label?: string }) {
   const { c, look } = useTheme();
   const body = <View style={[s.card, { borderRadius: look.corner, backgroundColor: c.card, borderColor: c.line }]}>{children}</View>;
-  return onPress ? <Pressy onPress={onPress}>{body}</Pressy> : body;
+  return onPress ? <Pressy onPress={onPress} label={label}>{body}</Pressy> : body;
 }
 export function H1({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h1, fontWeight: '700', color: c.text }}>{children}</Text>; }
 export function H2({ children }: { children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityRole="header" style={[look.strong, { fontSize: type.h2, color: c.text }]}>{children}</Text>; }
@@ -110,11 +111,12 @@ export function Toggle({ value, onChange, label, disabled }: { value: boolean; o
 }
 
 /** A row in a list: title, optional detail and trailing text; the whole row is one tap target. */
-export function Row({ title, detail, trailing, tone, onPress }: { title: string; detail?: string; trailing?: string; /** colours the trailing words: late, paid */ tone?: 'ok' | 'warn' | 'bad'; onPress?: () => void }) {
+export function Row({ title, detail, trailing, tone, onPress, image }: { /** a small picture at the left; '' keeps its place empty */ image?: string; title: string; detail?: string; trailing?: string; /** colours the trailing words: late, paid */ tone?: 'ok' | 'warn' | 'bad'; onPress?: () => void }) {
   const { c, look } = useTheme();
   const lines = onPress ? 2 : undefined;   // a row that opens nothing is the only place its text can be read
   const body = (
     <View style={[s.row, { borderColor: c.line }]}>
+      {image === undefined ? null : <Thumb key={image} uri={image} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={lines} style={[look.strong, { color: c.text, fontSize: type.body }]}>{title}</Text>
         {detail ? <Text numberOfLines={lines} style={[look.words, { color: c.text2, fontSize: type.small }]}>{detail}</Text> : null}
@@ -123,6 +125,19 @@ export function Row({ title, detail, trailing, tone, onPress }: { title: string;
     </View>
   );
   return onPress ? <Pressy onPress={onPress} role="link">{body}</Pressy> : body;
+}
+
+/** A list row's picture. The row's words say what it is, so a screen reader passes it by. */
+function Thumb({ uri }: { uri: string }) {
+  const { c, reduce, look } = useTheme();
+  const [on, setOn] = useState(reduce);
+  const [gone, setGone] = useState(false);
+  if (gone) return null;   // a picture that does not load leaves no empty box
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[s.thumb, { borderRadius: look.inner, backgroundColor: c.surface }]}>
+      {uri ? <Image source={{ uri }} onLoad={() => setOn(true)} onError={() => setGone(true)} style={[s.thumb, { opacity: on ? 1 : 0 }]} resizeMode="cover" /> : null}
+    </View>
+  );
 }
 
 /** A remote photo with a surface-coloured placeholder and a fade in. `alt` is required. */
@@ -155,8 +170,16 @@ export function Enter({ index, children }: { index: number; children: ReactNode 
   return <Reveal i={index}>{children}</Reveal>;
 }
 
-export function Empty({ title, body }: { title: string; body?: string }) {
-  return <View style={{ paddingVertical: space.xxl, gap: space.s, alignItems: 'center' }}><H2>{title}</H2>{body ? <P quiet centre>{body}</P> : null}</View>;
+/** Nothing to show: an icon, one line and, where there is one, the next thing to do. */
+export function Empty({ title, body, icon = 'folder', action }: { title: string; body?: string; icon?: TabIconName; action?: { label: string; onPress: () => void } }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ paddingVertical: space.xxl, gap: space.m, alignItems: 'center' }}>
+      {hasIcons ? <View style={[s.mark, { backgroundColor: c.surface }]}><TabIcon name={icon} color={c.ink} size={28} /></View> : null}
+      <H2>{title}</H2>
+      {body ? <P quiet centre>{body}</P> : null}
+      {action ? <Button title={action.label} onPress={action.onPress} /> : null}
+    </View>);
 }
 
 /** A bottom sheet for pickers, filters and confirmations. It scrolls when it is taller than the window (a half open iPhone Duo,
@@ -190,5 +213,7 @@ const s = StyleSheet.create({
   input: { minHeight: HIT, fontSize: type.input, paddingHorizontal: space.m, paddingVertical: space.s, borderWidth: 1 },
   card: { borderWidth: 1, padding: space.l, gap: space.s },
   badge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: space.s, paddingVertical: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m, borderBottomWidth: StyleSheet.hairlineWidth }
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m, borderBottomWidth: StyleSheet.hairlineWidth },
+  thumb: { width: 52, height: 52, overflow: 'hidden' },
+  mark: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' }
 });
