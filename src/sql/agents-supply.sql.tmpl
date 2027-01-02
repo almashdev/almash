@@ -1,0 +1,46 @@
+-- Somebody who wants to work with us is no customer (REQ-145; reference platform REQ-1500). Apply after follow-ups (and agents-waiting, when used), with
+-- pg_temp.patch_fn (patch-fn.sql.tmpl) in front.
+--   A lead from the supply side (an owner, a shop, a crew company) goes to the role that works with them, and its item says who they are. They
+--   are followed up first, with the same four messages, hours and consent as every lead. While that role is off or cannot open a lead, the role of
+--   the leads keeps them, with the same words.
+-- The business writes this function of its own first: app._agent_supply(app.lead) returns text: what they are ('a print shop'), null for a customer.
+-- Placeholders, see src/agents/WORDS.md: {{ROLE}} and {{OPEN}} as in follow-ups, {{SUPPLY_ROLE}} the role that works with the supply side and
+-- {{SUPPLY_OPEN}} its tool that opens a lead (the same two where one role does both).
+
+create function app._agent_supply_role() returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select r.role from app.agent_role r where r.role = '{{SUPPLY_ROLE}}' and r.enabled and app._agent_trained(r.role)
+                      and exists (select 1 from app.agent_tool t where t.role = r.role and t.tool = '{{SUPPLY_OPEN}}')
+                      and exists (select 1 from app.agent_tool t where t.role = r.role and t.needs[1] = 'lead' and t.body_key is not null)), '{{ROLE}}') $$;
+-- what the person of an item 'lead:<id>@...' is, or null
+create function app._agent_supply_of(p_ref text) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select app._agent_supply(l) from app.lead l where l.id = case when p_ref ~ '^lead:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(@|$)' then substring(p_ref from 6 for 36)::uuid end $$;
+-- the work of a role, with those leads where they belong
+create function app._agent_work_of(p_role text) returns table (source text, ref text, kind text, title text, detail text, priority integer)
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select w.source, w.ref, w.kind, w.title, case when s.what is null then w.detail else 'They want to work with us: ' || s.what || '. They are no customer: answer about working together, agree one next step, and never offer them what we sell or a customer''s price.' || E'\n'
+           || case when p_role = '{{ROLE}}' then w.detail else regexp_replace(w.detail, '\m{{OPEN}}\M', '{{SUPPLY_OPEN}}', 'g') end end,
+         case when s.what is not null and w.source <> 'inbox' then greatest(w.priority - 1, 1) else w.priority end
+    from (select app._agent_supply_role() as role) t
+   cross join lateral (select x.*, '{{ROLE}}' as of_role from app._agent_work('{{ROLE}}') x where p_role in ('{{ROLE}}', t.role)
+                       union all select x.*, p_role from app._agent_work(p_role) x where p_role <> '{{ROLE}}') w
+    left join lateral (select app._agent_supply_of(w.ref)) s (what) on true
+   where w.of_role = p_role and (s.what is null or p_role <> '{{ROLE}}' or t.role = '{{ROLE}}') or w.of_role <> p_role and s.what is not null $$;
+
+do $do$ declare f regprocedure; d text; n integer := 0; begin
+  -- everything that asks what waits for a role asks there
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc like '%app.\_agent\_work(%' and p.proname <> '_agent_work_of' loop
+    perform pg_temp.patch_fn(f, 'app._agent_work(', 'app._agent_work_of('); n := n + 1;
+  end loop;
+  if n < 3 then raise exception 'agents-supply: the work list is read in % places only', n; end if;
+  -- a follow-up is known whichever of the two roles did it
+  foreach f in array array['app._agent_follow_due(timestamptz)', 'app._agent_follow_watch(timestamptz)']::regprocedure[] loop
+    d := regexp_replace(pg_get_functiondef(f), $r$i\.role = ('{{ROLE}}'|any \(app\._agent_pair\('{{ROLE}}'\)\)) and$r$, $r$(i.role = '{{SUPPLY_ROLE}}' or i.role = \1) and$r$, 'g');
+    if d = pg_get_functiondef(f) then raise exception 'agents-supply: % does not name its role as expected', f; end if;
+    execute d;
+  end loop;
+end $do$;
+select pg_temp.patch_fn('app._agent_follow_work(text,timestamp with time zone)'::regprocedure, 'order by d.due_at, d.ref limit 10', 'order by app._agent_supply_of(d.ref) is null, d.due_at, d.ref limit 10');
+
+revoke all on function app._agent_supply(app.lead), app._agent_supply_role(), app._agent_supply_of(text), app._agent_work_of(text) from public, anon, authenticated, service_role;
