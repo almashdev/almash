@@ -1,4 +1,4 @@
-# Kit 0.134.0: who waits in the inbox (REQ-150)
+# Kit 0.138.0: who waits in the inbox (REQ-150)
 
 ## What was wrong, and is now right
 
@@ -6,7 +6,9 @@
 2. A deleted account left our words ("Emailed: ...") in the history of a lead that came from another address of the same person. `app.inbox_forget` takes them out (`_inbox_forget_notes`).
 3. In a large inbox, what staff did while the minute job stood still for five minutes came back when the job ran again. Now the job then reads all of it again.
 4. A person answered by email still waited in the chat, with the reminder, so a colleague or an agent answered a second time. One answer now counts in every channel. What they write after it waits again.
-5. "No answer needed" on the email of somebody who is no customer yet left the lead with the same address waiting for Sales. Now it is done too, and Back brings both back. An answer to that email reaches the lead as well. Only for one waiting lead that the person may see and that came before what they read.
+   That also holds for an answer on the page Chat, and for a text sent from another page once the business calls `app._inbox_answered` there (step 3). Before, only an answer from the inbox reached the lead.
+   "Not them" takes such an answer back: an email linked to the wrong customer waits again. Its reminder and the status of a lead stay as they are.
+5. "No answer needed" on the email of somebody who is no customer yet left the lead with the same address waiting for Sales. Now it is done too, and Back brings both back. An answer to that email reaches the lead as well. Only for one waiting lead that the person may see and that came before what they read. Where nothing waited, as with an out of office answer, "No answer needed" leaves the lead alone; an email we write to that address does reach it.
 
 Also, from the repairs of one business: a lead taken on the page Leads is "mine" in the inbox (`_inbox_held`), Send pressed twice is one message, a large inbox puts together only the page that is asked for, and `_` in a search is a sign, not any letter.
 
@@ -16,7 +18,7 @@ Nothing is sent. No switch changes.
 
 Read first: `git log -p` of your inbox migrations for functions of the list below that you patched or wrote again. Put those changes back on top of the new text. A brand without changes runs the steps as they are.
 
-1. `patch_fn` is not needed. Start the migration with:
+1. Start the migration with `patch-fn.sql.tmpl` (for `app.chat_staff_do`, step 2), then:
 
 ```sql
 -- who was answered, by whatever way
@@ -33,17 +35,26 @@ drop function app._inbox_list(uuid, text, text, int, app.inbox_at[], int);
 2. Then the changed and new functions, as `create or replace`. This prints them from the installed kit. Fill the placeholders as in your inbox migration (`{{LEAD_TABLE}}`, `{{STAFF_TABLE}}`, `{{INBOX_URL}}`):
 
 ```bash
-awk -v names="_inbox_own_since _inbox_held _inbox_seen _inbox_forget_notes _inbox_chats_held _inbox_chat_answered _inbox_chat_do _inbox_all _inbox_threads _inbox_list _inbox_sigs _inbox_fresh _inbox_rows_of _inbox_wait_keys _inbox_look _inbox_wait_fill _inbox_wait_of inbox_waiting _inbox_same_all _inbox_same _inbox_after inbox_do _inbox_todo_words inbox_forget" '
+awk -v names="_inbox_own_since _inbox_held _inbox_seen _inbox_forget_notes _inbox_chats_held _inbox_chat_answered _inbox_chat_do _inbox_all _inbox_threads _inbox_list _inbox_sigs _inbox_fresh _inbox_rows_of _inbox_wait_keys _inbox_look _inbox_wait_fill _inbox_wait_of inbox_waiting _inbox_same_all _inbox_same _inbox_after _inbox_answered inbox_do _inbox_todo_words inbox_forget" '
   BEGIN { n = split(names, a, " "); for (i = 1; i <= n; i++) want[a[i]] = 1 }
   /^create function app\./ { f = $3; sub(/^app\./, "", f); sub(/\(.*/, "", f); if (f in want) { on = 1; sub(/^create function/, "create or replace function") } }
   on { print }
   on && /\$\$;[^$]*$/ { on = 0 }' node_modules/@almash/kit/src/sql/inbox.sql.tmpl
 ```
 
-   New: `_inbox_own_since`, `_inbox_held`, `_inbox_seen`, `_inbox_forget_notes`, `_inbox_chats_held`, `_inbox_chat_answered`, `_inbox_rows_of`, `_inbox_wait_keys`, `_inbox_same_all`, `_inbox_same`.
+   New: `_inbox_own_since`, `_inbox_held`, `_inbox_seen`, `_inbox_forget_notes`, `_inbox_chats_held`, `_inbox_chat_answered`, `_inbox_rows_of`, `_inbox_wait_keys`, `_inbox_same_all`, `_inbox_same`, `_inbox_answered`.
    Changed: `_inbox_chat_do`, `_inbox_all`, `_inbox_threads`, `_inbox_list`, `_inbox_sigs`, `_inbox_fresh`, `_inbox_look`, `_inbox_wait_fill`, `_inbox_wait_of`, `inbox_waiting`, `_inbox_after`, `inbox_do`, `_inbox_todo_words`, `inbox_forget`.
 
+   And the page Chat tells the inbox (a brand with its own chat tables calls it in its own function, after the answer is kept):
+
+```sql
+select pg_temp.patch_fn('app.chat_staff_do(uuid, text, jsonb)'::regprocedure, $old$first_human_reply_at = coalesce(first_human_reply_at, now()) where id = c.id;$old$,
+  $new$first_human_reply_at = coalesce(first_human_reply_at, now()) where id = c.id;
+    perform app._inbox_answered(p_by, 'chat:' || c.id);$new$);
+```
+
 3. Then your hooks:
+   - Texts: the function by which staff send a text ends with `perform app._inbox_answered(<staff>, 'text:' || <id>);`, with the id `_inbox_own` gives that conversation. Without it a lead still waits after a text from another page. An automatic text does not call it.
    - `_inbox_held`: your open leads with their owner, next to `select h.conv, h.owner from app._inbox_chats_held(p_convs) h`. Without it a lead taken on the page Leads is not "mine".
    - `_inbox_seen`: what your `_inbox_sees` says, for all pairs in one query. Needed above about 1,000 leads.
    - `_inbox_own_since`: from the times of your forms and texts, each with an index. Needed for a large inbox.
@@ -52,11 +63,12 @@ awk -v names="_inbox_own_since _inbox_held _inbox_seen _inbox_forget_notes _inbo
 4. Last, the old answers, the number in the menu and the rights:
 
 ```sql
--- what was answered or put away more than a week ago does not come back because its parts are looked at one by one now
+-- what was answered or put away more than a week ago does not come back because its parts are looked at one by one now. Each conversation is
+-- answered up to its own last message of that time, so a newer one in it still waits
 insert into app.inbox_state as s (conv, answered_at)
-  select a.conv, max(t.at) from (select distinct x.key, x.conv, x.in_at from app._inbox_all() x where x.in_at < now() - interval '7 days') a
+  select a.conv, max(a.in_at) from (select distinct x.key, x.conv, x.in_at from app._inbox_all() x where x.in_at < now() - interval '7 days') a
     join (select y.key, greatest(max(y.out_at), max(y.done_at)) as at from app._inbox_all() y group by y.key) t on t.key = a.key and t.at >= a.in_at group by a.conv
-  on conflict (conv) do update set answered_at = excluded.answered_at;
+  on conflict (conv) do update set answered_at = greatest(s.answered_at, excluded.answered_at);
 -- the number in the menu, and a large inbox, are made again
 select app.inbox_wait_fill();
 update app.inbox_sync set full_at = null where one;
@@ -74,7 +86,7 @@ end $$;
 
 A brand that wrote its own repairs already (functions `_inbox_held`, `_inbox_seen` or the column `answered_at` exist) does not run step 2 as it is: its `_inbox_seen` may have other arguments and its `_inbox_held` knows its leads. Compare function by function and take `_inbox_threads`, `_inbox_wait_fill`, `_inbox_wait_of`, `_inbox_todo_words`, `_inbox_same_all`, `_inbox_same`, `inbox_do` and `inbox_forget`. Steps 1 and 4 skip what is there.
 
-An inbox from before kit 0.127.2 lacks `_inbox_seeks` or `_inbox_may`: take those two from the template in step 2 as well (add their names), before `_inbox_list`.
+An inbox from before kit 0.127.2 first takes the migration of that version (docs/changes/kit-0.127.2.md): without it the tables `inbox_row`, `inbox_sig`, `inbox_sync` and `inbox_links`, the type `inbox_at` and functions such as `_inbox_may`, `_inbox_seeks` and `_inbox_refresh` are missing, and the steps here fail.
 
 A new brand applies `inbox.sql.tmpl` as before and does none of this.
 

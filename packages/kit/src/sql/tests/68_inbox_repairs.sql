@@ -131,6 +131,45 @@ select pg_temp.visitor('c6', 'And the big one', now() + interval '1 second');
 select pg_temp.says('chat:' || pg_temp.id('c6'), 2, 'Ten');
 select pg_temp.eq('the same words to a new question are a new answer', pg_temp.ours()::text, '2');
 
+-- 6. an email linked to the wrong customer, who was answered in the chat: taken off them, it waits again, with what follows it
+select pg_temp.visitor('d1', 'Where is it', now() - interval '1 hour'), pg_temp.mail('<j1>', 'j1@example.test', '50 minutes'), pg_temp.belongs('chat:' || pg_temp.id('d1'), 'p6'), pg_temp.belongs(pg_temp.conv('j1@example.test'), 'p6');
+select pg_temp.says('chat:' || pg_temp.id('d1'), 1, 'On its way');
+select pg_temp.eq('6 one answer, nobody waits', pg_temp.who('p6'), '- - - -');
+select pg_temp.does(1, 'unlink', 'p6', jsonb_build_object('conv', pg_temp.conv('j1@example.test')));
+select pg_temp.eq('6 not them: the stranger was never answered and waits, the customer does not', pg_temp.who(pg_temp.conv('j1@example.test')) || ', ' || pg_temp.who('p6'), 'Ada Sam Sue Tom, - - - -');
+select pg_temp.visitor('d2', 'Hello', now() - interval '1 hour'), pg_temp.lead('d3', 'j3@example.test', 2, '2 hours'), pg_temp.visitor('d4', 'About my form', now() - interval '1 hour');
+update app.chat_conversation set lead_ref = pg_temp.id('d3')::text where id = pg_temp.id('d4');
+select pg_temp.belongs('chat:' || pg_temp.id('d2'), 'p7'), pg_temp.belongs('lead:' || pg_temp.id('d3'), 'p7');
+select pg_temp.says('chat:' || pg_temp.id('d2'), 1, 'Hello');
+select pg_temp.eq('6 the chat of a lead follows the lead', pg_temp.who('p7'), '- - - -');
+select pg_temp.does(1, 'unlink', 'p7', jsonb_build_object('conv', 'lead:' || pg_temp.id('d3')));
+select pg_temp.eq('6 and waits with it', pg_temp.who('lead:' || pg_temp.id('d3')) || ', ' || pg_temp.who('p7'), 'Ada Sam - -, - - - -');
+
+-- 7. answered on another page than the inbox: the page Chat, and the page where staff text
+create temp table text68 (id uuid, in_at timestamptz, out_at timestamptz);
+alter function app._inbox_own(text[]) rename to _inbox_own68;
+create function app._inbox_own(p_convs text[] default null) returns setof app.inbox_conv language sql stable set search_path = app, pg_temp as $$
+  select * from app._inbox_own68(p_convs) union all select 'text:' || t.id, 'text', null, null, null, null, null, t.in_at, t.out_at, greatest(t.in_at, t.out_at), 'Text', t.out_at is not null, null, false from text68 t where p_convs is null or 'text:' || t.id = any (p_convs) $$;
+create function pg_temp.chat_page(n int, p_id text) returns text language sql as $$ select pg_temp.say(format('select app.chat_staff_do(%L, ''reply'', %L) ->> ''ok''', pg_temp.st(n), jsonb_build_object('id', pg_temp.id(p_id), 'body', 'From the page Chat'))) $$;
+create function pg_temp.text_page(n int, p_id text) returns void language sql as $$ update text68 set out_at = now() where id = pg_temp.id(p_id); select app._inbox_answered(pg_temp.st(n), 'text:' || pg_temp.id(p_id)) $$;
+select pg_temp.lead('e' || n, 'k' || n || '@example.test', 2, '2 hours'), pg_temp.belongs('lead:' || pg_temp.id('e' || n), 'p8' || n), pg_temp.belongs(case when n < 3 then 'chat:' else 'text:' end || pg_temp.id('f' || n), 'p8' || n) from generate_series(1, 4) n;
+select pg_temp.visitor('f1', 'Are you there', now() - interval '1 hour'), pg_temp.visitor('f2', 'Are you there', now() - interval '1 hour');
+insert into text68 values (pg_temp.id('f3'), now() - interval '1 hour'), (pg_temp.id('f4'), now() - interval '1 hour');
+select app.inbox_wait_fill();
+select pg_temp.eq('7 a lead and a chat, a lead and a text: both wait', pg_temp.who('p81') || ', ' || pg_temp.who('p83'), 'Ada Sam Sue Tom, Ada Sam Sue Tom');
+select pg_temp.eq('7 the seller answers on the page Chat: his lead waits no longer', pg_temp.chat_page(2, 'f1') || ' ' || pg_temp.who('p81') || ' ' || pg_temp.status('e1'), 'true - - - - contacted');
+select pg_temp.eq('7 support answers there: the lead she cannot see still waits', pg_temp.chat_page(3, 'f2') || ' ' || pg_temp.who('p82') || ' ' || pg_temp.status('e2'), 'true Ada Sam - - new');
+select pg_temp.text_page(2, 'f3'), pg_temp.text_page(3, 'f4');
+select pg_temp.eq('7 by text the same: the seller', pg_temp.who('p83') || ' ' || pg_temp.status('e3'), '- - - - contacted');
+select pg_temp.eq('7 and support', pg_temp.who('p84') || ' ' || pg_temp.status('e4'), 'Ada Sam - - new');
+
+-- 8. an out of office answer from the address of a new lead waits for nobody, so "no answer needed" on it says nothing about the lead
+select pg_temp.lead('d9', 'j9@example.test', 0, '2 hours');
+select app.inbox_mail_in(jsonb_build_object('message_id', '<j9>', 'from', 'j9@example.test', 'to', 'desk@example.test', 'subject', 'Away', 'body', 'I am away', 'words', 'I am away', 'received_at', now() - interval '1 hour', 'automated', true));
+select app.inbox_wait_fill();
+select pg_temp.eq('8 put away: the lead still waits', pg_temp.does(2, 'done', pg_temp.conv('j9@example.test')) || ' ' || pg_temp.who('lead:' || pg_temp.id('d9')) || ' ' || pg_temp.status('d9'), 'true Ada Sam - Tom new');
+select pg_temp.eq('8 but an email to that address reaches the lead', pg_temp.send(2, 'inbox:' || pg_temp.conv('j9@example.test'), 'When are you back') || ' ' || pg_temp.who('lead:' || pg_temp.id('d9')) || ' ' || pg_temp.status('d9'), 'true - - - - contacted');
+
 -- 3. a large inbox whose minute job stood still: a press in that time is not lost when the job runs again
 create or replace function app._inbox_big() returns integer language sql immutable set search_path = pg_catalog as $$ select 0 $$;
 select pg_temp.mail('<i13>', 'i13@example.test', '1 hour'), pg_temp.mail('<i14>', 'i14@example.test', '1 hour');

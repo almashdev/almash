@@ -133,7 +133,8 @@ create function app._inbox_people() returns table (person text, email text, phon
 -- the email or notice) or work
 create function app._inbox_events(p_person text, p_before timestamptz) returns table (at timestamptz, kind text, title text, detail text, url text)
 language sql stable set search_path = app, pg_temp as $$ select null::timestamptz, null::text, null::text, null::text, null::text where false $$;
--- send a text in a text conversation, by the text path the business has
+-- send a text in a text conversation, by the text path the business has. That path, when staff also use it on another page, ends with
+-- perform app._inbox_answered(staff, 'text:' || id), or a lead of the same person still waits
 create function app._inbox_text(p_staff uuid, p_conv text, p_body text) returns void language plpgsql set search_path = app, pg_temp as $$ begin raise exception 'Texts are not set up here.' using errcode = 'P0001'; end $$;
 -- somebody who may answer opened these conversations: for a business that marks its texts read
 create function app._inbox_opened(p_staff uuid, p_convs text[]) returns void language sql set search_path = app, pg_temp as $$ select $$;
@@ -651,6 +652,7 @@ begin
     v_person := case when app._inbox_is_person(v_key) then v_key end;
     -- sees, not the lead itself: a lead an email became has the seller of the lead it answers, and nobody else would answer it
     select coalesce(array_agg(distinct a.conv), '{}') into v_convs from unnest(v_rows) a where a.conv = p_conv or app._inbox_sees(p_staff, v_person, a.sees);
+    -- also when nothing waited here (an out of office answer): we wrote to the address on the lead, so the lead was reached
     if v_person is null then select coalesce(array_agg(s.conv), '{}') into v_same from app._inbox_same(p_staff, v_rows, v_convs) s; end if;
     insert into app.inbox_state as s (conv, answered_at) select c, now() from unnest(v_convs || v_same) c on conflict (conv) do update set answered_at = excluded.answered_at;
     if not exists (select 1 from unnest(v_rows) a where a.assigned_to <> p_staff) then
@@ -665,6 +667,22 @@ begin
   perform app._inbox_wait_of(array[v_key, p_conv] || v_same);
   perform app.live_bump(array['messages', 'todos']);
 end $$;
+
+-- an answer from another page than the inbox: the page Chat calls it (below), and the function of a business that sends the texts of its staff calls
+-- it too, with text:<id>, after the text is kept. One that leaves from the inbox is not counted twice. What fails here never stops the message
+create function app._inbox_answered(p_staff uuid, p_conv text) returns void language plpgsql set search_path = app, pg_temp as $$
+begin
+  if current_setting('app.inbox_reply', true) = 'on' then return; end if;
+  perform app._inbox_after(p_staff, p_conv);
+exception when others then raise warning 'an answer outside the inbox: %', sqlerrm;
+end $$;
+do $do$ begin
+  if to_regprocedure('app.chat_staff_do(uuid, text, jsonb)') is not null then
+    perform pg_temp.patch_fn('app.chat_staff_do(uuid, text, jsonb)'::regprocedure, $old$first_human_reply_at = coalesce(first_human_reply_at, now()) where id = c.id;$old$,
+      $new$first_human_reply_at = coalesce(first_human_reply_at, now()) where id = c.id;
+    perform app._inbox_answered(p_by, 'chat:' || c.id);$new$);
+  end if;
+end $do$;
 
 -- a visitor whose chat was closed as needing no answer writes again: it waits for a person, as before. A bare "thanks" does not
 do $do$ begin
@@ -709,6 +727,10 @@ begin
       select coalesce(s.link_to, nullif(v_key, s.conv)) into v_was from app.inbox_state s where s.conv = v_convs[1];
       -- what a person linked can be suggested again. What was joined by itself stays apart
       update app.inbox_state set apart = link_to is null, link_to = null, linked_by = null, linked_at = null where conv = v_convs[1];
+      -- an answer to whom it was taken off is none to them: of it, and of what follows it, only answers in these conversations themselves count
+      if v_was is not null then
+        update app.inbox_state s set answered_at = t.answered from (select array_agg(a.conv) as convs, max(a.out_at) as answered from app._inbox_thread(v_convs[1]) a) t where s.conv = any (t.convs) and s.answered_at is not null;
+      end if;
     when 'take' then
       update app.inbox_state set assigned_to = case when conv not in (select h.conv from app._inbox_held(v_convs) h) then p_staff end where conv = any (v_convs);
       for v_chat in select substr(c, 6) from unnest(v_convs) c where c like 'chat:%' loop perform app._inbox_chat_do(p_staff, v_chat, 'take', null); end loop;
@@ -727,8 +749,8 @@ begin
         if v_conv like 'lead:%' then perform app._inbox_lead_do(p_staff, substr(v_conv, 6), v_do); elsif v_conv like 'chat:%' then perform app._inbox_chat_do(p_staff, substr(v_conv, 6), v_do, v_seen::text); end if;
       end loop;
       -- not a customer yet, so nothing ties their email to the lead with the same address: it is done too, or Sales would still be waiting for it. A lead
-      -- the business refuses (a colleague works on it) is left as it is
-      if v_person is null then
+      -- the business refuses (a colleague works on it) is left as it is. Where nothing waited, as with an out of office answer, nothing was decided about it
+      if v_person is null and exists (select 1 from unnest(v_rows) a where a.conv = any (v_convs) and a.in_at is not null) then
         for v_conv in select s.conv from app._inbox_same(p_staff, v_rows, v_convs) s where s.in_at <= v_seen loop
           begin
             insert into app.inbox_state as s (conv, done_at) values (v_conv, v_seen) on conflict (conv) do update set done_at = excluded.done_at;
@@ -751,7 +773,9 @@ begin
     when 'reply' then
       if not exists (select 1 from jsonb_array_elements(app._inbox_ways(p_staff, v_key, v_rows)) w where w ->> 'channel' = p ->> 'channel' and w ->> 'id' = p ->> 'id') or p ->> 'channel' = 'email' then raise exception 'This conversation cannot be answered that way.' using errcode = 'P0001'; end if;
       if length(btrim(coalesce(p ->> 'body', ''))) not between 1 and 2000 then raise exception 'Write a message of up to 2,000 characters.' using errcode = 'P0001'; end if;
+      perform set_config('app.inbox_reply', 'on', true);
       if p ->> 'channel' = 'chat' then perform app._inbox_chat_do(p_staff, p ->> 'id', 'reply', btrim(p ->> 'body')); else perform app._inbox_text(p_staff, p ->> 'id', btrim(p ->> 'body')); end if;
+      perform set_config('app.inbox_reply', '', true);
       perform app._inbox_after(p_staff, v_convs[1]);
     else raise exception 'Choose what to do.' using errcode = '22023';
   end case;
