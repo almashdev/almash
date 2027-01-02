@@ -300,6 +300,74 @@ web_restarts() { # web_restarts <slug> <container>: "<new ones in the last hour>
   if [ -n "$(find "$f" -mmin -60)" ]; then cut -d' ' -f3 "$f"; else echo 0; fi
 }
 
+# REQ-160: a site near its limit, told while it still answers. One line "<slug>|<what is happening>" for each business that is, or
+# one line for the whole server when that is what runs out. "?<slug>|" and "?all|" say that it could not be seen. The limits, and why, are in docs/server/RUNBOOK.md, "Strain".
+#   the server    80% of max_connections in use
+#   a business    its website keeps 80% of its open database connections busy (6 or more; 80% of DB_POOL where that is set), or 4 of
+#                 its queries have run or waited over 3 seconds, or its database has 90% of the connections it may have at work, or
+#                 refused a new one. Idle connections do not count: a healthy site keeps some, and the pools together may hold more
+#                 than a small limit allows
+#   a website     answers /healthz, but takes over 3 seconds
+strain_look() { # strain_look <how far back refused connections count: 2m, 10s>
+  local rows times refused s db most used open busy slow work no ms need why
+  rows=$(PGCONNECT_TIMEOUT=10 pg_super postgres -At -F' ' <<'SQL' 2>/dev/null || true
+set statement_timeout = '10s';
+select '*', current_setting('max_connections'), count(*), 0, 0, 0, 0 from pg_stat_activity where backend_type = 'client backend'
+union all
+select d.datname, d.datconnlimit::text, count(a.pid), count(a.pid) filter (where a.usename like '%\_app'),
+       count(a.pid) filter (where a.usename like '%\_app' and a.state <> 'idle'),
+       count(a.pid) filter (where a.usename like '%\_app' and a.state <> 'idle' and clock_timestamp() - a.xact_start > interval '3 seconds'),
+       count(a.pid) filter (where a.state <> 'idle')
+  from pg_database d left join pg_stat_activity a on a.datid = d.oid and a.backend_type = 'client backend' group by 1, 2;
+SQL
+  )
+  if [ -z "$rows" ]; then echo "?all|"; fi
+  read -r most used < <(awk '$1 == "*" {print $2, $3}' <<<"$rows") || true
+  if [ "${most:-0}" -gt 0 ] && [ $(( used * 100 )) -ge $(( most * 80 )) ]; then
+    echo "server|$used of the $most database connections of the whole server are in use (most by $(grep -v '^\*' <<<"$rows" | sort -k3,3nr | awk 'NR == 1 {print $1}'))"; echo "?all|"; return 0
+  fi
+  refused=$(docker logs --since "$1" "$PG_CONTAINER" 2>&1 | grep -oE 'too many connections for database "[a-z0-9_]+"' || true)
+  times=$(for s in $(reg_slugs); do
+    [ -n "$(web_color "$s")" ] || continue
+    ( ms=$(date +%s%3N); docker exec caddy wget -q -T 5 -O /dev/null "http://$s-web:3000/healthz" 2>/dev/null && echo "$s $(( $(date +%s%3N) - ms ))" ) &
+  done; wait)
+  for s in $(reg_slugs); do
+    db=$(reg_get "$s" db); why=""
+    read -r most used open busy slow work < <(awk -v d="$db" '$1 == d {print $2, $3, $4, $5, $6, $7}' <<<"$rows") || true
+    need=$(env_get "$(env_file "$s")" DB_POOL); if [[ "$need" =~ ^[1-9][0-9]*$ ]]; then need=$(( (need * 8 + 9) / 10 )); else need=6; fi
+    if [ "${busy:-0}" -ge "$need" ] && [ $(( busy * 10 )) -ge $(( open * 8 )) ]; then why="; $busy of its $open open database connections are busy at once"; fi
+    if [ "${slow:-0}" -ge 4 ]; then why="$why; $slow of its database queries have run or waited for over 3 seconds"; fi
+    no=$(grep -c "\"$db\"" <<<"$refused" || true)
+    if [ "$no" -gt 0 ]; then why="$why; its database has just refused $no new connections, because it has all it may have"
+    elif [ "${most:-0}" -gt 0 ] && [ $(( work * 10 )) -ge $(( most * 9 )) ]; then why="$why; $work of the $most connections its database may have are at work"; fi
+    ms=$(awk -v s="$s" '$1 == s {print $2}' <<<"$times")
+    if [ "${ms:-0}" -gt 3000 ]; then why="$why; its website takes $(( (ms + 500) / 1000 )) seconds to answer"; fi
+    if [ -z "$ms" ] && [ -n "$(web_color "$s")" ]; then echo "?$s|"; fi
+    # a release runs the old and the new website side by side for a minute: no strain
+    if [ -n "$why" ]; then if flock -n "$STATE/deploy-$s.lock" true; then echo "$s|${why#; }"; else echo "?$s|"; fi; fi
+  done
+}
+# What is there at two looks ten seconds apart is a fault; a peak of a moment is not. What the site was doing is kept once (lib/heal.sh).
+# An alert that is open stays open while the last look could not see: that is no recovery. Its name goes into `keep` (cmd_health).
+strain_watch() {
+  local one two s why f
+  one=$(strain_look 2m); two=""
+  if grep -qv '^?' <<<"${one:-?}"; then sleep "${STRAIN_WAIT:-10}"; two=$(strain_look "${STRAIN_WAIT:-10}s"); else two="$one"; fi
+  for f in "$STATE"/alerts/health-strain-*; do
+    s="${f##*/health-strain-}"; if grep -qxF -e "?all|" -e "?$s|" <<<"$two"; then keep="${keep}health-strain-$s "; fi
+  done
+  while IFS='|' read -r s why; do
+    case "$s" in "" | "?"*) continue ;; esac
+    grep -q "^$s|" <<<"$one" || continue
+    # a site that does not answer at all has its own alert; one about its strain that is open stays
+    if [[ " ${faults[*]} " == *" healthz-$s|"* ]]; then keep="${keep}health-strain-$s "; continue; fi
+    if [ "$s" = server ]; then fault strain-server "All sites still work, but the server is close to its limit: $why. If this stays open for 10 minutes or comes back, have that business checked (docs/server/RUNBOOK.md, Strain)."; continue; fi
+    [ -e "$STATE/alerts/health-strain-$s" ] || heal_witness "$s"
+    fault "strain-$s" "$s still works, but it is close to its limit: $why. Nothing to do if this clears by itself. If it stays open for 10 minutes or comes back, have $s checked (docs/server/RUNBOOK.md, Strain)."
+  done <<<"$two"
+  [ -n "$two" ] || okay "no site near its limit"
+}
+
 # The health alerts whose fault is gone are cleared. Until Jan 1 2027 each alert's file ended in an extra "_" (the line end of
 # echo), so none was ever found again and every alert stayed open in the hub: those files get their right name first.
 alerts_clear_gone() { # alerts_clear_gone " <key of a fault now> <key> "
@@ -312,7 +380,7 @@ alerts_clear_gone() { # alerts_clear_gone " <key of a fault now> <key> "
 }
 
 cmd_health() {
-  local quiet="" noalert="" faults=() oks=0 s c st want=() db f age pct x a
+  local quiet="" noalert="" keep="" faults=() oks=0 s c st want=() db f age pct x a
   # --no-alert: report only (the server-health workflow reads the FAULT lines; the timer's run sends the alerts)
   for a in "$@"; do case "$a" in --quiet) quiet=1 ;; --no-alert) noalert=1 ;; *) die "health: unknown $a" ;; esac; done
   fault() { faults+=("$1|$2"); echo "FAULT $2"; }
@@ -347,6 +415,8 @@ cmd_health() {
     if [ "$(PGCONNECT_TIMEOUT=10 pg_super "$db" -Atc 'select 1' 2>/dev/null)" = 1 ]; then okay "database $db"
     else fault "db-$s" "database $db does not answer"; fi
   done
+  # a site near its limit (REQ-160). Only in the run that sends the alerts: the server-health workflow would tell it a second time
+  [ -n "$noalert" ] || strain_watch
   # the minute tick: each deployed business with a TICK_SECRET ran its tick in the last 5 minutes
   for s in $(reg_slugs); do
     if [ "$s" = hub ]; then   # the hub runs its own tick inside its process (hub/src/instrumentation.ts) and records each step
@@ -406,7 +476,7 @@ cmd_health() {
   [ -f /var/run/reboot-required ] && echo "note  a reboot is pending (do it by hand in a quiet hour)"
 
   # alerts: once per fault, again when it clears (common.sh alert)
-  local fk k now_keys=" "
+  local fk k now_keys=" $keep"
   if [ -n "$noalert" ]; then echo "health: $oks ok, ${#faults[@]} faults"; [ "${#faults[@]}" = 0 ]; return; fi
   for fk in "${faults[@]}"; do k="health-${fk%%|*}"; now_keys="$now_keys$k "; alert "$k" fault "${fk#*|}"; done
   alerts_clear_gone "$now_keys"

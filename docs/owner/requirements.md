@@ -1485,6 +1485,15 @@ How to use this file:
 - Rule: shared parts go in the kit, each brand keeps its own name, colours and voice. Never a CarmaCars copy. The first business (Boook) is shown to the owner before and after, then the rest follow.
 - Done when: every Almash site, portal and app has been put beside CarmaCars on a phone and a computer, each difference is fixed or has a written reason, and the owner has seen the pictures.
 
+### REQ-160 A person is told before visitors notice that a site is overloaded
+- Status: in progress
+- Proof: infra/lib/ops.sh (strain_look, strain_watch), hub/db/migrations/0059_server_alert_told.sql, docs/changes/hub-0059.md, docs/server/RUNBOOK.md (Strain)
+- Test: infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql
+- Asked: Dec 2 to 4 2026 (about "server busy" and bad gateway pages)
+- Owner: "this can never happen again ... is the server overloaded or is this a bug? fix it permanently"
+- Rule: Find the cause (load or bug) with evidence, fix it permanently, add monitoring and alerts. One matter gives one alert (REQ-156).
+- Done when: an alert reaches a person BEFORE visitors notice, on the Almash server, for every business on it, even when the automatic repair handles the problem.
+
 ### REQ-156 Every alert opens what it is about, reads clearly and comes once
 - Status: in progress
 - Asked: Jan 1 2027 16:44 UTC (Toronto 11:44)
@@ -1499,11 +1508,12 @@ How to use this file:
 
 ### REQ-157 Every lead in every business can be served
 - Status: in progress
-- Proof: infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it)
+- Proof: infra/jobs/_shared/outbox-check.mjs (counts of what was asked and who can take it), Ajar PR 249 (mig 0281) and Boook PR 233 (mig 0273): a request emails the business
 - Test: GAP
 - Asked: Jan 2 2027 02:37 UTC (Toronto Jan 1 21:37)
 - Owner: "It seems like a lot of the Almash stuff, leads cannot be actually serviced, which is not good. You have to work on being able to service all of the" (the message stops there)
 - Rule (reading of the cut-off message): every lead, request or order a business takes has someone or something that can deliver it: a supplier or crew, a price, a way to pay and a step that moves it on. Where that is missing, it is built, or put to the owner with a recommendation.
+- Owner, Jan 2 2027 03:05 UTC (card "Email a business when a real renter asks for its item?"): "Email now, hire a caller later". Ajar and Boook email that business, with no renter details, to say yes or no. No email on file: a To do, and a caller is hired once requests come. The bulk invitations stay off.
 - Done when: for each business, no real lead sits without a next step that can be carried out, and the counts show it.
 
 ### REQ-155 Every live page of every business is offered to Google, Bing and Brave, and we see what they take

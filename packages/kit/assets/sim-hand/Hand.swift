@@ -61,9 +61,11 @@ import XCTest
     return e
   }
   private func says(_ words: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
-  /// Apple's tool calls a layer of a photo, or a button of a busy app, "not hittable" with nothing over it: then its middle is touched, when that is on the screen
+  /// Apple's tool calls a layer of a photo, or a button of a busy app, "not hittable" with nothing over it: then its middle is touched, when that is on the screen.
+  /// Under the keyboard it would be a letter that is touched: there the tool moves the page itself
   private func touch(_ e: XCUIElement) {
-    if !e.isHittable && app.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { e.tap() }
+    let keys = app.keyboards.firstMatch, free = keys.exists ? keys.frame.minY - 50 : app.frame.maxY
+    if !e.isHittable && e.frame.midY < free && app.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY)) { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } else { e.tap() }
   }
   /// Down the page until a finger can reach it.
   private func reach(_ e: XCUIElement) {

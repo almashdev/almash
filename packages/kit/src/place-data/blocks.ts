@@ -1,6 +1,6 @@
 import { rowOf } from './data.ts';
 import { OBSERVANCES, ontarioHolidays } from './holidays.ts';
-import { hhmm, ontarioOffset, sunTimes } from './sun.ts';
+import { hhmm, onTorontoTime, ontarioOffset, sunTimes } from './sun.ts';
 import type { Block, BlockOut, Ctx, Source } from './types.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -52,9 +52,10 @@ export const BLOCKS: Block[] = [
   } },
   { id: 'daylight', heading: 'Daylight through the year', datasets: [], build(c) {
     const { lat, lng } = c.place; if (lat === null || lng === null) return null;
-    const rows = MONTHS.map((m, i) => { const d = new Date(Date.UTC(2026, i, 15)); const s = sunTimes(lat, lng, d, ontarioOffset(d)); return s ? [m, hhmm(s.rise), hhmm(s.set), `${Math.floor((s.set - s.rise) / 60)} h ${Math.round((s.set - s.rise) % 60)} min`] : null; }).filter((x): x is string[] => !!x);
+    const clock = onTorontoTime(c.place.slug, lng);
+    const rows = MONTHS.map((m, i) => { const d = new Date(Date.UTC(2026, i, 15)); const s = sunTimes(lat, lng, d, ontarioOffset(d)); if (!s) return null; const len = Math.round(s.set - s.rise); return [m, ...(clock ? [hhmm(s.rise), hhmm(s.set)] : []), `${Math.floor(len / 60)} h ${len % 60} min`]; }).filter((x): x is string[] => !!x);
     if (rows.length !== 12) return null;
-    return { section: { id: 'daylight', heading: 'Daylight through the year', icon: 'sun', paras: [`Sunrise and sunset in ${c.place.name} on the 15th of each month, worked out from the place's latitude and longitude (local clock time).`], table: { head: ['Month', 'Sunrise', 'Sunset', 'Daylight'], rows } }, sources: [{ name: 'NOAA solar position method, calculated from the place coordinates', url: 'https://gml.noaa.gov/grad/solcalc/calcdetails.html' }] };
+    return { section: { id: 'daylight', heading: 'Daylight through the year', icon: 'sun', paras: [clock ? `Sunrise and sunset in ${c.place.name} on the 15th of each month, worked out from the place's latitude and longitude (local clock time).` : `How long the sun is up in ${c.place.name} on the 15th of each month, worked out from the place's latitude.`], table: { head: clock ? ['Month', 'Sunrise', 'Sunset', 'Daylight'] : ['Month', 'Daylight'], rows } }, sources: [{ name: 'NOAA solar position method, calculated from the place coordinates', url: 'https://gml.noaa.gov/grad/solcalc/calcdetails.html' }] };
   } },
   { id: 'holidays', heading: 'Public holidays', datasets: [], build(c) {
     if (!c.place.slug.startsWith('canada-ontario-')) return null;

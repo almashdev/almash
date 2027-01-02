@@ -28,7 +28,7 @@ select test.eq('gone by then: nothing', pg_temp.said('1 day 1 hour 1 minute', '{
 
 select pg_temp.said('2 days 1 hour', '{a script changed}');
 select test.eq('still there: an urgent alert', pg_temp.said('2 days 1 hour 1 minute', '{a script changed}') || ' ' || pg_temp.alert(), 'changed urgent open');
-select test.ok('which names the page and the cause', (select detail like '/pay/x: a script changed%' and title = 'A page where customers pay changed: Ppone' from hub.alert where business = 'ppone' and ext_id = 'hub:payment-page'));
+select test.ok('which names the page and the cause and opens that business', (select detail like '/pay/x: a script changed%' and title = 'A page where customers pay changed: Ppone' and url = '/businesses#b-ppone' from hub.alert where business = 'ppone' and ext_id = 'hub:payment-page'));
 insert into hub.alert_seen (staff_id, business, ext_id) values (test.id('staff:pp_admin'), 'ppone', 'hub:payment-page');
 select pg_temp.said('2 days 2 hours', '{a script changed}');
 select test.ok('the same cause an hour later is not new', exists (select 1 from hub.alert_seen where business = 'ppone' and ext_id = 'hub:payment-page'));
