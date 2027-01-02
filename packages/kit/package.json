@@ -575,6 +575,10 @@
       "types": "./src/ui/keep-place.ts",
       "default": "./dist/ui/keep-place.js"
     },
+    "./ui/date-field": {
+      "types": "./src/ui/date-field.tsx",
+      "default": "./dist/ui/date-field.js"
+    },
     "./ui/said": {
       "types": "./src/ui/said.tsx",
       "default": "./dist/ui/said.js"

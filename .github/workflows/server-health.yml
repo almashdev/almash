@@ -1,6 +1,6 @@
 name: server-health
 
-# Every 15 minutes (GitHub runs schedules late or skips some when busy; the server's own timer checks every 2 minutes
+# Every 15 minutes, off the full hour, when GitHub drops the most (Jan 2: on the hour it really ran every 3 to 9 hours) (GitHub runs schedules late or skips some when busy; the server's own timer checks every 2 minutes
 # and alerts through the hub): the Almash server from outside, infra/server/health.sh.
 #   inside   over SSH: `almash health --no-alert` (containers, each app's /healthz, databases, disk, WAL, dumps, certs)
 #   outside  https://<host>/api/health through Cloudflare for every app in infra/server/live
@@ -9,7 +9,7 @@ name: server-health
 # a skipped job uses no Actions minutes), so nothing runs before the server exists.
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:

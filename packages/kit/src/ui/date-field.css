@@ -1,0 +1,57 @@
+/* The kit's date fields (src/ui/date-field.tsx, almash REQ-159). A brand sets its own values on :root, no class overrides needed:
+   --df-accent and --df-accent-ink (chosen days, Done), --df-range (days between), --df-bg, --df-ink, --df-muted, --df-line and
+   --df-radius. Without them the fields follow the kit tokens (--accent, --bg, --text) when present. A field given its own
+   `className` keeps that look; without one it gets .df__input. */
+.df { position: relative; display: block; min-width: 0; }
+.df-field { min-width: 0; }
+.df input.df__text { box-sizing: border-box; width: 100%; min-width: 0; padding-right: 3rem; text-overflow: ellipsis; }
+:where(.df__input) { min-height: 48px; padding: 0.6rem 0.8rem; font: inherit; font-size: 1rem; color: var(--df-ink, var(--text, #111)); background: var(--df-bg, var(--bg, #fff)); border: 1px solid var(--df-line, #8a8a8a); border-radius: var(--df-radius, 8px); }
+.df input.df__text:focus-visible { outline: 2px solid var(--df-accent, var(--accent, #1d4ed8)); outline-offset: 2px; }
+.df button.df__open { position: absolute; top: 50%; right: 2px; transform: translateY(-50%); width: 44px; height: 44px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: var(--df-radius, 8px); color: var(--df-muted, #5e5e5e); cursor: pointer; }
+.df button.df__open:disabled { opacity: 0.4; cursor: default; }
+.df button.df__open svg { width: 18px; height: 18px; }
+
+.df-pop { --df-a: var(--df-accent, var(--accent, #1d4ed8)); position: fixed; z-index: 1000; box-sizing: border-box; width: min(22rem, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 1rem; text-align: left; font-size: 1rem; line-height: 1.3; color: var(--df-ink, var(--text, #111)); background: var(--df-bg, var(--bg, #fff)); border: 1px solid var(--df-line, #d0d0d0); border-radius: calc(var(--df-radius, 8px) * 2); box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.4); }
+.df-pop:has(.df-cal__months > :nth-child(2)) { width: min(43rem, calc(100vw - 16px)); }
+.df-pop button, .df-pop select { font: inherit; color: inherit; cursor: pointer; margin: 0; }
+.df-pop :is(button, select):focus-visible { outline: 2px solid var(--df-a); outline-offset: 2px; }
+.df-cal__head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.df-cal__head select { min-height: 44px; width: auto; padding: 0 0.5rem; font-weight: 600; background: var(--df-bg, var(--bg, #fff)); border: 1px solid var(--df-line, #d0d0d0); border-radius: var(--df-radius, 8px); }
+.df-cal__head select:first-of-type { min-width: 0; margin-left: auto; }
+.df-cal__head select:last-of-type { margin-right: auto; }
+.df-pop button.df-cal__step { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 1px solid var(--df-line, #d0d0d0); border-radius: var(--df-radius, 8px); }
+.df-pop button.df-cal__step:disabled { opacity: 0.35; cursor: default; }
+.df-cal__step svg { width: 18px; height: 18px; }
+.df-cal__months { display: grid; gap: 1.5rem; align-items: start; }
+.df-cal__months:has(> :nth-child(2)) { grid-template-columns: 1fr 1fr; }
+.df-cal__name { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.25rem; }
+.df-cal table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0; }
+.df-cal th { padding: 0.3rem 0; border: 0; font-size: 0.75rem; font-weight: 500; text-align: center; color: var(--df-muted, #5e5e5e); background: none; }
+.df-cal td { padding: 1px 0; border: 0; text-align: center; background: none; }
+.df-pop button.df-cal__day { position: relative; display: block; width: 100%; height: 44px; min-height: 0; padding: 0; background: none; border: 0; border-radius: var(--df-radius, 8px); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.df-pop button.df-cal__day:hover:not([aria-disabled="true"]) { box-shadow: inset 0 0 0 1.5px var(--df-a); }
+.df-pop button.df-cal__day.is-today::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.df-pop button.df-cal__day.is-off { color: var(--df-muted, #5e5e5e); opacity: 0.45; text-decoration: line-through; cursor: not-allowed; }
+.df-pop button.df-cal__day.is-in { background: var(--df-range, color-mix(in srgb, var(--df-a) 16%, transparent)); border-radius: 0; }
+.df-pop button.df-cal__day:is(.is-start, .is-end) { background: var(--df-a); color: var(--df-accent-ink, #fff); font-weight: 700; }
+.df-pop button.df-cal__day.is-start:not(.is-end) { border-radius: var(--df-radius, 8px) 0 0 var(--df-radius, 8px); }
+.df-pop button.df-cal__day.is-end:not(.is-start) { border-radius: 0 var(--df-radius, 8px) var(--df-radius, 8px) 0; }
+.df-pop__sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.75rem; }
+.df-pop button.df-pop__side { min-height: 52px; padding: 0.4rem 0.6rem; text-align: left; font-weight: 600; font-size: 0.875rem; background: none; border: 1px solid var(--df-line, #d0d0d0); border-radius: var(--df-radius, 8px); }
+.df-pop__side small { display: block; font-size: 0.75rem; font-weight: 500; color: var(--df-muted, #5e5e5e); }
+.df-pop button.df-pop__side[aria-pressed="true"] { border-color: var(--df-a); box-shadow: inset 0 0 0 1px var(--df-a); }
+.df-pop__said { min-height: 1.3em; margin: 0.5rem 0 0; font-size: 0.875rem; }
+.df-pop__foot { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--df-line, #e2e2e2); }
+.df-pop__foot button { min-height: 44px; padding: 0 1.25rem; border-radius: var(--df-radius, 8px); font-weight: 600; }
+.df-pop button.df-pop__clear { background: none; border: 1px solid var(--df-line, #d0d0d0); }
+.df-pop button.df-pop__done { background: var(--df-a); border: 1px solid var(--df-a); color: var(--df-accent-ink, #fff); }
+.df-scrim { position: fixed; inset: 0; z-index: 999; background: rgb(0 0 0 / 0.55); }
+@media (max-width: 43.99rem) {
+  .df-pop, .df-pop:has(.df-cal__months > :nth-child(2)) { inset: auto 0 0 0; width: auto; max-height: 92dvh; border: 0; border-radius: calc(var(--df-radius, 8px) * 2) calc(var(--df-radius, 8px) * 2) 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .df-pop { animation: df-in 180ms ease-out; }
+  @media (max-width: 43.99rem) { .df-pop { animation: df-up 260ms cubic-bezier(0.2, 0.7, 0.1, 1); } }
+}
+@keyframes df-in { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes df-up { from { transform: translateY(100%); } }

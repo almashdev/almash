@@ -43,7 +43,7 @@ for (const f of readdirSync(join(HUB, 'db/migrations')).filter((x) => /^\d{4}_.*
 }
 
 // the businesses, their keys, and staff for every role
-const KEY = randomBytes(32); const keys = {};
+const KEY = randomBytes(32); const keys = {}, toHub = {};   // toHub: each business's own key to the hub, for a real brand build (login-brands.mjs)
 const role = (r, l, a = false, f = []) => ({ role: r, label: l, is_admin: a, functions: f });
 const ROLES = [role('admin', 'Admin', true), role('sales', 'Sales'), role('service', 'Service', false, ['phones', 'chat']), role('finance', 'Finance', false, ['refunds']), role('field', 'Field'), role('staff', 'Staff'), role('demo_reviewer', 'Demo reviewer')];
 for (const [i, [slug, name]] of BRANDS.entries()) {
@@ -52,7 +52,10 @@ for (const [i, [slug, name]] of BRANDS.entries()) {
   await sql`select app.sync_meta(${slug}, ${sql.json({ roles: ROLES })})`;
   const id = `hub-to-${slug}-t`, secret = randomBytes(32).toString('base64'); keys[slug] = { [id]: secret };
   await sql`insert into hub.service_key (key_id, business, direction, secret_enc) values (${id}, ${slug}, 'hub_to_biz', ${seal(KEY, Buffer.from(secret), `service-key:${id}`)})`;
+  const back = `${slug}-to-hub-t`, own = randomBytes(32).toString('base64'); toHub[slug] = { id: back, secret: own };
+  await sql`insert into hub.service_key (key_id, business, direction, secret_enc) values (${back}, ${slug}, 'biz_to_hub', ${seal(KEY, Buffer.from(own), `service-key:${back}`)})`;
 }
+writeFileSync(join(TMP, 'to-hub.json'), JSON.stringify(toHub));
 const all = BRANDS.map((b) => b[0]);
 const PEOPLE = {
   owner: ['Olive Owner', [], []], admin: ['Adam Admin', ['zillions', 'cleanguys'], 'admin'], sales: ['Sam Sales', all, 'sales'], service: ['Sasha Service', ['cleanguys', 'zillions', 'boook'], 'service'],
