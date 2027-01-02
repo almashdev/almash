@@ -10,6 +10,7 @@ import { PageScroll } from './system-bar';
 import { usePullHold } from './hold';
 import { voice } from './voice-slot';
 import { amountShown, amountText, labelKeys, typingFor } from '../typing';
+import { askError, askSaving } from '../ask-open';
 import { HIT, motion, radius, space, type, useTheme } from './theme';
 
 const ease = Easing.bezier(0.4, 0, 0.2, 1);
@@ -45,6 +46,7 @@ export function Button({ title, label, onPress, kind = 'primary', busy = false, 
   const { c, look } = useTheme();
   const bg = kind === 'primary' ? c.ink : kind === 'accent' ? c.accent : 'transparent';
   const fg = kind === 'primary' ? c.onInk : kind === 'accent' ? c.ink : c.ink;
+  useEffect(() => (busy ? askSaving() : undefined), [busy]);   // a question of an agent waits for a save
   return (
     <Pressy onPress={onPress} disabled={disabled || busy} label={label ?? title}>
       <View style={[s.btn, { borderRadius: look.corner, backgroundColor: bg, borderColor: kind === 'quiet' ? c.line : bg, opacity: disabled ? 0.5 : 1 }]}>
@@ -94,7 +96,7 @@ export function Card({ children, onPress }: { children: ReactNode; onPress?: () 
 export function H1({ children }: { children: ReactNode }) { const { c } = useTheme(); return <Text accessibilityRole="header" style={{ fontSize: type.h1, fontWeight: '700', color: c.text }}>{children}</Text>; }
 export function H2({ children }: { children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityRole="header" style={[look.strong, { fontSize: type.h2, color: c.text }]}>{children}</Text>; }
 export function P({ children, quiet, centre }: { children: ReactNode; quiet?: boolean; centre?: boolean }) { const { c, look } = useTheme(); return <Text style={[look.words, { fontSize: type.body, lineHeight: 22, color: quiet ? c.text2 : c.text, ...(centre ? { textAlign: 'center' } : {}) }]}>{children}</Text>; }
-export function Note({ kind, children }: { kind: 'ok' | 'warn' | 'bad'; children: ReactNode }) { const { c, look } = useTheme(); return <Text accessibilityLiveRegion="polite" style={[look.words, { fontSize: type.body, color: c[kind] }]}>{children}</Text>; }
+export function Note({ kind, children }: { kind: 'ok' | 'warn' | 'bad'; children: ReactNode }) { const { c, look } = useTheme(); useEffect(() => { if (kind === 'bad') askError(); }, [kind, typeof children === 'string' ? children : '']); return <Text accessibilityLiveRegion="polite" style={[look.words, { fontSize: type.body, color: c[kind] }]}>{children}</Text>; }
 export function Badge({ children, kind = 'accent' }: { children: ReactNode; kind?: 'plain' | 'accent' | 'ok' | 'warn' | 'bad' }) {
   const { c, look } = useTheme();
   const fg = kind === 'plain' ? c.text2 : kind === 'accent' ? c.accentInk : c[kind];
