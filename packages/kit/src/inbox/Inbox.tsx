@@ -86,9 +86,9 @@ export function Inbox({ endpoint = '/api/staff/inbox', subject = '', every = 10_
               <h2 ref={head} tabIndex={-1}>{thread.card?.url ? <Link href={thread.card.url}>{thread.name}</Link> : thread.name ?? 'Visitor'}</h2>
               {thread.waits && <b className="aki-wait">Waits {waitFor(thread.since)}</b>}
               {(thread.card?.records ?? []).map((r) => (r.url ? <Link key={r.label} className="aki-rec" href={r.url}>{r.label}{r.status ? `, ${r.status}` : ''}</Link> : <span key={r.label} className="aki-rec">{r.label}</span>))}
-              {(thread.ways.length > 0 || thread.can_link) && <div className="aki-row">
-                {!thread.mine ? <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'take', c: thread.c })}>{thread.with ? `Take from ${thread.with}` : 'Take it'}</button> : <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'release', c: thread.c })}>Give back</button>}
-                {thread.waits && <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'done', c: thread.c, at: newestShown(thread.lines) })}>No answer needed</button>}
+              {(thread.can_take || thread.can_done) && <div className="aki-row">
+                {thread.can_take && (!thread.mine ? <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'take', c: thread.c })}>{thread.with ? `Take from ${thread.with}` : 'Take it'}</button> : <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'release', c: thread.c })}>Give back</button>)}
+                {thread.waits && thread.can_done && <button type="button" className="aki-b" onClick={() => act({ action: 'do', do: 'done', c: thread.c, at: newestShown(thread.lines) })}>No answer needed</button>}
               </div>}
             </header>
             {thread.can_link && <Belongs key={thread.c} t={thread} endpoint={endpoint} act={act} />}
