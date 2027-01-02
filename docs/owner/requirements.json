@@ -1800,6 +1800,18 @@
     "test": "infra/tests/strain.test.sh, infra/tests/smoke-pg.sh, hub/db/tests/42_waits_and_causes.sql"
   },
   {
+    "id": "REQ-163",
+    "title": "Every business shows up in every search that matters to it, on every engine",
+    "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
+    "status": "in progress",
+    "asked": "Jan 2 2027 11:11 UTC (Toronto 6:11 am)",
+    "owner_quote": "\"we should be at 100% of search results across all search engines. Not a small percent. And across all businesses\"",
+    "rule": "the target is 100 of 100: for each business, every search on its list finds us in Google, Bing, Brave, ChatGPT, Gemini and Claude. Found means on the first page of a search engine, or named or linked in an AI answer. The list starts as the ten questions of docs/seo/found-online.md and never gets easier. The share is measured every week, for each business and each engine, and an engine that was not measured says so and is never counted as zero or as found. Every live page stays offered to every engine (REQ-155). No one can promise a place in an engine, so a report gives the measured share, never a promise.",
+    "done_when": "the Growth page shows each business's share for each of the six engines every week, and each open business stands at 100% on each engine for four weeks in a row.",
+    "proof": "Jan 2 2027: the plan and the start figures are in docs/seo/every-search-plan.md (ChatGPT and Gemini 0 of 40 each, the rest not measured yet). Open: everything in the plan.",
+    "test": "GAP"
+  },
+  {
     "id": "REQ-162",
     "title": "Five agents run each business, and every task of an agent that goes has a new owner",
     "area": "2. Added Dec 4, 2026 (handoff to the Claude Code project)",
