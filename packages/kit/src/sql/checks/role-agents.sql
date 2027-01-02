@@ -5,7 +5,9 @@
 -- Before it, set the staff roles of the business:  select set_config('agents.roles', 'admin,sales', false);
 -- Every tool with fields carries a sample in the agents file: for a read, values that work on an empty or seeded database; for a
 -- write, values that reach the function (a refusal in plain words is fine, "not available" or a database error is not).
-select test.eq('every staff role has an agent', (select string_agg(role, ',' order by role) from app.agent_role), (select string_agg(x, ',' order by x) from unnest(string_to_array(current_setting('agents.roles'), ',')) x));
+select test.eq('every staff role has an agent', (select string_agg(role, ',' order by role) from app.agent_role r where to_jsonb(r) ->> 'staff_role' is null), (select string_agg(x, ',' order by x) from unnest(string_to_array(current_setting('agents.roles'), ',')) x));
+-- to_jsonb: a business without sql/five-agents.sql.tmpl has no desks and no new agent (staff_role) yet. Its "agents.roles" stays the list of staff roles
+select test.eq('five agents, every other row is a desk of one', (select count(*) from app.agent_role r where to_jsonb(r) ->> 'team' is not null), 5::bigint) where exists (select 1 from app.agent_role r where coalesce(to_jsonb(r) ->> 'team', to_jsonb(r) ->> 'gone_to') is not null);
 select test.eq('every agent is off until an Admin switches it on', (select count(*) from app.agent_role where enabled), 0::bigint);
 select test.eq('every agent has tools to read and to act', (select string_agg(r.role, ',') from app.agent_role r where (select count(*) from app.agent_tool t where t.role = r.role and t.call like '%\_read') < 3 or not exists (select 1 from app.agent_tool t where t.role = r.role and t.call like '%\_do')), null);
 select test.eq('every agent has an academy path to pass', (select string_agg(role, ',') from app.agent_role where (app._agent_ready(role) ->> 'sections')::int = 0), null);

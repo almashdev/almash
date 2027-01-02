@@ -12,26 +12,27 @@ export const BRANDS = [
   ['almash', 'Almash', 'enquiry'], ['zillions', 'Zillions', 'order'], ['cleanguys', 'CleanGuys', 'job'], ['adrunners', 'AdRunners', 'booking'],
   ['tokenrocket', 'TokenRocket', 'order'], ['ajar', 'Ajar', 'rental'], ['boook', 'Boook', 'booking'], ['buyback', 'BuyBack Program', 'order']
 ];
-export const FIRST_PORT = 3210;
+export const FIRST_PORT = Number(process.env.HUB_E2E_BIZ_PORT ?? 3210);
 const FIRST = ['Avery', 'Blake', 'Casey', 'Devon', 'Emery', 'Finley', 'Gray', 'Harper', 'Indigo', 'Jules', 'Kai', 'Logan'];
 const LAST = ['Sample', 'Tester', 'Example', 'Placeholder', 'Mockford', 'Demoson'];
 const person = (i) => `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / FIRST.length) % LAST.length]}`;
 const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
 const ahead = (min) => new Date(Date.now() + min * 60_000).toISOString();
 const DAY = 1440;
-const ymd = (n) => isoDay(Date.now() - n * DAY * 60_000);
+// from noon: late in the evening, 24 hours back over a clock change is the same day twice
+const ymd = (n) => new Date(Date.parse(`${isoDay(Date.now())}T12:00:00Z`) - n * DAY * 60_000).toISOString().slice(0, 10);
 
 function build(slug, kind, b) {
   const leads = Array.from({ length: 18 }, (_, i) => ({ id: `L${b}${i}`, created_at: ago(35 + i * i * 47 + b * 13), status: ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost'][i % 6],
     source: ['Google', 'Instagram', 'Referral', 'Phone', null][i % 5], name: i === 3 ? 'A person with a very long full name that goes on, and a company name after it Limited' : person(i + b * 3), has_email: true, has_phone: i % 2 === 0,
-    assignee_staff_id: null, last_contact_at: i % 3 ? ago(20 + i * 400) : null, next_step: i % 4 === 1 ? 'Call back with the price' : null, value_cents: i % 5 === 4 ? null : 12500 + i * 7300, currency: 'CAD', customer_id: null, url: `/staff/leads/L${b}${i}` }));
+    assignee_staff_id: null, last_contact_at: i % 3 ? ago(20 + i * 400) : null, next_step: i % 4 === 1 ? 'Call back with the price' : null, message: i % 4 ? null : 'Can you do it on Tuesday, and what does it cost?', value_cents: i % 5 === 4 ? null : 12500 + i * 7300, currency: 'CAD', customer_id: null, url: `/staff/leads/L${b}${i}` }));
   const orders = Array.from({ length: 16 }, (_, i) => ({ id: `O${b}${i}`, kind, number: `${slug.slice(0, 2).toUpperCase()}-${1000 + i}`, status: ['new', 'in_progress', 'waiting_for_customer', 'completed', 'cancelled'][i % 5],
     status_group: ['new', 'active', 'waiting', 'done', 'cancelled'][i % 5], placed_at: ago(90 + i * 700), starts_at: ahead(i * 600), ends_at: null, customer_id: `C${b}${i % 6}`, customer_name: person(i + b), total_cents: 9900 + i * 4100,
     paid_cents: i % 2 ? 9900 + i * 4100 : 0, balance_cents: i % 2 ? 0 : 9900 + i * 4100, currency: 'CAD', assignee_staff_id: null, url: `/staff/orders/O${b}${i}` }));
   const todos = Array.from({ length: 7 }, (_, i) => ({ id: `T${b}${i}`, kind: 'todo', title: ['Reply to a quote question', 'Check the proof before printing', 'Confirm the address for tomorrow', 'Call the supplier', 'Update the photo on the home page', 'Chase a missing form', 'Approve the week schedule'][i],
     detail: i % 2 ? 'The customer asked twice. Answer before the end of the day so the work can start on time.' : null, priority: ['high', 'normal', 'normal', 'low', 'low', 'normal', 'high'][i], due_at: i < 4 ? (i === 0 ? ago(300) : ahead(i * 300)) : null,
     role: [null, 'sales', 'service', null, 'admin', 'finance', 'admin'][i], assignee_staff_id: null, status: 'open', url: `/staff/todos/T${b}${i}`, opened_at: ago(60 + i * 900), closed_at: null }));
-  todos.push({ id: `T${b}chat`, kind: 'agent_handback', title: 'The Support agent left a chat for a person', detail: 'They ask whether two units are free from Friday to Sunday, and what the deposit is.', priority: 'high', due_at: null,
+  todos.push({ id: `T${b}chat`, kind: 'agent_handback', title: 'The Support agent left a chat for a person', detail: 'They wrote: Are two units free from Friday to Sunday, and what is the deposit?', priority: 'high', due_at: null,
     role: null, assignee_staff_id: null, status: 'open', url: `/staff/chat?c=${b}7`, opened_at: ago(12 + b * 40), closed_at: null });
   const alerts = [
     { id: `A${b}0`, severity: 'high', title: 'A card payment failed twice', detail: 'Order 1004: the bank said no. Ask for another card.', role: 'finance', url: '/staff/alerts', raised_at: ago(80), cleared_at: null },

@@ -3,6 +3,8 @@ export interface AgentRole {
   role: string; label: string; enabled: boolean; has_key: boolean; preview_only: boolean; note: string | null; tools: number; waiting: number | null;
   academy: { sections: number; passed: number; trained: boolean }; done_7d: number; handed_back_7d: number; failed_7d: number;
   /** Rules learned from how our people answered (sql/agents-learn.sql.tmpl), newest first, for an Admin. */ lessons?: Array<{ id: string; lesson: string; at: string }> | null;
+  /** With sql/five-agents.sql.tmpl: what the staff calls this agent (never shown to a customer), its team, and its desks: its own work first, then
+   *  the roles whose work it took over. The numbers above are those of all desks together. */ name?: string | null; team?: string | null; desks?: AgentRole[];
 }
 export interface AgentItem {
   /** Only a person writes in this conversation (kit 0.104.0). */
@@ -20,6 +22,14 @@ export interface AgentOverview { admin: boolean; roles: AgentRole[]; items: Agen
 
 export const STATUS_WORDS: Record<AgentItem['status'], string> = { queued: 'Waiting', running: 'Working', done: 'Done', handed_back: 'Needs a person', failed: 'Failed', cancelled: 'Cancelled' };
 export const SOURCE_WORDS: Record<AgentItem['source'], string> = { inbox: 'Someone waited for an answer', todo: 'Open To do', routine: 'Daily check', staff: 'Asked by staff' };
+
+/** The desks of an agent: its own row in a business without the five agents. */
+export const desksOf = (r: AgentRole): AgentRole[] => (r.desks?.length ? r.desks : [r]);
+/** Who did it, for the staff: "Gordon", or "Gordon, Crew desk" when it was the work of a desk; the label where the agents have no names. */
+export function agentName(roles: AgentRole[], role: string): string {
+  const r = roles.find((x) => desksOf(x).some((d) => d.role === role)), desk = r && desksOf(r).find((d) => d.role === role);
+  return !r || !desk ? role : !r.name ? desk.label : desk.role === r.role ? r.name : `${r.name}, ${desk.label} desk`;
+}
 
 /** One line on where an agent stands: the first thing that is missing, in the order an Admin fixes it. */
 export function agentState(r: Pick<AgentRole, 'enabled' | 'has_key' | 'academy'>): string {
@@ -56,7 +66,7 @@ export interface ChangeRow { id: string; meta: string; what: string; label: stri
 export function changeRows(d: Pick<AgentOverview, 'did' | 'roles'>, timeZone = 'America/Toronto'): ChangeRow[] {
   const when = (iso: string) => day(iso, timeZone);
   return (d.did ?? []).map((c) => ({
-    id: c.id, meta: `${d.roles.find((r) => r.role === c.role)?.label ?? c.role}, ${when(c.at)}, ${c.number}`, what: toolWords(c.tool), label: c.label && UUID.test(c.label) ? null : c.label, path: c.path, lines: changeLines(c, when), undo: !c.undone && !c.why,
+    id: c.id, meta: `${agentName(d.roles, c.role)}, ${when(c.at)}, ${c.number}`, what: toolWords(c.tool), label: c.label && UUID.test(c.label) ? null : c.label, path: c.path, lines: changeLines(c, when), undo: !c.undone && !c.why,
     end: c.undone ? `Undone${c.undone.by ? ` by ${c.undone.by}` : ''}, ${when(c.undone.at)}` : c.why ? `No undo: ${c.why.charAt(0).toLowerCase()}${c.why.slice(1)}.` : null
   }));
 }

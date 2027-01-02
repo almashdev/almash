@@ -1,4 +1,5 @@
-// REQ-050: the role agents of the businesses themselves, one for each staff role of each site. The site's database holds the brief, the
+// REQ-050, REQ-162: the role agents of the businesses themselves, five for each site, one key each. An agent serves several desks (the roles whose
+// work it took over): the site picks the item and answers with the brief and the tools of its desk. The site's database holds the brief, the
 // tools, the training and every rule (kit sql/role-agents.sql.tmpl); here one item is taken, one model run is started, and the result is
 // reported. Keys: ALMASH_SITEKEY_<BUSINESS>__<ROLE>, addresses: ALMASH_SITE_<BUSINESS> (written by infra/agents/make-site-keys.sh).
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -41,12 +42,12 @@ export function sitePrompt(item) {
 
 /** The steps before an agent (REQ-142): the site's own code, then the website's AI. True: they answered, and no agent runs. A site from before
  *  this step, or one that cannot answer, leaves the item to the agent. */
-async function siteFirst(a, item, log) {
+async function siteFirst(a, item, log, who) {
   if (item.source !== 'inbox') return false;
   const f = await op(a, 'site_first', { id: item.id }).catch(() => null);
   if (!f?.answered) return false;
   await op(a, 'finish', { id: item.id, result: 'done', summary: f.by === 'code' ? 'Answered by the website from its known answers, without an agent.' : 'Answered by the website\'s AI from our own facts, without an agent.', customer: 'answered' });
-  log(`${a.biz} ${a.role}`, 'finished', item.number, `by the website (${f.by})`);
+  log(who, 'finished', item.number, `by the website (${f.by})`);
   return true;
 }
 
@@ -54,11 +55,12 @@ async function siteFirst(a, item, log) {
 export async function siteWork(a, { run, parse, log, step = {} }) {
   const n = await op(a, 'next', step);
   if (!n.item) return /training/.test(n.why ?? '') ? 'untrained' : 'idle';
-  log(`${a.biz} ${a.role}`, 'takes', n.item.number); // the number only: these logs are public, a title can name a customer
-  if (await siteFirst(a, n.item, log)) return 'done';
+  const who = `${a.biz} ${n.role ?? a.role}`; // the desk the item belongs to; the money is counted for the agent
+  log(who, 'takes', n.item.number); // the number only: these logs are public, a title can name a customer
+  if (await siteFirst(a, n.item, log, who)) return 'done';
   const dir = mkdtempSync(join(tmpdir(), 'agent-'));
   try {
-    const { tools } = await op(a, 'tools');
+    const { tools } = await op(a, 'tools', { id: n.item.id });
     let missing = false;
     const go = () => run({
       role: `${a.biz}_${a.role}`, system: siteSystem(n), prompt: sitePrompt(n.item), cwd: dir, allowedTools: tools.map((t) => `mcp__site__${t.name}`),
@@ -67,10 +69,10 @@ export async function siteWork(a, { run, parse, log, step = {} }) {
     });
     let r = await go();
     // a run that started before its tools were connected could do nothing: one more go
-    if (missing && parse(r.out).result !== 'done') { log(`${a.biz} ${a.role}`, 'tools were not connected, once more'); r = await go(); }
+    if (missing && parse(r.out).result !== 'done') { log(who, 'tools were not connected, once more'); r = await go(); }
     const res = r.code === 0 ? parse(r.out) : { result: 'failed', summary: `The agent stopped (code ${r.code}). ${String(r.err).slice(-500)}` };
     await op(a, 'finish', { id: n.item.id, result: res.result, summary: res.summary, ...(res.customer ? { customer: res.customer } : {}) });
-    log(`${a.biz} ${a.role}`, 'finished', n.item.number, res.result);
+    log(who, 'finished', n.item.number, res.result);
     return res.result;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }

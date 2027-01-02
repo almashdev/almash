@@ -216,3 +216,17 @@ test('REQ-145: no case costs no run, and a site from before this step is left al
   site(t, { lesson_pairs: { ok: false, error: 'Unknown step' } });
   assert.equal(await siteLearn(A, { run, log() {} }), 0);
 });
+
+test('REQ-162: five agents, one key each; the item belongs to a desk, with its own brief and tools, and the money is the agent\'s', async (t) => {
+  const env = Object.fromEntries(['GUEST_SUPPORT', 'SALES', 'OPERATIONS', 'FINANCE', 'GROWTH'].map((r) => [`ALMASH_SITEKEY_SHOP__${r}`, `k${r}`]));
+  const five = siteAgents({ ...env, ALMASH_SITE_SHOP: 'https://shop.example.test/' });
+  assert.equal(five.length, 5);
+  const a = five.find((x) => x.role === 'operations'), runs = [], lines = [];
+  const asked = site(t, { next: { ok: true, role: 'crew', label: 'Crew', brief: 'The crew brief.', rules: '', preview_only: false, item: { id: 'i9', number: 'AG-9', source: 'todo', title: 'T', attempt: 1 } }, tools: { ok: true, tools: TOOLS }, finish: { ok: true } });
+  const r = await siteWork(a, { run: async (o) => { runs.push(o); return { code: 0, out: 'x' }; }, parse: () => ({ result: 'done', summary: 'ok' }), log: (...x) => lines.push(x.join(' ')) });
+  assert.equal(r, 'done');
+  assert.deepEqual(asked.find(([o]) => o === 'tools')[1], { id: 'i9' });
+  assert.match(runs[0].system, /The crew brief\./);
+  assert.equal(runs[0].role, 'shop_operations');
+  assert.deepEqual(lines, ['shop crew takes AG-9', 'shop crew finished AG-9 done']);
+});

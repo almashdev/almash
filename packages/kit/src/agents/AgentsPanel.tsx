@@ -1,4 +1,4 @@
-import { STATUS_WORDS, SOURCE_WORDS, agentState, changeRows, day, type AgentOverview, type ChangeRow } from './model.ts';
+import { STATUS_WORDS, SOURCE_WORDS, agentName, agentState, changeRows, day, desksOf, type AgentOverview, type AgentRole, type ChangeRow } from './model.ts';
 
 // REQ-050: the Agents page, one for Admin and staff. Staff ask an agent and see their own requests; an Admin sees every agent, what
 // waits, what each run did, and switches agents on or off. A server component: `act` is the brand's server action, which passes
@@ -27,17 +27,30 @@ function AgentChanges({ rows, act }: { rows: ChangeRow[]; act: (fd: FormData) =>
   </>;
 }
 
+/** What an Admin writes for one desk, and what it learned. */
+function DeskSettings({ r, many, act, timeZone }: { r: AgentRole; many: boolean; act: (fd: FormData) => Promise<void>; timeZone: string }) {
+  const of = many ? `, ${r.label}` : '';
+  return <>
+    <details><summary>Extra instructions{of}</summary>
+      <form action={act}><input type="hidden" name="action" value="note" /><input type="hidden" name="role" value={r.role} />
+        <label>For the {r.label} {many ? 'desk' : 'agent'}<textarea name="note" rows={4} maxLength={2000} defaultValue={r.note ?? ''} /></label><button type="submit">Save</button></form></details>
+    {r.lessons && r.lessons.length > 0 && <details><summary>Learned from your team{of}: {r.lessons.length}</summary>
+      <ul className="akag-calls">{/* order: newest first, the database's */}{r.lessons.map((l) => <li key={l.id}>{l.lesson} <span className="akag-small">{day(l.at, timeZone)}</span>
+        <form action={act}><input type="hidden" name="action" value="forget" /><input type="hidden" name="id" value={l.id} /><button type="submit" aria-label={`Remove: ${l.lesson}`}>Remove</button></form></li>)}</ul></details>}
+  </>;
+}
+
 export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { d: AgentOverview; act: (fd: FormData) => Promise<void>; notice?: { text: string; bad?: boolean } | null; timeZone?: string }) {
-  const on = d.roles.filter((r) => r.enabled), label = (role: string) => d.roles.find((r) => r.role === role)?.label ?? role;
+  const on = d.roles.filter((r) => r.enabled).flatMap(desksOf), label = (role: string) => agentName(d.roles, role);
   return (
     <section className="akag" data-testid="agents" aria-label="Agents">
       {notice && <p className={`akag-note${notice.bad ? ' akag-note--bad' : ''}`} role={notice.bad ? 'alert' : 'status'}>{notice.text}</p>}
-      <p className="akag-lead">Each agent works in one staff role. It answers from our records, previews every change first, and gives a person anything about money, access or an upset customer.</p>
+      <p className="akag-lead">Each agent has its own work. It answers from our records, previews every change first, and gives a person anything about money, access or an upset customer.</p>
       {on.length === 0 ? <p className="akag-empty">No agent is switched on. {d.admin ? 'Switch one on below when it has passed its academy.' : 'An Admin switches them on.'}</p> : (
         <form action={act} className="akag-card akag-ask">
           <h2>Ask an agent</h2>
           <input type="hidden" name="action" value="ask" />
-          <label>Agent<select name="role" required>{on.map((r) => <option key={r.role} value={r.role}>{r.label}</option>)}</select></label>
+          <label>Agent<select name="role" required>{on.map((r) => <option key={r.role} value={r.role}>{label(r.role)}{d.roles.some((x) => x.name && x.role === r.role) ? ` (${r.label})` : ''}</option>)}</select></label>
           <label>What should it do<input name="title" required minLength={3} maxLength={200} autoComplete="off" /></label>
           <label>Details (optional)<textarea name="detail" rows={3} maxLength={4000} /></label>
           <button type="submit">Ask</button>
@@ -45,18 +58,16 @@ export function AgentsPanel({ d, act, notice, timeZone = 'America/Toronto' }: { 
       <ul className="akag-roles">
         {d.roles.map((r) => (
           <li key={r.role} className="akag-card" data-testid={`agent-${r.role}`}>
-            <h2>{r.label}</h2>
+            <h2>{r.name ?? r.label}</h2>
+            {r.name && <p className="akag-small">{r.label}</p>}
             <p className={`akag-state${r.enabled && r.academy.trained ? ' akag-state--on' : ''}`}>{agentState(r)}</p>
             <p className="akag-small">Last 7 days: {r.done_7d} done, {r.handed_back_7d} given to a person, {r.failed_7d} failed.{r.waiting !== null && ` Waiting now: ${r.waiting}.`}{r.preview_only && ' It prepares changes and never makes them.'}</p>
+            {desksOf(r).length > 1 && <ul className="akag-desks" aria-label={`What ${r.name ?? r.label} looks after`}>{/* order: its own work first, the database's */}
+              {desksOf(r).map((k) => <li key={k.role} data-testid={`desk-${k.role}`}><strong>{k.label}</strong> <span className="akag-small">{k.academy.trained ? '' : `In training: ${k.academy.passed} of ${k.academy.sections} sections. `}{k.done_7d} done, {k.handed_back_7d} given to a person.{k.waiting ? ` Waiting now: ${k.waiting}.` : ''}{k.preview_only ? ' Some changes it only prepares.' : ''}</span></li>)}</ul>}
             {d.admin && <>
               <form action={act}><input type="hidden" name="action" value="switch" /><input type="hidden" name="role" value={r.role} /><input type="hidden" name="on" value={String(!r.enabled)} />
-                <button type="submit" disabled={!r.enabled && !(r.has_key && r.academy.trained)} aria-label={`Switch ${r.enabled ? 'off' : 'on'} the ${r.label} agent`}>Switch {r.enabled ? 'off' : 'on'}</button></form>
-              <details><summary>Extra instructions</summary>
-                <form action={act}><input type="hidden" name="action" value="note" /><input type="hidden" name="role" value={r.role} />
-                  <label>For the {r.label} agent<textarea name="note" rows={4} maxLength={2000} defaultValue={r.note ?? ''} /></label><button type="submit">Save</button></form></details>
-              {r.lessons && r.lessons.length > 0 && <details><summary>Learned from your team: {r.lessons.length}</summary>
-                <ul className="akag-calls">{/* order: newest first, the database's */}{r.lessons.map((l) => <li key={l.id}>{l.lesson} <span className="akag-small">{day(l.at, timeZone)}</span>
-                  <form action={act}><input type="hidden" name="action" value="forget" /><input type="hidden" name="id" value={l.id} /><button type="submit" aria-label={`Remove: ${l.lesson}`}>Remove</button></form></li>)}</ul></details>}
+                <button type="submit" disabled={!r.enabled && !(r.has_key && r.academy.trained)} aria-label={`Switch ${r.enabled ? 'off' : 'on'} ${r.name ?? `the ${r.label} agent`}`}>Switch {r.enabled ? 'off' : 'on'}</button></form>
+              {desksOf(r).map((k) => <DeskSettings key={k.role} r={k} many={desksOf(r).length > 1} act={act} timeZone={timeZone} />)}
             </>}
           </li>))}
       </ul>

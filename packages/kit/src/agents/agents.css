@@ -18,5 +18,6 @@
 .akag-state { font-weight: 600; } .akag-state--on, .akag-status--done { color: var(--akag-good, #166534); }
 .akag-status--handed_back, .akag-status--failed { color: var(--akag-bad, #b91c1c); }
 .akag-note { padding: 12px 14px; border: 1px solid var(--akag-good, #166534); border-radius: 8px; } .akag-note--bad { border-color: var(--akag-bad, #b91c1c); }
+.akag-desks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .9rem; } .akag-desks li { min-width: 0; padding-top: 6px; border-top: 1px solid var(--akag-line, #d9d9de); overflow-wrap: anywhere; }
 .akag-calls { margin: 0; padding-left: 1.4rem; font-size: .875rem; }
 .akag a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
